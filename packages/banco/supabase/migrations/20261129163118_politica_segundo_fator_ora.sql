@@ -5,6 +5,8 @@ create table privado.politica_segundo_fator_ora (
   exigido boolean not null default true
 );
 alter table privado.politica_segundo_fator_ora enable row level security;
+comment on table privado.politica_segundo_fator_ora is
+  'Leitura só pela função privada ora_exige_segundo_fator; alteração restrita à administração do banco.';
 revoke all on table privado.politica_segundo_fator_ora from public, anon, authenticated;
 insert into privado.politica_segundo_fator_ora (unica, exigido) values (true, true);
 
