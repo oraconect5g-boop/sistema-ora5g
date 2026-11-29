@@ -15,6 +15,9 @@ export async function confirmarCodigo(dados: FormData) {
   if (!supabase) redirect("/entrar?erro=configuracao");
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect("/entrar");
+  const situacao = await supabase.rpc("situacao_da_sessao").maybeSingle();
+  if (situacao.error || !situacao.data) redirect(enderecoDoCodigo("falha", depois));
+  if (situacao.data.segundo_fator_pendente === null && depois !== "senha") redirect(caminhoDepoisDoCodigo(depois));
   const lista = await supabase.auth.mfa.listFactors();
   if (lista.error) redirect(enderecoDoCodigo("falha", depois));
   const celulares = celularesCadastrados(lista.data);

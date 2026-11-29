@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const LOJA = "00000000-0000-4000-8000-0000000000cc";
 const cenario = vi.hoisted(() => ({
   usuario: null as { id: string; email?: string } | null,
-  pendente: false,
+  pendente: false as boolean | null,
   unidade: null as string | null,
   situacaoComErro: false,
   fatores: [] as { id: string; friendly_name: string; factor_type: string; status: string; created_at: string }[],
@@ -89,6 +89,16 @@ beforeEach(() => {
 });
 
 describe("a tela de confirmação (ORG-006b)", () => {
+  it("na pausa do Ora, conserva a confirmação por senha e não usa o autenticador cadastrado", async () => {
+    cenario.pendente = null;
+    cenario.fatores = [CELULAR];
+    const arvore = await tela({ volta: "/caixa" });
+    expect(elementos(arvore, (p) => p.name === "codigo")).toEqual([]);
+    expect(elementos(arvore, (p) => p.classe !== undefined)).toHaveLength(1);
+    expect(await destino(confirmarComCodigo(formulario({ volta: "/caixa", codigo: "123456" })))).toBe("/conta/confirmar?volta=%2Fcaixa");
+    expect(cenario.chamadas).toEqual([]);
+  });
+
   it("sem o segundo fator, pede a senha; com ele, o código do celular; a volta vai junto, só se for de uma tela conhecida", async () => {
     let arvore = await tela({ volta: "/equipe" });
     expect(elementos(arvore, (p) => p.name === "volta").map((p) => p.value)).toEqual(["/equipe"]);

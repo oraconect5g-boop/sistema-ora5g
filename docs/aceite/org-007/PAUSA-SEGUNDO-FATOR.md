@@ -1,0 +1,10 @@
+# ORA-ORG-007: pausa reversível do segundo fator no Ora
+A migração cria a política, mas a deixa ligada. Não toca nos cadastros do Supabase Auth nem na Nogle. A decisão deve ser tomada separadamente em cada ambiente verificado, por operação administrativa autorizada. Não executar em ambiente compartilhado sem identificar o alvo e aprovar o release crítico corrente.
+
+1. Publicar pelo fluxo do repositório o código + migração no ambiente isolado com a política ainda ligada. Confirmar comportamento atual, papéis e acesso.
+2. Somente no alvo isolado, alterar `exigido` para falso na única linha de `privado.politica_segundo_fator_ora`; a ausência da linha conserva a exigência. Nenhum papel de aplicação pode editar a política.
+3. Com conta fictícia já inscrita, iniciar sessão nova com senha, conferir seleção de loja, restrições de papel, tela Segurança (aviso e sem cadastro ou remoção pela UI), confirmação de ação sensível por senha e ausência de acesso a outra unidade. Não executar ação comercial real. Validar separadamente a troca/recuperação de senha da conta fictícia e o retorno após reativar. Uma exigência nativa de AAL do fornecedor é tratada pelo próprio Auth; não desativar suporte a TOTP no projeto ou contornar essa exigência com chave administrativa. A mudança não é desligamento de MFA na conta Supabase/GitHub, em outras plataformas ou na Nogle.
+4. Comparar quantidade de fatores verificados antes/depois sem extrair segredos. Confirmar saúde do ambiente. Registrar versão, alvo, critérios, telas e responsável no aceite. Só então avançar para produção no fluxo aprovado do GitHub. Sem prova de autenticação real isolada e aprovação do release crítico corrente, não publicar nem desativar em produção.
+5. Reversão operacional: voltar `exigido` a verdadeiro e validar uma sessão nova; nenhum recadastro necessário. Para remover o esquema, aplicar a reversão SQL correspondente e reverter binário pelo fluxo normal. Nenhum rollback de Git por si só altera a política no banco.
+
+Evidência local é simulada: não certifica o Auth, suas políticas nativas ou a publicação.

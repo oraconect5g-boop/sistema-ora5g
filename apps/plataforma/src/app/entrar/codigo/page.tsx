@@ -21,7 +21,8 @@ export default async function Codigo({ searchParams }: { searchParams: Promise<{
   if (!data.user) redirect("/entrar");
   const situacao = await supabase.rpc("situacao_da_sessao").maybeSingle();
   if (situacao.error) throw new FalhaDoServico("situacao_da_sessao");
-  if (situacao.data?.segundo_fator_pendente !== true) redirect(caminhoDepoisDoCodigo(depois));
+  const recuperarSenhaNaPausa = situacao.data?.segundo_fator_pendente === null && depois === "senha";
+  if (situacao.data?.segundo_fator_pendente !== true && !recuperarSenhaNaPausa) redirect(caminhoDepoisDoCodigo(depois));
   const fatores = await supabase.auth.mfa.listFactors();
   if (fatores.error) throw new FalhaDoServico("mfa");
   const celulares = celularesCadastrados(fatores.data);
