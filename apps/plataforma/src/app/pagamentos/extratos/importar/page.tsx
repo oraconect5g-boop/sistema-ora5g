@@ -61,7 +61,7 @@ export default async function ImportarExtrato({ searchParams }: {
             <input name="fonte" required minLength={2} maxLength={80} placeholder={`PicPay da ${situacao.unidade_nome ?? "loja"}`} className={campo} />
           </label>
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">Os pagamentos que o extrato traz (as sugestões vêm só destes)</legend>
+            <legend className="text-sm font-medium">Marque até quatro meios que o extrato traz (as sugestões vêm só destes)</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {MEIOS_DO_EXTRATO.map((m) => <label key={m} className={opcao}><input type="checkbox" name="meios" value={m} />{NOME_DO_MEIO[m]}</label>)}
             </div>

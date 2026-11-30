@@ -7,7 +7,7 @@ import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
-import { buscarNoCatalogo, termoDaBusca } from "../../lib/catalogo/busca";
+import { buscarNoCatalogo, filtroDoIdentificador, identificadorDigitado, termoDaBusca } from "../../lib/catalogo/busca";
 import { nomeCurtoDoTipo } from "../../lib/catalogo/cadastro";
 import { consultarTelaDoCatalogo } from "../../lib/catalogo/tela";
 import { inteiroDoBanco } from "../../lib/dinheiro";
@@ -20,6 +20,17 @@ export const metadata: Metadata = { title: "Catálogo e fotos" };
 export const dynamic = "force-dynamic";
 
 const LIMITE = 200;
+
+/** Mesmo identificador exato do Estoque, limitado ao produto ativo da loja do turno. */
+async function produtoDoIdentificador(supabase: Awaited<ReturnType<typeof obterSessao>>["supabase"], unidade: string, numero: string) {
+  const item = await supabase.from("itens_serializados").select("variante_id").eq("unidade_id", unidade).eq("em_estoque", true)
+    .or(filtroDoIdentificador(numero)).limit(1).maybeSingle();
+  if (item.error) throw new FalhaDoServico("catalogo_identificador");
+  if (!item.data) return null;
+  const variante = await supabase.from("variantes").select("produto_id").eq("id", item.data.variante_id).eq("ativa", true).maybeSingle();
+  if (variante.error) throw new FalhaDoServico("catalogo_identificador");
+  return variante.data?.produto_id ?? null;
+}
 
 // Catálogo real (ORA-CAT-001, ORA-CAT-011): foto, nome, SKU e quanto há na loja do turno.
 // Custo e margem nunca vêm para esta tela (o vendedor também a usa). Fotos por URL assinada de
@@ -38,7 +49,14 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
   const podeEnviar = permite(sessao, "catalogo.fotos");
   // VEL-d (ADR-010): a busca, quando há termo, e depois a tela inteira numa ida ao banco: as pendências de foto, os
   // produtos, as variações, as fotos e os saldos da loja do turno, com o RLS de quem pede (lib/catalogo/tela.ts).
-  const achados = termo ? await buscarNoCatalogo(supabase, termo, { limite: LIMITE }) : null;
+  const identificador = identificadorDigitado(termo);
+  const podeConsultarEstoque = permite(sessao, "estoque.consultar");
+  const produtoExato = identificador && podeConsultarEstoque
+    ? await produtoDoIdentificador(supabase, unidade, identificador)
+    : null;
+  // Se não houver serial na loja, preserve a busca textual (inclusive SKUs numéricos).
+  const achados = produtoExato ? { produtos: [produtoExato], cortada: false }
+    : termo ? await buscarNoCatalogo(supabase, termo, { limite: LIMITE }) : null;
   const tela = await consultarTelaDoCatalogo(supabase, { ids: achados ? achados.produtos : null, soPendentes, unidade, limite: LIMITE });
   const pendencias = { data: tela.pendencias };
   const produtos = { data: tela.produtos };
@@ -67,7 +85,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
 
       {/* next/form: a busca troca só o endereço, sem recarregar; a lista fica na tela até o resultado chegar. */}
       <Form action="/catalogo" prefetch={false} className="mt-4 flex flex-wrap gap-2" role="search">
-        <label className="min-w-0 flex-1 text-sm font-medium">Buscar por nome, marca, SKU ou código de barras
+        <label className="min-w-0 flex-1 text-sm font-medium">{podeConsultarEstoque ? "Buscar por nome, marca, SKU, código de barras, IMEI ou ICCID" : "Buscar por nome, marca, SKU ou código de barras"}
           <input key={busca} name="q" defaultValue={busca} className="mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20" />
         </label>
         {soPendentes && <input type="hidden" name="pendentes" value="1" />}
