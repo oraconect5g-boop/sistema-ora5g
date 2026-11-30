@@ -117,11 +117,19 @@ describe.each([["as leituras de antes", false], ["a leitura única do VEL-d", tr
     expect(await tela("352099001700036")).not.toContain("Produto 199");
     expect(await tela("352099001700044")).not.toContain("Produto 198");
   });
-  it("sem estoque.consultar não consulta o identificador inteiro; nome e SKU continuam", async () => {
+  it("sem estoque.consultar não consulta IMEI inteiro nem sufixo; nome e SKU numérico continuam", async () => {
     modo.consultaEstoque = false;
     expect(await tela("352099001700010")).not.toContain("ALVO-201");
+    expect(await tela("0028")).not.toContain("ALVO-201");
     expect(await tela("ALVO-201")).toContain("ALVO-201");
     expect(await tela("ZZ Produto alvo")).toContain("ALVO-201");
+    tabelas.variantes = variantesDosProdutos.map((v) => v.id === "v196" ? { ...v, sku: "0028" } : v);
+    try {
+      expect(await tela("0028")).toContain("Produto 197");
+      expect(await tela("0028")).not.toContain("ALVO-201");
+    } finally {
+      tabelas.variantes = variantesDosProdutos;
+    }
     expect(modo.consultasSeriais).toBe(0);
   });
   it("sem serial local exato preserva SKU numérico", async () => {
@@ -129,8 +137,10 @@ describe.each([["as leituras de antes", false], ["a leitura única do VEL-d", tr
     try { expect(await tela("001234567890123")).toContain("Produto 197"); }
     finally { tabelas.variantes = variantesDosProdutos; }
   });
-  it("mantém o sufixo de IMEI já disponível", async () => {
-    expect(await tela("0028")).toContain("ALVO-201");
+  it("mostra o sufixo dos dois IMEIs só para item em estoque na loja do turno", async () => {
+    for (const q of ["0010", "0028"]) expect(await tela(q)).toContain("ALVO-201");
+    expect(await tela("0036")).not.toContain("Produto 199"); // item em estoque em outra loja, visível no mock amplo
+    expect(await tela("0044")).not.toContain("Produto 198"); // item já fora do estoque desta loja
   });
   it("controle: produto dentro das primeiras 200 linhas aparece pela busca", async () => {
     expect(await tela("SKU-1")).toContain("Produto 001");

@@ -25,7 +25,7 @@ export function digitosParaBusca(termo: string): string | null {
  * leva todas as variações dele. "ativos": catálogo e PDV só mostram o que está à venda; o estoque mostra também
  * variação desativada que ainda tem saldo. Num banco sem a tabela dos códigos, a busca segue sem eles.
  */
-export async function buscarNoCatalogo(supabase: Cliente, termo: string, opcoes: { limite?: number; ativos?: boolean } = {}) {
+export async function buscarNoCatalogo(supabase: Cliente, termo: string, opcoes: { limite?: number; ativos?: boolean; unidadeDosImeis?: string | null } = {}) {
   const limite = opcoes.limite ?? 200;
   const ativos = opcoes.ativos ?? true;
   if (!termo) return { produtos: [] as string[], variantes: [] as string[], cortada: false };
@@ -37,6 +37,12 @@ export async function buscarNoCatalogo(supabase: Cliente, termo: string, opcoes:
   const porCodigoDeBarras = supabase.from("variantes").select("id, produto_id");
   const nenhum = { data: [] as { id: string; produto_id: string }[], error: null };
   const nenhumItem = { data: [] as { variante_id: string }[], error: null };
+  // Catálogo passa a loja autorizada, ou null para desligar apenas o sufixo. Os demais consumidores mantêm seu contrato.
+  const buscaDosImeis = digitos && opcoes.unidadeDosImeis !== null
+    ? supabase.from("itens_serializados").select("variante_id").eq("em_estoque", true).or(`imei.like.*${digitos},imei2.like.*${digitos}`)
+    : null;
+  const imeisDaBusca = buscaDosImeis && typeof opcoes.unidadeDosImeis === "string"
+    ? buscaDosImeis.eq("unidade_id", opcoes.unidadeDosImeis) : buscaDosImeis;
   const [pelosProdutos, pelosSkus, pelosNomes, pelosCodigos, pelasMarcas, pelosCodigosDeBarras, pelosImeis] = await Promise.all([
     (ativos ? produtos.eq("ativo", true) : produtos).ilike("nome", padrao).limit(limite),
     (ativos ? porSku.eq("ativa", true) : porSku).ilike("sku", padrao).limit(limite),
@@ -44,9 +50,7 @@ export async function buscarNoCatalogo(supabase: Cliente, termo: string, opcoes:
     supabase.from("variante_codigos_externos").select("variante_id").is("desligado_em", null).ilike("codigo", padrao).limit(limite),
     supabase.from("marcas").select("id").ilike("nome", padrao).limit(limite),
     digitos ? (ativos ? porCodigoDeBarras.eq("ativa", true) : porCodigoDeBarras).ilike("codigo_barras", `%${digitos}%`).limit(limite) : nenhum,
-    digitos
-      ? supabase.from("itens_serializados").select("variante_id").eq("em_estoque", true).or(`imei.like.*${digitos},imei2.like.*${digitos}`).limit(limite)
-      : nenhumItem,
+    imeisDaBusca ? imeisDaBusca.limit(limite) : nenhumItem,
   ]);
   if (pelosProdutos.error || pelosSkus.error || pelosNomes.error || pelasMarcas.error || pelosCodigosDeBarras.error || pelosImeis.error) {
     throw new FalhaDoServico("busca");

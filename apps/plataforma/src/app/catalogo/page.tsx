@@ -56,7 +56,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     : null;
   // Se não houver serial na loja, preserve a busca textual (inclusive SKUs numéricos).
   const achados = produtoExato ? { produtos: [produtoExato], cortada: false }
-    : termo ? await buscarNoCatalogo(supabase, termo, { limite: LIMITE }) : null;
+    : termo ? await buscarNoCatalogo(supabase, termo, { limite: LIMITE, unidadeDosImeis: podeConsultarEstoque ? unidade : null }) : null;
   const tela = await consultarTelaDoCatalogo(supabase, { ids: achados ? achados.produtos : null, soPendentes, unidade, limite: LIMITE });
   const pendencias = { data: tela.pendencias };
   const produtos = { data: tela.produtos };
