@@ -14,6 +14,12 @@ const tabelas: Record<string, Record<string, unknown>[]> = {
   variantes: variantesDosProdutos,
   fotos_produto: [],
   estoque_saldos: [],
+  itens_serializados: [
+    { variante_id: "v200", unidade_id: "loja", em_estoque: true, imei: "352099001700010", imei2: "352099001700028" },
+    { variante_id: "v198", unidade_id: "outra", em_estoque: true, imei: "352099001700036" },
+    { variante_id: "v197", unidade_id: "loja", em_estoque: false, imei: "352099001700044" },
+    { variante_id: "v199", unidade_id: "loja", em_estoque: true, iccid: "8955100000009900101" },
+  ],
 };
 // B5: cada resposta corta no teto de linhas da API (1.000, o padrão do Supabase), sem erro, como o PostgREST.
 const TETO = 1000;
@@ -30,6 +36,15 @@ class Consulta {
     return this;
   }
   range(de: number, ate: number) { this.linhas = this.linhas.slice(de, ate + 1); return this; }
+  maybeSingle() { return Promise.resolve({ data: this.linhas[0] ?? null, error: null }); }
+  or(filtro: string) {
+    this.linhas = this.linhas.filter((l) => filtro.split(",").some((parte) => {
+      const [coluna, op, valor] = parte.split(".");
+      if (!coluna || !valor) return false;
+      return op === "eq" ? l[coluna] === valor : op === "like" && String(l[coluna] ?? "").endsWith(valor.replace(/^\*/, ""));
+    }));
+    return this;
+  }
   is(coluna: string, valor: unknown) { this.linhas = this.linhas.filter((l) => (l[coluna] ?? null) === valor); return this; }
   eq(coluna: string, valor: unknown) { this.linhas = this.linhas.filter((l) => l[coluna] === undefined || l[coluna] === valor); return this; }
   in(coluna: string, valores: unknown[]) { this.linhas = this.linhas.filter((l) => valores.includes(l[coluna])); return this; }
@@ -41,7 +56,7 @@ class Consulta {
 // simulada faz o que a do banco faz (packages/banco/src/catalogo-estoque-numa-ida.test.ts prova a de verdade): os produtos
 // ativos (os achados, se houver), em ordem de nome, até o limite, e as variações ativas deles, numa resposta só, sem o
 // teto de linhas de uma tabela.
-const modo = { comFuncao: false, chamadas: 0 };
+const modo = { comFuncao: false, chamadas: 0, consultaEstoque: true, consultasSeriais: 0 };
 function catalogoTela(argumentos: { p_produtos: string[] | null; p_so_pendentes: boolean; p_limite: number }) {
   modo.chamadas += 1;
   const achados = tabelas.produtos!.filter((p) => p.ativo !== false && (!argumentos.p_produtos || argumentos.p_produtos.includes(String(p.id))))
@@ -58,10 +73,13 @@ vi.mock("../../lib/acesso/sessao", () => ({
   FalhaDoServico: class extends Error {},
   obterSessao: async () => ({
     // VEL-b: as permissões vêm no molde da sessão, pela mesma regra do rpc simulado.
-    molde: { permissoes: { has: () => Boolean(false) }, nome: null, vinculos: [], pendencias: { aprovacoes: 0, notas: 0 } },
+    molde: { permissoes: { has: (p: string) => p === "estoque.consultar" && modo.consultaEstoque }, nome: null, vinculos: [], pendencias: { aprovacoes: 0, notas: 0 } },
     situacao: { unidade_id: "loja", unidade_nome: "Loja de teste" },
     supabase: {
-      from: (nome: string) => new Consulta(nome),
+      from: (nome: string) => {
+        if (nome === "itens_serializados") modo.consultasSeriais += 1;
+        return new Consulta(nome);
+      },
       rpc: async (nome: string, argumentos: Record<string, unknown> = {}) => {
         if (nome === "catalogo_tela") {
           return modo.comFuncao ? { data: catalogoTela(argumentos as Parameters<typeof catalogoTela>[0]), error: null } : { data: null, error: { code: "PGRST202" } };
@@ -84,7 +102,46 @@ function texto(v: unknown): string {
 const tela = async (q?: string) => texto(await Catalogo({ searchParams: Promise.resolve(q === undefined ? {} : { q }) }));
 
 describe.each([["as leituras de antes", false], ["a leitura única do VEL-d", true]] as const)("busca do catálogo na fonte (#40), com %s", (_, comFuncao) => {
-  beforeEach(() => { modo.comFuncao = comFuncao; modo.chamadas = 0; });
+  beforeEach(() => {
+    modo.comFuncao = comFuncao;
+    modo.chamadas = 0;
+    modo.consultaEstoque = true;
+    modo.consultasSeriais = 0;
+  });
+  it.each(["352099001700010", "35 2099.001-700028"])("IMEI inteiro principal ou secundário: %s", async (q) => {
+    expect(await tela(q)).toContain("ALVO-201");
+    expect(modo.consultasSeriais).toBe(1);
+  });
+  it("ICCID inteiro; não acha serial de outra loja nem fora do estoque", async () => {
+    expect(await tela("8955100000009900101")).toContain("Capa Azul Marinho");
+    expect(await tela("352099001700036")).not.toContain("Produto 199");
+    expect(await tela("352099001700044")).not.toContain("Produto 198");
+  });
+  it("sem estoque.consultar não consulta IMEI inteiro nem sufixo; nome e SKU numérico continuam", async () => {
+    modo.consultaEstoque = false;
+    expect(await tela("352099001700010")).not.toContain("ALVO-201");
+    expect(await tela("0028")).not.toContain("ALVO-201");
+    expect(await tela("ALVO-201")).toContain("ALVO-201");
+    expect(await tela("ZZ Produto alvo")).toContain("ALVO-201");
+    tabelas.variantes = variantesDosProdutos.map((v) => v.id === "v196" ? { ...v, sku: "0028" } : v);
+    try {
+      expect(await tela("0028")).toContain("Produto 197");
+      expect(await tela("0028")).not.toContain("ALVO-201");
+    } finally {
+      tabelas.variantes = variantesDosProdutos;
+    }
+    expect(modo.consultasSeriais).toBe(0);
+  });
+  it("sem serial local exato preserva SKU numérico", async () => {
+    tabelas.variantes = variantesDosProdutos.map((v) => v.id === "v196" ? { ...v, sku: "001234567890123" } : v);
+    try { expect(await tela("001234567890123")).toContain("Produto 197"); }
+    finally { tabelas.variantes = variantesDosProdutos; }
+  });
+  it("mostra o sufixo dos dois IMEIs só para item em estoque na loja do turno", async () => {
+    for (const q of ["0010", "0028"]) expect(await tela(q)).toContain("ALVO-201");
+    expect(await tela("0036")).not.toContain("Produto 199"); // item em estoque em outra loja, visível no mock amplo
+    expect(await tela("0044")).not.toContain("Produto 198"); // item já fora do estoque desta loja
+  });
   it("controle: produto dentro das primeiras 200 linhas aparece pela busca", async () => {
     expect(await tela("SKU-1")).toContain("Produto 001");
   });

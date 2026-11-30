@@ -2,6 +2,7 @@ import { Megaphone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { BotaoImprimir, CarimboDaImpressao } from "../../componentes/BotaoImprimir";
 import { BaixarPlanilha } from "../../componentes/BaixarPlanilha";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, FiltroSegmentado, TituloPagina } from "../../componentes/ui";
@@ -63,9 +64,15 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
         sobretitulo={escopo.nome}
         titulo="Relatórios"
         subtitulo="Vendas, recebimentos, mix, ticket, descontos e margem bruta, dia a dia, somados no banco. Os registros por trás de cada número ficam no Financeiro."
-        acao={<BaixarPlanilha endereco={enderecoDaExportacao(periodo, lojaDoEndereco, "dias")} rotulo="Exportar por dia" />}
+        acao={
+          <div className="nao-imprimir flex flex-wrap gap-2">
+            <BaixarPlanilha endereco={enderecoDaExportacao(periodo, lojaDoEndereco, "dias")} rotulo="Exportar por dia" />
+            <BotaoImprimir />
+          </div>
+        }
       />
-      <div className="mb-4 flex flex-col gap-3">
+      <CarimboDaImpressao texto={`Relatórios · ${escopo.nome} · ${PERIODOS_DOS_RELATORIOS[periodo].rotulo}. Este PDF reproduz a tela no recorte atual; tabelas paginadas incluem só a página exibida.`} />
+      <div className="nao-imprimir mb-4 flex flex-col gap-3">
         <FiltroSegmentado rotulo="Período" opcoes={ORDEM_DOS_RELATORIOS.map((p) => ({ href: enderecoDosRelatorios(p, lojaDoEndereco), rotulo: PERIODOS_DOS_RELATORIOS[p].rotulo, ativo: p === periodo }))} />
         {filtroDeLojas.length > 0 && (
           <FiltroSegmentado
@@ -77,7 +84,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
 
       {/* META-a e MKTPL-a: o custo dos anúncios por campanha (ADR-017) e os pedidos dos marketplaces (ADR-018), só para quem vê o resultado da rede (o dono). */}
       {permissoes.has("resultado.ver") && (
-        <p className="mb-4 flex flex-wrap items-center gap-x-2 text-sm">
+        <p className="nao-imprimir mb-4 flex flex-wrap items-center gap-x-2 text-sm">
           <Megaphone className="size-4 text-acao" aria-hidden />
           Os anúncios e os canais de venda de fora:
           <Link href="/relatorios/anuncios" className="font-semibold text-acao">Anúncios (Meta): custo e retorno por campanha</Link>
