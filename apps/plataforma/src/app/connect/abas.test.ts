@@ -53,7 +53,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
 }));
 
 import { FUNCOES_NOGLE } from "../../integracoes/nogle/catalogo";
-import { habilitarOperacao, registrarOperacao } from "./acoes";
+import { cancelarOperacao, habilitarOperacao, registrarOperacao } from "./acoes";
 import AtivarChip from "./ativar/page";
 import { ABAS_DA_CONNECT, abasVisiveis, CabecalhoConnect } from "./CabecalhoConnect";
 import Integracao from "./integracao/page";
@@ -301,6 +301,19 @@ describe("para onde cada formulário volta", () => {
     cenario.erroDaRpc = null;
     await expect(enviar(registrarOperacao, RECARGA)).rejects.toThrow("redirecionou para /connect?ok=registrada");
     expect(cenario.rpc.at(-1)).toMatchObject({ nome: "connect_registrar", argumentos: { p_tipo: "recarga", p_pedido: { metodo: "LINK", plano: 1718, linha: "41999998888" } } });
+  });
+
+  it("cancelamento recusado manda conferir o pedido original, sem afirmar envio ou pagamento", async () => {
+    const campos = { operacao: "00000000-0000-4000-8000-000000000009", motivo: "Cliente desistiu" };
+    await expect(enviar(cancelarOperacao, { ...campos, motivo: "a" })).rejects.toThrow("redirecionou para /connect?erro=motivo");
+    expect(cenario.rpc).toEqual([]);
+    cenario.erroDaRpc = { code: "22023" };
+    await expect(enviar(cancelarOperacao, campos)).rejects.toThrow("redirecionou para /connect?erro=cancelamento_nao_confirmado");
+    expect(cenario.rpc).toEqual([{ nome: "connect_cancelar", argumentos: { p_operacao: campos.operacao, p_motivo: campos.motivo } }]);
+    cenario.erroDaRpc = null;
+    const tela = await pagina(Connect, { erro: "cancelamento_nao_confirmado" });
+    expect(tela).toContain("O cancelamento não foi confirmado. Confira a situação do pedido original antes de registrar outro pedido ou pagar o Pix.");
+    await expect(enviar(cancelarOperacao, campos)).rejects.toThrow("redirecionou para /connect?ok=cancelada");
   });
 
   it("a liberação volta para a aba Integração Nogle", async () => {
