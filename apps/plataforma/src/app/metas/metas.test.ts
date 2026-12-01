@@ -54,6 +54,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
 }));
 
 import { definirMetas } from "./acoes";
+import ExtratoDoBonus from "./extrato/page";
 import Metas from "./page";
 
 // Só os componentes de apresentação das metas são executados; os compartilhados ficam como elementos.
@@ -162,11 +163,10 @@ describe("/metas, gestão (G4b)", () => {
     expect(p.indicador("Aparelhos")).toMatchObject({ valor: "12", detalhe: "30% de 40 · Abaixo do ritmo", tom: "atencao" });
     expect(p.indicador("Acessórios")).toMatchObject({ valor: "R$ 1.500,00", detalhe: "Meta não definida", tom: "neutro" });
     expect(p.indicador("Ora Connect confirmado")).toMatchObject({ valor: "9", detalhe: "Meta não definida" });
-    // Sem a rede, não há escolha de loja; o mês tem as quatro opções.
     expect(p.filtro("Loja")).toBeUndefined();
-    expect(p.filtro("Mês")?.opcoes.map((o) => [o.rotulo, o.href, o.ativo])).toEqual([
-      ["Setembro", "/metas?mes=2026-09", false], ["Outubro", "/metas?mes=2026-10", false], ["Este mês", "/metas", true], ["Dezembro", "/metas?mes=2026-12", false],
-    ]);
+    expect(p.doTipo("input")).toContainEqual(expect.objectContaining({
+      type: "month", name: "mes", defaultValue: "2026-11", min: "2025-11", max: "2027-11",
+    }));
   });
 
   it("ritmo da loja: barra do atingimento e traço do ritmo esperado hoje, só das medidas com meta, com a tabela", async () => {
@@ -397,6 +397,33 @@ const links = (l: { elementos: Elemento[] }) => l.elementos.filter((e) => typeof
 
 describe("/metas, bônus por meta (L9a)", () => {
   beforeEach(() => { cenario.respostas.bonus_do_mes = { data: BONUS, error: null }; });
+
+  it("preserva novembro escolhido na virada de mês ao ir para o extrato e voltar", async () => {
+    vi.setSystemTime(new Date("2026-12-01T02:59:00Z"));
+    cenario.permissoes = new Set(DONO);
+    const p = await pagina({ mes: "2026-11", loja: OUTRA, medida: "aparelhos" });
+    expect(p.doTipo("input")).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: "month", name: "mes", defaultValue: "2026-11" }),
+      expect.objectContaining({ name: "loja", value: OUTRA }),
+      expect.objectContaining({ name: "medida", value: "aparelhos" }),
+    ]));
+    const ir = links(p).find((href) => href.startsWith("/metas/extrato?"));
+    expect(ir).toBe(`/metas/extrato?mes=2026-11&loja=${OUTRA}&vendedor=${ANA}`);
+    const parametros = (href: string) => Object.fromEntries(new URL(href, "https://exemplo.invalid").searchParams);
+
+    const conferirExtrato = async () => {
+      const extrato = ler(await ExtratoDoBonus({ searchParams: Promise.resolve(parametros(ir!)) }));
+      const voltar = links(extrato).find((href) => href.startsWith("/metas?"));
+      expect(voltar).toBe(`/metas?mes=2026-11&loja=${OUTRA}`);
+      return voltar!;
+    };
+    // Tanto o extrato ainda em novembro quanto o aberto após a virada mantêm a escolha.
+    await conferirExtrato();
+    vi.setSystemTime(new Date("2026-12-01T03:01:00Z"));
+    const volta = await pagina(parametros(await conferirExtrato()));
+    expect(volta.doTipo("input")).toContainEqual(expect.objectContaining({ name: "mes", defaultValue: "2026-11" }));
+    expect((await pagina()).doTipo("input")).toContainEqual(expect.objectContaining({ name: "mes", defaultValue: "2026-12" }));
+  });
 
   it("a gestão: o bônus de cada vendedor, do maior para o menor, com as faixas que valem e o link do extrato", async () => {
     const p = await pagina();
