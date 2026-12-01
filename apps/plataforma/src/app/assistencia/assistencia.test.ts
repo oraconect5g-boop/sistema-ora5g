@@ -87,7 +87,7 @@ import Relatorios from "./relatorios/page";
 import NovaOrdem from "./nova/page";
 import Lista from "./page";
 
-const EXECUTAR = new Set(["EstadoDoPainel", "ProximosPassos", "FormularioDoPasso", "FiltroSegmentado", "ListaDados", "CartaoDoOrcamento", "CartaoDaCobranca", "CartaoDasPecas", "ConteudoDoRelatorio", "TabelaDoGrafico"]);
+const EXECUTAR = new Set(["BarraSegmentada", "EstadoDoPainel", "ProximosPassos", "FormularioDoPasso", "FiltroSegmentado", "ListaDados", "CartaoDoOrcamento", "CartaoDaCobranca", "CartaoDasPecas", "ConteudoDoRelatorio", "TabelaDoGrafico"]);
 function texto(v: unknown): string {
   const pedacos: string[] = [];
   const andar = (x: unknown): void => {
@@ -550,6 +550,15 @@ describe("relatórios da assistência (L12e)", () => {
     cenario.chamadas = [];
     await relatorio({ periodo: "ano", loja: "x" });
     expect(cenario.chamadas.find((c) => c.nome === "os_relatorio")?.argumentos).toEqual({ p_inicio: `${hoje.slice(0, 7)}-01`, p_fim: hoje, p_unidade: null });
+  });
+
+  it("duas entregas não viram duas cobranças quando uma venda foi cancelada depois da entrega", async () => {
+    cenario.respostas.os_relatorio = { data: resposta(), error: null };
+    const t = await relatorio();
+    expect(t).toContain("Entregues 2 · 40%");
+    expect(t).not.toContain("Entregues e cobradas");
+    expect(t).toContain("1 conserto cobrado no PDV");
+    expect(t).toContain("venda nº 77");
   });
 
   it("sem permissão: o aviso; sem a função no banco: indisponível; resposta que não fecha: falha, sem número", async () => {
