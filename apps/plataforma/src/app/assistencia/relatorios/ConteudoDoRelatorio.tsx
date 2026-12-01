@@ -38,7 +38,7 @@ export function ConteudoDoRelatorio({ r }: { r: RelatorioDaAssistencia }) {
           <EstadoVazio titulo="Nenhuma OS encerrada no período" icone={ClipboardCheck}>A leitura está funcionando; nada se encerrou nestes dias.</EstadoVazio>
         ) : (
           <BarraSegmentada rotulo="OS encerradas no período" formatar={numero} partes={[
-            { nome: "Entregues e cobradas", valor: s.entregues, serie: 1 },
+            { nome: "Entregues", valor: s.entregues, serie: 1 },
             { nome: "Devolvidas sem conserto", valor: s.devolvidasSemConserto, serie: 2 },
             { nome: "Devolvidas sem cobrar", valor: s.devolvidasSemCobrar, serie: 3 },
             { nome: "Canceladas", valor: s.canceladas, serie: "comparacao" },
