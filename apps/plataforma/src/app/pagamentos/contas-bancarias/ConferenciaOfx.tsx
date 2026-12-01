@@ -33,17 +33,31 @@ export function ConferenciaOfx({ referencia }: { referencia: AberturaOfx }) {
     } finally { if (tentativa.current === id) setLendo(false); }
   }
   return (
-    <details className="mt-3 text-sm">
-      <summary className="cursor-pointer font-semibold text-acao">Conferir saldo de um OFX</summary>
+    <details className="mt-3 min-w-0 text-sm">
+      <summary className="min-h-11 cursor-pointer touch-manipulation py-3 font-semibold text-acao">Conferir saldo de um OFX</summary>
       <p className="mt-2">O arquivo fica neste navegador. A conferência não importa o arquivo, não altera o saldo cadastrado e não concilia pagamentos.</p>
-      <fieldset className="mt-2 grid gap-2" onChange={limpar}>
+      <fieldset className="mt-2 grid min-w-0 grid-cols-1 gap-2" onChange={limpar}>
         <legend>Conferência de fechamento diário em BRL</legend>
-        <label>Arquivo OFX (até 2 MB) <input ref={arquivo} type="file" accept=".ofx" /></label>
-        <label>Código do banco na referência independente <input ref={banco} inputMode="numeric" maxLength={9} className="border border-borda" /></label>
-        <label><input ref={origem} type="checkbox" /> Confirmei o saldo inicial cadastrado em um fechamento bancário independente deste OFX.</label>
-        <label><input ref={periodo} type="checkbox" /> Confirmei no banco que o OFX cobre todos os movimentos entre os dois fechamentos diários, sem lacunas ou cortes intradiários.</label>
+        <label className="grid min-w-0 gap-1">
+          Arquivo OFX (até 2 MB)
+          <input ref={arquivo} type="file" accept=".ofx"
+            className="block min-h-11 w-full min-w-0 max-w-full touch-manipulation rounded-botao border border-borda file:mr-2 file:min-h-11 file:max-w-full file:bg-fundo file:px-3" />
+        </label>
+        <label className="grid min-w-0 gap-1">
+          Código do banco na referência independente
+          <input ref={banco} inputMode="numeric" maxLength={9}
+            className="min-h-11 w-full min-w-0 touch-manipulation rounded-botao border border-borda px-3 text-base" />
+        </label>
+        <label className="flex min-h-11 cursor-pointer touch-manipulation items-start gap-2 py-2">
+          <input ref={origem} type="checkbox" className="mt-0.5 size-5 shrink-0" />
+          <span>Confirmei o saldo inicial cadastrado em um fechamento bancário independente deste OFX.</span>
+        </label>
+        <label className="flex min-h-11 cursor-pointer touch-manipulation items-start gap-2 py-2">
+          <input ref={periodo} type="checkbox" className="mt-0.5 size-5 shrink-0" />
+          <span>Confirmei no banco que o OFX cobre todos os movimentos entre os dois fechamentos diários, sem lacunas ou cortes intradiários.</span>
+        </label>
       </fieldset>
-      <button type="button" disabled={lendo} onClick={conferir} className="mt-2 rounded-botao border border-borda px-3 py-2 font-semibold text-acao">{lendo ? "Lendo o arquivo…" : "Conferir sem importar"}</button>
+      <button type="button" disabled={lendo} onClick={conferir} className="mt-2 min-h-11 touch-manipulation rounded-botao border border-borda px-3 py-2 font-semibold text-acao">{lendo ? "Lendo o arquivo…" : "Conferir sem importar"}</button>
       <div role="status" className="mt-2">
         {resultado?.estado === "indisponivel" && <p>Comparação indisponível. {motivoOfx[resultado.motivo]}</p>}
         {resultado && resultado.estado !== "indisponivel" && (
