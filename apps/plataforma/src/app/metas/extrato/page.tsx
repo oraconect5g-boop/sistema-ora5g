@@ -45,7 +45,8 @@ export default async function ExtratoDoBonus({ searchParams }: { searchParams: P
   const gestao = permissoes.has("metas.gerir") || permissoes.has("metas.ver_unidade");
   const agora = new Date();
   const hoje = mesDeHoje(agora);
-  const mes = mesDoEndereco(textoDoParametro(parametros.mes), agora) ?? hoje;
+  const mesEscolhido = mesDoEndereco(textoDoParametro(parametros.mes), agora);
+  const mes = mesEscolhido ?? hoje;
   const fase = faseDoMes(mes, agora);
   const cadastro = gestao && permissoes.has("venda.ver_todas") ? await lojasQueVendem(supabase, "metas") : null;
   const loja = cadastro?.find((l) => l.id === textoDoParametro(parametros.loja)) ?? turno;
@@ -54,7 +55,7 @@ export default async function ExtratoDoBonus({ searchParams }: { searchParams: P
   const pedido = textoDoParametro(parametros.vendedor);
   const vendedor = gestao && ehUuid(pedido) ? pedido : usuario.id;
   const proprio = vendedor === usuario.id;
-  const mesNoEndereco = mes === hoje ? null : mes.slice(0, 7);
+  const mesNoEndereco = mesEscolhido?.slice(0, 7) ?? null;
   const enderecoDe = (valores: { mes?: string | null; vendedor?: string | null }) => endereco("/metas/extrato", {
     mes: valores.mes === undefined ? mesNoEndereco : valores.mes,
     loja: lojaNoEndereco,
@@ -94,7 +95,7 @@ export default async function ExtratoDoBonus({ searchParams }: { searchParams: P
       />
       <CarimboDaImpressao texto={`Ora 5G · extrato do bônus · ${nome ?? "próprio"} · ${loja.nome} · ${nomeDoMes(mes)} · impresso em ${geradoEm(agora)}`} />
       <div className="nao-imprimir flex flex-col gap-3">
-        <FiltroSegmentado rotulo="Mês" opcoes={opcoesDeMes(mes, agora).map((o) => ({ href: enderecoDe({ mes: o.mes === hoje ? null : o.mes.slice(0, 7) }), rotulo: o.rotulo, ativo: o.mes === mes }))} />
+        <FiltroSegmentado rotulo="Mês" opcoes={opcoesDeMes(mes, agora).map((o) => ({ href: enderecoDe({ mes: o.mes.slice(0, 7) }), rotulo: o.rotulo, ativo: o.mes === mes }))} />
         {gestao && pessoas.length > 0 && (
           <FiltroSegmentado
             rotulo="Vendedor"
