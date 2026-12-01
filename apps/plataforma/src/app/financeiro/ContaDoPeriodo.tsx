@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Aviso, Cartao, Selo } from "../../componentes/ui";
 import {
-  conferenciaFecha, desfeitoFecha, fatosDesfeitos, parteFecha, valorDesfeito, vendasDoDesfeitoQueNaoFecham, vendasQueNaoFecham,
+  conferenciaFecha, desfeitoFecha, fatosDesfeitos, parteFecha, valorDesfeito,
   type Conferencia, type Desfeito, type ParteDaConferencia,
 } from "../../lib/financeiro/conferencia";
 import { brl, numero } from "../../lib/formato";
@@ -75,7 +75,7 @@ function ContaDasVendas({ c }: { c: Conferencia }) {
   ];
   return (
     <>
-      <Veredito fecha={fecha} texto={fecha ? `A conta fecha: ${vendas(c.vendas)}, ${brl(c.vendido)} vendidos.` : `A conta não fecha em ${vendas(vendasQueNaoFecham(c))}, de ${numero(c.vendas)}.`} />
+      <Veredito fecha={fecha} texto={fecha ? `A conta fecha: ${vendas(c.vendas)}, ${brl(c.vendido)} vendidos.` : "A conta não fecha. Confira as diferenças por área."} />
       <ul className="mt-3 grid gap-2 lg:grid-cols-3">
         <Lado titulo="Pagamentos" parte={p}
           texto={`O vendido (${brl(c.vendido)}) é a soma de: ${partes.join(" + ")}.`}
@@ -114,7 +114,7 @@ function ContaDoDesfeito({ d }: { d: Desfeito }) {
   ];
   return (
     <>
-      <Veredito fecha={fecha} texto={fecha ? `O desfeito fecha: ${fatos(d)}, ${brl(total)}.` : `O desfeito não fecha em ${vendas(vendasDoDesfeitoQueNaoFecham(d))}.`} />
+      <Veredito fecha={fecha} texto={fecha ? `O desfeito fecha: ${fatos(d)}, ${brl(total)}.` : "O desfeito não fecha. Confira as diferenças por área."} />
       <ul className="mt-3 grid gap-2 lg:grid-cols-3">
         <Lado titulo="Destino do valor" parte={d.destino}
           texto={`O desfeito (${brl(total)}) é a soma de: ${destinos.length > 0 ? destinos.join(" + ") : brl(0)}.`}

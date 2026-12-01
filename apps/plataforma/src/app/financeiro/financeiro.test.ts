@@ -367,7 +367,7 @@ describe("/financeiro: a conta do período (FIN-001a)", () => {
     };
     const t = await tela();
     for (const trecho of [
-      "A conta não fecha em 2 vendas, de 20.", "Diferença de R$ 0,00 em 2 vendas.", "As vendas que não fecham:", "Diferença de 1 unidade em 1 venda.",
+      "A conta não fecha. Confira as diferenças por área.", "Diferença de R$ 0,00 em 2 vendas.", "As vendas que não fecham:", "Diferença de 1 unidade em 1 venda.",
       "A venda que não fecha:", "Isto não deveria acontecer", "nada foi corrigido sozinho",
     ]) expect(t, trecho).toContain(trecho);
     expect(t).toMatch(/\/vendas\/v-12/);
@@ -486,7 +486,7 @@ describe("/financeiro: o que foi desfeito no período (FIN-001b)", () => {
     };
     const t = await tela();
     for (const trecho of [
-      "A conta fecha: 20 vendas, R$ 4.281,00 vendidos.", "O desfeito não fecha em 2 vendas.", "Diferença de R$ 1,00 em 1 venda.", "Diferença de R$ 5,00 em 2 vendas.",
+      "A conta fecha: 20 vendas, R$ 4.281,00 vendidos.", "O desfeito não fecha. Confira as diferenças por área.", "Diferença de R$ 1,00 em 1 venda.", "Diferença de R$ 5,00 em 2 vendas.",
       "Diferença de 0 unidades em 1 venda.", "Todo cancelamento e toda devolução gravam o destino do valor, o estorno no caixa e a volta ao estoque de uma vez.", "nada foi corrigido sozinho",
     ]) expect(t, trecho).toContain(trecho);
     for (const venda of ["v-12", "v-13", "v-14"]) expect(t).toContain(`/vendas/${venda}`);
