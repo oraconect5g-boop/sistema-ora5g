@@ -42,4 +42,11 @@ describe("QR Code (CONNECT-l)", () => {
     expect(props.children.map((c) => c.props.fill)).toEqual(["#ffffff", "#000000"]);
     expect(props.children[1]?.props.d).toMatch(/^M\d+ \d+h\d+/);
   });
+
+  it("o SVG não arredonda nem com o rounded-botao (999px): os quadrados dos cantos ficam inteiros para a câmera", () => {
+    const qr = QrCode({ texto: "https://pagamento.invalid/1", rotulo: "QR Code do pagamento", className: "size-40 shrink-0 rounded-botao bg-white" });
+    const props = qr.props as { className: string; style?: Record<string, unknown> };
+    expect(props.className).toContain("rounded-botao");
+    expect(props.style).toEqual({ borderRadius: 0 });
+  });
 });

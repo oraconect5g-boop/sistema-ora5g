@@ -21,8 +21,10 @@ export function desenhoDoQr(texto: string): { lado: number; caminho: string } {
 
 export function QrCode({ texto, rotulo, className = "size-40" }: { texto: string; rotulo: string; className?: string }) {
   const { lado, caminho } = desenhoDoQr(texto);
+  // O SVG nunca arredonda (o estilo na linha vence o rounded-* de quem usa): com o rounded-botao (999px), o QR virava um
+  // círculo e perdia os quadrados dos cantos, que a câmera procura para ler.
   return (
-    <svg role="img" aria-label={rotulo} viewBox={`0 0 ${lado} ${lado}`} shapeRendering="crispEdges" className={className}>
+    <svg role="img" aria-label={rotulo} viewBox={`0 0 ${lado} ${lado}`} shapeRendering="crispEdges" className={className} style={{ borderRadius: 0 }}>
       <rect width={lado} height={lado} fill="#ffffff" />
       <path d={caminho} fill="#000000" />
     </svg>
