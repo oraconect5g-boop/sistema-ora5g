@@ -212,6 +212,21 @@ describe("a OS: passos de cada papel, fotos, aviso e trilha (L12a)", () => {
     expect(tecnico).not.toContain("Mandar o comprovante");
   });
 
+  it("prévia de chegada ao técnico aparece só após recebimento e fica separada da retirada manual", async () => {
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA })];
+    cenario.tabelas.os_eventos = [evento("enviada_ao_tecnico")];
+    expect(await tela()).not.toContain("Prévia do aviso de recebimento");
+    cenario.tabelas.os_eventos = [evento("recebida_pelo_tecnico")];
+    const recebido = await tela();
+    expect(recebido).toContain("Prévia do aviso de recebimento");
+    expect(recebido).not.toContain("Avisar que o aparelho chegou");
+    cenario.tabelas.ordens_servico = [os({ local: "loja" })];
+    cenario.tabelas.os_eventos = [evento("recebida_pelo_tecnico"), evento("recebida_na_loja")];
+    const voltou = await tela();
+    expect(voltou).not.toContain("Prévia do aviso de recebimento");
+    expect(voltou).toContain("Avisar que o aparelho chegou");
+  });
+
   it("de volta na loja, o aviso de chegada aparece; encerrada, mostra o motivo e nenhum passo", async () => {
     cenario.tabelas.os_eventos = [evento("aberta"), evento("enviada_ao_tecnico"), evento("recebida_na_loja")];
     expect(await tela()).toContain("Avisar que o aparelho chegou");
