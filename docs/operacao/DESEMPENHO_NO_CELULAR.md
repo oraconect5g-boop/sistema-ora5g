@@ -37,6 +37,8 @@ Medido no build de 15/11/2026 (79 telas):
 
 O CSS é um arquivo só para todas as telas: 15,6 KB, com limite de 20 KB.
 
+Desde o ONLINE-001 (vitrine V6, 02/12/2026), a home pública (`/`) e a vitrine principal da loja (`/loja`) carregam também o CSS da vitrine (cerca de 8 KB comprimidos): 24,8 e 24,5 KB no total, com limite de 26 KB, as duas únicas exceções do orçamento (o motivo está no arquivo do orçamento). O CSS comum a todas as telas ficou em 16,4 KB.
+
 Até o QUAL-010b, quatro telas (o catálogo, as fotos em lote, a OS da assistência e a segurança da conta) carregavam na primeira visita o cliente do Supabase no navegador (67 KB comprimidos), que envia as fotos direto ao armazenamento privado e cadastra o segundo fator. Elas eram exceções do orçamento, com limite de 260 KB. Desde o QUAL-010b, o cliente vem só quando a pessoa envia a foto ou mexe no celular (`apps/plataforma/src/lib/supabase/navegador.ts`): as quatro telas caíram cerca de 66 KB cada, e o orçamento ficou sem exceções.
 
 ## 2. O tempo num celular simulado (manual)

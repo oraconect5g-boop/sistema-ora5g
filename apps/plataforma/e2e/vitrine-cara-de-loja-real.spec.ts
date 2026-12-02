@@ -30,7 +30,9 @@ test.describe("a cara de loja da loja online, no site no ar (ONLINE-g)", () => {
       const p = await celular.newPage();
       await test.step("no celular: o topo, as vantagens, as categorias, a seção e o rodapé", async () => {
         await p.goto("/loja");
-        await expect(p.getByRole("heading", { level: 1, name: "Tudo para o seu celular, com retirada na loja" })).toBeVisible();
+        // ONLINE-001 (vitrine V6, 02/12): a vitrine principal abre com o topo da V6; o título do catálogo real passa a h2.
+        await expect(p.getByRole("heading", { level: 1, name: "Troque de celular." })).toBeVisible();
+        await expect(p.getByRole("heading", { level: 2, name: "Tudo para o seu celular, com retirada na loja" })).toBeVisible();
         const vantagens = p.getByRole("list", { name: "Como funciona" });
         for (const titulo of ["Retire na loja", "Reserva por 24 horas", "Pague na retirada"]) await expect(vantagens.getByText(titulo)).toBeVisible();
         const categorias = p.getByRole("navigation", { name: "Categorias" });

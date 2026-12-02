@@ -2,6 +2,10 @@ import { Store } from "lucide-react";
 import type { Metadata } from "next";
 
 import { EstadoVazio } from "../../componentes/ui";
+import { Movimento } from "../../componentes/vitrine/Movimento";
+import { archivo } from "../../componentes/vitrine/partes";
+import { Aparelhos, Credito, HeroDaLoja, Modelos } from "../../componentes/vitrine/secoes";
+import "../../componentes/vitrine/vitrine.css";
 import { buscaDaVitrine, ehUuidDaVitrine, linksDasFotos, organizacaoDaLoja, paginaDaVitrine, type Vitrine } from "../../lib/loja/vitrine";
 import { textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 import { clienteSupabaseServidor } from "../../lib/supabase/servidor";
@@ -30,5 +34,21 @@ export default async function Loja({ searchParams }: { searchParams: Promise<{ b
   }
   const vitrine = data as unknown as Vitrine;
   const fotos = await linksDasFotos(supabase, vitrine.produtos.map((p) => p.foto));
-  return <VitrineDaLoja vitrine={vitrine} fotos={fotos} busca={busca} categoria={categoria} />;
+  if (busca || categoria || pagina !== 1) return <VitrineDaLoja vitrine={vitrine} fotos={fotos} busca={busca} categoria={categoria} />;
+  // ONLINE-001 (vitrine V6): a vitrine principal abre com o topo da loja, os modelos deslizáveis, os aparelhos em destaque
+  // e o pedido de análise de crédito; embaixo, o catálogo real, igual (preço do balcão e estoque das lojas).
+  return (
+    <>
+      <div className={`ora-site ora-brand ora-loja ${archivo.variable}`}>
+        <HeroDaLoja />
+        <Modelos />
+        <Aparelhos modelosDoIphone="#catalogo" modelosDeCelular="#catalogo" />
+        <Credito />
+        <Movimento />
+      </div>
+      <div id="catalogo" className="mx-auto w-full max-w-6xl px-4 py-6">
+        <VitrineDaLoja vitrine={vitrine} fotos={fotos} busca={busca} categoria={categoria} nivelDoTitulo={2} />
+      </div>
+    </>
+  );
 }

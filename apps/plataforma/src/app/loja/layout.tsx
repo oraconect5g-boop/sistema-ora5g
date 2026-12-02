@@ -35,7 +35,8 @@ export default async function LayoutDaLoja({ children }: { children: ReactNode }
           </nav>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+      {/* ONLINE-001: a vitrine principal abre com os blocos da V6 de ponta a ponta; o catálogo volta à largura de sempre */}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 has-[.ora-loja]:max-w-none has-[.ora-loja]:px-0 has-[.ora-loja]:pt-0">{children}</main>
       {/* ONLINE-g: o rodapé de loja: a marca, como comprar e o pedido; embaixo, o aviso dos preços e das imagens. */}
       <footer className="mt-6 bg-navegacao text-white/75">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-3">

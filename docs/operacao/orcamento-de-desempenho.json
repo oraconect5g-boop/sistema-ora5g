@@ -3,5 +3,8 @@
   "medido_em": "2026-11-15",
   "js_gzip_max_kb": 200,
   "css_gzip_max_kb": 20,
-  "excecoes": {}
+  "excecoes": {
+    "/": { "css_gzip_max_kb": 26, "motivo": "ONLINE-001 (vitrine V6, 02/12/2026): a home pública usa o CSS da prévia que o proprietário testou (cerca de 8,4 KB comprimidos, apps/plataforma/src/componentes/vitrine/vitrine.css) além do CSS comum (16,4 KB). Ele só entra aqui e na vitrine principal da loja; as outras telas continuam no limite de 20 KB. O JavaScript do movimento e o Three.js vêm em pedaços à parte, depois da página, e não contam." },
+    "/loja": { "css_gzip_max_kb": 26, "motivo": "ONLINE-001 (vitrine V6, 02/12/2026): a vitrine principal da loja abre com os blocos da V6 (o mesmo vitrine.css da home, cerca de 8,1 KB comprimidos) além do CSS comum (16,4 KB). As páginas do produto, do carrinho e do pedido não carregam esse CSS e seguem no limite de 20 KB." }
+  }
 }
