@@ -6,9 +6,11 @@
 // encontrada", os avisos de falha ou de indisponível que a tela mostra e os erros do navegador. Não envia formulário
 // nenhum. No fim, sai.
 //
-// As travas são as da ronda só de leitura de 01/12/2026 (scripts/travas-da-varredura.mjs):
-// - nenhum pedido a /vender, /reservas-do-site, /connect, /conta ou "Dados para emitir" (/notas/<id>/emitir) sai do
-//   navegador, nem o do pré-carregamento, nem o do redirecionamento de uma navegação, e o pré-carregamento de qualquer
+// As travas são as da ronda só de leitura de 01/12/2026 e, desde 02/12, as das telas que gravam o acesso ao cliente
+// (scripts/travas-da-varredura.mjs):
+// - nenhum pedido a /vender, /reservas-do-site, /connect, /conta, "Dados para emitir" (/notas/<id>/emitir), à ficha do
+//   cliente (/clientes/<id>, com os dados do titular) ou à "Nova OS" com o cliente (/assistencia/nova?cliente=<id>) sai
+//   do navegador, nem o do pré-carregamento, nem o do redirecionamento de uma navegação, e o pré-carregamento de qualquer
 //   tela é recusado;
 // - depois do login, todo pedido que não é GET nem HEAD é abortado e contado (antes, só passa o envio do próprio login);
 // - o service worker do site fica bloqueado, porque o que passa por ele escapa das travas;
@@ -30,7 +32,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
-import { destinoDoPedido, foraDaVarredura, molde } from "./travas-da-varredura.mjs";
+import { destinoDoPedido, foraDaVarredura, molde, moldeDoPedido } from "./travas-da-varredura.mjs";
 
 const require = createRequire(new URL("../apps/plataforma/package.json", import.meta.url));
 const { chromium } = require("@playwright/test");
@@ -66,10 +68,10 @@ const escapadas = new Map(); // "MÉTODO molde" que chegou ao site apesar das tr
 const doMomento = { abortados: [], escapadas: [] }; // o da tela em visita
 let logado = false;
 const contar = (mapa, chave) => mapa.set(chave, (mapa.get(chave) ?? 0) + 1);
-const barrar = (rota, destino, metodo, caminho) => {
-  if (destino === "bloquear") contar(bloqueadas, molde(caminho));
+const barrar = (rota, destino, metodo, endereco) => {
+  if (destino === "bloquear") contar(bloqueadas, moldeDoPedido(endereco));
   if (destino === "abortar") {
-    const escrita = `${metodo} ${molde(caminho)}`;
+    const escrita = `${metodo} ${moldeDoPedido(endereco)}`;
     contar(abortados, escrita);
     doMomento.abortados.push(escrita);
   }
@@ -77,9 +79,10 @@ const barrar = (rota, destino, metodo, caminho) => {
 };
 await contexto.route("**/*", async (rota) => {
   const pedido = rota.request();
-  const caminho = new URL(pedido.url()).pathname;
-  const destino = destinoDoPedido({ caminho, metodo: pedido.method(), preCarga: Boolean(pedido.headers()["next-router-prefetch"]), logado });
-  if (destino !== "seguir") return barrar(rota, destino, pedido.method(), caminho);
+  const { pathname, search } = new URL(pedido.url());
+  const endereco = pathname + search;
+  const destino = destinoDoPedido({ endereco, metodo: pedido.method(), preCarga: Boolean(pedido.headers()["next-router-prefetch"]), logado });
+  if (destino !== "seguir") return barrar(rota, destino, pedido.method(), endereco);
   if (!pedido.isNavigationRequest()) return rota.continue();
   // O Playwright não passa pela rota os saltos de um redirecionamento (o 3xx do servidor): o navegador seguiria um 307
   // para /vender sem as travas verem. Por isso a navegação é buscada aqui sem seguir o salto, e o salto para rota
@@ -88,8 +91,11 @@ await contexto.route("**/*", async (rota) => {
   try {
     const resposta = await rota.fetch({ maxRedirects: 0, timeout: 45_000 });
     const salto = resposta.status() >= 300 && resposta.status() < 400 ? resposta.headers().location : undefined;
-    const alvo = salto ? new URL(salto, pedido.url()).pathname : null;
-    if (alvo && destinoDoPedido({ caminho: alvo, metodo: "GET", preCarga: false, logado }) === "bloquear") return await barrar(rota, "bloquear", "GET", alvo);
+    const alvo = salto ? new URL(salto, pedido.url()) : null;
+    const enderecoDoSalto = alvo ? alvo.pathname + alvo.search : null;
+    if (enderecoDoSalto && destinoDoPedido({ endereco: enderecoDoSalto, metodo: "GET", preCarga: false, logado }) === "bloquear") {
+      return await barrar(rota, "bloquear", "GET", enderecoDoSalto);
+    }
     return await rota.fulfill({ response: resposta });
   } catch {
     return rota.abort("failed").catch(() => undefined);
@@ -105,8 +111,8 @@ pagina.on("response", (r) => {
   if (r.status() >= 400 && u.origin === url && !u.pathname.startsWith("/_next/static")) respostasRuins.push(`${r.status()} ${u.pathname}${u.search}`);
   // A rede de segurança: resposta do site a rota proibida, ou a escrita depois do login, é pedido que chegou lá apesar das
   // travas. Fica anotado, e a varredura sai com erro.
-  if (u.origin === url && destinoDoPedido({ caminho: u.pathname, metodo: r.request().method(), preCarga: false, logado }) !== "seguir") {
-    const escapada = `${r.request().method()} ${molde(u.pathname)}`;
+  if (u.origin === url && destinoDoPedido({ endereco: u.pathname + u.search, metodo: r.request().method(), preCarga: false, logado }) !== "seguir") {
+    const escapada = `${r.request().method()} ${moldeDoPedido(u.pathname + u.search)}`;
     contar(escapadas, escapada);
     doMomento.escapadas.push(escapada);
   }
