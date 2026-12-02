@@ -1,69 +1,70 @@
-import { ArrowRight, ChartColumn, MessageCircle, Package, ShoppingBag, ShoppingCart, Signal, Target, Wallet, Wrench } from "lucide-react";
+import { ArrowRight, ShoppingBag } from "lucide-react";
+import Link from "next/link";
 
 import { Marca } from "../componentes/Marca";
 import { BotaoLink } from "../componentes/ui";
 
-// Calculada a cada acesso: o ambiente (desenvolvimento, homologação, produção) vem do servidor.
+import estilos from "./vitrine-v6.module.css";
+
+// Mantém a decisão de disponibilidade da demonstração no servidor.
 export const dynamic = "force-dynamic";
 
-const MODULOS = [
-  { icone: ShoppingCart, titulo: "Vendas e PDV", texto: "Venda pelo celular, com IMEI, desconto dentro da regra e pagamento misto." },
-  { icone: Package, titulo: "Estoque e IMEI", texto: "Cada aparelho rastreado por loja, com reserva, transferência e contagem." },
-  { icone: Signal, titulo: "Ora Connect", texto: "Chips, ativações, portabilidades e recargas por vendedor." },
-  { icone: Wallet, titulo: "Caixa e financeiro", texto: "Recebimentos por meio, conciliação, financeiras e notas." },
-  { icone: Target, titulo: "Metas e desempenho", texto: "Produção de cada vendedor, metas do dia e da loja." },
-  { icone: MessageCircle, titulo: "Clientes e WhatsApp", texto: "Busca exata, histórico e atendimento com IA supervisionada." },
-  { icone: Wrench, titulo: "Assistência técnica", texto: "Ordens de serviço com etapas, orçamento e entrega." },
-  { icone: ChartColumn, titulo: "Relatórios", texto: "Painéis da rede, da loja e do vendedor, com gráficos." },
-];
-
-const AMBIENTES: Record<string, string> = { development: "desenvolvimento", homologacao: "homologação", producao: "produção" };
-
 export default function Inicio() {
-  const ambiente = process.env.APP_ENV;
-  // A demonstração fica no ar em todo ambiente, isolada (DEMO-a, ADR-022); ORA_DEMO_DESLIGADA=1 a tira do ar.
   const demonstracao = process.env.ORA_DEMO_DESLIGADA !== "1";
   return (
-    <main className="relative min-h-dvh overflow-hidden bg-navegacao text-white">
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(60rem_40rem_at_80%_-10%,rgba(19,217,199,0.18),transparent),radial-gradient(40rem_30rem_at_0%_110%,rgba(42,120,214,0.18),transparent)]" />
-      <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:linear-gradient(rgba(255,255,255,.6)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.6)_1px,transparent_1px)] [background-size:44px_44px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
-
-      <div className="relative mx-auto flex min-h-dvh max-w-6xl flex-col px-4 py-6 sm:px-6">
-        <header className="flex items-center justify-between gap-3">
+    <main className="min-h-dvh bg-[#080c16] text-[#f4f6ff]">
+      <div className="mx-auto max-w-7xl px-4 sm:px-8">
+        <header className="flex min-h-20 flex-wrap items-center justify-between gap-3 border-b border-white/15">
           <Marca claro tamanho="text-2xl" />
-          {/* A01 (adendo do Codex de 16/11): quem compra vai à loja online; a equipe entra na plataforma, separado. */}
-          <nav aria-label="Acesso" className="flex items-center gap-2">
-            <BotaoLink href="/loja" tamanho="sm" className="bg-destaque text-navegacao shadow-none hover:bg-teal-300"><ShoppingBag aria-hidden className="size-4" /> Comprar</BotaoLink>
+          <nav aria-label="Acesso" className="flex items-center gap-3">
+            <BotaoLink href="/loja" tamanho="sm" className="bg-[#c8d8ff] text-[#0a1428] shadow-none hover:bg-white">Comprar</BotaoLink>
             <BotaoLink href="/entrar" variante="claro" tamanho="sm">Entrar</BotaoLink>
           </nav>
         </header>
 
-        <section className="flex flex-1 flex-col justify-center py-14 sm:py-20">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-destaque">Plataforma própria · 11 lojas</p>
-          <h1 className="mt-4 max-w-3xl text-4xl font-bold leading-[1.08] tracking-tight sm:text-6xl">
-            Plataforma de gestão integrada
-          </h1>
-          <p className="mt-5 max-w-2xl text-lg text-slate-300">
-            Vendas, estoque, clientes, financeiro e Ora Connect em um só lugar, do celular do vendedor ao painel da diretoria.
-          </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <BotaoLink href="/entrar" tamanho="lg" className="bg-destaque text-navegacao shadow-none hover:bg-teal-300">Entrar na plataforma <ArrowRight aria-hidden className="size-5" /></BotaoLink>
-            {demonstracao && <BotaoLink href="/demo" tamanho="lg" variante="claro">Ver demonstração (dados fictícios)</BotaoLink>}
+        <section className={`${estilos.abertura} border-b border-white/15 py-16 sm:py-24`}>
+          <span className={estilos.palavra} aria-hidden="true">Conecta</span>
+          <span className={estilos.globo} aria-hidden="true" />
+          <div>
+            <h1 className="max-w-4xl text-[clamp(2.65rem,7.5vw,7rem)] font-semibold leading-[.99] tracking-[-.065em]">
+              <span className={`${estilos.linha} block`}>Seu próximo celular.</span>
+              <span className={`${estilos.linha} block text-[#b8ccff]`}>Sua linha com a Ora.</span>
+            </h1>
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-[#e1e8f8] sm:text-xl">Confira os celulares e acessórios da Ora 5G, escolha a loja e retire pessoalmente.</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <BotaoLink href="/loja" tamanho="lg" className="bg-[#c8d8ff] text-[#0a1428] shadow-none hover:bg-white">
+                <ShoppingBag aria-hidden className="size-5" /> Ver loja
+              </BotaoLink>
+              <BotaoLink href="#ora-connect" tamanho="lg" variante="claro">Ora Connect <ArrowRight aria-hidden className="size-5" /></BotaoLink>
+            </div>
+            <Link href="#boleto" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[#b8ccff] underline underline-offset-4">Condições do boleto</Link>
           </div>
         </section>
 
-        <ul className="grid gap-3 pb-10 sm:grid-cols-2 lg:grid-cols-4">
-          {MODULOS.map((m) => (
-            <li key={m.titulo} className="rounded-2xl bg-white/[0.04] p-4 ring-1 ring-inset ring-white/10 backdrop-blur">
-              <span className="grid size-9 place-items-center rounded-xl bg-destaque/15 text-destaque"><m.icone aria-hidden className="size-[18px]" /></span>
-              <p className="mt-3 font-semibold">{m.titulo}</p>
-              <p className="mt-1 text-sm text-slate-400">{m.texto}</p>
-            </li>
-          ))}
-        </ul>
+        <div className="grid gap-8 py-12 sm:grid-cols-2 sm:py-20">
+          <section id="boleto" className="rounded-3xl border border-white/15 p-6 sm:p-8">
+            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Celular no boleto</h2>
+            <p className="mt-3 max-w-md leading-relaxed text-[#d1dbef]">Consulte as condições com a equipe na loja. A compra no boleto está sujeita à análise de crédito.</p>
+            <Link href="/loja" className="mt-3 inline-flex min-h-11 items-center gap-2 font-semibold text-[#b8ccff] underline underline-offset-4">
+              Ver celulares na loja <ArrowRight aria-hidden className="size-4" />
+            </Link>
+          </section>
+          <section id="ora-connect" className="rounded-3xl border border-white/15 p-6 sm:p-8">
+            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Ora Connect</h2>
+            <p className="mt-3 max-w-md leading-relaxed text-[#d1dbef]">A equipe da Ora orienta a ativação de uma nova linha ou a portabilidade do seu número.</p>
+            <ul className="mt-3 flex flex-wrap gap-x-5 text-[#b8ccff]">
+              <li><Link href="/connect/ativar" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Ativação · equipe</Link></li>
+              <li><Link href="/connect/portabilidade" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Portabilidade · equipe</Link></li>
+            </ul>
+          </section>
+        </div>
 
-        <footer className="border-t border-white/10 pt-4 text-xs text-slate-500">
-          Sistema em desenvolvimento · ambiente {ambiente ? (AMBIENTES[ambiente] ?? ambiente) : "não configurado"}
+        <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-white/15 py-6 text-sm text-[#b7c4dd]">
+          <Marca claro tamanho="text-xl" />
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            <Link href="/entrar" className="underline underline-offset-4">Acesso da equipe</Link>
+            {demonstracao && <Link href="/demo" className="underline underline-offset-4">Demonstração com dados fictícios</Link>}
+          </div>
         </footer>
       </div>
     </main>
