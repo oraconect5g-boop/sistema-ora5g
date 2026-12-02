@@ -18,7 +18,9 @@ create table privado.referencias_comerciais (
   unique (organizacao_id, cnpj),
   foreign key (unidade_id, organizacao_id) references public.unidades (id, organizacao_id)
 );
+create index referencias_comerciais_unidade_organizacao on privado.referencias_comerciais (unidade_id, organizacao_id);
 alter table privado.referencias_comerciais enable row level security;
+comment on table privado.referencias_comerciais is 'Acesso só por função autorizada; referência comercial privada sem leitura direta pelos papéis da aplicação.';
 revoke all on table privado.referencias_comerciais from public, anon, authenticated, service_role;
 
 create function privado.unidade_com_cadastro_comercial(p_unidade public.unidades)
