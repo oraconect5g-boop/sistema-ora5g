@@ -10,6 +10,17 @@ create index unidades_referencia_comercial on public.unidades (unidade_referenci
 comment on column public.unidades.unidade_referencia_comercial_id is
   'Vínculo operacional explícito para referência comercial, sem herdar configuração fiscal, estoque ou permissões.';
 
+-- Identidade comercial isolada: sem reatribuir empresa nem usar o documento na emissão fiscal.
+create table privado.referencias_comerciais (
+  unidade_id uuid primary key,
+  organizacao_id uuid not null,
+  cnpj text not null check (privado.cnpj_valido(cnpj)),
+  unique (organizacao_id, cnpj),
+  foreign key (unidade_id, organizacao_id) references public.unidades (id, organizacao_id)
+);
+alter table privado.referencias_comerciais enable row level security;
+revoke all on table privado.referencias_comerciais from public, anon, authenticated, service_role;
+
 create function privado.unidade_com_cadastro_comercial(p_unidade public.unidades)
 returns boolean
 language sql
@@ -20,11 +31,12 @@ as $$
     select 1
     from public.unidades r
     join public.empresas e on e.id = r.empresa_id and e.organizacao_id = r.organizacao_id
-    where r.id = p_unidade.unidade_referencia_comercial_id
+    left join privado.referencias_comerciais rc on rc.unidade_id = r.id and rc.organizacao_id = r.organizacao_id
+    where r.id in (p_unidade.id, p_unidade.unidade_referencia_comercial_id)
       and r.organizacao_id = p_unidade.organizacao_id
       and r.tipo = 'loja_fisica' and r.status = 'ativa' and e.status = 'ativa'
-      -- O CNPJ próprio é validado pelo cadastro. Não seguir outro vínculo nem completar a raiz.
-      and r.cnpj is not null
+      -- Um documento registrado na própria unidade (legal ou comercial) serve. Não seguir cadeias.
+      and (r.cnpj is not null or rc.unidade_id is not null)
   );
 $$;
 revoke all on function privado.unidade_com_cadastro_comercial(public.unidades) from public, anon, authenticated;

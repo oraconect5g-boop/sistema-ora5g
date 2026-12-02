@@ -7,8 +7,8 @@ import { readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
-import { ids, montarCenario } from "./cenario";
+import { cnpj, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { ids, montarCenario, RAIZ } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
 let db: PGlite;
@@ -86,6 +86,26 @@ describe("o pedido pelo visitante (ONLINE-d)", () => {
     expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);
     await db.query(mapear, [ids.lojaC, null]);
     await db.query(mapear, [ids.lojaA, ids.lojaB]);
+    // A Loja B agora depende de identidade comercial privada, sem mudar empresa ou emissor fiscal.
+    await db.query("update public.unidades set cnpj = null where id = $1", [ids.lojaB]);
+    const cadastroFiscal = () => db.query(
+      "select empresa_id, cnpj, unidade_emissora_id from public.unidades where id = $1", [ids.lojaB]);
+    const fiscalAntes = (await cadastroFiscal()).rows;
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);
+    const cadastrar = "insert into privado.referencias_comerciais (unidade_id, organizacao_id, cnpj) values ($1, $2, $3)";
+    const documento = cnpj(RAIZ, "0090");
+    expect(await erroDe(() => db.query(cadastrar, [ids.lojaB, ids.outraOrganizacao, documento]))).toBe("23503");
+    expect(await erroDe(() => db.query(cadastrar, [ids.lojaB, ids.organizacao, RAIZ]))).toBe("23514");
+    expect(await recusaALoja(lojaA, cadastrar, [ids.lojaB, ids.organizacao, documento])).toBe("42501");
+    expect(await recusaALoja(lojaA, "select cnpj from privado.referencias_comerciais")).toBe("42501");
+    expect(await comoUsuario(db, null, () => erroDe(() => db.query("select cnpj from privado.referencias_comerciais")))).toBe("42501");
+    await db.query(cadastrar, [ids.lojaB, ids.organizacao, documento]);
+    expect((await cadastroFiscal()).rows).toEqual(fiscalAntes);
+    expect(JSON.stringify(await vitrine())).not.toContain(documento);
+    const detalhePublico = await comoUsuario(db, null, () =>
+      db.query("select public.loja_produto($1, $2) as v", [ids.organizacao, cat.produtoAparelho]));
+    expect(JSON.stringify(detalhePublico.rows)).not.toContain(documento);
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaB)).toBe(true);
     expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaC)).toBe(false);
     await db.query("update public.unidades set status = 'inativa' where id = $1", [ids.lojaB]);
     expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);

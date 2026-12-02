@@ -8,8 +8,8 @@ import { createHash } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
-import { ids, montarCenario } from "./cenario";
+import { cnpj, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { ids, montarCenario, RAIZ } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
 const TOKEN = "token-ficticio-do-aviso-da-asaas-0123456789abcdef";
@@ -115,6 +115,9 @@ async function vendedoraComCaixa() {
 describe("o pedido pago pelo site no balcão (PAY-014b)", () => {
   it("J09: retirada paga na loja com referência comercial não cobra outra vez", async () => {
     await db.query("update public.unidades set cnpj = null, unidade_referencia_comercial_id = $2 where id = $1", [ids.lojaA, ids.lojaB]);
+    await db.query("update public.unidades set cnpj = null where id = $1", [ids.lojaB]);
+    await db.query("insert into privado.referencias_comerciais (unidade_id, organizacao_id, cnpj) values ($1, $2, $3)",
+      [ids.lojaB, ids.organizacao, cnpj(RAIZ, "0091")]);
     const antes = await saldo(cat.capa);
     const p = await pedidoPago([cat.capa]);
     const ana = await vendedoraComCaixa();
