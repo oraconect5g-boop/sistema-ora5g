@@ -63,7 +63,7 @@ No computador:
   - **na loja:** os 60 produtos aparecem com os 60 "Sem estoque" e "Mostrando 1–60 de 634 produtos", e os cartões de modelos deslizam.
 - **A demonstração** é conferida pelo `e2e/inicializacao.spec.ts` (DEMO-a), que não mudou. Com a demonstração ligada, a home tem "Ver demonstração". Com `ORA_DEMO_DESLIGADA=1`, como em ora5g.com.br, a home não tem o link e `/demo` dá 404.
 - **O tamanho:**
-  - o CSS comprimido da home tem 24,8 KB e o do topo da loja, 24,5 KB. Os dois passaram do limite comum de 20 KB, e o limite das duas telas subiu para 26 KB, com o motivo escrito em `docs/operacao/orcamento-de-desempenho.json`;
+  - o CSS comprimido da home tem 24,8 KB e o do topo da loja, 24,6 KB (medidos na build do CI). Os dois passaram do limite comum de 20 KB, e o limite das duas telas subiu para 26 KB, com o motivo escrito em `docs/operacao/orcamento-de-desempenho.json`;
   - as outras telas seguem com 20 KB;
   - o 3D (three.js) só é baixado com WebGL e sem movimento reduzido.
 
