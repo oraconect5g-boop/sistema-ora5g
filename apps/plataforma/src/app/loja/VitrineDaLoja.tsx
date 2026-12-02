@@ -6,6 +6,8 @@ import { brl } from "../../lib/formato";
 import { atalhosDoInicio, iconeDaCategoria } from "../../lib/loja/categorias";
 import { paginasDaVitrine, POR_PAGINA_NA_VITRINE, type Vitrine } from "../../lib/loja/vitrine";
 
+import estilos from "../vitrine-v6.module.css";
+
 const botaoDePagina = "inline-flex min-h-11 items-center gap-1 rounded-botao border border-borda bg-white px-4 text-sm font-semibold text-acao";
 const campo = "min-h-12 w-full rounded-botao border border-white/40 bg-white pl-10 pr-3 text-[15px] shadow-lg shadow-black/10 outline-none focus:border-acao focus:ring-2 focus:ring-white/40";
 
@@ -38,12 +40,11 @@ export function VitrineDaLoja({ vitrine, fotos, busca, categoria }: { vitrine: V
 
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-cartao bg-gradient-to-br from-acao via-acao-escura to-[#4c1fb8] px-5 py-7 text-white sm:px-8 sm:py-10">
-        <span aria-hidden className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-white/10 blur-2xl" />
-        <span aria-hidden className="pointer-events-none absolute -bottom-28 left-1/4 size-72 rounded-full bg-fuchsia-400/20 blur-3xl" />
+      <section className={`${estilos.faixa} relative overflow-hidden rounded-cartao px-5 py-7 text-white sm:px-8 sm:py-10`}>
+        <span aria-hidden="true" className={estilos.globo} />
         <div className="relative grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_auto]">
           <div>
-            <h1 className="max-w-2xl text-balance text-[26px] font-bold leading-tight tracking-tight sm:text-4xl">Tudo para o seu celular, com retirada na loja</h1>
+            <h1 className="max-w-2xl text-balance text-[28px] font-semibold leading-tight tracking-tight sm:text-5xl">Tudo para o seu celular, com retirada na loja</h1>
             <p className="mt-2 max-w-xl text-sm text-white/85 sm:text-base">Escolha aqui, confira o preço e o estoque de cada loja e retire pessoalmente.</p>
             <form action="/loja" className="relative mt-5 max-w-xl" role="search">
               {categoria && <input type="hidden" name="categoria" value={categoria} />}

@@ -1,0 +1,75 @@
+/* Abertura V6: linhas entram em sequência e a camada do globo acompanha apenas a rolagem. */
+.abertura {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  display: grid;
+  align-items: center;
+  min-height: clamp(32rem, 75svh, 54rem);
+}
+
+.palavra {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  text-align: center;
+  font-size: clamp(4.5rem, 17vw, 15rem);
+  line-height: 1;
+  font-weight: 750;
+  letter-spacing: -.075em;
+  color: #d5e6ff12;
+}
+
+.globo {
+  position: absolute;
+  z-index: -1;
+  width: min(74vw, 38rem);
+  aspect-ratio: 1;
+  inset: auto -9% -27% auto;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 1px solid #779cff70;
+  background:
+    radial-gradient(circle at 37% 34%, #afc7ff 0 1.4%, #527fff 1.6%, transparent 4%),
+    radial-gradient(circle at 45% 43%, #afc7ff 0 1%, #527fff 1.2%, transparent 3%),
+    radial-gradient(circle at 52% 54%, #c3d5ff 0 1.3%, #527fff 1.5%, transparent 4%),
+    repeating-radial-gradient(ellipse at 48% 47%, transparent 0 8%, #739bff32 8.3% 8.65%, transparent 9% 11%),
+    radial-gradient(circle at 31% 29%, #3258a4, #162747 48%, #080d17 76%);
+  box-shadow: inset -2rem -2rem 4rem #020409, 0 0 5rem #355cf73b;
+}
+
+.faixa {
+  isolation: isolate;
+  background: radial-gradient(ellipse at 90% 10%, #273f81, #111c35 48%, #0a101e 100%);
+}
+
+.faixa .globo {
+  width: min(62vw, 22rem);
+  inset: -35% -4% auto auto;
+  opacity: .55;
+}
+
+@keyframes entrada {
+  from { transform: translateY(12px); opacity: .4; }
+  to { transform: none; opacity: 1; }
+}
+
+@keyframes rolagem {
+  to { transform: translateY(-16%) scale(.94); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .linha { animation: entrada .65s cubic-bezier(.2,.7,.3,1) both; }
+  .linha + .linha { animation-delay: .12s; }
+  @supports (animation-timeline: scroll()) {
+    .abertura .globo {
+      animation: rolagem linear both;
+      animation-timeline: view();
+      animation-range: exit 0% exit 100%;
+    }
+  }
+}
+
+@media (max-width: 639px) {
+  .abertura .globo { inset: auto -20% -10% auto; }
+}
