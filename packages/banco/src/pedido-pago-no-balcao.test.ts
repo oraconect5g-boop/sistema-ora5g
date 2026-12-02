@@ -113,6 +113,20 @@ async function vendedoraComCaixa() {
 }
 
 describe("o pedido pago pelo site no balcão (PAY-014b)", () => {
+  it("J09: retirada paga na loja autorizada pela raiz não cobra outra vez", async () => {
+    await db.query("update public.unidades set cnpj = null, venda_com_cnpj_raiz = true where id = $1", [ids.lojaA]);
+    const antes = await saldo(cat.capa);
+    const p = await pedidoPago([cat.capa]);
+    const ana = await vendedoraComCaixa();
+    const r = await atender(ana, p.pedido);
+    expect(r).toMatchObject({ pago_pelo_site_centavos: 7_900 });
+    expect(await concluir(ana, r.venda, [])).toMatchObject({ total: 7_900, recebido: 7_900, pago_pelo_site: 7_900 });
+    expect(await pagamentosDa(r.venda)).toEqual([
+      expect.objectContaining({ meio: "link_pagamento", valor_centavos: 7_900, loja_pagamento_id: p.pagamento }),
+    ]);
+    expect(await saldo(cat.capa)).toEqual({ quantidade: (antes?.quantidade ?? 0) - 1, reservado: antes?.reservado });
+  });
+
   it("atender: os itens com o preço pago e ligados às reservas do site, a reserva da venda dura o pedido pago e o PDV vê o pago; concluir sem outra forma põe a linha do link", async () => {
     const p = await pedidoPago([cat.capa, cat.aparelho]);
     expect(p.total_centavos).toBe(7_900 + 149_900);
