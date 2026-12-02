@@ -113,8 +113,8 @@ async function vendedoraComCaixa() {
 }
 
 describe("o pedido pago pelo site no balcão (PAY-014b)", () => {
-  it("J09: retirada paga na loja autorizada pela raiz não cobra outra vez", async () => {
-    await db.query("update public.unidades set cnpj = null, venda_com_cnpj_raiz = true where id = $1", [ids.lojaA]);
+  it("J09: retirada paga na loja com referência comercial não cobra outra vez", async () => {
+    await db.query("update public.unidades set cnpj = null, unidade_referencia_comercial_id = $2 where id = $1", [ids.lojaA, ids.lojaB]);
     const antes = await saldo(cat.capa);
     const p = await pedidoPago([cat.capa]);
     const ana = await vendedoraComCaixa();

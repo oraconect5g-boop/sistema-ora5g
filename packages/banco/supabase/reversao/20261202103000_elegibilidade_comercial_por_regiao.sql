@@ -39,4 +39,4 @@ as $$
 $$;
 
 drop function privado.unidade_com_cadastro_comercial(public.unidades);
-alter table public.unidades drop column venda_com_cnpj_raiz;
+alter table public.unidades drop column unidade_referencia_comercial_id;

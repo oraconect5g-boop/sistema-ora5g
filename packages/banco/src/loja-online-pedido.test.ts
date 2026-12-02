@@ -58,12 +58,12 @@ const pedidoDoCodigo = async (codigo: string) =>
 const publicar = () => db.query("update public.produtos set publicar_online = true where id = any($1)", [[cat.produtoAparelho, cat.produtoCapa]]);
 
 describe("o pedido pelo visitante (ONLINE-d)", () => {
-  it("J09: a loja sem CNPJ próprio só anuncia e atende com autorização por unidade e empresa ativa, usando seu próprio estoque", async () => {
+  it("J09: a loja sem CNPJ próprio só anuncia e atende com referência comercial explícita, direta e ativa, usando seu próprio estoque", async () => {
     await publicar();
     const vitrine = () => comoUsuario(db, null, async () => (await db.query<{v: {produtos: {id: string; disponivel: boolean}[]}}>(
       "select public.loja_vitrine($1, null, $2) as v", [ids.organizacao, cat.celulares])).rows[0]?.v);
     const lojasDoAparelho = () => comoUsuario(db, null, async () => (await db.query<{v: {variantes: {lojas: {id: string; disponibilidade: string}[]}[]}}>(
-      "select public.loja_produto($1, $2) as v", [ids.organizacao, cat.produtoAparelho])).rows[0]?.v.variantes.flatMap((v) => v.lojas) ?? []);
+      "select public.loja_produto($1, $2) as v", [ids.organizacao, cat.produtoAparelho])).rows[0]?.v?.variantes.flatMap((v) => v.lojas) ?? []);
     await db.query("update public.unidades set cnpj = null where id = any($1)", [[ids.lojaA, ids.lojaC]]);
     const antesB = await saldo(ids.lojaB, cat.aparelho);
     expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);
@@ -71,10 +71,25 @@ describe("o pedido pelo visitante (ONLINE-d)", () => {
 
     const lojaA = await naLoja(ids.vendedorA, ids.lojaA);
     expect(await recusaALoja(lojaA, "select public.criar_venda($1) as v", [chave("pdv")])).toBe("OR038");
-    // A mesma raiz não libera a Loja C e o vendedor não consegue habilitar a sua loja diretamente.
-    expect(await recusaALoja(lojaA, "update public.unidades set venda_com_cnpj_raiz = true where id = $1", [ids.lojaA])).toBe("42501");
-    await db.query("update public.unidades set venda_com_cnpj_raiz = true where id = $1", [ids.lojaA]);
+    // A mesma raiz não libera a Loja C e o vendedor não consegue mapear a sua loja.
+    const mapear = "update public.unidades set unidade_referencia_comercial_id = $2 where id = $1";
+    expect(await recusaALoja(lojaA, mapear, [ids.lojaA, ids.lojaB])).toBe("42501");
+    expect(await erroDe(() => db.query(mapear, [ids.lojaA, ids.lojaOutraOrg]))).toBe("23503");
+    expect(await erroDe(() => db.query(mapear, [ids.lojaA, ids.lojaA]))).toBe("23514");
+    // A própria identidade comercial tem precedência, mesmo se houver referência sem CNPJ.
+    await db.query(mapear, [ids.lojaB, ids.lojaC]);
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaB)).toBe(true);
+    await db.query(mapear, [ids.lojaB, null]);
+    // Uma referência sem CNPJ próprio não habilita a loja, mesmo apontando para uma terceira loja.
+    await db.query(mapear, [ids.lojaC, ids.lojaB]);
+    await db.query(mapear, [ids.lojaA, ids.lojaC]);
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);
+    await db.query(mapear, [ids.lojaC, null]);
+    await db.query(mapear, [ids.lojaA, ids.lojaB]);
     expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaC)).toBe(false);
+    await db.query("update public.unidades set status = 'inativa' where id = $1", [ids.lojaB]);
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);
+    await db.query("update public.unidades set status = 'ativa' where id = $1", [ids.lojaB]);
     await db.query("update public.empresas set status = 'inativa' where id = $1", [ids.empresa]);
     expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);
     await db.query("update public.empresas set status = 'ativa' where id = $1", [ids.empresa]);
@@ -93,7 +108,7 @@ describe("o pedido pelo visitante (ONLINE-d)", () => {
     expect(await recusaALoja(lojaB, atender, [pedido.id, chave("atender")])).not.toBeNull();
     expect(await comoLoja(lojaA, atender, [pedido.id, chave("atender")])).toMatchObject({venda: expect.any(String)});
     expect(await saldo(ids.lojaB, cat.aparelho)).toEqual(antesB);
-    const migracao = "20261202103000_elegibilidade_comercial_pelo_cnpj_raiz.sql";
+    const migracao = "20261202103000_elegibilidade_comercial_por_regiao.sql";
     const executar = (pasta: "migrations" | "reversao") =>
       db.exec(readFileSync(new URL(`../supabase/${pasta}/${migracao}`, import.meta.url), "utf8"));
     await executar("reversao");

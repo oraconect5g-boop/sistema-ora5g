@@ -1,8 +1,14 @@
--- J09: exceção comercial explícita por unidade. O vínculo empresa/organização e seu CNPJ raiz
--- identificam a empresa, não um emissor de NF-e. Nenhuma loja é habilitada por esta migration.
-alter table public.unidades add column venda_com_cnpj_raiz boolean not null default false;
-comment on column public.unidades.venda_com_cnpj_raiz is
-  'Autorização comercial explícita da unidade para operar com a raiz da empresa, sem CNPJ próprio. Não configura emissão fiscal.';
+-- J09: a loja mantém seu próprio CNPJ ou aponta explicitamente para uma referência comercial.
+-- Este vínculo é independente de unidade_emissora_id e não altera a identidade fiscal.
+alter table public.unidades
+  add column unidade_referencia_comercial_id uuid,
+  add constraint unidades_referencia_comercial_mesma_organizacao
+    foreign key (unidade_referencia_comercial_id, organizacao_id) references public.unidades (id, organizacao_id),
+  add constraint unidades_referencia_comercial_nao_e_ela_mesma
+    check (unidade_referencia_comercial_id is distinct from id);
+create index unidades_referencia_comercial on public.unidades (unidade_referencia_comercial_id, organizacao_id);
+comment on column public.unidades.unidade_referencia_comercial_id is
+  'Vínculo operacional explícito para referência comercial, sem herdar configuração fiscal, estoque ou permissões.';
 
 create function privado.unidade_com_cadastro_comercial(p_unidade public.unidades)
 returns boolean
@@ -10,16 +16,21 @@ language sql
 stable
 set search_path = ''
 as $$
-  select p_unidade.cnpj is not null or (p_unidade.venda_com_cnpj_raiz and exists (
-    select 1 from public.empresas e
-    where e.id = p_unidade.empresa_id and e.organizacao_id = p_unidade.organizacao_id
-      and e.status = 'ativa' and e.cnpj_raiz ~ '^[0-9]{8}$'
-  ));
+  select p_unidade.cnpj is not null or exists (
+    select 1
+    from public.unidades r
+    join public.empresas e on e.id = r.empresa_id and e.organizacao_id = r.organizacao_id
+    where r.id = p_unidade.unidade_referencia_comercial_id
+      and r.organizacao_id = p_unidade.organizacao_id
+      and r.tipo = 'loja_fisica' and r.status = 'ativa' and e.status = 'ativa'
+      -- O CNPJ próprio é validado pelo cadastro. Não seguir outro vínculo nem completar a raiz.
+      and r.cnpj is not null
+  );
 $$;
 revoke all on function privado.unidade_com_cadastro_comercial(public.unidades) from public, anon, authenticated;
 
--- Retirada cria uma venda pelo PDV e reaproveita preços, caixa e estoque existentes.
--- A exceção vale também para o PDV, somente nas unidades marcadas; nenhuma permissão muda.
+-- Retirada cria uma venda no balcão; a regra comercial também vale nesse guard compartilhado
+-- somente para unidades mapeadas. Nenhuma permissão, meio de pagamento ou preço muda.
 create or replace function privado.loja_liberada_para_vender()
 returns trigger
 language plpgsql
@@ -29,7 +40,7 @@ as $$
 begin
   if (tg_table_name = 'vendas' or to_jsonb(new) ->> 'origem' in ('pdv', 'online'))
      and exists (select 1 from public.unidades u where u.id = new.unidade_id and u.tipo = 'loja_fisica' and not privado.unidade_com_cadastro_comercial(u)) then
-    raise exception 'Esta loja ainda não está liberada para vender: falta o CNPJ da filial ou autorização comercial pelo CNPJ raiz da empresa' using errcode = 'OR038';
+    raise exception 'Esta loja ainda não está liberada para vender: falta o CNPJ da filial ou uma referência comercial ativa' using errcode = 'OR038';
   end if;
   return new;
 end;
