@@ -55,7 +55,7 @@ export function PreviaDaCompra({ unidade, loja, chave, fornecedores }: {
       {!previa.linhas.some(l => l.erro) && <form action={registrarEntrada}>
         {Object.entries(previa.campos).map(([n,v]) => <input key={n} type="hidden" name={n} value={v}/>)}
         <BotaoDeEnvio enquanto="Registrando a compra." className="min-h-11 rounded-botao bg-acao px-4 text-white">Confirmar entrada</BotaoDeEnvio>
-      </>}
+      </form>}
     </> : <>
       <fieldset ref={camposDaPrevia} disabled={lendo} className="grid gap-3">
         <p>Loja: {loja}. Colunas: SKU, quantidade, custo, IMEI1, IMEI2 e ICCID. Use uma linha por aparelho ou chip.</p>
