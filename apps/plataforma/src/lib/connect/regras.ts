@@ -11,6 +11,7 @@ export const ERROS_DO_CONNECT = {
   sem_permissao: "Você não tem permissão para isso (quem registrou não resolve a própria operação).",
   nao_encontrado: "Não encontrado: plano fora da lista da Nogle, serviço não pago nesta loja ou operação já alterada.",
   dados: "Confira os dados digitados.",
+  cancelamento_nao_confirmado: "O cancelamento não foi confirmado. Confira a situação do pedido original antes de registrar outro pedido ou pagar o Pix.",
   documento: "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.",
   linha: "Linha com DDD: 11 dígitos (ex.: 51 99999-9999).",
   motivo: "Informe o motivo (fica na auditoria).",

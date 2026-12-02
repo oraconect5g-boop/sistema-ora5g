@@ -84,7 +84,7 @@ describe("o formulário de envio", () => {
   });
 
   it("os meios do extrato são os que se conciliam, com o nome de cada um", () => {
-    expect(MEIOS_DO_EXTRATO.map((m) => NOME_DO_MEIO[m])).toEqual(["Pix na maquininha PicPay", "Cartão na maquininha PicPay", "Cartão na maquininha PagSeguro", "Pix direto"]);
+    expect(MEIOS_DO_EXTRATO.map((m) => NOME_DO_MEIO[m])).toEqual(["Pix na maquininha PicPay", "Cartão na maquininha PicPay", "Cartão na maquininha PagSeguro", "Pix direto", "Pix na maquininha Mercado Pago", "Cartão na maquininha Mercado Pago"]);
   });
 });
 

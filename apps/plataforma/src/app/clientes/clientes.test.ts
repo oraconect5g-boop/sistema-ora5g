@@ -345,7 +345,15 @@ describe("mesclagem e segmentos (L5c)", () => {
       { segmento: "sem_compra", clientes: 5, alto_valor: 0, liquido_12m: 0, aceitam_ofertas: { whatsapp: 0, sms: 0, email: 0, ligacao: 0 } },
     ] }, error: null };
     const t = limpar(await Segmentos() as ReactElement);
-    for (const trecho of ["8 cliente(s) ativo(s)", "R$ 158,00", "Recorrente", "R$ 474,00", "Sem compra", "a última compra foi há mais de 1 ano"]) expect(t).toContain(trecho);
+    for (const trecho of ["8 cliente(s) ativo(s)", "R$ 158,00", "percentil 90", "Valores iguais ao corte também contam", "Recorrente", "R$ 474,00", "Sem compra", "a última compra foi há mais de 1 ano"]) expect(t).toContain(trecho);
+  });
+
+  it("segmentos: sem gasto positivo, explica por que não há corte de alto valor", async () => {
+    cenario.permissoes = new Set(["cliente.exportar"]);
+    cenario.respostas.clientes_segmentos = { data: { corte_alto_valor: null, segmentos: [] }, error: null };
+    const t = limpar(await Segmentos() as ReactElement);
+    expect(t).toContain("ainda não há gasto líquido positivo para calcular o corte");
+    expect(t).not.toContain("a partir de —");
   });
 
   it("ações: mesclar descobre quem sai pelo par; motivo obrigatório; OR029 vira mensagem; marcar diferentes", async () => {

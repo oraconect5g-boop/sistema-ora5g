@@ -3,7 +3,7 @@
 - **Quem pediu:** o proprietário, em 27/11/2026: preparar o fluxo interno da NF-e modelo 55 no PDV, num caminho testável e simulado, sem emitir nada.
 - **Quem faz o aceite:** o proprietário, lendo este roteiro. O passo no celular é opcional e só roda com o sim dele, porque grava uma venda de teste.
 - **O que o lote entrega:** parte do ORA-FISC-001 (pedir a nota da venda com os dados já preenchidos) e a prova do caminho inteiro do ORA-FISC-002 (a aprovação interna). Nenhum requisito muda de estado: a emissão integrada continua bloqueada (ORA-FISC-004).
-- **Onde está:** na branch `feat/nfe-55-fluxo-interno`, saída da `main` em `d90e184`, no PR #116, que está em rascunho. Sem merge, sem publicação e sem migration.
+- **Onde está:** na revisão isolada `bob/nfe55-a-only`, saída da `main` em `d90e184`. Sem merge, sem publicação e sem migration.
 - **Revisão de 27/11/2026 (sobre o `10ac0fc`):** a primeira versão copiava os valores crus dos pagamentos. Agora a tela usa a leitura normalizada do comprovante, e o texto para copiar não leva pagamento nenhum, como descrito em "O que mudou".
 - **Resposta:** "aceito" ou "não aceito".
 
@@ -59,11 +59,12 @@ O que faltava era pouco: (1) quem emite precisava trocar de tela para copiar os 
 
 ## Como foi conferido (pelo Claude Code)
 
-- **No site:** `apps/plataforma/src/app/notas/[id]/emitir/emitir.test.ts` tem 11 testes. O texto para copiar é lido à parte, direto do quadro, e nunca leva meio nem valor de pagamento. Os casos:
+- **No site:** `apps/plataforma/src/app/notas/[id]/emitir/emitir.test.ts` tem 12 testes. O texto para copiar é lido à parte, direto do quadro, e nunca leva meio nem valor de pagamento. Os casos:
   - o misto: dinheiro, Pix com comprovante e crédito em 3x na Visa;
   - o dinheiro com troco: a tela mostra R$ 100,00 entregue e R$ 21,00 de troco, e o texto não leva nenhum dos dois;
   - a entrada do financiamento, embutida na PayJoy e lançada à parte;
-  - o estorno a confirmar com devolução, e o pagamento estornado sozinho;
+  - o estorno a confirmar com devolução, o pagamento estornado sozinho e a existência de estorno ou devolução mesmo sem mudança nos pagamentos;
+  - uma venda não concluída e uma venda mista de mercadoria e serviço não levam itens nem totais no texto;
   - o serviço, o acréscimo da maquininha e os itens que não fecham;
   - a falha ao ler cada parte;
   - a regra do CNPJ que emite;
@@ -83,7 +84,7 @@ O que faltava era pouco: (1) quem emite precisava trocar de tela para copiar os 
 
 ## O que falta (os próximos passos, sem inventar)
 
-- **NFE55-b, completar o cliente na própria tela da venda:** está **em espera** depois da revisão, com o interruptor desligado e fora da lista do web. A etapa B2 está proposta em [NFE55-b.md](NFE55-b.md).
+- **Cadastro rápido e edição do cliente na venda (NFE55-b):** fora deste lote. O cadastro e a edição continuam na ficha do cliente.
 - **A forma de pagamento na nota** (e como entram o troco, a entrada e o financiamento) é do contador e do emissor. Quando houver a regra dele, o quadro pode levar os pagamentos.
 - **Os dados fiscais dos produtos** (NCM, CEST, CFOP, origem) não existem no cadastro e dependem da matriz do contador (ORA-FISC-003 e ORA-FISC-007).
 - **O emissor fiscal:** o provedor fiscal da REIN ainda não foi identificado, e a emissão integrada segue bloqueada (ORA-FISC-004). Enquanto isso vale a emissão externa registrada pela chave.

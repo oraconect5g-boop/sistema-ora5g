@@ -113,6 +113,9 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
       {aberta && pela.loja && (
         <Cartao className="mt-4" titulo="Aviso ao cliente pelo WhatsApp" icone={MessageCircle}
           subtitulo="Abre a conversa no WhatsApp da loja com a mensagem pronta; quem envia é você (sem envio automático até a integração oficial).">
+          {os.local === "com_tecnico" && eventos.some(e => e.tipo === "recebida_pelo_tecnico") && (
+            <p className="mb-3 text-sm">Prévia do aviso de recebimento: o técnico recebeu o aparelho da OS nº {os.numero}.</p>
+          )}
           <div className="flex flex-wrap gap-2">
             <form action={avisarPeloWhatsApp}><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="comprovante" />
               <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Mandar o comprovante</BotaoConfirmar></form>

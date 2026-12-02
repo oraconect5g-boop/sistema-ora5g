@@ -219,6 +219,22 @@ describe("/notas/[id]/emitir: quem emite e a venda pela leitura do comprovante (
     expect((await abrir()).copia).toContain("porque os itens não fecham com os totais gravados na venda.");
   });
 
+  it("não copia itens nem totais para venda não concluída, devolução ou estorno isolado, nem venda mista de mercadoria e serviço", async () => {
+    const casos: [Parameters<typeof vendaDeTeste>[0], string][] = [
+      [{ venda: { situacao: "aberta" } }, "a venda não está concluída"],
+      [{ devolucoes: [{ id: "d1" }] }, "a venda teve devolução"],
+      [{ estornos: [{ id: "e1" }] }, "a venda tem pagamento estornado ou estorno a confirmar"],
+      [{ itens: [item(), item({ tipo: "servico", desconto_centavos: 500 })] }, "a venda tem serviço"],
+    ];
+    for (const [cenario, motivo] of casos) {
+      vendaDeTeste(cenario);
+      const { copia } = await abrir();
+      expect(copia).toContain(`Itens e valores: não copiados, porque ${motivo}`);
+      for (const trecho of ["Itens:", "1. 0042", "Subtotal", "Total R$ 153,00"]) expect(copia).not.toContain(trecho);
+      semPagamentos(copia, "R$ 33,00", "R$ 20,00", "R$ 100,00");
+    }
+  });
+
   it("os fatos só aparecem depois de o banco liberar a nota; sem eles, nem saber se houve devolução, o destinatário fica e um aviso diz onde conferir", async () => {
     vendaDeTeste();
     cenario.resposta = { data: null, error: { code: "22023", message: "Os dados do destinatário só aparecem enquanto a nota espera a emissão" } };

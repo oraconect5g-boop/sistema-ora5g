@@ -40,6 +40,8 @@ export async function cancelarOperacao(dados: FormData) {
   if (typeof motivo !== "string" || motivo.trim().length < 3) redirect("/connect?erro=motivo");
   const { supabase } = await obterSessao({ exigirLoja: true });
   const { error } = await supabase.rpc("connect_cancelar", { p_operacao: operacao, p_motivo: motivo.trim() });
+  // A recusa do cancelamento não confirma se a operação foi enviada ou paga.
+  if (error?.code === "22023") redirect("/connect?erro=cancelamento_nao_confirmado");
   voltar(error, "cancelada");
 }
 

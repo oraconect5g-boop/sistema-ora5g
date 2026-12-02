@@ -529,6 +529,15 @@ describe("Relatórios: o que a tela mostra com fatos", () => {
     expect(p.enderecos).toEqual(expect.arrayContaining(["/relatorios/exportar?periodo=30", "/relatorios/exportar?periodo=30&ver=itens"]));
   });
 
+  it("imprime apenas a tela autorizada com o recorte efetivo, sem trocar o escopo da loja do turno", async () => {
+    const p = await pagina({ periodo: "7", loja: OUTRA, pagina: "2" });
+    expect(p.doTipo("BotaoImprimir")).toHaveLength(1);
+    expect(p.doTipo("CarimboDaImpressao")).toMatchObject([{ texto: expect.stringContaining("Santa Cândida (teste) · 7 dias") }]);
+    expect(p.doTipo("CarimboDaImpressao")[0]?.texto).toContain("só a página exibida");
+    expect(p.enderecos).toContain("/relatorios/exportar?periodo=7");
+    expect(p.enderecos).not.toContain(`/relatorios/exportar?periodo=7&loja=${OUTRA}`);
+  });
+
   it("sem venda concluída no período: cada painel de vendas explica o vazio, sem inventar ticket", async () => {
     cenario.vendas = SEM_VENDAS;
     const p = await pagina();
@@ -1107,6 +1116,7 @@ describe("Relatórios: quem não é da gerência não vê número nenhum", () =>
   it.each(["vendedor", "tecnico"] as const)("%s: sem permissão, e nenhuma pergunta de número ao banco", async (perfil) => {
     entrar(perfil);
     const p = await pagina();
+    expect(p.doTipo("BotaoImprimir")).toHaveLength(0);
     expect(p.doTipo("Aviso")).toMatchObject([{ tom: "aviso", titulo: "Sem permissão" }]);
     expect(p.texto).toContain("Os relatórios são da gerência e da diretoria.");
     expect(p.titulo).toMatchObject({ titulo: "Relatórios" });
