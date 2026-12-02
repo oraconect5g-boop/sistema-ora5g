@@ -12,6 +12,7 @@ const EXTRATO_SOLTO = "00000000-0000-4000-9000-0000000000b4";
 type Resposta = { data: unknown; error: null | { code: string; message?: string } };
 const cenario = vi.hoisted(() => ({
   permissoes: new Set<string>(),
+  pelaRede: false,
   chamadas: [] as { nome: string; argumentos: Record<string, unknown> }[],
   respostas: {} as Record<string, Resposta>,
   tabelas: {} as Record<string, Record<string, unknown>[]>,
@@ -31,7 +32,7 @@ class Consulta {
 const sessaoFicticia = {
   usuario: { id: "eu" },
   situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: LOJA, unidade_nome: "Santa Cândida (teste)", turno_termina_em: "2026-11-18T23:00:00Z" },
-  get molde() { return { permissoes: cenario.permissoes, nome: "Dono (fictício)", vinculos: [], pendencias: { aprovacoes: 0, notas: 0 } }; },
+  get molde() { return { permissoes: cenario.permissoes, nome: "Dono (fictício)", vinculos: cenario.pelaRede ? [{ escopo: "organizacao" }] : [], pendencias: { aprovacoes: 0, notas: 0 } }; },
   supabase: {
     from: (nome: string) => new Consulta(cenario.tabelas[nome] ?? []),
     rpc: (nome: string, argumentos: Record<string, unknown> = {}) => {
@@ -77,6 +78,7 @@ const saldo = (extra: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   cenario.permissoes = new Set(["pagamento.conciliar"]);
   cenario.chamadas = [];
+  cenario.pelaRede = false;
   cenario.respostas = { contas_bancarias_saldos: { data: [saldo()], error: null } };
   cenario.tabelas = {
     empresas: [{ id: EMPRESA, razao_social: "Ora Telecom Ltda (fictícia)", nome_fantasia: null, status: "ativa" }],
@@ -88,6 +90,24 @@ beforeEach(() => {
 });
 
 describe("a tela das contas bancárias (CONTAS-a)", () => {
+  it("oferece conferência informativa OFX só na conta ativa da gestão da rede, sem consultas adicionais", async () => {
+    const coletar = (v: unknown): unknown[] => {
+      if (Array.isArray(v)) return v.flatMap(coletar);
+      if (!isValidElement<{ children?: unknown; referencia?: unknown }>(v)) return [];
+      return [v.props.referencia, ...coletar(v.props.children)].filter(Boolean);
+    };
+    const renderizar = async () => coletar(await ContasBancarias({ searchParams: Promise.resolve({}) }));
+    expect(await renderizar()).toEqual([]);
+    cenario.pelaRede = true;
+    cenario.chamadas = [];
+    expect(await renderizar()).toEqual([{ saldo: 500_000, data: "2026-11-02", agencia: "1234-5", conta: "12345-6" }]);
+    expect(cenario.chamadas.map(({ nome }) => nome)).toEqual(["contas_bancarias_saldos"]);
+    cenario.respostas.contas_bancarias_saldos = { data: [saldo({ ativa: false })], error: null };
+    expect(await renderizar()).toEqual([]);
+    cenario.permissoes.clear();
+    expect(await renderizar()).toEqual([]);
+  });
+
   it("mostra cada conta com o saldo pelo extrato e até que dia, o que entrou e saiu, os extratos ligados e o que falta ligar", async () => {
     const t = await tela();
     for (const trecho of ["Contas bancárias", "Saldo das contas ativas", "R$ 6.050,00", "Itaú principal", "Ora Telecom (fictícia) · Itaú · ag. 1234-5 · c/c 12345-6",
