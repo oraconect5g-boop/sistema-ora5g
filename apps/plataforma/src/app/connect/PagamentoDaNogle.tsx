@@ -51,7 +51,7 @@ export function PagamentoDaNogle({ numero, pagamento, compacto = false }: { nume
         {pagamento.pix && (
           <div className="min-w-0 max-w-xs space-y-1">
             <p className="font-semibold">Pix copia e cola</p>
-            <QrCode texto={pagamento.pix} rotulo={`QR Code do Pix copia e cola da operação nº ${numero}`} className="size-40 rounded-botao bg-white" />
+            <QrCode texto={pagamento.pix} rotulo={`QR Code do Pix copia e cola da operação nº ${numero}`} className="size-40 bg-white" />
             <p className="text-suave">Leia no app do banco, ou copie o código:</p>
             <textarea readOnly defaultValue={pagamento.pix} aria-label={`Pix copia e cola da operação nº ${numero}`}
               className="numeros h-20 w-full rounded-botao border border-borda bg-white p-2 text-xs text-black" />
@@ -60,7 +60,7 @@ export function PagamentoDaNogle({ numero, pagamento, compacto = false }: { nume
         {pagamento.link && (
           <div className="min-w-0 max-w-xs space-y-1">
             <p className="font-semibold">Link de pagamento da Nogle</p>
-            <QrCode texto={pagamento.link} rotulo={`QR Code do link de pagamento da operação nº ${numero}`} className="size-40 rounded-botao bg-white" />
+            <QrCode texto={pagamento.link} rotulo={`QR Code do link de pagamento da operação nº ${numero}`} className="size-40 bg-white" />
             <p className="text-suave">Este QR Code abre a página de pagamento da Nogle (não é o Pix copia e cola).</p>
             <a className="inline-block font-semibold text-acao underline" href={pagamento.link} rel="noreferrer noopener" target="_blank">Abrir a página de pagamento da Nogle</a>
           </div>
@@ -78,7 +78,7 @@ export function MaterialDoEsim({ numero, material }: { numero: number; material:
       <div className="mt-2 flex flex-wrap items-start gap-4">
         {material.codigo && (
           <div className="min-w-0 max-w-xs space-y-1">
-            <QrCode texto={material.codigo} rotulo={`QR Code de instalação do eSIM da operação nº ${numero}`} className="size-40 rounded-botao bg-white" />
+            <QrCode texto={material.codigo} rotulo={`QR Code de instalação do eSIM da operação nº ${numero}`} className="size-40 bg-white" />
             <p className="text-suave">No celular do cliente: Ajustes → Celular (ou Conexões) → Adicionar eSIM → ler o QR Code. Ou digite o código de ativação:</p>
             <textarea readOnly defaultValue={material.codigo} aria-label={`Código de ativação do eSIM da operação nº ${numero}`}
               className="numeros h-14 w-full rounded-botao border border-borda bg-white p-2 text-xs text-black" />

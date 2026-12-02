@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { PagamentoANogle } from "./PagamentoANogle";
+import { MaterialDoEsim, PagamentoDaNogle } from "./PagamentoDaNogle";
 
 describe("o pagamento à Nogle (AUD-f)", () => {
   it("antes de escolher o plano, só o Nenhum; o Pix da Nogle é o padrão", () => {
@@ -18,4 +19,23 @@ describe("o pagamento à Nogle (AUD-f)", () => {
     expect(html.match(/<input[^>]*value="LINK"[^>]*>/)?.[0]).toContain('checked=""');
     expect(html.match(/<input[^>]*value="SALDO"[^>]*>/)?.[0]).not.toContain("checked");
   });
+});
+
+it("preserva os três SVGs do AUD-f sem arredondar o desenho do QR", () => {
+  const pagamento = renderToStaticMarkup(createElement(PagamentoDaNogle, { numero: 12, pagamento: {
+    estado: "a_pagar", quemPaga: "cliente", link: "https://pagamento.invalid/12", pix: "pix-ficticio-de-teste",
+  } }));
+  const esim = renderToStaticMarkup(createElement(MaterialDoEsim, { numero: 12, material: {
+    link: null, codigo: "LPA:1$operadora.invalid$TESTE",
+  } }));
+  const svgs = [...(pagamento + esim).matchAll(/<svg\b[^>]*>[\s\S]*?<\/svg>/g)].map(([svg]) => svg);
+  expect(svgs).toHaveLength(3);
+  expect(svgs[0]).toContain("Pix copia e cola");
+  expect(svgs[1]).toContain("link de pagamento");
+  expect(svgs[2]).toContain("instalação do eSIM");
+  for (const svg of svgs) {
+    expect(svg).toContain('class="size-40 bg-white"');
+    expect(svg).toContain("<rect");
+    expect(svg).toContain("<path");
+  }
 });
