@@ -723,6 +723,10 @@ const CASOS: Record<string, Caso> = {
     A: () => ["select public.notas_registrar_emissao($1, $2, null)", [alvo.notaA, chaveNotaA]],
     B: () => ["select public.notas_registrar_emissao($1, $2, null)", [alvo.notaB, chaveNotaA]], semPermissao: true,
   },
+  "nota_no_nome_completar(uuid,uuid,jsonb,text)": {
+    A: () => ["select public.nota_no_nome_completar($1, $2, $3::jsonb, $4)", [alvo.concluidaA, alvo.concluidaA, '{"documento":"12345678909"}', chave("fiscal")]],
+    B: () => ["select public.nota_no_nome_completar($1, $2, $3::jsonb, $4)", [alvo.concluidaB, alvo.concluidaB, '{"documento":"12345678909"}', chave("fiscal")]], outroVendedor: true, semPermissao: true,
+  },
   "notas_solicitar(uuid,jsonb,text)": {
     A: () => ["select public.notas_solicitar($1, '{}'::jsonb, $2)", [alvo.concluidaA, chave("ataque")]],
     B: () => ["select public.notas_solicitar($1, '{}'::jsonb, $2)", [alvo.concluidaB, chave("ataque")]], outroVendedor: true,
@@ -1407,7 +1411,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(240);
+    expect(expostas).toHaveLength(241);
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

@@ -9979,6 +9979,10 @@ export type Database = {
         Args: { p_chave: string; p_motivo: string; p_pedido: string }
         Returns: string
       }
+      nota_no_nome_completar: {
+        Args: { p_chave: string; p_cliente_esperado: string; p_dados: Json; p_venda: string }
+        Returns: string
+      }
       notas_anexar_documento: {
         Args: {
           p_caminho: string

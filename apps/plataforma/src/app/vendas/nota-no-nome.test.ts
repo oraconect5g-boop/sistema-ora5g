@@ -177,46 +177,35 @@ describe("ligado: a nota no nome do cliente pede o CPF/CNPJ ou o endereço, e a 
     expect(await tela({ erro_nota: "cliente_sem_endereco" })).not.toContain("Completar o cliente para a nota no nome dele");
   });
 
-  it("completa o MESMO cadastro com as finalidades que ele tinha mais a nota fiscal, e pede a nota no nome dele", async () => {
-    cenario.respostas = {
-      cliente_ficha: { data: { id: CLIENTE, finalidades: ["assistencia"], endereco_informado: false }, error: null },
-      cliente_salvar: { data: { id: CLIENTE, alterado: true }, error: null },
-      notas_solicitar: { data: "pedido", error: null },
-    };
-    expect(await destinoDe(completarClienteEPedirNota(formulario({ venda: VENDA, cliente: CLIENTE, numero: "51", falta: "cliente_sem_documento", chave: CHAVE, documento: "529.982.247-25", ...ENDERECO }))))
-      .toBe(`/vendas/${VENDA}?nota=pedida`);
-    expect(cenario.chamadas).toEqual([
-      { nome: "cliente_ficha", argumentos: { p_cliente: CLIENTE } },
-      { nome: "cliente_salvar", argumentos: {
-        p_cliente: CLIENTE, p_motivo: "Dados para a nota fiscal da venda nº 51, pedidos no comprovante", p_chave: null,
-        p_dados: { documento: "52998224725", endereco: { cep: "82000100", logradouro: "Rua das Notas", numero: "55", bairro: "Santa Cândida", cidade: "Curitiba", uf: "PR" }, finalidades: ["assistencia", "nota_fiscal"] },
+  it("envia CPF e endereço do cliente esperado na venda em uma única chamada", async () => {
+    cenario.respostas = { nota_no_nome_completar: { data: "pedido", error: null } };
+    expect(await destinoDe(completarClienteEPedirNota(formulario({
+      venda: VENDA, cliente: CLIENTE, falta: "cliente_sem_documento", chave: CHAVE, documento: "529.982.247-25", ...ENDERECO,
+    })))).toBe(`/vendas/${VENDA}?nota=pedida`);
+    expect(cenario.chamadas).toEqual([{ nome: "nota_no_nome_completar", argumentos: {
+      p_venda: VENDA, p_cliente_esperado: CLIENTE, p_chave: CHAVE,
+      p_dados: { documento: "52998224725", endereco: {
+        cep: "82000100", logradouro: "Rua das Notas", numero: "55", bairro: "Santa Cândida", cidade: "Curitiba", uf: "PR",
       } },
-      { nome: "notas_solicitar", argumentos: { p_venda: VENDA, p_destinatario: { cliente: CLIENTE }, p_chave: CHAVE } },
-    ]);
+    } }]);
   });
 
-  it("com erro, volta com o formulário aberto e o motivo; o CPF digitado nunca vai na URL", async () => {
+  it("com erro, volta com um código sem CPF ou endereço na URL", async () => {
     const voltou = (erro: string) => `/vendas/${VENDA}?erro_nota=cliente_sem_endereco&erro_cliente=${erro}`;
-    const base = { venda: VENDA, cliente: CLIENTE, numero: "51", falta: "cliente_sem_endereco", chave: CHAVE };
+    const base = { venda: VENDA, cliente: CLIENTE, falta: "cliente_sem_endereco", chave: CHAVE };
     expect(await destinoDe(completarClienteEPedirNota(formulario({ ...base })))).toBe(voltou("dados"));
     expect(await destinoDe(completarClienteEPedirNota(formulario({ ...base, ...ENDERECO, endereco_uf: "XX" })))).toBe(voltou("endereco"));
     expect(await destinoDe(completarClienteEPedirNota(formulario({ ...base, falta: "outra", documento: "111.111.111-11" }))))
       .toBe(`/vendas/${VENDA}?erro_nota=cliente_sem_documento&erro_cliente=documento`);
     expect(cenario.chamadas).toEqual([]);
-    cenario.respostas = { cliente_ficha: { data: { finalidades: "nota_fiscal" }, error: null } };
-    expect(await destinoDe(completarClienteEPedirNota(formulario({ ...base, ...ENDERECO })))).toBe(voltou("falha"));
-    cenario.respostas = {
-      cliente_ficha: { data: { finalidades: [] }, error: null },
-      cliente_salvar: { data: null, error: { code: "22023", message: "Nota fiscal no nome do cliente pede o CPF ou o CNPJ e o endereço completo" } },
-    };
+    cenario.respostas = { nota_no_nome_completar: { data: null, error: {
+      code: "22023", message: "Nota fiscal no nome do cliente pede o CPF ou o CNPJ e o endereço completo",
+    } } };
     const destino = await destinoDe(completarClienteEPedirNota(formulario({ ...base, ...ENDERECO, documento: "529.982.247-25" })));
     expect(destino).toBe(voltou("finalidade"));
     expect(destino).not.toMatch(/529|52998224725|Rua/);
-    cenario.respostas = {
-      cliente_ficha: { data: { finalidades: ["nota_fiscal"] }, error: null },
-      cliente_salvar: { data: { id: CLIENTE, alterado: false }, error: null },
-      notas_solicitar: { data: null, error: { code: "OR014", message: "Esta venda já tem pedido de nota em aberto ou nota emitida" } },
-    };
-    expect(await destinoDe(completarClienteEPedirNota(formulario({ ...base, ...ENDERECO })))).toBe(`/vendas/${VENDA}?erro_nota=ja_pedida`);
+    cenario.respostas = { nota_no_nome_completar: { data: null, error: { code: "OR014" } } };
+    expect(await destinoDe(completarClienteEPedirNota(formulario({ ...base, ...ENDERECO }))))
+      .toBe(`/vendas/${VENDA}?erro_nota=ja_pedida`);
   });
 });

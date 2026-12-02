@@ -14,7 +14,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, cpf, criarBanco, type Sessao } from "./banco-de-teste";
+import { comoUsuario, cpf, criarBanco, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -175,5 +175,106 @@ describe("NF-e modelo 55 no fluxo interno, de ponta a ponta (27/11/2026)", () =>
     expect((await db.query<{ situacao: string; origem: string }>("select situacao, origem from public.whatsapp_envio_eventos where envio_id = $1 order by id", [envio])).rows
       .map((e) => `${e.situacao}/${e.origem}`)).toEqual(["na_fila/pedido"]);
     expect((await db.query("select telefone from privado.whatsapp_destinos where envio_id = $1", [envio])).rows).toEqual([{ telefone: "41987650955" }]);
+  });
+});
+
+const COMPLETAR = "select public.nota_no_nome_completar($1, $2, $3::jsonb, $4) as v";
+const DECIDIR = "select public.notas_decidir($1, true, null) as v";
+
+async function vendaParaComplemento() {
+  const ana = await naLoja(ids.vendedorA, ids.lojaA);
+  await valor(ana, "select public.abrir_caixa(10000, $1) as v", [chave("caixa")]);
+  const venda = await valor<string>(ana, "select public.criar_venda($1) as v", [chave("venda")]);
+  await valor(ana, "select public.adicionar_item($1, $2, null, 1, $3) as v", [venda, cat.capa, chave("item")]);
+  await valor(ana, "select public.concluir_venda($1, $2::jsonb, '{}'::jsonb, $3) as v",
+    [venda, JSON.stringify([{ meio: "dinheiro", valor: 7_900 }]), chave("concluir")]);
+  const cliente = (await valor<{ id: string }>(ana, SALVAR, [null,
+    JSON.stringify({ tipo: "pessoa_fisica", nome: "Cliente Fictício B2", telefone: "41987650955", finalidades: ["assistencia"] }),
+    null, chave("cliente")])).id;
+  await valor(ana, "select public.venda_vincular_cliente($1, $2, 'Cliente pediu nota') as v", [venda, cliente]);
+  const documento = cpf("529982955");
+  return { ana, venda, cliente, documento, params: [venda, cliente, JSON.stringify({ documento, endereco: ENDERECO }), chave("nota")] };
+}
+
+async function estadoDoComplemento(cliente: string, venda: string) {
+  return (await db.query(`
+    select (select to_jsonb(c) from public.clientes c where c.id=$1) as cliente,
+           (select to_jsonb(d) from privado.cliente_dados d where d.cliente_id=$1) as dados,
+           (select to_jsonb(v) from public.vendas v where v.id=$2) as venda,
+           (select count(*) from public.notas_pedidos p where p.venda_id=$2) as pedidos,
+           (select count(*) from privado.notas_destinatarios d join public.notas_pedidos p on p.id=d.pedido_id where p.venda_id=$2) as destinatarios,
+           (select count(*) from public.auditoria where alvo_id=$1::uuid::text) as auditoria
+  `, [cliente, venda])).rows[0];
+}
+
+describe("NFE55-b2, complemento atômico do cliente e da nota", () => {
+  it("grava o CPF e endereço no mesmo cadastro e cria um pedido pendente, idempotente e sujeito ao Dono", async () => {
+    const { ana, venda, cliente, documento, params } = await vendaParaComplemento();
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    await db.query("insert into public.vinculos (usuario_id, organizacao_id, papel, escopo, unidade_id, inicio) values ($1, $2, 'gerente', 'unidade', $3, now() - interval '1 day')",
+      [ids.gerenteB, ids.organizacao, ids.lojaA]);
+    const gerente = await naLoja(ids.gerenteB, ids.lojaA);
+    const pedido = await valor<string>(ana, COMPLETAR, params);
+    const antesDaRepeticao = await estadoDoComplemento(cliente, venda);
+    expect(await valor(ana, COMPLETAR, params)).toBe(pedido);
+    expect(await estadoDoComplemento(cliente, venda)).toEqual(antesDaRepeticao);
+    expect(antesDaRepeticao).toMatchObject({
+      cliente: { finalidades: ["assistencia", "nota_fiscal"] }, dados: { documento, endereco: ENDERECO }, venda: { cliente_id: cliente },
+    });
+    expect((await db.query("select situacao::text, chave_acesso from public.notas_pedidos where id=$1", [pedido])).rows[0])
+      .toEqual({ situacao: "aguardando_aprovacao", chave_acesso: null });
+    expect(await tentar(ana, DECIDIR, [pedido])).toMatchObject({ codigo: "P0002" });
+    const semAlcada = { codigo: "42501", mensagem: "Só o Dono aprova ou registra a emissão de nota com complemento fiscal B2" };
+    expect(await tentar(gerente, DECIDIR, [pedido])).toMatchObject(semAlcada);
+    expect(await valor(dono, DECIDIR, [pedido])).toBe("aprovada");
+    expect(await tentar(gerente, REGISTRAR, [pedido, chaveDaNfe(955)])).toMatchObject(semAlcada);
+    expect(await valor(dono, "select public.notas_dados_para_emitir($1) as v", [pedido]))
+      .toMatchObject({ cliente, documento, endereco: ENDERECO });
+
+    const reverter = reversao("20261202190500_nota_no_nome_atomica.sql");
+    await db.exec("savepoint reversao");
+    await expect(db.exec(reverter)).rejects.toThrow("Reconcilie os pedidos B2 pendentes");
+    await db.exec("rollback to savepoint reversao");
+    await db.exec("release savepoint reversao");
+    await valor(dono, "select public.notas_cancelar($1, 'Encerramento fictício do teste') as v", [pedido]);
+    const encerrado = await estadoDoComplemento(cliente, venda);
+    await db.exec(reverter);
+    expect((await db.query("select to_regprocedure('public.nota_no_nome_completar(uuid,uuid,jsonb,text)') as f")).rows[0]).toEqual({ f: null });
+    expect(await estadoDoComplemento(cliente, venda)).toEqual(encerrado);
+  });
+
+  it("desfaz CPF, endereço, finalidades, pedido e auditoria se a gravação fiscal falhar depois do cadastro", async () => {
+    const { ana, venda, cliente, params } = await vendaParaComplemento();
+    await db.exec(`
+      create function privado.falha_fiscal_b2_teste() returns trigger language plpgsql as $$
+      begin
+        if not exists (select 1 from privado.cliente_dados d where d.cliente_id = new.cliente_id
+                       and d.documento = new.documento and d.endereco = new.endereco) then
+          raise exception 'O cadastro ainda não foi gravado';
+        end if;
+        raise exception 'Falha fiscal sintética após gravar o cadastro';
+      end
+      $$;
+      create trigger falha_fiscal_b2_teste before insert on privado.notas_destinatarios
+        for each row execute function privado.falha_fiscal_b2_teste();
+    `);
+    const antes = await estadoDoComplemento(cliente, venda);
+    expect(await tentar(ana, COMPLETAR, params)).toMatchObject({ mensagem: "Falha fiscal sintética após gravar o cadastro" });
+    expect(await estadoDoComplemento(cliente, venda)).toEqual(antes);
+  });
+
+  it("recusa outra loja, outro vendedor, vínculo divergente e pedido existente sem gravar", async () => {
+    const { ana, venda, cliente, params } = await vendaParaComplemento();
+    const outroVendedor = await naLoja(ids.vendedorAB, ids.lojaA);
+    const outraLoja = await naLoja(ids.gerenteB, ids.lojaB);
+    const antes = await estadoDoComplemento(cliente, venda);
+    expect(await tentar(outroVendedor, COMPLETAR, params)).toMatchObject({ codigo: "P0002" });
+    expect(await tentar(outraLoja, COMPLETAR, params)).toMatchObject({ codigo: "P0002" });
+    expect(await tentar(ana, COMPLETAR, [venda, venda, ...params.slice(2)])).toMatchObject({ codigo: "22023" });
+    expect(await estadoDoComplemento(cliente, venda)).toEqual(antes);
+    await valor(ana, SOLICITAR, [venda, "{}", chave("nota-sem-nome")]);
+    const comPedido = await estadoDoComplemento(cliente, venda);
+    expect(await tentar(ana, COMPLETAR, params)).toMatchObject({ codigo: "OR014" });
+    expect(await estadoDoComplemento(cliente, venda)).toEqual(comPedido);
   });
 });

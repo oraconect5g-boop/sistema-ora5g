@@ -8,9 +8,8 @@ import { ehUuid } from "../../lib/acesso/regras";
 import { enderecoDaConfirmacao, precisaConfirmar } from "../../lib/acesso/confirmacao";
 import { obterSessao } from "../../lib/acesso/sessao";
 import { erroDoCliente, lerCliente } from "../../lib/clientes/regras";
-import { RespostaInesperada } from "../../lib/financeiro/painel";
 import { ehPeriodo, ehTipoDeDivergencia, enderecoDaConciliacao, erroDaConciliacao } from "../../lib/notas/conciliacao";
-import { ehFaltaDaNota, finalidadesComANota, motivoDaNota, notaNaVendaLigada } from "../../lib/notas/nota-na-venda";
+import { ehFaltaDaNota, notaNaVendaLigada } from "../../lib/notas/nota-na-venda";
 import { erroDasNotas } from "../../lib/notas/regras";
 import type { Json } from "../../lib/supabase/tipos-banco";
 
@@ -235,22 +234,12 @@ export async function completarClienteEPedirNota(dados: FormData) {
   if (!lido.ok) voltar(lido.erro);
   if (!lido.dados.documento && !lido.dados.endereco) voltar("dados");
   const { supabase } = await obterSessao({ exigirLoja: true });
-  // As finalidades que o cliente já tem, lidas na hora (a ficha fica na auditoria): a lista vai inteira, com a nota fiscal.
-  const ficha = await supabase.rpc("cliente_ficha", { p_cliente: cliente });
-  if (ficha.error) voltar(erroDoCliente(ficha.error));
-  const finalidades = (() => {
-    try {
-      return finalidadesComANota(ficha.data);
-    } catch (erro) {
-      if (erro instanceof RespostaInesperada) return null;
-      throw erro;
-    }
-  })();
-  if (!finalidades) voltar("falha");
-  const salvo = await supabase.rpc("cliente_salvar", {
-    p_cliente: cliente, p_dados: { ...lido.dados, finalidades } as unknown as Json, p_motivo: motivoDaNota(dados.get("numero")), p_chave: null as unknown as string,
+  const { documento, endereco } = lido.dados;
+  const { error } = await supabase.rpc("nota_no_nome_completar", {
+    p_venda: venda, p_cliente_esperado: cliente, p_chave: chaveDe(dados),
+    p_dados: { ...(documento ? { documento } : {}), ...(endereco ? { endereco } : {}) },
   });
-  if (salvo.error) voltar(erroDoCliente(salvo.error));
-  const { error } = await supabase.rpc("notas_solicitar", { p_venda: venda, p_destinatario: { cliente }, p_chave: chaveDe(dados) });
-  redirect(error ? `/vendas/${venda}?erro_nota=${erroDasNotas(error)}` : `/vendas/${venda}?nota=pedida`);
+  const erroNota = erroDasNotas(error);
+  if (error?.code === "22023" && !ehFaltaDaNota(erroNota)) voltar(erroDoCliente(error));
+  redirect(error ? `/vendas/${venda}?erro_nota=${erroNota}` : `/vendas/${venda}?nota=pedida`);
 }

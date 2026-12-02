@@ -444,7 +444,7 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
             {falta && v.cliente_id && (
               <form action={completarClienteEPedirNota} className="mb-3 grid gap-2 rounded-xl border border-borda p-3 sm:grid-cols-6">
                 <input type="hidden" name="venda" value={v.id} /><input type="hidden" name="cliente" value={v.cliente_id} />
-                <input type="hidden" name="numero" value={String(v.numero)} /><input type="hidden" name="falta" value={faltaDaNota ?? ""} />
+                <input type="hidden" name="falta" value={faltaDaNota ?? ""} />
                 <input type="hidden" name="chave" value={randomUUID()} />
                 <p className="text-sm font-semibold sm:col-span-6">Completar o cliente para a nota no nome dele</p>
                 {falta.documento && <label className="text-xs font-medium sm:col-span-6">CPF ou CNPJ do cliente<input name="documento" required inputMode="numeric" maxLength={18} autoComplete="off" className={campo} /></label>}

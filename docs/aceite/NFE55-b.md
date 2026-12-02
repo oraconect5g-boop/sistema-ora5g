@@ -2,7 +2,15 @@
 
 - **Situação:** **em espera. Não ligar.** A revisão do PR #116, em 27/11/2026, sobre o commit `10ac0fc`, achou problemas nas duas ações. Elas ficam no código, desligadas e sem jeito de ligar no servidor. A etapa **B2**, abaixo, troca as duas por uma transação só no banco, numa entrega separada.
 - **Quem pediu:** o proprietário, em 27/11/2026: a NF-e modelo 55 no fluxo interno. A primeira parte, NFE55-a, está em [NFE55-a.md](NFE55-a.md).
-- **Onde está:** na branch `feat/nfe-55-fluxo-interno`, no PR #116, que está em rascunho. Sem merge, sem publicação e sem migration.
+- **Onde está:** na branch `feat/nfe-55-fluxo-interno`, no PR #116, que está em rascunho. A migração B2 está preparada para homologação isolada.
+
+## Recorte B2 em revisão
+
+O complemento de CPF/CNPJ e endereço usa uma chamada a `public.nota_no_nome_completar`, da migração `20261202190500`. A função confere loja, papel e estado da venda, usa o cliente vinculado no banco e compara esse vínculo com o que a tela mostrou. Sob trava, mantém as finalidades anteriores, grava o complemento e cria o pedido fiscal. Uma recusa desfaz a transação inteira. Repetir a chave devolve o mesmo pedido. A decisão fiscal continua na fila. O banco reserva ao Dono a aprovação e o registro de emissão dos pedidos deste recorte.
+
+A interface permanece desligada. A transação de cadastro rápido com vínculo é outro recorte, descrito abaixo, e ainda precisa ser resolvida antes de ativar o recurso.
+
+Ordem de homologação isolada: confirmar o histórico de migrações no alvo, aplicar `20261202190500` e testar sob perfis sintéticos. Ao compor com #113, reconciliar a contagem de funções públicas conferidas pelo teste de autorização. Reversão: primeiro reverter o código que chama a função, depois executar o SQL de reversão. Em seguida, reconcilie os pedidos B2 pendentes. O SQL recusa a reversão enquanto houver pedido B2 aberto. Após resolver a pendência, a reversão remove a RPC e a trava exclusiva dos pedidos B2, preservando os dados confirmados.
 
 ## O que a revisão achou (no 10ac0fc)
 
@@ -14,7 +22,7 @@
 - **Desligado e sem jeito de ligar no servidor.** O interruptor `ORA_NOTA_NA_VENDA` ficou fora da lista do que o site pode ler (`deploy/homologacao/ambiente-web.sh` está igual ao da `main`). Um teste confere que ele não chega ao site: `packages/config/src/ambiente-web.test.ts`, "o interruptor do NFE55-b (ORA_NOTA_NA_VENDA) não chega ao web até a etapa B2". Na homologação, definir a variável não muda nada.
 - **Com ele desligado, a tela fica como antes**, levando à ficha do cliente, e as duas ações recusam antes de qualquer leitura ou gravação. Os testes de "desligado" de `apps/plataforma/src/app/vendas/nota-no-nome.test.ts` conferem isso.
 
-## Proposta da etapa B2 (entrega separada, depois do merge do NFE55-a)
+## Proposta original da etapa B2
 
 **Uma função do banco por ação, cada uma numa transação só.** Ou grava tudo, ou não grava nada. Elas são `security definer`, com `search_path` vazio, e ficam fora do acesso público. As regras que já existem continuam valendo, porque as funções chamam por dentro `cliente_salvar` e `notas_solicitar`, que conferem tudo de novo.
 
