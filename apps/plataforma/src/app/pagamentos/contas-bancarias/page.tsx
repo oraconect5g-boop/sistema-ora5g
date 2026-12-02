@@ -14,6 +14,7 @@ import { RespostaInesperada } from "../../../lib/financeiro/painel";
 import { brl, numero } from "../../../lib/formato";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../../lib/parametros";
 import { atualizarConta, criarConta, extratoDaConta } from "./acoes";
+import { ConferenciaOfx } from "./ConferenciaOfx";
 
 export const metadata: Metadata = { title: "Contas bancárias" };
 export const dynamic = "force-dynamic";
@@ -92,6 +93,10 @@ export default async function ContasBancarias({ searchParams }: { searchParams: 
               <Indicador rotulo="Entrou" icone={Wallet} valor={brl(c.entradas)} detalhe={`depois de ${dataCurta(c.saldoInicialEm)}`} />
               <Indicador rotulo="Saiu" icone={Wallet} valor={brl(c.saidas)} detalhe={`saldo inicial ${brl(c.saldoInicial)} em ${dataCurta(c.saldoInicialEm)}`} />
             </div>
+            {c.ativa && sessao.molde.vinculos.some((v) => v.escopo === "organizacao") && (
+              <ConferenciaOfx key={`${c.id}:${c.saldoInicialEm}:${c.saldoInicial}:${c.agencia}:${c.conta}`}
+                referencia={{ saldo: c.saldoInicial, data: c.saldoInicialEm, agencia: c.agencia, conta: c.conta }} />
+            )}
             <h3 className="mt-4 text-sm font-semibold">{c.extratos === 0 ? "Nenhum extrato ligado ainda" : `Extratos ligados (${numero(c.extratos)})`}</h3>
             {daConta.length > 0 && (
               <ul className="mt-1 divide-y divide-borda text-sm">

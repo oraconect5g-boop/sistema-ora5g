@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 
 import { MoldeReal } from "../../componentes/MoldeReal";
-import { Aviso, FiltroSegmentado, TituloPagina } from "../../componentes/ui";
+import { Aviso, Botao, FiltroSegmentado, TituloPagina } from "../../componentes/ui";
 import { podeVerMetas } from "../../lib/acesso/menu";
 import { obterSessao } from "../../lib/acesso/sessao";
 import { consultarBonus, consultarFechamento } from "../../lib/bonus/consulta";
@@ -10,7 +11,7 @@ import { consultarVendas, lojasQueVendem } from "../../lib/inicio/consulta";
 import { endereco } from "../../lib/inicio/painel";
 import { consultarEquipe, consultarMetas } from "../../lib/metas/consulta";
 import {
-  ehMedida, ERROS_DAS_METAS, faseDoMes, janelaDoMes, mesDeHoje, mesDoEndereco, nomeDoMes, OK_DAS_METAS, opcoesDeMes, ORDEM_DAS_MEDIDAS, type Medida,
+  ehMedida, ERROS_DAS_METAS, faseDoMes, janelaDoMes, mesDeHoje, mesDoEndereco, nomeDoMes, OK_DAS_METAS, ORDEM_DAS_MEDIDAS, somarMeses, type Medida,
 } from "../../lib/metas/painel";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 import { BonusDaEquipe, MeuBonus } from "./ConteudoBonus";
@@ -48,7 +49,8 @@ export default async function Metas({ searchParams }: { searchParams: Promise<Pa
   const gestao = permissoes.has("metas.gerir") || permissoes.has("metas.ver_unidade");
   const agora = new Date();
   const hoje = mesDeHoje(agora);
-  const mes = mesDoEndereco(textoDoParametro(parametros.mes), agora) ?? hoje;
+  const mesEscolhido = mesDoEndereco(textoDoParametro(parametros.mes), agora);
+  const mes = mesEscolhido ?? hoje;
   const fase = faseDoMes(mes, agora);
   // Quem vê a rede (o dono) escolhe a loja; os demais ficam na do turno. O banco confere de novo.
   const cadastro = gestao && permissoes.has("venda.ver_todas") ? await lojasQueVendem(supabase, "metas") : null;
@@ -57,8 +59,8 @@ export default async function Metas({ searchParams }: { searchParams: Promise<Pa
   const lojaNoEndereco = loja.id === turno.id ? null : loja.id;
   const medidaPedida = textoDoParametro(parametros.medida);
   const medida: Medida = ehMedida(medidaPedida) ? medidaPedida : "vendido_liquido";
-  const mesNoEndereco = mes === hoje ? null : mes.slice(0, 7);
-  // Endereço com os filtros; o padrão (este mês, a loja do turno, o vendido líquido) fica fora.
+  const mesNoEndereco = mesEscolhido?.slice(0, 7) ?? null;
+  // Endereço com os filtros; sem escolha explícita de mês, o período acompanha o calendário.
   const enderecoDe = (valores: { mes?: string | null; loja?: string | null; medida?: Medida }) => {
     const m = valores.medida ?? medida;
     return endereco("/metas", {
@@ -97,7 +99,18 @@ export default async function Metas({ searchParams }: { searchParams: Promise<Pa
           : `As suas metas de ${nomeDoMes(mes)} nesta loja, com o ritmo esperado do dia. Só você e a gerência veem os seus números.`}
       />
       <div className="mb-4 flex flex-col gap-3">
-        <FiltroSegmentado rotulo="Mês" opcoes={opcoesDeMes(mes, agora).map((o) => ({ href: enderecoDe({ mes: o.mes === hoje ? null : o.mes.slice(0, 7) }), rotulo: o.rotulo, ativo: o.mes === mes }))} />
+        <Form action="/metas" prefetch={false} className="flex flex-wrap items-end gap-2">
+          <label className="text-sm font-medium">
+            Período das metas
+            <input key={mes} type="month" name="mes" defaultValue={mes.slice(0, 7)}
+              min={somarMeses(hoje, -12).slice(0, 7)} max={somarMeses(hoje, 12).slice(0, 7)}
+              pattern="[0-9]{4}-(0[1-9]|1[0-2])" placeholder="AAAA-MM" required
+              className="mt-1 block min-h-11 rounded-botao border border-borda bg-white px-3" />
+          </label>
+          {lojaNoEndereco && <input type="hidden" name="loja" value={lojaNoEndereco} />}
+          {medida !== "vendido_liquido" && <input type="hidden" name="medida" value={medida} />}
+          <Botao type="submit" variante="secundario">Aplicar período</Botao>
+        </Form>
         {cadastro && cadastro.length > 1 && (
           <FiltroSegmentado
             rotulo="Loja"

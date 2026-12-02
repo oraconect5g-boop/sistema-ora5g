@@ -3,6 +3,9 @@
 // livro. Correções do recebimento (lote R1, revisão integral de 11/11/2026): custo só com custo.ver, histórico
 // completo, reentrada da identidade estornada e produto inativo. Banco em memória com todas as migrations;
 // dados FICTÍCIOS. Cada teste numa transação desfeita.
+import { conferirCompra } from "../../../apps/plataforma/src/app/estoque/entrada/conferir-compra";
+import { lerCsv } from "../../../apps/plataforma/src/lib/importacao/csv";
+import { validarEntrada } from "../../../apps/plataforma/src/lib/estoque/entrada";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -570,4 +573,37 @@ describe("entrada com dois IMEIs por aparelho", () => {
     expect(await codigo(dono, ENTRADA, argumentos([par.imei2], "imei-duplo:9"))).toBe("23505");
     expect(await saldo(ids.lojaA, cat.aparelho)).toEqual({ ...antes, quantidade: antes.quantidade + 1 });
   });
+});
+
+it("prévia CSV da compra mantém cinco e a confirmação lança um único movimento de duas unidades", async () => {
+  const gerente = await naLoja(ids.gerenteB, ids.lojaB);
+  const forn = await fornecedor(gerente);
+  const doc = "COMPRA-FICTICIA-22";
+  const campos = { unidade: ids.lojaB, fornecedor: forn, tipo: "compra", chave: "form:compra:csv02", documento: doc, motivo: "Recebimento fictício" };
+  const lote = JSON.stringify([{ variante: cat.capa, quantidade: 2 }]);
+  await valor(gerente, ENTRADA, [ids.lojaB, "compra", forn, "SEMENTE", lote, "form:compra:semente", campos.motivo]);
+  const inicial = (await saldo(ids.lojaB, cat.capa)).quantidade;
+  expect(inicial).toBe(5);
+  const movimentos = async () => (await db.query("select id from public.estoque_movimentos where unidade_id=$1 and variante_id=$2", [ids.lojaB, cat.capa])).rows.length;
+  const antes = await movimentos();
+  const catalogo = [{ id: cat.capa, sku: "CAPA", tipo: "acessorio", saldo: inicial }, { id: cat.aparelho, sku: "TEL", tipo: "aparelho", saldo: 1 }];
+  const cab = "SKU;quantidade;custo;imei1;imei2\n";
+  const linha = "CAPA;2;12,50;;";
+  const ler = (csv: string) => conferirCompra(lerCsv(new TextEncoder().encode(cab + csv)), catalogo, campos);
+  const misto = ler([linha, "SEM-SKU;1;;;", linha, `TEL;1;;${imei(3)};${imei(4)}`, `TEL;1;;${imei(4)};${imei(5)}`].join("\n"));
+  expect(misto.linhas.map(l => l.erro)).toEqual([false, true, true, false, true]);
+  expect(misto.linhas[4]?.detalhe).toContain("IMEI/ICCID");
+  const previa = ler(linha);
+  expect(previa.linhas[0]?.detalhe).toContain("5 + 2 = 7");
+  expect((await saldo(ids.lojaB, cat.capa)).quantidade).toBe(5);
+  expect(await movimentos()).toBe(antes);
+  const formulario = { ...campos, itens: JSON.stringify(previa.itens) };
+  const validacao = validarEntrada(n => formulario[n as keyof typeof formulario]);
+  if (!validacao.ok) throw new Error(validacao.erro);
+  const parametros = [campos.unidade, campos.tipo, forn, doc, JSON.stringify(validacao.dados.itens), campos.chave, campos.motivo];
+  const recibo = await valor<Registro>(gerente, ENTRADA, parametros);
+  expect(recibo.id).toBeTruthy();
+  expect((await valor<Registro>(gerente, ENTRADA, parametros)).id).toBe(recibo.id);
+  expect(await movimentos()).toBe(antes + 1);
+  expect((await saldo(ids.lojaB, cat.capa)).quantidade).toBe(7);
 });

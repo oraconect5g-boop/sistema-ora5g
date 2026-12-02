@@ -152,6 +152,20 @@ describe("o envio do extrato (rota)", () => {
     }]);
   });
 
+  it.each(["pix_mercado_pago", "cartao_mercado_pago"])("leva %s da maquininha ao importador da loja", async (meio) => {
+    cenario.respostas.extrato_importar = { data: { extrato: EXTRATO, numero: 7, linhas: 2, repetido: false }, error: null };
+    expect(destino(await enviar({ ...certo, fonte: "Mercado Pago da loja", meios: meio })))
+      .toBe(`/pagamentos/extratos/${EXTRATO}?ok=importado&de_fora=1`);
+    expect(chamadas("extrato_importar")).toHaveLength(1);
+    expect(chamadas("extrato_importar")[0]).toMatchObject({ p_unidade: LOJA, p_meios: [meio] });
+  });
+
+  it("não manda cinco meios distintos ao banco", async () => {
+    expect(destino(await enviar({ ...certo, meios: ["pix_picpay", "cartao_picpay", "cartao_pagseguro", "pix_direto", "pix_mercado_pago"] })))
+      .toBe("/pagamentos/extratos/importar?erro=meios");
+    expect(chamadas("extrato_importar")).toEqual([]);
+  });
+
   it("o mesmo arquivo de novo abre o extrato que já existe; a rede vai sem loja e, recusada, diz quem pode", async () => {
     cenario.respostas.extrato_importar = { data: { extrato: EXTRATO, numero: 7, linhas: 2, repetido: true }, error: null };
     expect(destino(await enviar(certo))).toBe(`/pagamentos/extratos/${EXTRATO}?ok=repetido`);

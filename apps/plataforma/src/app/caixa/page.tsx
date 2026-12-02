@@ -17,6 +17,7 @@ import { chaveDoCatalogo, type ValorDeParametro } from "../../lib/parametros";
 import { ERROS_DA_VENDA } from "../../lib/vendas/regras";
 import { abrirCaixa } from "../vender/acoes";
 import { conferirCaixa, fecharCaixa, movimentarCaixa } from "./acoes";
+import { ContagemDoFechamento } from "./ContagemDoFechamento";
 import { campo, MinhasSaidas, SaidasParaAutorizar } from "./QuadrosDaSaida";
 
 export const metadata: Metadata = { title: "Caixa" };
@@ -112,7 +113,7 @@ export default async function Caixa({ searchParams }: { searchParams: Promise<Pa
               </Aviso>
             )}
             <form action={fecharCaixa} className="grid gap-2 sm:grid-cols-3">
-              <label className="text-xs font-medium">Dinheiro contado (R$)<input name="contado" inputMode="decimal" required className={campo} /></label>
+              <ContagemDoFechamento esperado={naGaveta} />
               <label className="text-xs font-medium sm:col-span-2">Observação<input name="observacao" className={campo} /></label>
               <Botao type="submit" variante="secundario" className="sm:col-span-3">Fechar caixa</Botao>
             </form>

@@ -6,6 +6,7 @@ import { NOMES_DAS_OPERACOES, SITUACOES_OPERACAO, type SituacaoOperacao, type Ti
 
 import { ExportarCsv } from "../../componentes/ExportarCsv";
 import { BarrasHorizontais } from "../../componentes/graficos";
+import { AtualizarEnquantoEspera } from "../../componentes/AtualizarEnquantoEspera";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { plural } from "../../componentes/paineis-de-vendas";
 import { IndicadoresDoConnect, OperacoesPorTipo } from "../../componentes/paineis-do-connect";
@@ -179,6 +180,11 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
               href: enderecoDe({ filtro: x }), rotulo: FILTROS_DA_LISTA[x].rotulo, ativo: x === filtro, contagem: operacoes.filter((o) => naLista(x, o.situacao)).length,
             }))} />
           </div>
+          {lista.some((o) => o.tipo === "recarga" && o.metodo_pagamento === "LINK"
+            && (o.situacao === "registrada" || o.situacao === "enviando"
+              || (o.situacao === "aguardando_operadora" && pagamentoNaNogle(o)?.estado === "sem_meio"))) && (
+            <AtualizarEnquantoEspera aviso="Aguardando o QR Code da recarga…" />
+          )}
           {lista.length === 0 ? <div className="p-5"><EstadoVazio titulo="Nenhuma operação aqui" icone={Signal} /></div> : (
             <ul className="divide-y divide-borda">
               {lista.map((o) => {

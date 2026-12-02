@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 
+import { LerCodigo } from "../../../componentes/LerCodigo";
 import { MoldeReal } from "../../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, TituloPagina } from "../../../componentes/ui";
 import { ehUuid } from "../../../lib/acesso/regras";
@@ -96,12 +97,13 @@ export default async function NovaRemessa({ searchParams }: { searchParams: Prom
       </Cartao>
 
       <Cartao className="mt-4" titulo="2. Os produtos" subtitulo={`Até ${MAXIMO_DE_LINHAS_DA_REMESSA} produtos. Busque pelo nome, pela marca ou pelo código e toque em "Adicionar".`} icone={Search}>
-        <Form action="/transferencias/remessa" prefetch={false} className="flex gap-2" role="search">
+        <Form action="/transferencias/remessa" prefetch={false} className="grid grid-cols-2 gap-2 sm:flex sm:items-end" role="search">
           {origem && <input type="hidden" name="origem" value={origem} />}
           <input type="hidden" name="destino" value={destino} />
           {linhas.length > 0 && <input type="hidden" name="linhas" value={escreverLinhasDaRemessa(linhas)} />}
-          <input key={busca ?? ""} name="busca" defaultValue={busca ?? ""} placeholder="Ex.: capinha, Galaxy, SKU" aria-label="Buscar produto" className={campo} />
+          <input key={busca ?? ""} id="busca-remessa" name="busca" defaultValue={busca ?? ""} placeholder="Ex.: capinha, Galaxy, SKU" aria-label="Buscar produto" className={`${campo} col-span-2 min-w-0`} />
           <Botao type="submit" variante="secundario" enquanto="Buscando…">Buscar</Botao>
+          <LerCodigo alvo="busca-remessa" enviar={false} />
         </Form>
         {busca && resultados.length === 0 && <p className="mt-3 text-sm text-suave">Nenhum aparelho, chip ou acessório com esse nome ou código.</p>}
         {resultados.length > 0 && (

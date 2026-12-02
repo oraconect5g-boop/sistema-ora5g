@@ -7,7 +7,7 @@ import type { FalhaDaPlanilha } from "../importacao/csv";
 import { CAMPOS_DO_EXTRATO, type CampoDoExtrato } from "./leitura";
 
 /** Os meios que se conciliam com o extrato (os mesmos de privado.meio_liquidavel). */
-export const MEIOS_DO_EXTRATO = ["pix_picpay", "cartao_picpay", "cartao_pagseguro", "pix_direto"] as const;
+export const MEIOS_DO_EXTRATO = ["pix_picpay", "cartao_picpay", "cartao_pagseguro", "pix_direto", "pix_mercado_pago", "cartao_mercado_pago"] as const;
 export type MeioDoExtrato = (typeof MEIOS_DO_EXTRATO)[number];
 export const NOME_DO_MEIO: Record<MeioDoExtrato, string> = Object.fromEntries(MEIOS_DO_EXTRATO.map((m) => [m, MEIOS[m].nome])) as Record<MeioDoExtrato, string>;
 /** O nome do meio para as telas do extrato: o dos meios que se conciliam, o de qualquer outro meio conhecido, ou o código como veio. */
@@ -33,7 +33,7 @@ export const ERROS_DOS_EXTRATOS = {
   mapeamento: "Diga qual coluna é a data e qual é o valor (cada coluna só pode ser usada uma vez).",
   tipo: "Escolha se o extrato é da maquininha ou do banco.",
   fonte: "Diga de onde é o extrato (de 2 a 80 letras), por exemplo \"PicPay da Santa Cândida\".",
-  meios: "Marque os meios de pagamento que o extrato traz: Pix ou cartão.",
+  meios: "Marque de 1 a 4 meios de pagamento que o extrato traz: Pix ou cartão.",
   onde: "Escolha se o extrato é da loja do turno ou da rede.",
   nenhuma: "Nenhum lançamento com data e valor no arquivo. Confira as colunas escolhidas.",
   linha: "Há lançamento que não deu para ler. Confira a coluna escolhida e o arquivo.",
@@ -125,7 +125,7 @@ export function lerEnvioDoExtrato(dados: Formulario): { ok: true; envio: EnvioDo
   const fonte = texto(dados.get("fonte"));
   if (fonte.length < 2 || fonte.length > 80) return { ok: false, erro: "fonte" };
   const meios = [...new Set(dados.getAll("meios").map(texto))];
-  if (meios.length === 0 || !meios.every((m) => (MEIOS_DO_EXTRATO as readonly string[]).includes(m))) return { ok: false, erro: "meios" };
+  if (meios.length === 0 || meios.length > 4 || !meios.every((m) => (MEIOS_DO_EXTRATO as readonly string[]).includes(m))) return { ok: false, erro: "meios" };
   return { ok: true, envio: { onde, tipo: tipo as TipoDeExtrato, fonte, meios: meios as MeioDoExtrato[] } };
 }
 

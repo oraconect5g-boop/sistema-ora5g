@@ -98,7 +98,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
 }));
 
 import { FUNCOES_NOGLE } from "../../integracoes/nogle/catalogo";
-import { habilitarOperacao, registrarOperacao } from "./acoes";
+import { cancelarOperacao, habilitarOperacao, registrarOperacao } from "./acoes";
 import AtivarChip from "./ativar/page";
 import { ABAS_DA_CONNECT, abasVisiveis, CabecalhoConnect } from "./CabecalhoConnect";
 import Integracao from "./integracao/page";
@@ -271,6 +271,24 @@ describe("a aba Operações do dia", () => {
     expect(cenario.rpc.find((r) => r.nome === "connect_painel")?.argumentos).toMatchObject({ p_unidade: "loja", p_vendedor: "eu" });
   });
 
+  it("acompanha a recarga LINK até o QR chegar, sem precisar cancelar", async () => {
+    const link = "https://pix.exemplo.invalid/recarga";
+    const op = { ...OPERACOES[0], tipo: "recarga", metodo_pagamento: "LINK", situacao: "registrada", vendedor_id: "eu", link_pagamento: null };
+    cenario.tabelas.connect_operacoes = [op];
+    const renderizar = () => Connect({ searchParams: Promise.resolve({}) });
+    const fila = await renderizar();
+    expect(elementos(fila, "AtualizarEnquantoEspera")).toHaveLength(1);
+    expect(elementos(fila, "PagamentoDaNogle")).toHaveLength(0);
+    expect(limpo(texto(fila))).toContain("Cancelar antes do envio");
+
+    cenario.tabelas.connect_operacoes = [{ ...op, situacao: "aguardando_operadora", link_pagamento: link }];
+    const atualizado = await renderizar();
+    expect(elementos(atualizado, "AtualizarEnquantoEspera")).toHaveLength(0);
+    expect(elementos(atualizado, "PagamentoDaNogle")).toContainEqual(expect.objectContaining({ pagamento: expect.objectContaining({ estado: "a_pagar", link }) }));
+    expect(limpo(texto(atualizado))).not.toContain("Cancelar antes do envio");
+    expect(cenario.rpc.every((r) => !["connect_cancelar", "connect_registrar"].includes(r.nome))).toBe(true);
+  });
+
   it("os avisos: a operação registrada e o erro", async () => {
     expect(await pagina(Connect, { ok: "registrada" })).toContain("Operação registrada. O servidor envia à Nogle");
     expect(await pagina(Connect, { erro: "nao_habilitada" })).toContain("Esta operação ainda não foi liberada");
@@ -432,6 +450,38 @@ describe("para onde cada formulário volta", () => {
     cenario.erroDaRpc = null;
     await expect(enviar(registrarOperacao, RECARGA)).rejects.toThrow("redirecionou para /connect?ok=registrada");
     expect(cenario.rpc.at(-1)).toMatchObject({ nome: "connect_registrar", argumentos: { p_tipo: "recarga", p_pedido: { metodo: "LINK", plano: 1718, linha: "41999998888" } } });
+  });
+
+  it.each([
+    { aba: "ativar", campos: { tipo: "ativacao", plano: "1718", metodo: "LINK", ddd: "41", esim: "on", documento: "000.000.001-91", nome: "Cliente fictício" } },
+    { aba: "portabilidade", campos: { tipo: "portabilidade", linha: "41999998888", linha_doadora: "41999997777", operadora: "1", metodo: "LINK" } },
+    { aba: "recarga", campos: RECARGA },
+  ])("preserva a chave de $aba ao repetir o mesmo formulário após falha da RPC", async ({ aba, campos }) => {
+    const chave = "00000000-0000-4000-8000-000000000008";
+    const dados = { ...campos, chave } as Record<string, string>;
+
+    cenario.erroDaRpc = { code: "08006" };
+    await expect(enviar(registrarOperacao, dados)).rejects.toThrow(`redirecionou para /connect/${aba}?erro=falha`);
+    cenario.erroDaRpc = null;
+    await expect(enviar(registrarOperacao, dados)).rejects.toThrow("redirecionou para /connect?ok=registrada");
+
+    expect(cenario.rpc).toHaveLength(2);
+    expect(cenario.rpc[0]).toEqual(cenario.rpc[1]);
+    expect(cenario.rpc[0]).toMatchObject({ nome: "connect_registrar", argumentos: { p_tipo: campos.tipo, p_chave: chave } });
+    if (campos.tipo === "portabilidade") expect(cenario.rpc[0]?.argumentos.p_pedido).not.toHaveProperty("metodo");
+  });
+
+  it("cancelamento recusado manda conferir o pedido original, sem afirmar envio ou pagamento", async () => {
+    const campos = { operacao: "00000000-0000-4000-8000-000000000009", motivo: "Cliente desistiu" };
+    await expect(enviar(cancelarOperacao, { ...campos, motivo: "a" })).rejects.toThrow("redirecionou para /connect?erro=motivo");
+    expect(cenario.rpc).toEqual([]);
+    cenario.erroDaRpc = { code: "22023" };
+    await expect(enviar(cancelarOperacao, campos)).rejects.toThrow("redirecionou para /connect?erro=cancelamento_nao_confirmado");
+    expect(cenario.rpc).toEqual([{ nome: "connect_cancelar", argumentos: { p_operacao: campos.operacao, p_motivo: campos.motivo } }]);
+    cenario.erroDaRpc = null;
+    const tela = await pagina(Connect, { erro: "cancelamento_nao_confirmado" });
+    expect(tela).toContain("O cancelamento não foi confirmado. Confira a situação do pedido original antes de registrar outro pedido ou pagar o Pix.");
+    await expect(enviar(cancelarOperacao, campos)).rejects.toThrow("redirecionou para /connect?ok=cancelada");
   });
 
   it("a liberação volta para a aba Integração Nogle", async () => {
