@@ -21,6 +21,7 @@ import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../
 import { lerPedido, lerPedidoDaEntrada, type PedidoDaEntrada } from "../../../lib/estoque/pedidos-de-compra";
 import { AVISOS_DO_PEDIDO, montarPedidoParaReceber, tiposQueEntram, type AvisoDoPedido, type PedidoParaReceber } from "../../../lib/estoque/receber-do-pedido";
 import { estornarEntrada, ligarPedido, salvarFornecedor } from "./acoes";
+import { PreviaDaCompra } from "./PreviaDaCompra";
 import { FormularioEntrada } from "./FormularioEntrada";
 
 export const metadata: Metadata = { title: "Entrada de mercadoria" };
@@ -406,6 +407,7 @@ export default async function EntradaDeMercadoria({ searchParams }: { searchPara
       {typeof receber === "string" && <Aviso tom="aviso" className="mt-4">{AVISOS_DO_PEDIDO[receber]}</Aviso>}
       <Cartao id="nova" className="mt-4 scroll-mt-24" titulo={receber && typeof receber !== "string" ? `Nova entrada: receber o pedido nº ${receber.numero}` : "Nova entrada"} icone={PackagePlus}
         subtitulo="O custo informado vira o custo atual da variação (último custo). Cada venda guarda o custo que valia quando o item entrou nela.">
+        {!receber && permite(sessao, "estoque.consultar") && <PreviaDaCompra unidade={unidade} loja={situacao.unidade_nome ?? "Loja do turno"} chave={`form:${randomUUID()}`} fornecedores={fornecedores.data} />}
         <FormularioEntrada unidade={unidade} chave={`form:${randomUUID()}`} fornecedores={fornecedores.data} pedido={receber && typeof receber !== "string" ? receber : null} />
       </Cartao>
 
