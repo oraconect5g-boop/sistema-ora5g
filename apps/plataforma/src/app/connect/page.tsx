@@ -254,10 +254,12 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
 
 // CONNECT-l (D-062): o Pix da Nogle da operação, com o QR Code desenhado no servidor e o botão para abrir na página da
 // Nogle. Quem paga muda o texto: a loja (o cliente já pagou no caixa: o QR não é para ele) ou o cliente, na hora.
+// O QR não leva rounded-*: com o rounded-botao (999px) ele virava um círculo e perdia os quadrados dos cantos, que a
+// câmera procura. Os QRs da assinatura e do cartão (rounded-lg, com folga) não mudam.
 function PixDaNogle({ numero: numeroDaOperacao, link, quemPaga }: { numero: number; link: string; quemPaga: "loja" | "cliente" }) {
   return (
     <div className="mt-2 flex flex-wrap items-start gap-3 rounded-botao border border-borda p-3">
-      <QrCode texto={link} rotulo={`QR Code do Pix da Nogle da operação nº ${numeroDaOperacao}`} className="size-40 shrink-0 rounded-botao bg-white" />
+      <QrCode texto={link} rotulo={`QR Code do Pix da Nogle da operação nº ${numeroDaOperacao}`} className="size-40 shrink-0 bg-white" />
       <div className="min-w-0 flex-1 space-y-1 text-xs">
         <p className="text-sm font-semibold">{quemPaga === "loja" ? "Pix da Nogle: a loja paga" : "Pix da Nogle: o cliente paga agora"}</p>
         <p className="text-suave">{quemPaga === "loja"
