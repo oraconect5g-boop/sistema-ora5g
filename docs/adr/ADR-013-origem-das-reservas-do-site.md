@@ -48,6 +48,7 @@
    - **Para a gerência:** os Relatórios têm o quadro "Reservas do site por origem", da função `public.reservas_do_site_painel`. Ela lê com a permissão de quem pede, e mostra:
      - **por origem, fonte e campanha:** as reservas do período, as atendidas, canceladas e vencidas, e as vendas concluídas que vieram delas, com o valor;
      - **por vendedor:** as vendas concluídas que vieram das reservas, com o nome pela mesma regra do ranking.
+     - **uma venda conta uma vez** (ONLINE-003, 03/12, PR #129): o pedido do site (ONLINE-d, 18/11) cria uma reserva por item, e a venda do pedido entra numa só delas, a primeira do período por horário e identificador. As reservas seguem contadas por item. Até 03/12, o quadro somava a venda uma vez por item do pedido. Todas as reservas de um pedido têm a mesma loja, o mesmo horário e a mesma campanha, então a escolha da reserva não muda a campanha, a loja nem o período.
 
 ## O que fica de fora (e por quê)
 
