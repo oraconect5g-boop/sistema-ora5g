@@ -131,6 +131,20 @@ describe("o pedido pelo visitante (ONLINE-d)", () => {
     const migracao = "20261202103000_elegibilidade_comercial_por_regiao.sql";
     const executar = (pasta: "migrations" | "reversao") =>
       db.exec(readFileSync(new URL(`../supabase/${pasta}/${migracao}`, import.meta.url), "utf8"));
+    expect(await erroDe(() => executar("reversao"))).toBe("55000");
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(true);
+    // Remover só o vínculo desta fixture. A referência restante também impede a reversão.
+    await db.query(mapear, [ids.lojaA, null]);
+    expect(await erroDe(() => executar("reversao"))).toBe("55000");
+    expect((await db.query("select cnpj from privado.referencias_comerciais where unidade_id = $1", [ids.lojaB])).rows)
+      .toEqual([{ cnpj: documento }]);
+    // Trocar por um vínculo isolado sem referência privada, ainda na fixture.
+    await db.query("delete from privado.referencias_comerciais where unidade_id = $1", [ids.lojaB]);
+    await db.query(mapear, [ids.lojaA, ids.lojaB]);
+    expect(await erroDe(() => executar("reversao"))).toBe("55000");
+    expect((await db.query("select unidade_referencia_comercial_id from public.unidades where id = $1", [ids.lojaA])).rows)
+      .toEqual([{ unidade_referencia_comercial_id: ids.lojaB }]);
+    await db.query(mapear, [ids.lojaA, null]);
     await executar("reversao");
     expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);
     await executar("migrations");

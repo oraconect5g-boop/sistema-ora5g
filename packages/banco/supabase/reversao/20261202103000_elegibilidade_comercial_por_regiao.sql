@@ -1,3 +1,15 @@
+-- Executar em transação única para conservar o mapa comercial e impedir alterações até o fim da reversão.
+lock table public.unidades, privado.referencias_comerciais in access exclusive mode;
+do $$
+begin
+  if exists (select 1 from privado.referencias_comerciais)
+     or exists (select 1 from public.unidades where unidade_referencia_comercial_id is not null) then
+    raise exception 'Há referências ou vínculos comerciais do lote J09. A reversão os apagaria'
+      using errcode = '55000';
+  end if;
+end;
+$$;
+
 create or replace function privado.loja_liberada_para_vender()
 returns trigger
 language plpgsql
