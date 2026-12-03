@@ -80,7 +80,7 @@ it("reversão AUD-f preserva o Pix já gravado na operação", async () => {
   const id = await registrarAtivacao(await usuario(), false);
   await aceitar(id, { link_pagamento: "https://pagar.exemplo.invalido/abc", pix_copia_cola: EMV });
   expect(await operacao(id)).toMatchObject({ pix_copia_cola: EMV });
-  expect(await erroDe(() => db.exec(reversao("20261126230100_ativacao_paga_e_linha_ativa.sql")))).toBe("55000");
+  expect(await erroDe(() => db.exec(reversao("20261128203100_ativacao_paga_e_linha_ativa.sql")))).toBe("55000");
   expect(await operacao(id)).toMatchObject({ pix_copia_cola: EMV });
 });
 
@@ -211,7 +211,7 @@ describe("AUD-f — o cadastro do cliente na Nogle para preencher (parte B)", ()
     const id = await pedir(s, CPF);
     const antes = await linha(id);
     expect(antes).toMatchObject({ tipo: "cliente_cadastro", situacao: "na_fila" });
-    const reverter = () => db.exec(reversao("20261126230200_cadastro_da_nogle_pelo_documento.sql"));
+    const reverter = () => db.exec(reversao("20261128203200_cadastro_da_nogle_pelo_documento.sql"));
     expect(await erroDe(reverter)).toBe("55000");
     expect(await linha(id)).toEqual(antes);
     expect(await descartar(s, id)).toBe(true);

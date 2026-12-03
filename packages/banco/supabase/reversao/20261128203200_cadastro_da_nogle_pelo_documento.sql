@@ -1,4 +1,4 @@
--- Reversão de 20261126230200_cadastro_da_nogle_pelo_documento (lote AUD-f, parte B): sai o cadastro do cliente para preencher.
+-- Reversão de 20261128203200_cadastro_da_nogle_pelo_documento (lote AUD-f, parte B): sai o cadastro do cliente para preencher.
 -- A consulta, a limpeza e a política de leitura voltam à versão anterior (20261125180630_outras_consultas_da_nogle).
 -- A expiração remove o conteúdo sensível, mas preserva a linha. Executar em transação única.
 lock table public.connect_consultas in access exclusive mode;

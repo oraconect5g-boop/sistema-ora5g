@@ -1,4 +1,4 @@
--- Reversão de 20261126230400_estornos_e_contestacoes_da_asaas (lote AUD-f, parte D): a reconsulta volta ao texto anterior,
+-- Reversão de 20261128203400_estornos_e_contestacoes_da_asaas (lote AUD-f, parte D): a reconsulta volta ao texto anterior,
 -- inteira (20261124155208_pagamento_pelo_site). Só remover as colunas se ainda não guardarem dados de conciliação.
 -- Executar em transação única para manter a trava até a remoção das colunas.
 lock table public.loja_pagamentos in access exclusive mode;

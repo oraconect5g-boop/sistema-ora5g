@@ -1,5 +1,7 @@
 # Roteiro de aceite: lote AUD-f (as correções da auditoria de e7f55b2 no Ora Connect e na Asaas)
 
+> **Renumeração de 03/12/2026, 19:40:** o #129 entrou na `main` antes (`f63d0fb`) e a integração aplicou a `20261128203000`. Para seguir a ordem das versões, as 4 migrations deste lote passaram de `20261126230100`–`230400` para `20261128203100`–`203400`, com o mesmo conteúdo; as reversões acompanham.
+
 - **Quem faz:** primeiro a revisão técnica (o Codex ou quem o proprietário indicar), no PR, **sem merge**; depois do merge e da publicação na homologação (só com o sim do proprietário), o proprietário, com a sua conta.
 - **O que o lote entrega** (a autorização do proprietário de 26/11: "um único lote consolidado de correções no Ora Connect e Asaas depois da auditoria de e7f55b2"):
   1. **Ativar chip, passo do cliente:** o CPF ou CNPJ vem primeiro, com o botão **Buscar o cadastro na Nogle**. A Nogle devolve o cadastro e o sistema preenche **só os campos vazios** que você não mexeu (o nome, o nascimento, o e-mail, o telefone e o endereço); a cidade aparece só como referência (você escolhe na lista). Nada é inventado: o que a Nogle não manda fica em branco, e o cadastro de outro documento não preenche nada. A mesma busca está em **Ações na Nogle** (atualizar o cliente e comprar chip com entrega); no **cadastro novo**, ela só avisa se o cliente já existe. Até 10 buscas por pessoa e 40 por loja por hora; a resposta some em 15 minutos e só quem pediu, na mesma loja e na mesma sessão, a vê. O **Enter** num campo passa para o próximo passo: a ativação só é registrada pelo botão, depois da conferência.
@@ -51,7 +53,7 @@ O merge na `main` aplica as 4 migrations no ora5g-dev pela integração GitHub �
    - depois de publicar: o SHA em `https://ora5g.com.br/saude/versao` e as telas (Operações do dia, Ativar chip, relatório, carteira, conciliação e Reservas do site) sem erro 500 nos logs do Supabase.
 4. **A recuperação:**
    - uma migration que falha no meio não fica pela metade (cada uma é uma transação): o merge fica, o site segue no SHA anterior, e o conserto é uma migration nova;
-   - um problema depois de aplicar: primeiro a interface volta ao SHA anterior (o registro das publicações tem o SHA), depois as reversões na ordem inversa (`20261126230400`, `230300`, `230200` e `230100`, em `packages/banco/supabase/reversao/`), cada uma devolvendo o texto anterior das funções (o md5 de antes, acima);
+   - um problema depois de aplicar: primeiro a interface volta ao SHA anterior (o registro das publicações tem o SHA), depois as reversões na ordem inversa (`20261128203400`, `230300`, `230200` e `230100`, em `packages/banco/supabase/reversao/`), cada uma devolvendo o texto anterior das funções (o md5 de antes, acima);
    - a reversão da `230100` se recusa se o lote já gravou um pagamento confirmado, um Pix copia e cola ou um material do eSIM (a trilha da auditoria): aí a decisão é do proprietário (manter a parte A e corrigir com uma migration nova).
 
 ## Antes do aceite do proprietário (depois da publicação)

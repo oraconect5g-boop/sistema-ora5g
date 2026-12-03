@@ -314,7 +314,7 @@ describe("AUD-f: estornos, contestações e a conciliação do pagamento pelo si
     expect(await aplicarMais("evt_reversao", PAGO("lnk_reversao", "pay_reversao"))).toBe("confirmado");
     const antes = await pagamentoDo(p.codigo);
     expect(antes).toMatchObject({ valor_liquido_centavos: 7_801, situacao_no_provedor: "RECEIVED" });
-    expect(await erroDe(() => db.exec(reversao("20261126230400_estornos_e_contestacoes_da_asaas.sql")))).toBe("55000");
+    expect(await erroDe(() => db.exec(reversao("20261128203400_estornos_e_contestacoes_da_asaas.sql")))).toBe("55000");
     expect(await pagamentoDo(p.codigo)).toEqual(antes);
   });
 
