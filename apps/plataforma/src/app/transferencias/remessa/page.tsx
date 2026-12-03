@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { PackagePlus, Search, Trash2 } from "lucide-react";
+import { PackagePlus, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
@@ -16,6 +16,7 @@ import {
   comALinha, ERROS_DA_TRANSFERENCIA, escreverLinhasDaRemessa, lerLinhasDaRemessa, MAXIMO_DE_LINHAS_DA_REMESSA, semALinha, type LinhaDaRemessa,
 } from "../../../lib/transferencias/regras";
 import { solicitarRemessa } from "../acoes";
+import { TirarDaRemessa } from "./TirarDaRemessa";
 
 export const metadata: Metadata = { title: "Nova remessa" };
 export const dynamic = "force-dynamic";
@@ -138,7 +139,7 @@ export default async function NovaRemessa({ searchParams }: { searchParams: Prom
                   <span className="flex shrink-0 items-center gap-2">
                     <input type="hidden" name="variante" value={l.variante} />
                     <input name="quantidade" defaultValue={String(l.quantidade)} inputMode="numeric" pattern="[0-9]{1,4}" required aria-label={`Quantidade de ${nomeDe(l.variante)}`} className="min-h-11 w-20 rounded-botao border border-borda px-2 text-right text-sm" />
-                    <Link href={endereco({ linhas: semALinha(linhas, l.variante) })} aria-label={`Tirar ${nomeDe(l.variante)}`} className="text-perigo"><Trash2 aria-hidden className="size-4" /></Link>
+                    <TirarDaRemessa href={endereco({ linhas: semALinha(linhas, l.variante) })} variante={l.variante} aria-label={`Tirar ${nomeDe(l.variante)}`} />
                   </span>
                 </li>
               ))}
