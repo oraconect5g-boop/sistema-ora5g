@@ -12,7 +12,7 @@
 |---|---|---|---|---|
 | **Supabase: login, banco e arquivos** | configuração pendente | O SMTP próprio, os dois modelos de e-mail e a Site URL no painel; para a produção, outro projeto com backup (D-027). A SUPABASE_SECRET_KEY está no servidor desde 18/11 (só os workers a leem) | O proprietário (o SMTP, os modelos e a Site URL, no painel) | Tudo: o código, os testes e as provas autenticadas por perfil seguem; só o e-mail do convite e o da recuperação de senha esperam o SMTP |
 | **Nogle: Ora Connect (chips, ativação, recarga, portabilidade, carteira)** | bloqueio externo | O tipo da chave (P9) e, se ele pedir, a segunda chave (a de acesso está no servidor desde 18/11, só no worker); quais operações ligar; as respostas às perguntas 6, 7, 11 e 12 e, da 10, o nome do uuid e a liberação de /consultaPagamento; uma linha e um chip de teste autorizados. Comissões e bonificações: a Nogle respondeu que não há na API; a fonte oficial (relatório ou extrato da Nogle) precisa ser indicada (D-016, #54) | A Nogle (chaves, respostas, linha de teste e a fonte das comissões), pelo proprietário | Feito no CONNECT-c: a conciliação com os relatórios, provada com os exemplos oficiais; a conferência real espera a Nogle ligada |
-| **Emissor fiscal (NFC-e, NF-e, NFS-e)** | bloqueio externo | O contador (o regime e o documento de cada operação por filial; CFOP, CST, CSOSN e NCM); o emissor contratado; o certificado A1 de cada CNPJ; os CNPJs das 11 filiais | O contador e o proprietário | A preparação por filial na tela (sem inventar CNPJ) e a fila, que já existe; a emissão espera o emissor |
+| **Emissor fiscal (NFC-e, NF-e, NFS-e)** | bloqueio externo | Acessos dos emissores, certificados A1 e cadastro fiscal das filiais. Regime por filial, CFOP, CST/CSOSN e NCM dos produtos são dependências técnicas da configuração do emissor. | O Dono providencia os acessos. O contador orienta a parametrização técnica. | A preparação por filial e a fila fiscal já existem. A homologação do emissor precede a ativação da emissão automática. |
 | **WhatsApp Business Platform (Cloud API)** | bloqueio externo | A verificação da empresa na Meta, o número habilitado, o token de usuário do sistema, o segredo do app e um modelo de utilidade aprovado | O proprietário, no Meta for Developers | A caixa de entrada e o atendimento no sistema (histórico, etiquetas, distribuição), sem envio real; o e-mail continua opcional |
 | **Link de pagamento e Pix online (Asaas)** | parcial | A conta de teste da Asaas com uma chave Pix aleatória, a chave de API de teste e o e-mail dos avisos, gravados pelo comando da lista única (o sim para o teste veio em 25/11) | O proprietário | A conciliação com o extrato, sem a chave; o ensaio no sandbox espera a conta de teste |
 | **PayJoy (financiamento do aparelho)** | bloqueio externo | O contrato e a documentação da conta da Ora; o valor e o prazo do repasse (P8) | A PayJoy, pelo proprietário | O modelo por capacidade (em preparação, aguardando contrato, em homologação, ativo), sem nenhum botão de aprovar que só grave sucesso local |
@@ -86,17 +86,17 @@
 
 | Coluna | Detalhe |
 |---|---|
-| Documentação oficial e revisão | Decisão do Dono: NF-e modelo 55 no Base ERP e NFS-e de serviços na API Asaas v3. O contador valida tributação e enquadramento por filial. Para NFC-e, confirmar o emissor aplicável. |
+| Documentação oficial e revisão | O Dono confirmou o Base ERP para a NF-e modelo 55 de mercadorias. A NFS-e de serviços segue pela API Asaas v3. Para NFC-e, confirmar o emissor aplicável. |
 | Operações necessárias | Emitir por operação e por filial, consultar, cancelar, carta de correção, contingência, XML e PDF, envio ao cliente |
 | O que já existe | A fila fiscal com a aprovação que não segura a emissão; o registro da nota pela chave de acesso (dígito e CNPJ conferidos); os dados para emitir no portal (K1b); o PDF e o XML guardados com SHA-256 (L10a); a conciliação fiscal (L10b); o cancelamento e a carta de correção registrados (L10c, FISC-009b); o envio da nota pelo WhatsApp em fila (K1c, desligado) |
 | Código que falta | O adaptador do emissor escolhido: a emissão a partir da venda, a autorização e a rejeição, o cancelamento e a contingência, com a identidade da operação |
-| Acesso ou contrato que falta | O contador (o regime e o documento de cada operação por filial; CFOP, CST, CSOSN e NCM); o emissor contratado; o certificado A1 de cada CNPJ; os CNPJs das 11 filiais |
+| Acesso ou contrato que falta | Acessos dos emissores, certificados A1 e cadastro fiscal das filiais. Regime por filial, CFOP, CST/CSOSN e NCM dos produtos são dependências técnicas da configuração do emissor. |
 | Variáveis (só os nomes) | `FISCAL_PROVIDER`, `FISCAL_API_BASE_URL`, `FISCAL_API_TOKEN`, `FISCAL_ENVIRONMENT` |
 | Ambiente de teste | Modelo 55: Sandbox Base ERP com credencial própria e SEFAZ em homologação. NFS-e: Sandbox Asaas com serviço municipal definido. |
 | Autenticação | Conforme o emissor; o certificado A1 fica com o emissor ou no cofre de segredos, nunca no projeto |
 | Limites | Conforme o emissor e a SEFAZ |
 | Idempotência | Uma nota por operação (a venda); a chave de acesso é única no registro |
-| Aviso (webhook) ou reconsulta | O Dono aprova internamente. NF-e 55 exige retorno fiscal autorizado do emissor e independe do meio de pagamento. Para NFS-e, aguardar INVOICE_AUTHORIZED. WhatsApp depende da autorização fiscal e do canal oficial habilitado. |
+| Aviso (webhook) ou reconsulta | A aprovação interna de cada solicitação é exclusiva do Dono. NF-e 55 exige retorno fiscal autorizado do emissor e independe do meio de pagamento. Para NFS-e, aguardar INVOICE_AUTHORIZED. WhatsApp depende da autorização fiscal e do canal oficial habilitado. |
 | Conciliação | A conciliação fiscal (L10b) confere a venda com a nota registrada |
 | Testes | Os testes das funções fiscais no banco e das telas fiscais |
 | Publicação | As telas fiscais estão no ar (o registro da nota emitida no portal) |
