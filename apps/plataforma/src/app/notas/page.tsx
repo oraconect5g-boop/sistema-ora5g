@@ -50,7 +50,9 @@ export default async function Notas({ searchParams }: { searchParams: Promise<{ 
     return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">A fila de notas é do dono e do gerente da loja.</Aviso></MoldeReal>;
   }
   const agora = new Date();
-  const organizacoesB2 = [...new Set(abertos.data.filter((p) => p.complemento_atomico && p.situacao === "aguardando_aprovacao").map((p) => p.organizacao_id))];
+  const organizacoesB2 = [...new Set(abertos.data
+    .filter((p) => p.complemento_atomico && (p.situacao === "aguardando_aprovacao" || p.situacao === "aprovada"))
+    .map((p) => p.organizacao_id))];
   const [vendas, vinculosDono] = await Promise.all([
     abertos.data.length
       ? supabase.from("vendas").select("id, numero, total_centavos").in("id", abertos.data.map((p) => p.venda_id))
@@ -109,11 +111,13 @@ export default async function Notas({ searchParams }: { searchParams: Promise<{ 
                     <Botao type="submit" name="decisao" value="corrigir" tamanho="sm" variante="secundario">Pedir correção</Botao>
                   </form>
                 )}
-                <form action={registrarEmissao} className="grid gap-2 sm:grid-cols-3">
-                  <input type="hidden" name="pedido" value={p.id} />
-                  <label className="text-xs font-medium sm:col-span-2">Chave de acesso (44 dígitos)<input name="chave_acesso" required inputMode="numeric" autoComplete="off" className={campo} /></label>
-                  <div className="self-end"><Botao type="submit" tamanho="sm" variante="secundario"><FileCheck2 aria-hidden className="size-4" /> Registrar emissão</Botao></div>
-                </form>
+                {(!p.complemento_atomico || p.situacao !== "aprovada" || orgsDoDono.has(p.organizacao_id)) && (
+                  <form action={registrarEmissao} className="grid gap-2 sm:grid-cols-3">
+                    <input type="hidden" name="pedido" value={p.id} />
+                    <label className="text-xs font-medium sm:col-span-2">Chave de acesso (44 dígitos)<input name="chave_acesso" required inputMode="numeric" autoComplete="off" className={campo} /></label>
+                    <div className="self-end"><Botao type="submit" tamanho="sm" variante="secundario"><FileCheck2 aria-hidden className="size-4" /> Registrar emissão</Botao></div>
+                  </form>
+                )}
                 <details className="text-xs"><summary className="cursor-pointer text-suave">Cancelar pedido</summary>
                   <form action={cancelarPedidoDeNota} className="mt-1 flex flex-wrap items-end gap-2">
                     <input type="hidden" name="pedido" value={p.id} />
