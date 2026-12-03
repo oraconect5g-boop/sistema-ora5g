@@ -2,7 +2,7 @@
 
 import { CalendarClock, CheckCircle2, MapPin, Store } from "lucide-react";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, type ReactNode } from "react";
 
 import { Aviso, Botao } from "../../../componentes/ui";
 import { brl } from "../../../lib/formato";
@@ -46,10 +46,15 @@ export function PedidoDoSiteNaTela({ pedido: inicial, feito, whatsapp }: { pedid
   )}</ComOPix>;
 }
 
-/** O formulário do pedido: nome, WhatsApp e o aceite do uso dos dados só para este pedido. */
-export function FormularioDoPedido({ chave, pagamentoPeloSite = false }: { chave: string; pagamentoPeloSite?: boolean }) {
+/**
+ * O formulário do pedido: nome, WhatsApp e o aceite do uso dos dados só para este pedido. Com o carrinho vazio, a página
+ * manda `vazio` no lugar do formulário. ONLINE-k: o pedido feito esvazia o carrinho (o cookie), e a página volta vazia; a
+ * página põe este componente com a mesma chave nos dois casos, e ele segue montado, mostrando o pedido reservado.
+ */
+export function FormularioDoPedido({ chave, pagamentoPeloSite = false, vazio }: { chave: string; pagamentoPeloSite?: boolean; vazio?: ReactNode }) {
   const [estado, pedir, pedindo] = useActionState<EstadoDoPedido, FormData>(pedirNoSite, { situacao: "vazio" });
   if (estado.situacao === "pronto") return <PedidoDoSiteNaTela pedido={estado.pedido} feito whatsapp={estado.whatsapp} />;
+  if (vazio) return vazio;
   const antes = estado.situacao === "erro" ? estado.digitado : undefined;
   return (
     <form action={pedir} className="space-y-4 rounded-cartao border border-borda bg-white p-5">

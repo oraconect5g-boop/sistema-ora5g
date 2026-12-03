@@ -22,7 +22,7 @@ export function DetalheDaLoja({ produto, imagens }: { produto: DetalheDoProduto;
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section aria-label="Fotos" className="space-y-3">
           {imagens[0] ? (
-            <div className="grid aspect-square place-items-center overflow-hidden rounded-cartao border border-borda bg-white">
+            <div className="grid aspect-square place-items-center overflow-hidden rounded-cartao border border-borda bg-[#f2ede6]">
               {/* eslint-disable-next-line @next/next/no-img-element -- link temporário do armazenamento, não passa pelo otimizador */}
               <img src={imagens[0].url} alt={p.nome} className="size-full object-contain p-4" />
             </div>
@@ -34,7 +34,7 @@ export function DetalheDaLoja({ produto, imagens }: { produto: DetalheDoProduto;
           {imagens.length > 1 && (
             <ul className="flex gap-2 overflow-x-auto">
               {imagens.slice(1).map((f) => (
-                <li key={f.caminho} className="size-20 shrink-0 overflow-hidden rounded-xl border border-borda bg-white">
+                <li key={f.caminho} className="size-20 shrink-0 overflow-hidden rounded-xl border border-borda bg-[#f2ede6]">
                   {/* eslint-disable-next-line @next/next/no-img-element -- link temporário do armazenamento */}
                   <img src={f.url} alt={`${p.nome}: outra foto`} loading="lazy" className="size-full object-contain p-1" />
                 </li>

@@ -92,12 +92,15 @@ describe("a configuração e as regras da vitrine (ONLINE-a)", () => {
 });
 
 describe("a página da vitrine (ONLINE-a)", () => {
-  it("mostra os produtos com o preço \"a partir de\", o estoque e a foto assinada; passa a busca e a categoria ao banco", async () => {
+  it("mostra os produtos com a foto assinada, sem preço nem \"Sem estoque\" (ONLINE-k: \"Disponível\" só onde há estoque); passa a busca e a categoria ao banco", async () => {
     const arvore = await vitrine({ busca: "  galaxy ", categoria: "00000000-0000-4000-8000-0000000000c2" });
     const t = texto(arvore);
-    for (const trecho of ["Tudo para o seu celular, com retirada na loja", "Capa de proteção", "R$ 79,00", "Galaxy A15", "R$ 1.399,00", "Disponível", "Sem estoque", "Acessórios", "Celulares"]) {
+    for (const trecho of ["Resultados para \"galaxy\"", "Capa de proteção", "Galaxy A15", "Samsung · Celulares", "Acessórios", "Ver detalhes"]) {
       expect(t, trecho).toContain(trecho);
     }
+    expect(t.match(/Disponível/g)).toHaveLength(1);
+    expect(t).not.toContain("R$");
+    expect(t).not.toContain("Sem estoque");
     expect(cenario.chamadas).toEqual([{ nome: "loja_vitrine", argumentos: { p_organizacao: ORGANIZACAO, p_busca: "galaxy", p_categoria: "00000000-0000-4000-8000-0000000000c2", p_pagina: 1 } }]);
     expect(cenario.assinadas).toEqual([["org/a1/produto/f1.webp"]]);
     expect(elementos(arvore, (p) => typeof p.src === "string").map((p) => p.src)).toEqual(["https://fotos.invalid/org/a1/produto/f1.webp?token=t"]);
@@ -120,21 +123,22 @@ describe("a página da vitrine (ONLINE-a)", () => {
   });
 });
 
-describe("a cara de loja (ONLINE-g)", () => {
-  it("a vitrine principal: as vantagens, os atalhos das categorias e \"Todos os produtos\"; a busca e a categoria vão direto aos produtos, com o título delas", async () => {
+describe("o catálogo no desenho da V6 (ONLINE-k)", () => {
+  it("\"Explore o catálogo\", a busca, as categorias com a escolhida marcada e o aviso de que o preço e o estoque ficam no produto; a busca e a categoria dão o título", async () => {
     const principal = texto(await vitrine());
-    for (const trecho of ["Retire na loja", "Reserva por 24 horas", "Pague na retirada", "Dinheiro, Pix ou cartão no balcão.", "Todos os produtos", "2 produtos"]) {
+    for (const trecho of ["VITRINE DA ORA", "Explore o catálogo.", "Buscar produto", "2 produtos", "Abrir carrinho", "O preço e o estoque de cada loja aparecem na página do produto."]) {
       expect(principal, trecho).toContain(trecho);
     }
+    // As vantagens e os atalhos da cara de loja (ONLINE-g) saíram: "como comprar" segue no rodapé.
+    expect(principal).not.toContain("Reserva por 24 horas");
     const arvore = await vitrine();
-    expect(elementos(arvore, (p) => p["aria-label"] === "Atalhos das categorias")).toHaveLength(1);
-    // As categorias em blocos: "Tudo" e cada uma, com a escolhida marcada.
+    expect(elementos(arvore, (p) => p["aria-label"] === "Atalhos das categorias")).toHaveLength(0);
+    // As categorias: "Tudo" e cada uma, com a escolhida marcada.
     expect(elementos(arvore, (p) => p["aria-current"] === "page" && p.href === "/loja")).toHaveLength(1);
     const daCategoria = await vitrine({ categoria: "00000000-0000-4000-8000-0000000000c2" });
     expect(texto(daCategoria)).toContain("Celulares");
-    expect(texto(daCategoria)).not.toContain("Reserva por 24 horas");
-    expect(elementos(daCategoria, (p) => p["aria-label"] === "Atalhos das categorias")).toHaveLength(0);
     expect(elementos(daCategoria, (p) => p["aria-current"] === "page" && p.href === "/loja?categoria=00000000-0000-4000-8000-0000000000c2")).toHaveLength(1);
+    expect(elementos(daCategoria, (p) => p.name === "categoria" && p.type === "hidden").map((p) => p.value)).toEqual(["00000000-0000-4000-8000-0000000000c2"]);
     expect(texto(await vitrine({ busca: "capa" }))).toContain("Resultados para \"capa\"");
   });
 });
@@ -214,12 +218,14 @@ describe("a vitrine V6 na loja (ONLINE-001)", () => {
     expect(elementos(principal, daV6)).toHaveLength(1);
     expect(elementos(principal, (p) => p.id === "catalogo")).toHaveLength(1);
     expect(elementos(principal, (p) => p.nivelDoTitulo === 2)).toHaveLength(1);
-    expect(texto(principal)).toContain("Tudo para o seu celular, com retirada na loja");
+    expect(texto(principal)).toContain("Explore o catálogo.");
     const diretos: Record<string, string>[] = [{ busca: "capa" }, { categoria: "00000000-0000-4000-8000-0000000000c2" }, { pagina: "2" }];
     for (const direto of diretos) {
       const arvore = await vitrine(direto);
       expect(elementos(arvore, daV6), JSON.stringify(direto)).toHaveLength(0);
       expect(elementos(arvore, (p) => p.nivelDoTitulo === 2), JSON.stringify(direto)).toHaveLength(0);
+      // ONLINE-k: o catálogo direto também vem no desenho da V6.
+      expect(elementos(arvore, (p) => p.className === "ora-site ora-brand"), JSON.stringify(direto)).toHaveLength(1);
     }
   });
 });

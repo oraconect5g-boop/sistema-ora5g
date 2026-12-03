@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 
 import { EstadoVazio } from "../../componentes/ui";
 import { Movimento } from "../../componentes/vitrine/Movimento";
-import { archivo } from "../../componentes/vitrine/partes";
 import { Aparelhos, Credito, HeroDaLoja, Modelos } from "../../componentes/vitrine/secoes";
 import "../../componentes/vitrine/vitrine.css";
 import { buscaDaVitrine, ehUuidDaVitrine, linksDasFotos, organizacaoDaLoja, paginaDaVitrine, type Vitrine } from "../../lib/loja/vitrine";
@@ -14,8 +13,8 @@ import { VitrineDaLoja } from "./VitrineDaLoja";
 export const metadata: Metadata = { title: "Celulares e acessórios" };
 export const dynamic = "force-dynamic";
 
-// A vitrine (ONLINE-a; ADR-009): o que o dono marcou para o site, com o preço do balcão e se há estoque nas lojas. ONLINE-f:
-// de 60 em 60, os disponíveis primeiro, pela página pedida (?pagina=).
+// A vitrine (ONLINE-a; ADR-009): o que o dono marcou para o site e se há estoque nas lojas. ONLINE-f: de 60 em 60, os
+// disponíveis primeiro, pela página pedida (?pagina=).
 export default async function Loja({ searchParams }: { searchParams: Promise<{ busca?: ValorDeParametro; categoria?: ValorDeParametro; pagina?: ValorDeParametro }> }) {
   const parametros = await searchParams;
   const busca = buscaDaVitrine(textoDoParametro(parametros.busca));
@@ -34,21 +33,24 @@ export default async function Loja({ searchParams }: { searchParams: Promise<{ b
   }
   const vitrine = data as unknown as Vitrine;
   const fotos = await linksDasFotos(supabase, vitrine.produtos.map((p) => p.foto));
-  if (busca || categoria || pagina !== 1) return <VitrineDaLoja vitrine={vitrine} fotos={fotos} busca={busca} categoria={categoria} />;
+  // ONLINE-k: a busca, a categoria e as outras páginas abrem direto no catálogo, já com o desenho da V6.
+  if (busca || categoria || pagina !== 1) {
+    return (
+      <div className="ora-site ora-brand">
+        <VitrineDaLoja vitrine={vitrine} fotos={fotos} busca={busca} categoria={categoria} />
+      </div>
+    );
+  }
   // ONLINE-001 (vitrine V6): a vitrine principal abre com o topo da loja, os modelos deslizáveis, os aparelhos em destaque
-  // e o pedido de análise de crédito; embaixo, o catálogo real, igual (preço do balcão e estoque das lojas).
+  // e o pedido de análise de crédito; embaixo, o catálogo real (ONLINE-k: no desenho da V6).
   return (
-    <>
-      <div className={`ora-site ora-brand ora-loja ${archivo.variable}`}>
-        <HeroDaLoja />
-        <Modelos />
-        <Aparelhos modelosDoIphone="#catalogo" modelosDeCelular="#catalogo" />
-        <Credito />
-        <Movimento />
-      </div>
-      <div id="catalogo" className="mx-auto w-full max-w-6xl px-4 py-6">
-        <VitrineDaLoja vitrine={vitrine} fotos={fotos} busca={busca} categoria={categoria} nivelDoTitulo={2} />
-      </div>
-    </>
+    <div className="ora-site ora-brand ora-loja">
+      <HeroDaLoja />
+      <Modelos />
+      <Aparelhos modelosDoIphone="#catalogo" modelosDeCelular="#catalogo" />
+      <Credito />
+      <VitrineDaLoja vitrine={vitrine} fotos={fotos} busca={busca} categoria={categoria} nivelDoTitulo={2} />
+      <Movimento />
+    </div>
   );
 }

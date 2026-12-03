@@ -41,14 +41,22 @@ function texto(v: unknown): string {
   if (typeof v === "string" || typeof v === "number") return String(v);
   if (isValidElement<Record<string, unknown>>(v)) {
     const nome = typeof v.type === "function" ? (v.type as { name?: string }).name ?? "" : "";
-    if (nome === "FormularioDoPedido") return v.props.pagamentoPeloSite ? "[formulário do pedido, com o Pix depois]" : "[formulário do pedido]";
+    if (nome === "FormularioDoPedido") return v.props.vazio ? texto(v.props.vazio) : v.props.pagamentoPeloSite ? "[formulário do pedido, com o Pix depois]" : "[formulário do pedido]";
     // Só o que aparece na tela: os filhos, e de um componente o título, o subtítulo e a ação (nada de className).
     return typeof v.type === "string" ? texto(v.props.children) : [v.props.titulo, v.props.subtitulo, v.props.acao, v.props.children].map(texto).join(" ");
   }
   return "";
 }
 const limpar = (v: unknown) => texto(v).replace(/\s+/g, " ");
-const tela = async (parametros: Record<string, string> = {}) => limpar(await Carrinho({ searchParams: Promise.resolve(parametros) }));
+/** A chave (key) do formulário do pedido na página: a mesma com e sem itens mantém o pedido feito na tela (ONLINE-k). */
+function chaveDoFormulario(v: unknown): string | null | undefined {
+  if (Array.isArray(v)) return v.map(chaveDoFormulario).find((k) => k !== undefined);
+  if (!isValidElement<Record<string, unknown>>(v)) return undefined;
+  if (typeof v.type === "function" && (v.type as { name?: string }).name === "FormularioDoPedido") return v.key;
+  return chaveDoFormulario(v.props.children);
+}
+const pagina = (parametros: Record<string, string> = {}) => Carrinho({ searchParams: Promise.resolve(parametros) });
+const tela = async (parametros: Record<string, string> = {}) => limpar(await pagina(parametros));
 const PEDIDO = {
   codigo: "PED234", situacao: "reservado", expira_em: "2026-11-19T03:00:00Z", total_centavos: 15_800, unidades: 2,
   itens: [{ produto: "Capa", variacao: "Azul", preco_centavos: 7_900 }, { produto: "Capa", variacao: "Azul", preco_centavos: 7_900 }],
@@ -142,6 +150,7 @@ describe("o carrinho (ações)", () => {
 describe("a tela do carrinho", () => {
   it("vazio: o aviso e o caminho de volta; com itens: o produto, o preço do balcão, o total e o formulário do pedido", async () => {
     expect(await tela()).toContain("O carrinho está vazio");
+    expect(chaveDoFormulario(await pagina())).toBe("pedido");
     cenario.cookies.set(COOKIE_DO_CARRINHO, escreverCarrinho({ loja: LOJA, itens: [{ produto: PRODUTO, variante: CAPA }, { produto: PRODUTO, variante: CAPA }] }));
     cenario.respostas.loja_produto = { data: { id: PRODUTO, nome: "Capa de silicone", modelo: null, descricao: null, marca: null, categoria: "Acessórios", fotos: [],
       variantes: [{ id: CAPA, nome: "Azul", cor: null, capacidade: null, lojas: [{ id: LOJA, nome: "Santa Cândida", cidade: "Curitiba", endereco: null, preco_centavos: 7_900, disponibilidade: "disponivel" }] }] }, error: null };
@@ -150,6 +159,7 @@ describe("a tela do carrinho", () => {
       expect(comItens, trecho).toContain(trecho);
     }
     expect(cenario.chamadas.filter((c) => c.nome === "loja_produto")).toHaveLength(1);
+    expect(chaveDoFormulario(await pagina())).toBe("pedido");
     // PAY-014a: com o pagamento pelo site ligado, o formulário diz que dá para pagar com Pix depois de reservar.
     cenario.respostas.loja_pagamento_disponivel = { data: true, error: null };
     expect(await tela()).toContain("[formulário do pedido, com o Pix depois]");
