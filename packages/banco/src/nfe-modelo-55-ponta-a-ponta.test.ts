@@ -207,6 +207,7 @@ async function estadoDoComplemento(cliente: string, venda: string) {
            (select to_jsonb(d) from privado.cliente_dados d where d.cliente_id=$1) as dados,
            (select to_jsonb(v) from public.vendas v where v.id=$2) as venda,
            (select count(*) from public.notas_pedidos p where p.venda_id=$2) as pedidos,
+           (select to_jsonb(p) from public.notas_pedidos p where p.venda_id=$2 order by p.criado_em desc limit 1) as pedido,
            (select count(*) from privado.notas_destinatarios d join public.notas_pedidos p on p.id=d.pedido_id where p.venda_id=$2) as destinatarios,
            (select count(*) from public.auditoria where alvo_id=$1::uuid::text) as auditoria
   `, [cliente, venda])).rows[0];
@@ -242,10 +243,12 @@ describe("NFE55-b2, complemento atômico do cliente e da nota", () => {
     await db.exec("rollback to savepoint reversao");
     await db.exec("release savepoint reversao");
     await valor(dono, "select public.notas_cancelar($1, 'Encerramento fictício do teste') as v", [pedido]);
-    const encerrado = await estadoDoComplemento(cliente, venda);
+    const encerrado = await estadoDoComplemento(cliente, venda) as { pedido: Record<string, unknown> };
     await db.exec(reverter);
     expect((await db.query("select to_regprocedure('public.nota_no_nome_completar(uuid,uuid,jsonb,text)') as f")).rows[0]).toEqual({ f: null });
-    expect(await estadoDoComplemento(cliente, venda)).toEqual(encerrado);
+    const { complemento_atomico, ...pedidoSemMarcacao } = encerrado.pedido;
+    expect(complemento_atomico).toBe(true);
+    expect(await estadoDoComplemento(cliente, venda)).toEqual({ ...encerrado, pedido: pedidoSemMarcacao });
   });
 
   it("desfaz CPF, endereço, finalidades, pedido e auditoria se a gravação fiscal falhar depois do cadastro", async () => {
@@ -265,6 +268,22 @@ describe("NFE55-b2, complemento atômico do cliente e da nota", () => {
     `);
     const antes = await estadoDoComplemento(cliente, venda);
     expect(await tentar(ana, COMPLETAR, params)).toMatchObject({ mensagem: "Falha fiscal sintética após gravar o cadastro" });
+    expect(await estadoDoComplemento(cliente, venda)).toEqual(antes);
+  });
+
+  it("desfaz o complemento quando o pedido é criado mas falta a linha para confirmar a alçada B2", async () => {
+    const { ana, venda, cliente, params } = await vendaParaComplemento();
+    await db.exec(`
+      create function privado.omitir_destinatario_b2_teste() returns trigger language plpgsql as $$
+      begin
+        return null;
+      end;
+      $$;
+      create trigger omitir_destinatario_b2_teste before insert on privado.notas_destinatarios
+        for each row execute function privado.omitir_destinatario_b2_teste();
+    `);
+    const antes = await estadoDoComplemento(cliente, venda);
+    expect(await tentar(ana, COMPLETAR, params)).toEqual({ codigo: "P0001", mensagem: "Não foi possível marcar o pedido fiscal B2" });
     expect(await estadoDoComplemento(cliente, venda)).toEqual(antes);
   });
 

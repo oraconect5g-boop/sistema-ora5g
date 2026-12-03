@@ -5646,6 +5646,7 @@ export type Database = {
           cliente_conferido_por: string | null
           cliente_id: string | null
           cliente_origem: string | null
+          complemento_atomico: boolean
           criado_em: string
           destinatario_mascarado: string | null
           destinatario_nome: string | null
@@ -5682,6 +5683,7 @@ export type Database = {
           cliente_conferido_por?: string | null
           cliente_id?: string | null
           cliente_origem?: string | null
+          complemento_atomico?: boolean
           criado_em?: string
           destinatario_mascarado?: string | null
           destinatario_nome?: string | null
@@ -5718,6 +5720,7 @@ export type Database = {
           cliente_conferido_por?: string | null
           cliente_id?: string | null
           cliente_origem?: string | null
+          complemento_atomico?: boolean
           criado_em?: string
           destinatario_mascarado?: string | null
           destinatario_nome?: string | null

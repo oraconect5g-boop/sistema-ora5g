@@ -12,7 +12,9 @@ A migração `20261202221500` acrescenta `public.venda_cadastrar_cliente`. A fun
 
 A interface permanece desligada. Na homologação isolada, aplique os dois recortes B2 em ordem crescente. Para reverter o cadastro rápido, reverta primeiro o código web que usa a RPC e depois remova a RPC com `reversao/20261202221500_venda_cadastro_rapido_atomico.sql`. Cadastros e vínculos confirmados ficam. Ao reverter os dois recortes, execute os SQL de reversão em ordem inversa. O ensaio em PGlite com #113, #129 e #133 confirmou 244 funções públicas SECURITY DEFINER acessíveis a authenticated na composição. O inventário de autorização deve preservar os casos dos dois PRs (#113 e #116) e esperar 244 na árvore combinada.
 
-Ordem de homologação isolada: confirmar o histórico de migrações no alvo, aplicar `20261202190500` e testar sob perfis sintéticos. Ao compor com #113, reconciliar a contagem de funções públicas conferidas pelo teste de autorização. Reversão: primeiro reverter o código que chama a função, depois executar o SQL de reversão. Em seguida, reconcilie os pedidos B2 pendentes. O SQL recusa a reversão enquanto houver pedido B2 aberto. Após resolver a pendência, a reversão remove a RPC e a trava exclusiva dos pedidos B2, preservando os dados confirmados.
+Ordem de homologação isolada: confirmar o histórico de migrações no alvo, aplicar `20261202190500` e testar sob perfis sintéticos. Ao compor com #113, reconciliar a contagem de funções públicas conferidas pelo teste de autorização. Reversão: primeiro retirar o código web que chama a função ou lê a marcação. Em seguida, reconciliar os pedidos B2 pendentes mantendo a regra do Dono. Executar o SQL de reversão somente depois de encerrar os pendentes. O SQL recusa a reversão enquanto houver pedido B2 aberto. Após resolver a pendência, a reversão remove a RPC e a trava exclusiva dos pedidos B2, preservando os dados confirmados.
+
+A [evidência da composição e a prova de concorrência em Linux](NFE55-b2-ensaio.md) incluem as versões e pré-requisitos.
 
 ## O que a revisão achou (no 10ac0fc)
 

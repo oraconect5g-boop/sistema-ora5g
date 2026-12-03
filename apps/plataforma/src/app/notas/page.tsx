@@ -34,13 +34,13 @@ export default async function Notas({ searchParams }: { searchParams: Promise<{ 
   const erro = chaveDoCatalogo(ERROS_DAS_NOTAS, parametros.erro);
   const ok = chaveDoCatalogo(OK, parametros.ok);
   const sessao = await obterSessao({ exigirLoja: true });
-  const { supabase, situacao } = sessao;
+  const { supabase, situacao, usuario } = sessao;
   const unidade = situacao.unidade_id as string;
   const aprova = permite(sessao, "nota.aprovar");
   const gereLojas = permite(sessao, "unidades.gerir");
   const [politica, abertos, emitidos] = await Promise.all([
     supabase.from("fiscal_politicas").select("alerta_minutos, fonte").maybeSingle(),
-    supabase.from("notas_pedidos").select("id, numero, venda_id, tipo, situacao, venda_concluida_em, destinatario_nome, destinatario_mascarado, observacao")
+    supabase.from("notas_pedidos").select("id, numero, venda_id, tipo, situacao, venda_concluida_em, destinatario_nome, destinatario_mascarado, observacao, organizacao_id, complemento_atomico")
       .eq("unidade_id", unidade).in("situacao", ["aguardando_aprovacao", "correcao_solicitada", "aprovada"]).order("venda_concluida_em").limit(50),
     supabase.from("notas_pedidos").select("id, numero, venda_id, chave_acesso, modelo, serie, numero_documento, emitida_em")
       .eq("unidade_id", unidade).eq("situacao", "emitida").order("emitida_em", { ascending: false }).limit(20),
@@ -49,12 +49,21 @@ export default async function Notas({ searchParams }: { searchParams: Promise<{ 
   if (!aprova) {
     return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">A fila de notas é do dono e do gerente da loja.</Aviso></MoldeReal>;
   }
-  const vendas = abertos.data.length
-    ? await supabase.from("vendas").select("id, numero, total_centavos").in("id", abertos.data.map((p) => p.venda_id))
-    : { data: [], error: null };
-  if (vendas.error) throw new FalhaDoServico("notas_vendas");
-  const alerta = politica.data?.alerta_minutos ?? null;
   const agora = new Date();
+  const organizacoesB2 = [...new Set(abertos.data.filter((p) => p.complemento_atomico && p.situacao === "aguardando_aprovacao").map((p) => p.organizacao_id))];
+  const [vendas, vinculosDono] = await Promise.all([
+    abertos.data.length
+      ? supabase.from("vendas").select("id, numero, total_centavos").in("id", abertos.data.map((p) => p.venda_id))
+      : { data: [], error: null },
+    organizacoesB2.length
+      ? supabase.from("vinculos").select("organizacao_id").eq("usuario_id", usuario.id).eq("papel", "dono")
+        .in("organizacao_id", organizacoesB2).lte("inicio", agora.toISOString()).or(`fim.is.null,fim.gt.${agora.toISOString()}`)
+      : { data: [], error: null },
+  ]);
+  if (vendas.error) throw new FalhaDoServico("notas_vendas");
+  if (vinculosDono.error) throw new FalhaDoServico("notas_vinculos");
+  const orgsDoDono = new Set(vinculosDono.data.map((v) => v.organizacao_id));
+  const alerta = politica.data?.alerta_minutos ?? null;
   const fila = abertos.data.map((p) => ({ ...p, ...tempoNaFila(p.venda_concluida_em, agora, alerta), venda: vendas.data.find((v) => v.id === p.venda_id) }));
   const atrasadas = fila.filter((p) => p.atrasada).length;
 
@@ -93,7 +102,9 @@ export default async function Notas({ searchParams }: { searchParams: Promise<{ 
                 {p.situacao === "aguardando_aprovacao" && (
                   <form action={decidirNota} className="flex flex-wrap items-end gap-2">
                     <input type="hidden" name="pedido" value={p.id} />
-                    <Botao type="submit" name="decisao" value="aprovar" tamanho="sm">Aprovar</Botao>
+                    {!p.complemento_atomico || orgsDoDono.has(p.organizacao_id)
+                      ? <Botao type="submit" name="decisao" value="aprovar" tamanho="sm">Aprovar</Botao>
+                      : <p className="text-xs text-suave">Aprovação reservada ao Dono.</p>}
                     <label className="text-xs font-medium">O que corrigir<input name="observacao" className={campo} /></label>
                     <Botao type="submit" name="decisao" value="corrigir" tamanho="sm" variante="secundario">Pedir correção</Botao>
                   </form>
