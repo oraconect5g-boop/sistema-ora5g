@@ -734,6 +734,10 @@ const CASOS: Record<string, Caso> = {
     A: () => ["select public.notas_registrar_emissao($1, $2, null)", [alvo.notaA, chaveNotaA]],
     B: () => ["select public.notas_registrar_emissao($1, $2, null)", [alvo.notaB, chaveNotaA]], semPermissao: true,
   },
+  "nota_no_nome_completar(uuid,uuid,jsonb,text)": {
+    A: () => ["select public.nota_no_nome_completar($1, $2, $3::jsonb, $4)", [alvo.concluidaA, alvo.concluidaA, '{"documento":"12345678909"}', chave("fiscal")]],
+    B: () => ["select public.nota_no_nome_completar($1, $2, $3::jsonb, $4)", [alvo.concluidaB, alvo.concluidaB, '{"documento":"12345678909"}', chave("fiscal")]], outroVendedor: true, semPermissao: true,
+  },
   "notas_solicitar(uuid,jsonb,text)": {
     A: () => ["select public.notas_solicitar($1, '{}'::jsonb, $2)", [alvo.concluidaA, chave("ataque")]],
     B: () => ["select public.notas_solicitar($1, '{}'::jsonb, $2)", [alvo.concluidaB, chave("ataque")]], outroVendedor: true,
@@ -1115,6 +1119,10 @@ const CASOS: Record<string, Caso> = {
     B: () => ["select public.transferencia_solicitar($1, $2, $3, 1, 'Tentativa', $4)", [ids.lojaB, ids.lojaC, cat.capa, chave("ataque")]],
   },
   "unidade_atual()": { leitura: true, A: () => ["select public.unidade_atual() as v", []], outraOrganizacao: false, contextoProprio: ["tecnico"] },
+  "venda_cadastrar_cliente(uuid,jsonb,text)": {
+    A: () => ["select public.venda_cadastrar_cliente($1, $2::jsonb, $3)", [alvo.concluidaA, '{"tipo":"pessoa_fisica","nome":"Cliente Teste","telefone":"41987650955"}', chave("cadastro")]],
+    B: () => ["select public.venda_cadastrar_cliente($1, $2::jsonb, $3)", [alvo.concluidaB, '{"tipo":"pessoa_fisica","nome":"Cliente Teste","telefone":"41987650955"}', chave("cadastro")]], outroVendedor: true, semPermissao: true,
+  },
   "venda_vincular_cliente(uuid,uuid,text)": {
     A: () => ["select public.venda_vincular_cliente($1, $2, 'Tentativa')", [alvo.concluidaA, alvo.clienteA]],
     B: () => ["select public.venda_vincular_cliente($1, $2, 'Tentativa')", [alvo.concluidaB, alvo.clienteA]], outroVendedor: true,

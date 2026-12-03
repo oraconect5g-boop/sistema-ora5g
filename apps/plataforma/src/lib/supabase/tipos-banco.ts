@@ -5670,6 +5670,7 @@ export type Database = {
           cliente_conferido_por: string | null
           cliente_id: string | null
           cliente_origem: string | null
+          complemento_atomico: boolean
           criado_em: string
           destinatario_mascarado: string | null
           destinatario_nome: string | null
@@ -5706,6 +5707,7 @@ export type Database = {
           cliente_conferido_por?: string | null
           cliente_id?: string | null
           cliente_origem?: string | null
+          complemento_atomico?: boolean
           criado_em?: string
           destinatario_mascarado?: string | null
           destinatario_nome?: string | null
@@ -5742,6 +5744,7 @@ export type Database = {
           cliente_conferido_por?: string | null
           cliente_id?: string | null
           cliente_origem?: string | null
+          complemento_atomico?: boolean
           criado_em?: string
           destinatario_mascarado?: string | null
           destinatario_nome?: string | null
@@ -10033,6 +10036,10 @@ export type Database = {
         Args: { p_chave: string; p_motivo: string; p_pedido: string }
         Returns: string
       }
+      nota_no_nome_completar: {
+        Args: { p_chave: string; p_cliente_esperado: string; p_dados: Json; p_venda: string }
+        Returns: string
+      }
       notas_anexar_documento: {
         Args: {
           p_caminho: string
@@ -10512,6 +10519,10 @@ export type Database = {
           p_venda: string
         }
         Returns: Json
+      }
+      venda_cadastrar_cliente: {
+        Args: { p_chave: string; p_dados: Json; p_venda: string }
+        Returns: string
       }
       venda_retirar_anexo: {
         Args: { p_anexo: string; p_motivo: string }
