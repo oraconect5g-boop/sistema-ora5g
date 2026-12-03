@@ -1,6 +1,7 @@
 import { PackageSearch, Store } from "lucide-react";
 import Link from "next/link";
 
+import { BotaoDeEnvio } from "../../componentes/BotaoDeEnvio";
 import { EstadoVazio } from "../../componentes/ui";
 import { iconeDaCategoria } from "../../lib/loja/categorias";
 import { paginasDaVitrine, POR_PAGINA_NA_VITRINE, type Vitrine } from "../../lib/loja/vitrine";
@@ -37,7 +38,7 @@ export function VitrineDaLoja({ vitrine, fotos, busca, categoria, nivelDoTitulo 
           Buscar produto
           <input name="busca" type="search" defaultValue={busca ?? ""} maxLength={60} placeholder="Ex.: capa, fone, carregador" />
         </label>
-        <button className="botao" type="submit">Buscar</button>
+        <BotaoDeEnvio className="botao">Buscar</BotaoDeEnvio>
       </form>
 
       {vitrine.categorias.length > 0 && (
