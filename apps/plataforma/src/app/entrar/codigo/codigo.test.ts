@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const cenario = vi.hoisted(() => ({
   usuario: null as { id: string } | null,
-  pendente: true as boolean | undefined,
+  pendente: true as boolean | null | undefined,
   situacaoComErro: false,
   fatores: [] as { id: string; friendly_name: string; factor_type: string; status: string; created_at: string }[],
   fatoresComErro: false,
@@ -169,4 +169,12 @@ describe("a conferência do código (ORG-007a)", () => {
     cenario.usuario = null;
     expect(await destino(confirmarCodigo(formulario({ codigo: "123456" })))).toBe("/entrar");
   });
+});
+
+it("pausa o código no login, sem desativar a verificação nativa quando exigida para senha", async () => {
+  cenario.usuario = { id: "u1" };
+  cenario.pendente = null;
+  cenario.fatores = [PRINCIPAL];
+  expect(await destino(Codigo({ searchParams: Promise.resolve({}) }))).toBe("/escolher-loja");
+  expect(texto(await Codigo({ searchParams: Promise.resolve({ depois: "senha" }) }))).toContain("Código de verificação");
 });

@@ -52,7 +52,7 @@ function lerSituacao(l: Linha): SituacaoSessao {
     unidade_id: unidade,
     unidade_nome: textoOuNulo(l, "unidade_nome"),
     turno_termina_em: fim,
-    segundo_fator_pendente: booleano(l, "segundo_fator_pendente"),
+    segundo_fator_pendente: l["segundo_fator_pendente"] === null ? null : booleano(l, "segundo_fator_pendente"),
   };
 }
 

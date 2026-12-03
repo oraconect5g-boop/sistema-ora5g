@@ -20,6 +20,17 @@ export default async function Seguranca() {
   const { supabase, usuario, situacao } = await obterSessao({ exigirLoja: false });
   // O banco exige o código só com a migration do segundo fator (a situação da sessão traz o campo): antes dela, ligar
   // a verificação no Supabase não protegeria nada, e a tela não oferece o cadastro.
+  if (situacao.segundo_fator_pendente === null) {
+    return (
+      <main className="mx-auto max-w-lg px-4 py-10">
+        <Marca tamanho="text-2xl" />
+        <Cartao titulo="Segurança da conta" subtitulo={usuario.email} icone={ShieldCheck} className="mt-6">
+          <Aviso tom="aviso">A verificação em duas etapas foi pausada no Ora. Os autenticadores já cadastrados foram mantidos.</Aviso>
+          <p className="mt-4 text-sm"><Link href="/conta" className="font-semibold text-acao hover:underline">Voltar para Minha conta</Link></p>
+        </Cartao>
+      </main>
+    );
+  }
   const exigidoPeloBanco = typeof situacao.segundo_fator_pendente === "boolean";
   const fatores = await supabase.auth.mfa.listFactors();
   if (fatores.error) throw new FalhaDoServico("mfa");

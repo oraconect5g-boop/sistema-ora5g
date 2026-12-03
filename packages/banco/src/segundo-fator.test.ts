@@ -6,7 +6,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comoUsuario, criarBanco, migrations, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 
 let db: PGlite;
@@ -23,7 +23,7 @@ const nova = (usuario: string, aal?: "aal1" | "aal2"): Sessao =>
   ({ usuario, sessao: `5f000000-0000-4000-8000-${String(++sessoes).padStart(12, "0")}`, ...(aal ? { aal } : {}) });
 const fator = (usuario: string, status: "verified" | "unverified" = "verified") =>
   db.query("insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values ($1, $2, 'totp', $3)", [usuario, `Celular (${status})`, status]);
-type Situacao = { usuario_ativo: boolean; sessao_no_turno: boolean; unidade_id: string | null; segundo_fator_pendente: boolean };
+type Situacao = { usuario_ativo: boolean; sessao_no_turno: boolean; unidade_id: string | null; segundo_fator_pendente: boolean | null };
 const situacao = (s: Sessao) => comoUsuario(db, s, async () => (await db.query<Situacao>("select * from public.situacao_da_sessao()")).rows[0]);
 const valor = <T>(s: Sessao, sql: string, params: unknown[] = []) =>
   comoUsuario(db, s, async () => (await db.query<{ v: T }>(sql, params)).rows[0]?.v as T);
@@ -103,4 +103,31 @@ describe("o segundo fator no banco (ORG-007a)", () => {
     expect(pode.rows[0]?.v).toBe(false);
     expect(await erroDe(nova(ids.dono, "aal2"), "select privado.segundo_fator_em_dia()")).toBe("42501");
   });
+});
+
+
+it("pausa reversível conserva fatores e escopo por loja, com fallback restritivo e reversão de schema", async () => {
+  await fator(ids.vendedorA);
+  await fator(ids.dono);
+  const semCodigo = nova(ids.vendedorA, "aal1");
+  const escolher = (id: string) => valor<boolean>(semCodigo, "select public.selecionar_unidade($1) as v", [id]);
+  const fatorAntes = await db.query("select * from auth.mfa_factors order by user_id");
+  expect(await escolher(ids.lojaA)).toBe(false);
+  expect(await erroDe(semCodigo, "update privado.politica_segundo_fator_ora set exigido = false")).toBe("42501");
+
+  await db.exec("update privado.politica_segundo_fator_ora set exigido = false where unica");
+  expect(await escolher(ids.lojaA)).toBe(true);
+  expect(await escolher(ids.lojaB)).toBe(false);
+  expect(await situacao(semCodigo)).toMatchObject({ unidade_id: ids.lojaA, segundo_fator_pendente: null });
+  expect((await alcance(nova(ids.dono, "aal1"))).gerir).toBe(true);
+  expect((await alcance(semCodigo)).gerir).toBe(false);
+
+  await db.exec("delete from privado.politica_segundo_fator_ora");
+  expect(await situacao(semCodigo)).toMatchObject({ segundo_fator_pendente: true });
+  const migracao = migrations().find((m) => m.nome.endsWith("_politica_segundo_fator_ora.sql"))!;
+  await db.exec(reversao(migracao.nome));
+  expect(await situacao(semCodigo)).toMatchObject({ segundo_fator_pendente: true });
+  await db.exec(migracao.sql);
+  expect(await situacao(semCodigo)).toMatchObject({ segundo_fator_pendente: true });
+  expect((await db.query("select * from auth.mfa_factors order by user_id")).rows).toEqual(fatorAntes.rows);
 });

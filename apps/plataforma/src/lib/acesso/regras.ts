@@ -9,7 +9,7 @@ export type SituacaoSessao = {
   unidade_nome: string | null;
   turno_termina_em: string | null;
   /** ORG-007a: quem ligou a verificação em duas etapas ainda não digitou o código nesta sessão (o banco nega tudo até lá).
-   *  Num banco sem a migration do segundo fator o campo não vem: segue como antes. */
+   *  Nulo indica pausa explícita do segundo fator pelo Ora; sem o campo, vale o contrato anterior. */
   segundo_fator_pendente?: boolean | null;
 };
 
