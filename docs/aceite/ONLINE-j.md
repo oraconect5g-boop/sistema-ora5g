@@ -67,7 +67,7 @@ No computador:
   - que a busca, a categoria e a página 2 da loja abrem direto no catálogo.
 - **No navegador**, com a build de produção no servidor de desenvolvimento, lendo o catálogo de verdade sem gravar nada. Nas larguras de 360 e 320 px e no computador:
   - nenhuma página rola para o lado, não há erro e nenhum pedido grava (só leituras);
-  - **o teclado:** o primeiro Tab é "Pular para o conteúdo". O menu do celular abre, prende o foco e fecha com Esc, devolvendo o foco ao botão;
+  - **o teclado:** o primeiro Tab é "Pular para o conteúdo". O menu do celular abre e fecha com Esc, devolvendo o foco ao botão. Aberto, o Tab e o Shift+Tab andam só pelo topo e pelo menu, sem passar pelo "Pular para o conteúdo". Esse vazamento foi achado na revisão do Codex, corrigido em 03/12 e é conferido pelo `e2e/vitrine-menu-foco.spec.ts`;
   - **com movimento reduzido**, nada se mexe e nada fica escondido: o globo fica parado;
   - **sem WebGL**, o globo parado aparece no lugar do 3D;
   - **sem JavaScript**, todo o conteúdo aparece;

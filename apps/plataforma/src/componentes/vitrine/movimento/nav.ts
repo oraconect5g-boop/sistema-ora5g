@@ -10,7 +10,8 @@ export function iniciarNav(raiz: HTMLElement, tela: Tela, lenis: Lenis | null, s
   const botao = nav?.querySelector<HTMLButtonElement>(".nav__menu");
   const menu = botao ? raiz.querySelector<HTMLElement>(`#${botao.getAttribute("aria-controls") ?? ""}`) : null;
   if (!nav || !botao || !menu) return;
-  const atras = [...raiz.querySelectorAll<HTMLElement>("main, .rodape")];
+  // atrás do menu fica tudo o que não é o topo nem o próprio menu, inclusive o "Pular para o conteúdo"
+  const atras = [...raiz.children].filter((el): el is HTMLElement => el instanceof HTMLElement && !el.contains(nav) && !el.contains(menu));
   let ultimoY = window.scrollY;
   let acumulado = 0;
   let timer = 0;
