@@ -51,7 +51,7 @@ export default async function Notas({ searchParams }: { searchParams: Promise<{ 
   }
   const agora = new Date();
   const organizacoesB2 = [...new Set(abertos.data
-    .filter((p) => p.complemento_atomico && (p.situacao === "aguardando_aprovacao" || p.situacao === "aprovada"))
+    .filter((p) => p.complemento_atomico)
     .map((p) => p.organizacao_id))];
   const [vendas, vinculosDono] = await Promise.all([
     abertos.data.length
@@ -111,7 +111,7 @@ export default async function Notas({ searchParams }: { searchParams: Promise<{ 
                     <Botao type="submit" name="decisao" value="corrigir" tamanho="sm" variante="secundario">Pedir correção</Botao>
                   </form>
                 )}
-                {(!p.complemento_atomico || p.situacao !== "aprovada" || orgsDoDono.has(p.organizacao_id)) && (
+                {(!p.complemento_atomico || orgsDoDono.has(p.organizacao_id)) && (
                   <form action={registrarEmissao} className="grid gap-2 sm:grid-cols-3">
                     <input type="hidden" name="pedido" value={p.id} />
                     <label className="text-xs font-medium sm:col-span-2">Chave de acesso (44 dígitos)<input name="chave_acesso" required inputMode="numeric" autoComplete="off" className={campo} /></label>
