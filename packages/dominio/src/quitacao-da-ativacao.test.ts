@@ -98,7 +98,8 @@ describe("o saldo, a concorrência e a saída uma vez só (AUD-f)", () => {
     expect(conciliada.saldo).toEqual({ disponivel_centavos: 5_510, reservado_centavos: 0 });
     const perdida = await reconciliarSaida(enviada.quitacao, enviada.saldo, simulador([], { resultado: "nao_encontrada" }).saida);
     expect(perdida.quitacao).toMatchObject({ etapa: "conferencia" });
-    expect(perdida.saldo.reservado_centavos).toBe(4_490); // a gerência decide: nada volta sozinho
+    expect(perdida.quitacao.motivo).toContain("só o Dono autoriza pagar de novo");
+    expect(perdida.saldo.reservado_centavos).toBe(4_490); // nada volta sozinho: a nova tentativa é decisão do Dono
   });
 
   it("desligada (o padrão): a saída é recusada, nada sai e a reserva volta", async () => {

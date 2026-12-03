@@ -202,14 +202,15 @@ export async function enviarSaida(q: Quitacao, saldo: SaldoDaConta, codigo: stri
 }
 const debitar = (s: SaldoDaConta, valor: number): SaldoDaConta => ({ disponivel_centavos: s.disponivel_centavos - valor, reservado_centavos: s.reservado_centavos - valor });
 
-/** Reconcilia a saída sem resposta pela chave: confirmada, segue; não encontrada, a gerência confere (não se reenvia sozinho). */
+/** Reconcilia a saída sem resposta pela chave: confirmada, segue; não encontrada, vai para conferência. Nunca se reenvia sozinho:
+ * pela regra de 02/12, só o Dono autoriza pagar de novo, e só com a prova de que não houve débito ou de que houve cancelamento. */
 export async function reconciliarSaida(q: Quitacao, saldo: SaldoDaConta, saida: SaidaPorPix): Promise<{ quitacao: Quitacao; saldo: SaldoDaConta }> {
   if (q.etapa !== "saida_sem_resposta" || !q.saida) return { quitacao: q, saldo };
   const r = await saida.consultar(q.saida.chave);
   if (r.resultado === "confirmada") {
     return { quitacao: { ...q, etapa: "saida_confirmada", saida: { ...q.saida, transacao: r.transacao }, motivo: null }, saldo: debitar(saldo, q.valor_centavos) };
   }
-  if (r.resultado === "nao_encontrada") return { quitacao: conferir(q, "a saída sem resposta não aparece na conta: a gerência confere antes de pagar de novo"), saldo };
+  if (r.resultado === "nao_encontrada") return { quitacao: conferir(q, "a saída sem resposta não aparece na conta: só o Dono autoriza pagar de novo, com a prova de que não houve débito"), saldo };
   return { quitacao: q, saldo };
 }
 
