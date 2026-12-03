@@ -2,6 +2,8 @@
 // do site guarda de onde o visitante chegou (a origem, os cinco parâmetros de campanha do link e o domínio do site que
 // o mandou), limpa no banco; o painel dos Relatórios soma as reservas por origem e campanha, com as vendas concluídas
 // que vieram delas, e por vendedor. Dados FICTÍCIOS; cada teste numa transação desfeita.
+import { readFileSync } from "node:fs";
+
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -138,6 +140,40 @@ describe("o painel das reservas do site (MKT-a)", () => {
     // O filtro da loja: a Loja B não tem reserva.
     expect(await valor<Painel>(ana, "select public.reservas_do_site_painel(now() - interval '1 hour', now() + interval '1 hour', $1) as v", [ids.lojaB]))
       .toEqual({ origens: [], vendedores: [] });
+  });
+
+  it("uma venda por ID de origem: dois pedidos de mesmo valor, escopo, reversão e reaplicação", async () => {
+    const vendedor = await naLoja(ids.vendedorA, ids.lojaA);
+    const gerenteB = await naLoja(ids.gerenteB, ids.lojaB);
+    const campanha = { origem: "instagram", utm_source: "instagram", utm_campaign: "sintetica" };
+    await valor(vendedor,"select public.abrir_caixa(10000,$1) as v",[chave("caixa")]);
+    for (let n=0;n<2;n++) {
+      const pedido=await comoUsuario(db,null,async()=>(await db.query<{v:{codigo:string}}>(
+        "select public.loja_pedir($1,$2,$3::jsonb,'Cliente Sintético',$4,$5,$6::jsonb) as v",
+        [ids.organizacao,ids.lojaA,JSON.stringify([{variante:cat.capa},{variante:cat.capa}]),whatsapp(),chave("pedido"),JSON.stringify(campanha)]
+      )).rows[0]?.v);
+      const id=(await db.query<{id:string}>("select id from public.loja_pedidos where codigo=$1",[pedido?.codigo])).rows[0]?.id;
+      const r=await valor<{venda:string}>(vendedor,"select public.loja_pedido_atender($1,$2) as v",[id,chave("atender")]);
+      await valor(vendedor,"select public.concluir_venda($1,$2::jsonb,'{}'::jsonb,$3) as v",[r.venda,JSON.stringify([{meio:"dinheiro",valor:15800}]),chave("concluir")]);
+    }
+    const consulta="select public.reservas_do_site_painel(now()-interval '1 hour',now()+interval '1 hour',$1) as v";
+    const campanhas=await db.query("select distinct origem, utm_source, utm_campaign from public.loja_reservas where unidade_id=$1 and venda_id is not null",[ids.lojaA]);
+    expect(campanhas.rows).toEqual([{origem:"instagram",utm_source:"instagram",utm_campaign:"sintetica"}]);
+    const observado=await valor<Painel>(vendedor,consulta,[ids.lojaA]);
+    expect(observado.origens[0]).toMatchObject({reservas:4,atendidas:4,vendas:2,vendas_centavos:31600});
+    expect(observado.vendedores[0]).toMatchObject({vendas:2,vendas_centavos:31600});
+    const escopo=await valor<Painel>(gerenteB,consulta,[ids.lojaA]);
+    expect(escopo).toEqual({origens:[],vendedores:[]});
+    expect(await recusa(null,consulta,[ids.lojaA])).toBe("42501");
+    const executar = (pasta: "migrations" | "reversao") => db.exec(readFileSync(new URL(
+      `../supabase/${pasta}/20261128203000_reserva_uma_venda_por_campanha.sql`,import.meta.url),"utf8"));
+    await executar("reversao");
+    const revertido=await valor<Painel>(vendedor,consulta,[ids.lojaA]);
+    expect(revertido.origens[0]).toMatchObject({reservas:4,atendidas:4,vendas:4,vendas_centavos:63200});
+    expect(revertido.vendedores).toEqual(observado.vendedores);
+    await executar("migrations");
+    expect(await valor<Painel>(vendedor,consulta,[ids.lojaA])).toEqual(observado);
+    expect(await valor<Painel>(gerenteB,consulta,[ids.lojaA])).toEqual(escopo);
   });
 
   it("cada um vê as lojas em que vende; o visitante não chama; o período tem regra", async () => {
