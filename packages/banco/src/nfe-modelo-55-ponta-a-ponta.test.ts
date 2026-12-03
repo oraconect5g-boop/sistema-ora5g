@@ -288,7 +288,7 @@ const CADASTRAR_NA_VENDA = "select public.venda_cadastrar_cliente($1, $2::jsonb,
 const CLIENTE_RAPIDO = { tipo: "pessoa_fisica", nome: "Cliente Rápido Fictício", telefone: "41987650956" };
 
 async function estadoDoCadastroRapido(venda: string) {
-  return (await db.query(`
+  return (await db.query<{ cliente: string | null; cadastros: number; dados: number; auditorias: number; pedidos: number }>(`
     select (select cliente_id from public.vendas where id = $1) as cliente,
            (select count(*) from public.clientes) as cadastros,
            (select count(*) from privado.cliente_dados) as dados,
