@@ -244,6 +244,30 @@ describe("as ações da loja (ONLINE-b)", () => {
     await expect(cancelarPedido(formulario({ pedido: PAGO, motivo: "Cliente desistiu" }))).rejects.toThrow("redirecionou para /reservas-do-site?erro=pago_pelo_site");
   });
 
+  it("AUD-f: a divergência do pagamento aparece com o motivo; a conciliação traz o bruto, o líquido, a taxa e o estornado; o banco sem as colunas novas mostra as de antes", async () => {
+    const PAGO = "00000000-0000-4000-8000-0000000000d3";
+    const futuro = new Date(Date.now() + 3_600_000).toISOString();
+    cenario.tabelas.loja_pedidos = { data: [{ id: PAGO, codigo: "PAR234", nome: "Cliente do Pedido", whatsapp_mascarado: "(41) 9****-0001", total_centavos: 15_800, unidades: 2,
+      situacao: "reservado", expira_em: futuro, criado_em: new Date().toISOString(), motivo_cancelamento: null }], error: null };
+    const lido = { pedido_id: PAGO, situacao: "pago", pago_em: "2026-11-24T15:00:00Z", divergencia: "estorno parcial na Asaas: confira o valor devolvido e o pedido" };
+    cenario.tabelas.loja_pagamentos = { data: [{ ...lido, valor_centavos: 15_800, valor_liquido_centavos: 15_601, estornado_centavos: 2_000, situacao_no_provedor: "RECEIVED",
+      conferido_em: "2026-11-24T16:00:00Z" }], error: null };
+    let t = texto(await tela());
+    expect(t).toContain("Confira antes de entregar ou cancelar: estorno parcial na Asaas: confira o valor devolvido e o pedido");
+    expect(t).toMatch(/Conciliação: bruto R\$\s158,00 · líquido R\$\s156,01 \(taxa da Asaas R\$\s1,99\) · estornado R\$\s20,00 · na Asaas: RECEIVED \(conferido em 24\/11\/2026/);
+    // O banco ainda sem as colunas da conciliação (42703): a leitura de antes, sem a conciliação, com a divergência.
+    let leituras = 0;
+    Object.defineProperty(cenario.tabelas, "loja_pagamentos", {
+      configurable: true, enumerable: true,
+      get: () => (++leituras === 1 ? { data: null, error: { code: "42703", message: "column does not exist" } } : { data: [lido], error: null }),
+    });
+    t = texto(await tela());
+    expect(leituras).toBe(2);
+    expect(t).toContain("Pago pelo site em 24/11/2026");
+    expect(t).toContain("Confira antes de entregar ou cancelar");
+    expect(t).not.toContain("Conciliação:");
+  });
+
   it("PAY-014: o pedido pago do quarto dia mantém itens e retirada, mesmo depois da primeira página; histórico e outra loja não ocupam a fila", async () => {
     const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
     const PAGO = id(99);
