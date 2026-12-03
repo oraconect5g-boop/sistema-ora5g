@@ -8,7 +8,9 @@
 
 O complemento de CPF/CNPJ e endereço usa uma chamada a `public.nota_no_nome_completar`, da migração `20261202190500`. A função confere loja, papel e estado da venda, usa o cliente vinculado no banco e compara esse vínculo com o que a tela mostrou. Sob trava, mantém as finalidades anteriores, grava o complemento e cria o pedido fiscal. Uma recusa desfaz a transação inteira. Repetir a chave devolve o mesmo pedido. A decisão fiscal continua na fila. O banco reserva ao Dono a aprovação e o registro de emissão dos pedidos deste recorte.
 
-A interface permanece desligada. A transação de cadastro rápido com vínculo é outro recorte, descrito abaixo, e ainda precisa ser resolvida antes de ativar o recurso.
+A migração `20261202221500` acrescenta `public.venda_cadastrar_cliente`. A função trava a venda concluída da loja do turno, aplica as permissões correntes e cadastra e vincula o cliente na mesma transação. A chave é específica da venda e da pessoa. Repetir a chave retorna o vínculo original enquanto ele continuar na venda. Se o vínculo mudar, a função recusa sem cadastrar nem substituir o cliente.
+
+A interface permanece desligada. Na homologação isolada, aplique os dois recortes B2 em ordem crescente. Para reverter o cadastro rápido, reverta primeiro o código web que usa a RPC e depois remova a RPC com `reversao/20261202221500_venda_cadastro_rapido_atomico.sql`. Cadastros e vínculos confirmados ficam. Ao reverter os dois recortes, execute os SQL de reversão em ordem inversa.
 
 Ordem de homologação isolada: confirmar o histórico de migrações no alvo, aplicar `20261202190500` e testar sob perfis sintéticos. Ao compor com #113, reconciliar a contagem de funções públicas conferidas pelo teste de autorização. Reversão: primeiro reverter o código que chama a função, depois executar o SQL de reversão. Em seguida, reconcilie os pedidos B2 pendentes. O SQL recusa a reversão enquanto houver pedido B2 aberto. Após resolver a pendência, a reversão remove a RPC e a trava exclusiva dos pedidos B2, preservando os dados confirmados.
 
@@ -22,7 +24,7 @@ Ordem de homologação isolada: confirmar o histórico de migrações no alvo, a
 - **Desligado e sem jeito de ligar no servidor.** O interruptor `ORA_NOTA_NA_VENDA` ficou fora da lista do que o site pode ler (`deploy/homologacao/ambiente-web.sh` está igual ao da `main`). Um teste confere que ele não chega ao site: `packages/config/src/ambiente-web.test.ts`, "o interruptor do NFE55-b (ORA_NOTA_NA_VENDA) não chega ao web até a etapa B2". Na homologação, definir a variável não muda nada.
 - **Com ele desligado, a tela fica como antes**, levando à ficha do cliente, e as duas ações recusam antes de qualquer leitura ou gravação. Os testes de "desligado" de `apps/plataforma/src/app/vendas/nota-no-nome.test.ts` conferem isso.
 
-## Proposta original da etapa B2
+## Proposta original da etapa B2 (referência histórica)
 
 **Uma função do banco por ação, cada uma numa transação só.** Ou grava tudo, ou não grava nada. Elas são `security definer`, com `search_path` vazio, e ficam fora do acesso público. As regras que já existem continuam valendo, porque as funções chamam por dentro `cliente_salvar` e `notas_solicitar`, que conferem tudo de novo.
 

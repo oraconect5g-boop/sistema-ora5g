@@ -181,13 +181,18 @@ describe("NF-e modelo 55 no fluxo interno, de ponta a ponta (27/11/2026)", () =>
 const COMPLETAR = "select public.nota_no_nome_completar($1, $2, $3::jsonb, $4) as v";
 const DECIDIR = "select public.notas_decidir($1, true, null) as v";
 
-async function vendaParaComplemento() {
+async function vendaSemCliente() {
   const ana = await naLoja(ids.vendedorA, ids.lojaA);
   await valor(ana, "select public.abrir_caixa(10000, $1) as v", [chave("caixa")]);
   const venda = await valor<string>(ana, "select public.criar_venda($1) as v", [chave("venda")]);
   await valor(ana, "select public.adicionar_item($1, $2, null, 1, $3) as v", [venda, cat.capa, chave("item")]);
   await valor(ana, "select public.concluir_venda($1, $2::jsonb, '{}'::jsonb, $3) as v",
     [venda, JSON.stringify([{ meio: "dinheiro", valor: 7_900 }]), chave("concluir")]);
+  return { ana, venda };
+}
+
+async function vendaParaComplemento() {
+  const { ana, venda } = await vendaSemCliente();
   const cliente = (await valor<{ id: string }>(ana, SALVAR, [null,
     JSON.stringify({ tipo: "pessoa_fisica", nome: "Cliente Fictício B2", telefone: "41987650955", finalidades: ["assistencia"] }),
     null, chave("cliente")])).id;
@@ -276,5 +281,86 @@ describe("NFE55-b2, complemento atômico do cliente e da nota", () => {
     const comPedido = await estadoDoComplemento(cliente, venda);
     expect(await tentar(ana, COMPLETAR, params)).toMatchObject({ codigo: "OR014" });
     expect(await estadoDoComplemento(cliente, venda)).toEqual(comPedido);
+  });
+});
+
+const CADASTRAR_NA_VENDA = "select public.venda_cadastrar_cliente($1, $2::jsonb, $3) as v";
+const CLIENTE_RAPIDO = { tipo: "pessoa_fisica", nome: "Cliente Rápido Fictício", telefone: "41987650956" };
+
+async function estadoDoCadastroRapido(venda: string) {
+  return (await db.query(`
+    select (select cliente_id from public.vendas where id = $1) as cliente,
+           (select count(*) from public.clientes) as cadastros,
+           (select count(*) from privado.cliente_dados) as dados,
+           (select count(*) from public.auditoria) as auditorias,
+           (select count(*) from public.notas_pedidos where venda_id = $1) as pedidos
+  `, [venda])).rows[0];
+}
+
+describe("NFE55-b2, cadastro rápido atômico", () => {
+  it("cadastra e liga uma vez, sem criar pedido fiscal, e a reversão preserva o resultado", async () => {
+    const { ana, venda } = await vendaSemCliente();
+    const params = [venda, JSON.stringify(CLIENTE_RAPIDO), chave("rapido")];
+    const antes = (await estadoDoCadastroRapido(venda))!;
+    const cliente = await valor<string>(ana, CADASTRAR_NA_VENDA, params);
+    const estado = (await estadoDoCadastroRapido(venda))!;
+    expect(estado.cliente).toBe(cliente);
+    expect(Number(estado.cadastros)).toBe(Number(antes.cadastros) + 1);
+    expect(Number(estado.dados)).toBe(Number(antes.dados) + 1);
+    expect(estado.pedidos).toBe(antes.pedidos);
+    expect(await valor(ana, CADASTRAR_NA_VENDA, params)).toBe(cliente);
+    expect(await estadoDoCadastroRapido(venda)).toEqual(estado);
+    expect(await tentar(ana, CADASTRAR_NA_VENDA, [venda, JSON.stringify({ ...CLIENTE_RAPIDO, nome: "Outro Nome Fictício" }), params[2]]))
+      .toMatchObject({ codigo: "OR004" });
+    expect(await estadoDoCadastroRapido(venda)).toEqual(estado);
+
+    await db.exec(reversao("20261202221500_venda_cadastro_rapido_atomico.sql"));
+    expect(await estadoDoCadastroRapido(venda)).toEqual(estado);
+    expect(await tentar(ana, CADASTRAR_NA_VENDA, params)).toMatchObject({ codigo: "42883" });
+  });
+
+  it("desfaz cadastro, dados, vínculo e auditoria quando o vínculo falha depois da criação", async () => {
+    const { ana, venda } = await vendaSemCliente();
+    await db.exec(`
+      create function privado.falha_vinculo_b2_teste() returns trigger language plpgsql as $$
+      begin
+        if not exists (select 1 from privado.cliente_dados where cliente_id = new.cliente_id) then
+          raise exception 'O cadastro ainda não foi gravado' using errcode = 'P0001';
+        end if;
+        raise exception 'Falha de vínculo simulada' using errcode = 'P0001';
+      end;
+      $$;
+      create trigger falha_vinculo_b2_teste before update of cliente_id on public.vendas
+        for each row when (new.cliente_id is not null) execute function privado.falha_vinculo_b2_teste();
+    `);
+    const antes = await estadoDoCadastroRapido(venda);
+    expect(await tentar(ana, CADASTRAR_NA_VENDA, [venda, JSON.stringify(CLIENTE_RAPIDO), chave("rapido")]))
+      .toEqual({ codigo: "P0001", mensagem: "Falha de vínculo simulada" });
+    expect(await estadoDoCadastroRapido(venda)).toEqual(antes);
+  });
+
+  it("recusa outra loja, outro vendedor, campos fiscais e mudança de vínculo sem deixar gravações", async () => {
+    const { ana, venda } = await vendaSemCliente();
+    const outraLoja = await naLoja(ids.gerenteB, ids.lojaB);
+    const outroVendedor = await naLoja(ids.vendedorAB, ids.lojaA);
+    const params = [venda, JSON.stringify(CLIENTE_RAPIDO), chave("rapido")];
+    const antes = await estadoDoCadastroRapido(venda);
+    expect(await tentar(outraLoja, CADASTRAR_NA_VENDA, params)).toMatchObject({ codigo: "P0002" });
+    expect(await tentar(outroVendedor, CADASTRAR_NA_VENDA, params)).toMatchObject({ codigo: "P0002" });
+    expect(await tentar(ana, CADASTRAR_NA_VENDA, [venda, JSON.stringify({ ...CLIENTE_RAPIDO, documento: cpf("529982955") }), params[2]]))
+      .toMatchObject({ codigo: "22023" });
+    expect(await estadoDoCadastroRapido(venda)).toEqual(antes);
+
+    await valor(ana, CADASTRAR_NA_VENDA, params);
+    const outro = (await valor<{ id: string }>(ana, SALVAR, [null,
+      JSON.stringify({ ...CLIENTE_RAPIDO, nome: "Outro Cliente Fictício", telefone: "41987650957" }), null, chave("outro")])).id;
+    await valor(ana, "select public.venda_vincular_cliente($1, $2, 'Cliente corrigido no PDV') as v", [venda, outro]);
+    const corrigido = await estadoDoCadastroRapido(venda);
+    expect(await tentar(ana, CADASTRAR_NA_VENDA, params)).toMatchObject({ codigo: "22023" });
+    expect(await estadoDoCadastroRapido(venda)).toEqual(corrigido);
+    await valor(ana, "select public.venda_vincular_cliente($1, null, 'Vínculo removido no PDV') as v", [venda]);
+    const removido = await estadoDoCadastroRapido(venda);
+    expect(await tentar(ana, CADASTRAR_NA_VENDA, params)).toMatchObject({ codigo: "OR004" });
+    expect(await estadoDoCadastroRapido(venda)).toEqual(removido);
   });
 });

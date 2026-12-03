@@ -112,7 +112,7 @@ describe("desligado por padrão: a tela e as ações ficam como antes", () => {
       .toBe(`/vendas/${VENDA}?erro_nota=na_venda_desligada`);
     expect(await destinoDe(completarClienteEPedirNota(formulario({ venda: VENDA, cliente: CLIENTE, documento: "529.982.247-25" }))))
       .toBe(`/vendas/${VENDA}?erro_nota=na_venda_desligada`);
-    expect(cenario.chamadas.filter((c) => ["cliente_salvar", "venda_vincular_cliente", "notas_solicitar"].includes(c.nome))).toEqual([]);
+    expect(cenario.chamadas.filter((c) => ["venda_cadastrar_cliente", "nota_no_nome_completar", "cliente_salvar", "venda_vincular_cliente", "notas_solicitar"].includes(c.nome))).toEqual([]);
   });
 });
 
@@ -134,20 +134,19 @@ describe("ligado: o cadastro rápido na venda sem cliente (nome completo + Whats
     expect(await destinoDe(cadastrarClienteNaVenda(formulario({ venda: VENDA, tipo: "pessoa_fisica", nome: "Joana", telefone: "41987650955" })))).toBe(`/vendas/${VENDA}?erro_cliente=nome_completo`);
     expect(await destinoDe(cadastrarClienteNaVenda(formulario({ venda: VENDA, tipo: "pessoa_fisica", nome: "Joana Nota Teste" })))).toBe(`/vendas/${VENDA}?erro_cliente=whatsapp`);
     expect(cenario.chamadas).toEqual([]);
-    cenario.respostas = { cliente_salvar: { data: { id: NOVO, numero: 9, repetida: false, alterado: true }, error: null }, venda_vincular_cliente: { data: true, error: null } };
+    cenario.respostas = { venda_cadastrar_cliente: { data: NOVO, error: null } };
     expect(await destinoDe(cadastrarClienteNaVenda(formulario({ venda: VENDA, chave: CHAVE, tipo: "pessoa_fisica", nome: "Joana Nota Teste", telefone: "(41) 98765-0955" }))))
       .toBe(`/vendas/${VENDA}?cliente=1`);
-    expect(cenario.chamadas).toEqual([
-      { nome: "cliente_salvar", argumentos: { p_cliente: null, p_dados: { tipo: "pessoa_fisica", nome: "Joana Nota Teste", telefone: "41987650955", finalidades: [] }, p_motivo: null, p_chave: `form:${CHAVE}` } },
-      { nome: "venda_vincular_cliente", argumentos: { p_venda: VENDA, p_cliente: NOVO, p_motivo: "Cliente cadastrado no comprovante da venda (cadastro rápido)" } },
-    ]);
+    expect(cenario.chamadas).toEqual([{ nome: "venda_cadastrar_cliente", argumentos: {
+      p_venda: VENDA, p_chave: CHAVE, p_dados: { tipo: "pessoa_fisica", nome: "Joana Nota Teste", telefone: "41987650955" },
+    } }]);
   });
 
   it("o erro do banco volta como código: telefone de outro cadastro, venda que não aceita cliente", async () => {
-    cenario.respostas = { cliente_salvar: { data: null, error: { code: "OR027", message: "Telefone já cadastrado" } } };
+    cenario.respostas = { venda_cadastrar_cliente: { data: null, error: { code: "OR027", message: "Telefone já cadastrado" } } };
     expect(await destinoDe(cadastrarClienteNaVenda(formulario({ venda: VENDA, tipo: "pessoa_fisica", nome: "Joana Nota Teste", telefone: "41987650955" })))).toBe(`/vendas/${VENDA}?erro_cliente=telefone_repetido`);
-    cenario.respostas = { cliente_salvar: { data: { id: NOVO }, error: null }, venda_vincular_cliente: { data: null, error: { code: "22023", message: "Só se liga cliente a venda concluída" } } };
-    expect(await destinoDe(cadastrarClienteNaVenda(formulario({ venda: VENDA, tipo: "pessoa_fisica", nome: "Joana Nota Teste", telefone: "41987650955" })))).toBe(`/vendas/${VENDA}?erro=dados`);
+    cenario.respostas = { venda_cadastrar_cliente: { data: null, error: { code: "22023", message: "Só se liga cliente a venda concluída" } } };
+    expect(await destinoDe(cadastrarClienteNaVenda(formulario({ venda: VENDA, tipo: "pessoa_fisica", nome: "Joana Nota Teste", telefone: "41987650955" })))).toBe(`/vendas/${VENDA}?erro_cliente=dados`);
   });
 });
 

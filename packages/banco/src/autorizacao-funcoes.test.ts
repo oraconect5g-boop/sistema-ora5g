@@ -1108,6 +1108,10 @@ const CASOS: Record<string, Caso> = {
     B: () => ["select public.transferencia_solicitar($1, $2, $3, 1, 'Tentativa', $4)", [ids.lojaB, ids.lojaC, cat.capa, chave("ataque")]],
   },
   "unidade_atual()": { leitura: true, A: () => ["select public.unidade_atual() as v", []], outraOrganizacao: false, contextoProprio: ["tecnico"] },
+  "venda_cadastrar_cliente(uuid,jsonb,text)": {
+    A: () => ["select public.venda_cadastrar_cliente($1, $2::jsonb, $3)", [alvo.concluidaA, '{"tipo":"pessoa_fisica","nome":"Cliente Teste","telefone":"41987650955"}', chave("cadastro")]],
+    B: () => ["select public.venda_cadastrar_cliente($1, $2::jsonb, $3)", [alvo.concluidaB, '{"tipo":"pessoa_fisica","nome":"Cliente Teste","telefone":"41987650955"}', chave("cadastro")]], outroVendedor: true, semPermissao: true,
+  },
   "venda_vincular_cliente(uuid,uuid,text)": {
     A: () => ["select public.venda_vincular_cliente($1, $2, 'Tentativa')", [alvo.concluidaA, alvo.clienteA]],
     B: () => ["select public.venda_vincular_cliente($1, $2, 'Tentativa')", [alvo.concluidaB, alvo.clienteA]], outroVendedor: true,
@@ -1411,7 +1415,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(241);
+    expect(expostas).toHaveLength(242);
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

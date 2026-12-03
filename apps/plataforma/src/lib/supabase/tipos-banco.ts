@@ -10463,6 +10463,10 @@ export type Database = {
         }
         Returns: Json
       }
+      venda_cadastrar_cliente: {
+        Args: { p_chave: string; p_dados: Json; p_venda: string }
+        Returns: string
+      }
       venda_retirar_anexo: {
         Args: { p_anexo: string; p_motivo: string }
         Returns: boolean

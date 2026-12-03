@@ -11,7 +11,6 @@ import { erroDoCliente, lerCliente } from "../../lib/clientes/regras";
 import { ehPeriodo, ehTipoDeDivergencia, enderecoDaConciliacao, erroDaConciliacao } from "../../lib/notas/conciliacao";
 import { ehFaltaDaNota, notaNaVendaLigada } from "../../lib/notas/nota-na-venda";
 import { erroDasNotas } from "../../lib/notas/regras";
-import type { Json } from "../../lib/supabase/tipos-banco";
 
 // Fila fiscal (ADR-006): cada ação chama UMA função do banco como a pessoa logada. Nada é emitido
 // pelo sistema (sem emissor contratado): a emissão é registrada pela chave de acesso.
@@ -203,16 +202,12 @@ export async function cadastrarClienteNaVenda(dados: FormData) {
   const lido = lerCliente(dados, false);
   if (!lido.ok) redirect(`/vendas/${venda}?erro_cliente=${lido.erro}`);
   const { supabase } = await obterSessao({ exigirLoja: true });
-  // A mesma chave do formulário devolve o mesmo cliente (o toque repetido não cadastra dois).
-  const criado = await supabase.rpc("cliente_salvar", {
-    p_cliente: null as unknown as string, p_dados: lido.dados as unknown as Json, p_motivo: null as unknown as string, p_chave: `form:${chaveDe(dados)}`,
+  const { tipo, nome, telefone, telefone_compartilhado } = lido.dados;
+  const { error } = await supabase.rpc("venda_cadastrar_cliente", {
+    p_venda: venda, p_chave: chaveDe(dados),
+    p_dados: { tipo, nome, telefone, ...(telefone_compartilhado ? { telefone_compartilhado } : {}) },
   });
-  if (criado.error) redirect(`/vendas/${venda}?erro_cliente=${erroDoCliente(criado.error)}`);
-  const cliente = (criado.data as { id?: unknown } | null)?.id;
-  if (!ehUuid(cliente)) redirect(`/vendas/${venda}?erro_cliente=falha`);
-  // Ligar de novo o mesmo cliente não muda nada (o banco devolve "sem mudança").
-  const { error } = await supabase.rpc("venda_vincular_cliente", { p_venda: venda, p_cliente: cliente, p_motivo: "Cliente cadastrado no comprovante da venda (cadastro rápido)" });
-  if (error) redirect(`/vendas/${venda}?erro=${error.code === "P0002" ? "cliente" : error.code === "22023" ? "dados" : "falha"}`);
+  if (error) redirect(`/vendas/${venda}?erro_cliente=${erroDoCliente(error)}`);
   redirect(`/vendas/${venda}?cliente=1`);
 }
 
