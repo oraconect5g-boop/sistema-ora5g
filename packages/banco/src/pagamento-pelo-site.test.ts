@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comoUsuario, criarBanco, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -306,6 +306,17 @@ describe("AUD-f: estornos, contestações e a conciliação do pagamento pelo si
   const aplicarMais = (aviso: string, consulta: Record<string, unknown>) =>
     servico<string>("select public.pagamento_consulta_aplicar($1, $2::jsonb) as v", [aviso, JSON.stringify(consulta)]);
   const PAGO = (link: string, id: string) => ({ situacao: "pago", valor_centavos: 7_900, link, id_no_provedor: id, status: "RECEIVED", liquido_centavos: 7_801, estornado_centavos: 0 });
+
+  it("reversão AUD-f preserva os dados de conciliação gravados", async () => {
+    await ligar();
+    const p = await aguardando("lnk_reversao");
+    await receber(avisoDe("evt_reversao", "lnk_reversao"));
+    expect(await aplicarMais("evt_reversao", PAGO("lnk_reversao", "pay_reversao"))).toBe("confirmado");
+    const antes = await pagamentoDo(p.codigo);
+    expect(antes).toMatchObject({ valor_liquido_centavos: 7_801, situacao_no_provedor: "RECEIVED" });
+    expect(await erroDe(() => db.exec(reversao("20261126230400_estornos_e_contestacoes_da_asaas.sql")))).toBe("55000");
+    expect(await pagamentoDo(p.codigo)).toEqual(antes);
+  });
 
   it("a compra: o pedido reserva por 24 horas; pago, o pedido fica guardado 7 dias e a conciliação guarda o bruto, o líquido (a taxa é a diferença) e a situação na Asaas", async () => {
     await ligar();

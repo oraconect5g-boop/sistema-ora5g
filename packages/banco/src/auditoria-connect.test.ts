@@ -4,7 +4,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comDigitoLuhn, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comDigitoLuhn, comoUsuario, criarBanco, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { montarCatalogo } from "./cenario-catalogo";
 
@@ -75,6 +75,14 @@ beforeEach(async () => {
 });
 afterEach(async () => { await db.exec("rollback"); });
 afterAll(async () => { await db.close(); });
+
+it("reversão AUD-f preserva o Pix já gravado na operação", async () => {
+  const id = await registrarAtivacao(await usuario(), false);
+  await aceitar(id, { link_pagamento: "https://pagar.exemplo.invalido/abc", pix_copia_cola: EMV });
+  expect(await operacao(id)).toMatchObject({ pix_copia_cola: EMV });
+  expect(await erroDe(() => db.exec(reversao("20261126230100_ativacao_paga_e_linha_ativa.sql")))).toBe("55000");
+  expect(await operacao(id)).toMatchObject({ pix_copia_cola: EMV });
+});
 
 describe("AUD-f — o pagamento confirmado da ativação não é a linha ativa", () => {
   it("o pago (pelo uuid da operação) guarda o pagamento e segue esperando; só a prova da linha (ICCID ativo e o número) confirma e conta", async () => {
@@ -197,6 +205,21 @@ describe("AUD-f — o cadastro do cliente na Nogle para preencher (parte B)", ()
   const linha = async (id: string) => (await db.query<Record<string, unknown>>(
     "select tipo, parametro, parametro_mascarado, resposta, resposta_apagada_em is not null as apagada, sessao_id, situacao from public.connect_consultas where id = $1",
     [id])).rows[0];
+
+  it("reversão AUD-f preserva a consulta de cadastro mesmo após descarte dos dados sensíveis", async () => {
+    const s = await usuario();
+    const id = await pedir(s, CPF);
+    const antes = await linha(id);
+    expect(antes).toMatchObject({ tipo: "cliente_cadastro", situacao: "na_fila" });
+    const reverter = () => db.exec(reversao("20261126230200_cadastro_da_nogle_pelo_documento.sql"));
+    expect(await erroDe(reverter)).toBe("55000");
+    expect(await linha(id)).toEqual(antes);
+    expect(await descartar(s, id)).toBe(true);
+    const descartada = await linha(id);
+    expect(descartada).toMatchObject({ parametro: null, resposta: null, apagada: true });
+    expect(await erroDe(reverter)).toBe("55000");
+    expect(await linha(id)).toEqual(descartada);
+  });
 
   it("quem opera ou gere pede pelo CPF ou CNPJ válido; o worker recebe só o documento; o documento fica mascarado e a sessão anotada", async () => {
     const s = await usuario();

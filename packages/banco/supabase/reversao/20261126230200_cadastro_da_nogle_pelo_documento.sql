@@ -1,9 +1,18 @@
 -- Reversão de 20261126230200_cadastro_da_nogle_pelo_documento (lote AUD-f, parte B): sai o cadastro do cliente para preencher.
--- As buscas desse tipo saem junto (duram 15 minutos e não são trilha de auditoria); a consulta e a limpeza voltam ao texto
--- anterior, inteiras (20261125180630_outras_consultas_da_nogle), e a política de leitura volta a ser a de antes.
+-- A consulta, a limpeza e a política de leitura voltam à versão anterior (20261125180630_outras_consultas_da_nogle).
+-- A expiração remove o conteúdo sensível, mas preserva a linha. Executar em transação única.
+lock table public.connect_consultas in access exclusive mode;
+do $$
+begin
+  if exists (select 1 from public.connect_consultas where tipo = 'cliente_cadastro') then
+    raise exception 'Há registros de consulta de cadastro da Nogle. A reversão os apagaria'
+      using errcode = '55000';
+  end if;
+end;
+$$;
+
 drop function public.connect_cadastro_da_nogle_descartar(uuid);
 drop function public.connect_cadastro_da_nogle(uuid, text);
-delete from public.connect_consultas where tipo = 'cliente_cadastro';
 
 create or replace function public.connect_consultar(p_tipo text, p_chave text, p_parametro text default null)
 returns uuid

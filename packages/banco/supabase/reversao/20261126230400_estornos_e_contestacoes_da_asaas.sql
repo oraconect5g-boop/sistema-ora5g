@@ -1,6 +1,20 @@
 -- Reversão de 20261126230400_estornos_e_contestacoes_da_asaas (lote AUD-f, parte D): a reconsulta volta ao texto anterior,
--- inteira (20261124155208_pagamento_pelo_site), e saem as colunas da conciliação (o líquido, o estornado, a situação na Asaas e
--- a hora da reconsulta: a Asaas continua com tudo, e a próxima reconsulta não as grava).
+-- inteira (20261124155208_pagamento_pelo_site). Só remover as colunas se ainda não guardarem dados de conciliação.
+-- Executar em transação única para manter a trava até a remoção das colunas.
+lock table public.loja_pagamentos in access exclusive mode;
+do $$
+begin
+  if exists (
+    select 1 from public.loja_pagamentos
+    where valor_liquido_centavos is not null or estornado_centavos <> 0
+       or situacao_no_provedor is not null or conferido_em is not null
+  ) then
+    raise exception 'Há dados de conciliação Asaas do lote AUD-f. A reversão os apagaria'
+      using errcode = '55000';
+  end if;
+end;
+$$;
+
 create or replace function public.pagamento_consulta_aplicar(p_aviso text, p_consulta jsonb)
 returns text
 language plpgsql

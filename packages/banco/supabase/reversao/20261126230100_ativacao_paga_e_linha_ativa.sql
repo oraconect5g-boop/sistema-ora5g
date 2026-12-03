@@ -2,12 +2,15 @@
 -- envio voltam ao texto anterior, inteiros (20261110124824_connect_consulta_por_uuid); saem o pagamento confirmado, o Pix copia e
 -- cola, o material do eSIM e os dois tipos de evento novos. Ela se recusa se o lote já gravou algum deles (a reversão os
 -- apagaria, e o evento é a trilha da auditoria): confira e registre antes.
+-- A trava vale até o fim da reversão executada em transação única.
+lock table public.connect_operacoes, public.connect_eventos in access exclusive mode;
 do $$
 begin
   if exists (select 1 from public.connect_eventos e where e.tipo in ('pagamento_confirmado', 'material_esim'))
      or exists (select 1 from public.connect_operacoes o
                 where o.pagamento_confirmado_em is not null or o.pix_copia_cola is not null or o.esim_codigo is not null) then
-    raise exception 'Há pagamento confirmado, Pix copia e cola ou material do eSIM gravados pelo lote AUD-f: a reversão os apagaria';
+    raise exception 'Há pagamento confirmado, Pix copia e cola ou material do eSIM gravados pelo lote AUD-f: a reversão os apagaria'
+      using errcode = '55000';
   end if;
 end;
 $$;
