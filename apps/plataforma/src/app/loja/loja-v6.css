@@ -1,0 +1,139 @@
+/*
+ * ONLINE-k (03/12/2026): a loja inteira com a cara da vitrine V6: o preto quente, o texto claro, o azul da marca e a
+ * Archivo. O produto, o carrinho e o pedido continuam com as mesmas classes e o mesmo fluxo; aqui só mudam as cores que
+ * elas leem (os tokens do @theme do global.css), presas à raiz da loja, e o topo e o rodapé ganham o desenho da V6.
+ */
+html:has(.loja-v6) {
+  background: #0e0d0c;
+}
+.loja-v6 {
+  --color-fundo: #0e0d0c;
+  /* "bg-white" vira a superfície dos cartões e dos campos; "text-white", o texto escuro sobre o azul claro (o botão da V6) */
+  --color-white: #1a1817;
+  --color-texto: #f2ede6;
+  --color-suave: #a39d96;
+  --color-borda: #f2ede624;
+  --color-borda-forte: #f2ede652;
+  --color-acao: #7597ff;
+  --color-acao-escura: #bacaff;
+  --color-acao-clara: #202439;
+  --color-sucesso: #5fd39a;
+  /* o fundo do botão secundário ao passar o mouse */
+  --color-slate-50: #24211f;
+  background: var(--color-fundo);
+  color: var(--color-texto);
+  font-family: var(--fonte-vitrine), system-ui, sans-serif;
+  color-scheme: dark;
+  overflow-x: clip;
+}
+
+/* o topo (o .ora-store-nav da V6): a marca à esquerda; o carrinho e o pedido à direita */
+.loja-v6__topo {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 64px;
+  padding: 0 clamp(16px, 3.9vw, 72px);
+  border-bottom: 1px solid var(--color-borda);
+  background: #0e0d0ce6;
+  backdrop-filter: blur(10px);
+}
+.loja-v6__marca {
+  font-size: 1.55rem;
+  font-weight: 700;
+  font-stretch: 118%;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.loja-v6__nav {
+  display: flex;
+  gap: 1.4rem;
+  white-space: nowrap;
+}
+.loja-v6__nav a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.loja-v6__nav a:hover,
+.loja-v6__rodape a:hover {
+  color: var(--color-acao);
+}
+.loja-v6__conta {
+  position: absolute;
+  top: 2px;
+  right: -14px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--color-acao);
+  color: var(--color-white);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* o rodapé (o .rodape da V6): como comprar e o pedido, os avisos e a palavra gigante */
+.loja-v6__rodape {
+  margin-top: 1.5rem;
+  padding: 0 clamp(16px, 3.9vw, 72px);
+  border-top: 1px solid var(--color-borda);
+  color: var(--color-suave);
+  font-size: 14px;
+  overflow: hidden;
+}
+.loja-v6__colunas {
+  display: grid;
+  gap: 2rem;
+  padding: 2.5rem 0;
+}
+.loja-v6__colunas li + li {
+  margin-top: 0.25rem;
+}
+.loja-v6__colunas ol {
+  padding-left: 1.1rem;
+  list-style: decimal;
+}
+.loja-v6__titulo {
+  margin-bottom: 0.5rem;
+  color: var(--color-texto);
+  font-weight: 600;
+}
+.loja-v6__avisos {
+  padding: 1rem 0;
+  border-top: 1px solid var(--color-borda);
+  font-size: 12px;
+}
+.loja-v6__palavra {
+  margin: 1rem 0 -0.2em;
+  color: #24211f;
+  font-size: clamp(4rem, 19vw, 17rem);
+  font-weight: 500;
+  font-stretch: 125%;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  user-select: none;
+}
+@media (min-width: 640px) {
+  .loja-v6__colunas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .loja-v6__marca {
+    font-size: 23px;
+  }
+  .loja-v6__nav {
+    gap: 1rem;
+    font-size: 0.875rem;
+  }
+}

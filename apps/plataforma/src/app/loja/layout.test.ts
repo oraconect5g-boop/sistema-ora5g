@@ -4,6 +4,7 @@ import { isValidElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 const cenario = vi.hoisted(() => ({ cookie: undefined as string | undefined }));
+vi.mock("next/font/google", () => ({ Archivo: () => ({ variable: "fonte-vitrine" }) }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (nome: string) => (nome === "ora_carrinho" && cenario.cookie !== undefined ? { name: nome, value: cenario.cookie } : undefined) }),
 }));
@@ -54,7 +55,9 @@ describe("o rodapé da loja (ONLINE-g)", () => {
   it("a marca, como comprar em três passos, o pedido e o carrinho, e o aviso dos preços e das imagens", async () => {
     cenario.cookie = undefined;
     const arvore = await LayoutDaLoja({ children: null });
-    const rodape = achar(arvore, (p) => typeof p.className === "string" && p.className.includes("bg-navegacao"));
+    const rodape = achar(arvore, (p) => p.className === "loja-v6__rodape");
+    // ONLINE-k: a loja inteira na raiz com as cores e a letra da V6.
+    expect(achar(arvore, (p) => typeof p.className === "string" && p.className.split(" ").includes("loja-v6"))).not.toBeNull();
     const t = texto(rodape?.children).replace(/\s+/g, " ");
     for (const trecho of ["Como comprar", "Escolha os produtos e a loja", "Reserve com o seu nome e o WhatsApp", "Retire e pague na loja", "Seu pedido",
       "Acompanhar o pedido", "Ver o carrinho", "Os preços são os do balcão de cada loja hoje e podem mudar. A retirada é feita na loja.", "Imagens ilustrativas."]) {

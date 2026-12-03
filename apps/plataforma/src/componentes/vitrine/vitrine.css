@@ -1680,6 +1680,200 @@ html:has(.ora-home) {
   }
 }
 
+/* ONLINE-k: o catálogo da loja no desenho da V6 (o "Explore o catálogo" do pacote, ora.css, com o azul da .ora-brand): a
+   busca, as categorias, os cartões sem preço nem estoque (a foto do produto sobre fundo claro; sem foto, o ícone da
+   categoria) e as páginas */
+.ora-site .ora-cat {
+  padding: clamp(3rem, 10vw, 8rem) var(--margem);
+  border-top: 1px solid var(--fio);
+  scroll-margin-top: 3rem;
+}
+.ora-site .ora-cat__hero .ora-label {
+  margin: 0 0 1.2rem;
+}
+.ora-site .ora-cat__hero .titulo {
+  margin: 0 0 0.9rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ora-site .ora-cat__hero .corpo {
+  max-width: 53ch;
+}
+.ora-site .ora-cat__controles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+  margin: 27px 0 14px;
+}
+.ora-site .ora-cat__controles label {
+  display: grid;
+  gap: 7px;
+  color: var(--tinta-2);
+  font-size: 0.875rem;
+}
+.ora-site .ora-cat__controles input {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid var(--fio-forte);
+  border-radius: 9px;
+  background: #181b29;
+  color: var(--tinta);
+  font-size: 1rem;
+  color-scheme: dark;
+}
+.ora-site .ora-cat :focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+.ora-site .ora-cat__categorias {
+  display: flex;
+  gap: 8px;
+  margin: 0 calc(var(--margem) * -1) 1rem;
+  padding: 0 var(--margem) 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ora-site .ora-cat__categoria {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--fio-forte);
+  border-radius: var(--raio);
+  color: var(--tinta-2);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.ora-site .ora-cat__categoria:hover {
+  color: var(--tinta);
+}
+.ora-site .ora-cat__categoria[aria-current='page'] {
+  border-color: var(--tinta);
+  background: var(--tinta);
+  color: var(--sobre-acento);
+}
+.ora-site .ora-cat__meta,
+.ora-site .ora-cat__pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 1rem 0;
+  color: var(--tinta-2);
+}
+.ora-site .ora-cat__meta a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.ora-site .ora-cat__pager {
+  margin-top: 1.5rem;
+}
+.ora-site .ora-cat__grade {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(8px, 1.5vw, 20px);
+}
+.ora-site .ora-cat-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--fio);
+  border-radius: 15px;
+  background: #191613;
+}
+.ora-site .ora-cat-card__link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  transition: background 0.25s var(--ease-out);
+}
+.ora-site .ora-cat-card__link:hover,
+.ora-site .ora-cat-card__link:focus-visible {
+  background: #2c231b;
+}
+.ora-site .ora-cat-card__link:focus-visible {
+  outline-offset: -2px;
+}
+.ora-site .ora-cat-card__arte {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.65;
+  background: radial-gradient(ellipse at 50% 51%, #4c64ac6b, transparent 70%), #202439;
+  color: #b5c8ff;
+}
+.ora-site .ora-cat-card__arte svg {
+  width: 24%;
+  max-width: 65px;
+  height: auto;
+  stroke-width: 1.45;
+}
+.ora-site .ora-cat-card__arte--foto {
+  background: #f2ede6;
+}
+.ora-site .ora-cat-card__arte--foto img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 8%;
+  object-fit: contain;
+}
+.ora-site .ora-cat-card__body {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  padding: clamp(10px, 1.5vw, 22px);
+}
+.ora-site .ora-cat-card__tag {
+  color: var(--tinta-2);
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+}
+.ora-site .ora-cat-card__nome {
+  font-size: clamp(0.9rem, 1.35vw, 1.07rem);
+  line-height: 1.26;
+  overflow-wrap: anywhere;
+}
+.ora-site .ora-cat-card__disponivel {
+  justify-self: start;
+  padding: 2px 10px;
+  border-radius: var(--raio);
+  background: #5fd39a24;
+  color: #8be0b4;
+  font-size: 0.74rem;
+}
+.ora-site .ora-cat-card__acao {
+  align-self: end;
+  margin-top: 5px;
+  color: #bacaff;
+  font-size: 0.8rem;
+}
+@media (min-width: 761px) {
+  .ora-site .ora-cat__categorias {
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+@media (max-width: 850px) {
+  .ora-site .ora-cat__grade {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .ora-site .ora-cat__grade {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ora-site .ora-cat__pager {
+    justify-content: center;
+  }
+}
+
 /*
  * Sem o movimento: o texto que a prévia esconde até a entrada (ou até a rolagem) aparece parado se não houver
  * JavaScript, se o código do movimento não chegar (ora-parado) ou se ele não ligar em 4 s (sem ora-vivo). Fica por

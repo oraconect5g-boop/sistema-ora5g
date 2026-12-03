@@ -1,6 +1,6 @@
 // O desenho das categorias da loja online (lote ONLINE-g): um ícone para cada família, achado pelo nome (sem acento e sem
-// diferença de maiúsculas; a família que não se reconhece fica com o pacote), e os atalhos da vitrine principal: até 4
-// categorias, nesta ordem de preferência, entre as que têm produto no site (sem nenhuma preferida, as primeiras).
+// diferença de maiúsculas; a família que não se reconhece fica com o pacote). ONLINE-k: os atalhos da vitrine principal
+// saíram com o catálogo da V6, e o ícone ficou no cartão do produto sem foto.
 import {
   BatteryCharging, BatteryFull, Cable, Calculator, Camera, CupSoda, Gamepad2, Headphones, KeyRound, Lamp, Laptop, Layers, Lock,
   MemoryStick, Mic, Package, Plug, ShieldCheck, Smartphone, Sparkles, Speaker, Usb, Watch, type LucideIcon,
@@ -20,21 +20,4 @@ const ICONES: readonly (readonly [RegExp, LucideIcon])[] = [
 export function iconeDaCategoria(nome: string): LucideIcon {
   const n = normal(nome);
   return ICONES.find(([regra]) => regra.test(n))?.[1] ?? Package;
-}
-
-const PREFERIDAS = [/FONE/, /CAPA|CAPINHA/, /CARREGADOR/, /CAIXA DE SOM/, /SMARTWATCH/, /CABO/, /PELICULA/, /SUPORTE/];
-
-/** Os atalhos da vitrine principal: até `quantos` categorias, as preferidas primeiro, sem repetir. */
-export function atalhosDoInicio<T extends { id: string; nome: string }>(categorias: readonly T[], quantos = 4): T[] {
-  const escolhidas: T[] = [];
-  for (const regra of PREFERIDAS) {
-    if (escolhidas.length === quantos) return escolhidas;
-    const achada = categorias.find((c) => regra.test(normal(c.nome)) && !escolhidas.includes(c));
-    if (achada) escolhidas.push(achada);
-  }
-  for (const c of categorias) {
-    if (escolhidas.length === quantos) break;
-    if (!escolhidas.includes(c)) escolhidas.push(c);
-  }
-  return escolhidas;
 }
