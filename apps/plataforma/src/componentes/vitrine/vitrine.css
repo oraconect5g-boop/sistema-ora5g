@@ -1,0 +1,1716 @@
+/*
+ * Vitrine V6 (ONLINE-001, 02/12/2026): o CSS da prévia que o proprietário testou (pacote Ora-5G-Vitrine-V6-Integracao,
+ * fonte 3bb68c0e: tokens, base, nav, hero, regioes, dominio, fecho e ora), com cada seletor preso à raiz .ora-site (a
+ * home e o topo da loja), as regras do <html> só na home (html:has(.ora-home)), o body da prévia na própria raiz e sem
+ * as regras de classes que a página não usa (a busca de domínio, o catálogo de exemplo, o rodapé de colunas). O globo
+ * parado e os aparelhos são ilustrações próprias, em /vitrine (ORA-V6-0054). O que o site acrescenta fica no fim, em
+ * "Do site".
+ */
+.ora-site {
+  --preto-topo: #161412;
+  --preto: #0e0d0c;
+  --preto-fim: #0c0b0a;
+  --superficie: #1a1817;
+  --fantasma: #24211f;
+  --tinta: #f2ede6;
+  --tinta-2: #a39d96;
+  --tinta-3: #6f6a64;
+  --fio: color-mix(in srgb, var(--tinta) 14%, transparent);
+  --fio-forte: color-mix(in srgb, var(--tinta) 32%, transparent);
+  --acento: #f2a65a;
+  --acento-claro: #ffe9cf;
+  --acento-escuro: #9a5a1c;
+  --acento-brilho: color-mix(in srgb, var(--acento) 45%, transparent);
+  --sobre-acento: #14120f;
+  --apagado: #2c2926;
+  --fonte: var(--fonte-vitrine), 'Archivo', system-ui, sans-serif;
+  --larga: 125%;
+  --titulo-largura: 118%;
+  --lead-largura: 108%;
+  --ui-largura: 104%;
+  --t-titulo: clamp(34px, 3.9vw, 64px);
+  --t-lead: clamp(20px, 1.95vw, 30px);
+  --t-corpo: clamp(15px, 1.12vw, 17px);
+  --t-ui: clamp(13px, 0.98vw, 15px);
+  --t-pequeno: 13px;
+  --margem: clamp(20px, 3.9vw, 72px);
+  --gap: clamp(14px, 1.65vw, 24px);
+  --coluna: calc((100vw - 2 * var(--margem) - 11 * var(--gap)) / 12);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-snap: cubic-bezier(0.3, 0.9, 0.2, 1);
+  --t-entra: 0.9s;
+  --t-micro: 0.45s;
+  --nav-h: 96px;
+  --raio: 999px;
+}
+@media (max-width: 760px) {
+  .ora-site {
+    --nav-h: 64px;
+    --t-titulo: clamp(30px, 8.6vw, 40px);
+    --t-lead: clamp(22px, 6.6vw, 28px);
+  }
+}
+html:has(.ora-home) {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scrollbar-width: none;
+  overflow-x: clip;
+}
+html:has(.ora-home)::-webkit-scrollbar {
+  display: none;
+}
+.ora-site {
+  margin: 0;
+  min-height: 100%;
+  background: linear-gradient(180deg, var(--preto-topo) 0, var(--preto) 100vh, var(--preto) calc(100% - 100vh), var(--preto-fim) 100%);
+  background-color: var(--preto);
+  color: var(--tinta);
+  font-family: var(--fonte);
+  font-size: var(--t-corpo);
+  font-stretch: 100%;
+  line-height: 1.5;
+  font-kerning: normal;
+  font-feature-settings: 'kern' 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+.ora-site img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.ora-site figure {
+  margin: 0;
+}
+.ora-site p, .ora-site h1, .ora-site h2, .ora-site h3 {
+  margin: 0;
+  font-weight: inherit;
+}
+.ora-site a {
+  color: inherit;
+  text-decoration: none;
+}
+.ora-site button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.ora-site input {
+  font: inherit;
+  color: inherit;
+}
+.ora-site ul, .ora-site ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ora-site b {
+  font-weight: 550;
+}
+.ora-site ::selection {
+  background: var(--acento);
+  color: var(--preto);
+}
+.ora-site :focus {
+  outline: none;
+}
+.ora-site :focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 4px;
+}
+.ora-site .pular {
+  position: fixed;
+  left: var(--margem);
+  top: 12px;
+  z-index: 60;
+  padding: 10px 16px;
+  border-radius: var(--raio);
+  background: var(--tinta);
+  color: var(--preto);
+  font-stretch: var(--ui-largura);
+  font-weight: 500;
+  font-size: var(--t-ui);
+  transform: translateY(-160%);
+  transition: transform var(--t-micro) var(--ease-snap);
+}
+.ora-site .pular:focus-visible {
+  transform: none;
+}
+.ora-site .globo {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.2s var(--ease-out);
+}
+.ora-site .globo.is-pronto {
+  opacity: 1;
+}
+.ora-site main > section > *,
+.ora-site .rodape > * {
+  position: relative;
+  z-index: 2;
+}
+.ora-site .ponto-voo {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--acento-claro);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--acento) 90%, transparent), 0 0 16px 5px color-mix(in srgb, var(--acento) 55%, transparent), 0 0 40px 10px color-mix(in srgb, var(--acento) 18%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform;
+}
+.ora-site .ponto-voo.is-voando {
+  opacity: 1;
+}
+.ora-site .palavra {
+  margin: 0;
+  font-stretch: var(--larga);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  color: var(--fantasma);
+  user-select: none;
+  pointer-events: none;
+}
+.ora-site main > section > .palavra,
+.ora-site .rodape > .palavra {
+  z-index: 0;
+}
+.ora-site .titulo {
+  font-stretch: var(--titulo-largura);
+  font-weight: 450;
+  font-size: var(--t-titulo);
+  line-height: 1.02;
+  letter-spacing: -0.022em;
+  white-space: nowrap;
+}
+.ora-site .corpo {
+  font-size: var(--t-corpo);
+  line-height: 1.5;
+  color: var(--tinta-2);
+  max-width: 34ch;
+  text-wrap: pretty;
+}
+.ora-site .linha {
+  display: block;
+  overflow: hidden;
+  padding: 0.14em 0 0.22em;
+  margin: -0.14em 0 -0.22em;
+}
+.ora-site .linha > span {
+  display: inline-block;
+  transform: translate3d(0, 112%, 0);
+  transition: transform var(--t-entra) var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 70ms + var(--atraso, 0ms));
+}
+.ora-site .is-visivel .linha > span,
+.ora-site .is-visivel.linha > span {
+  transform: none;
+}
+.ora-site [data-revela] .corpo,
+.ora-site [data-revela] .botao {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition: opacity 0.8s var(--ease-out), transform 0.9s var(--ease-out);
+  transition-delay: calc(var(--atraso-corpo, 180ms));
+}
+.ora-site [data-revela].is-visivel .corpo,
+.ora-site [data-revela].is-visivel .botao {
+  opacity: 1;
+  transform: none;
+}
+.ora-site .link {
+  position: relative;
+  display: inline-block;
+  vertical-align: top;
+  font-stretch: var(--ui-largura);
+  font-weight: 450;
+  font-size: var(--t-ui);
+  line-height: 1.3;
+  padding: 4px 0;
+  color: var(--tinta);
+  --sublinha: 2px;
+  background: linear-gradient(currentColor, currentColor) no-repeat right calc(100% - var(--sublinha)) / 0 1px;
+  transition: background-size var(--t-micro) var(--ease-snap), color var(--t-micro) var(--ease-snap), transform 0.2s var(--ease-snap);
+}
+.ora-site:where(:not(.is-scrolling)) .link:hover,
+.ora-site .link.is-toque,
+.ora-site .link:focus-visible {
+  background-position: left calc(100% - var(--sublinha));
+  background-size: 100% 1px;
+}
+.ora-site .link:active {
+  transform: scale(0.97);
+}
+.ora-site .link:focus-visible {
+  border-radius: 3px;
+  outline-offset: 5px;
+}
+.ora-site .rola {
+  position: relative;
+  display: inline-block;
+  vertical-align: top;
+  overflow: hidden;
+  line-height: 1.25;
+}
+.ora-site .rola__a,
+.ora-site .rola__b {
+  display: block;
+  transition: transform var(--t-micro) var(--ease-snap);
+}
+.ora-site .rola__b {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  width: 100%;
+}
+.ora-site .botao {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 24px;
+  border-radius: var(--raio);
+  background: var(--tinta);
+  color: var(--sobre-acento);
+  font-stretch: var(--ui-largura);
+  font-weight: 500;
+  font-size: 15px;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  isolation: isolate;
+  overflow: hidden;
+  transition: transform 0.25s var(--ease-snap), background-color var(--t-micro) var(--ease-snap), box-shadow var(--t-micro) var(--ease-snap);
+}
+.ora-site .botao::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(120% 140% at 50% 120%, color-mix(in srgb, var(--acento) 55%, transparent), color-mix(in srgb, var(--acento) 0%, transparent) 62%);
+  opacity: 0;
+  transform: translateY(30%);
+  transition: opacity var(--t-micro) var(--ease-snap), transform 0.6s var(--ease-out);
+}
+.ora-site:where(:not(.is-scrolling)) .botao:hover,
+.ora-site .botao.is-toque,
+.ora-site .botao:focus-visible {
+  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--acento) 55%, transparent);
+}
+.ora-site:where(:not(.is-scrolling)) .botao:hover::before,
+.ora-site .botao.is-toque::before,
+.ora-site .botao:focus-visible::before {
+  opacity: 1;
+  transform: none;
+}
+.ora-site:where(:not(.is-scrolling)) .botao:hover .rola__a,
+.ora-site:where(:not(.is-scrolling)) .botao:hover .rola__b,
+.ora-site .botao.is-toque .rola__a,
+.ora-site .botao.is-toque .rola__b,
+.ora-site .botao:focus-visible .rola__a,
+.ora-site .botao:focus-visible .rola__b,
+.ora-site:where(:not(.is-scrolling)) .nav__menu:hover .rola__a,
+.ora-site:where(:not(.is-scrolling)) .nav__menu:hover .rola__b,
+.ora-site .nav__menu.is-toque .rola__a,
+.ora-site .nav__menu.is-toque .rola__b {
+  transform: translateY(-100%);
+}
+.ora-site .botao:active {
+  transform: scale(0.97);
+}
+.ora-site .botao:focus-visible {
+  outline-offset: 4px;
+}
+.ora-site .botao[disabled] {
+  pointer-events: none;
+}
+.ora-site .botao-seta {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--tinta);
+  color: var(--sobre-acento);
+  overflow: hidden;
+  transition: transform 0.25s var(--ease-snap), background-color var(--t-micro) var(--ease-snap), box-shadow var(--t-micro) var(--ease-snap);
+}
+.ora-site .botao-seta svg {
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.5s var(--ease-snap);
+}
+.ora-site .botao-seta svg + svg {
+  transform: translateX(-180%);
+}
+.ora-site:where(:not(.is-scrolling)) .botao-seta:hover svg:first-child,
+.ora-site .botao-seta.is-toque svg:first-child,
+.ora-site .botao-seta:focus-visible svg:first-child {
+  transform: translateX(180%);
+}
+.ora-site:where(:not(.is-scrolling)) .botao-seta:hover svg + svg,
+.ora-site .botao-seta.is-toque svg + svg,
+.ora-site .botao-seta:focus-visible svg + svg {
+  transform: none;
+}
+.ora-site:where(:not(.is-scrolling)) .botao-seta:hover,
+.ora-site .botao-seta.is-toque,
+.ora-site .botao-seta:focus-visible {
+  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--acento) 55%, transparent);
+}
+.ora-site .botao-seta:active {
+  transform: scale(0.94);
+}
+.ora-site .barra {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  z-index: 70;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease-out);
+}
+.ora-site .barra.is-ativa {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .ora-site .barra:hover {
+    opacity: 1;
+  }
+}
+.ora-site .barra__polegar {
+  position: absolute;
+  right: 3px;
+  top: 0;
+  width: 3px;
+  min-height: 40px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--tinta) 32%, transparent);
+  transition: width 0.25s var(--ease-snap), background-color 0.25s var(--ease-snap);
+  will-change: transform;
+}
+.ora-site .barra.is-arrastando .barra__polegar {
+  width: 6px;
+  background: color-mix(in srgb, var(--tinta) 55%, transparent);
+}
+@media (hover: hover) {
+  .ora-site .barra:hover .barra__polegar {
+    width: 6px;
+    background: color-mix(in srgb, var(--tinta) 55%, transparent);
+  }
+}
+@media (hover: none) {
+  .ora-site .barra {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ora-site .linha > span {
+    transform: none;
+    transition: none;
+  }
+  .ora-site [data-revela] .corpo,
+  .ora-site [data-revela] .botao {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .ora-site .globo {
+    transition: none;
+  }
+}
+.ora-site .nav__marca:focus-visible {
+  border-radius: 4px;
+  outline-offset: 6px;
+}
+@media (max-width: 760px) {
+  .ora-site .nav__marca,
+  .ora-site .nav__menu {
+    min-height: 44px;
+  }
+  .ora-site .pular {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .ora-site .rodape .link {
+    padding: 14px 0;
+    --sublinha: 12px;
+  }
+  .ora-site .rodape__base-links {
+    gap: 20px;
+  }
+}
+.ora-site .nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  height: var(--nav-h);
+  padding: 0 var(--margem);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  transition: transform 0.6s var(--ease-io), opacity 0.5s var(--ease-out);
+}
+.ora-site .nav::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--preto) 74%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  backdrop-filter: blur(18px) saturate(1.15);
+  border-bottom: 1px solid color-mix(in srgb, var(--tinta) 7%, transparent);
+  opacity: 0;
+  transition: opacity 0.5s var(--ease-out);
+}
+.ora-site .nav.is-solida::before {
+  opacity: 1;
+}
+.ora-site .nav.is-escondida {
+  transform: translateY(-104%);
+}
+.ora-site .nav:focus-within {
+  transform: none;
+}
+.ora-site .nav > * {
+  opacity: 0;
+  transition: opacity 1s var(--ease-out) 0.15s;
+}
+.ora-site.is-carregado .nav > * {
+  opacity: 1;
+}
+.ora-site .nav__grupo {
+  display: flex;
+  align-items: center;
+  gap: clamp(22px, 2.9vw, 46px);
+}
+.ora-site .nav .link {
+  font-size: clamp(13px, 0.98vw, 15.5px);
+}
+.ora-site .nav__marca {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  font-stretch: var(--larga);
+  font-weight: 700;
+  font-size: clamp(30px, 2.95vw, 46px);
+  line-height: 1;
+  letter-spacing: -0.012em;
+  padding: 6px 0 8px;
+  transition: transform 0.25s var(--ease-snap);
+}
+.ora-site .nav__ponto {
+  position: absolute;
+  left: -18px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--acento);
+  box-shadow: 0 0 12px 2px var(--acento-brilho);
+  transform: scale(0);
+  transition: transform var(--t-micro) var(--ease-snap);
+}
+.ora-site:where(:not(.is-scrolling)) .nav__marca:hover .nav__ponto,
+.ora-site .nav__marca.is-toque .nav__ponto,
+.ora-site .nav__marca:focus-visible .nav__ponto {
+  transform: scale(1);
+}
+.ora-site .nav__marca:active {
+  transform: scale(0.97);
+}
+.ora-site .nav__menu {
+  display: none;
+  justify-self: end;
+  align-items: center;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: var(--raio);
+  border: 1px solid var(--fio-forte);
+  font-stretch: var(--ui-largura);
+  font-weight: 500;
+  font-size: 14px;
+  transition: background-color var(--t-micro) var(--ease-snap), color var(--t-micro) var(--ease-snap), border-color var(--t-micro) var(--ease-snap), transform 0.25s var(--ease-snap);
+}
+.ora-site .nav__menu[aria-expanded='true'] {
+  background: var(--tinta);
+  color: var(--preto);
+  border-color: var(--tinta);
+}
+.ora-site .nav__menu:active {
+  transform: scale(0.96);
+}
+.ora-site .menu {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(var(--nav-h) + 28px) var(--margem) calc(28px + env(safe-area-inset-bottom));
+  background: var(--preto);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.45s var(--ease-out), visibility 0s linear 0.45s;
+}
+.ora-site .menu[hidden] {
+  display: none;
+}
+.ora-site .menu.is-aberto {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.45s var(--ease-out);
+}
+.ora-site .menu__links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ora-site .menu__link {
+  display: block;
+  overflow: hidden;
+  padding: 0.08em 0 0.14em;
+  font-stretch: var(--larga);
+  font-weight: 450;
+  font-size: clamp(34px, 10vw, 46px);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.ora-site .menu__link > span {
+  display: inline-block;
+  transform: translateY(110%);
+  transition: transform 0.8s var(--ease-out), color var(--t-micro) var(--ease-snap);
+  transition-delay: calc(var(--i, 0) * 55ms);
+}
+.ora-site .menu.is-aberto .menu__link > span {
+  transform: none;
+}
+.ora-site:where(:not(.is-scrolling)) .menu__link:hover > span,
+.ora-site .menu__link.is-toque > span,
+.ora-site .menu__link:focus-visible > span {
+  color: var(--acento);
+}
+.ora-site .menu__link:active > span {
+  transform: scale(0.98);
+}
+.ora-site .menu__pe {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.6s var(--ease-out) 0.2s, transform 0.8s var(--ease-out) 0.2s;
+}
+.ora-site .menu.is-aberto .menu__pe {
+  opacity: 1;
+  transform: none;
+}
+@media (max-width: 760px) {
+  .ora-site .nav {
+    grid-template-columns: 1fr auto;
+  }
+  .ora-site .nav__grupo {
+    display: none;
+  }
+  .ora-site .nav__marca {
+    justify-self: start;
+    font-size: 25px;
+  }
+  .ora-site .nav__ponto {
+    left: auto;
+    right: -14px;
+  }
+  .ora-site .nav__menu {
+    display: inline-flex;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ora-site .nav, .ora-site .menu, .ora-site .menu__link > span, .ora-site .menu__pe {
+    transition: none;
+  }
+}
+.ora-site .hero {
+  position: relative;
+  height: 100vh;
+  height: 100svh;
+  min-height: 600px;
+  overflow-x: clip;
+  --palavra-tam: 26vw;
+  --palavra-topo: 13vh;
+  --base: 46vh;
+  --globo-topo: 38vh;
+  --globo-d: 52vw;
+  touch-action: pan-y pinch-zoom;
+}
+.ora-site .hero.is-giravel {
+  cursor: grab;
+}
+.ora-site .hero.is-girando {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ora-site .hero__palavra {
+  position: absolute;
+  left: 50%;
+  top: var(--palavra-topo);
+  font-size: var(--palavra-tam);
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 1.4s var(--ease-out) 0.1s;
+}
+.ora-site.is-carregado .hero__palavra {
+  opacity: 1;
+}
+.ora-site .hero__lead {
+  position: absolute;
+  left: var(--margem);
+  top: calc(var(--base) + clamp(34px, 6.4vh, 70px));
+  font-stretch: var(--lead-largura);
+  font-weight: 400;
+  font-size: clamp(21px, 1.98vw, 31px);
+  line-height: 1.14;
+  letter-spacing: -0.012em;
+}
+.ora-site .hero__preco {
+  position: absolute;
+  right: var(--margem);
+  top: calc(var(--base) + clamp(34px, 6.4vh, 70px) + 1.05em);
+  font-stretch: var(--lead-largura);
+  font-weight: 400;
+  font-size: clamp(17px, 1.66vw, 26px);
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+  --atraso: 180ms;
+}
+.ora-site .hero__lead .linha > span,
+.ora-site .hero__preco .linha > span {
+  transition-delay: calc(var(--i, 0) * 80ms + var(--atraso, 0ms) + 350ms);
+}
+.ora-site .hero__acoes {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--globo-topo) + var(--globo-d) * 0.425 - 23px);
+  display: flex;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+.ora-site .hero__acoes > * {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.8s var(--ease-out) 0.8s, transform 0.9s var(--ease-out) 0.8s, box-shadow var(--t-micro) var(--ease-snap);
+}
+.ora-site .hero__acoes > * + * {
+  transition-delay: 0.88s, 0.88s, 0s;
+}
+.ora-site.is-carregado .hero__acoes > * {
+  opacity: 1;
+  transform: none;
+}
+.ora-site.is-carregado .hero__acoes > .botao:active {
+  transform: scale(0.97);
+}
+.ora-site.is-carregado .hero__acoes > .botao-seta:active {
+  transform: scale(0.94);
+}
+@media (max-width: 760px) {
+  .ora-site .hero {
+    min-height: 640px;
+  }
+  .ora-site .hero__lead {
+    top: calc(var(--nav-h) + 34px);
+    font-size: clamp(25px, 7.4vw, 30px);
+    line-height: 1.12;
+  }
+  .ora-site .hero__preco {
+    left: var(--margem);
+    right: auto;
+    top: var(--preco-topo, 240px);
+    font-size: 16px;
+    line-height: 1.3;
+    color: var(--tinta-2);
+  }
+  .ora-site .hero__acoes {
+    top: calc(var(--globo-topo) + var(--globo-d) * 0.36 - 23px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ora-site .hero__palavra, .ora-site .hero__acoes > * {
+    transition: none;
+  }
+}
+.ora-site .regioes {
+  position: relative;
+  height: 210vh;
+}
+.ora-site .regioes__bloco {
+  position: absolute;
+  width: calc((100vw - var(--globo-regioes, 600px)) / 2 - var(--margem) - 36px);
+}
+@media (min-width: 761px) {
+  .ora-site .regioes__bloco .titulo {
+    font-size: min(var(--t-titulo), calc(((100vw - var(--globo-regioes, 600px)) / 2 - var(--margem) - 36px) / 8.2));
+  }
+}
+.ora-site .regioes__bloco--a {
+  left: var(--margem);
+  top: 46vh;
+}
+.ora-site .regioes__bloco--b {
+  right: var(--margem);
+  top: 128vh;
+}
+.ora-site .regioes__bloco .titulo {
+  margin-bottom: 22px;
+}
+.ora-site .regioes__bloco .corpo {
+  max-width: 30ch;
+}
+@media (max-width: 760px) {
+  .ora-site .regioes {
+    height: auto;
+    padding: 74vh var(--margem) 26vh;
+  }
+  .ora-site .regioes__bloco {
+    position: relative;
+    left: auto;
+    right: auto;
+    top: auto;
+    width: auto;
+    min-width: 0;
+  }
+  .ora-site .regioes__bloco--b {
+    margin-top: 12vh;
+  }
+}
+.ora-site .dominio {
+  position: relative;
+  padding: 30vh var(--margem) 16vh;
+}
+.ora-site .dominio__topo {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gap);
+  align-items: end;
+}
+.ora-site .dominio__topo .titulo {
+  grid-column: 1 / span 6;
+}
+.ora-site .dominio__topo .corpo {
+  grid-column: 9 / span 4;
+  justify-self: start;
+}
+.ora-site .busca__campo {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  font-stretch: var(--larga);
+  font-weight: 400;
+  font-size: clamp(40px, 7.2vw, 122px);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+@media (max-width: 760px) {
+  .ora-site .dominio {
+    padding: 22vh var(--margem) 12vh;
+  }
+  .ora-site .dominio__topo {
+    display: block;
+  }
+  .ora-site .dominio__topo .corpo {
+    margin-top: 18px;
+  }
+  .ora-site .busca__campo {
+    font-size: 7.6vw;
+    font-stretch: 104%;
+    letter-spacing: -0.02em;
+  }
+}
+.ora-site .fecho {
+  position: relative;
+  padding: 22vh var(--margem) 16vh;
+}
+.ora-site .fecho__dominio {
+  font-stretch: var(--larga);
+  font-weight: 450;
+  font-size: 9vw;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+  color: var(--tinta);
+  opacity: 0;
+  transform: translate3d(0, 4%, 0);
+  transition: opacity 1s var(--ease-out), transform 1.1s var(--ease-out);
+}
+.ora-site .fecho.is-visivel .fecho__dominio {
+  opacity: 1;
+  transform: none;
+}
+.ora-site .rodape {
+  position: relative;
+  overflow: hidden;
+  padding: 0 var(--margem);
+}
+.ora-site .rodape__base {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0;
+  border-top: 1px solid var(--fio);
+  font-size: var(--t-pequeno);
+  color: var(--tinta-3);
+}
+.ora-site .rodape__base-links {
+  display: flex;
+  gap: 24px;
+}
+.ora-site .rodape__legal span {
+  white-space: nowrap;
+}
+.ora-site .rodape__base .link {
+  font-size: var(--t-pequeno);
+  color: var(--tinta-3);
+}
+.ora-site:where(:not(.is-scrolling)) .rodape__base .link:hover,
+.ora-site .rodape__base .link.is-toque,
+.ora-site .rodape__base .link:focus-visible {
+  color: var(--tinta);
+}
+.ora-site .rodape__palavra {
+  display: block;
+  margin: 3vh calc(var(--margem) * -1) 0;
+  text-align: center;
+  text-indent: -0.045em;
+  margin-bottom: -0.24em;
+}
+@media (max-width: 760px) {
+  .ora-site .fecho {
+    padding: 16vh var(--margem) 12vh;
+  }
+  .ora-site .rodape__base {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .ora-site .rodape__legal span {
+    display: block;
+  }
+  .ora-site .rodape__base-links {
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ora-site .fecho__dominio {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+.ora-site.ora-brand {
+  --acento: #7597ff;
+  --acento-claro: #ecf1ff;
+  --acento-brilho: #7597ff50;
+  --acento-escuro: #4059a4
+}
+.ora-site .ora-globo-static {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  height: 100svh
+}
+.ora-site .ora-globo-static::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: var(--ora-globo-top,45svh);
+  width: min(54vw,83svh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at 40% 30%,#0000 10%,#100c0acc 75%);
+  box-shadow: inset -25px -32px 75px #100a0a,0 0 90px #e9ab6f16;
+  opacity: .85
+}
+.ora-site.ora-webgl .ora-globo-static {
+  display: none
+}
+.ora-site .ora-globo-static::after {
+  content: "";
+  position: absolute;
+  left: 46%;
+  top: 80svh;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--acento-claro);
+  box-shadow: 0 0 18px 5px var(--acento);
+  opacity: .85
+}
+.ora-site .ora-sinal {
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: .25em;
+  margin: clamp(2.5rem,8vw,7rem) 0 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--fio-forte);
+  color: var(--tinta);
+  font-size: clamp(2.9rem,10vw,9rem);
+  letter-spacing: -.065em;
+  font-stretch: 125%;
+  line-height: 1
+}
+.ora-site .ora-sinal p {
+  margin: 0
+}
+.ora-site .ora-luz {
+  flex: none;
+  width: .11em;
+  height: .11em;
+  border-radius: 50%;
+  background: var(--acento-claro);
+  box-shadow: 0 0 22px var(--acento);
+  opacity: 0
+}
+.ora-site .ora-luz.pousado,.ora-site.reduzido .ora-luz {
+  opacity: 1
+}
+.ora-site .ora-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 1.4rem 0
+}
+.ora-site .ora-actions .botao {
+  min-height: 46px
+}
+.ora-site .ora-note {
+  padding-top: .5rem
+}
+.ora-site .ora-vendas {
+  padding: clamp(4rem,13vw,11rem) var(--margem);
+  position: relative;
+  scroll-margin-top: 7rem
+}
+.ora-site .ora-vendas>* {
+  position: relative;
+  z-index: 2
+}
+.ora-site .ora-text-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-self: start
+}
+.ora-site .ora-label {
+  font-size: .82rem;
+  letter-spacing: .14em;
+  color: var(--tinta-2)
+}
+.ora-site .ora-store-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 84svh;
+  padding: clamp(3rem,12vw,11rem) var(--margem) 3rem;
+  display: grid;
+  align-items: center
+}
+.ora-site .ora-store-hero>.palavra {
+  position: absolute;
+  z-index: 0;
+  line-height: .9;
+  top: 11%;
+  margin: 0;
+  left: 2%;
+  pointer-events: none
+}
+.ora-site .ora-store-intro {
+  position: relative;
+  z-index: 2
+}
+.ora-site .ora-store-intro h1 {
+  margin-bottom: 1rem
+}
+.ora-site .ora-credit .corpo {
+  margin: 1rem 0
+}
+.ora-site .ora-credit {
+  border-top: 1px solid var(--fio)
+}
+@media(max-width:760px) {
+  .ora-site .ora-globo-static::before {
+    top: 48svh;
+    width: 150vw
+  }
+  .ora-site .ora-globo-static::after {
+    top: 69svh
+  }
+  .ora-site .ora-store-hero {
+    min-height: 0;
+    padding-top: clamp(19rem,79vw,28rem)
+  }
+  .ora-site .ora-store-hero>.palavra {
+    top: 3%
+  }
+  .ora-site .hero__preco {
+    font-size: 15px
+  }
+}
+@supports(animation-timeline:scroll()) {
+  .ora-site .ora-globo-static {
+    animation: ora-queda linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 105svh
+  }
+  @keyframes ora-queda {
+    from {
+      translate: 0 0
+    }
+    to {
+      translate: 0 -28svh
+    }
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .ora-site .ora-globo-static {
+    animation: none
+  }
+}
+.ora-site .ora-globo-static::before {
+  background: url('/vitrine/texturas/globo-parado.webp') center/contain no-repeat;
+  box-shadow: none;
+  opacity: 1
+}
+.ora-site .ora-globo-static::after {
+  content: none
+}
+.ora-site .ora-vitrine-aparelhos {
+  padding: 0 var(--margem);
+  position: relative
+}
+.ora-site .ora-aparelho {
+  scroll-margin-top: 7rem;
+  position: relative;
+  padding: clamp(2rem,9vw,8rem) 0;
+  isolation: isolate;
+  border-top: 1px solid var(--fio)
+}
+.ora-site .ora-aparelho--iphone {
+  --produto-luz: #a34e58
+}
+.ora-site .ora-aparelho--celular {
+  --produto-luz: #bca467
+}
+.ora-site .ora-aparelho__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: clamp(290px,48vw,670px);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 68%,color-mix(in srgb,var(--produto-luz) 15%,transparent),transparent 64%)
+}
+.ora-site .ora-aparelho__palavra {
+  position: absolute;
+  inset: 1% 0 auto;
+  text-align: center;
+  margin: 0;
+  line-height: .92;
+  font-size: clamp(5rem,21vw,20rem);
+  font-stretch: 125%;
+  font-weight: 550;
+  letter-spacing: -.078em;
+  color: var(--fantasma);
+  user-select: none
+}
+.ora-site .ora-aparelho__entrada {
+  width: min(78%,880px);
+  position: relative;
+  z-index: 1;
+  margin-top: clamp(1rem,7vw,8rem)
+}
+.ora-site .ora-aparelho__arte {
+  margin: 0;
+  text-align: center;
+  position: relative;
+  z-index: 1
+}
+.ora-site .ora-aparelho__arte img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  width: 100%;
+  object-fit: contain;
+  max-height: 540px;
+  margin: auto
+}
+.ora-site .ora-aparelho__arte figcaption {
+  color: var(--tinta-2);
+  font-size: .78rem;
+  margin: .65rem 0 1rem
+}
+.ora-site .ora-aparelho__info {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 1rem clamp(1.5rem,5vw,5rem);
+  align-items: end;
+  padding: 2rem 0
+}
+.ora-site .ora-aparelho__info .ora-label {
+  grid-column: 1/-1;
+  margin: 0
+}
+.ora-site .ora-aparelho__info .titulo {
+  font-size: clamp(2.3rem,5.3vw,6rem);
+  letter-spacing: -.05em;
+  margin: 0;
+  line-height: 1
+}
+.ora-site .ora-aparelho__info .ora-actions {
+  grid-column: 1/-1;
+  margin: .65rem 0 0
+}
+.ora-site .ora-cta {
+  position: relative;
+  isolation: isolate;
+  min-height: 46px;
+  overflow: hidden
+}
+.ora-site .ora-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 140%,var(--acento),transparent 74%);
+  transition: opacity .30s var(--ease-out)
+}
+.ora-site .ora-cta:hover::before,.ora-site .ora-cta:focus-visible::before {
+  opacity: .61
+}
+.ora-site .ora-cta--outline {
+  background: transparent;
+  color: var(--tinta);
+  border: 1px solid var(--fio-forte)
+}
+@media(max-width:760px) {
+  .ora-site .ora-vitrine-aparelhos {
+    padding-inline: var(--margem)
+  }
+  .ora-site .ora-aparelho__stage {
+    min-height: 235px
+  }
+  .ora-site .ora-aparelho__entrada {
+    width: 100%;
+    margin-top: 28px
+  }
+  .ora-site .ora-aparelho__palavra {
+    font-size: clamp(4.8rem,20vw,12rem)
+  }
+  .ora-site .ora-aparelho__info {
+    grid-template-columns: 1fr;
+    padding-top: .9rem
+  }
+  .ora-site .ora-aparelho__info .titulo {
+    font-size: clamp(1.85rem,7.1vw,3.2rem)
+  }
+  .ora-site .ora-aparelho__info .ora-actions {
+    display: grid
+  }
+  .ora-site .ora-aparelho__info .botao {
+    justify-content: center;
+    text-align: center
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .ora-site .ora-aparelho__arte {
+    animation: none
+  }
+  .ora-site.is-carregado .ora-aparelho__entrada:not(.is-visivel),.ora-site .ora-aparelho__entrada.is-visivel {
+    transform: none;
+    opacity: 1;
+    clip-path: none;
+    transition: none
+  }
+  .ora-site .ora-cta::before {
+    transition: none
+  }
+}
+.ora-site .ora-globo-static::before,.ora-site .ora-globo-pontos {
+  width: min(54vw,83svh);
+  top: var(--ora-globo-top,45svh);
+  left: 50%;
+  transform: translateX(-50%);
+  position: absolute
+}
+.ora-site .ora-globo-pontos {
+  height: auto;
+  overflow: visible
+}
+.ora-site .ora-globo-pontos circle {
+  fill: var(--acento-claro);
+  filter: drop-shadow(0 0 3px #bccbff) drop-shadow(0 0 8px #597eff) drop-shadow(0 0 3px #6885ff);
+  animation: ora-luz-entra .7s both;
+  animation-delay: calc(320ms + var(--ordem)*49ms)
+}
+@keyframes ora-luz-entra {
+  from {
+    opacity: 0
+  }
+  to {
+    opacity: 1
+  }
+}
+.ora-site .ora-chip-showcase {
+  --produto-luz: #5eaa91;
+  padding: 0 var(--margem) clamp(2rem,8vw,7rem);
+  isolation: isolate
+}
+.ora-site .ora-chips {
+  width: min(64vw,650px);
+  height: clamp(190px,32vw,420px);
+  display: grid;
+  place-items: center;
+  perspective: 1000px
+}
+.ora-site .ora-sim {
+  width: clamp(98px,22vw,275px);
+  aspect-ratio: 1.43;
+  position: absolute;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  align-content: center;
+  gap: 0 4%;
+  padding: 12%;
+  padding: clamp(10px,2.8vw,38px);
+  border-radius: 13% 29% 13% 13%;
+  background: linear-gradient(145deg,#c3f8d3,#72dab2 50%,#297366);
+  color: #133d32;
+  box-shadow: inset 0 0 2px 1px #def8d8,4px 5px 0 #287562,10px 20px 44px #0009;
+  transform: rotate(-18deg) translate(0,10%)
+}
+.ora-site .ora-sim strong {
+  font-size: clamp(17px,5vw,63px);
+  letter-spacing: -.13em;
+  line-height: .8
+}
+.ora-site .ora-sim small {
+  grid-column: 2;
+  font-size: clamp(5px,1.1vw,12px);
+  margin-top: .3em;
+  letter-spacing: .11em
+}
+.ora-site .ora-sim__metal {
+  width: 100%;
+  aspect-ratio: 1.2;
+  border-radius: 13%;
+  grid-row: span 2;
+  background: repeating-linear-gradient(0deg,transparent 0 28%,#624a33a9 29% 31%,transparent 32% 34%),repeating-linear-gradient(90deg,transparent 0 31%,#624a33a9 32% 35%,transparent 36% 38%),linear-gradient(145deg,#f3dc9c,#9b7749);
+  border: 1px solid #634a2d
+}
+.ora-site .ora-sim--back {
+  transform: rotate(19deg) translate(46%,-36%) scale(.89);
+  background: linear-gradient(145deg,#8fc9ac,#47695a)
+}
+.ora-site .ora-sim--mini {
+  transform: rotate(-42deg) translate(-91%,-5%) scale(.53);
+  background: linear-gradient(145deg,#d3ffd7,#5d9e87)
+}
+@media(max-width:760px) {
+  .ora-site .ora-globo-pontos,.ora-site .ora-globo-static::before {
+    top: 39svh;
+    width: 124vw
+  }
+  .ora-site .ora-globo-pontos circle {
+    r: 3.45
+  }
+  .ora-site .ora-sim--mini {
+    transform: rotate(-35deg) translate(-73%,-5%) scale(.55)
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .ora-site .ora-globo-pontos circle {
+    animation: none
+  }
+  .ora-site .ora-aparelho__entrada {
+    transform: none!important
+  }
+}
+.ora-site .ora-cat__rodape {
+  color: var(--tinta-2);
+  font-size: .87rem
+}
+.ora-site .ora-aparelho__entrada,.ora-site .ora-aparelho__arte img {
+  opacity: 1;
+  visibility: visible
+}
+.ora-site .ora-aparelho-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  max-width: 100%;
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+  z-index: 2
+}
+.ora-site .ora-aparelho-canvas:active {
+  cursor: grabbing
+}
+.ora-site .ora-3d-ativo img {
+  opacity: 0!important
+}
+.ora-site .ora-modelos {
+  padding: clamp(3.5rem,9vw,7rem) var(--margem);
+  border-top: 1px solid var(--fio)
+}
+.ora-site .ora-modelos__header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 1.6rem
+}
+.ora-site .ora-modelos__header p,.ora-site .ora-modelos__header h2 {
+  margin: 0
+}
+.ora-site .ora-modelos__header p {
+  margin-bottom: .5rem
+}
+.ora-site .ora-modelos__nav {
+  display: flex;
+  gap: .55rem
+}
+.ora-site .ora-modelos__nav[hidden] {
+  display: none
+}
+.ora-site .ora-modelos__nav button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid var(--fio-forte);
+  background: transparent;
+  color: var(--tinta);
+  font-size: 1.65rem;
+  cursor: pointer
+}
+.ora-site .ora-modelos__nav button:disabled {
+  opacity: .38;
+  cursor: default
+}
+.ora-site .ora-modelos__trilho {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(270px,37vw,530px);
+  gap: clamp(12px,2vw,26px);
+  overflow-x: auto;
+  padding: 4px 3px 13px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: var(--acento) transparent
+}
+.ora-site .ora-modelos__card {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: .45rem;
+  padding: clamp(.85rem,2vw,1.6rem);
+  border: 1px solid var(--fio);
+  border-radius: 16px;
+  scroll-snap-align: start;
+  text-decoration: none;
+  background: #161624;
+  transition: border-color .25s var(--ease-out),background .25s var(--ease-out)
+}
+.ora-site .ora-modelos__card img,.ora-site .ora-modelos__marca {
+  width: 100%;
+  height: clamp(140px,20vw,245px);
+  object-fit: contain;
+  border-radius: 9px;
+  background: #111019;
+  margin-bottom: .5rem
+}
+.ora-site .ora-modelos__marca {
+  display: grid;
+  place-items: center;
+  color: #b3c3ff;
+  font-size: clamp(4.5rem,12vw,10rem);
+  font-weight: 730;
+  letter-spacing: -.14em;
+  line-height: .75
+}
+.ora-site .ora-modelos__card strong {
+  font-weight: 550;
+  font-size: clamp(1.3rem,2.5vw,2.5rem);
+  letter-spacing: -.045em
+}
+.ora-site .ora-modelos__card span:not(.ora-modelos__marca) {
+  color: #b9c7f8
+}
+.ora-site .ora-modelos__card:hover,.ora-site .ora-modelos__card:focus-visible {
+  border-color: var(--acento);
+  background: #202039
+}
+@media(max-width:760px) {
+  .ora-site .ora-modelos__trilho {
+    grid-auto-columns: 75vw
+  }
+  .ora-site .ora-modelos__header {
+    align-items: center
+  }
+  .ora-site .ora-modelos__header h2 {
+    white-space: normal;
+    line-height: 1.06
+  }
+  .ora-site .ora-modelos__nav {
+    gap: .3rem
+  }
+}
+.ora-site .ora-store-showcase {
+  position: absolute;
+  z-index: 1;
+  top: 11%;
+  right: var(--margem);
+  width: min(56vw,760px);
+  pointer-events: none
+}
+.ora-site .ora-store-device {
+  margin: 0;
+  position: relative;
+  background: radial-gradient(ellipse at 67% 52%,#53437738,transparent 68%);
+  animation: ora-vitrine-entrada 1.03s var(--ease-out) both
+}
+.ora-site .ora-store-device__link {
+  display: grid;
+  justify-items: end;
+  text-decoration: none;
+  pointer-events: auto;
+  position: relative
+}
+.ora-site .ora-store-device__link img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none
+}
+.ora-site .ora-store-device figcaption {
+  color: var(--tinta-2);
+  font-size: .78rem;
+  text-align: right
+}
+.ora-site .ora-store-device__link>span {
+  font-size: clamp(.77rem,1.3vw,1rem);
+  padding: .75rem 0;
+  color: var(--tinta);
+  margin-top: -1.35rem;
+  z-index: 1;
+  min-height: 44px
+}
+.ora-site .ora-store-device__link:hover>span {
+  color: var(--acento-claro);
+  text-decoration: underline
+}
+@keyframes ora-vitrine-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(12%) scale(.96)
+  }
+  to {
+    opacity: 1;
+    transform: none
+  }
+}
+@media(max-width:760px) {
+  .ora-site .ora-store-showcase {
+    top: 1.45rem;
+    right: var(--margem);
+    width: calc(100% - 2 * var(--margem))
+  }
+  .ora-site .ora-store-device__link {
+    overflow: hidden;
+    min-height: clamp(14rem,65vw,24rem)
+  }
+  .ora-site .ora-store-device__link img {
+    width: 126%;
+    max-width: none;
+    justify-self: start;
+    translate: -26% 0
+  }
+  .ora-site .ora-store-device__link>span {
+    padding-right: .2rem
+  }
+  /* no celular o texto da loja começa logo abaixo do aparelho: a nota sobe para o canto de cima */
+  .ora-site .ora-store-device figcaption {
+    position: absolute;
+    top: 0;
+    right: 0
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .ora-site .ora-store-device {
+    animation: none
+  }
+}
+
+/* ==== Do site: o que a prévia não tinha ou fazia fora destas folhas ==== */
+
+/* a raiz: na home, o fundo escuro vai até a borda da janela (inclusive no "elástico" da rolagem) */
+html:has(.ora-home) {
+  background: #0e0d0c;
+}
+.ora-site {
+  position: relative;
+}
+
+/* as âncoras param onde paravam na prévia: na home, sem a folga do topo da plataforma (scroll-padding-top do global.css);
+   na loja, a folga do global.css já cobre o topo fixo dela e dispensa a margem que a prévia dava aos blocos */
+html:has(.ora-home) {
+  scroll-padding-top: 0;
+}
+.ora-site.ora-loja :is(.ora-aparelho, .ora-vendas) {
+  scroll-margin-top: 0;
+}
+
+/* até o primeiro quadro, nada transiciona (na prévia, regra do <html> no index.html) */
+.ora-site:not(.assentou) *,
+.ora-site:not(.assentou) ::before,
+.ora-site:not(.assentou) ::after {
+  transition: none !important;
+}
+
+/* o topo: à direita, a navegação "Acesso" (Entrar e Comprar, contrato A01) e, no celular, o Menu */
+.ora-site .nav__dir {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ora-site .nav__acesso {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 2.2vw, 34px);
+}
+.ora-site .nav__marca {
+  white-space: nowrap;
+}
+.ora-site .nav__comprar {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+.ora-site .nav__menu[aria-expanded='true'] .nav__menu-abrir,
+.ora-site .nav__menu:not([aria-expanded='true']) .nav__menu-fechar {
+  display: none;
+}
+@media (max-width: 760px) {
+  .ora-site .nav {
+    column-gap: 10px;
+  }
+  .ora-site .nav__dir {
+    gap: 8px;
+  }
+  .ora-site .nav__acesso {
+    gap: 14px;
+  }
+  .ora-site .nav__acesso .link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .ora-site .nav__marca {
+    font-size: 23px;
+  }
+  .ora-site .nav__comprar,
+  .ora-site .nav__menu {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+}
+/* celulares de 320 px: a marca, Entrar, Comprar e Menu ainda numa linha */
+@media (max-width: 350px) {
+  .ora-site .nav__marca {
+    font-size: 18px;
+  }
+  .ora-site .nav__dir {
+    gap: 6px;
+  }
+  .ora-site .nav__acesso {
+    gap: 10px;
+  }
+  .ora-site .nav__comprar,
+  .ora-site .nav__menu {
+    padding: 0 9px;
+    font-size: 13px;
+  }
+}
+
+/*
+ * Sem o movimento: o texto que a prévia esconde até a entrada (ou até a rolagem) aparece parado se não houver
+ * JavaScript, se o código do movimento não chegar (ora-parado) ou se ele não ligar em 4 s (sem ora-vivo). Fica por
+ * último para vencer os estados escondidos acima.
+ */
+@keyframes v6-aparece {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes v6-assenta {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ora-site:not(.ora-vivo) :is(.nav > *, .hero__palavra, .ora-luz) {
+  animation: v6-aparece 0.6s var(--ease-out) 4s forwards;
+}
+.ora-site:not(.ora-vivo) :is(.hero__acoes > *, .linha > span, [data-revela] .corpo, [data-revela] .botao, .fecho__dominio) {
+  animation: v6-assenta 0.6s var(--ease-out) 4s forwards;
+}
+.ora-site.ora-parado :is(.nav > *, .hero__palavra, .ora-luz) {
+  animation: v6-aparece 0s forwards;
+}
+.ora-site.ora-parado :is(.hero__acoes > *, .linha > span, [data-revela] .corpo, [data-revela] .botao, .fecho__dominio) {
+  animation: v6-assenta 0s forwards;
+}
+@media (scripting: none) {
+  .ora-site:not(.ora-vivo) :is(.nav > *, .hero__palavra, .ora-luz, .hero__acoes > *, .linha > span, [data-revela] .corpo, [data-revela] .botao, .fecho__dominio) {
+    animation-delay: 0s;
+    animation-duration: 0s;
+  }
+}

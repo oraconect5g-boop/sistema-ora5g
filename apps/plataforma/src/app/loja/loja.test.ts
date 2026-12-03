@@ -11,6 +11,7 @@ const cenario = vi.hoisted(() => ({
   assinadas: [] as string[][],
 }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("não encontrada"); } }));
+vi.mock("next/font/google", () => ({ Archivo: () => ({ variable: "fonte-vitrine" }) }));
 vi.mock("../../lib/supabase/servidor", () => ({
   clienteSupabaseServidor: async () => ({
     rpc: async (nome: string, argumentos: Record<string, unknown>) => { cenario.chamadas.push({ nome, argumentos }); return cenario.respostas[nome] ?? { data: null, error: { code: "PGRST202" } }; },
@@ -203,5 +204,22 @@ describe("a página do produto (ONLINE-a)", () => {
     const semFoto = await produto();
     expect(texto(semFoto)).toContain("Sem foto por enquanto");
     expect(elementos(semFoto, (p) => typeof p.src === "string")).toEqual([]);
+  });
+});
+
+describe("a vitrine V6 na loja (ONLINE-001)", () => {
+  it("a vitrine principal abre com os blocos da V6 e, embaixo, o catálogo real com o título em h2; busca, categoria e página 2 vão direto ao catálogo", async () => {
+    const daV6 = (p: Record<string, unknown>) => typeof p.className === "string" && p.className.split(" ").includes("ora-loja");
+    const principal = await vitrine();
+    expect(elementos(principal, daV6)).toHaveLength(1);
+    expect(elementos(principal, (p) => p.id === "catalogo")).toHaveLength(1);
+    expect(elementos(principal, (p) => p.nivelDoTitulo === 2)).toHaveLength(1);
+    expect(texto(principal)).toContain("Tudo para o seu celular, com retirada na loja");
+    const diretos: Record<string, string>[] = [{ busca: "capa" }, { categoria: "00000000-0000-4000-8000-0000000000c2" }, { pagina: "2" }];
+    for (const direto of diretos) {
+      const arvore = await vitrine(direto);
+      expect(elementos(arvore, daV6), JSON.stringify(direto)).toHaveLength(0);
+      expect(elementos(arvore, (p) => p.nivelDoTitulo === 2), JSON.stringify(direto)).toHaveLength(0);
+    }
   });
 });

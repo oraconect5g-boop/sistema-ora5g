@@ -21,7 +21,9 @@ const VANTAGENS = [
 // ONLINE-g: a cara de loja: o topo com gradiente e os atalhos ilustrados das categorias (no computador), as vantagens, as
 // categorias em blocos com ícone e o título da seção. A vitrine principal (sem busca, sem categoria, na primeira página)
 // mostra os atalhos e as vantagens; a busca e a categoria vão direto aos produtos.
-export function VitrineDaLoja({ vitrine, fotos, busca, categoria }: { vitrine: Vitrine; fotos: Map<string, string>; busca: string | null; categoria: string | null }) {
+// ONLINE-001 (vitrine V6): na vitrine principal o título da página é o da V6, em cima; o daqui vira o da seção (h2).
+export function VitrineDaLoja({ vitrine, fotos, busca, categoria, nivelDoTitulo = 1 }: { vitrine: Vitrine; fotos: Map<string, string>; busca: string | null; categoria: string | null; nivelDoTitulo?: 1 | 2 }) {
+  const Titulo = nivelDoTitulo === 1 ? "h1" : "h2";
   const endereco = (extra: Record<string, string | null>) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries({ busca, categoria, ...extra })) if (v) p.set(k, v);
@@ -43,7 +45,7 @@ export function VitrineDaLoja({ vitrine, fotos, busca, categoria }: { vitrine: V
         <span aria-hidden className="pointer-events-none absolute -bottom-28 left-1/4 size-72 rounded-full bg-fuchsia-400/20 blur-3xl" />
         <div className="relative grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_auto]">
           <div>
-            <h1 className="max-w-2xl text-balance text-[26px] font-bold leading-tight tracking-tight sm:text-4xl">Tudo para o seu celular, com retirada na loja</h1>
+            <Titulo className="max-w-2xl text-balance text-[26px] font-bold leading-tight tracking-tight sm:text-4xl">Tudo para o seu celular, com retirada na loja</Titulo>
             <p className="mt-2 max-w-xl text-sm text-white/85 sm:text-base">Escolha aqui, confira o preço e o estoque de cada loja e retire pessoalmente.</p>
             <form action="/loja" className="relative mt-5 max-w-xl" role="search">
               {categoria && <input type="hidden" name="categoria" value={categoria} />}
