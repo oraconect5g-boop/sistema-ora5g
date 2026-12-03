@@ -86,17 +86,17 @@
 
 | Coluna | Detalhe |
 |---|---|
-| Documentação oficial e revisão | Depende do emissor escolhido com o contador: nenhum escolhido, nada implementado contra API de fornecedor não escolhido |
+| Documentação oficial e revisão | Decisão do Dono: NF-e modelo 55 no Base ERP e NFS-e de serviços na API Asaas v3. O contador valida tributação e enquadramento por filial. Para NFC-e, confirmar o emissor aplicável. |
 | Operações necessárias | Emitir por operação e por filial, consultar, cancelar, carta de correção, contingência, XML e PDF, envio ao cliente |
 | O que já existe | A fila fiscal com a aprovação que não segura a emissão; o registro da nota pela chave de acesso (dígito e CNPJ conferidos); os dados para emitir no portal (K1b); o PDF e o XML guardados com SHA-256 (L10a); a conciliação fiscal (L10b); o cancelamento e a carta de correção registrados (L10c, FISC-009b); o envio da nota pelo WhatsApp em fila (K1c, desligado) |
 | Código que falta | O adaptador do emissor escolhido: a emissão a partir da venda, a autorização e a rejeição, o cancelamento e a contingência, com a identidade da operação |
 | Acesso ou contrato que falta | O contador (o regime e o documento de cada operação por filial; CFOP, CST, CSOSN e NCM); o emissor contratado; o certificado A1 de cada CNPJ; os CNPJs das 11 filiais |
 | Variáveis (só os nomes) | `FISCAL_PROVIDER`, `FISCAL_API_BASE_URL`, `FISCAL_API_TOKEN`, `FISCAL_ENVIRONMENT` |
-| Ambiente de teste | A homologação da SEFAZ, pelo emissor escolhido |
+| Ambiente de teste | Modelo 55: Sandbox Base ERP com credencial própria e SEFAZ em homologação. NFS-e: Sandbox Asaas com serviço municipal definido. |
 | Autenticação | Conforme o emissor; o certificado A1 fica com o emissor ou no cofre de segredos, nunca no projeto |
 | Limites | Conforme o emissor e a SEFAZ |
 | Idempotência | Uma nota por operação (a venda); a chave de acesso é única no registro |
-| Aviso (webhook) ou reconsulta | Conforme o emissor: o aviso de autorização ou rejeição, com a conferência da origem e a reconsulta |
+| Aviso (webhook) ou reconsulta | O Dono aprova internamente. NF-e 55 exige retorno fiscal autorizado do emissor e independe do meio de pagamento. Para NFS-e, aguardar INVOICE_AUTHORIZED. WhatsApp depende da autorização fiscal e do canal oficial habilitado. |
 | Conciliação | A conciliação fiscal (L10b) confere a venda com a nota registrada |
 | Testes | Os testes das funções fiscais no banco e das telas fiscais |
 | Publicação | As telas fiscais estão no ar (o registro da nota emitida no portal) |
@@ -416,7 +416,7 @@
 
 | Coluna | Detalhe |
 |---|---|
-| Documentação oficial e revisão | Sem API por decisão do projeto (DEC-U28, DEC-U29): automatizar exige contrato oficial |
+| Documentação oficial e revisão | PicPay é registro manual no balcão. O provedor online escolhido é Asaas. PagSeguro/PagBank permanece referência histórica de conciliação por arquivo. |
 | Operações necessárias | Registrar o comprovante e conciliar pelo extrato |
 | O que já existe | O registro do comprovante no PDV (L7a) e o extrato por arquivo com a conciliação assistida (EXT-a) |
 | Código que falta | Nada por arquivo; a API, só com contrato |
