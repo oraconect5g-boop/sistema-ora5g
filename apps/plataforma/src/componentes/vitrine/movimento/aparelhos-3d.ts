@@ -1,6 +1,8 @@
 // A ilustração 3D dos aparelhos em destaque (vitrine V6, src/motion/aparelhos-3d.js): modelos originais simplificados,
-// desenhados pelas referências públicas dos fabricantes. A foto é o padrão; o botão "Ver ilustração 3D" (que vem do
-// servidor escondido e aparece aqui) troca a foto pelo modelo, que gira com a mão. Um canvas só, levado à figura escolhida.
+// desenhados aqui (geometria e cor, sem textura nem logo). Desde ORA-V6-0054 ela ocupa o lugar das fotos de divulgação,
+// que não tinham licença. A imagem parada é esta mesma ilustração, renderizada por scripts/gerar-ilustracoes-da-vitrine.mjs.
+// Ela fica por baixo sem WebGL, com movimento reduzido e até o 3D chegar. Um canvas só, levado à figura que está na tela;
+// gira com a mão.
 import {
   AmbientLight, BoxGeometry, CylinderGeometry, DirectionalLight, Group, Mesh, MeshStandardMaterial, OrthographicCamera,
   Scene, WebGLRenderer,
@@ -103,20 +105,6 @@ export function iniciarAparelhos3D(raiz: HTMLElement, aCadaQuadro: (f: Quadro) =
     cena.add(luz);
   }
   const modelos = new Map<Modelo, Group>();
-  const escolhidas = new Set<HTMLElement>();
-  const botoes: HTMLButtonElement[] = [];
-  for (const arte of artes) {
-    const botao = arte.querySelector<HTMLButtonElement>("[data-alternar-3d]");
-    if (!botao) continue;
-    botoes.push(botao);
-    botao.hidden = false;
-    botao.addEventListener("click", () => {
-      const ligada = !escolhidas.has(arte);
-      if (ligada) escolhidas.add(arte);
-      else escolhidas.delete(arte);
-      botao.setAttribute("aria-pressed", String(ligada));
-    }, { signal: sinal });
-  }
   let ativa: HTMLElement | null = null;
   let obj: Group | null = null;
   let giro = 0;
@@ -158,7 +146,7 @@ export function iniciarAparelhos3D(raiz: HTMLElement, aCadaQuadro: (f: Quadro) =
   artes.forEach((a) => observador.observe(a));
   const tirar = aCadaQuadro((dt, tempo) => {
     if (perdeu) return;
-    const nova = ativa && candidatas.has(ativa) && escolhidas.has(ativa) ? ativa : artes.find((a) => candidatas.has(a) && escolhidas.has(a));
+    const nova = ativa && candidatas.has(ativa) ? ativa : artes.find((a) => candidatas.has(a));
     if (!nova) {
       if (ativa) liberar();
       return;
@@ -198,7 +186,6 @@ export function iniciarAparelhos3D(raiz: HTMLElement, aCadaQuadro: (f: Quadro) =
     tirar();
     observador.disconnect();
     liberar();
-    botoes.forEach((b) => { b.hidden = true; b.setAttribute("aria-pressed", "false"); });
     modelos.forEach(descartarGrupo);
     renderer.dispose();
   });

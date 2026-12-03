@@ -1,7 +1,7 @@
 // A ordem de início da vitrine (vitrine V6, src/main.js), presa à raiz .ora-site e desligável: devolve a função que
 // tira tudo (o laço, o Lenis, os ouvintes, o WebGL e as classes de estado) quando a página sai da tela.
 //   1. mede a página; o texto do hero entra quando as fontes chegam;
-//   2. o globo (Three.js, num pedaço próprio) entra quando as texturas chegam; sem WebGL fica o globo parado;
+//   2. o globo (Three.js, num pedaço próprio) entra quando os shaders compilam; sem WebGL fica o globo parado;
 //   3. a cada quadro: o giro da mão, o roteiro do globo, o voo do ponto até o sinal e os aparelhos na rolagem.
 // Cada parte confere se a seção dela existe: a loja usa só os aparelhos, os modelos e o texto que entra.
 import { iniciarBarra } from "./barra";

@@ -1,14 +1,14 @@
-// O globo ao vivo (vitrine V6, src/motion/globo.js, com Three.js): Blue Marble da NASA no cinza quente, relevo por
-// normal map, luz de cima à esquerda com terminador suave e os pontos das regiões na cor do acento, com brilho.
+// O globo ao vivo (vitrine V6, src/motion/globo.js, com Three.js): luz de cima à esquerda com terminador suave e os
+// pontos das regiões na cor do acento, com brilho. A superfície é desenhada aqui, sem imagem: grafite quente com a grade
+// de latitude e longitude a cada 15° (ORA-V6-0054). Saíram a textura de cor (dita Blue Marble da NASA, sem a fonte exata)
+// e o relevo por normal map (sem origem): nenhum dos dois tinha a origem comprovada.
 // Câmera ortográfica em pixels de CSS: o globo é posicionado e medido como um elemento da página.
 import {
-  AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group, LinearFilter, LinearMipmapLinearFilter, Matrix3,
-  Mesh, OrthographicCamera, Points, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, TextureLoader, Vector3,
-  WebGLRenderer,
+  AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group, Matrix3, Mesh, OrthographicCamera, Points, Scene,
+  ShaderMaterial, SphereGeometry, Vector3, WebGLRenderer,
 } from "three";
 
 const RAD = Math.PI / 180;
-const TEXTURAS = "/vitrine/texturas";
 
 export interface EstadoDoGlobo {
   cx: number;
@@ -42,11 +42,9 @@ function pontoNaEsfera(lat: number, lon: number): Vector3 {
 }
 
 const vertTerra = /* glsl */ `
-  varying vec2 vUv;
   varying vec3 vObj;
   varying vec3 vNw;
   void main() {
-    vUv = uv;
     vObj = position;
     vNw = normalize(mat3(modelMatrix) * normal);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
@@ -54,54 +52,50 @@ const vertTerra = /* glsl */ `
 `;
 
 const fragTerra = (n: number) => /* glsl */ `
-  uniform sampler2D uCor;
-  uniform sampler2D uRelevo;
   uniform vec3 uLuz;
   uniform vec3 uPontos[${n}];
   uniform float uBrilho[${n}];
   uniform vec3 uLaranja;
-  uniform mat3 uRot;
-  uniform float uRelevoForca;
+  uniform vec3 uFundo;
+  uniform vec3 uGrade;
+  uniform float uPx;
   uniform float uExposicao;
-  uniform float uContraste;
-  varying vec2 vUv;
   varying vec3 vObj;
   varying vec3 vNw;
 
+  // uma linha da grade a cada 15°, com uns 1 px de CSS (uPx = pixels da tela por pixel de CSS; fw = quanto c anda por
+  // pixel da tela)
+  float linha(float c, float fw) {
+    float d = abs(fract(c + 0.5) - 0.5) / max(fw, 1e-5);
+    return 1.0 - smoothstep(0.25 * uPx, 1.0 * uPx, d);
+  }
+
   void main() {
     vec3 n0 = normalize(vObj);
-    vec3 base = texture2D(uCor, vUv).rgb;
-    vec4 rel = texture2D(uRelevo, vUv);
-    vec2 t = (rel.rg * 2.0 - 1.0) * uRelevoForca;
-    float agua = smoothstep(0.35, 0.65, rel.b);
-    // contraste só nos continentes, em torno do cinza médio; o oceano fica grafite
-    base = mix(max(vec3(0.0), (base - 0.16) * uContraste + 0.16), base, agua);
+    // latitude e longitude na convenção de pontoNaEsfera (z = -cos(lat) sen(lon)); a segunda longitude tem o corte do
+    // atan do outro lado do globo, para a largura da linha não saltar no corte
+    float lat = degrees(asin(clamp(n0.y, -1.0, 1.0))) / 15.0;
+    float lon = degrees(atan(-n0.z, n0.x)) / 15.0;
+    float lon2 = degrees(atan(n0.z, -n0.x)) / 15.0;
+    float paralelos = linha(lat, fwidth(lat));
+    float meridianos = linha(lon, min(fwidth(lon), fwidth(lon2))) * smoothstep(0.9985, 0.99, abs(n0.y));
+    vec3 base = mix(uFundo, uGrade, max(paralelos, meridianos));
 
-    // base tangente: leste e norte da própria esfera
-    vec3 leste = normalize(vec3(n0.z, 0.0, -n0.x) + vec3(1e-5, 0.0, 1e-5));
-    vec3 norte = cross(n0, leste);
-    vec3 nObj = normalize(leste * t.x + norte * t.y + n0 * sqrt(max(0.05, 1.0 - dot(t, t))));
-    vec3 N = normalize(uRot * nObj);
     vec3 Ng = normalize(vNw);
     vec3 V = vec3(0.0, 0.0, 1.0);
     vec3 L = uLuz;
+    float ndl = dot(Ng, L);
+    float luz = smoothstep(-0.32, 0.9, ndl);             // terminador suave
+    vec3 cor = base * (0.075 + luz * 1.22);
 
-    float ndlG = dot(Ng, L);
-    float luz = smoothstep(-0.32, 0.9, ndlG);           // terminador suave
-    float relevo = dot(N, L) - ndlG;                     // o relevo vira para a luz ou contra ela
-    float dif = max(0.0, luz * (1.0 + relevo * 2.4));
-
-    vec3 cor = base * (0.075 + dif * 1.22);
-
-    // água: um brilho fosco largo, só do lado da luz
+    // um brilho fosco largo, só do lado da luz
     vec3 H = normalize(L + V);
-    float esp = pow(max(dot(N, H), 0.0), 26.0) * agua * luz;
-    cor += vec3(0.62, 0.58, 0.54) * esp * 0.05;
+    cor += vec3(0.62, 0.58, 0.54) * pow(max(dot(Ng, H), 0.0), 26.0) * luz * 0.05;
 
     // borda: luz rasante do lado da luz, sombra fina no resto
     float vista = max(dot(Ng, V), 0.0);
     float fres = pow(1.0 - vista, 5.0);
-    cor += vec3(0.80, 0.74, 0.68) * fres * smoothstep(0.0, 0.8, ndlG) * 0.22;
+    cor += vec3(0.80, 0.74, 0.68) * fres * smoothstep(0.0, 0.8, ndl) * 0.22;
     cor *= mix(1.0, 0.55, pow(1.0 - vista, 6.0) * (1.0 - luz));
 
     // poça de luz em volta de cada ponto aceso
@@ -110,7 +104,7 @@ const fragTerra = (n: number) => /* glsl */ `
       float d = 1.0 - dot(n0, uPontos[i]);
       poca += uBrilho[i] * (exp(-d * 5200.0) * 0.9 + exp(-d * 700.0) * 0.28);
     }
-    cor += uLaranja * poca * mix(0.55, 1.0, 1.0 - agua) * (0.55 + 0.45 * luz);
+    cor += uLaranja * poca * (0.55 + 0.45 * luz);
 
     gl_FragColor = vec4(cor * uExposicao, 1.0);
     #include <colorspace_fragment>
@@ -168,22 +162,7 @@ export function criarGlobo(
   const camera = new OrthographicCamera(-1, 1, 1, -1, -4000, 4000);
   camera.position.set(0, 0, 2000);
 
-  const tam = leve ? 2048 : 4096;
-  const carregador = new TextureLoader();
-  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  let faltam = 2;
   let descartado = false;
-  const carregou = () => {
-    faltam -= 1;
-    if (faltam === 0 && !descartado) aoFicarPronto();
-  };
-  const texCor = carregador.load(`${TEXTURAS}/terra-cor-${tam}.webp`, carregou);
-  texCor.colorSpace = SRGBColorSpace;
-  texCor.anisotropy = aniso;
-  texCor.minFilter = LinearMipmapLinearFilter;
-  texCor.magFilter = LinearFilter;
-  const texRelevo = carregador.load(`${TEXTURAS}/terra-relevo-${tam}.webp`, carregou);
-  texRelevo.anisotropy = aniso;
 
   // a cor do acento vem do CSS (--acento da vitrine): trocar a paleta troca a luz dos pontos
   const laranja = new Color(acento || "#7597ff");
@@ -192,16 +171,16 @@ export function criarGlobo(
   const rot = new Matrix3();
 
   const uniforms = {
-    uCor: { value: texCor },
-    uRelevo: { value: texRelevo },
     uLuz: { value: new Vector3(-0.78, 0.52, 0.42).normalize() },
     uPontos: { value: pontos },
     uBrilho: { value: brilho },
     uLaranja: { value: laranja },
     uRot: { value: rot },
-    uRelevoForca: { value: 1.0 },
+    // em linear (o colorspace_fragment passa para sRGB): o fundo grafite quente e a grade em cinza quente
+    uFundo: { value: new Vector3(0.0075, 0.007, 0.0065) },
+    uGrade: { value: new Vector3(0.075, 0.069, 0.062) },
+    uPx: { value: dpr },
     uExposicao: { value: 1.0 },
-    uContraste: { value: 1.18 },
   };
 
   const geo = new SphereGeometry(1, leve ? 128 : 192, leve ? 96 : 144);
@@ -228,6 +207,8 @@ export function criarGlobo(
   const grupo = new Group();
   grupo.add(terra, luzes);
   cena.add(grupo);
+  // sem imagem para esperar: fica pronto quando os shaders compilam (o globo parado sai só então)
+  renderer.compileAsync(cena, camera).then(() => { if (!descartado) aoFicarPronto(); }, () => {});
 
   let W = 1;
   let H = 1;
@@ -276,8 +257,6 @@ export function criarGlobo(
       geoP.dispose();
       materialDaTerra.dispose();
       materialDosPontos.dispose();
-      texCor.dispose();
-      texRelevo.dispose();
       renderer.dispose();
     },
   };

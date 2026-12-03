@@ -4,7 +4,7 @@
 - **Quem faz o aceite:** o proprietário, pelo celular e pelo computador, em uns 5 minutos. Só leitura: nada é gravado, comprado ou enviado.
 - **O que o lote entrega:** a home (`/`) e o topo da loja (`/loja`) com a V6:
   - o globo 3D, com 60 pontos azuis por todo o Brasil;
-  - a entrada e a rolagem dos aparelhos e dos chips;
+  - a entrada e a rolagem dos aparelhos, em ilustração 3D própria, e dos chips;
   - os botões de boleto, análise de crédito, ativação e portabilidade, que levam ao WhatsApp oficial do atendimento;
   - os cartões de modelos que deslizam.
 
@@ -18,12 +18,22 @@
 
 ## O que muda em relação à V6 que você testou
 
-1. **As fotos dos aparelhos** não têm mais o retângulo preto atrás. As fotos da V6 têm fundo preto, e agora ele se mistura ao fundo da página. No topo da loja, a palavra grande "Loja" aparece por trás do celular.
-2. **"Ver ilustração 3D" abre a ilustração.** Na V6 ele não abria, porque o código procurava o modelo por um nome errado.
+1. **As fotos dos aparelhos saíram** (ORA-V6-0054, 03/12). Eram imagens de divulgação da Apple e da Xiaomi, sem licença para o site.
+   - No lugar delas fica a ilustração 3D que já estava na V6, desenhada no código, sem foto, textura nem logo. Ela aparece sozinha onde estava a foto e gira com a mão.
+   - Sem WebGL, com movimento reduzido ou sem JavaScript, aparece a mesma ilustração, parada. Ela também aparece no topo da loja e nos cartões de modelos.
+   - Embaixo de cada uma está escrito "Ilustração, não é foto do aparelho."
+   - O botão "Ver ilustração 3D" saiu, porque sem foto não há o que alternar. A correção que fez o 3D abrir continua: na V6 o código procurava o modelo por um nome errado.
+2. **O globo** ficou sem a textura de cor e sem o relevo. A textura era dita "Blue Marble da NASA", mas sem a fonte exata, e o relevo não tinha origem. A superfície agora é desenhada no código: grafite quente, com a grade de latitude e longitude a cada 15°. A luz, a rolagem, o giro com a mão e os 60 pontos não mudaram. O globo parado é o mesmo desenho, em imagem.
 3. **O topo no celular** ficou mais compacto. "Ora 5G", "Entrar", "Comprar" e "Menu" cabem numa linha só, até 320 px de largura. "Comprar" leva quem compra à loja, e "Entrar" leva a equipe à entrada do sistema.
-4. **Três textos mudaram:**
+4. **Os textos que mudaram:**
    - "Nenhum serviço é ativado automaticamente" termina com "pelo site", no lugar de "nesta prévia".
-   - O rodapé diz "Globo ilustrativo, com imagens da NASA", no lugar de "Prévia de design".
+   - Nenhum texto cita modelo nem ficha técnica; os modelos e as condições vêm do catálogo e do atendimento (ORA-V6-0054). Por isso:
+     - o título "iPhone 18 Pro Max" virou "Escolha seu iPhone." e o "POCO F9 Ultra" virou "Compare e escolha.";
+     - a palavra grande "POCO" virou "Celular";
+     - "Modelo em destaque, sem indicação de estoque" virou "A imagem é uma ilustração, sem indicação de modelo nem de estoque";
+     - nos cartões de modelos, "Ilustração" entra no lugar do nome do modelo, e a nota embaixo diz "Ilustrações, não fotos dos aparelhos";
+     - no topo da loja, o link diz "iPhone no boleto".
+   - O rodapé diz "Globo e aparelhos em ilustração própria", no lugar de "Prévia de design".
    - O rodapé ganhou o link "Ver demonstração (dados fictícios)", que já existia na home de antes e só aparece com a demonstração ligada. Em ora5g.com.br ela segue desligada, então o link não aparece.
 
 ## Os passos (só leitura; nada é gravado)
@@ -38,7 +48,7 @@ No celular:
 
 No computador:
 
-6. Abra `ora5g.com.br`, arraste o globo com o mouse e role até os aparelhos. Clique em **Ver ilustração 3D**: a ilustração aparece no lugar da foto. **Voltar para a foto** volta.
+6. Abra `ora5g.com.br`, arraste o globo com o mouse e role até os aparelhos. A ilustração 3D aparece e balança sozinha; arraste-a com o mouse para girar. Embaixo dela está escrito "Ilustração, não é foto do aparelho."
 7. Responda **"aceito"** ou **"não aceito"**.
 
 ## O que você não vê (provado pelo Claude Code)
@@ -48,7 +58,8 @@ No computador:
     - "Entrar" leva a `/entrar` e "Comprar", a `/loja`;
     - boleto, análise, ativação e portabilidade levam ao atendimento;
     - os modelos levam à loja;
-    - não há nenhum outro endereço externo além das páginas dos fabricantes;
+    - não há nenhum endereço externo além do atendimento;
+  - que as imagens dos aparelhos são só a ilustração própria e que cada arquivo existe. Também conferem que cada figura diz que é ilustração, que nenhum texto cita modelo nem ficha técnica e que o CSS só aponta para o globo parado;
   - que cada página tem um título só;
   - que nenhum texto promete estoque, preço, aprovação ou ativação;
   - que os 60 pontos ficam dentro do Brasil;
@@ -63,9 +74,10 @@ No computador:
   - **na loja:** os 60 produtos aparecem com os 60 "Sem estoque" e "Mostrando 1–60 de 634 produtos", e os cartões de modelos deslizam.
 - **A demonstração** é conferida pelo `e2e/inicializacao.spec.ts` (DEMO-a), que não mudou. Com a demonstração ligada, a home tem "Ver demonstração". Com `ORA_DEMO_DESLIGADA=1`, como em ora5g.com.br, a home não tem o link e `/demo` dá 404.
 - **O tamanho:**
-  - o CSS comprimido da home tem 24,8 KB e o do topo da loja, 24,6 KB (medidos na build do CI). Os dois passaram do limite comum de 20 KB, e o limite das duas telas subiu para 26 KB, com o motivo escrito em `docs/operacao/orcamento-de-desempenho.json`;
+  - o CSS comprimido da home tem 24,6 KB e o do topo da loja, 24,4 KB (build local de 03/12, depois da troca das fotos; eram 24,8 e 24,6 KB na build do CI de 02/12). Os dois passaram do limite comum de 20 KB, e o limite das duas telas subiu para 26 KB, com o motivo escrito em `docs/operacao/orcamento-de-desempenho.json`;
   - as outras telas seguem com 20 KB;
-  - o 3D (three.js) só é baixado com WebGL e sem movimento reduzido.
+  - o 3D (three.js) só é baixado com WebGL e sem movimento reduzido;
+  - sem as texturas, o globo deixou de baixar 1,6 MB no computador (a cor e o relevo de 4096 px) e 434 KB no celular (os de 2048 px).
 
 ## Para desfazer
 
@@ -73,13 +85,27 @@ O lote não tem migration nem dados.
 
 - **Na hora:** publique de novo a versão anterior com `bash deploy/homologacao/publicar.sh 7cb7343`. A home e a loja de antes voltam ao ar.
 - **De vez:** reverta o merge com `git revert -m 1 <merge>` pelo fluxo de sempre (PR, CI e revisão) e publique.
+- **Só a troca das fotos (ORA-V6-0054):** ela é um commit próprio por cima de `fe2c719`, que segue no histórico da branch; o servidor guarda também o branch local `v6-fotos-fe2c719`. Para voltar às fotos, reverta esse commit, mas só com a licença das fotos e das texturas em mãos.
+
+## Créditos e licenças (ORA-V6-0054)
+
+| O quê | De onde vem | Licença |
+|---|---|---|
+| O globo, ao vivo e parado (`texturas/globo-parado.webp`) | Desenhado no código, em `movimento/globo.ts`. A imagem parada sai de `scripts/gerar-ilustracoes-da-vitrine.mjs`, que desenha o mesmo globo. | Própria |
+| Os aparelhos, em 3D e parados (`aparelhos/ilustracao-*.webp`) | Desenhados no código, em `movimento/aparelhos-3d.ts`, com geometria e cor, sem textura nem logo. As imagens paradas saem do mesmo script. | Própria |
+| Os chips da Ora Connect | O CSS da V6 | Própria (o desenho da V6 é do proprietário) |
+| O desenho, o texto e a rolagem da V6 | O pacote do proprietário | Do proprietário (ORA-SITE-V6-1733) |
+| A fonte Archivo | Google Fonts, servida pelo próprio site (`next/font`) | SIL Open Font License 1.1, Copyright 2020 The Archivo Project Authors |
+| three.js 0.186.1 | npm | MIT, Copyright © 2010-2026 three.js authors |
+| Lenis 1.3.26 | npm | MIT, Copyright (c) 2024 darkroom.engineering |
+
+**Saíram por não terem origem ou licença comprovada:**
+- as fotos de divulgação do iPhone (Apple) e do POCO (Xiaomi);
+- a textura de cor do globo, dita "Blue Marble da NASA", sem o produto nem o endereço da NASA. O pacote não traz a fonte e os arquivos não têm metadados;
+- o relevo, um mapa de normais sem origem;
+- o globo parado antigo, que era feito com a mesma textura.
 
 ## O que ainda falta
 
 - O aceite do proprietário (este roteiro) e a revisão do Codex no PR.
-- **As licenças**, que precisam do sim do proprietário para uso no site:
-  - as fotos de produto da Apple e da Xiaomi, usadas como estão no pacote V6;
-  - as texturas da NASA, creditadas no rodapé.
-
-  A fonte Archivo (licença OFL), o three.js e o Lenis (licença MIT) são livres.
 - O ORA-ONLINE-001 segue parcial: o pagamento pelo site e a entrega seguem nas decisões já registradas.

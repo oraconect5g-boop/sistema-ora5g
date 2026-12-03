@@ -6,16 +6,19 @@ import { PONTOS_DO_GLOBO_PARADO } from "./regioes";
 
 // As seções da vitrine V6 (pacote Ora-5G-Vitrine-V6-Integracao, fonte 3bb68c0e), com o texto e a ordem da prévia que o
 // proprietário testou. O que mudou para o site: os caminhos internos vão para /loja e /entrar; o topo tem a navegação
-// "Acesso" (Comprar e Entrar, contrato A01); as fotos dos aparelhos estão em webp; e nada anuncia estoque nem
-// disponibilidade (os aparelhos são destaques de vitrine, a compra no boleto depende de análise).
+// "Acesso" (Comprar e Entrar, contrato A01); e nada anuncia estoque nem disponibilidade (a compra no boleto depende de
+// análise). ORA-V6-0054: no lugar das fotos de divulgação, que não tinham licença, os aparelhos são a ilustração 3D
+// própria (movimento/aparelhos-3d.ts), parada em webp (scripts/gerar-ilustracoes-da-vitrine.mjs); nenhum texto cita
+// modelo nem ficha técnica: os modelos e as condições vêm do catálogo e do atendimento.
 
-const IPHONE = { src: "/vitrine/aparelhos/iphone-18-pro-max.webp", largura: 1069, altura: 720 };
-const POCO = {
-  src: "/vitrine/aparelhos/poco-f9-ultra-1600.webp",
-  srcSet: "/vitrine/aparelhos/poco-f9-ultra-800.webp 800w, /vitrine/aparelhos/poco-f9-ultra-1600.webp 1600w",
-  largura: 1600,
-  altura: 813,
-};
+const ilustracao = (nome: "iphone" | "celular") => ({
+  src: `/vitrine/aparelhos/ilustracao-${nome}-1600.webp`,
+  srcSet: `/vitrine/aparelhos/ilustracao-${nome}-800.webp 800w, /vitrine/aparelhos/ilustracao-${nome}-1600.webp 1600w`,
+  width: 1600,
+  height: 1067,
+});
+const IPHONE = ilustracao("iphone");
+const CELULAR = ilustracao("celular");
 const TAMANHOS_DO_APARELHO = "(max-width: 760px) calc(100vw - 40px), min(78vw, 880px)";
 
 /** o globo parado (sem WebGL, com movimento reduzido ou antes das texturas), a camada do globo ao vivo e o ponto que voa */
@@ -158,16 +161,6 @@ export function Chips() {
   );
 }
 
-/** o botão que troca a foto pela ilustração 3D: vem escondido e aparece quando o WebGL está pronto (aparelhos-3d.ts) */
-function Botao3D() {
-  return (
-    <button type="button" className="ora-3d-toggle" aria-pressed="false" data-alternar-3d hidden>
-      <span className="ora-3d-toggle__ver">Ver ilustração 3D</span>
-      <span className="ora-3d-toggle__voltar">Voltar para a foto</span>
-    </button>
-  );
-}
-
 function VerModelos({ href, texto }: { href: string; texto: string }) {
   const classe = "botao ora-cta ora-cta--outline";
   return href.startsWith("#")
@@ -176,8 +169,9 @@ function VerModelos({ href, texto }: { href: string; texto: string }) {
 }
 
 /**
- * Os dois aparelhos em destaque. Destaque de vitrine, sem estoque nem disponibilidade: a análise do boleto começa pelo
- * atendimento oficial. "Ver modelos" leva à loja (na home) ou ao catálogo real (na loja).
+ * Os dois aparelhos em destaque, em ilustração: sem modelo, estoque nem disponibilidade; a análise do boleto começa pelo
+ * atendimento oficial. "Ver modelos" leva à loja (na home) ou ao catálogo real (na loja). Com WebGL e sem movimento
+ * reduzido, o 3D (que gira com a mão) cobre a imagem parada, que é a mesma ilustração.
  */
 export function Aparelhos({ modelosDoIphone, modelosDeCelular }: { modelosDoIphone: string; modelosDeCelular: string }) {
   return (
@@ -188,15 +182,15 @@ export function Aparelhos({ modelosDoIphone, modelosDeCelular }: { modelosDoIpho
           <div className="ora-aparelho__entrada" data-objeto>
             <figure className="ora-aparelho__arte" data-modelo-3d="iphone">
               {/* eslint-disable-next-line @next/next/no-img-element -- arte fixa da vitrine, já em webp no public/ */}
-              <img src={IPHONE.src} width={IPHONE.largura} height={IPHONE.altura} alt="iPhone 18 Pro Max, imagem do fabricante" loading="lazy" decoding="async" />
-              <figcaption>Imagem: <a href="https://www.apple.com/br/iphone-18-pro/">Apple</a><Botao3D /></figcaption>
+              <img {...IPHONE} sizes={TAMANHOS_DO_APARELHO} alt="Ilustração 3D de um iPhone, visto de trás" loading="lazy" decoding="async" />
+              <figcaption>Ilustração, não é foto do aparelho.</figcaption>
             </figure>
           </div>
         </div>
         <div className="ora-aparelho__info" data-revela>
           <p className="ora-label">iPhone no boleto</p>
-          <h2 className="titulo" id="titulo-iphone"><Linhas linhas={["iPhone 18 Pro Max"]} /></h2>
-          <p className="corpo">Conheça o modelo em destaque e consulte as condições para iPhone no boleto. Modelo em destaque, sem indicação de estoque. Compra no boleto sujeita à análise.</p>
+          <h2 className="titulo" id="titulo-iphone"><Linhas linhas={["Escolha seu", "iPhone."]} /></h2>
+          <p className="corpo">Consulte os modelos e as condições para iPhone no boleto. A imagem é uma ilustração, sem indicação de modelo nem de estoque. Compra no boleto sujeita à análise.</p>
           <div className="ora-actions">
             <a className="botao ora-cta" href={ATENDIMENTO}><Rola texto="Pedir análise do iPhone no boleto" /></a>
             <VerModelos href={modelosDoIphone} texto="Ver modelos de iPhone no boleto" />
@@ -205,19 +199,19 @@ export function Aparelhos({ modelosDoIphone, modelosDeCelular }: { modelosDoIpho
       </article>
       <article className="ora-aparelho ora-aparelho--celular" id="celular" aria-labelledby="titulo-celular">
         <div className="ora-aparelho__stage" data-objeto-cena>
-          <p className="ora-aparelho__palavra" aria-hidden="true">POCO</p>
+          <p className="ora-aparelho__palavra" aria-hidden="true">Celular</p>
           <div className="ora-aparelho__entrada" data-objeto>
             <figure className="ora-aparelho__arte" data-modelo-3d="poco">
               {/* eslint-disable-next-line @next/next/no-img-element -- arte fixa da vitrine, já em webp no public/ */}
-              <img src={POCO.src} srcSet={POCO.srcSet} sizes={TAMANHOS_DO_APARELHO} width={POCO.largura} height={POCO.altura} alt="POCO F9 Ultra, imagem do fabricante" loading="lazy" decoding="async" />
-              <figcaption>Imagem: <a href="https://www.mi.com/br/product/poco-f9-ultra/">Xiaomi</a><Botao3D /></figcaption>
+              <img {...CELULAR} sizes={TAMANHOS_DO_APARELHO} alt="Ilustração 3D de um celular, visto de trás" loading="lazy" decoding="async" />
+              <figcaption>Ilustração, não é foto do aparelho.</figcaption>
             </figure>
           </div>
         </div>
         <div className="ora-aparelho__info" data-revela>
           <p className="ora-label">Celular no boleto</p>
-          <h2 className="titulo" id="titulo-celular"><Linhas linhas={["POCO F9 Ultra"]} /></h2>
-          <p className="corpo">Compare modelos no catálogo e veja qual combina com você. Modelo em destaque, sem indicação de estoque. Compra no boleto sujeita à análise.</p>
+          <h2 className="titulo" id="titulo-celular"><Linhas linhas={["Compare e", "escolha."]} /></h2>
+          <p className="corpo">Compare modelos no catálogo e veja qual combina com você. A imagem é uma ilustração, sem indicação de modelo nem de estoque. Compra no boleto sujeita à análise.</p>
           <div className="ora-actions">
             <a className="botao ora-cta" href={ATENDIMENTO}><Rola texto="Pedir análise de crédito" /></a>
             <VerModelos href={modelosDeCelular} texto="Ver modelos de celular no boleto" />
@@ -247,7 +241,7 @@ export function Rodape({ demonstracao }: { demonstracao: boolean }) {
   return (
     <footer className="rodape">
       <div className="rodape__base">
-        <p className="rodape__legal">Ora 5G · Globo ilustrativo, com imagens da NASA</p>
+        <p className="rodape__legal">Ora 5G · Globo e aparelhos em ilustração própria</p>
         <nav className="rodape__base-links" aria-label="Rodapé">
           <Link className="link" href="/entrar">Acesso da equipe</Link>
           {demonstracao && <Link className="link" href="/demo">Ver demonstração (dados fictícios)</Link>}
@@ -268,7 +262,7 @@ export function Barra() {
   );
 }
 
-/** o topo da loja: a palavra gigante, o iPhone que entra e o convite ao catálogo */
+/** o topo da loja: a palavra gigante, a ilustração do iPhone que entra e o convite ao catálogo */
 export function HeroDaLoja() {
   return (
     <section className="ora-store-hero" data-objeto-cena="hero">
@@ -277,9 +271,10 @@ export function HeroDaLoja() {
         <figure className="ora-store-device">
           <a className="ora-store-device__link" href="#iphone">
             {/* eslint-disable-next-line @next/next/no-img-element -- arte fixa da vitrine, já em webp no public/ */}
-            <img src={IPHONE.src} width={IPHONE.largura} height={IPHONE.altura} alt="" fetchPriority="high" decoding="async" />
-            <span>iPhone 18 Pro Max <span aria-hidden="true">↗</span></span>
+            <img {...IPHONE} sizes="(max-width: 760px) 100vw, min(56vw, 760px)" alt="" fetchPriority="high" decoding="async" />
+            <span>iPhone no boleto <span aria-hidden="true">↗</span></span>
           </a>
+          <figcaption>Ilustração, não é foto do aparelho.</figcaption>
         </figure>
       </div>
       <div className="ora-store-intro" data-revela>
@@ -294,7 +289,7 @@ export function HeroDaLoja() {
   );
 }
 
-/** os cards de modelos deslizáveis: os dois destaques e o atalho para o catálogo real */
+/** os cards de modelos deslizáveis: os dois destaques (em ilustração) e o atalho para o catálogo real */
 export function Modelos() {
   return (
     <section className="ora-modelos" data-modelos aria-labelledby="modelos-titulo">
@@ -311,20 +306,20 @@ export function Modelos() {
       <div className="ora-modelos__trilho" data-modelos-trilho>
         <a className="ora-modelos__card" href="#iphone">
           {/* eslint-disable-next-line @next/next/no-img-element -- arte fixa da vitrine, já em webp no public/ */}
-          <img src={IPHONE.src} width={IPHONE.largura} height={IPHONE.altura} alt="" loading="lazy" decoding="async" />
-          <span>iPhone no boleto</span><strong>iPhone 18 Pro Max</strong><span>Ver destaque</span>
+          <img {...IPHONE} sizes="(max-width: 760px) 75vw, 530px" alt="" loading="lazy" decoding="async" />
+          <span>Ilustração</span><strong>iPhone no boleto</strong><span>Ver destaque</span>
         </a>
         <a className="ora-modelos__card" href="#celular">
           {/* eslint-disable-next-line @next/next/no-img-element -- arte fixa da vitrine, já em webp no public/ */}
-          <img src={POCO.src} srcSet={POCO.srcSet} sizes="(max-width: 760px) 75vw, 530px" width={POCO.largura} height={POCO.altura} alt="" loading="lazy" decoding="async" />
-          <span>Celular no boleto</span><strong>POCO F9 Ultra</strong><span>Ver destaque</span>
+          <img {...CELULAR} sizes="(max-width: 760px) 75vw, 530px" alt="" loading="lazy" decoding="async" />
+          <span>Ilustração</span><strong>Celular no boleto</strong><span>Ver destaque</span>
         </a>
         <a className="ora-modelos__card ora-modelos__outros" href="#catalogo">
           <span aria-hidden="true" className="ora-modelos__marca">ora</span>
           <span>Catálogo da loja</span><strong>Outros produtos</strong><span>Buscar no catálogo</span>
         </a>
       </div>
-      <p className="ora-cat__rodape">Destaques de vitrine. Verifique disponibilidade e condições com a loja.</p>
+      <p className="ora-cat__rodape">Ilustrações, não fotos dos aparelhos. Verifique os modelos, a disponibilidade e as condições com a loja.</p>
     </section>
   );
 }

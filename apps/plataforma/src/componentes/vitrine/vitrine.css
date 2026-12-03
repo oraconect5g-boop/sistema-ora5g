@@ -2,8 +2,9 @@
  * Vitrine V6 (ONLINE-001, 02/12/2026): o CSS da prévia que o proprietário testou (pacote Ora-5G-Vitrine-V6-Integracao,
  * fonte 3bb68c0e: tokens, base, nav, hero, regioes, dominio, fecho e ora), com cada seletor preso à raiz .ora-site (a
  * home e o topo da loja), as regras do <html> só na home (html:has(.ora-home)), o body da prévia na própria raiz e sem
- * as regras de classes que a página não usa (a busca de domínio, o catálogo de exemplo, o rodapé de colunas). As
- * texturas estão em /vitrine/texturas. O que o site acrescenta fica no fim, em "Do site".
+ * as regras de classes que a página não usa (a busca de domínio, o catálogo de exemplo, o rodapé de colunas). O globo
+ * parado e os aparelhos são ilustrações próprias, em /vitrine (ORA-V6-0054). O que o site acrescenta fica no fim, em
+ * "Do site".
  */
 .ora-site {
   --preto-topo: #161412;
@@ -962,7 +963,7 @@ html:has(.ora-home)::-webkit-scrollbar {
   aspect-ratio: 1;
   border-radius: 50%;
   transform: translateX(-50%);
-  background: radial-gradient(ellipse at 40% 30%,#0000 10%,#100c0acc 75%),url('/vitrine/texturas/terra-cor-2048.webp') 23% center/200% 100%;
+  background: radial-gradient(ellipse at 40% 30%,#0000 10%,#100c0acc 75%);
   box-shadow: inset -25px -32px 75px #100a0a,0 0 90px #e9ab6f16;
   opacity: .85
 }
@@ -1112,7 +1113,7 @@ html:has(.ora-home)::-webkit-scrollbar {
   }
 }
 .ora-site .ora-globo-static::before {
-  background: url('/vitrine/texturas/globo-brasil.webp') center/contain no-repeat;
+  background: url('/vitrine/texturas/globo-parado.webp') center/contain no-repeat;
   box-shadow: none;
   opacity: 1
 }
@@ -1176,9 +1177,7 @@ html:has(.ora-home)::-webkit-scrollbar {
   width: 100%;
   object-fit: contain;
   max-height: 540px;
-  margin: auto;
-  mask-image: linear-gradient(to bottom,transparent,#000 12%,#000 88%,transparent);
-  mix-blend-mode: lighten
+  margin: auto
 }
 .ora-site .ora-aparelho__arte figcaption {
   color: var(--tinta-2);
@@ -1271,10 +1270,6 @@ html:has(.ora-home)::-webkit-scrollbar {
   .ora-site .ora-cta::before {
     transition: none
   }
-}
-.ora-site .ora-aparelho__arte img {
-  mask-image: linear-gradient(to bottom,transparent,#000 13%,#000 88%,transparent),linear-gradient(to right,transparent,#000 12%,#000 91%,transparent);
-  mask-composite: intersect
 }
 .ora-site .ora-globo-static::before,.ora-site .ora-globo-pontos {
   width: min(54vw,83svh);
@@ -1507,22 +1502,6 @@ html:has(.ora-home)::-webkit-scrollbar {
     gap: .3rem
   }
 }
-.ora-site .ora-3d-toggle {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  margin-inline-start: .75rem;
-  padding: 0 .8rem;
-  color: var(--tinta);
-  border: 1px solid var(--fio-forte);
-  border-radius: 99px;
-  background: transparent;
-  font: inherit;
-  cursor: pointer
-}
-.ora-site .ora-3d-toggle[aria-pressed="true"] {
-  border-color: var(--acento)
-}
 .ora-site .ora-store-showcase {
   position: absolute;
   z-index: 1;
@@ -1548,9 +1527,12 @@ html:has(.ora-home)::-webkit-scrollbar {
   display: block;
   width: 100%;
   height: auto;
-  mix-blend-mode: screen;
-  mask-image: linear-gradient(#000 77%,transparent);
   pointer-events: none
+}
+.ora-site .ora-store-device figcaption {
+  color: var(--tinta-2);
+  font-size: .78rem;
+  text-align: right
 }
 .ora-site .ora-store-device__link>span {
   font-size: clamp(.77rem,1.3vw,1rem);
@@ -1592,6 +1574,12 @@ html:has(.ora-home)::-webkit-scrollbar {
   }
   .ora-site .ora-store-device__link>span {
     padding-right: .2rem
+  }
+  /* no celular o texto da loja começa logo abaixo do aparelho: a nota sobe para o canto de cima */
+  .ora-site .ora-store-device figcaption {
+    position: absolute;
+    top: 0;
+    right: 0
   }
 }
 @media(prefers-reduced-motion:reduce) {
@@ -1690,25 +1678,6 @@ html:has(.ora-home) {
     padding: 0 9px;
     font-size: 13px;
   }
-}
-
-/* as fotos dos aparelhos têm fundo preto: a prévia clareava a foto (mix-blend-mode), mas dentro do bloco que se move a
-   mistura não alcança o palco (o bloco forma um grupo à parte); misturar o bloco inteiro, sobre o palco com a cor da
-   página (o artigo isola a mistura), some com o fundo, como ela queria */
-.ora-site .ora-aparelho .ora-aparelho__entrada {
-  mix-blend-mode: lighten;
-}
-.ora-site .ora-aparelho .ora-aparelho__stage {
-  background-color: var(--preto);
-}
-.ora-site .ora-store-showcase {
-  mix-blend-mode: screen;
-}
-
-/* o botão da ilustração 3D: o rótulo segue o aria-pressed (o JavaScript não troca o texto) */
-.ora-site .ora-3d-toggle[aria-pressed='true'] .ora-3d-toggle__ver,
-.ora-site .ora-3d-toggle:not([aria-pressed='true']) .ora-3d-toggle__voltar {
-  display: none;
 }
 
 /*

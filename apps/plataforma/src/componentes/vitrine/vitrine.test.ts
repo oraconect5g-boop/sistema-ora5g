@@ -1,5 +1,8 @@
-// A vitrine V6 (ONLINE-001): para onde leva cada botão da home e do topo da loja, o que o texto promete e onde ficam os
-// pontos do globo. Sem navegador: os componentes não têm estado (o Movimento, que liga a animação, não desenha nada).
+// A vitrine V6 (ONLINE-001): para onde leva cada botão da home e do topo da loja, o que o texto promete, que as imagens
+// são a ilustração própria (ORA-V6-0054) e onde ficam os pontos do globo. Sem navegador: os componentes não têm estado
+// (o Movimento, que liga a animação, não desenha nada).
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { isValidElement, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -51,7 +54,7 @@ describe("a home V6 (ONLINE-001)", () => {
     expect([home.get("Ver modelos de iPhone no boleto"), home.get("Ver modelos de celular no boleto"), home.get("Ver loja"), home.get("Ir para a loja")])
       .toEqual(["/loja#iphone", "/loja#celular", "/loja", "/loja"]);
     const externos = new Set([...destinos(Inicio()), ...destinos(topoDaLoja())].map(([, href]) => href).filter((href) => /^https?:/.test(href)));
-    expect([...externos].sort()).toEqual([ATENDIMENTO, "https://www.apple.com/br/iphone-18-pro/", "https://www.mi.com/br/product/poco-f9-ultra/"].sort());
+    expect([...externos]).toEqual([ATENDIMENTO]);
   });
 
   it("a home tem um título só; o topo da loja tem o dele e leva ao catálogo real", () => {
@@ -64,8 +67,32 @@ describe("a home V6 (ONLINE-001)", () => {
   it("nada promete estoque, preço, aprovação ou ativação pelo site", () => {
     for (const pagina of [texto(Inicio()), texto(topoDaLoja())]) {
       expect(pagina).not.toMatch(/em estoque|pronta entrega|R\$|aprovação garantida|aprovado na hora|ativado automaticamente(?! pelo)/i);
-      expect(pagina).toContain("sem indicação de estoque");
+      expect(pagina).toContain("sem indicação de modelo nem de estoque");
     }
+  });
+
+  it("os aparelhos são a ilustração própria, dita como ilustração, sem modelo nem ficha técnica; cada imagem existe", () => {
+    const publico = fileURLToPath(new URL("../../../public", import.meta.url));
+    const paginas = [Inicio(), topoDaLoja()];
+    const imagens = elementos(paginas).filter((e) => e.type === "img");
+    expect(imagens.length).toBeGreaterThanOrEqual(5);
+    for (const img of imagens) {
+      const caminhos = [img.props.src as string, ...String(img.props.srcSet ?? "").split(",").map((s) => s.trim().split(" ")[0] ?? "").filter(Boolean)];
+      for (const caminho of caminhos) {
+        expect(caminho).toMatch(/^\/vitrine\/aparelhos\/ilustracao-(iphone|celular)-(800|1600)\.webp$/);
+        expect(existsSync(`${publico}${caminho}`), caminho).toBe(true);
+      }
+      expect(img.props.alt === "" || String(img.props.alt).startsWith("Ilustração"), String(img.props.alt)).toBe(true);
+    }
+    for (const figura of elementos(paginas).filter((e) => e.type === "figure")) {
+      expect(elementos(figura.props.children).filter((e) => e.type === "figcaption").map(texto)).toEqual(["Ilustração, não é foto do aparelho."]);
+    }
+    for (const pagina of paginas.map(texto)) expect(pagina).not.toMatch(/Pro Max|Ultra|POCO|Galaxy|\d+\s?(GB|MP|mAh|Hz)\b|polegadas|megapixel/i);
+    // o CSS só aponta para arquivos que existem (o globo parado; as texturas de fora saíram)
+    const css = readFileSync(fileURLToPath(new URL("./vitrine.css", import.meta.url)), "utf8");
+    const urls = [...css.matchAll(/url\('(\/vitrine\/[^']+)'\)/g)].map((m) => m[1] ?? "");
+    expect(urls).toEqual(["/vitrine/texturas/globo-parado.webp"]);
+    for (const url of urls) expect(existsSync(`${publico}${url}`), url).toBe(true);
   });
 });
 
