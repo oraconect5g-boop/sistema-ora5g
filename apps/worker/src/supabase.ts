@@ -7,6 +7,7 @@ import type { BancoDoCartao, LinkDoCartaoAConferir, LinkDoCartaoACriar } from ".
 import type { AssinaturaAConferir, AssinaturaACriar, BancoDasAssinaturas } from "./pagamentos/assinaturas.ts";
 import type { AvisoParaEnviar, BancoDosAvisos, ResultadoDoAviso } from "./avisos/processar.ts";
 import type { BancoConnect } from "./connect/processar.ts";
+import type { AnuncioNaFila, AutorizacaoNaFila, AvisoNaFila, BancoDosMarketplaces, ContaGuardada } from "./marketplaces/processar.ts";
 import type { BancoWhatsApp, EnvioParaFazer, ResultadoDoEnvio } from "./whatsapp/processar.ts";
 import { mensagemSegura, type DesfechoDoConvite, type ServicoIdentidade } from "./identidade.ts";
 
@@ -189,5 +190,30 @@ export function bancoWhatsApp(cliente: SupabaseClient): BancoWhatsApp {
       const { data, error } = await cliente.storage.from("notas").createSignedUrl(caminho, segundos);
       return error || !data?.signedUrl ? null : data.signedUrl;
     },
+  };
+}
+
+// Funções marketplace_worker_* (só service_role; lote MKTPL-b, ADR-028): a fila dos avisos, as contas com os tokens
+// cifrados, os pedidos e os anúncios dos marketplaces. O banco confere tudo de novo.
+export function bancoDosMarketplaces(cliente: SupabaseClient): BancoDosMarketplaces {
+  const rpc = async <T>(nome: string, argumentos: Record<string, unknown>): Promise<T> => {
+    const { data, error } = await cliente.rpc(nome, argumentos);
+    if (error) throw error;
+    return data as T;
+  };
+  return {
+    ligarFila: async (canal, impressao) => { await rpc("marketplace_worker_ligar_fila", { p_canal: canal, p_impressao: impressao }); },
+    autorizacoes: async (canal) => (await rpc<AutorizacaoNaFila[] | null>("marketplace_worker_autorizacoes", { p_canal: canal })) ?? [],
+    concluirAutorizacao: (autorizacao, contas, motivo) => rpc("marketplace_worker_autorizacao_concluir", { p_autorizacao: autorizacao, p_contas: contas, p_motivo: motivo }),
+    contas: async (canal) => (await rpc<ContaGuardada[] | null>("marketplace_worker_contas", { p_canal: canal })) ?? [],
+    atualizarConta: async (conta, tokens, motivo, reautorizar) => {
+      await rpc("marketplace_worker_conta_atualizar", { p_conta: conta, p_tokens: tokens, p_motivo: motivo, p_reautorizar: reautorizar });
+    },
+    avisos: async (canal, limite) => (await rpc<AvisoNaFila[] | null>("marketplace_worker_avisos", { p_canal: canal, p_limite: limite })) ?? [],
+    concluirAviso: (aviso, situacao, motivo) => rpc("marketplace_worker_aviso_concluir", { p_aviso: aviso, p_situacao: situacao, p_motivo: motivo }),
+    gravarPedido: (conta, pedido) => rpc("marketplace_worker_pedido_gravar", { p_conta: conta, p_pedido: pedido }),
+    consultaFeita: async (conta, ate) => { await rpc("marketplace_worker_consulta_feita", { p_conta: conta, p_ate: ate }); },
+    anuncios: async (canal, limite) => (await rpc<AnuncioNaFila[] | null>("marketplace_worker_anuncios", { p_canal: canal, p_limite: limite })) ?? [],
+    resultadoDoAnuncio: (anuncio, resultado) => rpc("marketplace_worker_anuncio_resultado", { p_anuncio: anuncio, p_resultado: resultado }),
   };
 }

@@ -5250,13 +5250,14 @@ export type Database = {
           atualizado_em: string
           bruto_centavos: number
           canal: string
+          conta_id: string | null
           criado_em: string
           data: string
           data_repasse: string | null
           frete_centavos: number | null
           id: string
           id_externo: string
-          importacao_id: string
+          importacao_id: string | null
           liquido_centavos: number | null
           organizacao_id: string
           reembolsos_centavos: number | null
@@ -5267,13 +5268,14 @@ export type Database = {
           atualizado_em?: string
           bruto_centavos: number
           canal: string
+          conta_id?: string | null
           criado_em?: string
           data: string
           data_repasse?: string | null
           frete_centavos?: number | null
           id?: string
           id_externo: string
-          importacao_id: string
+          importacao_id?: string | null
           liquido_centavos?: number | null
           organizacao_id: string
           reembolsos_centavos?: number | null
@@ -5284,13 +5286,14 @@ export type Database = {
           atualizado_em?: string
           bruto_centavos?: number
           canal?: string
+          conta_id?: string | null
           criado_em?: string
           data?: string
           data_repasse?: string | null
           frete_centavos?: number | null
           id?: string
           id_externo?: string
-          importacao_id?: string
+          importacao_id?: string | null
           liquido_centavos?: number | null
           organizacao_id?: string
           reembolsos_centavos?: number | null
@@ -9958,6 +9961,32 @@ export type Database = {
         Args: { p_fim: string; p_inicio: string; p_unidade?: string }
         Returns: Json
       }
+      marketplace_anuncio_encerrar: { Args: { p_anuncio: string }; Returns: Json }
+      marketplace_anuncio_salvar: {
+        Args: {
+          p_conta: string
+          p_id_externo: string
+          p_preco_centavos: number
+          p_quantidade: number
+          p_sku: string
+          p_unidade: string
+          p_variacao_externa: string
+        }
+        Returns: Json
+      }
+      marketplace_autorizacao_iniciar: {
+        Args: { p_canal: string; p_impressao: string; p_verificador: string }
+        Returns: Json
+      }
+      marketplace_autorizacao_receber: {
+        Args: { p_canal: string; p_codigo: string; p_estado: string }
+        Returns: Json
+      }
+      marketplace_aviso_receber: {
+        Args: { p_aviso: Json; p_canal: string; p_token: string }
+        Returns: string
+      }
+      marketplace_contas_painel: { Args: never; Returns: Json }
       marketplace_importar: {
         Args: {
           p_arquivo: string
@@ -9988,6 +10017,49 @@ export type Database = {
       }
       marketplace_repasses_painel: {
         Args: { p_fim: string; p_inicio: string }
+        Returns: Json
+      }
+      marketplace_worker_anuncio_resultado: {
+        Args: { p_anuncio: string; p_resultado: Json }
+        Returns: string
+      }
+      marketplace_worker_anuncios: {
+        Args: { p_canal: string; p_limite: number }
+        Returns: Json
+      }
+      marketplace_worker_autorizacao_concluir: {
+        Args: { p_autorizacao: string; p_contas: Json; p_motivo: string }
+        Returns: Json
+      }
+      marketplace_worker_autorizacoes: { Args: { p_canal: string }; Returns: Json }
+      marketplace_worker_aviso_concluir: {
+        Args: { p_aviso: string; p_motivo: string; p_situacao: string }
+        Returns: string
+      }
+      marketplace_worker_avisos: {
+        Args: { p_canal: string; p_limite: number }
+        Returns: Json
+      }
+      marketplace_worker_consulta_feita: {
+        Args: { p_ate: string; p_conta: string }
+        Returns: boolean
+      }
+      marketplace_worker_conta_atualizar: {
+        Args: {
+          p_conta: string
+          p_motivo: string
+          p_reautorizar: boolean
+          p_tokens: Json
+        }
+        Returns: boolean
+      }
+      marketplace_worker_contas: { Args: { p_canal: string }; Returns: Json }
+      marketplace_worker_ligar_fila: {
+        Args: { p_canal: string; p_impressao: string }
+        Returns: boolean
+      }
+      marketplace_worker_pedido_gravar: {
+        Args: { p_conta: string; p_pedido: Json }
         Returns: Json
       }
       metas_definir: {

@@ -50,6 +50,11 @@ describe("proxy de sessão", () => {
     // ORG-007a: a tela do código já tem sessão (a senha passou) e a renova; a Segurança da conta fica em /conta.
     for (const caminho of ["/entrar/codigo", "/conta/seguranca"]) expect(cobre(caminho), caminho).toBe(true);
   });
+
+  it("MKTPL-b: a conexão das contas dos marketplaces renova a sessão do dono; os avisos dos canais ficam de fora (sem login)", () => {
+    for (const caminho of ["/api/marketplaces/mercadolivre/conectar", "/api/marketplaces/tiktokshop/retorno"]) expect(cobre(caminho), caminho).toBe(true);
+    for (const caminho of ["/api/webhooks/mercadolivre", "/api/webhooks/tiktokshop", "/api/pagamentos/asaas"]) expect(cobre(caminho), caminho).toBe(false);
+  });
 });
 
 // Lote VEL-a (ORA-QUAL-010; ADR-010): o proxy confere o token com getClaims(). Com token de chave ASSIMÉTRICA a

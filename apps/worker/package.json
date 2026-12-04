@@ -11,7 +11,8 @@
     "identidade": "node src/executar-identidade.ts",
     "connect": "node src/executar-connect.ts",
     "whatsapp": "node src/executar-whatsapp.ts",
-    "avisos": "node src/executar-avisos.ts"
+    "avisos": "node src/executar-avisos.ts",
+    "marketplaces": "node src/executar-marketplaces.ts"
   },
   "dependencies": {
     "@next/env": "16.4.6",
