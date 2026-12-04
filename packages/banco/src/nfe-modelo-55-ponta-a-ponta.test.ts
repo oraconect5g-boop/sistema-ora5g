@@ -14,8 +14,8 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, cpf, criarBanco, reversao, type Sessao } from "./banco-de-teste";
-import { ids, montarCenario } from "./cenario";
+import { cnpj, comoUsuario, cpf, criarBanco, reversao, type Sessao } from "./banco-de-teste";
+import { ids, montarCenario, RAIZ } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
 let db: PGlite;
@@ -383,5 +383,51 @@ describe("NFE55-b2, cadastro rápido atômico", () => {
     const removido = await estadoDoCadastroRapido(venda);
     expect(await tentar(ana, CADASTRAR_NA_VENDA, params)).toMatchObject({ codigo: "OR004" });
     expect(await estadoDoCadastroRapido(venda)).toEqual(removido);
+  });
+});
+
+// Fluxo K do roteiro de 04/12: a loja sem CNPJ, liberada para vender pela referência comercial (ORG-ELEG), vende e pede a
+// nota como qualquer loja; a emissão espera a identidade fiscal da própria loja (o documento da referência não é emitente).
+// Sem a referência, a venda nova volta a ser recusada (OR038) e o pedido aberto continua esperando, sem sumir.
+describe("fluxo K do roteiro: loja liberada pela referência comercial", () => {
+  it("abre, reserva e conclui a venda; a nota é pedida e aprovada, mas a emissão espera o CNPJ da loja; sem a referência, a venda nova é recusada", async () => {
+    const documentoC = cnpj(RAIZ, "0093");
+    for (const [sql, params] of [
+      ["update public.unidades set cnpj = null where id = any($1::uuid[])", [[ids.lojaB, ids.lojaC]]],
+      ["insert into privado.referencias_comerciais (unidade_id, organizacao_id, cnpj) values ($1, $2, $3)", [ids.lojaC, ids.organizacao, documentoC]],
+      ["update public.unidades set unidade_referencia_comercial_id = $2 where id = $1", [ids.lojaB, ids.lojaC]],
+    ] as const) await db.query(sql, [...params]);
+    const bia = await naLoja(ids.vendedorAB, ids.lojaB);
+    const dono = await naLoja(ids.dono, ids.lojaB);
+    const capa = async () => (await db.query<{ quantidade: number; reservado: number }>(
+      "select quantidade::int, reservado::int from public.estoque_saldos where unidade_id = $1 and variante_id = $2", [ids.lojaB, cat.capa])).rows[0]!;
+    const inicio = await capa();
+
+    // A venda: aberta, a capa reservada no carrinho e baixada na conclusão.
+    await valor(bia, "select public.abrir_caixa(10000, $1) as v", [chave("caixa")]);
+    const venda = await valor<string>(bia, "select public.criar_venda($1) as v", [chave("venda")]);
+    await valor(bia, "select public.adicionar_item($1, $2, null, 1, $3) as v", [venda, cat.capa, chave("item")]);
+    expect(await capa()).toEqual({ quantidade: inicio.quantidade, reservado: inicio.reservado + 1 });
+    await valor(bia, "select public.concluir_venda($1, $2::jsonb, '{}'::jsonb, $3) as v", [venda, JSON.stringify([{ meio: "dinheiro", valor: 7_900 }]), chave("concluir")]);
+    expect(await capa()).toEqual({ quantidade: inicio.quantidade - 1, reservado: inicio.reservado });
+
+    // A nota ao consumidor, pedida pela vendedora e aprovada pelo dono, como em qualquer loja.
+    const pedido = await valor<string>(bia, SOLICITAR, [venda, "{}", chave("nota")]);
+    expect(await valor<string>(dono, "select public.notas_decidir($1, true, null) as v", [pedido])).toBe("aprovada");
+    const naFila = async () => (await valor<Record<string, number>>(dono, PENDENCIAS)).notas;
+    const fila = await naFila();
+    // A emissão espera o CNPJ da própria loja: nem o documento da referência nem o CNPJ de outra loja da rede servem.
+    for (const documento of [documentoC, cnpjA]) {
+      expect(await tentar(dono, REGISTRAR, [pedido, chaveDaNfe(960, documento)])).toMatchObject({ codigo: "22023", mensagem: "A chave de acesso não é do CNPJ desta loja" });
+    }
+    const situacao = async () => (await db.query("select situacao, chave_acesso from public.notas_pedidos where id = $1", [pedido])).rows;
+    expect(await situacao()).toEqual([{ situacao: "aprovada", chave_acesso: null }]);
+    expect(await naFila()).toBe(fila);
+
+    // Sem a referência, a loja B não tem cadastro comercial: a venda nova é recusada e o pedido aberto segue esperando.
+    await db.query("update public.unidades set unidade_referencia_comercial_id = null where id = $1", [ids.lojaB]);
+    expect(await tentar(bia, "select public.criar_venda($1) as v", [chave("venda")])).toMatchObject({ codigo: "OR038" });
+    expect(await situacao()).toEqual([{ situacao: "aprovada", chave_acesso: null }]);
+    expect(await naFila()).toBe(fila);
   });
 });
