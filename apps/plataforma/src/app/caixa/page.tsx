@@ -10,7 +10,7 @@ import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, BotaoLink, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
-import { ERROS_DA_SAIDA, lerNomes, lerSaidas, OK_DA_SAIDA } from "../../lib/caixa/saidas";
+import { ERROS_DA_SAIDA, horaDoPedido, lerNomes, lerSaidas, OK_DA_SAIDA } from "../../lib/caixa/saidas";
 import { centavosDoBanco } from "../../lib/dinheiro";
 import { brl } from "../../lib/formato";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../lib/parametros";
@@ -30,7 +30,8 @@ type Parametros = { erro?: ValorDeParametro; ok?: ValorDeParametro; saida?: Valo
 
 // Caixa do operador na loja do turno (ADR-004): resumo por meio, suprimento, sangria, saída autorizada
 // (L7c) e fechamento. Quem confere caixa (caixa.conferir: gerente e dono) autoriza as saídas e vê os
-// caixas fechados da loja para conferir. Num banco ainda sem a migration do L7c, os quadros das saídas
+// caixas fechados da loja para conferir, com quem fechou e quando, e os caixas que outras pessoas deixaram abertos
+// na loja (só leitura: cada pessoa fecha o próprio). Num banco ainda sem a migration do L7c, os quadros das saídas
 // dizem que a função não está disponível e o resto do caixa segue igual.
 export default async function Caixa({ searchParams }: { searchParams: Promise<Parametros> }) {
   const parametros = await searchParams;
@@ -44,17 +45,19 @@ export default async function Caixa({ searchParams }: { searchParams: Promise<Pa
   // VEL-b: a permissão vem no molde da sessão; o que depende só dela vai na mesma rodada do caixa aberto, e os nomes
   // de quem pediu a saída vão junto com os movimentos. Três rodadas com o molde, em vez de quatro.
   const confere = permite(sessao, "caixa.conferir");
-  const [aberto, fechados, paraAutorizar] = await Promise.all([
+  const [aberto, fechados, abertosDaLoja, paraAutorizar] = await Promise.all([
     supabase.from("caixas").select("id, aberto_em, fundo_centavos").eq("operador_id", usuario.id).eq("unidade_id", unidade).eq("situacao", "aberto").maybeSingle(),
     confere ? supabase.from("caixas").select("id, operador_id, fechado_em, esperado_centavos, contado_centavos, diferenca_centavos, observacao_fechamento").eq("unidade_id", unidade).eq("situacao", "fechado").order("fechado_em", { ascending: false }).limit(20) : { data: [], error: null },
+    confere ? supabase.from("caixas").select("id, operador_id, aberto_em, fundo_centavos").eq("unidade_id", unidade).eq("situacao", "aberto").order("aberto_em") : { data: [], error: null },
     confere ? lerSaidas(supabase, { pendentesDaLoja: unidade }) : null,
   ]);
   if (aberto.error) throw new FalhaDoServico("caixa");
-  if (fechados.error) throw new FalhaDoServico("caixa_detalhes");
+  if (fechados.error || abertosDaLoja.error) throw new FalhaDoServico("caixa_detalhes");
+  const outrosAbertos = abertosDaLoja.data.filter((c) => c.operador_id !== usuario.id);
   const [movimentos, minhas, nomes] = await Promise.all([
     aberto.data ? supabase.from("caixa_movimentos").select("tipo, meio, valor_centavos").eq("caixa_id", aberto.data.id) : { data: [], error: null },
     aberto.data ? lerSaidas(supabase, { caixa: aberto.data.id }) : null,
-    paraAutorizar?.estado === "ok" ? lerNomes(supabase, paraAutorizar.dados.map((s) => s.pedidaPor)) : new Map<string, string>(),
+    lerNomes(supabase, [...(paraAutorizar?.estado === "ok" ? paraAutorizar.dados.map((s) => s.pedidaPor) : []), ...fechados.data.map((c) => c.operador_id), ...outrosAbertos.map((c) => c.operador_id)]),
   ]);
   if (movimentos.error) throw new FalhaDoServico("caixa_detalhes");
   const porMeio = new Map<string, number>();
@@ -85,7 +88,7 @@ export default async function Caixa({ searchParams }: { searchParams: Promise<Pa
         </Cartao>
       ) : (
         <>
-          <Cartao titulo="Meu caixa aberto" icone={Wallet}>
+          <Cartao titulo="Meu caixa aberto" subtitulo={`Aberto em ${horaDoPedido(aberto.data.aberto_em)}`} icone={Wallet}>
             <dl className="numeros grid grid-cols-2 items-baseline gap-1 text-sm">
               <dt className="font-semibold">Dinheiro esperado na gaveta</dt>
               <dd className="text-right text-lg font-semibold">{naGaveta !== undefined ? brl(naGaveta) : "Sem lançamento"}</dd>
@@ -123,6 +126,16 @@ export default async function Caixa({ searchParams }: { searchParams: Promise<Pa
 
       {!urgente && quadroDeAutorizar}
 
+      {outrosAbertos.length > 0 && (
+        <Cartao titulo="Outros caixas abertos nesta loja" subtitulo="Cada pessoa fecha o próprio caixa.">
+          <ul className="divide-y divide-borda">
+            {outrosAbertos.map((c) => (
+              <li key={c.id} className="numeros py-2 text-sm">{nomes?.get(c.operador_id) ?? "nome indisponível"} · aberto em {horaDoPedido(c.aberto_em)} · fundo {brl(centavosDoBanco(c.fundo_centavos))}</li>
+            ))}
+          </ul>
+        </Cartao>
+      )}
+
       {confere && (
         <Cartao titulo="Caixas fechados para conferir">
           {fechados.data.length === 0 ? <p className="text-sm text-suave">Nenhum caixa fechado esperando conferência.</p> : (
@@ -131,6 +144,7 @@ export default async function Caixa({ searchParams }: { searchParams: Promise<Pa
                 const diferenca = centavosDoBanco(c.diferenca_centavos ?? 0);
                 return (
                   <li key={c.id} className="space-y-2 py-3 text-sm">
+                    <p className="font-medium">{nomes?.get(c.operador_id) ?? "nome indisponível"}{c.fechado_em && ` · fechado em ${horaDoPedido(c.fechado_em)}`}</p>
                     <p className="numeros">Esperado {brl(centavosDoBanco(c.esperado_centavos ?? 0))} · contado {brl(centavosDoBanco(c.contado_centavos ?? 0))} · {diferenca === 0 ? <Selo tom="sucesso" ponto>sem diferença</Selo> : <Selo tom="perigo" ponto>diferença {brl(diferenca)}</Selo>}</p>
                     {c.observacao_fechamento && <p className="text-xs text-suave">Explicação: {c.observacao_fechamento}</p>}
                     {c.operador_id !== usuario.id ? (

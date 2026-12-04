@@ -175,6 +175,8 @@ describe("/caixa: quem está com o caixa aberto pede a saída (L7c)", () => {
     const t = visivel(await pagina());
     expect(t).toContain("Dinheiro esperado na gaveta R$ 80,00");
     expect(t).toContain("Cartão na maquininha PicPay R$ 50,00");
+    // Quando o caixa abriu (no fuso de São Paulo): um caixa esquecido aberto de outro dia aparece.
+    expect(t).toContain("Meu caixa aberto Aberto em 13/11, 09:00");
   });
 
   it("pede com valor e motivo e acompanha os pedidos deste caixa: o pendente pode ser cancelado, o negado mostra o motivo", async () => {
@@ -226,14 +228,40 @@ describe("/caixa: o gerente ou o dono autoriza (L7c)", () => {
       { saida: S1, decisao: "autorizar" }, { saida: S1, decisao: "negar" },
     ]);
     // Alguém espera no balcão: o quadro de autorizar vem antes de tudo.
-    expect(cartoes(tela)).toEqual(["Saídas para autorizar", "Abrir caixa", "Caixas fechados para conferir"]);
+    expect(cartoes(tela)).toEqual(["Saídas para autorizar", "Abrir caixa", "Outros caixas abertos nesta loja", "Caixas fechados para conferir"]);
   });
 
   it("só o próprio pedido pendente: o quadro fica no lugar de sempre, depois do caixa", async () => {
     cenario.tabelas.caixa_saidas = cenario.tabelas.caixa_saidas?.filter((s) => s.pedida_por === GERENTE) ?? [];
     const tela = await pagina();
-    expect(cartoes(tela)).toEqual(["Meu caixa aberto", "Suprimento ou sangria", "Saída de dinheiro", "Fechar caixa", "Saídas para autorizar", "Caixas fechados para conferir"]);
+    expect(cartoes(tela)).toEqual(["Meu caixa aberto", "Suprimento ou sangria", "Saída de dinheiro", "Fechar caixa", "Saídas para autorizar", "Outros caixas abertos nesta loja", "Caixas fechados para conferir"]);
     expect(formularios(tela).filter((f) => f.acao === "decidirSaida")).toEqual([]);
+  });
+
+  it("vê os caixas que outras pessoas deixaram abertos na loja (quem, desde quando, o fundo), sem botão; os fechados dizem de quem são e quando fecharam", async () => {
+    (cenario.tabelas.caixas ??= []).push(
+      { id: CAIXA_DE_FORA, operador_id: ANA, unidade_id: OUTRA, situacao: "aberto", aberto_em: "2026-11-10T12:00:00Z", fundo_centavos: 7_000 },
+      { id: "00000000-0000-4000-9000-0000000000c4", operador_id: ANA, unidade_id: LOJA, situacao: "fechado", aberto_em: "2026-11-12T11:00:00Z", fundo_centavos: 10_000,
+        fechado_em: "2026-11-12T21:30:00Z", esperado_centavos: 15_000, contado_centavos: 15_000, diferenca_centavos: 0, observacao_fechamento: null },
+    );
+    const tela = await pagina();
+    const t = visivel(tela);
+    expect(t).toContain("Outros caixas abertos nesta loja Cada pessoa fecha o próprio caixa. Ana Teste · aberto em 13/11, 09:00 · fundo R$ 100,00");
+    // O próprio caixa fica no quadro de sempre; o da outra loja não aparece.
+    expect(t).not.toContain("Gerente Teste · aberto em");
+    expect(t).not.toContain("R$ 70,00");
+    expect(t).toContain("Ana Teste · fechado em 12/11, 18:30 Esperado R$ 150,00 · contado R$ 150,00 · sem diferença");
+    // Ler não muda nada: o único formulário a mais é o de conferir o fechado.
+    expect(formularios(tela).map((f) => f.acao)).toEqual(["decidirSaida", "decidirSaida", "movimentarCaixa", "pedirSaida", "cancelarSaida", "fecharCaixa", "conferirCaixa"]);
+    expect(cenario.filtros).toEqual(expect.arrayContaining([`caixas unidade_id=${LOJA}`, "caixas situacao=aberto", "caixas situacao=fechado"]));
+  });
+
+  it("a vendedora não vê o caixa de outra pessoa: a loja inteira nem é lida", async () => {
+    cenario.usuario = ANA;
+    cenario.confere = false;
+    const tela = await pagina();
+    expect(cartoes(tela)).not.toContain("Outros caixas abertos nesta loja");
+    expect(cenario.filtros.filter((f) => f.startsWith("caixas "))).toEqual([`caixas operador_id=${ANA}`, `caixas unidade_id=${LOJA}`, "caixas situacao=aberto"]);
   });
 
   it("nome de quem pediu não lido: o pedido aparece sem nome inventado", async () => {

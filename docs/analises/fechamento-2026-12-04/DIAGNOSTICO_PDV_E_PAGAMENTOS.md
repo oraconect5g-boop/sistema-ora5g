@@ -1,6 +1,6 @@
-# Setores 05 e 06: PDV e pagamentos (04/12/2026)
+# Setores 05, 06 e 07: PDV, pagamentos e caixa (04/12/2026)
 
-Recorte: 04/12/2026, das 14h10 às 14h35 (Brasília). Fontes: o código da `main` `6038c7f` e os testes do repositório. Nada foi gravado no site nem no banco da homologação: as provas novas rodam no banco descartável, com dados fictícios.
+Recorte: 04/12/2026, das 14h10 às 14h35 (setores 05 e 06) e das 14h25 às 14h40 (setor 07), em Brasília. Fontes: o código da `main` `6038c7f` (setor 07: `6008e45`), os testes do repositório e, no setor 07, uma leitura do banco da homologação. Nada foi gravado no site nem no banco da homologação: as provas novas rodam no banco descartável, com dados fictícios.
 
 ## 1. O caminho do balcão (etapa 5)
 
@@ -93,14 +93,48 @@ A prova no site é a de 21/11 (vendas nº 9 a 11 da loja de teste). Rodar de nov
 | Estorno total | `vendas.test.ts` ("concluída: só a gerência cancela, com estorno no caixa…"); `pix-da-asaas-no-caixa.test.ts` |
 | Estorno parcial | `pagamento-pelo-site.test.ts` ("o estorno parcial não passa como pago…"); `devolucao.test.ts` (devolução de parte dos itens) |
 
-## 3. O que falta
+## 3. O caixa, os recebíveis e a conciliação (etapa 7)
+
+O caixa é por pessoa e por loja (ADR-004): cada um abre o seu com o fundo de troco, e a venda só conclui no caixa aberto de quem vende, na loja do turno (OR008).
+
+| Item do roteiro | Prova |
+|---|---|
+| Abertura, fundo, responsável e loja | `vendas.test.ts` ("caixa: um aberto por pessoa e loja…"); `regressao-j3b.test.ts` (o fundo no livro do caixa) |
+| Suprimento e sangria | `vendas.test.ts` (a sangria não passa do dinheiro); `integridade-lote2.test.ts` |
+| Dinheiro, pagamentos eletrônicos e troco | `vendas.test.ts` ("dinheiro com troco…", "misto com cartão e Pix…"); `regressao-j3b.test.ts` (cada forma num lançamento) |
+| Fechamento: esperado, contado e diferença | `vendas.test.ts` (a diferença exige explicação); `apps/plataforma/src/app/caixa/caixa.test.ts` |
+| Aprovação das saídas | `caixa-saida.test.ts` (a vendedora pede, o gerente ou o dono autoriza; ninguém autoriza o próprio) |
+| Conferência por quem pode | `vendas.test.ts` ("caixas fecham e conferem"); o banco recusa conferir o próprio caixa |
+| Recebíveis por adquirente | `recebiveis.test.ts` |
+| Repasses das financeiras e taxas | `financeiras-a-receber.test.ts` (a diferença do repasse é a taxa); `repasses-atrasados.test.ts`; `extratos.test.ts` (o resumo com as taxas) |
+| Estornos | `vendas.test.ts` (o estorno no caixa); `debito-do-extrato-e-estorno.test.ts` |
+| Conciliação dos extratos | `extratos.test.ts`; `pagamentos-conciliacao.test.ts`; `financeiro-conciliacao.test.ts` |
+| A venda mista sem receita, recebível ou saldo em dobro | `financeiro-conferencia.test.ts` ("os três lados fecham"); `regressao-j3b.test.ts` |
+
+**O caixa aberto na Santa Cândida comercial** (leitura do banco às 14h25; nada fechado nem alterado):
+
+- é o único caixa que essa loja já teve: aberto em 02/12 às 11h33 por uma conta com o papel de dono;
+- tem só o fundo de troco de R$ 100,00, nenhuma venda, nenhum outro lançamento e nenhum pedido de saída;
+- só essa conta, nessa loja, usa esse caixa. Ele não impede ninguém: cada vendedor abre o próprio caixa;
+- a mesma conta tem mais 2 caixas abertos nas lojas de teste (desde 12/11 e 21/11), e uma conta de vendedor tem 1 (desde 26/11). Os quatro são os únicos caixas abertos no banco.
+
+Fechar ou manter esse caixa é decisão do proprietário. Para fechar, a própria conta conta o dinheiro na tela do caixa e outra pessoa confere.
+
+**O que a tela não mostrava, e passa a mostrar** (`apps/plataforma/src/app/caixa/page.tsx`, só leitura, sem mudança no banco):
+
+1. quando o caixa abriu: um caixa esquecido aberto de outro dia parecia aberto hoje;
+2. para quem confere (gerente e dono), os caixas que outras pessoas deixaram abertos na loja, com o nome, desde quando e o fundo. Antes, um caixa aberto só aparecia para quem o abriu;
+3. nos caixas fechados para conferir, de quem é cada um e quando fechou. Antes, só os valores apareciam.
+
+## 4. O que falta
 
 1. **Maquininhas da Santa Cândida** (provedor e identificador): sem elas, o cartão entra sem a maquininha ligada à venda, e a conciliação por maquininha fica sem par.
 2. **Chaves da Asaas**, para ligar o Pix e o cartão automáticos no caixa, e o **contrato e a chave da PicPay**, para o PAY-013.
 3. **Cancelar uma venda paga em várias formas:** não há teste explícito com três formas (o cancelamento com estorno no caixa está provado com uma).
 4. **Mudar a quantidade no carrinho** é feito em dois passos. Um botão direto pede uma função nova no banco, ou seja, uma migration, e a autorização do proprietário.
 
-## 4. Não conferido nesta rodada
+## 5. Não conferido nesta rodada
 
 - O comprovante impresso ou na tela com as três formas: provado no site em 21/11, não de novo hoje.
 - As formas automáticas com o provedor de verdade: dependem das chaves e do sim do proprietário.
+- O caixa: as mudanças da tela foram provadas com a sessão e o banco simulados (`caixa.test.ts`); no site, só depois da publicação, por quem confere caixa.
