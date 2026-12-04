@@ -9,7 +9,8 @@ import { lerContagens, lerPendencias, montarPendencias } from "./pendencias";
 const LOJA = "00000000-0000-4000-8000-0000000000cc";
 const EU = "00000000-0000-4000-8000-0000000000aa";
 
-function clienteSimulado(resposta: { data: unknown; error: { code: string } | null }) {
+type RespostaSimulada = { data: unknown; error: { code: string } | null };
+function clienteSimulado(resposta: RespostaSimulada, outras: Record<string, RespostaSimulada> = {}) {
   const chamadas = { rpc: [] as string[], from: [] as string[] };
   const consulta = (nome: string) => {
     chamadas.from.push(nome);
@@ -22,7 +23,7 @@ function clienteSimulado(resposta: { data: unknown; error: { code: string } | nu
   const supabase = {
     rpc: async (nome: string) => {
       chamadas.rpc.push(nome);
-      return nome === "pendencias_da_loja" ? resposta : { data: null, error: { code: "PGRST202" } };
+      return nome === "pendencias_da_loja" ? resposta : (outras[nome] ?? { data: null, error: { code: "PGRST202" } });
     },
     from: consulta,
   };
@@ -87,6 +88,41 @@ describe("VEL-c — as pendências numa ida só", () => {
     for (const resposta of [{ data: null, error: { code: "57014" } }, { data: { aprovacoes: "dois" }, error: null }]) {
       const { supabase } = clienteSimulado(resposta);
       await expect(lerPendencias(supabase, { usuario: EU, unidade: LOJA, permissoes: new Set(["desconto.aprovar"]) })).rejects.toThrow();
+    }
+  });
+
+  it("a IA (ADR-031): o orçamento do mês a 80% ou mais é um alerta do Dono que conta 1 no emblema; abaixo, nada", () => {
+    expect(montarPendencias({}, null, LOJA, 79)).toEqual([]);
+    expect(montarPendencias({}, null, LOJA, null)).toEqual([]);
+    expect(montarPendencias({}, null, LOJA, 81)).toEqual([
+      { rotulo: "Orçamento da IA no fim", detalhe: "81% do mês já usado", href: "/ia#orcamento", icone: "orcamento_da_ia", quantidade: 1, alerta: true },
+    ]);
+    expect(montarPendencias({}, null, LOJA, 103).map((p) => [p.rotulo, p.detalhe, p.quantidade])).toEqual([
+      ["Orçamento da IA esgotado", "a IA parou de aceitar pedidos neste mês", 1],
+    ]);
+  });
+
+  it("a IA: só quem tem ia.gerir pergunta o orçamento, ao mesmo tempo que as contagens; banco sem a função, o alerta some", async () => {
+    const semIa = clienteSimulado({ data: {}, error: null }, { ia_orcamento_aviso: { data: { percentual: 90 }, error: null } });
+    expect(await lerPendencias(semIa.supabase, { usuario: EU, unidade: LOJA, permissoes: new Set(["desconto.aprovar"]) })).toEqual([]);
+    expect(semIa.chamadas.rpc).toEqual(["pendencias_da_loja"]);
+
+    const dono = clienteSimulado({ data: {}, error: null }, { ia_orcamento_aviso: { data: { percentual: 90 }, error: null } });
+    const lista = await lerPendencias(dono.supabase, { usuario: EU, unidade: LOJA, permissoes: new Set(["ia.gerir"]) });
+    expect(lista.map((p) => [p.rotulo, p.quantidade, p.alerta])).toEqual([["Orçamento da IA no fim", 1, true]]);
+    expect(dono.chamadas.rpc).toEqual(["pendencias_da_loja", "ia_orcamento_aviso"]);
+
+    // Sem orçamento ou sem uso o banco devolve nulo; sem a migration da IA, a função não existe: nada aparece.
+    for (const resposta of [{ data: null, error: null }, { data: null, error: { code: "PGRST202" } }, { data: null, error: { code: "42883" } }]) {
+      const { supabase } = clienteSimulado({ data: {}, error: null }, { ia_orcamento_aviso: resposta });
+      expect(await lerPendencias(supabase, { usuario: EU, unidade: LOJA, permissoes: new Set(["ia.gerir"]) }), JSON.stringify(resposta)).toEqual([]);
+    }
+  });
+
+  it("a IA: outra falha da função, ou resposta estranha, derruba quem pediu (zero inventado não)", async () => {
+    for (const resposta of [{ data: null, error: { code: "57014" } }, { data: { percentual: "90" }, error: null }, { data: { percentual: -1 }, error: null }, { data: [90], error: null }]) {
+      const { supabase } = clienteSimulado({ data: {}, error: null }, { ia_orcamento_aviso: resposta });
+      await expect(lerPendencias(supabase, { usuario: EU, unidade: LOJA, permissoes: new Set(["ia.gerir"]) }), JSON.stringify(resposta)).rejects.toThrow();
     }
   });
 });

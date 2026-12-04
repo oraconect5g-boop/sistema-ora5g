@@ -1,4 +1,4 @@
-import { Activity, ArrowRightLeft, Building2, CalendarClock, ChartColumn, ChartLine, ClipboardCheck, ContactRound, CreditCard, FileText, FileUp, Filter, Globe, HandCoins, House, Landmark, MessageCircle, MessagesSquare, Package, PackagePlus, PiggyBank, PlugZap, Receipt, ReceiptText, Rocket, Scale, ScrollText, ShoppingCart, Signal, Tags, Target, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
+import { Activity, ArrowRightLeft, Building2, CalendarClock, ChartColumn, ChartLine, ClipboardCheck, ContactRound, CreditCard, FileText, FileUp, Filter, Globe, HandCoins, House, Landmark, MessageCircle, MessagesSquare, Package, PackagePlus, PiggyBank, PlugZap, Receipt, ReceiptText, Rocket, Scale, ScrollText, ShoppingCart, Signal, Sparkles, Tags, Target, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
 
 const ICONES: Record<string, LucideIcon> = {
   inicio: House,
@@ -17,6 +17,7 @@ const ICONES: Record<string, LucideIcon> = {
   funil: Filter,
   agenda: CalendarClock,
   conversas: MessagesSquare,
+  ia: Sparkles,
   conciliacao: Scale,
   maquininhas: CreditCard,
   financeiras: HandCoins,

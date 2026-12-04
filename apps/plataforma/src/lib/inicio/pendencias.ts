@@ -51,12 +51,14 @@ export function lerContagens(dado: unknown): Contagens {
 export async function lerPendencias(supabase: Cliente, { usuario, unidade, permissoes }: { usuario: string; unidade: string; permissoes: ReadonlySet<string> }): Promise<Pendencia[]> {
   // Divergências das notas (L10b) ainda não conferidas, da loja do turno, nos últimos 90 dias: a outra ida, ao mesmo tempo.
   const noventaDias = intervaloDoPeriodo("noventa_dias", hojeEmSaoPaulo());
-  const [numaIda, divergenciasDasNotas] = await Promise.all([
+  const [numaIda, divergenciasDasNotas, usoDaIa] = await Promise.all([
     supabase.rpc("pendencias_da_loja"),
     // Sem a função no banco (migration do L10b ainda não aplicada), o alerta some; outro erro derruba quem pediu.
     permissoes.has("nota.aprovar")
       ? divergenciasAbertas(supabase, unidade, noventaDias.inicio, noventaDias.fim).catch(() => { throw new FalhaDoServico("inicio_divergencias"); })
       : null,
+    // O orçamento da IA do mês (ADR-031), só para o Dono (ia.gerir): a outra ida, ao mesmo tempo.
+    permissoes.has("ia.gerir") ? lerUsoDaIa(supabase) : null,
   ]);
   let contagens: Contagens;
   if (numaIda.error) {
@@ -69,11 +71,36 @@ export async function lerPendencias(supabase: Cliente, { usuario, unidade, permi
       throw new FalhaDoServico("inicio_pendencias");
     }
   }
-  return montarPendencias(contagens, divergenciasDasNotas, unidade);
+  return montarPendencias(contagens, divergenciasDasNotas, unidade, usoDaIa);
 }
 
-/** As pendências na ordem de sempre; os alertas só quando há o que ver (zero não é pendência de ninguém). */
-export function montarPendencias(c: Contagens, divergenciasDasNotas: number | null, unidade: string): Pendencia[] {
+/** O alerta do orçamento da IA começa aqui (em % do orçamento do mês, com as reservas). */
+export const ALERTA_DA_IA_EM = 80;
+
+/**
+ * A porcentagem do orçamento da IA do mês já usada (public.ia_orcamento_aviso; ADR-031). Nulo: sem orçamento, sem uso ou
+ * banco ainda sem a função (migration da IA não aplicada: o alerta some). Outro erro ou forma estranha derruba quem pediu.
+ */
+export async function lerUsoDaIa(supabase: Cliente): Promise<number | null> {
+  const { data, error } = await supabase.rpc("ia_orcamento_aviso");
+  if (error) {
+    if (FUNCAO_AUSENTE.has(error.code)) return null;
+    throw new FalhaDoServico("inicio_ia");
+  }
+  if (data === null) return null;
+  try {
+    if (!ehObjeto(data)) throw new RespostaInesperada("ia_orcamento_aviso");
+    return contagem(data, "percentual");
+  } catch {
+    throw new FalhaDoServico("inicio_ia");
+  }
+}
+
+/**
+ * As pendências na ordem de sempre; os alertas só quando há o que ver (zero não é pendência de ninguém). O orçamento da
+ * IA (usoDaIa, em %) conta 1 no emblema: a porcentagem vai no texto.
+ */
+export function montarPendencias(c: Contagens, divergenciasDasNotas: number | null, unidade: string, usoDaIa: number | null = null): Pendencia[] {
   const pendencia = (chave: ChaveDaContagem, rotulo: string, detalhe: string, href: string, icone: NomeDoIconeDaPendencia): Pendencia | null => {
     const quantidade = c[chave];
     return quantidade === undefined ? null : { rotulo, detalhe, href, icone, quantidade, alerta: false };
@@ -105,6 +132,13 @@ export function montarPendencias(c: Contagens, divergenciasDasNotas: number | nu
     alerta("cobrancas_a_retomar", "Cobranças a retomar", "chegou o dia de voltar à financeira", "/pagamentos/financeiras", "cobranca_a_retomar"),
     divergenciasDasNotas !== null && divergenciasDasNotas > 0
       ? { rotulo: "Notas com divergência", detalhe: "a conferir, em 90 dias", href: enderecoDaConciliacao("noventa_dias", unidade), icone: "nota_com_divergencia", quantidade: divergenciasDasNotas, alerta: true } satisfies Pendencia
+      : null,
+    usoDaIa !== null && usoDaIa >= ALERTA_DA_IA_EM
+      ? {
+        rotulo: usoDaIa >= 100 ? "Orçamento da IA esgotado" : "Orçamento da IA no fim",
+        detalhe: usoDaIa >= 100 ? "a IA parou de aceitar pedidos neste mês" : `${usoDaIa}% do mês já usado`,
+        href: "/ia#orcamento", icone: "orcamento_da_ia", quantidade: 1, alerta: true,
+      } satisfies Pendencia
       : null,
   ].filter((p): p is Pendencia => p !== null);
 }

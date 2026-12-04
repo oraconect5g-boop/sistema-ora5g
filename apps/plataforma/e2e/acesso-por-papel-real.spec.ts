@@ -18,9 +18,10 @@ import {
   resumoDasVendas, tabelaDoCartao, VENDEDOR,
 } from "./telas-reais";
 
-// As telas do menu de cada papel, sem o Início (lib/acesso/menu.ts, com as permissões de cada papel no banco em 19/11/2026).
+// As telas do menu de cada papel, sem o Início (lib/acesso/menu.ts, com as permissões de cada papel no banco em 19/11/2026;
+// o Assistente de IA desde a migration da IA, 04/12, ADR-031: ia.sugerir do vendedor e da gerência, nada ao administrador).
 const MENU_DO_VENDEDOR = [
-  "Vender", "Vendas", "Reservas do site", "Clientes", "Funil de oportunidades", "Agenda", "Conversas do WhatsApp", "Caixa", "Ora Connect", "Assistência",
+  "Vender", "Vendas", "Reservas do site", "Clientes", "Funil de oportunidades", "Agenda", "Conversas do WhatsApp", "Assistente de IA", "Caixa", "Ora Connect", "Assistência",
   "Estoque e conferência", "Transferências entre lojas", "Catálogo e fotos", "Metas e desempenho",
 ];
 const MENU_DO_GERENTE = [
@@ -49,12 +50,13 @@ const AVISOS: Record<string, { aviso: string; titulo: string }> = {
   "/reservas-do-site": { aviso: "Só quem vende nesta loja atende as reservas do site.", titulo: "Reservas do site" },
   "/metas": { aviso: "As metas são do dono, da gerência e de cada vendedor (as próprias).", titulo: "Metas e desempenho" },
   "/integracoes": { aviso: "Só o Dono cola e troca as chaves das integrações.", titulo: "Central de integrações" },
+  "/ia": { aviso: "A IA é de quem atende (a sugestão) e da gerência e do Dono (a base, as análises e o orçamento).", titulo: "Assistente de IA" },
 };
 const PROIBIDAS: Record<string, readonly string[]> = {
   [VENDEDOR]: ["/financeiro", "/relatorios", "/equipe", "/lojas", "/auditoria", "/produtos", "/entregas", "/contas-a-pagar", "/pagamentos/conciliacao",
     "/pagamentos/maquininhas", "/operacao", "/integracoes"],
   [GERENTE_A]: ["/equipe", "/lojas", "/produtos", "/entregas", "/integracoes"],
-  [ADMINISTRADOR]: ["/vender", "/reservas-do-site", "/contas-a-pagar", "/pagamentos/conciliacao", "/pagamentos/maquininhas", "/metas", "/integracoes"],
+  [ADMINISTRADOR]: ["/vender", "/reservas-do-site", "/contas-a-pagar", "/pagamentos/conciliacao", "/pagamentos/maquininhas", "/metas", "/integracoes", "/ia"],
 };
 
 /** As telas dos atalhos do Início (o mesmo menu da pessoa, sem o Início), em ordem alfabética. */

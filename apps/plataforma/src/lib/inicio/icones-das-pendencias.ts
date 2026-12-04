@@ -1,7 +1,7 @@
 // O ícone de cada pendência (Início e sino do topo, G6). A leitura devolve só o nome (vai pela rede até o sino); a tela
 // troca o nome pelo ícone daqui.
 import {
-  AlarmClock, ArrowRightLeft, BadgePercent, Banknote, CreditCard, FileClock, FileText, FileUp, FileWarning, Gift, HandCoins, PackageCheck, PackageMinus, PhoneCall, RadioTower, ReceiptText,
+  AlarmClock, ArrowRightLeft, BadgePercent, Banknote, CreditCard, FileClock, FileText, FileUp, FileWarning, Gauge, Gift, HandCoins, PackageCheck, PackageMinus, PhoneCall, RadioTower, ReceiptText,
   RotateCcw, Scale, Send, ShieldAlert, SignalZero, Undo2, Wallet, Wrench, type LucideIcon,
 } from "lucide-react";
 
@@ -34,6 +34,8 @@ export const ICONES_DAS_PENDENCIAS = {
   importacao: FileUp,
   // SAUDE-a (ADR-012): a venda concluída sem o pedido da nota.
   venda_sem_nota: FileWarning,
+  // A IA pela API da Claude (ADR-031): o orçamento do mês a 80% ou mais, só para o Dono.
+  orcamento_da_ia: Gauge,
 } as const satisfies Record<string, LucideIcon>;
 
 export type NomeDoIconeDaPendencia = keyof typeof ICONES_DAS_PENDENCIAS;

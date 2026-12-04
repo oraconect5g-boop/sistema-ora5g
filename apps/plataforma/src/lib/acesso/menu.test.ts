@@ -4,9 +4,9 @@ import { montarMenu, PAGINAS_REAIS } from "./menu";
 
 // Permissões de cada papel no banco (matriz do ADR-002, papel_permissoes), só as que o menu usa.
 const PAPEL = {
-  vendedor: ["venda.registrar", "caixa.abrir", "estoque.consultar", "connect.operar", "cliente.buscar", "crm.atender", "metas.ver_propria", "os.abrir"],
-  gerente: ["venda.registrar", "venda.ver_unidade", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir", "metas.gerir", "metas.ver_unidade", "conta_pagar.gerir", "os.abrir", "os.gerir"],
-  dono: ["venda.registrar", "venda.ver_unidade", "venda.ver_todas", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "usuarios.gerir", "unidades.gerir", "catalogo.gerir", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir", "metas.gerir", "metas.ver_unidade", "metas.ver_propria", "conta_pagar.gerir", "resultado.ver", "previsao.ver", "os.abrir", "os.gerir", "integracoes.chaves"],
+  vendedor: ["venda.registrar", "caixa.abrir", "estoque.consultar", "connect.operar", "cliente.buscar", "crm.atender", "metas.ver_propria", "os.abrir", "ia.sugerir"],
+  gerente: ["venda.registrar", "venda.ver_unidade", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir", "metas.gerir", "metas.ver_unidade", "conta_pagar.gerir", "os.abrir", "os.gerir", "ia.sugerir", "ia.base", "ia.analisar"],
+  dono: ["venda.registrar", "venda.ver_unidade", "venda.ver_todas", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "usuarios.gerir", "unidades.gerir", "catalogo.gerir", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir", "metas.gerir", "metas.ver_unidade", "metas.ver_propria", "conta_pagar.gerir", "resultado.ver", "previsao.ver", "os.abrir", "os.gerir", "integracoes.chaves", "ia.sugerir", "ia.base", "ia.analisar", "ia.gerir"],
   administrador: ["venda.ver_todas", "estoque.consultar", "auditoria.ver", "usuarios.gerir", "unidades.gerir", "catalogo.gerir"],
   tecnico: ["os.orcar"],
 } as const;
@@ -15,7 +15,7 @@ const menu = (papel: keyof typeof PAPEL) => montarMenu(new Set(PAPEL[papel]));
 describe("menu único das telas reais", () => {
   it("vendedor: vende, vê as próprias vendas, caixa, Connect, estoque e catálogo; da gestão, só as próprias metas", () => {
     const m = menu("vendedor");
-    expect(m.visiveis).toEqual(["inicio", "vender", "vendas", "reservas_site", "clientes", "funil", "agenda", "conversas", "caixa", "connect", "assistencia", "estoque", "transferencias", "catalogo", "metas"]);
+    expect(m.visiveis).toEqual(["inicio", "vender", "vendas", "reservas_site", "clientes", "funil", "agenda", "conversas", "ia", "caixa", "connect", "assistencia", "estoque", "transferencias", "catalogo", "metas"]);
     expect(m.atalhos).toEqual(["inicio", "vender", "vendas", "estoque"]);
     expect(m.grupos.map((g) => g.grupo)).toEqual(["Operação", "Clientes", "Estoque e catálogo", "Gestão"]);
     expect(m.grupos.find((g) => g.grupo === "Gestão")?.paginas).toEqual(["metas"]);
@@ -129,8 +129,19 @@ describe("menu único das telas reais", () => {
     for (const papel of ["dono", "gerente", "vendedor"] as const) expect(menu(papel).visiveis).toContain("conversas");
     for (const papel of ["administrador", "tecnico"] as const) expect(menu(papel).visiveis).not.toContain("conversas");
     expect(PAGINAS_REAIS.conversas).toMatchObject({ caminho: "/atendimento", grupo: "Clientes", icone: "conversas", titulo: "Conversas do WhatsApp" });
-    expect(menu("vendedor").grupos.find((g) => g.grupo === "Clientes")?.paginas).toEqual(["clientes", "funil", "agenda", "conversas"]);
+    expect(menu("vendedor").grupos.find((g) => g.grupo === "Clientes")?.paginas).toEqual(["clientes", "funil", "agenda", "conversas", "ia"]);
     expect(menu("vendedor").atalhos).toEqual(["inicio", "vender", "vendas", "estoque"]);
+  });
+
+  it("assistente de IA (ADR-031): quem atende (dono, gerente e vendedor), em Clientes, depois das conversas; administrador e técnico não; fora dos atalhos", () => {
+    for (const papel of ["dono", "gerente", "vendedor"] as const) expect(menu(papel).visiveis).toContain("ia");
+    for (const papel of ["administrador", "tecnico"] as const) expect(menu(papel).visiveis).not.toContain("ia");
+    expect(PAGINAS_REAIS.ia).toMatchObject({ caminho: "/ia", grupo: "Clientes", icone: "ia", titulo: "Assistente de IA" });
+    // Qualquer uma das quatro permissões abre a tela (a tela mostra só a parte de cada uma); o banco confere de novo.
+    for (const permissao of ["ia.sugerir", "ia.base", "ia.analisar", "ia.gerir"]) expect(montarMenu(new Set([permissao])).visiveis).toContain("ia");
+    // Banco sem a migration da IA: ninguém tem as permissões, e o item não aparece (nem para quem atende).
+    expect(montarMenu(new Set(["crm.atender", "cliente.buscar", "venda.registrar"])).visiveis).not.toContain("ia");
+    for (const papel of ["dono", "gerente", "vendedor"] as const) expect(menu(papel).atalhos).not.toContain("ia");
   });
 
   it("conciliação e maquininhas (L7a): gerência da loja (dono e gerente) em Gestão; vendedor, administrador e técnico não", () => {
