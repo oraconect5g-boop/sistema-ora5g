@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { descricao as ga4 } from "@ora5g/dominio/integracoes/google-ga4/descricao";
 import { descricao as metaConversoes } from "@ora5g/dominio/integracoes/meta-conversoes/descricao";
+import { descricao as devolucao, estaLigada as devolucaoLigada } from "../devolucao/descricao.ts";
 import { descricao as mercadoLivre } from "../marketplaces/mercado-livre/descricao.ts";
 import { descricao as shopee } from "../marketplaces/shopee/descricao.ts";
 import { descricao as tiktokShop } from "../marketplaces/tiktok-shop/descricao.ts";
@@ -55,6 +56,16 @@ describe("os descricao.ts entram na junção", () => {
       const item = INTEGRACOES_DA_MATRIZ.find((i) => i.id === id);
       expect(item?.variaveis.filter((n) => !item.opcionais.includes(n)).sort(), id).toEqual([...d.variaveis].sort());
     }
+  });
+
+  it("a devolução pelo site (lote 4) não tem cartão: lê as chaves do cartão da Asaas e liga junto com ele", () => {
+    const asaas = INTEGRACOES_DA_MATRIZ.find((i) => i.id === "pagamento_online");
+    expect(devolucao.variaveis.filter((n) => !asaas?.variaveis.includes(n))).toEqual([]);
+    const chaves = { ASAAS_AMBIENTE: "sandbox", ASAAS_API_KEY: CHAVE_DE_TESTE, ASAAS_EMAIL_DOS_AVISOS: "avisos@exemplo.invalid" };
+    expect(conferir("pagamento_online", chaves)).toMatchObject({ ligada: true, erro: null });
+    expect(devolucaoLigada(leitor(chaves))).toBe(true);
+    expect(devolucaoLigada(leitor({ ...chaves, ASAAS_AMBIENTE: "producao" }))).toBe(false);
+    expect(integracoesDoWorker().map((i) => i.item.id)).not.toContain(devolucao.id);
   });
 
   it("o de mesmo id substitui o item e a regra da matriz; o novo entra com a regra dele", () => {
