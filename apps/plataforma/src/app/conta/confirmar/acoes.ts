@@ -35,6 +35,9 @@ export async function confirmarComCodigo(dados: FormData) {
   if (!supabase) redirect("/entrar?erro=configuracao");
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect("/entrar");
+  const situacao = await supabase.rpc("situacao_da_sessao").maybeSingle();
+  if (situacao.error || !situacao.data) redirect(enderecoDaConfirmacao(volta, "falha"));
+  if (situacao.data.segundo_fator_pendente === null) redirect(enderecoDaConfirmacao(volta));
   const lista = await supabase.auth.mfa.listFactors();
   if (lista.error) redirect(enderecoDaConfirmacao(volta, "falha"));
   const celulares = celularesCadastrados(lista.data);

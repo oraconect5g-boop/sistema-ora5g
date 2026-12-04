@@ -23,9 +23,10 @@ export default async function Confirmar({ searchParams }: { searchParams: Promis
   const situacao = await supabase.rpc("situacao_da_sessao").maybeSingle();
   if (situacao.error) throw new FalhaDoServico("situacao_da_sessao");
   if (situacao.data?.segundo_fator_pendente === true) redirect("/entrar/codigo");
+  const erro = chaveDoCatalogo(ERROS_DA_CONFIRMACAO, parametros.erro);
+  if (situacao.data?.segundo_fator_pendente === null) return telaDaConfirmacao(data.user.email, volta, [], erro);
   const fatores = await supabase.auth.mfa.listFactors();
   if (fatores.error) throw new FalhaDoServico("mfa");
   const celulares = celularesCadastrados(fatores.data);
-  const erro = chaveDoCatalogo(ERROS_DA_CONFIRMACAO, parametros.erro);
   return telaDaConfirmacao(data.user.email, volta, celulares, erro);
 }

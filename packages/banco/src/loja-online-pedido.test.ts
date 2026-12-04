@@ -2,11 +2,13 @@
 // com carrinho, reservado de uma vez para retirar e pagar na loja. Até 3 unidades numa loja; tudo ou nada; cada unidade é
 // uma reserva do site ligada ao pedido, pela mesma regra da reserva avulsa. O pedido conta como um compromisso do WhatsApp.
 // A loja atende o pedido numa venda só, ou cancela. Dados FICTÍCIOS; cada teste numa transação desfeita.
+import { readFileSync } from "node:fs";
+
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
-import { ids, montarCenario } from "./cenario";
+import { cnpj, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { ids, montarCenario, RAIZ } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
 let db: PGlite;
@@ -56,6 +58,101 @@ const pedidoDoCodigo = async (codigo: string) =>
 const publicar = () => db.query("update public.produtos set publicar_online = true where id = any($1)", [[cat.produtoAparelho, cat.produtoCapa]]);
 
 describe("o pedido pelo visitante (ONLINE-d)", () => {
+  it("J09: a loja sem CNPJ próprio só anuncia e atende com referência comercial explícita, direta e ativa, usando seu próprio estoque", async () => {
+    await publicar();
+    const vitrine = () => comoUsuario(db, null, async () => (await db.query<{v: {produtos: {id: string; disponivel: boolean}[]}}>(
+      "select public.loja_vitrine($1, null, $2) as v", [ids.organizacao, cat.celulares])).rows[0]?.v);
+    const lojasDoAparelho = () => comoUsuario(db, null, async () => (await db.query<{v: {variantes: {lojas: {id: string; disponibilidade: string}[]}[]}}>(
+      "select public.loja_produto($1, $2) as v", [ids.organizacao, cat.produtoAparelho])).rows[0]?.v?.variantes.flatMap((v) => v.lojas) ?? []);
+    await db.query("update public.unidades set cnpj = null where id = any($1)", [[ids.lojaA, ids.lojaC]]);
+    const antesB = await saldo(ids.lojaB, cat.aparelho);
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);
+    expect(await recusaAoVisitante([ids.organizacao, ids.lojaA, JSON.stringify([{ variante: cat.aparelho }]), "Cliente", "41987650234", chave("p")])).toBe("OR038");
+
+    const lojaA = await naLoja(ids.vendedorA, ids.lojaA);
+    expect(await recusaALoja(lojaA, "select public.criar_venda($1) as v", [chave("pdv")])).toBe("OR038");
+    // A mesma raiz não libera a Loja C e o vendedor não consegue mapear a sua loja.
+    const mapear = "update public.unidades set unidade_referencia_comercial_id = $2 where id = $1";
+    expect(await recusaALoja(lojaA, mapear, [ids.lojaA, ids.lojaB])).toBe("42501");
+    expect(await erroDe(() => db.query(mapear, [ids.lojaA, ids.lojaOutraOrg]))).toBe("23503");
+    expect(await erroDe(() => db.query(mapear, [ids.lojaA, ids.lojaA]))).toBe("23514");
+    // A própria identidade comercial tem precedência, mesmo se houver referência sem CNPJ.
+    await db.query(mapear, [ids.lojaB, ids.lojaC]);
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaB)).toBe(true);
+    await db.query(mapear, [ids.lojaB, null]);
+    // Uma referência sem CNPJ próprio não habilita a loja, mesmo apontando para uma terceira loja.
+    await db.query(mapear, [ids.lojaC, ids.lojaB]);
+    await db.query(mapear, [ids.lojaA, ids.lojaC]);
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);
+    await db.query(mapear, [ids.lojaC, null]);
+    await db.query(mapear, [ids.lojaA, ids.lojaB]);
+    // A Loja B agora depende de identidade comercial privada, sem mudar empresa ou emissor fiscal.
+    await db.query("update public.unidades set cnpj = null where id = $1", [ids.lojaB]);
+    const cadastroFiscal = () => db.query(
+      "select empresa_id, cnpj, unidade_emissora_id from public.unidades where id = $1", [ids.lojaB]);
+    const fiscalAntes = (await cadastroFiscal()).rows;
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);
+    const cadastrar = "insert into privado.referencias_comerciais (unidade_id, organizacao_id, cnpj) values ($1, $2, $3)";
+    const documento = cnpj(RAIZ, "0090");
+    expect(await erroDe(() => db.query(cadastrar, [ids.lojaB, ids.outraOrganizacao, documento]))).toBe("23503");
+    expect(await erroDe(() => db.query(cadastrar, [ids.lojaB, ids.organizacao, RAIZ]))).toBe("23514");
+    expect(await recusaALoja(lojaA, cadastrar, [ids.lojaB, ids.organizacao, documento])).toBe("42501");
+    expect(await recusaALoja(lojaA, "select cnpj from privado.referencias_comerciais")).toBe("42501");
+    expect(await comoUsuario(db, null, () => erroDe(() => db.query("select cnpj from privado.referencias_comerciais")))).toBe("42501");
+    await db.query(cadastrar, [ids.lojaB, ids.organizacao, documento]);
+    expect((await cadastroFiscal()).rows).toEqual(fiscalAntes);
+    expect(JSON.stringify(await vitrine())).not.toContain(documento);
+    const detalhePublico = await comoUsuario(db, null, () =>
+      db.query("select public.loja_produto($1, $2) as v", [ids.organizacao, cat.produtoAparelho]));
+    expect(JSON.stringify(detalhePublico.rows)).not.toContain(documento);
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaB)).toBe(true);
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaC)).toBe(false);
+    await db.query("update public.unidades set status = 'inativa' where id = $1", [ids.lojaB]);
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);
+    await db.query("update public.unidades set status = 'ativa' where id = $1", [ids.lojaB]);
+    await db.query("update public.empresas set status = 'inativa' where id = $1", [ids.empresa]);
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);
+    await db.query("update public.empresas set status = 'ativa' where id = $1", [ids.empresa]);
+    expect((await vitrine())?.produtos).toContainEqual(expect.objectContaining({id: cat.produtoAparelho, disponivel: true}));
+    expect(await lojasDoAparelho()).toContainEqual(expect.objectContaining({id: ids.lojaA, preco_centavos: 149900}));
+    expect(await recusaAoVisitante([ids.organizacao, ids.lojaOutraOrg, JSON.stringify([{ variante: cat.aparelho }]), "Cliente", "41987650234", chave("p")])).toBe("OR036");
+
+    const antesA = await saldo(ids.lojaA, cat.aparelho);
+    const p = await pedir([cat.aparelho], ids.lojaA, "41987650234");
+    expect(p).toMatchObject({situacao: "reservado", loja: {nome: "Loja A"}, total_centavos: 149900});
+    expect(await saldo(ids.lojaA, cat.aparelho)).toMatchObject({reservado: (antesA?.reservado ?? 0) + 1});
+    expect(await saldo(ids.lojaB, cat.aparelho)).toEqual(antesB);
+    const pedido = await pedidoDoCodigo(p.codigo);
+    const lojaB = await naLoja(ids.gerenteB, ids.lojaB);
+    const atender = "select public.loja_pedido_atender($1, $2) as v";
+    expect(await recusaALoja(lojaB, atender, [pedido.id, chave("atender")])).not.toBeNull();
+    expect(await comoLoja(lojaA, atender, [pedido.id, chave("atender")])).toMatchObject({venda: expect.any(String)});
+    expect(await saldo(ids.lojaB, cat.aparelho)).toEqual(antesB);
+    const migracao = "20261202103000_elegibilidade_comercial_por_regiao.sql";
+    const executar = (pasta: "migrations" | "reversao") =>
+      db.exec(readFileSync(new URL(`../supabase/${pasta}/${migracao}`, import.meta.url), "utf8"));
+    expect(await erroDe(() => executar("reversao"))).toBe("55000");
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(true);
+    // Remover só o vínculo desta fixture. A referência restante também impede a reversão.
+    await db.query(mapear, [ids.lojaA, null]);
+    expect(await erroDe(() => executar("reversao"))).toBe("55000");
+    expect((await db.query("select cnpj from privado.referencias_comerciais where unidade_id = $1", [ids.lojaB])).rows)
+      .toEqual([{ cnpj: documento }]);
+    // Trocar por um vínculo isolado sem referência privada, ainda na fixture.
+    await db.query("delete from privado.referencias_comerciais where unidade_id = $1", [ids.lojaB]);
+    await db.query(mapear, [ids.lojaA, ids.lojaB]);
+    expect(await erroDe(() => executar("reversao"))).toBe("55000");
+    expect((await db.query("select unidade_referencia_comercial_id from public.unidades where id = $1", [ids.lojaA])).rows)
+      .toEqual([{ unidade_referencia_comercial_id: ids.lojaB }]);
+    await db.query(mapear, [ids.lojaA, null]);
+    await executar("reversao");
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);
+    await executar("migrations");
+    // Reaplicar a migração não religa unidades automaticamente.
+    expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);
+  });
+
+
   it("reserva o carrinho de uma vez: o código do pedido, o total do balcão, uma reserva por unidade; o WhatsApp só em privado", async () => {
     await publicar();
     const capaAntes = await saldo(ids.lojaA, cat.capa);
