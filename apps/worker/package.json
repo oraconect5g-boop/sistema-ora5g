@@ -13,6 +13,7 @@
     "integracoes": "node src/executar-integracoes.ts",
     "whatsapp": "node src/executar-whatsapp.ts",
     "avisos": "node src/executar-avisos.ts",
+    "marketplaces": "node src/executar-marketplaces.ts",
     "medicao": "node src/executar-medicao.ts"
   },
   "dependencies": {

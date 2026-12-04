@@ -30,10 +30,14 @@ describe("as regras da Nogle e da Asaas (as mesmas dos executáveis delas)", () 
     expect(conferir("pagamento_online", { ...asaas, ASAAS_EMAIL_DOS_AVISOS: "sem-arroba" })).toMatchObject({ ligada: false, erro: "formato" });
   });
 
-  it("as outras da matriz ligam com tudo presente (a regra delas chega com o descricao.ts)", () => {
-    const tudo = Object.fromEntries((INTEGRACOES_DA_MATRIZ.find((i) => i.id === "shopee")?.variaveis ?? []).map((n) => [n, "x"]));
-    expect(conferir("shopee", tudo)).toMatchObject({ ligada: true, erro: null });
-    expect(conferir("shopee", {})).toMatchObject({ ligada: false, erro: null, presentes: [] });
+  it("as outras da matriz ligam com tudo presente; as do lote 3 seguem a regra do descricao.ts delas (o formato)", () => {
+    const tudo = (id: string) => Object.fromEntries((INTEGRACOES_DA_MATRIZ.find((i) => i.id === id)?.variaveis ?? []).map((n) => [n, "x"]));
+    expect(conferir("meta_ads", tudo("meta_ads"))).toMatchObject({ ligada: true, erro: null });
+    expect(conferir("meta_ads", {})).toMatchObject({ ligada: false, erro: null, presentes: [] });
+    for (const id of ["google_ga4", "meta_conversoes", "picpay_online", "whatsapp", "mercadolivre", "shopee", "tiktokshop"]) {
+      expect(conferir(id, tudo(id)), id).toMatchObject({ ligada: false, erro: "formato" });
+      expect(conferir(id, {}), id).toMatchObject({ ligada: false, erro: null, presentes: [] });
+    }
   });
 });
 

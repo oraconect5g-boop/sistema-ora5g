@@ -8,6 +8,9 @@ import { estaLigada as metaConversoesLigada } from "@ora5g/dominio/integracoes/m
 
 import { ehTipoDeChave } from "../connect/cliente-nogle.ts";
 import { estaLigada as picpayLigada } from "../pagamentos/picpay/descricao.ts";
+import { estaLigada as mercadoLivreLigado } from "../marketplaces/mercado-livre/descricao.ts";
+import { estaLigada as shopeeLigada } from "../marketplaces/shopee/descricao.ts";
+import { estaLigada as tiktokShopLigada } from "../marketplaces/tiktok-shop/descricao.ts";
 import { estaLigada as whatsappLigada } from "../whatsapp/descricao.ts";
 import { oQueFaltaParaOsPagamentos } from "../pagamentos/configuracao.ts";
 
@@ -30,6 +33,9 @@ const REGRAS_DA_MATRIZ: Readonly<Record<string, (ler: Leitor) => boolean>> = {
   meta_conversoes: metaConversoesLigada,
   picpay_online: picpayLigada,
   whatsapp: whatsappLigada,
+  mercadolivre: mercadoLivreLigado,
+  shopee: shopeeLigada,
+  tiktokshop: tiktokShopLigada,
 };
 
 export type IntegracaoDoWorker = { item: ItemDaCentral; estaLigada?: (ler: Leitor) => boolean };

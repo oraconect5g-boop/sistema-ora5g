@@ -108,6 +108,10 @@ const FORMULARIOS_COMUNS_ACEITOS: Record<string, string> = {
   // busca da vitrine pública: não tem botão (a pessoa confirma no teclado) e a página troca inteira pelo navegador,
   // que mostra o próprio carregamento; funciona sem JavaScript, o que importa numa página aberta ao público
   "app/loja/VitrineDaLoja.tsx": '"/loja"',
+  // o Conectar dos marketplaces (MKTPL-b, ADR-028): a rota cria o state e o PKCE e responde 303 para um endereço de
+  // FORA (a autorização no canal, OAuth), pelo POST comum do navegador, que sai da página e mostra o próprio
+  // carregamento. Tocar duas vezes só cria dois pedidos de conexão (vale o que voltar; o outro vence em 15 minutos)
+  "app/relatorios/marketplaces/contas/page.tsx": "{`/api/marketplaces/${caminho}/conectar`}",
 };
 
 describe("os arquivos em que a regra se apoia", () => {

@@ -9,7 +9,8 @@
     "./fiscal": "./src/fiscal.ts",
     "./avisos": "./src/avisos.ts",
     "./integracoes": "./src/integracoes.ts",
-    "./integracoes/*": "./src/integracoes/*.ts"
+    "./integracoes/*": "./src/integracoes/*.ts",
+    "./marketplaces": "./src/marketplaces.ts"
   },
   "scripts": {
     "lint": "eslint . --max-warnings=0",
