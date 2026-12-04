@@ -9,8 +9,9 @@ export const precisaConfirmar = (erro: { code?: string } | null | undefined) => 
 
 /** As telas das ações que pedem a confirmação; a volta é uma delas (com o resto do endereço) ou o Início. */
 // QUAL-011a: o relatório dos dados do titular (/clientes/<id>/titular) também pede a confirmação. INTEG-CENTRAL: colar
-// uma chave na central de integrações do Dono (/integracoes) também.
-const VOLTAS = ["/equipe", "/aprovacoes", "/notas", "/caixa", "/clientes", "/integracoes"] as const;
+// uma chave na central de integrações do Dono (/integracoes) também. PicPay (03/12/2026): o estorno pela PicPay, que o
+// Dono pede em Reservas do site.
+const VOLTAS = ["/equipe", "/aprovacoes", "/notas", "/caixa", "/clientes", "/integracoes", "/reservas-do-site"] as const;
 export function voltaDaConfirmacao(valor: unknown): string {
   if (typeof valor !== "string" || valor.length > 300 || valor.includes("//") || valor.includes("\\")) return "/inicio";
   const base = VOLTAS.find((v) => valor === v || valor.startsWith(`${v}?`) || valor.startsWith(`${v}#`) || valor.startsWith(`${v}/`));

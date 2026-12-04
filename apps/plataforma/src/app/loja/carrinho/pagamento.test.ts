@@ -55,3 +55,48 @@ describe("o Pix do pedido na tela (PAY-014a)", () => {
     expect(tela(pedidoCom({}), "41987650001", "falha")).toContain("Não deu para falar com o pagamento agora.");
   });
 });
+
+describe("a PicPay no pedido (03/12/2026): só aparece ligada", () => {
+  const PIX = "00020101021226ficticio-do-teste-5204000053039865802BR6304ABCD";
+  it("sem a PicPay ligada (sem as variáveis no servidor), nenhuma palavra dela: nem botão, nem texto", () => {
+    for (const html of [tela(pedidoCom({})), tela(pedidoCom({ disponivel: false })), tela(pedidoCom({ disponivel: false, picpay_disponivel: false } as Partial<Pagamento>))]) {
+      expect(html).not.toContain("PicPay");
+      expect(html).not.toContain("pagar_picpay");
+    }
+  });
+
+  it("só a PicPay ligada: o botão de sempre, que pede pela PicPay, e o aviso de que o QR aparece aqui", () => {
+    const html = tela(pedidoCom({ disponivel: false, picpay_disponivel: true } as Partial<Pagamento>));
+    expect(html).toContain("Pagar agora com Pix (R$ 158,00)");
+    expect(html).toContain('name="acao" value="pagar_picpay"');
+    expect(html).not.toContain('name="acao" value="pagar"');
+    expect(html).toContain("O QR Code do Pix aparece aqui mesmo (cobrança feita pela PicPay).");
+    // Com 5 minutos ou menos de prazo, o banco recusaria: o botão não aparece.
+    expect(tela(pedidoCom({ disponivel: false, picpay_disponivel: true } as Partial<Pagamento>, { expira_em: new Date(Date.now() + 4 * 60_000).toISOString() })))
+      .not.toContain("pagar_picpay");
+  });
+
+  it("as duas ligadas: dois botões, a Asaas primeiro, cada um dizendo onde o Pix aparece", () => {
+    const html = tela(pedidoCom({ picpay_disponivel: true } as Partial<Pagamento>));
+    const asaas = html.indexOf("Pix pela Asaas, em outra página (R$ 158,00)");
+    const picpay = html.indexOf("Pix pela PicPay, aqui mesmo (R$ 158,00)");
+    expect(asaas).toBeGreaterThan(-1);
+    expect(picpay).toBeGreaterThan(asaas);
+    for (const campo of ['name="acao" value="pagar"', 'name="acao" value="pagar_picpay"']) expect(html, campo).toContain(campo);
+  });
+
+  it("aguardando pela PicPay: o QR Code desenhado aqui, o copia e cola, o copiar, a validade e o conferir; vencido o QR, pague na loja", () => {
+    const html = tela(pedidoCom({ provedor: "picpay", situacao: "aguardando", valor_centavos: 15_800, pix: PIX, pix_expira_em: "2026-12-03T23:30:00Z" } as Partial<Pagamento>));
+    for (const trecho of ["Pague R$ 158,00 com Pix", 'aria-label="QR Code do Pix do pedido PED234"', "<path d=\"M", PIX, "Copiar o código do Pix",
+      "Vale até 03/12, 20:30", "Cobrança feita pela PicPay", "Já paguei: conferir", 'name="acao" value="ver"']) {
+      expect(html, trecho).toContain(trecho);
+    }
+    expect(html).not.toContain("target=\"_blank\"");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>.*Copiar o código do Pix/);
+    const vencido = tela(pedidoCom({ provedor: "picpay", situacao: "aguardando", valor_centavos: 15_800, pix: null, pix_expira_em: null } as Partial<Pagamento>));
+    expect(vencido).toContain("O Pix deste pedido não vale mais. Pague na loja, na retirada.");
+    expect(vencido).not.toContain("<svg");
+    expect(tela(pedidoCom({ provedor: "picpay", situacao: "criando" } as Partial<Pagamento>))).toContain("Preparando o Pix...");
+    expect(tela(pedidoCom({ provedor: "picpay", situacao: "pago", valor_centavos: 15_800 } as Partial<Pagamento>))).toContain("Pago pelo site");
+  });
+});

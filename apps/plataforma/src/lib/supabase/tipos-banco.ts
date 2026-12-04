@@ -4692,6 +4692,10 @@ export type Database = {
           divergencia: string | null
           estornado_centavos: number
           estornado_em: string | null
+          estorno_motivo: string | null
+          estorno_pedido_em: string | null
+          estorno_pedido_por: string | null
+          estorno_situacao: string | null
           id: string
           id_no_provedor: string | null
           link_desativado_em: string | null
@@ -4700,6 +4704,8 @@ export type Database = {
           organizacao_id: string
           pago_em: string | null
           pedido_id: string
+          pix_copia_e_cola: string | null
+          pix_expira_em: string | null
           provedor: string
           reservado_ate: string | null
           situacao: string
@@ -4717,6 +4723,10 @@ export type Database = {
           divergencia?: string | null
           estornado_centavos?: number
           estornado_em?: string | null
+          estorno_motivo?: string | null
+          estorno_pedido_em?: string | null
+          estorno_pedido_por?: string | null
+          estorno_situacao?: string | null
           id?: string
           id_no_provedor?: string | null
           link_desativado_em?: string | null
@@ -4725,6 +4735,8 @@ export type Database = {
           organizacao_id: string
           pago_em?: string | null
           pedido_id: string
+          pix_copia_e_cola?: string | null
+          pix_expira_em?: string | null
           provedor?: string
           reservado_ate?: string | null
           situacao?: string
@@ -4742,6 +4754,10 @@ export type Database = {
           divergencia?: string | null
           estornado_centavos?: number
           estornado_em?: string | null
+          estorno_motivo?: string | null
+          estorno_pedido_em?: string | null
+          estorno_pedido_por?: string | null
+          estorno_situacao?: string | null
           id?: string
           id_no_provedor?: string | null
           link_desativado_em?: string | null
@@ -4750,6 +4766,8 @@ export type Database = {
           organizacao_id?: string
           pago_em?: string | null
           pedido_id?: string
+          pix_copia_e_cola?: string | null
+          pix_expira_em?: string | null
           provedor?: string
           reservado_ate?: string | null
           situacao?: string
@@ -9866,6 +9884,10 @@ export type Database = {
         Args: { p_codigo: string; p_organizacao: string; p_whatsapp: string }
         Returns: Json
       }
+      loja_pagamento_pedir_picpay: {
+        Args: { p_codigo: string; p_organizacao: string; p_whatsapp: string }
+        Returns: Json
+      }
       loja_pedido_atender: {
         Args: { p_chave: string; p_pedido: string }
         Returns: Json
@@ -9890,6 +9912,7 @@ export type Database = {
         }
         Returns: Json
       }
+      loja_picpay_disponivel: { Args: never; Returns: boolean }
       loja_produto: {
         Args: { p_organizacao: string; p_produto: string }
         Returns: Json
@@ -10267,6 +10290,10 @@ export type Database = {
         Args: { p_fim: string; p_inicio: string }
         Returns: Json
       }
+      pagamentos_do_site_por_provedor: {
+        Args: { p_fim: string; p_inicio: string; p_unidade?: string }
+        Returns: Json
+      }
       pagamentos_por_terminal: {
         Args: { p_fim: string; p_inicio: string; p_unidade?: string }
         Returns: Json
@@ -10311,6 +10338,47 @@ export type Database = {
           sku: string
           variante_id: string
         }[]
+      }
+      picpay_a_cancelar: { Args: { p_limite?: number }; Returns: Json }
+      picpay_a_conferir: { Args: { p_limite?: number }; Returns: Json }
+      picpay_a_criar: { Args: { p_limite?: number }; Returns: Json }
+      picpay_aviso_receber: {
+        Args: { p_aviso: Json; p_token: string }
+        Returns: string
+      }
+      picpay_cancelamento_falhou: {
+        Args: { p_motivo: string; p_pagamento: string }
+        Returns: string
+      }
+      picpay_cobranca_registrar: {
+        Args: { p_copia_e_cola: string; p_id_no_provedor: string; p_pagamento: string }
+        Returns: string
+      }
+      picpay_consulta_aplicar: {
+        Args: { p_consulta: Json; p_pagamento: string }
+        Returns: string
+      }
+      picpay_criacao_falhou: {
+        Args: { p_definitiva: boolean; p_motivo: string; p_pagamento: string }
+        Returns: string
+      }
+      picpay_estorno_enviando: { Args: { p_pagamento: string }; Returns: boolean }
+      picpay_estorno_pedir: {
+        Args: { p_motivo: string; p_pagamento: string }
+        Returns: string
+      }
+      picpay_estorno_resultado: {
+        Args: { p_motivo: string; p_pagamento: string; p_resultado: string }
+        Returns: string
+      }
+      picpay_estornos_a_fazer: { Args: { p_limite?: number }; Returns: Json }
+      picpay_ligar: {
+        Args: { p_ambiente: string; p_impressao: string }
+        Returns: boolean
+      }
+      picpay_situacao: {
+        Args: { p_motivo: string; p_pronta: boolean }
+        Returns: boolean
       }
       preco_campanha: {
         Args: {

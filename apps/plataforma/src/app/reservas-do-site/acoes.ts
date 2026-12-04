@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { redirect } from "next/navigation";
 
+import { enderecoDaConfirmacao, precisaConfirmar } from "../../lib/acesso/confirmacao";
 import { ehUuid } from "../../lib/acesso/regras";
 import { obterSessao } from "../../lib/acesso/sessao";
 import { erroDaLoja, type ErroDaLoja } from "../../lib/loja/reserva";
@@ -65,4 +66,19 @@ export async function cancelarPedido(dados: FormData) {
   const { data, error } = await supabase.rpc("loja_pedido_cancelar", { p_pedido: pedido, p_motivo: motivo });
   if (error) redirect(`/reservas-do-site?erro=${erroDaLoja(error)}`);
   redirect(`/reservas-do-site?ok=${data === false ? "pedido_ja_cancelado" : "pedido_cancelado"}`);
+}
+
+// PicPay (03/12/2026): o Dono pede o estorno do pedido pago pela PicPay (public.picpay_estorno_pedir; o worker envia). O
+// banco confere o Dono e a senha digitada há pouco (OR033: a confirmação, e volta para cá). O estorno sem resposta vira
+// conferência e só o Dono pede de novo; ninguém reenvia sozinho.
+export async function pedirEstornoPicPay(dados: FormData) {
+  const pagamento = dados.get("pagamento");
+  const motivo = typeof dados.get("motivo") === "string" ? String(dados.get("motivo")).replace(/\s+/g, " ").trim() : "";
+  if (!ehUuid(pagamento)) redirect("/reservas-do-site?erro=nao_encontrada");
+  if (motivo.length < 3 || motivo.length > 200) redirect("/reservas-do-site?erro=motivo_estorno");
+  const { supabase } = await obterSessao({ exigirLoja: true });
+  const { data, error } = await supabase.rpc("picpay_estorno_pedir", { p_pagamento: pagamento, p_motivo: motivo });
+  if (precisaConfirmar(error)) redirect(enderecoDaConfirmacao("/reservas-do-site"));
+  if (error) redirect(`/reservas-do-site?erro=${erroDaLoja(error)}`);
+  redirect(`/reservas-do-site?ok=${data === "ja_pedido" ? "estorno_ja_pedido" : "estorno_pedido"}`);
 }

@@ -13,14 +13,16 @@
 
 // PAY-014a (24/11): o proprietário escolheu a Asaas (ADR-025); o adaptador dela está em pagamentos/asaas.ts, com o
 // contrato da documentação oficial, e usa as regras daqui (o aviso nunca confirma; a reconsulta decide).
+// PicPay, cobrança online (03/12): o adaptador dela está em pagamentos/picpay/ (o Pix com QR da API de e-commerce, pela
+// documentação oficial lida em 03/12), com as mesmas regras; as variáveis e o "aguardando chave" em picpay/configuracao.ts.
 export const PROVEDORES_DE_COBRANCA = ["picpay", "pagbank", "asaas"] as const;
 export type ProvedorDeCobranca = (typeof PROVEDORES_DE_COBRANCA)[number];
 
-/** O adaptador oficial de cada provedor, com o contrato verificado. Só o da Asaas está pronto (PAY-014a). */
-export const ADAPTADOR_PRONTO: Readonly<Record<ProvedorDeCobranca, boolean>> = { picpay: false, pagbank: false, asaas: true };
+/** O adaptador oficial de cada provedor, com o contrato verificado: a Asaas (PAY-014a) e a PicPay (03/12). */
+export const ADAPTADOR_PRONTO: Readonly<Record<ProvedorDeCobranca, boolean>> = { picpay: true, pagbank: false, asaas: true };
 
 const VARIAVEIS: Readonly<Record<ProvedorDeCobranca, readonly string[]>> = {
-  picpay: ["PICPAY_CLIENT_ID", "PICPAY_CLIENT_SECRET", "PICPAY_WEBHOOK_SECRET"],
+  picpay: ["PICPAY_AMBIENTE", "PICPAY_CLIENT_ID", "PICPAY_CLIENT_SECRET", "PICPAY_WEBHOOK_SECRET"],
   pagbank: ["PAGBANK_ENVIRONMENT", "PAGBANK_API_TOKEN"],
   asaas: ["ASAAS_AMBIENTE", "ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"],
 };

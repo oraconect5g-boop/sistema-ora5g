@@ -42,7 +42,7 @@ export const ERROS_DA_VENDA = {
   so_pela_os: "Este item só sai pela ordem de serviço: o conserto entra pela OS e a peça da assistência não se vende no PDV.",
   loja_sem_cnpj: "Esta loja ainda não está liberada para vender: falta o CNPJ da filial no cadastro da loja (Gestão → Lojas).",
   deposito: "O depósito não vende: ele guarda o estoque e abastece as lojas. Para vender, troque para uma loja (Trocar de loja).",
-  pago_pelo_site: "Este pedido foi pago pelo site: os itens dele saem pelo preço pago, sem desconto, e não saem da venda. Conclua a venda; se o cliente desistir, o estorno é pelo painel da Asaas.",
+  pago_pelo_site: "Este pedido foi pago pelo site: os itens dele saem pelo preço pago, sem desconto, e não saem da venda. Conclua a venda; se o cliente desistir, o estorno é pelo painel da Asaas ou, se foi pela PicPay, o Dono pede em Reservas do site.",
   // PAY-015a: o Pix pela Asaas no caixa.
   pix_desligado: "O Pix pela Asaas está desligado agora: use o Pix direto ou a maquininha. Ele volta quando o servidor confere a conta da Asaas.",
   pix_passa: "O Pix passa do que falta pagar nesta venda: gere o QR Code com o valor que falta.",

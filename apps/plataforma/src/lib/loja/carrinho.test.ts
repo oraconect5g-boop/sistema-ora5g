@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CARRINHO_VAZIO, codigoDoPedido, comOItem, erroDoPedido, ERROS_DO_PEDIDO, escreverCarrinho, lerCarrinho, lerPedidoDoSite, nomeDoItem, podePagarPeloSite,
-  SEM_PAGAMENTO, semOItem, type PedidoDoSite,
+  CARRINHO_VAZIO, codigoDoPedido, comOItem, erroDoPedido, ERROS_DO_PEDIDO, escreverCarrinho, FOLGA_DA_PICPAY_MS, formasDePagarPeloSite, lerCarrinho,
+  lerPedidoDoSite, nomeDoItem, podePagarPeloSite, SEM_PAGAMENTO, semOItem, type PedidoDoSite,
 } from "./carrinho";
 
 const LOJA_A = "00000000-0000-4000-8000-0000000000a1";
@@ -57,7 +57,8 @@ describe("o pedido do site", () => {
     const comPix = (pg: Record<string, unknown>) =>
       lerPedidoDoSite({ ...pedido, pagamento: { disponivel: true, situacao: null, link: null, valor_centavos: null, pago_em: null, ...pg } })?.pagamento;
     expect(comPix({ situacao: "aguardando", link: "https://sandbox.asaas.com/c/1", valor_centavos: 165_700 }))
-      .toEqual({ disponivel: true, situacao: "aguardando", link: "https://sandbox.asaas.com/c/1", valor_centavos: 165_700, pago_em: null });
+      .toEqual({ disponivel: true, situacao: "aguardando", link: "https://sandbox.asaas.com/c/1", valor_centavos: 165_700, pago_em: null,
+        provedor: null, picpay_disponivel: false, pix: null, pix_expira_em: null });
     expect(comPix({ situacao: "aguardando", link: "http://inseguro.invalid/c/1" })?.link).toBeNull();
     expect(comPix({ situacao: "pago", link: "https://sandbox.asaas.com/c/1", pago_em: "2026-11-24T15:00:00Z" })).toMatchObject({ situacao: "pago", link: null, pago_em: "2026-11-24T15:00:00Z" });
     expect(comPix({ situacao: "outra", valor_centavos: -1, pago_em: "ontem" })).toMatchObject({ situacao: null, valor_centavos: null, pago_em: null });
@@ -69,6 +70,38 @@ describe("o pedido do site", () => {
     expect(podePagarPeloSite({ ...lido, situacao: "atendido" }, antes)).toBe(false);
     expect(podePagarPeloSite({ ...lido, pagamento: { ...lido.pagamento, situacao: "falhou" } }, antes)).toBe(false);
     expect(podePagarPeloSite({ ...lido, pagamento: { ...lido.pagamento, disponivel: false } }, antes)).toBe(false);
+  });
+
+  it("a PicPay (03/12/2026): ligada só com picpay_disponivel true; o QR só aguardando, com o copia e cola e a validade; o link nunca vale para ela", () => {
+    const comPix = (pg: Record<string, unknown>) =>
+      lerPedidoDoSite({ ...pedido, pagamento: { disponivel: false, situacao: null, link: null, valor_centavos: null, pago_em: null, ...pg } })?.pagamento;
+    const PIX = "00020101021226ficticio-do-teste-5204000053039865802BR6304ABCD";
+    expect(comPix({ picpay_disponivel: true })).toMatchObject({ disponivel: false, picpay_disponivel: true, provedor: null, pix: null });
+    for (const ruim of ["sim", 1, null]) expect(comPix({ picpay_disponivel: ruim })?.picpay_disponivel, String(ruim)).toBe(false);
+    const aguardando = { provedor: "picpay", situacao: "aguardando", valor_centavos: 165_700, pix: PIX, pix_expira_em: "2026-11-19T03:00:00Z" };
+    expect(comPix(aguardando)).toMatchObject({ provedor: "picpay", situacao: "aguardando", pix: PIX, pix_expira_em: "2026-11-19T03:00:00Z", link: null });
+    expect(comPix({ ...aguardando, link: "https://picpay.invalid/c/1" })?.link).toBeNull();
+    for (const [campo, valor] of [["pix", "curto"], ["pix", `${PIX}\n`], ["pix", "x".repeat(601)], ["pix_expira_em", "amanhã"], ["situacao", "pago"], ["provedor", "outro"]] as const) {
+      expect(comPix({ ...aguardando, [campo]: valor }), `${campo}=${valor}`).toMatchObject({ pix: null, pix_expira_em: null });
+    }
+    expect(comPix({ ...aguardando, provedor: "outro" })?.provedor).toBeNull();
+  });
+
+  it("as formas de pagar agora: a Asaas primeiro; a PicPay só ligada e com mais de 5 minutos de prazo; nenhuma com pagamento começado", () => {
+    const lido = (pg: Record<string, unknown>, mais: Record<string, unknown> = {}) =>
+      lerPedidoDoSite({ ...pedido, ...mais, pagamento: { disponivel: false, situacao: null, ...pg } }) as PedidoDoSite;
+    const antes = Date.parse(pedido.expira_em) - 10 * 60_000;
+    expect(formasDePagarPeloSite(lido({}), antes)).toEqual([]);
+    expect(podePagarPeloSite(lido({}), antes)).toBe(false);
+    expect(formasDePagarPeloSite(lido({ disponivel: true }), antes)).toEqual(["asaas"]);
+    expect(formasDePagarPeloSite(lido({ picpay_disponivel: true }), antes)).toEqual(["picpay"]);
+    expect(formasDePagarPeloSite(lido({ disponivel: true, picpay_disponivel: true }), antes)).toEqual(["asaas", "picpay"]);
+    expect(podePagarPeloSite(lido({ picpay_disponivel: true }), antes)).toBe(true);
+    // Com 5 minutos ou menos de prazo, o banco recusa a PicPay (OR050): o botão dela some; o da Asaas fica até o fim.
+    const quase = Date.parse(pedido.expira_em) - FOLGA_DA_PICPAY_MS;
+    expect(formasDePagarPeloSite(lido({ disponivel: true, picpay_disponivel: true }), quase)).toEqual(["asaas"]);
+    expect(formasDePagarPeloSite(lido({ disponivel: true, picpay_disponivel: true, situacao: "criando", provedor: "picpay" }), antes)).toEqual([]);
+    expect(formasDePagarPeloSite(lido({ disponivel: true, picpay_disponivel: true }, { situacao: "vencido" }), antes)).toEqual([]);
   });
 
   it("cada recusa do banco ao pedido vira uma mensagem que existe", () => {

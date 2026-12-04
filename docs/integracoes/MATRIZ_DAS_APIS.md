@@ -1,6 +1,6 @@
 # A matriz das APIs: uma linha por integração
 
-**Atualizada em:** 25/11/2026 (lote PAY-015c: a linha da Asaas, com a assinatura no cartão; antes, o PAY-015b: o cartão no caixa; antes, o CONNECT-l: a linha da Nogle, com o Pix da Nogle na loja; antes, o PAY-015a: a linha da Asaas, com o Pix no caixa; antes, 23/11, lote REIN-d) · **Por:** Claude Code · **Revisor:** Codex · **Para:** o proprietário
+**Atualizada em:** 03/12/2026 (a linha nova da PicPay online, o Pix do pedido do site, ADR-030; a das maquininhas diz que a PicPay do balcão segue manual; antes, 25/11, lote PAY-015c: a linha da Asaas, com a assinatura no cartão; antes, o PAY-015b: o cartão no caixa; antes, o CONNECT-l: a linha da Nogle, com o Pix da Nogle na loja; antes, o PAY-015a: a linha da Asaas, com o Pix no caixa; antes, 23/11, lote REIN-d) · **Por:** Claude Code · **Revisor:** Codex · **Para:** o proprietário
 
 **A fonte é o arquivo [`MATRIZ_DAS_APIS.json`](MATRIZ_DAS_APIS.json):** um teste confere que cada linha tem todas as colunas, que a situação é uma das sete da orientação de 18/11 e que cada variável existe no `.env.example`. Aqui aparecem só os **nomes** das variáveis, nunca os valores. Os fatos vêm da [lista de APIs](APIS_E_HABILITACOES_NECESSARIAS.md), da [referência da Nogle](NOGLE_API_REFERENCIA.md), do [ADR-020](../adr/ADR-020-integracoes-que-esperam-contrato.md), do código do worker e da PR #97. O que não se sabe fica "a confirmar", com quem confirma.
 
@@ -15,6 +15,7 @@
 | **Emissor fiscal (NFC-e, NF-e, NFS-e)** | bloqueio externo | Acessos dos emissores, certificados A1 e cadastro fiscal das filiais. Regime por filial, CFOP, CST/CSOSN e NCM dos produtos são dependências técnicas da configuração do emissor. | O Dono providencia os acessos. O contador orienta a parametrização técnica. | A preparação por filial e a fila fiscal já existem. A homologação do emissor precede a ativação da emissão automática. |
 | **WhatsApp Business Platform (Cloud API)** | bloqueio externo | A verificação da empresa na Meta, o número habilitado, o token de usuário do sistema, o segredo do app e um modelo de utilidade aprovado | O proprietário, no Meta for Developers | A caixa de entrada e o atendimento no sistema (histórico, etiquetas, distribuição), sem envio real; o e-mail continua opcional |
 | **Link de pagamento e Pix online (Asaas)** | parcial | A conta de teste da Asaas com uma chave Pix aleatória, a chave de API de teste e o e-mail dos avisos, gravados pelo comando da lista única (o sim para o teste veio em 25/11) | O proprietário | A conciliação com o extrato, sem a chave; o ensaio no sandbox espera a conta de teste |
+| **PicPay: Pix online do pedido do site** | código testado | O contrato do e-commerce da PicPay; as credenciais de teste (client_id e client_secret do "Teste Checkout API") e o token da URL de notificação, gravados no servidor pelo comando da lista única, nunca no chat | O proprietário, no Painel PicPay Empresas (com o contrato do e-commerce) | Tudo do lado do sistema: o código e os testes com fixtures; o pedido do site segue com a Asaas e com o pagamento na loja |
 | **PayJoy (financiamento do aparelho)** | bloqueio externo | O contrato e a documentação da conta da Ora; o valor e o prazo do repasse (P8) | A PayJoy, pelo proprietário | O modelo por capacidade (em preparação, aguardando contrato, em homologação, ativo), sem nenhum botão de aprovar que só grave sucesso local |
 | **Aiva (financiamento do aparelho)** | bloqueio externo | A documentação e a parceria pelo canal oficial; o valor e o prazo do repasse (P8) | A Aiva, pelo proprietário | O mesmo modelo por capacidade da PayJoy |
 | **QI Tech (crédito; extensão futura)** | não iniciado | O produto e a parceria da Ora, o acesso provisionado e os requisitos de produção | A QI Tech, pelo proprietário | Nada específico até a parceria |
@@ -146,6 +147,28 @@
 | Conciliação | O que não fecha (pago depois de cancelado, estorno sem pagamento, outro valor) vira divergência para a conciliação; o extrato da Asaas fecha o dia (a fazer) |
 | Testes | apps/worker/src/pagamentos/ (asaas, processar e ponta-a-ponta); packages/banco/src/pagamento-pelo-site.test.ts; apps/plataforma/src/app/api/pagamentos/asaas/route.test.ts; apps/worker/src/cobranca/cobranca.test.ts; packages/banco/src/pix-da-asaas-no-caixa.test.ts; apps/worker/src/pagamentos/caixa.test.ts; apps/plataforma/src/app/vender; packages/banco/src/cartao-da-asaas-no-caixa.test.ts; apps/worker/src/pagamentos/cartao.test.ts; packages/banco/src/assinatura-no-cartao.test.ts; apps/worker/src/pagamentos/assinaturas.test.ts |
 | Publicação | No ar e desligado: o site, o caixa e a ficha do cliente seguem sem a Asaas até a conta de teste |
+| Homologação | Não homologado |
+
+### PicPay: Pix online do pedido do site
+
+**Situação:** código testado · **Requisitos:** ORA-PAY-014, ORA-ONLINE-002, ORA-PAY-003, a parte do provedor do ORA-PAY-008 e o recebido pelo site no ORA-REPORT-005
+
+| Coluna | Detalhe |
+|---|---|
+| Documentação oficial e revisão | Oficial: a documentação do Pix da API de e-commerce da PicPay (developers-business.picpay.com/pix/docs: introdução, autenticação, token, charge-pix, find-charge, charge-refund, o cancelamento total e parcial, o webhook, os cenários do sandbox e os códigos de erro) e a especificação OpenAPI oficial (en-transactions-external.yaml, versão 1.5.0), lidas em 03/12/2026. O que ela não diz ou diverge está na ADR-030 e no cabeçalho de apps/worker/src/pagamentos/picpay/cliente.ts |
+| Operações necessárias | Pedir o token (client_credentials, 5 minutos); criar a cobrança Pix com o nosso merchantChargeId e o valor em centavos (o QR e o copia e cola na página do pedido); consultar a cobrança (a única que confirma); cancelar a que não foi paga e estornar a paga (o mesmo refund); receber o aviso (o token da URL de notificação no Authorization) |
+| O que já existe | 03/12: o cliente da PicPay no worker (o transporte de verdade, provado contra um servidor local no papel da PicPay), a configuração num lugar só e a descrição para a central, o worker da PicPay (criar, conferir, cancelar e estornar), a rota do aviso (/api/pagamentos/picpay, que só repassa ao banco), as funções no banco (um pagamento por pedido, de um provedor só), o QR no pedido do site (só com a PicPay ligada), o estorno pedido pelo Dono em Reservas do site (com a senha recente) e o recebido pelo site no financeiro, cada provedor à parte. Desligado até as chaves |
+| Código que falta | O agendamento do worker (deploy/homologacao/worker-picpay.sh, fora do crontab até o sim do proprietário); a conciliação com o extrato da PicPay; os pontos a confirmar no sandbox (ADR-030) |
+| Acesso ou contrato que falta | O contrato do e-commerce da PicPay; as credenciais de teste (client_id e client_secret do "Teste Checkout API") e o token da URL de notificação, gravados no servidor pelo comando da lista única, nunca no chat |
+| Variáveis (só os nomes) | `PICPAY_AMBIENTE`, `PICPAY_CLIENT_ID`, `PICPAY_CLIENT_SECRET`, `PICPAY_WEBHOOK_SECRET` |
+| Ambiente de teste | O sandbox da PicPay (checkout-api-sandbox.picpay.com), com as credenciais de teste: os cenários oficiais (por exemplo, a validade 321 responde 502; o estorno só com o valor inteiro do QR) |
+| Autenticação | POST /oauth2/token com client_id e client_secret; o token (5 minutos) no Authorization: Bearer. O aviso traz no Authorization, puro, o token que o painel gera ao salvar a URL de notificação; o banco guarda só a impressão digital dele |
+| Limites | A documentação não traz limites; o 429 e o 401 contam como falha passageira (o worker tenta na rodada seguinte); o cancelamento que falhou só depois de 3 minutos |
+| Idempotência | O merchantChargeId é o id do nosso pagamento; o resultado desconhecido consulta a cobrança antes de criar de novo (a PicPay recusa o mesmo merchantChargeId); o aviso é guardado uma vez só, pela impressão do que chegou; o estorno sem resposta vira incerto e só o Dono pede de novo |
+| Aviso (webhook) ou reconsulta | O aviso (com o token conferido pelo banco) só leva à consulta da cobrança; só a consulta confirma, conferindo a cobrança, o id, o valor e a passagem da situação; sem aviso, a conferência periódica acha o pagamento |
+| Conciliação | O que não fecha (o pago depois de cancelado, o estorno parcial, a contestação, o estorno sem resposta, outro valor) vira divergência em Reservas do site; o financeiro mostra o recebido pelo site de cada provedor à parte (a PicPay não informa o líquido na consulta); o extrato da PicPay fecha o dia (a fazer) |
+| Testes | apps/worker/src/pagamentos/picpay/ (cliente, configuração, processar e ponta-a-ponta, com as fixtures no formato oficial); packages/banco/src/picpay-cobranca-online.test.ts; apps/plataforma/src/app/api/pagamentos/picpay/route.test.ts; apps/plataforma/src/app/loja/carrinho; apps/plataforma/src/app/reservas-do-site/reservas.test.ts; apps/plataforma/src/app/financeiro/financeiro.test.ts |
+| Publicação | Não publicado (branch integ/picpay-03dez); a migration não aplicada |
 | Homologação | Não homologado |
 
 ### PayJoy (financiamento do aparelho)
@@ -462,7 +485,7 @@
 
 | Coluna | Detalhe |
 |---|---|
-| Documentação oficial e revisão | PicPay é registro manual no balcão. O provedor online escolhido é Asaas. PagSeguro/PagBank permanece referência histórica de conciliação por arquivo. |
+| Documentação oficial e revisão | A maquininha PicPay é registro manual no balcão: a documentação da API de e-commerce da PicPay não tem o QR de balcão. Online, o pedido do site paga pela Asaas e, desde 03/12, também pela PicPay (a linha própria, só com ela ligada). PagSeguro/PagBank permanece referência histórica de conciliação por arquivo. |
 | Operações necessárias | Registrar o comprovante e conciliar pelo extrato |
 | O que já existe | O registro do comprovante no PDV (L7a) e o extrato por arquivo com a conciliação assistida (EXT-a) |
 | Código que falta | Nada por arquivo; a API, só com contrato |

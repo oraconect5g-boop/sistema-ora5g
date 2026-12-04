@@ -10,6 +10,7 @@ import { consultarPainel } from "../../lib/financeiro/consulta";
 import { escolherEscopo, opcoesDeLoja, type LojaDoFiltro } from "../../lib/financeiro/escopo";
 import { janelasDoPeriodo, ORDEM_DOS_PERIODOS, PERIODOS_FINANCEIROS, periodoFinanceiro, resumoDoPainel, seriesDoPainel, type PeriodoFinanceiro } from "../../lib/financeiro/painel";
 import { idsDosRegistros, paginaDeRegistros, situacaoDoParametro, visaoDoParametro, VISOES, type Registros } from "../../lib/financeiro/registros";
+import { lerPagamentosDoSite } from "../../lib/financeiro/pagamentos-do-site";
 import { lerPagamentosPorMaquininha } from "../../lib/financeiro/terminais";
 import { textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 import { ConteudoFinanceiro, type Nomes } from "./ConteudoFinanceiro";
@@ -64,13 +65,15 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
 
   // REPORT-005b: os pagamentos por maquininha, lidos à parte (sem a função no banco, nulo: o cartão não aparece).
   // FIN-001a: a conferência do período (as vendas com os pagamentos, o caixa e o estoque), lida à parte do mesmo jeito.
-  const [atual, anterior, maquininhas, conferencia, desfeito] = await Promise.all([
+  // PicPay (03/12/2026): o recebido pelo site, cada provedor à parte, lido à parte do mesmo jeito.
+  const [atual, anterior, maquininhas, conferencia, desfeito, site] = await Promise.all([
     consultarPainel(supabase, janelas.atual, escopo.unidade, janelas.porHora),
     consultarPainel(supabase, janelas.anterior, escopo.unidade, false),
     lerPagamentosPorMaquininha(supabase, janelas.atual, escopo.unidade),
     consultarConferencia(supabase, janelas.atual, escopo.unidade),
     // FIN-001b: a conferência do que foi desfeito no mesmo período (cancelamentos e devoluções), lida à parte do mesmo jeito.
     consultarDesfeito(supabase, janelas.atual, escopo.unidade),
+    lerPagamentosDoSite(supabase, janelas.atual, escopo.unidade),
   ]);
 
   const cabecalho = (
@@ -132,6 +135,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
         maquininhas={maquininhas}
         conferencia={conferencia}
         desfeito={desfeito}
+        site={site}
         nomeDaLoja={(id) => [...lojas, turno].find((l) => l.id === id)?.nome ?? "Loja"}
       />
     </MoldeReal>

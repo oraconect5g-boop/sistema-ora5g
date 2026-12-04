@@ -109,7 +109,10 @@ export const ERROS_DA_LOJA = {
   atendida: "Esta reserva já foi atendida: a venda segue no PDV.",
   do_pedido: "Esta reserva é de um pedido do site: atenda ou cancele o pedido inteiro.",
   sem_permissao: "Você não tem permissão para isso.",
-  pago_pelo_site: "Este pedido foi pago pelo site: só se cancela depois de o dinheiro voltar ao cliente (o estorno, feito na Asaas).",
+  pago_pelo_site: "Este pedido foi pago pelo site: só se cancela depois de o dinheiro voltar ao cliente (o estorno: pelo painel da Asaas ou, se foi pela PicPay, o Dono pede aqui).",
+  // PicPay (03/12/2026): o estorno que o Dono pede em Reservas do site.
+  motivo_estorno: "Informe o motivo do estorno (de 3 a 200 letras).",
+  estorno: "O estorno pela PicPay vale só para o pedido pago pela PicPay e ainda não devolvido (o da Asaas é pelo painel da Asaas).",
   falha: "Não deu para concluir agora. Tente de novo em instantes.",
 } as const;
 export type ErroDaLoja = keyof typeof ERROS_DA_LOJA;
@@ -120,6 +123,8 @@ export function erroDaLoja(erro: { code?: string; message?: string } | null | un
   if (erro?.code === "22023") {
     // ONLINE-d: o pedido do site recusa com as mesmas palavras no masculino, e a unidade solta do pedido tem a mensagem dela.
     if (/pedido do site/i.test(mensagem)) return "do_pedido";
+    // PicPay: o estorno de um pagamento que não é dela ou que não está pago.
+    if (/PicPay/i.test(mensagem)) return "estorno";
     if (/venceu|não está mais ativa/i.test(mensagem)) return "vencida";
     if (/cancelad[ao]/i.test(mensagem)) return "cancelada";
     if (/atendid[ao]/i.test(mensagem)) return "atendida";
