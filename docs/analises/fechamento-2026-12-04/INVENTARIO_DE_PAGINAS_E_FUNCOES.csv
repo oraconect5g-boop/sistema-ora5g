@@ -1,0 +1,541 @@
+tipo,nome,arquivo,chama ou é chamada por,testes,observação
+página,/,apps/plataforma/src/app/page.tsx,,e2e: saude.spec.ts e2e: site-instalavel.spec.ts e2e: vitrine-menu-foco.spec.ts,sem teste de tela na seção
+página,/aprovacoes,apps/plataforma/src/app/aprovacoes/page.tsx,,e2e: acesso-real.spec.ts e2e: venda-com-desconto-real.spec.ts,sem teste de tela na seção
+página,/assistencia,apps/plataforma/src/app/assistencia/page.tsx,criar_venda os_abrir os_anexar_foto os_cobrar os_concluir_servico os_contato_whatsapp os_custodia os_devolver_peca os_entregar os_orcar os_responder_orcamento os_usar_peca,assistencia/assistencia.test.ts,
+página,/assistencia/[id],apps/plataforma/src/app/assistencia/[id]/page.tsx,,assistencia/assistencia.test.ts,
+página,/assistencia/nova,apps/plataforma/src/app/assistencia/nova/page.tsx,cliente_ficha,assistencia/assistencia.test.ts,
+página,/assistencia/relatorios,apps/plataforma/src/app/assistencia/relatorios/page.tsx,,assistencia/assistencia.test.ts,
+página,/atendimento,apps/plataforma/src/app/atendimento/page.tsx,atendimento_ajustar atendimento_atribuir atendimento_caixa atendimento_conversa atendimento_encerrar atendimento_enviar_modelo atendimento_etiqueta_salvar atendimento_etiquetar atendimento_iniciar atendimento_modelo_finalidade atendimento_responder atendimento_resposta_salvar atendimento_transferir atendimento_vincular_cliente oportunidade_registrar,atendimento/atendimento.test.ts,
+página,/atendimento/[id],apps/plataforma/src/app/atendimento/[id]/page.tsx,atendimento_conversa,atendimento/atendimento.test.ts,
+página,/atendimento/ajustes,apps/plataforma/src/app/atendimento/ajustes/page.tsx,atendimento_ajustes,atendimento/atendimento.test.ts,
+página,/auditoria,apps/plataforma/src/app/auditoria/page.tsx,,auditoria/exportar.test.ts,
+página,/caixa,apps/plataforma/src/app/caixa/page.tsx,caixa_cancelar_saida caixa_decidir_saida caixa_pedir_saida conferir_caixa decidir_aprovacao fechar_caixa movimentar_caixa,caixa/caixa.test.ts,
+página,/catalogo,apps/plataforma/src/app/catalogo/page.tsx,fotos_limpeza_concluir fotos_sem_registro fotos_sem_registro_limpar registrar_foto,catalogo/busca.test.ts,
+página,/catalogo/lote,apps/plataforma/src/app/catalogo/lote/page.tsx,,catalogo/lote/lote.test.ts catalogo/busca.test.ts,
+página,/clientes,apps/plataforma/src/app/clientes/page.tsx,assinatura_cancelar assinatura_pedir cliente_buscar cliente_consentir cliente_revelar cliente_salvar clientes_marcar_diferentes clientes_mesclar venda_vincular_cliente,clientes/clientes.test.ts,
+página,/clientes/[id],apps/plataforma/src/app/clientes/[id]/page.tsx,assinaturas_do_cliente cliente_ficha,clientes/clientes.test.ts,
+página,/clientes/[id]/titular,apps/plataforma/src/app/clientes/[id]/titular/page.tsx,cliente_dados_do_titular cliente_ficha,clientes/[id]/titular/titular.test.ts clientes/clientes.test.ts,
+página,/clientes/duplicados,apps/plataforma/src/app/clientes/duplicados/page.tsx,clientes_duplicados,clientes/clientes.test.ts,
+página,/clientes/novo,apps/plataforma/src/app/clientes/novo/page.tsx,,clientes/clientes.test.ts,
+página,/clientes/segmentos,apps/plataforma/src/app/clientes/segmentos/page.tsx,clientes_segmentos,clientes/clientes.test.ts,
+página,/connect,apps/plataforma/src/app/connect/page.tsx,connect_cadastro_da_nogle connect_cadastro_da_nogle_descartar connect_cancelar connect_consultar connect_habilitar connect_registrar connect_resolver,connect/abas.test.ts connect/pagamento-a-nogle.test.ts,
+página,/connect/acoes-na-nogle,apps/plataforma/src/app/connect/acoes-na-nogle/page.tsx,connect_cancelar_acao connect_pedir_acao,connect/acoes-na-nogle/acoes.test.ts connect/abas.test.ts connect/pagamento-a-nogle.test.ts,
+página,/connect/ativar,apps/plataforma/src/app/connect/ativar/page.tsx,,connect/ativar/assistente.test.ts connect/abas.test.ts connect/pagamento-a-nogle.test.ts,
+página,/connect/carteira,apps/plataforma/src/app/connect/carteira/page.tsx,,connect/carteira/carteira.test.ts connect/abas.test.ts connect/pagamento-a-nogle.test.ts,
+página,/connect/chips,apps/plataforma/src/app/connect/chips/page.tsx,connect_cancelar_transferencia connect_chips_divergentes connect_ligar_pdv connect_transferir_chips,connect/chips/chips.test.ts connect/abas.test.ts connect/pagamento-a-nogle.test.ts,
+página,/connect/conciliacao,apps/plataforma/src/app/connect/conciliacao/page.tsx,,connect/conciliacao/conciliacao.test.ts connect/abas.test.ts connect/pagamento-a-nogle.test.ts,
+página,/connect/integracao,apps/plataforma/src/app/connect/integracao/page.tsx,,connect/abas.test.ts connect/pagamento-a-nogle.test.ts,
+página,/connect/linha,apps/plataforma/src/app/connect/linha/page.tsx,connect_consultar,connect/linha/linha.test.ts connect/abas.test.ts connect/pagamento-a-nogle.test.ts,
+página,/connect/linha/[id],apps/plataforma/src/app/connect/linha/[id]/page.tsx,,connect/linha/linha.test.ts connect/abas.test.ts connect/pagamento-a-nogle.test.ts,
+página,/connect/portabilidade,apps/plataforma/src/app/connect/portabilidade/page.tsx,,connect/abas.test.ts connect/pagamento-a-nogle.test.ts,
+página,/connect/recarga,apps/plataforma/src/app/connect/recarga/page.tsx,,connect/abas.test.ts connect/pagamento-a-nogle.test.ts,
+página,/connect/relatorio,apps/plataforma/src/app/connect/relatorio/page.tsx,,connect/relatorio/relatorio.test.ts connect/abas.test.ts connect/pagamento-a-nogle.test.ts,
+página,/conta,apps/plataforma/src/app/conta/page.tsx,,conta/page.test.ts,
+página,/conta/avisos,apps/plataforma/src/app/conta/avisos/page.tsx,aviso_cancelar aviso_inscrever aviso_minhas_inscricoes aviso_teste,conta/avisos/avisos.test.ts conta/page.test.ts,
+página,/conta/confirmar,apps/plataforma/src/app/conta/confirmar/page.tsx,selecionar_unidade situacao_da_sessao,conta/confirmar/confirmar.test.ts conta/page.test.ts,
+página,/conta/seguranca,apps/plataforma/src/app/conta/seguranca/page.tsx,,conta/seguranca/seguranca.test.ts conta/page.test.ts,
+página,/conta/senha,apps/plataforma/src/app/conta/senha/page.tsx,situacao_da_sessao,conta/senha/senha.test.ts conta/page.test.ts,
+página,/contas-a-pagar,apps/plataforma/src/app/contas-a-pagar/page.tsx,conta_pagar_cancelar conta_pagar_categoria_salvar conta_pagar_corrigir conta_pagar_desfazer_pagamento conta_pagar_lancar conta_pagar_ligar_entrada conta_pagar_pagar conta_pagar_retirar_anexo,contas-a-pagar/contas.test.ts,
+página,/crm,apps/plataforma/src/app/crm/page.tsx,atividade_criar atividade_encerrar crm_funil oportunidade_anotar oportunidade_atribuir oportunidade_mover oportunidade_registrar,crm/crm.test.ts,
+página,/crm/[id],apps/plataforma/src/app/crm/[id]/page.tsx,oportunidade_detalhe,crm/crm.test.ts,
+página,/crm/agenda,apps/plataforma/src/app/crm/agenda/page.tsx,crm_agenda,crm/crm.test.ts,
+página,/demo,apps/plataforma/src/app/demo/page.tsx,,e2e: demonstracao.spec.ts e2e: saude.spec.ts e2e: setores-e-exportacoes.spec.ts,sem teste de tela na seção
+página,/demo/aprovacoes,apps/plataforma/src/app/demo/aprovacoes/page.tsx,,e2e: demonstracao.spec.ts e2e: setores-e-exportacoes.spec.ts,sem teste de tela na seção
+página,/demo/assistencia,apps/plataforma/src/app/demo/assistencia/page.tsx,,e2e: demonstracao.spec.ts e2e: setores-e-exportacoes.spec.ts,sem teste de tela na seção
+página,/demo/auditoria,apps/plataforma/src/app/demo/auditoria/page.tsx,,e2e: demonstracao.spec.ts e2e: setores-e-exportacoes.spec.ts,sem teste de tela na seção
+página,/demo/canais,apps/plataforma/src/app/demo/canais/page.tsx,,e2e: demonstracao-fluxos-novos.spec.ts e2e: demonstracao.spec.ts e2e: setores-e-exportacoes.spec.ts,sem teste de tela na seção
+página,/demo/clientes,apps/plataforma/src/app/demo/clientes/page.tsx,,e2e: demonstracao.spec.ts e2e: setores-e-exportacoes.spec.ts,sem teste de tela na seção
+página,/demo/connect,apps/plataforma/src/app/demo/connect/page.tsx,,e2e: carteira-demo.spec.ts e2e: connect.spec.ts e2e: demonstracao-fluxos-novos.spec.ts e2e: demonstracao.spec.ts e2e: setores-e-exportacoes.spec.ts,sem teste de tela na seção
+página,/demo/estoque,apps/plataforma/src/app/demo/estoque/page.tsx,,e2e: demonstracao-fluxos-novos.spec.ts e2e: demonstracao.spec.ts e2e: setores-e-exportacoes.spec.ts,sem teste de tela na seção
+página,/demo/estoque/carga,apps/plataforma/src/app/demo/estoque/carga/page.tsx,,e2e: demonstracao-fluxos-novos.spec.ts,sem teste de tela na seção
+página,/demo/financeiro,apps/plataforma/src/app/demo/financeiro/page.tsx,,e2e: demonstracao-fluxos-novos.spec.ts e2e: demonstracao.spec.ts e2e: setores-e-exportacoes.spec.ts,sem teste de tela na seção
+página,/demo/financeiro/extratos,apps/plataforma/src/app/demo/financeiro/extratos/page.tsx,,,sem teste de tela na seção nem e2e
+página,/demo/importacao,apps/plataforma/src/app/demo/importacao/page.tsx,,e2e: demonstracao.spec.ts e2e: setores-e-exportacoes.spec.ts,sem teste de tela na seção
+página,/demo/lojas,apps/plataforma/src/app/demo/lojas/page.tsx,,e2e: demonstracao.spec.ts e2e: setores-e-exportacoes.spec.ts,sem teste de tela na seção
+página,/demo/metas,apps/plataforma/src/app/demo/metas/page.tsx,,e2e: demonstracao.spec.ts e2e: setores-e-exportacoes.spec.ts,sem teste de tela na seção
+página,/demo/perfil,apps/plataforma/src/app/demo/perfil/page.tsx,,e2e: demonstracao.spec.ts,sem teste de tela na seção
+página,/demo/produtos,apps/plataforma/src/app/demo/produtos/page.tsx,,e2e: demonstracao.spec.ts e2e: setores-e-exportacoes.spec.ts,sem teste de tela na seção
+página,/demo/relatorios,apps/plataforma/src/app/demo/relatorios/page.tsx,,demo/relatorios/comparacao.test.ts,
+página,/demo/vendas,apps/plataforma/src/app/demo/vendas/page.tsx,,e2e: demonstracao.spec.ts e2e: setores-e-exportacoes.spec.ts,sem teste de tela na seção
+página,/demo/vender,apps/plataforma/src/app/demo/vender/page.tsx,,demo/vender/estoque.test.ts,
+página,/entrar,apps/plataforma/src/app/entrar/page.tsx,,e2e: entrar.spec.ts e2e: saude.spec.ts e2e: site-instalavel.spec.ts,sem teste de tela na seção
+página,/entrar/codigo,apps/plataforma/src/app/entrar/codigo/page.tsx,situacao_da_sessao,entrar/codigo/codigo.test.ts,
+página,/entrar/recuperar,apps/plataforma/src/app/entrar/recuperar/page.tsx,,e2e: acesso-real.spec.ts,sem teste de tela na seção
+página,/entregas,apps/plataforma/src/app/entregas/page.tsx,,entregas/entregas.test.ts,
+página,/equipe,apps/plataforma/src/app/equipe/page.tsx,alterar_situacao_pessoa cancelar_convite convidar_pessoa encerrar_vinculo repetir_convite vincular_pessoa,equipe/equipe.test.ts equipe/exportar.test.ts,
+página,/escolher-loja,apps/plataforma/src/app/escolher-loja/page.tsx,selecionar_unidade,escolher-loja/acoes.test.ts,
+página,/estoque,apps/plataforma/src/app/estoque/page.tsx,conferir_item estoque_na_rede,estoque/conferencia.test.ts estoque/exportar.test.ts estoque/historico-do-aparelho.test.ts estoque/painel.test.ts estoque/saldo.test.ts,
+página,/estoque/carga,apps/plataforma/src/app/estoque/carga/page.tsx,estoque_carga_resolver,estoque/carga/carga.test.ts estoque/conferencia.test.ts estoque/exportar.test.ts estoque/historico-do-aparelho.test.ts estoque/painel.test.ts estoque/saldo.test.ts,
+página,/estoque/carga/[id],apps/plataforma/src/app/estoque/carga/[id]/page.tsx,,estoque/carga/carga.test.ts estoque/conferencia.test.ts estoque/exportar.test.ts estoque/historico-do-aparelho.test.ts estoque/painel.test.ts estoque/saldo.test.ts,
+página,/estoque/entrada,apps/plataforma/src/app/estoque/entrada/page.tsx,estoque_entrada estoque_entradas estoque_estornar_entrada estoque_registrar_entrada fornecedor_salvar pedido_compra_ligar_entrada,estoque/entrada/entrada.test.ts estoque/conferencia.test.ts estoque/exportar.test.ts estoque/historico-do-aparelho.test.ts estoque/painel.test.ts estoque/saldo.test.ts,
+página,/estoque/inventario,apps/plataforma/src/app/estoque/inventario/page.tsx,inventario_abrir inventario_contar inventario_decidir,estoque/inventario/inventario.test.ts estoque/conferencia.test.ts estoque/exportar.test.ts estoque/historico-do-aparelho.test.ts estoque/painel.test.ts estoque/saldo.test.ts,
+página,/estoque/inventario/[id],apps/plataforma/src/app/estoque/inventario/[id]/page.tsx,tem_permissao,estoque/inventario/inventario.test.ts estoque/conferencia.test.ts estoque/exportar.test.ts estoque/historico-do-aparelho.test.ts estoque/painel.test.ts estoque/saldo.test.ts,
+página,/estoque/pedidos,apps/plataforma/src/app/estoque/pedidos/page.tsx,pedido_compra_criar pedido_compra_encerrar,estoque/pedidos/pedidos.test.ts estoque/conferencia.test.ts estoque/exportar.test.ts estoque/historico-do-aparelho.test.ts estoque/painel.test.ts estoque/saldo.test.ts,
+página,/financeiro,apps/plataforma/src/app/financeiro/page.tsx,,financeiro/financeiro.test.ts,
+página,/ia,apps/plataforma/src/app/ia/page.tsx,ia_ajustar ia_aprovar_rascunho ia_base_salvar ia_painel ia_pedido ia_pedir_analise ia_pedir_avaliacao ia_pedir_sugestao,ia/ia.test.ts,
+página,/inicio,apps/plataforma/src/app/inicio/page.tsx,,inicio/inicio.test.ts,
+página,/integracoes,apps/plataforma/src/app/integracoes/page.tsx,integracoes_central integracoes_gravar_chave,integracoes/integracoes.test.ts,
+página,/loja,apps/plataforma/src/app/loja/page.tsx,loja_medicao_consentir loja_vitrine,loja/layout.test.ts loja/loja.test.ts loja/medicao.test.ts,
+página,/loja/[produto],apps/plataforma/src/app/loja/[produto]/page.tsx,loja_produto,loja/layout.test.ts loja/loja.test.ts loja/medicao.test.ts,
+página,/loja/[produto]/reservar,apps/plataforma/src/app/loja/[produto]/reservar/page.tsx,loja_produto loja_reservar,loja/[produto]/reservar/reservar.test.ts loja/layout.test.ts loja/loja.test.ts loja/medicao.test.ts,
+página,/loja/carrinho,apps/plataforma/src/app/loja/carrinho/page.tsx,loja_pagamento_disponivel loja_pagamento_pedir loja_pagamento_pedir_picpay loja_pedido_consultar loja_pedir loja_picpay_disponivel loja_produto,loja/carrinho/carrinho.test.ts loja/carrinho/pagamento.test.ts loja/layout.test.ts loja/loja.test.ts loja/medicao.test.ts,
+página,/loja/pedido,apps/plataforma/src/app/loja/pedido/page.tsx,loja_arrependimento_consultar loja_arrependimento_pedir,loja/pedido/desistencia.test.ts loja/layout.test.ts loja/loja.test.ts loja/medicao.test.ts,
+página,/lojas,apps/plataforma/src/app/lojas/page.tsx,loja_atualizar loja_criar loja_definir_configuracao loja_definir_regiao loja_definir_situacao loja_historico lojas_cadastro_comercial lojas_da_rede regiao_salvar,lojas/lojas.test.ts,
+página,/metas,apps/plataforma/src/app/metas/page.tsx,metas_definir,metas/metas.test.ts,
+página,/metas/bonus,apps/plataforma/src/app/metas/bonus/page.tsx,bonus_definir,metas/bonus/bonus.test.ts metas/metas.test.ts,
+página,/metas/extrato,apps/plataforma/src/app/metas/extrato/page.tsx,,metas/extrato/extrato.test.ts metas/metas.test.ts,
+página,/metas/fechamento,apps/plataforma/src/app/metas/fechamento/page.tsx,bonus_fechamento_aprovar bonus_fechamento_enviar,metas/fechamento/fechamento.test.ts metas/metas.test.ts,
+página,/notas,apps/plataforma/src/app/notas/page.tsx,fiscal_definir_politica nota_confirmar_destinatario nota_enviar_whatsapp nota_no_nome_completar notas_cancelar notas_conferir_divergencia notas_corrigir notas_corrigir_chave notas_decidir notas_registrar_cancelamento notas_registrar_carta_de_correcao notas_registrar_emissao notas_solicitar venda_cadastrar_cliente whatsapp_envio_resolver,notas/fila.test.ts,
+página,/notas/[id]/emitir,apps/plataforma/src/app/notas/[id]/emitir/page.tsx,notas_dados_para_emitir,notas/[id]/emitir/emitir.test.ts notas/fila.test.ts,
+página,/notas/conciliacao,apps/plataforma/src/app/notas/conciliacao/page.tsx,,notas/conciliacao/conciliacao.test.ts notas/fila.test.ts,
+página,/operacao,apps/plataforma/src/app/operacao/page.tsx,,operacao/operacao.test.ts,
+página,/pagamentos/conciliacao,apps/plataforma/src/app/pagamentos/conciliacao/page.tsx,pagamentos_do_periodo,pagamentos/financeiras.test.ts pagamentos/pagamentos.test.ts pagamentos/recebiveis.test.ts,
+página,/pagamentos/contas-bancarias,apps/plataforma/src/app/pagamentos/contas-bancarias/page.tsx,conta_bancaria_atualizar conta_bancaria_criar contas_bancarias_saldos extrato_da_conta,pagamentos/contas-bancarias/contas-bancarias.test.ts pagamentos/financeiras.test.ts pagamentos/pagamentos.test.ts pagamentos/recebiveis.test.ts,
+página,/pagamentos/depositos,apps/plataforma/src/app/pagamentos/depositos/page.tsx,maquininha_deposito_casar maquininha_deposito_desfazer maquininha_depositos_painel,pagamentos/depositos/depositos.test.ts pagamentos/financeiras.test.ts pagamentos/pagamentos.test.ts pagamentos/recebiveis.test.ts,
+página,/pagamentos/extratos,apps/plataforma/src/app/pagamentos/extratos/page.tsx,extrato_casar_estorno extrato_conciliar extrato_conciliar_certas extrato_desfazer extrato_estorno_chargeback extrato_ignorar extratos_recentes,pagamentos/extratos/extratos.test.ts pagamentos/financeiras.test.ts pagamentos/pagamentos.test.ts pagamentos/recebiveis.test.ts,
+página,/pagamentos/extratos/[id],apps/plataforma/src/app/pagamentos/extratos/[id]/page.tsx,extrato_resumo extrato_sugestoes extrato_sugestoes_de_estorno,pagamentos/extratos/extratos.test.ts pagamentos/financeiras.test.ts pagamentos/pagamentos.test.ts pagamentos/recebiveis.test.ts,
+página,/pagamentos/extratos/importar,apps/plataforma/src/app/pagamentos/extratos/importar/page.tsx,,pagamentos/extratos/extratos.test.ts pagamentos/financeiras.test.ts pagamentos/pagamentos.test.ts pagamentos/recebiveis.test.ts,
+página,/pagamentos/financeiras,apps/plataforma/src/app/pagamentos/financeiras/page.tsx,,pagamentos/financeiras.test.ts pagamentos/pagamentos.test.ts pagamentos/recebiveis.test.ts,
+página,/pagamentos/maquininhas,apps/plataforma/src/app/pagamentos/maquininhas/page.tsx,,pagamentos/financeiras.test.ts pagamentos/pagamentos.test.ts pagamentos/recebiveis.test.ts,
+página,/pagamentos/recebiveis,apps/plataforma/src/app/pagamentos/recebiveis/page.tsx,,pagamentos/financeiras.test.ts pagamentos/pagamentos.test.ts pagamentos/recebiveis.test.ts,
+página,/previsao,apps/plataforma/src/app/previsao/page.tsx,,previsao/previsao.test.ts,
+página,/produtos,apps/plataforma/src/app/produtos/page.tsx,catalogo_definir_peca_de_assistencia catalogo_definir_politica_desconto catalogo_desligar_codigo catalogo_ligar_codigo catalogo_salvar_categoria catalogo_salvar_marca catalogo_salvar_produto catalogo_salvar_variante,produtos/produtos.test.ts,
+página,/produtos/importar,apps/plataforma/src/app/produtos/importar/page.tsx,importacao_aplicar importacao_descartar importacao_desfazer,produtos/importar/importar.test.ts produtos/produtos.test.ts,
+página,/produtos/precos,apps/plataforma/src/app/produtos/precos/page.tsx,custo_corrigir preco_campanha preco_cancelar preco_definir precos_por_loja,produtos/precos/precos.test.ts produtos/produtos.test.ts,
+página,/relatorios,apps/plataforma/src/app/relatorios/page.tsx,,relatorios/relatorios.test.ts,
+página,/relatorios/anuncios,apps/plataforma/src/app/relatorios/anuncios/page.tsx,anuncios_painel,relatorios/anuncios/anuncios.test.ts relatorios/relatorios.test.ts,
+página,/relatorios/canais,apps/plataforma/src/app/relatorios/canais/page.tsx,anuncios_painel marketplace_painel,relatorios/canais/canais.test.ts relatorios/relatorios.test.ts,
+página,/relatorios/marketplaces,apps/plataforma/src/app/relatorios/marketplaces/page.tsx,marketplace_painel,relatorios/marketplaces/marketplaces.test.ts relatorios/relatorios.test.ts,
+página,/relatorios/marketplaces/contas,apps/plataforma/src/app/relatorios/marketplaces/contas/page.tsx,marketplace_anuncio_encerrar marketplace_anuncio_salvar marketplace_contas_painel,relatorios/marketplaces/contas/contas.test.ts relatorios/marketplaces/marketplaces.test.ts relatorios/relatorios.test.ts,
+página,/relatorios/marketplaces/repasses,apps/plataforma/src/app/relatorios/marketplaces/repasses/page.tsx,marketplace_repasse_casar marketplace_repasse_desfazer marketplace_repasses_painel,relatorios/marketplaces/repasses/repasses.test.ts relatorios/marketplaces/marketplaces.test.ts relatorios/relatorios.test.ts,
+página,/reservas-do-site,apps/plataforma/src/app/reservas-do-site/page.tsx,loja_pedido_atender loja_pedido_cancelar loja_reserva_atender loja_reserva_cancelar loja_reserva_contato picpay_estorno_pedir,reservas-do-site/reservas.test.ts,
+página,/reservas-do-site/devolucoes,apps/plataforma/src/app/reservas-do-site/devolucoes/page.tsx,loja_devolucao_aprovar loja_devolucao_conferir loja_devolucao_estorno_de_novo loja_devolucao_recusar loja_devolucoes_da_loja,reservas-do-site/devolucoes/devolucoes.test.ts reservas-do-site/reservas.test.ts,
+página,/resultado,apps/plataforma/src/app/resultado/page.tsx,,resultado/resultado.test.ts,
+página,/saude,apps/plataforma/src/app/saude/page.tsx,,e2e: saude.spec.ts e2e: sem-rede-com-login-real.spec.ts e2e: site-instalavel.spec.ts,sem teste de tela na seção
+página,/transferencias,apps/plataforma/src/app/transferencias/page.tsx,transferencia_encerrar transferencia_enviar transferencia_receber transferencia_remessa_enviar transferencia_resolver_divergencia transferencia_separar transferencia_solicitar transferencia_solicitar_remessa,transferencias/transferencias.test.ts,
+página,/transferencias/remessa,apps/plataforma/src/app/transferencias/remessa/page.tsx,transferencia_lojas,transferencias/remessa/remessa.test.ts transferencias/transferencias.test.ts,
+página,/vendas,apps/plataforma/src/app/vendas/page.tsx,,vendas/cancelamento-da-nota.test.ts vendas/carta-de-correcao.test.ts vendas/comprovante-rodadas.test.ts vendas/conserto-da-os.test.ts vendas/documentos-da-venda.test.ts vendas/nota-no-nome.test.ts vendas/nota-whatsapp.test.ts vendas/pendencias.test.ts vendas/regra-de-preco.test.ts vendas/vendas.test.ts,
+página,/vendas/[id],apps/plataforma/src/app/vendas/[id]/page.tsx,cliente_ficha tem_permissao,vendas/cancelamento-da-nota.test.ts vendas/carta-de-correcao.test.ts vendas/comprovante-rodadas.test.ts vendas/conserto-da-os.test.ts vendas/documentos-da-venda.test.ts vendas/nota-no-nome.test.ts vendas/nota-whatsapp.test.ts vendas/pendencias.test.ts vendas/regra-de-preco.test.ts vendas/vendas.test.ts,
+página,/vender,apps/plataforma/src/app/vender/page.tsx,abrir_caixa adicionar_item aplicar_desconto caixa_cartao_cancelar caixa_cartao_da_venda caixa_cartao_pedir caixa_pix_cancelar caixa_pix_da_venda caixa_pix_pedir cancelar_venda concluir_venda conferir_retorno confirmar_estorno_externo criar_venda devolver_itens pedir_aprovacao precos_vigentes remover_item venda_retirar_anexo,vender/cartao-asaas.test.ts vender/cartao-manual-ui.test.ts vender/pix-asaas.test.ts vender/valores-invalidos.test.ts vender/vender.test.ts,
+função do banco,abrir_caixa,packages/banco/supabase/migrations/20261108233546_vendas_pagamentos_e_caixa.sql,/vender,76 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,adicionar_item,packages/banco/supabase/migrations/20261114012647_venda_item_regra_de_preco.sql,/vender,68 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,alterar_situacao_pessoa,packages/banco/supabase/migrations/20261115181750_confirmacao_recente.sql,/equipe,6 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,anuncios_importar,packages/banco/supabase/migrations/20261117232910_custo_dos_anuncios.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,anuncios_painel,packages/banco/supabase/migrations/20261118014003_anuncios_com_devolucoes.sql,/relatorios/anuncios /relatorios/canais,1 arquivo(s) de teste do banco,
+função do banco,aplicar_desconto,packages/banco/supabase/migrations/20261108233546_vendas_pagamentos_e_caixa.sql,/vender,16 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,assinatura_cancelada_na_asaas,packages/banco/supabase/migrations/20261125211142_assinatura_no_cartao.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,assinatura_cancelar,packages/banco/supabase/migrations/20261125211142_assinatura_no_cartao.sql,/clientes,2 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,assinatura_consulta_aplicar,packages/banco/supabase/migrations/20261125211142_assinatura_no_cartao.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,assinatura_criacao_falhou,packages/banco/supabase/migrations/20261125211142_assinatura_no_cartao.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,assinatura_link_registrar,packages/banco/supabase/migrations/20261125211142_assinatura_no_cartao.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,assinatura_pedir,packages/banco/supabase/migrations/20261125211142_assinatura_no_cartao.sql,/clientes,2 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,assinaturas_a_cancelar,packages/banco/supabase/migrations/20261125211142_assinatura_no_cartao.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,assinaturas_a_conferir,packages/banco/supabase/migrations/20261125211142_assinatura_no_cartao.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,assinaturas_a_criar,packages/banco/supabase/migrations/20261125211142_assinatura_no_cartao.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,assinaturas_do_cliente,packages/banco/supabase/migrations/20261125211142_assinatura_no_cartao.sql,/clientes/[id],2 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,atendimento_ajustar,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/atendimento,2 arquivo(s) de teste do banco; worker: whatsapp/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,atendimento_ajustes,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/atendimento/ajustes,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,atendimento_atribuir,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/atendimento,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,atendimento_caixa,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/atendimento,2 arquivo(s) de teste do banco; worker: whatsapp/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,atendimento_conversa,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/atendimento /atendimento/[id],2 arquivo(s) de teste do banco; worker: whatsapp/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,atendimento_encerrar,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/atendimento,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,atendimento_enviar_modelo,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/atendimento,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,atendimento_etiqueta_salvar,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/atendimento,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,atendimento_etiquetar,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/atendimento,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,atendimento_iniciar,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/atendimento,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,atendimento_modelo_finalidade,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/atendimento,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,atendimento_responder,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/atendimento,2 arquivo(s) de teste do banco; worker: whatsapp/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,atendimento_resposta_salvar,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/atendimento,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,atendimento_transferir,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/atendimento,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,atendimento_vincular_cliente,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/atendimento,1 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,atividade_criar,packages/banco/supabase/migrations/20261111193816_crm_funil_e_agenda.sql,/crm,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,atividade_encerrar,packages/banco/supabase/migrations/20261111193816_crm_funil_e_agenda.sql,/crm,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,aviso_cancelar,packages/banco/supabase/migrations/20261117190556_avisos_no_celular.sql,/conta/avisos,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,aviso_inscrever,packages/banco/supabase/migrations/20261117190556_avisos_no_celular.sql,/conta/avisos,4 arquivo(s) de teste do banco; worker: avisos/erros-do-site.test.ts,citada no teste de autorização
+função do banco,aviso_minhas_inscricoes,packages/banco/supabase/migrations/20261117190556_avisos_no_celular.sql,/conta/avisos,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,aviso_teste,packages/banco/supabase/migrations/20261117190556_avisos_no_celular.sql,/conta/avisos,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,avisos_a_enviar,packages/banco/supabase/migrations/20261117221322_alertas_das_filas.sql,,4 arquivo(s) de teste do banco; worker: avisos/erros-do-site.test.ts,citada no teste de autorização
+função do banco,avisos_resultado,packages/banco/supabase/migrations/20261117190556_avisos_no_celular.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,bonus_definir,packages/banco/supabase/migrations/20261118192056_chips_nas_metas.sql,/metas/bonus,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,bonus_do_mes,packages/banco/supabase/migrations/20261114092832_bonus_por_meta.sql,,2 arquivo(s) de teste do banco,
+função do banco,bonus_fechamento_aprovar,packages/banco/supabase/migrations/20261118192056_chips_nas_metas.sql,/metas/fechamento,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,bonus_fechamento_do_mes,packages/banco/supabase/migrations/20261114104004_bonus_fechamento.sql,,1 arquivo(s) de teste do banco,
+função do banco,bonus_fechamento_enviar,packages/banco/supabase/migrations/20261114104004_bonus_fechamento.sql,/metas/fechamento,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,caixa_cancelar_saida,packages/banco/supabase/migrations/20261114012802_caixa_saida_autorizada.sql,/caixa,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,caixa_cartao_a_conferir,packages/banco/supabase/migrations/20261125204032_cartao_da_asaas_no_caixa.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,caixa_cartao_a_criar,packages/banco/supabase/migrations/20261125204032_cartao_da_asaas_no_caixa.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,caixa_cartao_a_desativar,packages/banco/supabase/migrations/20261125204032_cartao_da_asaas_no_caixa.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,caixa_cartao_cancelar,packages/banco/supabase/migrations/20261125204032_cartao_da_asaas_no_caixa.sql,/vender,2 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,caixa_cartao_consulta_aplicar,packages/banco/supabase/migrations/20261125204032_cartao_da_asaas_no_caixa.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,caixa_cartao_criacao_falhou,packages/banco/supabase/migrations/20261125204032_cartao_da_asaas_no_caixa.sql,,0 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,caixa_cartao_da_venda,packages/banco/supabase/migrations/20261125204032_cartao_da_asaas_no_caixa.sql,/vender,2 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,caixa_cartao_link_desativado,packages/banco/supabase/migrations/20261125204032_cartao_da_asaas_no_caixa.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,caixa_cartao_link_registrar,packages/banco/supabase/migrations/20261125204032_cartao_da_asaas_no_caixa.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,caixa_cartao_pedir,packages/banco/supabase/migrations/20261125204032_cartao_da_asaas_no_caixa.sql,/vender,2 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,caixa_cartao_situacao,packages/banco/supabase/migrations/20261125204032_cartao_da_asaas_no_caixa.sql,,3 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,caixa_decidir_saida,packages/banco/supabase/migrations/20261115181750_confirmacao_recente.sql,/caixa,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,caixa_pedir_saida,packages/banco/supabase/migrations/20261114012802_caixa_saida_autorizada.sql,/caixa,6 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,caixa_pix_a_conferir,packages/banco/supabase/migrations/20261125192529_pix_da_asaas_no_caixa.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,caixa_pix_a_criar,packages/banco/supabase/migrations/20261125192529_pix_da_asaas_no_caixa.sql,,2 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,caixa_pix_a_excluir,packages/banco/supabase/migrations/20261125192529_pix_da_asaas_no_caixa.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,caixa_pix_cancelar,packages/banco/supabase/migrations/20261125192529_pix_da_asaas_no_caixa.sql,/vender,2 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,caixa_pix_consulta_aplicar,packages/banco/supabase/migrations/20261125192529_pix_da_asaas_no_caixa.sql,,2 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,caixa_pix_criacao_falhou,packages/banco/supabase/migrations/20261125192529_pix_da_asaas_no_caixa.sql,,0 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,caixa_pix_da_venda,packages/banco/supabase/migrations/20261125192529_pix_da_asaas_no_caixa.sql,/vender,2 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,caixa_pix_pedir,packages/banco/supabase/migrations/20261125204032_cartao_da_asaas_no_caixa.sql,/vender,3 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,caixa_pix_qr_excluido,packages/banco/supabase/migrations/20261125192529_pix_da_asaas_no_caixa.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,caixa_pix_qr_registrar,packages/banco/supabase/migrations/20261125192529_pix_da_asaas_no_caixa.sql,,2 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,caixa_pix_situacao,packages/banco/supabase/migrations/20261125192529_pix_da_asaas_no_caixa.sql,,3 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,cancelar_convite,packages/banco/supabase/migrations/20261115181750_confirmacao_recente.sql,/equipe,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,cancelar_venda,packages/banco/supabase/migrations/20261125204032_cartao_da_asaas_no_caixa.sql,/vender,32 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,catalogo_definir_peca_de_assistencia,packages/banco/supabase/migrations/20261114202444_pecas_da_os.sql,/produtos,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,catalogo_definir_politica_desconto,packages/banco/supabase/migrations/20261111132621_catalogo_cadastro.sql,/produtos,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,catalogo_desligar_codigo,packages/banco/supabase/migrations/20261115000401_codigos_de_outros_canais.sql,/produtos,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,catalogo_ligar_codigo,packages/banco/supabase/migrations/20261115000401_codigos_de_outros_canais.sql,/produtos,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,catalogo_salvar_categoria,packages/banco/supabase/migrations/20261111132621_catalogo_cadastro.sql,/produtos,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,catalogo_salvar_marca,packages/banco/supabase/migrations/20261111132621_catalogo_cadastro.sql,/produtos,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,catalogo_salvar_produto,packages/banco/supabase/migrations/20261111132621_catalogo_cadastro.sql,/produtos,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,catalogo_salvar_variante,packages/banco/supabase/migrations/20261111132621_catalogo_cadastro.sql,/produtos,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,catalogo_tela,packages/banco/supabase/migrations/20261119131724_catalogo_e_estoque_numa_ida.sql,,1 arquivo(s) de teste do banco,
+função do banco,catalogo_variante_por_codigo,packages/banco/supabase/migrations/20261115000401_codigos_de_outros_canais.sql,,1 arquivo(s) de teste do banco,
+função do banco,cliente_buscar,packages/banco/supabase/migrations/20261111191909_clientes_compartilhados.sql,/clientes,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,cliente_consentir,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/clientes,9 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,cliente_dados_do_titular,packages/banco/supabase/migrations/20261115193611_relatorio_do_titular.sql,/clientes/[id]/titular,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,cliente_ficha,packages/banco/supabase/migrations/20261111195120_clientes_mesclagem_e_segmentos.sql,/assistencia/nova /clientes/[id] /clientes/[id]/titular /vendas/[id],3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,cliente_revelar,packages/banco/supabase/migrations/20261111191909_clientes_compartilhados.sql,/clientes,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,cliente_salvar,packages/banco/supabase/migrations/20261114145608_clientes_nome_e_whatsapp.sql,/clientes,17 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,clientes_duplicados,packages/banco/supabase/migrations/20261111195120_clientes_mesclagem_e_segmentos.sql,/clientes/duplicados,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,clientes_marcar_diferentes,packages/banco/supabase/migrations/20261111195120_clientes_mesclagem_e_segmentos.sql,/clientes,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,clientes_mesclar,packages/banco/supabase/migrations/20261111195120_clientes_mesclagem_e_segmentos.sql,/clientes,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,clientes_segmentos,packages/banco/supabase/migrations/20261111195120_clientes_mesclagem_e_segmentos.sql,/clientes/segmentos,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,cobranca_de_repasse_registrar,packages/banco/supabase/migrations/20261123230314_repasses_atrasados.sql,,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,concluir_venda,packages/banco/supabase/migrations/20261126224000_cartao_manual_pdv.sql,/vender,68 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,conferir_caixa,packages/banco/supabase/migrations/20261115181750_confirmacao_recente.sql,/caixa,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,conferir_item,packages/banco/supabase/migrations/20261108150620_catalogo_estoque.sql,/estoque,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,conferir_retorno,packages/banco/supabase/migrations/20261109190240_integridade_vendas_lote2.sql,/vender,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,confirmar_estorno_externo,packages/banco/supabase/migrations/20261109190240_integridade_vendas_lote2.sql,/vender,9 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,connect_cadastro_da_nogle,packages/banco/supabase/migrations/20261128203200_cadastro_da_nogle_pelo_documento.sql,/connect,2 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,connect_cadastro_da_nogle_descartar,packages/banco/supabase/migrations/20261128203200_cadastro_da_nogle_pelo_documento.sql,/connect,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,connect_cancelar,packages/banco/supabase/migrations/20261109201940_mensagens_nogle.sql,/connect,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,connect_cancelar_acao,packages/banco/supabase/migrations/20261125172755_acoes_na_nogle.sql,/connect/acoes-na-nogle,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,connect_cancelar_transferencia,packages/banco/supabase/migrations/20261125124255_transferencia_de_chips.sql,/connect/chips,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,connect_chips_divergentes,packages/banco/supabase/migrations/20261125130939_planos_e_chips_da_nogle_nas_lojas.sql,/connect/chips,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,connect_consultar,packages/banco/supabase/migrations/20261128203200_cadastro_da_nogle_pelo_documento.sql,/connect /connect/linha,3 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,connect_habilitar,packages/banco/supabase/migrations/20261109123402_ora_connect_operacoes.sql,/connect,7 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,connect_ligar_pdv,packages/banco/supabase/migrations/20261125015559_estoque_de_chips_da_nogle.sql,/connect/chips,5 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,connect_painel,packages/banco/supabase/migrations/20261114012431_connect_painel.sql,,1 arquivo(s) de teste do banco,
+função do banco,connect_pedir_acao,packages/banco/supabase/migrations/20261125172755_acoes_na_nogle.sql,/connect/acoes-na-nogle,2 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,connect_registrar,packages/banco/supabase/migrations/20261125195945_pix_da_nogle_na_loja.sql,/connect,8 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,connect_resolver,packages/banco/supabase/migrations/20261109123402_ora_connect_operacoes.sql,/connect,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,connect_somas_por,packages/banco/supabase/migrations/20261128203300_somas_da_producao_no_banco.sql,,1 arquivo(s) de teste do banco,
+função do banco,connect_transferir_chips,packages/banco/supabase/migrations/20261125124255_transferencia_de_chips.sql,/connect/chips,2 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,connect_worker_acoes_a_enviar,packages/banco/supabase/migrations/20261125172755_acoes_na_nogle.sql,,1 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,
+função do banco,connect_worker_atualizar_referencias,packages/banco/supabase/migrations/20261109123402_ora_connect_operacoes.sql,,10 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,connect_worker_chips_no_estoque,packages/banco/supabase/migrations/20261125130939_planos_e_chips_da_nogle_nas_lojas.sql,,1 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,
+função do banco,connect_worker_consultas_a_fazer,packages/banco/supabase/migrations/20261125141320_consultas_da_nogle.sql,,2 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,
+função do banco,connect_worker_gravar_estoque,packages/banco/supabase/migrations/20261125022938_estoque_de_chips_sem_pdv.sql,,5 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,connect_worker_limpar_consultas,packages/banco/supabase/migrations/20261128203200_cadastro_da_nogle_pelo_documento.sql,,2 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,
+função do banco,connect_worker_planos_no_caixa,packages/banco/supabase/migrations/20261125130939_planos_e_chips_da_nogle_nas_lojas.sql,,1 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,
+função do banco,connect_worker_registrar_acao,packages/banco/supabase/migrations/20261125172755_acoes_na_nogle.sql,,1 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,
+função do banco,connect_worker_registrar_conciliacao,packages/banco/supabase/migrations/20261118151653_conciliacao_da_nogle.sql,,1 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,
+função do banco,connect_worker_registrar_consulta,packages/banco/supabase/migrations/20261128203100_ativacao_paga_e_linha_ativa.sql,,4 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,
+função do banco,connect_worker_registrar_envio,packages/banco/supabase/migrations/20261128203100_ativacao_paga_e_linha_ativa.sql,,4 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,
+função do banco,connect_worker_registrar_material_esim,packages/banco/supabase/migrations/20261128203100_ativacao_paga_e_linha_ativa.sql,,1 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,
+função do banco,connect_worker_registrar_resposta_da_consulta,packages/banco/supabase/migrations/20261125164116_consulta_completa_da_nogle.sql,,2 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,
+função do banco,connect_worker_registrar_transferencia,packages/banco/supabase/migrations/20261125124255_transferencia_de_chips.sql,,1 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,
+função do banco,connect_worker_reivindicar_envios,packages/banco/supabase/migrations/20261109201940_mensagens_nogle.sql,,5 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,
+função do banco,connect_worker_transferencias_a_enviar,packages/banco/supabase/migrations/20261125124255_transferencia_de_chips.sql,,1 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts,
+função do banco,conta_bancaria_atualizar,packages/banco/supabase/migrations/20261118201911_contas_bancarias.sql,/pagamentos/contas-bancarias,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,conta_bancaria_criar,packages/banco/supabase/migrations/20261118201911_contas_bancarias.sql,/pagamentos/contas-bancarias,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,conta_pagar_anexar,packages/banco/supabase/migrations/20261115102440_documentos_da_conta.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,conta_pagar_cancelar,packages/banco/supabase/migrations/20261114012952_contas_a_pagar.sql,/contas-a-pagar,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,conta_pagar_corrigir,packages/banco/supabase/migrations/20261114012952_contas_a_pagar.sql,/contas-a-pagar,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,conta_pagar_desfazer_pagamento,packages/banco/supabase/migrations/20261114012952_contas_a_pagar.sql,/contas-a-pagar,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,conta_pagar_lancar,packages/banco/supabase/migrations/20261114012952_contas_a_pagar.sql,/contas-a-pagar,6 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,conta_pagar_ligar_entrada,packages/banco/supabase/migrations/20261115102358_conta_da_entrada.sql,/contas-a-pagar,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,conta_pagar_pagar,packages/banco/supabase/migrations/20261114012952_contas_a_pagar.sql,/contas-a-pagar,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,conta_pagar_retirar_anexo,packages/banco/supabase/migrations/20261115102440_documentos_da_conta.sql,/contas-a-pagar,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,contas_a_pagar_resumo,packages/banco/supabase/migrations/20261114012952_contas_a_pagar.sql,,1 arquivo(s) de teste do banco,
+função do banco,contas_bancarias_saldos,packages/banco/supabase/migrations/20261118201911_contas_bancarias.sql,/pagamentos/contas-bancarias,1 arquivo(s) de teste do banco,
+função do banco,convidar_pessoa,packages/banco/supabase/migrations/20261115181750_confirmacao_recente.sql,/equipe,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,criar_venda,packages/banco/supabase/migrations/20261108233546_vendas_pagamentos_e_caixa.sql,/assistencia /vender,71 arquivo(s) de teste do banco; worker: connect/ponta-a-ponta.test.ts pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,crm_agenda,packages/banco/supabase/migrations/20261111193816_crm_funil_e_agenda.sql,/crm/agenda,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,crm_funil,packages/banco/supabase/migrations/20261111193816_crm_funil_e_agenda.sql,/crm,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,custo_corrigir,packages/banco/supabase/migrations/20261115102535_correcao_do_custo.sql,/produtos/precos,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,decidir_aprovacao,packages/banco/supabase/migrations/20261115181750_confirmacao_recente.sql,/caixa,6 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,devolucao_estorno_conferido,packages/banco/supabase/migrations/20261204075007_devolucao_do_site.sql,,1 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts,
+função do banco,devolucao_estorno_enviando,packages/banco/supabase/migrations/20261204075007_devolucao_do_site.sql,,1 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts,
+função do banco,devolucao_estorno_resultado,packages/banco/supabase/migrations/20261204075007_devolucao_do_site.sql,,1 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts,
+função do banco,devolucao_estornos_a_conferir,packages/banco/supabase/migrations/20261204075007_devolucao_do_site.sql,,1 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts,
+função do banco,devolucao_estornos_a_enviar,packages/banco/supabase/migrations/20261204075007_devolucao_do_site.sql,,1 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts,
+função do banco,devolver_itens,packages/banco/supabase/migrations/20261111142627_condicao_obrigatoria_na_devolucao.sql,/vender,18 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,disponibilidade_na_rede,packages/banco/supabase/migrations/20261108150620_catalogo_estoque.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,encerrar_vinculo,packages/banco/supabase/migrations/20261115181750_confirmacao_recente.sql,/equipe,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,equipe_por_papel,packages/banco/supabase/migrations/20261114012623_equipe_por_papel.sql,,1 arquivo(s) de teste do banco,
+função do banco,erros_do_servidor_relatar,packages/banco/supabase/migrations/20261124121856_aviso_do_erro_do_servidor.sql,,2 arquivo(s) de teste do banco; worker: avisos/erros-do-site.test.ts,citada no teste de autorização
+função do banco,erros_do_servidor_situacao,packages/banco/supabase/migrations/20261124121856_aviso_do_erro_do_servidor.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,estoque_carga_aplicar,packages/banco/supabase/migrations/20261118135333_reconciliacao_da_carga.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,estoque_carga_descartar,packages/banco/supabase/migrations/20261118021151_estoque_inicial_por_arquivo.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,estoque_carga_desfazer,packages/banco/supabase/migrations/20261118135333_reconciliacao_da_carga.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,estoque_carga_previa,packages/banco/supabase/migrations/20261118135333_reconciliacao_da_carga.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,estoque_carga_resolver,packages/banco/supabase/migrations/20261118135333_reconciliacao_da_carga.sql,/estoque/carga,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,estoque_entrada,packages/banco/supabase/migrations/20261112033713_recebimento_correcoes.sql,/estoque/entrada,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,estoque_entradas,packages/banco/supabase/migrations/20261112033713_recebimento_correcoes.sql,/estoque/entrada,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,estoque_estornar_entrada,packages/banco/supabase/migrations/20261115102535_correcao_do_custo.sql,/estoque/entrada,6 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,estoque_lista,packages/banco/supabase/migrations/20261119131724_catalogo_e_estoque_numa_ida.sql,,1 arquivo(s) de teste do banco,
+função do banco,estoque_na_rede,packages/banco/supabase/migrations/20261109193043_transferencias_e_defeitos.sql,/estoque,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,estoque_painel,packages/banco/supabase/migrations/20261114012407_estoque_painel.sql,,1 arquivo(s) de teste do banco,
+função do banco,estoque_registrar_entrada,packages/banco/supabase/migrations/20261126220000_entrada_imei_duplo.sql,/estoque/entrada,7 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,estoque_valor_em_custo,packages/banco/supabase/migrations/20261115000320_estoque_valor_em_custo.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,extrato_casar_estorno,packages/banco/supabase/migrations/20261124082944_debito_do_extrato_confirma_o_estorno.sql,/pagamentos/extratos,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,extrato_conciliar,packages/banco/supabase/migrations/20261124111725_deposito_da_maquininha_no_banco.sql,/pagamentos/extratos,7 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,extrato_conciliar_certas,packages/banco/supabase/migrations/20261117225818_extratos_e_conciliacao.sql,/pagamentos/extratos,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,extrato_da_conta,packages/banco/supabase/migrations/20261118201911_contas_bancarias.sql,/pagamentos/contas-bancarias,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,extrato_desfazer,packages/banco/supabase/migrations/20261124111725_deposito_da_maquininha_no_banco.sql,/pagamentos/extratos,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,extrato_do_vendedor,packages/banco/supabase/migrations/20261118192056_chips_nas_metas.sql,,1 arquivo(s) de teste do banco,
+função do banco,extrato_estorno_chargeback,packages/banco/supabase/migrations/20261124082944_debito_do_extrato_confirma_o_estorno.sql,/pagamentos/extratos,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,extrato_ignorar,packages/banco/supabase/migrations/20261124111725_deposito_da_maquininha_no_banco.sql,/pagamentos/extratos,6 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,extrato_importar,packages/banco/supabase/migrations/20261117225818_extratos_e_conciliacao.sql,,10 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,extrato_resumo,packages/banco/supabase/migrations/20261124111725_deposito_da_maquininha_no_banco.sql,/pagamentos/extratos/[id],4 arquivo(s) de teste do banco,
+função do banco,extrato_sugestoes,packages/banco/supabase/migrations/20261117225818_extratos_e_conciliacao.sql,/pagamentos/extratos/[id],3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,extrato_sugestoes_de_estorno,packages/banco/supabase/migrations/20261124082944_debito_do_extrato_confirma_o_estorno.sql,/pagamentos/extratos/[id],2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,fechar_caixa,packages/banco/supabase/migrations/20261108233546_vendas_pagamentos_e_caixa.sql,/caixa,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,financeira_corrigir_recebimento,packages/banco/supabase/migrations/20261126223000_repasses_parciais_das_financeiras.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,financeira_desfazer_recebimento,packages/banco/supabase/migrations/20261126223000_repasses_parciais_das_financeiras.sql,,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,financeira_desfazer_repasse_final,packages/banco/supabase/migrations/20261126223000_repasses_parciais_das_financeiras.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,financeira_desfazer_repasse_parcial,packages/banco/supabase/migrations/20261126223000_repasses_parciais_das_financeiras.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,financeira_receber,packages/banco/supabase/migrations/20261126223000_repasses_parciais_das_financeiras.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,financeira_registrar_repasse,packages/banco/supabase/migrations/20261126223000_repasses_parciais_das_financeiras.sql,,7 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,financeiras_a_receber,packages/banco/supabase/migrations/20261126223000_repasses_parciais_das_financeiras.sql,,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,financeiro_conferencia,packages/banco/supabase/migrations/20261123182645_financeiro_conferencia.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,financeiro_conferencia_do_desfeito,packages/banco/supabase/migrations/20261123221242_financeiro_conferencia_do_desfeito.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,financeiro_painel,packages/banco/supabase/migrations/20261126223000_repasses_parciais_das_financeiras.sql,,4 arquivo(s) de teste do banco,
+função do banco,fiscal_definir_politica,packages/banco/supabase/migrations/20261109123757_fila_fiscal.sql,/notas,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,fornecedor_salvar,packages/banco/supabase/migrations/20261111141337_entrada_estoque.sql,/estoque/entrada,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,fotos_limpeza_concluir,packages/banco/supabase/migrations/20261116102346_limpeza_das_fotos_protocolo.sql,/catalogo,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,fotos_sem_registro,packages/banco/supabase/migrations/20261115142547_limpeza_das_fotos.sql,/catalogo,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,fotos_sem_registro_limpar,packages/banco/supabase/migrations/20261116102346_limpeza_das_fotos_protocolo.sql,/catalogo,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,ia_ajustar,packages/banco/supabase/migrations/20261204074350_ia_pela_api_da_claude.sql,/ia,2 arquivo(s) de teste do banco; worker: ia/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,ia_aprovar_rascunho,packages/banco/supabase/migrations/20261204074350_ia_pela_api_da_claude.sql,/ia,2 arquivo(s) de teste do banco; worker: ia/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,ia_base_salvar,packages/banco/supabase/migrations/20261204074350_ia_pela_api_da_claude.sql,/ia,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,ia_orcamento_aviso,packages/banco/supabase/migrations/20261204074350_ia_pela_api_da_claude.sql,,2 arquivo(s) de teste do banco; worker: ia/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,ia_painel,packages/banco/supabase/migrations/20261204074350_ia_pela_api_da_claude.sql,/ia,2 arquivo(s) de teste do banco; worker: ia/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,ia_pedido,packages/banco/supabase/migrations/20261204074350_ia_pela_api_da_claude.sql,/ia,2 arquivo(s) de teste do banco; worker: ia/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,ia_pedir_analise,packages/banco/supabase/migrations/20261204074350_ia_pela_api_da_claude.sql,/ia,2 arquivo(s) de teste do banco; worker: ia/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,ia_pedir_avaliacao,packages/banco/supabase/migrations/20261204074350_ia_pela_api_da_claude.sql,/ia,2 arquivo(s) de teste do banco; worker: ia/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,ia_pedir_sugestao,packages/banco/supabase/migrations/20261204074350_ia_pela_api_da_claude.sql,/ia,2 arquivo(s) de teste do banco; worker: ia/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,ia_worker_concluir,packages/banco/supabase/migrations/20261204074350_ia_pela_api_da_claude.sql,,1 arquivo(s) de teste do banco,
+função do banco,ia_worker_limpar,packages/banco/supabase/migrations/20261204074350_ia_pela_api_da_claude.sql,,1 arquivo(s) de teste do banco,
+função do banco,ia_worker_pegar,packages/banco/supabase/migrations/20261204074350_ia_pela_api_da_claude.sql,,1 arquivo(s) de teste do banco,
+função do banco,ia_worker_registrar,packages/banco/supabase/migrations/20261204074350_ia_pela_api_da_claude.sql,,1 arquivo(s) de teste do banco,
+função do banco,ia_worker_reservar,packages/banco/supabase/migrations/20261204074350_ia_pela_api_da_claude.sql,,1 arquivo(s) de teste do banco,
+função do banco,identidade_bloqueios_a_aplicar,packages/banco/supabase/migrations/20261108202654_acesso_sessao_e_equipe.sql,,1 arquivo(s) de teste do banco,
+função do banco,identidade_convites_a_processar,packages/banco/supabase/migrations/20261109150526_correcoes_acesso_lote1.sql,,2 arquivo(s) de teste do banco,
+função do banco,identidade_falha_convite,packages/banco/supabase/migrations/20261108202654_acesso_sessao_e_equipe.sql,,1 arquivo(s) de teste do banco,
+função do banco,identidade_usuario_por_email,packages/banco/supabase/migrations/20261108202654_acesso_sessao_e_equipe.sql,,1 arquivo(s) de teste do banco,
+função do banco,importacao_catalogo_previa,packages/banco/supabase/migrations/20261112163333_importador_correcoes.sql,,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,importacao_descartar,packages/banco/supabase/migrations/20261111135906_importacao_catalogo.sql,/produtos/importar,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,importacao_desfazer,packages/banco/supabase/migrations/20261112163333_importador_correcoes.sql,/produtos/importar,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,integracoes_central,packages/banco/supabase/migrations/20261203203349_central_de_integracoes.sql,/integracoes,2 arquivo(s) de teste do banco; worker: integracoes/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,integracoes_cofre_ler,packages/banco/supabase/migrations/20261203203349_central_de_integracoes.sql,,1 arquivo(s) de teste do banco; worker: integracoes/cofre.test.ts,
+função do banco,integracoes_gravar_chave,packages/banco/supabase/migrations/20261203203349_central_de_integracoes.sql,/integracoes,2 arquivo(s) de teste do banco; worker: integracoes/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,integracoes_relatar,packages/banco/supabase/migrations/20261203203349_central_de_integracoes.sql,,1 arquivo(s) de teste do banco; worker: integracoes/cofre.test.ts,
+função do banco,inventario_abrir,packages/banco/supabase/migrations/20261111142726_inventario.sql,/estoque/inventario,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,inventario_cancelar,packages/banco/supabase/migrations/20261111142726_inventario.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,inventario_contar,packages/banco/supabase/migrations/20261114145334_inventario_correcoes.sql,/estoque/inventario,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,inventario_decidir,packages/banco/supabase/migrations/20261114145334_inventario_correcoes.sql,/estoque/inventario,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,inventario_enviar,packages/banco/supabase/migrations/20261111142726_inventario.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,liberar_reserva,packages/banco/supabase/migrations/20261108195850_integridade_estoque.sql,,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_arrependimento_consultar,packages/banco/supabase/migrations/20261204075007_devolucao_do_site.sql,/loja/pedido,2 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,loja_arrependimento_pedir,packages/banco/supabase/migrations/20261204075007_devolucao_do_site.sql,/loja/pedido,3 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,loja_atualizar,packages/banco/supabase/migrations/20261117160216_lojas_cadastro_operacional.sql,/lojas,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_criar,packages/banco/supabase/migrations/20261117160216_lojas_cadastro_operacional.sql,/lojas,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_definir_configuracao,packages/banco/supabase/migrations/20261111132503_lojas_cadastro_e_configuracao.sql,/lojas,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_definir_regiao,packages/banco/supabase/migrations/20261115000433_regioes.sql,/lojas,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_definir_situacao,packages/banco/supabase/migrations/20261114162103_ordem_de_servico.sql,/lojas,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_devolucao_aprovar,packages/banco/supabase/migrations/20261204075007_devolucao_do_site.sql,/reservas-do-site/devolucoes,3 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,loja_devolucao_conferir,packages/banco/supabase/migrations/20261204075007_devolucao_do_site.sql,/reservas-do-site/devolucoes,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_devolucao_estorno_de_novo,packages/banco/supabase/migrations/20261204075007_devolucao_do_site.sql,/reservas-do-site/devolucoes,2 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,loja_devolucao_recusar,packages/banco/supabase/migrations/20261204075007_devolucao_do_site.sql,/reservas-do-site/devolucoes,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_devolucoes_da_loja,packages/banco/supabase/migrations/20261204075007_devolucao_do_site.sql,/reservas-do-site/devolucoes,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_feed_produtos,packages/banco/supabase/migrations/20261203203303_medicao_e_feeds_da_loja.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_historico,packages/banco/supabase/migrations/20261111132503_lojas_cadastro_e_configuracao.sql,/lojas,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_medicao_consentir,packages/banco/supabase/migrations/20261203203303_medicao_e_feeds_da_loja.sql,/loja,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_medicao_registrar,packages/banco/supabase/migrations/20261203203303_medicao_e_feeds_da_loja.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_pagamento_disponivel,packages/banco/supabase/migrations/20261124155208_pagamento_pelo_site.sql,/loja/carrinho,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_pagamento_pedir,packages/banco/supabase/migrations/20261124155208_pagamento_pelo_site.sql,/loja/carrinho,5 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,loja_pagamento_pedir_picpay,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,/loja/carrinho,2 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,loja_pedido_atender,packages/banco/supabase/migrations/20261124213514_pedido_pago_no_balcao.sql,/reservas-do-site,7 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_pedido_cancelar,packages/banco/supabase/migrations/20261124155208_pagamento_pelo_site.sql,/reservas-do-site,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_pedido_consultar,packages/banco/supabase/migrations/20261118031404_pedido_do_site.sql,/loja/carrinho,4 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,loja_pedir,packages/banco/supabase/migrations/20261118031404_pedido_do_site.sql,/loja/carrinho,10 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts pagamentos/picpay/ponta-a-ponta.test.ts pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,loja_picpay_disponivel,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,/loja/carrinho,2 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,loja_produto,packages/banco/supabase/migrations/20261124205119_endereco_da_loja_no_site.sql,/loja/[produto] /loja/[produto]/reservar /loja/carrinho,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_reserva_atender,packages/banco/supabase/migrations/20261118031404_pedido_do_site.sql,/reservas-do-site,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_reserva_cancelar,packages/banco/supabase/migrations/20261118031404_pedido_do_site.sql,/reservas-do-site,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_reserva_contato,packages/banco/supabase/migrations/20261116093359_loja_online_reserva.sql,/reservas-do-site,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_reservar,packages/banco/supabase/migrations/20261118031404_pedido_do_site.sql,/loja/[produto]/reservar,8 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_reservas_liberar_vencidas,packages/banco/supabase/migrations/20261116093359_loja_online_reserva.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,loja_vitrine,packages/banco/supabase/migrations/20261124220512_vitrine_mais_rapida.sql,/loja,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,lojas_da_rede,packages/banco/supabase/migrations/20261111132503_lojas_cadastro_e_configuracao.sql,/lojas,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,maquininha_deposito_casar,packages/banco/supabase/migrations/20261124111725_deposito_da_maquininha_no_banco.sql,/pagamentos/depositos,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,maquininha_deposito_desfazer,packages/banco/supabase/migrations/20261124111725_deposito_da_maquininha_no_banco.sql,/pagamentos/depositos,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,maquininha_depositos_painel,packages/banco/supabase/migrations/20261124111725_deposito_da_maquininha_no_banco.sql,/pagamentos/depositos,1 arquivo(s) de teste do banco,
+função do banco,margem_itens,packages/banco/supabase/migrations/20261113065706_margem_painel.sql,,1 arquivo(s) de teste do banco,
+função do banco,margem_painel,packages/banco/supabase/migrations/20261113065706_margem_painel.sql,,2 arquivo(s) de teste do banco,
+função do banco,margem_por_vendedor,packages/banco/supabase/migrations/20261115102330_margem_por_vendedor.sql,,1 arquivo(s) de teste do banco,
+função do banco,marketplace_anuncio_encerrar,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,/relatorios/marketplaces/contas,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,marketplace_anuncio_salvar,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,/relatorios/marketplaces/contas,2 arquivo(s) de teste do banco; worker: marketplaces/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,marketplace_autorizacao_iniciar,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,,2 arquivo(s) de teste do banco; worker: marketplaces/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,marketplace_autorizacao_receber,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,,2 arquivo(s) de teste do banco; worker: marketplaces/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,marketplace_aviso_receber,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,,2 arquivo(s) de teste do banco; worker: marketplaces/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,marketplace_contas_painel,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,/relatorios/marketplaces/contas,2 arquivo(s) de teste do banco; worker: marketplaces/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,marketplace_importar,packages/banco/supabase/migrations/20261118010000_marketplaces_por_arquivo.sql,,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,marketplace_painel,packages/banco/supabase/migrations/20261118010000_marketplaces_por_arquivo.sql,/relatorios/canais /relatorios/marketplaces,1 arquivo(s) de teste do banco,
+função do banco,marketplace_repasse_casar,packages/banco/supabase/migrations/20261124111725_deposito_da_maquininha_no_banco.sql,/relatorios/marketplaces/repasses,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,marketplace_repasse_desfazer,packages/banco/supabase/migrations/20261123121828_linha_do_extrato_um_uso.sql,/relatorios/marketplaces/repasses,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,marketplace_repasses_painel,packages/banco/supabase/migrations/20261123121828_linha_do_extrato_um_uso.sql,/relatorios/marketplaces/repasses,2 arquivo(s) de teste do banco,
+função do banco,marketplace_worker_anuncio_resultado,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,,1 arquivo(s) de teste do banco; worker: marketplaces/banco.test.ts,
+função do banco,marketplace_worker_anuncios,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,,1 arquivo(s) de teste do banco; worker: marketplaces/banco.test.ts,
+função do banco,marketplace_worker_autorizacao_concluir,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,,1 arquivo(s) de teste do banco; worker: marketplaces/banco.test.ts,
+função do banco,marketplace_worker_autorizacoes,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,,1 arquivo(s) de teste do banco; worker: marketplaces/banco.test.ts,
+função do banco,marketplace_worker_aviso_concluir,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,,1 arquivo(s) de teste do banco; worker: marketplaces/banco.test.ts,
+função do banco,marketplace_worker_avisos,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,,1 arquivo(s) de teste do banco; worker: marketplaces/banco.test.ts,
+função do banco,marketplace_worker_consulta_feita,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,,0 arquivo(s) de teste do banco; worker: marketplaces/banco.test.ts,
+função do banco,marketplace_worker_conta_atualizar,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,,0 arquivo(s) de teste do banco; worker: marketplaces/banco.test.ts,
+função do banco,marketplace_worker_contas,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,,0 arquivo(s) de teste do banco; worker: marketplaces/banco.test.ts,
+função do banco,marketplace_worker_ligar_fila,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,,1 arquivo(s) de teste do banco; worker: marketplaces/banco.test.ts,
+função do banco,marketplace_worker_pedido_gravar,packages/banco/supabase/migrations/20261203204217_marketplaces_pela_api.sql,,1 arquivo(s) de teste do banco; worker: marketplaces/banco.test.ts,
+função do banco,medicao_a_enviar,packages/banco/supabase/migrations/20261203203303_medicao_e_feeds_da_loja.sql,,1 arquivo(s) de teste do banco,
+função do banco,medicao_resultado,packages/banco/supabase/migrations/20261203203303_medicao_e_feeds_da_loja.sql,,1 arquivo(s) de teste do banco,
+função do banco,metas_definir,packages/banco/supabase/migrations/20261118192056_chips_nas_metas.sql,/metas,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,metas_equipe,packages/banco/supabase/migrations/20261114012538_metas.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,metas_lojas,packages/banco/supabase/migrations/20261118192056_chips_nas_metas.sql,,1 arquivo(s) de teste do banco,
+função do banco,metas_painel,packages/banco/supabase/migrations/20261118192056_chips_nas_metas.sql,,4 arquivo(s) de teste do banco,
+função do banco,molde_da_sessao,packages/banco/supabase/migrations/20261119134800_permissoes_numa_conta.sql,,2 arquivo(s) de teste do banco,
+função do banco,movimentar_caixa,packages/banco/supabase/migrations/20261108233546_vendas_pagamentos_e_caixa.sql,/caixa,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,nota_confirmar_destinatario,packages/banco/supabase/migrations/20261117135133_identidade_da_nota_e_cota_da_loja.sql,/notas,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,nota_enviar_whatsapp,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,/notas,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,nota_no_nome_completar,packages/banco/supabase/migrations/20261202190500_nota_no_nome_atomica.sql,/notas,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,notas_anexar_documento,packages/banco/supabase/migrations/20261114150027_notas_documentos.sql,,8 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,notas_cancelar,packages/banco/supabase/migrations/20261109123757_fila_fiscal.sql,/notas,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,notas_conciliacao,packages/banco/supabase/migrations/20261114215050_conciliacao_fiscal.sql,,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,notas_conferir_divergencia,packages/banco/supabase/migrations/20261114215050_conciliacao_fiscal.sql,/notas,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,notas_corrigir,packages/banco/supabase/migrations/20261116095825_destinatario_fiscal_integro.sql,/notas,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,notas_corrigir_chave,packages/banco/supabase/migrations/20261114215128_cancelamento_da_nota.sql,/notas,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,notas_dados_para_emitir,packages/banco/supabase/migrations/20261114145952_notas_destinatario_completo.sql,/notas/[id]/emitir,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,notas_decidir,packages/banco/supabase/migrations/20261115181750_confirmacao_recente.sql,/notas,6 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,notas_registrar_cancelamento,packages/banco/supabase/migrations/20261114215128_cancelamento_da_nota.sql,/notas,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,notas_registrar_carta_de_correcao,packages/banco/supabase/migrations/20261115181840_carta_de_correcao.sql,/notas,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,notas_registrar_emissao,packages/banco/supabase/migrations/20261109123757_fila_fiscal.sql,/notas,11 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,notas_solicitar,packages/banco/supabase/migrations/20261116095825_destinatario_fiscal_integro.sql,/notas,17 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,notas_vendas_sem_pedido,packages/banco/supabase/migrations/20261117145723_saude_do_banco_e_vendas_sem_nota.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,oportunidade_anotar,packages/banco/supabase/migrations/20261111193816_crm_funil_e_agenda.sql,/crm,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,oportunidade_atribuir,packages/banco/supabase/migrations/20261111193816_crm_funil_e_agenda.sql,/crm,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,oportunidade_detalhe,packages/banco/supabase/migrations/20261111193816_crm_funil_e_agenda.sql,/crm/[id],2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,oportunidade_mover,packages/banco/supabase/migrations/20261111193816_crm_funil_e_agenda.sql,/crm,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,oportunidade_registrar,packages/banco/supabase/migrations/20261111193816_crm_funil_e_agenda.sql,/atendimento /crm,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,os_abrir,packages/banco/supabase/migrations/20261114162103_ordem_de_servico.sql,/assistencia,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,os_anexar_foto,packages/banco/supabase/migrations/20261114162103_ordem_de_servico.sql,/assistencia,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,os_assistencias,packages/banco/supabase/migrations/20261114162103_ordem_de_servico.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,os_cobrar,packages/banco/supabase/migrations/20261114202336_entrega_da_os.sql,/assistencia,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,os_concluir_servico,packages/banco/supabase/migrations/20261114162305_orcamento_da_os.sql,/assistencia,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,os_contato_whatsapp,packages/banco/supabase/migrations/20261114202336_entrega_da_os.sql,/assistencia,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,os_custodia,packages/banco/supabase/migrations/20261114202336_entrega_da_os.sql,/assistencia,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,os_devolver_peca,packages/banco/supabase/migrations/20261114202444_pecas_da_os.sql,/assistencia,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,os_entregar,packages/banco/supabase/migrations/20261114202336_entrega_da_os.sql,/assistencia,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,os_orcar,packages/banco/supabase/migrations/20261114162305_orcamento_da_os.sql,/assistencia,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,os_relatorio,packages/banco/supabase/migrations/20261114202535_relatorio_da_assistencia.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,os_responder_orcamento,packages/banco/supabase/migrations/20261114162305_orcamento_da_os.sql,/assistencia,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,os_usar_peca,packages/banco/supabase/migrations/20261114202444_pecas_da_os.sql,/assistencia,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,pagamento_aviso_concluir,packages/banco/supabase/migrations/20261124155208_pagamento_pelo_site.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,pagamento_aviso_receber,packages/banco/supabase/migrations/20261124155208_pagamento_pelo_site.sql,,4 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts pagamentos/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,pagamento_avisos_a_processar,packages/banco/supabase/migrations/20261124155208_pagamento_pelo_site.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,pagamento_conciliar,packages/banco/supabase/migrations/20261111201342_pagamentos_maquininhas_e_conciliacao.sql,,12 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,pagamento_configuracao,packages/banco/supabase/migrations/20261124155208_pagamento_pelo_site.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,pagamento_consulta_aplicar,packages/banco/supabase/migrations/20261128203400_estornos_e_contestacoes_da_asaas.sql,,3 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts pagamentos/ponta-a-ponta.test.ts,
+função do banco,pagamento_criacao_falhou,packages/banco/supabase/migrations/20261124155208_pagamento_pelo_site.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,pagamento_desconciliar,packages/banco/supabase/migrations/20261111201342_pagamentos_maquininhas_e_conciliacao.sql,,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,pagamento_ligar,packages/banco/supabase/migrations/20261124155208_pagamento_pelo_site.sql,,4 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts pagamentos/ponta-a-ponta.test.ts,
+função do banco,pagamento_link_desativado,packages/banco/supabase/migrations/20261124155208_pagamento_pelo_site.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,pagamento_link_registrar,packages/banco/supabase/migrations/20261124155208_pagamento_pelo_site.sql,,3 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts pagamentos/ponta-a-ponta.test.ts,
+função do banco,pagamentos_a_criar,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,4 arquivo(s) de teste do banco; worker: devolucao/ponta-a-ponta.test.ts pagamentos/ponta-a-ponta.test.ts,
+função do banco,pagamentos_a_desativar,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,2 arquivo(s) de teste do banco; worker: pagamentos/ponta-a-ponta.test.ts,
+função do banco,pagamentos_do_periodo,packages/banco/supabase/migrations/20261111201342_pagamentos_maquininhas_e_conciliacao.sql,/pagamentos/conciliacao,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,pagamentos_do_site_por_provedor,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,2 arquivo(s) de teste do banco,
+função do banco,pagamentos_por_terminal,packages/banco/supabase/migrations/20261115043059_pagamentos_por_terminal.sql,,1 arquivo(s) de teste do banco,
+função do banco,pdv_tela,packages/banco/supabase/migrations/20261124213514_pedido_pago_no_balcao.sql,,3 arquivo(s) de teste do banco,
+função do banco,pedido_compra,packages/banco/supabase/migrations/20261115150738_pedido_de_compra.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,pedido_compra_criar,packages/banco/supabase/migrations/20261115150738_pedido_de_compra.sql,/estoque/pedidos,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,pedido_compra_encerrar,packages/banco/supabase/migrations/20261115150738_pedido_de_compra.sql,/estoque/pedidos,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,pedido_compra_ligar_entrada,packages/banco/supabase/migrations/20261115150738_pedido_de_compra.sql,/estoque/entrada,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,pedidos_compra,packages/banco/supabase/migrations/20261115150738_pedido_de_compra.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,pedir_aprovacao,packages/banco/supabase/migrations/20261108233546_vendas_pagamentos_e_caixa.sql,/vender,8 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,pendencias_da_loja,packages/banco/supabase/migrations/20261124021740_aviso_do_repasse_e_previsao_com_vencimento.sql,,3 arquivo(s) de teste do banco,
+função do banco,pendencias_de_foto,packages/banco/supabase/migrations/20261108204536_fotos_dos_produtos.sql,,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,picpay_a_cancelar,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,
+função do banco,picpay_a_conferir,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,
+função do banco,picpay_a_criar,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,
+função do banco,picpay_aviso_receber,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,2 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,picpay_cancelamento_falhou,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,
+função do banco,picpay_cobranca_registrar,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,
+função do banco,picpay_consulta_aplicar,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,2 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,
+função do banco,picpay_criacao_falhou,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,
+função do banco,picpay_estorno_enviando,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,2 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,
+função do banco,picpay_estorno_pedir,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,/reservas-do-site,2 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,picpay_estorno_resultado,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,2 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,
+função do banco,picpay_estornos_a_fazer,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,2 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,
+função do banco,picpay_ligar,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,
+função do banco,picpay_situacao,packages/banco/supabase/migrations/20261203203620_picpay_cobranca_online.sql,,1 arquivo(s) de teste do banco; worker: pagamentos/picpay/ponta-a-ponta.test.ts,
+função do banco,prazo_de_repasse_definir,packages/banco/supabase/migrations/20261123230314_repasses_atrasados.sql,,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,preco_campanha,packages/banco/supabase/migrations/20261111133804_precos_e_campanhas.sql,/produtos/precos,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,preco_cancelar,packages/banco/supabase/migrations/20261111133804_precos_e_campanhas.sql,/produtos/precos,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,preco_definir,packages/banco/supabase/migrations/20261112163333_importador_correcoes.sql,/produtos/precos,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,preco_vigente,packages/banco/supabase/migrations/20261114012647_venda_item_regra_de_preco.sql,,8 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,precos_por_loja,packages/banco/supabase/migrations/20261111133804_precos_e_campanhas.sql,/produtos/precos,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,precos_vigentes,packages/banco/supabase/migrations/20261118095048_precos_em_lote.sql,/vender,1 arquivo(s) de teste do banco,
+função do banco,previsao_de_caixa,packages/banco/supabase/migrations/20261126224500_mercado_pago_na_previsao_e_no_resultado.sql,,4 arquivo(s) de teste do banco,
+função do banco,ranking_nomes,packages/banco/supabase/migrations/20261112195200_vendas_painel.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,recebiveis_painel,packages/banco/supabase/migrations/20261126223000_repasses_parciais_das_financeiras.sql,,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,regiao_salvar,packages/banco/supabase/migrations/20261115000433_regioes.sql,/lojas,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,registrar_foto,packages/banco/supabase/migrations/20261116102346_limpeza_das_fotos_protocolo.sql,/catalogo,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,remover_item,packages/banco/supabase/migrations/20261124213514_pedido_pago_no_balcao.sql,/vender,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,repasses_atrasados,packages/banco/supabase/migrations/20261126223000_repasses_parciais_das_financeiras.sql,,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,repetir_convite,packages/banco/supabase/migrations/20261115181750_confirmacao_recente.sql,/equipe,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,reservar_estoque,packages/banco/supabase/migrations/20261109190240_integridade_vendas_lote2.sql,,13 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,reservas_do_site_painel,packages/banco/supabase/migrations/20261128203000_reserva_uma_venda_por_campanha.sql,,1 arquivo(s) de teste do banco,
+função do banco,resultado_do_mes,packages/banco/supabase/migrations/20261126224500_mercado_pago_na_previsao_e_no_resultado.sql,,3 arquivo(s) de teste do banco,
+função do banco,rotinas_situacao,packages/banco/supabase/migrations/20261117124230_rotinas_agendadas.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,saude_do_banco,packages/banco/supabase/migrations/20261117145723_saude_do_banco_e_vendas_sem_nota.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,selecionar_unidade,packages/banco/supabase/migrations/20261108202654_acesso_sessao_e_equipe.sql,/conta/confirmar /escolher-loja,131 arquivo(s) de teste do banco; worker: avisos/erros-do-site.test.ts connect/ponta-a-ponta.test.ts devolucao/ponta-a-ponta.test.ts ia/ponta-a-ponta.test.ts integracoes/ponta-a-ponta.test.ts marketplaces/ponta-a-ponta.test.ts pagamentos/picpay/ponta-a-ponta.test.ts pagamentos/ponta-a-ponta.test.ts whatsapp/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,situacao_da_sessao,packages/banco/supabase/migrations/20261129163118_politica_segundo_fator_ora.sql,/conta/confirmar /conta/senha /entrar/codigo,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,tem_permissao,packages/banco/supabase/migrations/20261107140352_fundacao_acesso.sql,/estoque/inventario/[id] /vendas/[id],10 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,terminal_salvar,packages/banco/supabase/migrations/20261126224000_cartao_manual_pdv.sql,,7 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,transferencia_encerrar,packages/banco/supabase/migrations/20261109193043_transferencias_e_defeitos.sql,/transferencias,5 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,transferencia_enviar,packages/banco/supabase/migrations/20261109193043_transferencias_e_defeitos.sql,/transferencias,7 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,transferencia_lojas,packages/banco/supabase/migrations/20261117165326_transferencia_remessa.sql,/transferencias/remessa,1 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,transferencia_receber,packages/banco/supabase/migrations/20261109193043_transferencias_e_defeitos.sql,/transferencias,6 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,transferencia_remessa_enviar,packages/banco/supabase/migrations/20261117165326_transferencia_remessa.sql,/transferencias,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,transferencia_resolver_divergencia,packages/banco/supabase/migrations/20261123133323_transferencia_resolver_divergencia.sql,/transferencias,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,transferencia_separar,packages/banco/supabase/migrations/20261118142358_transferencia_reserva_no_pedido.sql,/transferencias,8 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,transferencia_solicitar,packages/banco/supabase/migrations/20261118142358_transferencia_reserva_no_pedido.sql,/transferencias,8 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,transferencia_solicitar_remessa,packages/banco/supabase/migrations/20261118142358_transferencia_reserva_no_pedido.sql,/transferencias,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,unidade_atual,packages/banco/supabase/migrations/20261107140352_fundacao_acesso.sql,,4 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,venda_anexar_documento,packages/banco/supabase/migrations/20261114205327_anexos_da_venda.sql,,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,venda_cadastrar_cliente,packages/banco/supabase/migrations/20261202221500_venda_cadastro_rapido_atomico.sql,/notas,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,venda_retirar_anexo,packages/banco/supabase/migrations/20261114205327_anexos_da_venda.sql,/vender,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,venda_vincular_cliente,packages/banco/supabase/migrations/20261111191909_clientes_compartilhados.sql,/clientes,6 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,vendas_painel,packages/banco/supabase/migrations/20261112195200_vendas_painel.sql,,4 arquivo(s) de teste do banco,
+função do banco,vincular_pessoa,packages/banco/supabase/migrations/20261115181750_confirmacao_recente.sql,/equipe,3 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,whatsapp_aviso_de_status,packages/banco/supabase/migrations/20261114150135_whatsapp_envio_da_nota.sql,,1 arquivo(s) de teste do banco,
+função do banco,whatsapp_aviso_receber,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,,2 arquivo(s) de teste do banco; worker: whatsapp/ponta-a-ponta.test.ts,citada no teste de autorização
+função do banco,whatsapp_envio_resolver,packages/banco/supabase/migrations/20261114150135_whatsapp_envio_da_nota.sql,/notas,2 arquivo(s) de teste do banco,citada no teste de autorização
+função do banco,whatsapp_worker_aviso_aplicar,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,,1 arquivo(s) de teste do banco; worker: whatsapp/banco.test.ts whatsapp/ponta-a-ponta.test.ts,
+função do banco,whatsapp_worker_avisos,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,,1 arquivo(s) de teste do banco; worker: whatsapp/banco.test.ts whatsapp/ponta-a-ponta.test.ts,
+função do banco,whatsapp_worker_ligar,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,,1 arquivo(s) de teste do banco; worker: whatsapp/banco.test.ts whatsapp/ponta-a-ponta.test.ts,
+função do banco,whatsapp_worker_limpar,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,,1 arquivo(s) de teste do banco; worker: whatsapp/banco.test.ts whatsapp/ponta-a-ponta.test.ts,
+função do banco,whatsapp_worker_modelos,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,,1 arquivo(s) de teste do banco; worker: whatsapp/banco.test.ts whatsapp/ponta-a-ponta.test.ts,
+função do banco,whatsapp_worker_reivindicar,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,,3 arquivo(s) de teste do banco; worker: whatsapp/banco.test.ts,
+função do banco,whatsapp_worker_resultado,packages/banco/supabase/migrations/20261114150135_whatsapp_envio_da_nota.sql,,1 arquivo(s) de teste do banco; worker: whatsapp/banco.test.ts,
+função do banco,whatsapp_worker_saida_resultado,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,,1 arquivo(s) de teste do banco; worker: whatsapp/banco.test.ts whatsapp/ponta-a-ponta.test.ts,
+função do banco,whatsapp_worker_saidas,packages/banco/supabase/migrations/20261203203331_whatsapp_caixa_de_entrada.sql,,1 arquivo(s) de teste do banco; worker: whatsapp/banco.test.ts whatsapp/ponta-a-ponta.test.ts,
