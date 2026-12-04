@@ -173,6 +173,7 @@
     { "versao": "20261203203620", "nome": "picpay_cobranca_online", "md5": "7e7983d3af93aa8cf08cd8eec258b047", "aplicada_em": "2026-12-04" },
     { "versao": "20261203204217", "nome": "marketplaces_pela_api", "md5": "f13101aa63030696e584abf2b72d33dd", "aplicada_em": "2026-12-04" },
     { "versao": "20261204074350", "nome": "ia_pela_api_da_claude", "md5": "ed5a373480045faf4b144faa47046bea", "aplicada_em": "2026-12-04" },
-    { "versao": "20261204075007", "nome": "devolucao_do_site", "md5": "28ee167a3f089b3dc1616f503e6c7262", "aplicada_em": "2026-12-04" }
+    { "versao": "20261204075007", "nome": "devolucao_do_site", "md5": "28ee167a3f089b3dc1616f503e6c7262", "aplicada_em": "2026-12-04" },
+    { "versao": "20261204170000", "nome": "lojas_cadastro_comercial", "md5": "b092fa600c6851689906ae203b2704b9", "aplicada_em": "2026-12-04" }
   ]
 }
