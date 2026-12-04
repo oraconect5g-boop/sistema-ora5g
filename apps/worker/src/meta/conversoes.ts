@@ -1,4 +1,4 @@
-// A API de conversões da Meta (lote ADAPT-a, a regra; lote INTEG-MG, 03/12/2026, o envio; ORA-META-005; ADR-020 e ADR-026).
+// A API de conversões da Meta (lote ADAPT-a, a regra; lote INTEG-MG, 03/12/2026, o envio; ORA-META-005; ADR-020 e ADR-027).
 // Os eventos do site (visita ao produto, carrinho, início de compra e compra) saem do servidor para o pixel da Ora, só de
 // quem consentiu (o banco registra a decisão; nada sai sem ela), uma vez cada (o event_id é o identificador do evento no
 // banco; o da compra é o do pedido). As credenciais vêm de um lugar só: packages/dominio/src/integracoes/meta-conversoes.

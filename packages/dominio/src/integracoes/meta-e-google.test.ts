@@ -1,4 +1,4 @@
-// As quatro integrações da Meta e do Google (lote INTEG-MG; ADR-026): cada uma com a descrição que a central lista e o
+// As quatro integrações da Meta e do Google (lote INTEG-MG; ADR-027): cada uma com a descrição que a central lista e o
 // único leitor das credenciais. Sem a variável (ou fora do formato), desligada e "aguardando chave", com os nomes do que
 // falta e nunca os valores. Valores FICTÍCIOS.
 import { describe, expect, it } from "vitest";

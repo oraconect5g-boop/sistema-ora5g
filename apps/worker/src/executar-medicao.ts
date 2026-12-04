@@ -1,6 +1,6 @@
 // Uso (no servidor, pela rotina agendada, quando o proprietário autorizar):
 //   node apps/worker/src/executar-medicao.ts
-// A medição dos anúncios (lote INTEG-MG; ADR-026): manda à API de conversões da Meta e ao Google Analytics 4 os eventos do
+// A medição dos anúncios (lote INTEG-MG; ADR-027): manda à API de conversões da Meta e ao Google Analytics 4 os eventos do
 // site de quem consentiu (o banco guarda a decisão e a fila; nada sai sem ela). Cada destino só liga com as variáveis
 // dele (packages/dominio/src/integracoes/*/descricao.ts); sem elas, diz "aguardando chave" com os nomes do que falta e não
 // chama nada. Roda até a fila do destino esvaziar (no máximo 10 rodadas de 100). Lê o .env.local da pasta do worker

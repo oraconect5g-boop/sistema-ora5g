@@ -1,4 +1,4 @@
-// A medição dos anúncios na loja online (lote INTEG-MG; ORA-META-005; ADR-026), com o Supabase SIMULADO: o aviso só
+// A medição dos anúncios na loja online (lote INTEG-MG; ORA-META-005; ADR-027), com o Supabase SIMULADO: o aviso só
 // aparece com a medição configurada e sem escolha; o sim só vale gravado no banco; sem o sim, nada é registrado (nem a
 // visita, nem o carrinho, nem o início da compra); com ele, o evento vai ao banco sem valor nem itens. Quem decide o resto
 // é o banco: packages/banco/src/medicao-e-feeds.test.ts. Dados FICTÍCIOS.

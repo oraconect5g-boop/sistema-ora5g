@@ -1,4 +1,4 @@
-// A medição dos anúncios na loja online (lote INTEG-MG; ORA-META-005; ADR-026). O site não fala com a Meta nem com o
+// A medição dos anúncios na loja online (lote INTEG-MG; ORA-META-005; ADR-027). O site não fala com a Meta nem com o
 // Google: com o sim do visitante, ele registra no banco o que aconteceu (a visita ao produto, o carrinho e o início da
 // compra; a compra o banco gera sozinho), e o worker manda. Sem o sim, nada é registrado e nenhum identificador é criado.
 //

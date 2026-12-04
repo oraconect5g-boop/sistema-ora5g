@@ -104,7 +104,7 @@ export function bancoDosPagamentos(cliente: SupabaseClient): BancoDosPagamentos 
   };
 }
 
-// A medição dos anúncios (INTEG-MG; ADR-026): a fila dos eventos do site e o resultado de cada envio, só com a chave
+// A medição dos anúncios (INTEG-MG; ADR-027): a fila dos eventos do site e o resultado de cada envio, só com a chave
 // secreta do servidor.
 export function bancoDaMedicao(cliente: SupabaseClient): BancoDaMedicao {
   return {

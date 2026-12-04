@@ -1,4 +1,4 @@
-// O feed dos produtos para o Google Merchant Center (lote INTEG-MG, 03/12/2026; ORA-ONLINE-001; ADR-026): o catálogo da
+// O feed dos produtos para o Google Merchant Center (lote INTEG-MG, 03/12/2026; ORA-ONLINE-001; ADR-027): o catálogo da
 // loja online, só com o estoque elegível, num arquivo RSS 2.0 que o Merchant Center busca no horário marcado (a "busca
 // programada"), com o usuário e a senha que o dono cadastra lá ("Adicionar informações de autenticação"). A senha é a
 // variável daqui; sem ela, o endereço do feed não existe (404, "aguardando chave"). O leitor `ler(nome)` é hoje o

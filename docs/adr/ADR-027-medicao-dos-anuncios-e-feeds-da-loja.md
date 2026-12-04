@@ -1,4 +1,4 @@
-# ADR-026 — A medição dos anúncios e os feeds da loja online: a Meta (conversões e catálogo) e o Google (GA4 e Merchant Center)
+# ADR-027 — A medição dos anúncios e os feeds da loja online: a Meta (conversões e catálogo) e o Google (GA4 e Merchant Center)
 
 - **Data:** 03/12/2026 · **Situação:** proposta (lote INTEG-MG, branch `integ/meta-google-03dez`; à espera da revisão do Codex, do merge e da publicação) · **Requisitos:** ORA-META-005; ORA-ONLINE-001 em parte (o mesmo catálogo e o mesmo estoque nos canais, sem outro sistema de venda); ligados: ORA-META-002 e ORA-META-004 (o clique do anúncio e a deduplicação)
 - **Pedido do proprietário (03/12):** escrever agora a integração com a Meta (a API de conversões e o catálogo do Facebook e do Instagram) e com o Google (o GA4 e o Merchant Center); do Google, só esses dois (sem Google Ads e sem o Perfil da Empresa); sem consentimento, nada sai.

@@ -1,4 +1,4 @@
-// O Google Analytics 4 pelo Measurement Protocol (lote INTEG-MG, 03/12/2026; ADR-026): os mesmos eventos do site que vão
+// O Google Analytics 4 pelo Measurement Protocol (lote INTEG-MG, 03/12/2026; ADR-027): os mesmos eventos do site que vão
 // à Meta (view_item, add_to_cart, begin_checkout e purchase), mandados pelo servidor e só com o consentimento registrado
 // do visitante. Aqui fica o único lugar que lê as credenciais dele (o leitor `ler(nome)`: hoje o process.env; depois, o
 // cofre da central). Sem as variáveis, desligado, "aguardando chave", e nada é chamado.

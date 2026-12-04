@@ -5,7 +5,7 @@ import { CAMINHO_DA_FOTO } from "../../../../lib/loja/feeds";
 import { linksDasFotos } from "../../../../lib/loja/vitrine";
 import { clienteSupabaseServidor } from "../../../../lib/supabase/servidor";
 
-// A foto do produto num endereço que não muda, para os feeds (INTEG-MG; ADR-026): o Merchant Center e o catálogo da Meta
+// A foto do produto num endereço que não muda, para os feeds (INTEG-MG; ADR-027): o Merchant Center e o catálogo da Meta
 // baixam a imagem pelo link do feed, e o link assinado do armazenamento vence em 1 hora. Só existe com um dos feeds
 // ligado; só serve a foto que o armazenamento já mostra ao visitante (a vigente, de produto do site), pelo mesmo link
 // assinado da vitrine.

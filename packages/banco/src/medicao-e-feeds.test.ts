@@ -1,4 +1,4 @@
-// Lote INTEG-MG (03/12/2026; ORA-META-005 e ORA-ONLINE-001 em parte; ADR-026; migration 20261203203303_medicao_e_feeds_da_loja):
+// Lote INTEG-MG (03/12/2026; ORA-META-005 e ORA-ONLINE-001 em parte; ADR-027; migration 20261203203303_medicao_e_feeds_da_loja):
 // a medição dos anúncios (Meta e Google) e o feed dos produtos. Sem o consentimento registrado do visitante, nada entra e
 // nada sai; os valores e os itens saem do banco, não do navegador; a compra nasce do pedido atendido ou pago; o que
 // identifica o navegador some quando o envio termina; o feed só traz o que está no site com estoque. Dados FICTÍCIOS;

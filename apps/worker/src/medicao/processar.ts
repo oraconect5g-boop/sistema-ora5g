@@ -1,4 +1,4 @@
-// A rodada da medição dos anúncios (lote INTEG-MG; ADR-026): pede ao banco os eventos pendentes de um destino (a Meta ou o
+// A rodada da medição dos anúncios (lote INTEG-MG; ADR-027): pede ao banco os eventos pendentes de um destino (a Meta ou o
 // Google), confere o formato e o consentimento de novo, manda pelo adaptador do destino e devolve ao banco o resultado de
 // cada um. Sem consentimento, o evento não sai (fica "recusado" com o motivo); o banco já o tinha deixado de fora.
 import { eventosQuePodemSair, lerEventoDaFila, type DestinoDaMedicao, type EventoDaFila, type ResultadoDaMedicao } from "./fila.ts";

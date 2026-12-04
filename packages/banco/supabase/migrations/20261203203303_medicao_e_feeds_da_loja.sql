@@ -1,5 +1,5 @@
 -- =============================================================================
--- Lote INTEG-MG (03/12/2026; ORA-META-005 e ORA-ONLINE-001 em parte; ADR-026): a medição dos anúncios (a API de
+-- Lote INTEG-MG (03/12/2026; ORA-META-005 e ORA-ONLINE-001 em parte; ADR-027): a medição dos anúncios (a API de
 -- conversões da Meta e o Google Analytics 4) e o feed dos produtos (o Google Merchant Center e o catálogo da Meta),
 -- escritos com o sim do proprietário de 03/12 e desligados até as chaves (o site e o worker leem as credenciais em
 -- packages/dominio/src/integracoes/*/descricao.ts). Nada é mandado sem o consentimento registrado do visitante.

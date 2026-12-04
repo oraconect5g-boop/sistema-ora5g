@@ -1,4 +1,4 @@
-// Os feeds dos produtos da loja online (lote INTEG-MG; ORA-ONLINE-001 em parte; ADR-026): o Google Merchant Center e o
+// Os feeds dos produtos da loja online (lote INTEG-MG; ORA-ONLINE-001 em parte; ADR-027): o Google Merchant Center e o
 // catálogo do Facebook e do Instagram (o Commerce Manager da Meta) buscam, no horário marcado, a mesma lista: as variações
 // dos produtos do site com estoque elegível (o banco decide: public.loja_feed_produtos), com o menor preço entre as lojas,
 // o link da página do produto e as fotos. Variação sem foto fica de fora (os dois pedem a imagem e recusam a genérica).

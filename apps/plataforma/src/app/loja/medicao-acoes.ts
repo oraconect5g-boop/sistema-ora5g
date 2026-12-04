@@ -12,7 +12,7 @@ import { registrarNaMedicao } from "../../lib/loja/medicao-no-servidor";
 import { ehUuidDaVitrine, organizacaoDaLoja } from "../../lib/loja/vitrine";
 import { clienteSupabaseServidor } from "../../lib/supabase/servidor";
 
-// A decisão do visitante sobre a medição dos anúncios (INTEG-MG; ORA-META-005; ADR-026). O sim só vale depois de gravado
+// A decisão do visitante sobre a medição dos anúncios (INTEG-MG; ORA-META-005; ADR-027). O sim só vale depois de gravado
 // no banco (public.loja_medicao_consentir): sem o registro, nenhum identificador é criado. O não grava a retirada no
 // banco (quando havia sim) e apaga os cookies da medição; o cookie do não só lembra a escolha.
 export async function decidirMedicao(dados: FormData): Promise<void> {

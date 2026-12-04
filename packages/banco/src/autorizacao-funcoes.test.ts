@@ -402,7 +402,7 @@ const CASOS: Record<string, Caso> = {
     A: () => ["select public.loja_pedir($1, $2, $3::jsonb, 'Atacante', '41999990009', $4) as v", [ids.organizacao, ids.lojaA, JSON.stringify([{ variante: cat.aparelho }]), chave("ataque")]],
     publica: async () => false, outrosCodigosDeRecusa: ["OR036"],
   },
-  // A medição dos anúncios e o feed dos produtos (INTEG-MG; ADR-026), públicos de propósito: o visitante decide, registra o
+  // A medição dos anúncios e o feed dos produtos (INTEG-MG; ADR-027), públicos de propósito: o visitante decide, registra o
   // evento (só com o consentimento em vigor) e lê o feed. O atacante decide pela empresa sem loja online no ar (OR036) e
   // registra sem ter consentido (false, nada muda); o feed só traz variações do que está no site.
   "loja_medicao_consentir(uuid,uuid,boolean,text)": {

@@ -1,4 +1,4 @@
-// O catálogo do Facebook e do Instagram (o Commerce Manager da Meta; lote INTEG-MG, 03/12/2026; ADR-026): o mesmo feed
+// O catálogo do Facebook e do Instagram (o Commerce Manager da Meta; lote INTEG-MG, 03/12/2026; ADR-027): o mesmo feed
 // dos produtos da loja online, só com o estoque elegível, no formato CSV que a Meta aceita, buscado pelo "feed
 // programado" do catálogo (no máximo de hora em hora), com o usuário e a senha que o dono cadastra lá (a Meta usa a
 // autenticação básica do HTTP). A senha é a variável daqui; sem ela, o endereço do feed não existe (404, "aguardando

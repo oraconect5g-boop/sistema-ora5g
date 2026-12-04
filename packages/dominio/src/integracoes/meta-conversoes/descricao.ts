@@ -1,4 +1,4 @@
-// A API de conversões da Meta (lote INTEG-MG, 03/12/2026; ORA-META-005; ADR-026): os eventos do site (visita ao produto,
+// A API de conversões da Meta (lote INTEG-MG, 03/12/2026; ORA-META-005; ADR-027): os eventos do site (visita ao produto,
 // carrinho, início de compra e compra) mandados pelo servidor, cada um com o event_id, e só com o consentimento
 // registrado do visitante. Aqui fica o único lugar que lê as credenciais dela: o worker (o envio), o site (o aviso do
 // consentimento e o registro dos eventos) e a central das integrações recebem o leitor `ler(nome)` (hoje o process.env;

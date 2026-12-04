@@ -1,4 +1,4 @@
-// O Google Analytics 4 pelo Measurement Protocol (lote INTEG-MG, 03/12/2026; ADR-026): os mesmos eventos do site que vão à
+// O Google Analytics 4 pelo Measurement Protocol (lote INTEG-MG, 03/12/2026; ADR-027): os mesmos eventos do site que vão à
 // Meta (visita ao produto, carrinho, início de compra e compra), só de quem consentiu, do servidor para o fluxo de dados
 // da web da Ora. As credenciais vêm de um lugar só: packages/dominio/src/integracoes/google-ga4.
 //

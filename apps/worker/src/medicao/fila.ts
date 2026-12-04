@@ -1,4 +1,4 @@
-// A fila da medição dos anúncios (lote INTEG-MG; ADR-026): o que public.medicao_a_enviar devolve ao worker, lido com rigor.
+// A fila da medição dos anúncios (lote INTEG-MG; ADR-027): o que public.medicao_a_enviar devolve ao worker, lido com rigor.
 // O banco já deixa de fora quem retirou o consentimento e o que passou do prazo; aqui o formato é conferido de novo, e o
 // que não confere não sai (vai como "recusado", com o motivo, sem valor nenhum no log).
 
