@@ -7,6 +7,8 @@ import type { BancoDoCartao, LinkDoCartaoAConferir, LinkDoCartaoACriar } from ".
 import type { AssinaturaAConferir, AssinaturaACriar, BancoDasAssinaturas } from "./pagamentos/assinaturas.ts";
 import type { AvisoParaEnviar, BancoDosAvisos, ResultadoDoAviso } from "./avisos/processar.ts";
 import type { BancoConnect } from "./connect/processar.ts";
+import type { DestinoDaMedicao, ResultadoDaMedicao } from "./medicao/fila.ts";
+import type { BancoDaMedicao } from "./medicao/processar.ts";
 import type { BancoWhatsApp, EnvioParaFazer, ResultadoDoEnvio } from "./whatsapp/processar.ts";
 import type { BancoDoCofre } from "./integracoes/cofre.ts";
 import { mensagemSegura, type DesfechoDoConvite, type ServicoIdentidade } from "./identidade.ts";
@@ -100,6 +102,23 @@ export function bancoDosPagamentos(cliente: SupabaseClient): BancoDosPagamentos 
     assinaturaConsultaAplicar: (assinatura, consulta) => rpc<string>("assinatura_consulta_aplicar", { p_assinatura: assinatura, p_consulta: consulta }),
     assinaturasACancelar: (limite) => rpc<{ id: string; assinatura_id: string | null; link_id: string | null }[]>("assinaturas_a_cancelar", { p_limite: limite }),
     assinaturaCanceladaNaAsaas: (assinatura) => rpc<string>("assinatura_cancelada_na_asaas", { p_assinatura: assinatura }),
+  };
+}
+
+// A medição dos anúncios (INTEG-MG; ADR-027): a fila dos eventos do site e o resultado de cada envio, só com a chave
+// secreta do servidor.
+export function bancoDaMedicao(cliente: SupabaseClient): BancoDaMedicao {
+  return {
+    async aEnviar(destino: DestinoDaMedicao, limite: number) {
+      const { data, error } = await cliente.rpc("medicao_a_enviar", { p_destino: destino, p_limite: limite });
+      if (error) throw error;
+      return Array.isArray(data) ? data as unknown[] : [];
+    },
+    async resultado(destino: DestinoDaMedicao, resultados: ResultadoDaMedicao[]) {
+      const { data, error } = await cliente.rpc("medicao_resultado", { p_destino: destino, p_resultados: resultados });
+      if (error) throw error;
+      return typeof data === "number" ? data : 0;
+    },
   };
 }
 

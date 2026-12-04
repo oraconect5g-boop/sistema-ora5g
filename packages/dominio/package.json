@@ -8,7 +8,8 @@
     "./nogle": "./src/nogle.ts",
     "./fiscal": "./src/fiscal.ts",
     "./avisos": "./src/avisos.ts",
-    "./integracoes": "./src/integracoes.ts"
+    "./integracoes": "./src/integracoes.ts",
+    "./integracoes/*": "./src/integracoes/*.ts"
   },
   "scripts": {
     "lint": "eslint . --max-warnings=0",

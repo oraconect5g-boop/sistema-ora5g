@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { cliqueDoLink, COOKIE_DO_CLIQUE, destinosLigados, OPCOES_DOS_COOKIES_DA_SESSAO } from "./lib/loja/medicao";
 import { COOKIE_DA_ORIGEM, escreverOrigem, OPCOES_DO_COOKIE_DA_ORIGEM, origemDaVisita } from "./lib/loja/origem";
 import { configuracaoSupabase } from "./lib/supabase/configuracao";
 import { medidorDeTempos, rotuloDoPedido } from "./lib/supabase/tempos";
@@ -21,12 +22,17 @@ function guardarOrigemDaVisita(requisicao: NextRequest) {
   const cabecalhos = requisicao.headers;
   const visita = origemDaVisita(requisicao.nextUrl.searchParams, cabecalhos.get("referer"),
     [cabecalhos.get("x-forwarded-host"), cabecalhos.get("host"), requisicao.nextUrl.host]);
-  if (visita) {
-    const seguro = (cabecalhos.get("x-forwarded-proto") ?? requisicao.nextUrl.protocol.replace(":", "")) === "https";
-    resposta.cookies.set(COOKIE_DA_ORIGEM, escreverOrigem(visita), { ...OPCOES_DO_COOKIE_DA_ORIGEM, secure: seguro });
-    // A resposta que grava o cookie não pode ir para um cache compartilhado.
-    resposta.headers.set("Cache-Control", "private, no-store");
-  }
+  const seguro = (cabecalhos.get("x-forwarded-proto") ?? requisicao.nextUrl.protocol.replace(":", "")) === "https";
+  if (visita) resposta.cookies.set(COOKIE_DA_ORIGEM, escreverOrigem(visita), { ...OPCOES_DO_COOKIE_DA_ORIGEM, secure: seguro });
+  // INTEG-MG: o fbclid do link do anúncio da Meta fica só durante a sessão do navegador e só com a medição da Meta
+  // configurada; ele só sai (como fbc) num evento de quem disse sim à medição (lib/loja/medicao.ts).
+  const fbclid = requisicao.nextUrl.searchParams.get("fbclid");
+  const clique = destinosLigados().includes("meta") ? cliqueDoLink(fbclid, Date.now()) : null;
+  const guardado = requisicao.cookies.get(COOKIE_DO_CLIQUE)?.value;
+  const cliqueNovo = clique !== null && guardado?.slice(guardado.indexOf(".") + 1) !== fbclid;
+  if (cliqueNovo) resposta.cookies.set(COOKIE_DO_CLIQUE, clique, { ...OPCOES_DOS_COOKIES_DA_SESSAO, secure: seguro });
+  // A resposta que grava cookie não pode ir para um cache compartilhado.
+  if (visita || cliqueNovo) resposta.headers.set("Cache-Control", "private, no-store");
   return resposta;
 }
 
