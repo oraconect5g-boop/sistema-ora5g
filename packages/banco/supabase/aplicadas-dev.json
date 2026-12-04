@@ -158,6 +158,14 @@
     { "versao": "20261126223000", "nome": "repasses_parciais_das_financeiras", "md5": "cfa423c2916d16e51a2ff90d1376f323", "aplicada_em": "2026-11-26" },
     { "versao": "20261126224000", "nome": "cartao_manual_pdv", "md5": "d64879fb83cfa7d620d09d8012d31163", "aplicada_em": "2026-11-26" },
     { "versao": "20261126224500", "nome": "mercado_pago_na_previsao_e_no_resultado", "md5": "d72b9ad913a078f9b614b690747fc72a", "aplicada_em": "2026-11-26" },
-    { "versao": "20261128203000", "nome": "reserva_uma_venda_por_campanha", "md5": "380d7c4a2e8095618e45ccb5808047b5", "aplicada_em": "2026-12-03" }
+    { "versao": "20261128203000", "nome": "reserva_uma_venda_por_campanha", "md5": "380d7c4a2e8095618e45ccb5808047b5", "aplicada_em": "2026-12-03" },
+    { "versao": "20261128203100", "nome": "ativacao_paga_e_linha_ativa", "md5": "c02c6bef29f0dc3c5ef2a62d4889a6fc", "aplicada_em": "2026-12-03" },
+    { "versao": "20261128203200", "nome": "cadastro_da_nogle_pelo_documento", "md5": "efc63378d004a1b378413e65b9f6175d", "aplicada_em": "2026-12-03" },
+    { "versao": "20261128203300", "nome": "somas_da_producao_no_banco", "md5": "b724a8be12c86cdb58f29b87f5c8c711", "aplicada_em": "2026-12-03" },
+    { "versao": "20261128203400", "nome": "estornos_e_contestacoes_da_asaas", "md5": "94fcf1e9b07c28c8abbb5a3f2fd09103", "aplicada_em": "2026-12-03" },
+    { "versao": "20261129163118", "nome": "politica_segundo_fator_ora", "md5": "9363dbcf76e215fa6d65a6e49a667db1", "aplicada_em": "2026-12-03" },
+    { "versao": "20261202103000", "nome": "elegibilidade_comercial_por_regiao", "md5": "5b8abb3f75c6c052ea654fa2575665ba", "aplicada_em": "2026-12-03" },
+    { "versao": "20261202190500", "nome": "nota_no_nome_atomica", "md5": "912d55a73e0b10367888116f2d8a1f26", "aplicada_em": "2026-12-03" },
+    { "versao": "20261202221500", "nome": "venda_cadastro_rapido_atomico", "md5": "cd051938ada407aec823edc5a246d4e2", "aplicada_em": "2026-12-03" }
   ]
 }
