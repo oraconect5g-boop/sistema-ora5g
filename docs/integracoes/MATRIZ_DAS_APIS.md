@@ -34,7 +34,7 @@
 | **Extratos do banco e Pix** | configuração pendente | Um extrato real do banco; a decisão D-011 para a API | O proprietário | Nada: espera o arquivo |
 | **Frete, etiqueta e rastreio da loja online** | bloqueio externo | As decisões P10 e D-025 (o CNPJ da nota online, de onde sai o estoque, a transportadora) | O proprietário | A disponibilidade por loja e a retirada |
 | **Rein (sistema atual)** | publicado | As decisões do proprietário (a tabela de preço, o tipo das famílias e o código do produto) e o sim dele para a prévia; a planilha chegou em 23/11 e fica em ~/entrada/rein/, fora do GitHub | O proprietário | Tudo o que não usa o catálogo de verdade |
-| **IA (atendimento e análises)** | não iniciado | O fornecedor e o orçamento (D-030) | O proprietário | Nada até a decisão |
+| **IA pela API da Claude (atendimento e análises)** | código testado | A chave da API criada pelo proprietário no Claude Console (platform.claude.com, Settings, API keys), com a conta da Anthropic com crédito e os termos comerciais aceitos (o uso dos dados pela API), colada na central em Integrações; o orçamento do mês e as funções que o Dono liga em IA | O proprietário, no Claude Console da Anthropic | Tudo do lado do sistema: o código, os testes com as respostas gravadas e a tela; sem a chave, nada sai e a tela diz "aguardando chave" |
 | **Monitoramento de erros** | não iniciado | A escolha (opcional) | O proprietário | Nada |
 
 ## Cada API, coluna por coluna
@@ -567,26 +567,26 @@
 | Publicação | No ar |
 | Homologação | Não homologado (falta a importação de verdade e o aceite) |
 
-### IA (atendimento e análises)
+### IA pela API da Claude (atendimento e análises)
 
-**Situação:** não iniciado · **Requisitos:** A camada de IA do plano (D-030)
+**Situação:** código testado · **Requisitos:** ORA-AI-002 (sugestão de resposta), ORA-AI-003 (qualificação do contato), ORA-WHATS-007 (sugestão no atendimento, com os produtos com estoque), ORA-AI-004 (resumo verificável), ORA-PERF-010 (recomendação de campanha e meta com aprovação humana), ORA-AI-006 (custo e guarda), ORA-AI-007 (avaliação com casos de ataque) e ORA-AI-005 (a IA só sugere); D-030
 
 | Coluna | Detalhe |
 |---|---|
-| Documentação oficial e revisão | Fornecedor não escolhido |
-| Operações necessárias | Resumir, sugerir e apoiar o atendimento; nunca autorizar pagamento, desconto, crédito, nota ou ativação |
-| O que já existe | Nada |
-| Código que falta | Tudo, depois da escolha |
-| Acesso ou contrato que falta | O fornecedor e o orçamento (D-030) |
-| Variáveis (só os nomes) | Nenhuma ainda: os nomes entram com o contrato e o adaptador (nada inventado) |
-| Ambiente de teste | A definir |
-| Autenticação | A definir |
-| Limites | A definir |
-| Idempotência | Não se aplica |
-| Aviso (webhook) ou reconsulta | Não se aplica |
-| Conciliação | Não se aplica |
-| Testes | Nenhum |
-| Publicação | Nada |
+| Documentação oficial e revisão | Oficial, lida em 04/12/2026 pela skill claude-api (a referência da API da Claude e do SDK oficial em TypeScript, @anthropic-ai/sdk 1.17.0): o POST /v1/messages (platform.claude.com/docs/en/api/messages/create), o formato JSON da resposta (output_config.format), o pensamento adaptativo e o esforço, a recusa (stop_reason refusal), os erros e a tabela de preços por modelo. O que se usa e o que ficou de fora está na ADR-031 e no cabeçalho de apps/worker/src/ia/cliente.ts |
+| Operações necessárias | Uma chamada por pedido ao POST /v1/messages, sem ferramenta e sem nova tentativa automática: a sugestão de resposta com a qualificação e os produtos com estoque da loja do turno; o resumo dos números que o banco calculou, com cada número conferido; as recomendações de campanha e meta; os 4 casos de ataque da avaliação. Nunca autoriza pagamento, desconto, crédito, nota ou ativação: a pessoa revisa, edita e envia, e a recomendação aprovada vira só rascunho |
+| O que já existe | 04/12 (branch integ/ia-03dez): as funções no banco (permissões, fila, orçamento do mês com a reserva do pior caso, aviso de 80% no sino, bloqueio a 100%, base de conhecimento em versões, o texto do cliente mascarado antes de guardar e de mandar, a guarda dos textos por 30 dias, ajustável pelo Dono, e o rascunho da recomendação aprovada), o worker da IA (o cliente com o SDK oficial, o processamento, o verificador dos números e a avaliação), a tela /ia (orçamento e consumo, funções, base, resumo, recomendações e avaliação) e o componente da sugestão pronto para a conversa do WhatsApp, sem ligar. Desligado até a chave ("aguardando chave") |
+| Código que falta | O agendamento do worker (npm run ia a cada minuto e npm run ia -- --limpar uma vez por dia), fora do crontab até o sim do proprietário; ligar o componente da sugestão na conversa do WhatsApp (Atendimento), na sessão que cuida daquela tela |
+| Acesso ou contrato que falta | A chave da API criada pelo proprietário no Claude Console (platform.claude.com, Settings, API keys), com a conta da Anthropic com crédito e os termos comerciais aceitos (o uso dos dados pela API), colada na central em Integrações; o orçamento do mês e as funções que o Dono liga em IA |
+| Variáveis (só os nomes) | `ANTHROPIC_API_KEY` |
+| Ambiente de teste | A Anthropic não tem sandbox: o primeiro teste de verdade é a avaliação que o Dono pede na tela /ia, com um orçamento pequeno (4 chamadas); aqui, um servidor local no papel da API, com as respostas escritas à mão no formato oficial |
+| Autenticação | A chave da API no cabeçalho (o SDK oficial manda Authorization: Bearer) e a versão da API (anthropic-version); só o worker lê a chave, do cofre da central; o site nunca a recebe (ADR-002, seção 2.5) |
+| Limites | Os limites de uso da conta (requisições e tokens por minuto, por modelo) e o limite de gasto do mês no Claude Console; o 429 e o 529 não se repetem sozinhos: o pedido falha com o motivo e a pessoa pede de novo; o orçamento do Dono vem antes (a reserva do pior caso, com 8.000 tokens de saída) |
+| Idempotência | Cada pedido leva a chave da tela (duas abas, um pedido); o worker não repete a chamada; a chamada sem resposta conta a reserva inteira no orçamento |
+| Aviso (webhook) ou reconsulta | Não se aplica (a resposta vem na mesma chamada) |
+| Conciliação | O custo estimado de cada chamada (os tokens que a API devolve, pela tabela de preços) fica no banco, por função e por dia; o Dono compara com o uso no Claude Console |
+| Testes | packages/dominio/src/integracoes/ia/ia.test.ts; packages/banco/src/ia.test.ts e o inventário de autorização; apps/worker/src/ia/ (cliente, processar, executar e ponta-a-ponta, com as respostas no formato oficial); apps/plataforma/src/app/ia e src/lib/ia |
+| Publicação | Não publicado (branch integ/ia-03dez); a migration não aplicada |
 | Homologação | Não homologado |
 
 ### Monitoramento de erros

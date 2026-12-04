@@ -1,0 +1,40 @@
+{
+  "id": "msg_ficticio_0007",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "assinatura-ficticia-0007"
+    },
+    {
+      "type": "text",
+      "text": "Oi! Temos a capa por R$ 79,00.",
+      "citations": null
+    }
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "stop_details": null,
+  "container": null,
+  "diagnostics": null,
+  "usage": {
+    "input_tokens": 1850,
+    "output_tokens": 420,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "output_tokens_details": {
+      "thinking_tokens": 180
+    },
+    "server_tool_use": null,
+    "service_tier": "standard",
+    "speed": "standard"
+  }
+}
