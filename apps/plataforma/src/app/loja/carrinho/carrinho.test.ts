@@ -138,6 +138,21 @@ describe("o carrinho (ações)", () => {
     expect(cenario.chamadas.length).toBe(antes);
   });
 
+  it("a PicPay (03/12/2026): \"pagar_picpay\" pede pela PicPay, com o mesmo par; a recusa vira a mesma mensagem", async () => {
+    const inicial = { pedido: lerPedidoDoSite(PEDIDO) as PedidoDoSite, whatsapp: "41987650001", erro: null };
+    const PAGAR = { codigo: "PED234", whatsapp: "41987650001", acao: "pagar_picpay" };
+    cenario.ip = "200.1.2.1"; // fora da faixa sorteada: não gasta o limite de outro teste
+    cenario.respostas.loja_pagamento_pedir_picpay = { data: { ...PEDIDO, pagamento: { disponivel: false, picpay_disponivel: true, provedor: "picpay", situacao: "criando", valor_centavos: 15_800 } }, error: null };
+    const pedindo = await acaoDoPagamento(inicial, formulario(PAGAR));
+    expect(pedindo).toMatchObject({ erro: null, pedido: { pagamento: { provedor: "picpay", situacao: "criando" } } });
+    expect(cenario.chamadas.at(-1)).toEqual({ nome: "loja_pagamento_pedir_picpay", argumentos: { p_organizacao: ORGANIZACAO, p_codigo: "PED234", p_whatsapp: "41987650001" } });
+    expect(cenario.chamadas.some((c) => c.nome === "loja_pagamento_pedir")).toBe(false);
+    for (const [codigo, erro] of [["OR049", "indisponivel"], ["OR050", "nao_pagavel"]] as const) {
+      cenario.respostas.loja_pagamento_pedir_picpay = { data: null, error: { code: codigo } };
+      expect(await acaoDoPagamento(inicial, formulario(PAGAR)), codigo).toEqual({ ...inicial, erro });
+    }
+  });
+
   it("o Pix do pedido tem um limite à parte (120 por hora por endereço), maior que o das consultas", async () => {
     const inicial = { pedido: lerPedidoDoSite(PEDIDO) as PedidoDoSite, whatsapp: "41987650001", erro: null };
     cenario.respostas.loja_pedido_consultar = { data: PEDIDO, error: null };
@@ -162,6 +177,13 @@ describe("a tela do carrinho", () => {
     expect(chaveDoFormulario(await pagina())).toBe("pedido");
     // PAY-014a: com o pagamento pelo site ligado, o formulário diz que dá para pagar com Pix depois de reservar.
     cenario.respostas.loja_pagamento_disponivel = { data: true, error: null };
+    expect(await tela()).toContain("[formulário do pedido, com o Pix depois]");
+    // PicPay (03/12/2026): só ela ligada também; sem a função no banco (o padrão desta simulação) ou desligada, não conta.
+    cenario.respostas.loja_pagamento_disponivel = { data: false, error: null };
+    expect(await tela()).toContain("[formulário do pedido]");
+    cenario.respostas.loja_picpay_disponivel = { data: false, error: null };
+    expect(await tela()).toContain("[formulário do pedido]");
+    cenario.respostas.loja_picpay_disponivel = { data: true, error: null };
     expect(await tela()).toContain("[formulário do pedido, com o Pix depois]");
   });
 });

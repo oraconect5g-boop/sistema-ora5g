@@ -61,29 +61,65 @@ export type PedidoDoSite = {
   pagamento: PagamentoDoPedido;
 };
 
-// O pagamento pelo site (lote PAY-014a; ADR-025): a situação do Pix do pedido, como o banco diz.
+// O pagamento pelo site (lote PAY-014a; ADR-025): a situação do Pix do pedido, como o banco diz. PicPay (03/12/2026): o
+// provedor do pagamento começado (a Asaas, pelo link da página dela; a PicPay, pelo QR Code na própria página do pedido),
+// se a PicPay está ligada e o QR dela. Um pedido tem um pagamento só, de um provedor só: as duas nunca se misturam.
 export const SITUACOES_DO_PAGAMENTO = ["criando", "aguardando", "pago", "cancelado", "estornado", "falhou"] as const;
 export type SituacaoDoPagamento = (typeof SITUACOES_DO_PAGAMENTO)[number];
-export type PagamentoDoPedido = { disponivel: boolean; situacao: SituacaoDoPagamento | null; link: string | null; valor_centavos: number | null; pago_em: string | null };
-export const SEM_PAGAMENTO: PagamentoDoPedido = { disponivel: false, situacao: null, link: null, valor_centavos: null, pago_em: null };
+export const PROVEDORES_DO_SITE = ["asaas", "picpay"] as const;
+export type ProvedorDoSite = (typeof PROVEDORES_DO_SITE)[number];
+export type PagamentoDoPedido = {
+  /** A Asaas está ligada (o nome é o de antes da PicPay). */
+  disponivel: boolean; situacao: SituacaoDoPagamento | null; link: string | null; valor_centavos: number | null; pago_em: string | null;
+  /** O provedor do pagamento começado (nulo: nenhum começado, ou o banco sem a migration da PicPay). */
+  provedor: ProvedorDoSite | null;
+  /** A PicPay está ligada (o worker falou com ela nos últimos 5 minutos). */
+  picpay_disponivel: boolean;
+  /** O Pix copia e cola da PicPay e até quando vale: só com o pagamento aguardando e o QR no prazo. */
+  pix: string | null; pix_expira_em: string | null;
+};
+export const SEM_PAGAMENTO: PagamentoDoPedido = {
+  disponivel: false, situacao: null, link: null, valor_centavos: null, pago_em: null, provedor: null, picpay_disponivel: false, pix: null, pix_expira_em: null,
+};
+const dataOuNula = (v: unknown) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : null);
 /**
  * O bloco do pagamento na visão do pedido, com rigor: forma estranha (ou o banco ainda sem a migration) é "não disponível".
- * O link só vale com https e com o pagamento aguardando.
+ * O link (da Asaas) só vale com https e com o pagamento aguardando; o QR da PicPay, só aguardando, com o copia e cola em
+ * texto visível (de 20 a 600 caracteres, como o banco guarda) e a validade.
  */
 export function lerPagamentoDoPedido(v: unknown): PagamentoDoPedido {
   if (!v || typeof v !== "object" || Array.isArray(v)) return SEM_PAGAMENTO;
   const p = v as Record<string, unknown>;
   const situacao = (SITUACOES_DO_PAGAMENTO as readonly unknown[]).includes(p.situacao) ? p.situacao as SituacaoDoPagamento : null;
+  const provedor = (PROVEDORES_DO_SITE as readonly unknown[]).includes(p.provedor) ? p.provedor as ProvedorDoSite : null;
+  const qr = provedor === "picpay" && situacao === "aguardando" && typeof p.pix === "string" && /^[ -~]{20,600}$/.test(p.pix)
+    && dataOuNula(p.pix_expira_em) !== null;
   return {
     disponivel: p.disponivel === true, situacao,
-    link: situacao === "aguardando" && typeof p.link === "string" && /^https:\/\/\S{1,490}$/.test(p.link) ? p.link : null,
+    link: provedor !== "picpay" && situacao === "aguardando" && typeof p.link === "string" && /^https:\/\/\S{1,490}$/.test(p.link) ? p.link : null,
     valor_centavos: Number.isSafeInteger(p.valor_centavos) && (p.valor_centavos as number) > 0 ? p.valor_centavos as number : null,
-    pago_em: typeof p.pago_em === "string" && !Number.isNaN(Date.parse(p.pago_em)) ? p.pago_em : null,
+    pago_em: dataOuNula(p.pago_em),
+    provedor, picpay_disponivel: p.picpay_disponivel === true,
+    pix: qr ? p.pix as string : null, pix_expira_em: qr ? p.pix_expira_em as string : null,
   };
 }
-/** Dá para pedir o Pix agora: o pagamento pelo site ligado, o pedido reservado e no prazo, e nenhum pagamento começado. */
-export const podePagarPeloSite = (pedido: PedidoDoSite, agora: number) =>
-  pedido.pagamento.disponivel && pedido.pagamento.situacao === null && pedido.situacao === "reservado" && Date.parse(pedido.expira_em) > agora;
+/** O QR da PicPay vale até o pedido vencer: com menos de 5 minutos de prazo, o banco recusa (OR050) e o botão não aparece. */
+export const FOLGA_DA_PICPAY_MS = 5 * 60_000;
+/**
+ * As formas de pagar o pedido pelo site agora, a Asaas primeiro: cada uma só ligada, com o pedido reservado e no prazo e
+ * nenhum pagamento começado. Sem a PicPay ligada (sem as chaves no servidor), ela não aparece.
+ */
+export function formasDePagarPeloSite(pedido: PedidoDoSite, agora: number): ProvedorDoSite[] {
+  const pg = pedido.pagamento;
+  if (pg.situacao !== null || pedido.situacao !== "reservado") return [];
+  const vence = Date.parse(pedido.expira_em);
+  const formas: ProvedorDoSite[] = [];
+  if (pg.disponivel && vence > agora) formas.push("asaas");
+  if (pg.picpay_disponivel && vence > agora + FOLGA_DA_PICPAY_MS) formas.push("picpay");
+  return formas;
+}
+/** Dá para pedir o Pix agora, por alguma das formas ligadas. */
+export const podePagarPeloSite = (pedido: PedidoDoSite, agora: number) => formasDePagarPeloSite(pedido, agora).length > 0;
 const SITUACOES_DO_PEDIDO = ["reservado", "vencido", "atendido", "cancelado"] as const;
 /** A resposta do banco (loja_pedir, loja_pedido_consultar) com rigor: forma estranha é nula. */
 export function lerPedidoDoSite(v: unknown): PedidoDoSite | null {

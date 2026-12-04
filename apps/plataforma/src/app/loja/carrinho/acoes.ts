@@ -118,8 +118,9 @@ const limitarPagamentos = criarLimitador(120);
 
 /**
  * O Pix do pedido (lote PAY-014a; ADR-025), com o mesmo par do "Meu pedido" (o código e o WhatsApp). "pagar": o banco anota
- * o pagamento a criar (public.loja_pagamento_pedir; o worker cria o link na Asaas); "ver": a visão do pedido de novo. O
- * site não fala com a Asaas.
+ * o pagamento a criar (public.loja_pagamento_pedir; o worker cria o link na Asaas); "pagar_picpay" (03/12/2026): o mesmo
+ * pela PicPay (public.loja_pagamento_pedir_picpay; o worker cria a cobrança Pix e o QR aparece na página); "ver": a visão
+ * do pedido de novo. O site não fala com a Asaas nem com a PicPay.
  */
 export async function acaoDoPagamento(anterior: EstadoDoPagamento, dados: FormData): Promise<EstadoDoPagamento> {
   const comErro = (erro: ErroDoPagamento): EstadoDoPagamento => ({ ...anterior, erro });
@@ -131,8 +132,9 @@ export async function acaoDoPagamento(anterior: EstadoDoPagamento, dados: FormDa
   if (!organizacao || !supabase) return comErro("falha");
   if (!limitarPagamentos(enderecoDeQuemPede(await headers()))) return comErro("limite");
   const argumentos = { p_organizacao: organizacao, p_codigo: codigo, p_whatsapp: whatsapp };
-  const { data, error } = dados.get("acao") === "pagar"
-    ? await supabase.rpc("loja_pagamento_pedir", argumentos)
+  const acao = dados.get("acao");
+  const { data, error } = acao === "pagar" ? await supabase.rpc("loja_pagamento_pedir", argumentos)
+    : acao === "pagar_picpay" ? await supabase.rpc("loja_pagamento_pedir_picpay", argumentos)
     : await supabase.rpc("loja_pedido_consultar", argumentos);
   if (error) {
     const erro: ErroDoPagamento = error.code === "OR049" ? "indisponivel" : error.code === "OR050" ? "nao_pagavel" : "falha";

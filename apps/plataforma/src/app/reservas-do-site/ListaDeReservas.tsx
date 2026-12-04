@@ -4,7 +4,7 @@ import { Aviso, Botao, Cartao, EstadoVazio, Selo } from "../../componentes/ui";
 import { brl } from "../../lib/formato";
 import { textoDaOrigem } from "../../lib/loja/origem";
 import { tempoAteVencer } from "../../lib/loja/reserva";
-import { atenderPedido, atenderReserva, cancelarPedido, cancelarReserva } from "./acoes";
+import { atenderPedido, atenderReserva, cancelarPedido, cancelarReserva, pedirEstornoPicPay } from "./acoes";
 import { RevelarContato } from "./RevelarContato";
 
 export type ReservaDaLoja = {
@@ -22,8 +22,14 @@ export type PedidoDaLoja = {
 };
 /** PAY-014a (ADR-025): o Pix do pedido, pelo id do pedido (sem linha: o cliente não pediu para pagar pelo site). */
 /** AUD-f: a divergência (com o motivo) e a conciliação do pagamento pelo site, quando o banco já tem as colunas. */
-export type ConciliacaoDoPagamento = { bruto: number; liquido: number | null; estornado: number; naAsaas: string | null; conferidoEm: string | null };
-export type PagamentoNaLoja = { situacao: string; pago_em: string | null; divergencia?: string | null; conciliacao?: ConciliacaoDoPagamento };
+export type ConciliacaoDoPagamento = { bruto: number; liquido: number | null; estornado: number; noProvedor: string | null; conferidoEm: string | null };
+/** PicPay (03/12/2026): o provedor (cada um conciliado à parte), o id do pagamento e o estorno pedido pelo Dono. */
+export type EstornoNaLoja = { situacao: string; motivo: string | null };
+export type PagamentoNaLoja = {
+  situacao: string; pago_em: string | null; divergencia?: string | null; conciliacao?: ConciliacaoDoPagamento;
+  provedor?: "asaas" | "picpay"; id?: string; estorno?: EstornoNaLoja;
+};
+const NOME_DO_PROVEDOR = { asaas: "Asaas", picpay: "PicPay" } as const;
 
 const campo = "mt-1 min-h-10 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
 const dataHora = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
@@ -32,9 +38,11 @@ const dataHora = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "
  * As reservas do site na loja (ONLINE-b; ADR-009): as ativas no prazo, com atender, cancelar e ver o WhatsApp; as
  * outras dos últimos 3 dias (atendidas, canceladas e vencidas), só para consulta. `produtos` e `imeis` vêm por id.
  */
-export function ListaDeReservas({ reservas, pedidos = [], pagamentos = {}, produtos, imeis, instante }: {
+export function ListaDeReservas({ reservas, pedidos = [], pagamentos = {}, produtos, imeis, instante, podeEstornar = false }: {
   reservas: ReservaDaLoja[]; pedidos?: PedidoDaLoja[]; pagamentos?: Record<string, PagamentoNaLoja>; produtos: Record<string, string>;
   imeis: Record<string, string>; instante: number;
+  /** É o Dono: pode pedir o estorno pela PicPay (só experiência de uso: o banco confere o Dono e a senha recente). */
+  podeEstornar?: boolean;
 }) {
   // As unidades de um pedido saem e voltam com ele: não aparecem como reservas avulsas.
   const avulsas = reservas.filter((r) => !r.pedido_id);
@@ -53,12 +61,39 @@ export function ListaDeReservas({ reservas, pedidos = [], pagamentos = {}, produ
     : g.situacao === "estornado" ? <Selo tom="neutro">Pagamento devolvido</Selo>
     : <Selo tom="neutro">Pix sem efeito: cobre na loja</Selo>;
   // AUD-f: a conciliação do pagamento: o bruto, o líquido (o que a Asaas deposita; a diferença é a taxa dela) e o estornado.
+  // PicPay (03/12/2026): cada provedor com o nome dele; a PicPay não informa o líquido na consulta (sem a taxa aqui).
   const conciliacao = (g: PagamentoNaLoja | undefined) => {
     const c = g?.conciliacao;
     if (!c || (g.situacao !== "pago" && g.situacao !== "estornado" && c.estornado === 0)) return null;
-    const partes = [`bruto ${brl(c.bruto)}`, ...(c.liquido !== null ? [`líquido ${brl(c.liquido)} (taxa da Asaas ${brl(Math.max(c.bruto - c.liquido, 0))})`] : []),
-      ...(c.estornado > 0 ? [`estornado ${brl(c.estornado)}`] : []), ...(c.naAsaas ? [`na Asaas: ${c.naAsaas}`] : [])];
+    const nome = NOME_DO_PROVEDOR[g.provedor ?? "asaas"];
+    const partes = [`bruto ${brl(c.bruto)}`, ...(c.liquido !== null ? [`líquido ${brl(c.liquido)} (taxa da ${nome} ${brl(Math.max(c.bruto - c.liquido, 0))})`] : []),
+      ...(c.estornado > 0 ? [`estornado ${brl(c.estornado)}`] : []), ...(c.noProvedor ? [`na ${nome}: ${c.noProvedor}`] : [])];
     return <p className="numeros text-xs text-suave">{`Conciliação: ${partes.join(" · ")}${c.conferidoEm ? ` (conferido em ${dataHora(c.conferidoEm)})` : ""}`}</p>;
+  };
+  // PicPay: o estorno pedido pelo Dono. "pedido" e "enviando": esperando a PicPay; "incerto": a divergência já diz para
+  // conferir no painel; "recusado": o motivo. Só o Dono pede (ou pede de novo) e o banco confere de novo.
+  const estornoDaPicPay = (g: PagamentoNaLoja, valor: number) => {
+    if (g.provedor !== "picpay" || g.situacao !== "pago") return null;
+    const e = g.estorno;
+    const emCurso = e?.situacao === "pedido" || e?.situacao === "enviando";
+    return (
+      <div className="w-full space-y-1 text-xs">
+        {emCurso && <Selo tom="info">Estorno pedido à PicPay: esperando a resposta</Selo>}
+        {e?.situacao === "recusado" && <Aviso tom="aviso">{`A PicPay não fez o estorno${e.motivo ? `: ${e.motivo}` : "."}`}</Aviso>}
+        {e?.situacao === "incerto" && <Aviso tom="aviso">Estorno sem resposta da PicPay: confira no painel da PicPay antes de pedir de novo.</Aviso>}
+        {podeEstornar && !emCurso && g.id && (
+          <details className="text-sm">
+            <summary className="cursor-pointer py-1.5 font-semibold text-acao">{e ? "Pedir o estorno de novo pela PicPay (só o Dono)" : "Estornar pela PicPay (só o Dono)"}</summary>
+            <form action={pedirEstornoPicPay} className="mt-1 flex flex-wrap items-end gap-2">
+              <input type="hidden" name="pagamento" value={g.id} />
+              <label className="min-w-0 flex-1 text-xs font-medium">Motivo do estorno (de 3 a 200 letras)<input name="motivo" required minLength={3} maxLength={200} className={campo} /></label>
+              <Botao type="submit" tamanho="sm" variante="secundario">{`Devolver ${brl(valor)}`}</Botao>
+            </form>
+            <p className="mt-1 text-xs text-suave">O valor inteiro volta ao cliente pela PicPay. Pede a sua senha de novo se ela foi digitada há mais de 30 minutos.</p>
+          </details>
+        )}
+      </div>
+    );
   };
   const rotulo = (r: ReservaDaLoja) => r.situacao === "cancelada" ? <Selo tom="neutro">Cancelada</Selo> : r.situacao === "atendida" ? <Selo tom="sucesso">Atendida</Selo> : <Selo tom="aviso">Vencida</Selo>;
   return (
@@ -79,7 +114,7 @@ export function ListaDeReservas({ reservas, pedidos = [], pagamentos = {}, produ
               </dd></div>
               <div><dt className="text-suave">{pagamentos[p.id]?.situacao === "pago" ? "Total pago pelo site" : "Total anunciado"}</dt><dd className="numeros font-bold">{brl(p.total_centavos)}</dd></div>
               {pagamentos[p.id] && (
-                <div className="sm:col-span-2"><dt className="text-suave">Pagamento pelo site</dt><dd className="space-y-1">
+                <div className="sm:col-span-2"><dt className="text-suave">{`Pagamento pelo site${pagamentos[p.id]?.provedor ? ` (${NOME_DO_PROVEDOR[pagamentos[p.id]?.provedor ?? "asaas"]})` : ""}`}</dt><dd className="space-y-1">
                   {seloDoPix(pagamentos[p.id])}
                   {pagamentos[p.id]?.divergencia && <Aviso tom="aviso">{`Confira antes de entregar ou cancelar: ${pagamentos[p.id]?.divergencia}`}</Aviso>}
                   {conciliacao(pagamentos[p.id])}
@@ -90,7 +125,12 @@ export function ListaDeReservas({ reservas, pedidos = [], pagamentos = {}, produ
             <div className="mt-3 flex flex-wrap items-start gap-x-4 gap-y-1">
               <form action={atenderPedido}><input type="hidden" name="pedido" value={p.id} /><Botao type="submit" tamanho="sm">Atender o pedido no PDV</Botao></form>
               {pagamentos[p.id]?.situacao === "pago" ? (
-                <p className="w-full text-xs text-suave sm:w-auto sm:flex-1">Já pago pelo site: não cobre de novo. Se o cliente desistir, o dinheiro volta pela Asaas (o estorno) antes de cancelar o pedido.</p>
+                <>
+                  <p className="w-full text-xs text-suave sm:w-auto sm:flex-1">{pagamentos[p.id]?.provedor === "picpay"
+                    ? "Já pago pelo site: não cobre de novo. Se o cliente desistir, o Dono pede o estorno pela PicPay aqui; depois de estornado, cancele o pedido."
+                    : "Já pago pelo site: não cobre de novo. Se o cliente desistir, o dinheiro volta pela Asaas (o estorno) antes de cancelar o pedido."}</p>
+                  {estornoDaPicPay(pagamentos[p.id] as PagamentoNaLoja, pagamentos[p.id]?.conciliacao?.bruto ?? p.total_centavos)}
+                </>
               ) : (
                 <details className="w-full min-w-0 text-sm sm:w-auto sm:flex-1">
                   <summary className="cursor-pointer py-1.5 font-semibold text-acao">Cancelar o pedido</summary>

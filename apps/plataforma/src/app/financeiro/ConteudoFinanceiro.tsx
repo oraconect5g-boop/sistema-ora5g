@@ -7,11 +7,13 @@ import { Aviso, BotaoLink, Cartao, Celula, EstadoVazio, FiltroSegmentado, Indica
 import { PERIODOS_FINANCEIROS, variacaoFinanceira, type ConciliacaoDoPeriodo, type PeriodoFinanceiro, type ResumoFinanceiro, type seriesDoPainel } from "../../lib/financeiro/painel";
 import { nomeDoMeio, ORDEM_DAS_VISOES, POR_PAGINA, VISOES, type Registros, type Visao } from "../../lib/financeiro/registros";
 import type { Conferencia, Desfeito } from "../../lib/financeiro/conferencia";
+import type { RecebidoPeloSite } from "../../lib/financeiro/pagamentos-do-site";
 import type { PagamentosDoTerminal } from "../../lib/financeiro/terminais";
 import { brl, brlCompacto, brlEixo, numero, percentual } from "../../lib/formato";
 import type { Leitura } from "../../lib/leitura-do-banco";
 import { ContaDoPeriodo } from "./ContaDoPeriodo";
 import { PainelDasMaquininhas } from "./PainelDasMaquininhas";
+import { PainelDoSite } from "./PainelDoSite";
 
 // Apresentação do financeiro real (#65), separada da leitura: recebe os números já somados no banco
 // e os registros da página. Sem acesso a dados aqui (a página confere sessão, permissão e escopo).
@@ -32,7 +34,7 @@ const diaDaData = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
 export type Nomes = { pessoa: (id: string) => string; loja: (id: string) => string };
 export type Ligacao = (mudanca: Partial<Record<"periodo" | "loja" | "ver" | "situacao" | "pagina", string | undefined>>) => string;
 
-export function ConteudoFinanceiro({ resumo: r, anterior: ra, series, porHora, periodo, conferenteDeCaixa, podeConciliar, visao, filtroSituacao, pagina, lista, nomes, daRede, href, maquininhas = null, conferencia = null, desfeito = null, nomeDaLoja }: {
+export function ConteudoFinanceiro({ resumo: r, anterior: ra, series, porHora, periodo, conferenteDeCaixa, podeConciliar, visao, filtroSituacao, pagina, lista, nomes, daRede, href, maquininhas = null, conferencia = null, desfeito = null, site = null, nomeDaLoja }: {
   resumo: ResumoFinanceiro;
   anterior: ResumoFinanceiro;
   series: ReturnType<typeof seriesDoPainel>;
@@ -54,6 +56,8 @@ export function ConteudoFinanceiro({ resumo: r, anterior: ra, series, porHora, p
   conferencia?: Leitura<Conferencia> | null;
   /** FIN-001b: a conferência do que foi desfeito (nulo: o banco ainda não tem a função; o cartão diz que ainda não confere). */
   desfeito?: Leitura<Desfeito> | null;
+  /** PicPay (03/12/2026): o recebido pelo site, cada provedor à parte (nulo: o banco ainda não tem a função; o cartão não aparece). */
+  site?: Leitura<RecebidoPeloSite[]> | null;
   nomeDaLoja?: (id: string) => string;
 }) {
   const comparacao = PERIODOS_FINANCEIROS[periodo].comparacao;
@@ -128,6 +132,7 @@ export function ConteudoFinanceiro({ resumo: r, anterior: ra, series, porHora, p
 
     <PainelDaConciliacao conciliacao={r.conciliacao} podeConciliar={podeConciliar} aConciliar={`${href({ ver: "pagamentos", situacao: "a_conciliar", pagina: undefined })}#registros`} />
     {maquininhas && <PainelDasMaquininhas leitura={maquininhas} nomeDaLoja={nomeDaLoja ?? nomes.loja} daRede={daRede} aqui={href({})} />}
+    {site && <PainelDoSite leitura={site} aqui={href({})} />}
 
     <div className="grid gap-4 xl:grid-cols-3">
       <Cartao titulo="Movimentação dos caixas" subtitulo="Só dinheiro, na gaveta. Fundo e suprimento não são receita; sangria não é despesa" className="xl:col-span-2">

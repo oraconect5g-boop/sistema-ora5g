@@ -1,6 +1,6 @@
 {
-  "atualizado_em": "2026-11-25",
-  "lote": "PAY-015c",
+  "atualizado_em": "2026-12-03",
+  "lote": "PicPay online (03/12)",
   "origem": "a orientação do proprietário de 18/11 (seção 4) e a reanálise do Codex de 18/11; os fatos vêm de docs/integracoes/APIS_E_HABILITACOES_NECESSARIAS.md, docs/integracoes/NOGLE_API_REFERENCIA.md, docs/adr/ADR-020-integracoes-que-esperam-contrato.md, do código do worker e da PR #97 (PRIORIDADES_BASE_REAL_E_APIS_FINANCEIRAS_2026-11-14.md)",
   "situacoes": [
     "não iniciado",
@@ -172,6 +172,34 @@
       "homologacao": "Não homologado",
       "pode_prosseguir": "A conciliação com o extrato, sem a chave; o ensaio no sandbox espera a conta de teste",
       "situacao": "parcial"
+    },
+    {
+      "id": "picpay_online",
+      "api": "PicPay: Pix online do pedido do site",
+      "requisitos": "ORA-PAY-014, ORA-ONLINE-002, ORA-PAY-003, a parte do provedor do ORA-PAY-008 e o recebido pelo site no ORA-REPORT-005",
+      "documentacao": "Oficial: a documentação do Pix da API de e-commerce da PicPay (developers-business.picpay.com/pix/docs: introdução, autenticação, token, charge-pix, find-charge, charge-refund, o cancelamento total e parcial, o webhook, os cenários do sandbox e os códigos de erro) e a especificação OpenAPI oficial (en-transactions-external.yaml, versão 1.5.0), lidas em 03/12/2026. O que ela não diz ou diverge está na ADR-030 e no cabeçalho de apps/worker/src/pagamentos/picpay/cliente.ts",
+      "operacoes": "Pedir o token (client_credentials, 5 minutos); criar a cobrança Pix com o nosso merchantChargeId e o valor em centavos (o QR e o copia e cola na página do pedido); consultar a cobrança (a única que confirma); cancelar a que não foi paga e estornar a paga (o mesmo refund); receber o aviso (o token da URL de notificação no Authorization)",
+      "implementado": "03/12: o cliente da PicPay no worker (o transporte de verdade, provado contra um servidor local no papel da PicPay), a configuração num lugar só e a descrição para a central, o worker da PicPay (criar, conferir, cancelar e estornar), a rota do aviso (/api/pagamentos/picpay, que só repassa ao banco), as funções no banco (um pagamento por pedido, de um provedor só), o QR no pedido do site (só com a PicPay ligada), o estorno pedido pelo Dono em Reservas do site (com a senha recente) e o recebido pelo site no financeiro, cada provedor à parte. Desligado até as chaves",
+      "falta_codigo": "O agendamento do worker (deploy/homologacao/worker-picpay.sh, fora do crontab até o sim do proprietário); a conciliação com o extrato da PicPay; os pontos a confirmar no sandbox (ADR-030)",
+      "falta_acesso": "O contrato do e-commerce da PicPay; as credenciais de teste (client_id e client_secret do \"Teste Checkout API\") e o token da URL de notificação, gravados no servidor pelo comando da lista única, nunca no chat",
+      "quem_fornece": "O proprietário, no Painel PicPay Empresas (com o contrato do e-commerce)",
+      "variaveis": [
+        "PICPAY_AMBIENTE",
+        "PICPAY_CLIENT_ID",
+        "PICPAY_CLIENT_SECRET",
+        "PICPAY_WEBHOOK_SECRET"
+      ],
+      "ambiente_de_teste": "O sandbox da PicPay (checkout-api-sandbox.picpay.com), com as credenciais de teste: os cenários oficiais (por exemplo, a validade 321 responde 502; o estorno só com o valor inteiro do QR)",
+      "autenticacao": "POST /oauth2/token com client_id e client_secret; o token (5 minutos) no Authorization: Bearer. O aviso traz no Authorization, puro, o token que o painel gera ao salvar a URL de notificação; o banco guarda só a impressão digital dele",
+      "limites": "A documentação não traz limites; o 429 e o 401 contam como falha passageira (o worker tenta na rodada seguinte); o cancelamento que falhou só depois de 3 minutos",
+      "idempotencia": "O merchantChargeId é o id do nosso pagamento; o resultado desconhecido consulta a cobrança antes de criar de novo (a PicPay recusa o mesmo merchantChargeId); o aviso é guardado uma vez só, pela impressão do que chegou; o estorno sem resposta vira incerto e só o Dono pede de novo",
+      "aviso_ou_reconsulta": "O aviso (com o token conferido pelo banco) só leva à consulta da cobrança; só a consulta confirma, conferindo a cobrança, o id, o valor e a passagem da situação; sem aviso, a conferência periódica acha o pagamento",
+      "conciliacao": "O que não fecha (o pago depois de cancelado, o estorno parcial, a contestação, o estorno sem resposta, outro valor) vira divergência em Reservas do site; o financeiro mostra o recebido pelo site de cada provedor à parte (a PicPay não informa o líquido na consulta); o extrato da PicPay fecha o dia (a fazer)",
+      "testes": "apps/worker/src/pagamentos/picpay/ (cliente, configuração, processar e ponta-a-ponta, com as fixtures no formato oficial); packages/banco/src/picpay-cobranca-online.test.ts; apps/plataforma/src/app/api/pagamentos/picpay/route.test.ts; apps/plataforma/src/app/loja/carrinho; apps/plataforma/src/app/reservas-do-site/reservas.test.ts; apps/plataforma/src/app/financeiro/financeiro.test.ts",
+      "publicacao": "Não publicado (branch integ/picpay-03dez); a migration não aplicada",
+      "homologacao": "Não homologado",
+      "pode_prosseguir": "Tudo do lado do sistema: o código e os testes com fixtures; o pedido do site segue com a Asaas e com o pagamento na loja",
+      "situacao": "código testado"
     },
     {
       "id": "payjoy",
@@ -492,7 +520,7 @@
       "id": "maquininhas",
       "api": "Maquininhas PicPay POS e PagSeguro",
       "requisitos": "ORA-PAY-009, ORA-PAY-010, ORA-PAY-013",
-      "documentacao": "PicPay é registro manual no balcão. O provedor online escolhido é Asaas. PagSeguro/PagBank permanece referência histórica de conciliação por arquivo.",
+      "documentacao": "A maquininha PicPay é registro manual no balcão: a documentação da API de e-commerce da PicPay não tem o QR de balcão. Online, o pedido do site paga pela Asaas e, desde 03/12, também pela PicPay (a linha própria, só com ela ligada). PagSeguro/PagBank permanece referência histórica de conciliação por arquivo.",
       "operacoes": "Registrar o comprovante e conciliar pelo extrato",
       "implementado": "O registro do comprovante no PDV (L7a) e o extrato por arquivo com a conciliação assistida (EXT-a)",
       "falta_codigo": "Nada por arquivo; a API, só com contrato",

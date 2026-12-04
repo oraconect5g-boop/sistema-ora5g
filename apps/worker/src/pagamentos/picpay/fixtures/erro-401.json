@@ -1,0 +1,8 @@
+{
+  "message": "Authorization token not found.",
+  "success": false,
+  "errors": {
+    "message": "Authorization token not found",
+    "field": "Authorization Token"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "merchantChargeId": "5f0c7a12-0000-4000-8000-00000000c0b1",
+  "id": "9b1e3c55-0000-4000-8000-0000000000f1",
+  "chargeStatus": "REFUNDED",
+  "amount": 0,
+  "originalAmount": 7900,
+  "refundedAmount": 7900,
+  "transactions": [
+    {
+      "paymentType": "PIX",
+      "amount": 0,
+      "originalAmount": 7900,
+      "refundedAmount": 7900,
+      "transactionStatus": "REFUNDED",
+      "createdAt": "2026-12-03T11:50:21-03:00",
+      "updatedAt": "2026-12-03T11:52:02-03:00",
+      "transactionId": "2a50d469-0000-4000-8000-0000000000a1",
+      "errorMessage": null,
+      "credit": null,
+      "wallet": null,
+      "pix": {
+        "qrCode": "00020101021226940014COM.PICPAY.P2B0172FICTICIO-SEM-VALOR-DE-VERDADE5204000053039865406079.005802BR6304ABCD",
+        "qrCodeBase64": "data:image/png;base64,RklDVElDSU8="
+      },
+      "refunds": [
+        {
+          "refundId": "7c00aa11-0000-4000-8000-0000000000e2",
+          "amount": 7900,
+          "createdAt": "2026-12-03T16:00:00-03:00"
+        }
+      ]
+    }
+  ]
+}

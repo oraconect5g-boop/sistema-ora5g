@@ -5,6 +5,7 @@ import type { AvisoAProcessar, BancoDosPagamentos, ConfiguracaoDoPagamento, Paga
 import type { BancoDoCaixa, QrAConferir, QrACriar } from "./pagamentos/caixa.ts";
 import type { BancoDoCartao, LinkDoCartaoAConferir, LinkDoCartaoACriar } from "./pagamentos/cartao.ts";
 import type { AssinaturaAConferir, AssinaturaACriar, BancoDasAssinaturas } from "./pagamentos/assinaturas.ts";
+import type { BancoDaPicPay, CobrancaACancelar, CobrancaAConferir, CobrancaACriar, EstornoAFazer } from "./pagamentos/picpay/processar.ts";
 import type { AvisoParaEnviar, BancoDosAvisos, ResultadoDoAviso } from "./avisos/processar.ts";
 import type { BancoConnect } from "./connect/processar.ts";
 import type { BancoWhatsApp, EnvioParaFazer, ResultadoDoEnvio } from "./whatsapp/processar.ts";
@@ -99,6 +100,30 @@ export function bancoDosPagamentos(cliente: SupabaseClient): BancoDosPagamentos 
     assinaturaConsultaAplicar: (assinatura, consulta) => rpc<string>("assinatura_consulta_aplicar", { p_assinatura: assinatura, p_consulta: consulta }),
     assinaturasACancelar: (limite) => rpc<{ id: string; assinatura_id: string | null; link_id: string | null }[]>("assinaturas_a_cancelar", { p_limite: limite }),
     assinaturaCanceladaNaAsaas: (assinatura) => rpc<string>("assinatura_cancelada_na_asaas", { p_assinatura: assinatura }),
+  };
+}
+
+// A PicPay, cobrança online (03/12): as funções do worker dela, só com a chave secreta do servidor.
+export function bancoDaPicPay(cliente: SupabaseClient): BancoDaPicPay {
+  const rpc = async <T>(nome: string, argumentos?: Record<string, unknown>): Promise<T> => {
+    const { data, error } = await cliente.rpc(nome, argumentos);
+    if (error) throw error;
+    return data as T;
+  };
+  return {
+    ligar: (ambiente, impressao) => rpc<boolean>("picpay_ligar", { p_ambiente: ambiente, p_impressao: impressao }),
+    situacao: (pronta, motivo) => rpc<boolean>("picpay_situacao", { p_pronta: pronta, p_motivo: motivo }),
+    aCriar: (limite) => rpc<CobrancaACriar[]>("picpay_a_criar", { p_limite: limite }),
+    cobrancaRegistrar: (pagamento, idNoProvedor, copiaECola) =>
+      rpc<string>("picpay_cobranca_registrar", { p_pagamento: pagamento, p_id_no_provedor: idNoProvedor, p_copia_e_cola: copiaECola }),
+    criacaoFalhou: (pagamento, motivo, definitiva) => rpc<string>("picpay_criacao_falhou", { p_pagamento: pagamento, p_motivo: motivo, p_definitiva: definitiva }),
+    aConferir: (limite) => rpc<CobrancaAConferir[]>("picpay_a_conferir", { p_limite: limite }),
+    consultaAplicar: (pagamento, consulta) => rpc<string>("picpay_consulta_aplicar", { p_pagamento: pagamento, p_consulta: consulta }),
+    aCancelar: (limite) => rpc<CobrancaACancelar[]>("picpay_a_cancelar", { p_limite: limite }),
+    cancelamentoFalhou: (pagamento, motivo) => rpc<string>("picpay_cancelamento_falhou", { p_pagamento: pagamento, p_motivo: motivo }),
+    estornosAFazer: (limite) => rpc<EstornoAFazer[]>("picpay_estornos_a_fazer", { p_limite: limite }),
+    estornoEnviando: (pagamento) => rpc<boolean>("picpay_estorno_enviando", { p_pagamento: pagamento }),
+    estornoResultado: (pagamento, resultado, motivo) => rpc<string>("picpay_estorno_resultado", { p_pagamento: pagamento, p_resultado: resultado, p_motivo: motivo }),
   };
 }
 

@@ -100,7 +100,8 @@ const avisoDe = (id: string, link: string, evento = "PAYMENT_RECEIVED", valor: n
 describe("o pagamento pelo site desligado e o ligar (PAY-014a)", () => {
   it("desligado: a visão do pedido diz que não está disponível e pedir para pagar é recusado (OR049); ligar só pelo worker e com dados válidos", async () => {
     const p = await pedido();
-    expect((await consultar(p))?.pagamento).toEqual({ disponivel: false, situacao: null, link: null, valor_centavos: null, pago_em: null });
+    expect((await consultar(p))?.pagamento).toEqual({ disponivel: false, situacao: null, link: null, valor_centavos: null, pago_em: null,
+      provedor: null, picpay_disponivel: false, pix: null, pix_expira_em: null });
     const DISPONIVEL = "select public.loja_pagamento_disponivel() as v";
     expect(await visitante<boolean>(DISPONIVEL, [])).toBe(false);
     expect(await recusaAoVisitante(PAGAR, [ids.organizacao, p.codigo, p.whatsapp])).toBe("OR049");
@@ -121,7 +122,8 @@ describe("o visitante pede para pagar (PAY-014a)", () => {
     await ligar();
     const p = await pedido([cat.capa, cat.capa]);
     const visto = await pagar(p);
-    expect(visto?.pagamento).toEqual({ disponivel: true, situacao: "criando", link: null, valor_centavos: 7_900 * 2, pago_em: null });
+    expect(visto?.pagamento).toEqual({ disponivel: true, situacao: "criando", link: null, valor_centavos: 7_900 * 2, pago_em: null,
+      provedor: "asaas", picpay_disponivel: false, pix: null, pix_expira_em: null });
     expect((await pagar(p))?.pagamento.situacao).toBe("criando");
     expect((await db.query("select count(*)::int as n from public.loja_pagamentos")).rows).toEqual([{ n: 1 }]);
     expect(await pagar({ codigo: p.codigo, whatsapp: "41900000000" })).toBeNull();

@@ -17,12 +17,11 @@ const consulta = (mudar: Partial<ConsultaDaCobranca> = {}): ConsultaDaCobranca =
 const pedido: PedidoDeCobranca = { identificador: "COB-1", valor: 7_900, moeda: "BRL", descricao: "Capa (teste)", vencimento: "2026-11-20" };
 
 describe("o link de pagamento", () => {
-  it("só o adaptador da Asaas está pronto (PAY-014a): o PicPay e o PagBank, mesmo com as variáveis, esperam o adaptador oficial", () => {
-    expect(PROVEDORES_DE_COBRANCA.filter((p) => ADAPTADOR_PRONTO[p])).toEqual(["asaas"]);
-    expect(oQueFaltaParaACobranca("picpay", ambiente({}))).toEqual([
-      "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SECRET_KEY", "PICPAY_CLIENT_ID", "PICPAY_CLIENT_SECRET", "PICPAY_WEBHOOK_SECRET",
-      "o adaptador oficial do provedor (espera a escolha do provedor, o contrato e o formato do aviso confirmado)",
-    ]);
+  it("os adaptadores da Asaas (PAY-014a) e da PicPay (03/12) estão prontos: faltam só as variáveis; o PagBank, mesmo com elas, espera o adaptador oficial", () => {
+    expect(PROVEDORES_DE_COBRANCA.filter((p) => ADAPTADOR_PRONTO[p])).toEqual(["picpay", "asaas"]);
+    const DA_PICPAY = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SECRET_KEY", "PICPAY_AMBIENTE", "PICPAY_CLIENT_ID", "PICPAY_CLIENT_SECRET", "PICPAY_WEBHOOK_SECRET"];
+    expect(oQueFaltaParaACobranca("picpay", ambiente({}))).toEqual(DA_PICPAY);
+    expect(oQueFaltaParaACobranca("picpay", ambiente(Object.fromEntries(DA_PICPAY.map((n) => [n, "x"]))))).toEqual([]);
     const tudo = ambiente(Object.fromEntries(["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SECRET_KEY", "PAGBANK_ENVIRONMENT", "PAGBANK_API_TOKEN"].map((n) => [n, "x"])));
     expect(oQueFaltaParaACobranca("pagbank", tudo)).toEqual(["o adaptador oficial do provedor (espera a escolha do provedor, o contrato e o formato do aviso confirmado)"]);
     // A Asaas: o adaptador existe (pagamentos/asaas.ts); faltam só as variáveis, até a chave ser gravada.

@@ -18,6 +18,9 @@ const OK = {
   ja_cancelada: "Nada mudou: esta reserva já estava cancelada.",
   pedido_cancelado: "Pedido cancelado: as unidades voltaram para o estoque da loja.",
   pedido_ja_cancelado: "Nada mudou: este pedido já estava cancelado.",
+  // PicPay (03/12/2026): o estorno pedido pelo Dono.
+  estorno_pedido: "Estorno pedido à PicPay: o servidor envia em instantes. Depois de estornado, o pedido pode ser cancelado.",
+  estorno_ja_pedido: "Nada mudou: o estorno deste pedido já estava pedido à PicPay.",
 } as const;
 
 const CAMPOS_RESERVA = "id, codigo, nome, whatsapp_mascarado, preco_centavos, situacao, expira_em, criada_em, variante_id, item_serializado_id, cancelada_em, motivo_cancelamento, atendida_em, origem, utm_source, utm_campaign, pedido_id";
@@ -37,13 +40,20 @@ async function lerEmLotes<T>(ids: string[], ler: (lote: string[]) => Leitura<T>)
 // no PDV com a unidade reservada; cancelar devolve a unidade ao estoque; o WhatsApp só aparece quando se pede.
 // AUD-f (auditoria de e7f55b2): o pagamento do pedido com a divergência (o motivo: o estorno parcial, a contestação...) e a
 // conciliação (o bruto, o líquido e o estornado que a Asaas informou). Banco sem as colunas da conciliação (a migration ainda
-// não aplicada, 42703): as colunas de antes, sem a conciliação.
+// não aplicada, 42703): as colunas de antes, sem a conciliação. PicPay (03/12/2026): o provedor de cada pagamento (a
+// conciliação de cada um à parte), o id (o estorno do Dono) e o estorno em curso; banco sem a migration dela (42703): as
+// colunas do AUD-f.
 type Cliente = Awaited<ReturnType<typeof obterSessao>>["supabase"];
 type LidoDoPagamento = {
   pedido_id: string; situacao: string; pago_em: string | null; divergencia?: string | null; valor_centavos?: number; valor_liquido_centavos?: number | null;
   estornado_centavos?: number; situacao_no_provedor?: string | null; conferido_em?: string | null;
+  id?: string; provedor?: string; estorno_situacao?: string | null; ultima_falha?: string | null;
 };
 async function lerPagamentos(supabase: Cliente, pedidos: string[]): Promise<{ data: LidoDoPagamento[] | null; error: { code?: string } | null }> {
+  const comPicPay = await supabase.from("loja_pagamentos")
+    .select("id, provedor, estorno_situacao, ultima_falha, pedido_id, situacao, pago_em, divergencia, valor_centavos, valor_liquido_centavos, estornado_centavos, situacao_no_provedor, conferido_em")
+    .in("pedido_id", pedidos);
+  if (comPicPay.error?.code !== "42703") return comPicPay;
   const completo = await supabase.from("loja_pagamentos")
     .select("pedido_id, situacao, pago_em, divergencia, valor_centavos, valor_liquido_centavos, estornado_centavos, situacao_no_provedor, conferido_em").in("pedido_id", pedidos);
   if (completo.error?.code !== "42703") return completo;
@@ -117,10 +127,13 @@ export default async function ReservasDoSite({ searchParams }: { searchParams: P
     .map((g: LidoDoPagamento) => [g.pedido_id, {
       situacao: g.situacao, pago_em: g.pago_em, divergencia: g.divergencia ?? null,
       ...(typeof g.estornado_centavos === "number" ? {
-        conciliacao: { bruto: g.valor_centavos ?? 0, liquido: g.valor_liquido_centavos ?? null, estornado: g.estornado_centavos, naAsaas: g.situacao_no_provedor ?? null,
+        conciliacao: { bruto: g.valor_centavos ?? 0, liquido: g.valor_liquido_centavos ?? null, estornado: g.estornado_centavos, noProvedor: g.situacao_no_provedor ?? null,
           conferidoEm: g.conferido_em ?? null },
       } : {}),
-    }]));
+      ...(g.provedor === "asaas" || g.provedor === "picpay" ? { provedor: g.provedor } : {}),
+      ...(g.id ? { id: g.id } : {}),
+      ...(g.estorno_situacao ? { estorno: { situacao: g.estorno_situacao, motivo: g.estorno_situacao === "recusado" ? g.ultima_falha ?? null : null } } : {}),
+    } satisfies PagamentoNaLoja]));
   // Sem o nome ou o IMEI (falha passageira ou sem leitura), a reserva aparece mesmo assim: "Produto" e sem o IMEI.
   const produtos: Record<string, string> = Object.fromEntries((variantes.data ?? []).map((v) => [v.id, v.nome]));
   const imeis: Record<string, string> = Object.fromEntries((aparelhos.data ?? []).flatMap((a) => (a.imei ? [[a.id, a.imei]] : [])));
@@ -134,7 +147,8 @@ export default async function ReservasDoSite({ searchParams }: { searchParams: P
         </div>} />
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DA_LOJA[erro]}</Aviso>}
-      <ListaDeReservas reservas={reservas} pedidos={pedidos} pagamentos={pagamentos} produtos={produtos} imeis={imeis} instante={instante} />
+      <ListaDeReservas reservas={reservas} pedidos={pedidos} pagamentos={pagamentos} produtos={produtos} imeis={imeis} instante={instante}
+        podeEstornar={sessao.molde.vinculos.some((v) => v.papel === "dono")} />
     </MoldeReal>
   );
 }

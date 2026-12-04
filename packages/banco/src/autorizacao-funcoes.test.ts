@@ -1,9 +1,9 @@
 // Inventário de autorização (prioridade 1 do diagnóstico de 10/11/2026; ORA-ORG-004 e ORA-QUAL-002).
 // O aviso 0029 do Supabase lista as funções SECURITY DEFINER que qualquer usuário logado pode chamar
-// pela API: 244 em 03/12 (48 + 6 do cadastro de lojas, L2, + 5 do cadastro do catálogo, L3a, + 4 dos preços, L3b,
+// pela API: 248 em 03/12 (48 + 6 do cadastro de lojas, L2, + 5 do cadastro do catálogo, L3a, + 4 dos preços, L3b,
 // + 4 da importação do catálogo, L3c, + 3 da entrada de mercadoria, L4a, + 5 do inventário, L4b, + 6 dos clientes, L5a,
 // + 9 do funil e da agenda, L5b, + 4 da mesclagem e dos segmentos, L5c, + 4 das maquininhas e da conciliação, L7a,
-// + 2 da leitura das entradas, R1, + 1 do nome no ranking, G1, + 2 das metas, G4b, + 3 das financeiras, L7b, + 3 da saída autorizada do caixa, L7c, + 6 das contas a pagar, L8a, + 1 das regras do bônus por meta, L9a, + 2 do fechamento do bônus, L9b, + 1 da correção do repasse das financeiras, B4, + 1 dos dados para emitir a nota, K1b, + 1 dos documentos da nota emitida, L10a, + 2 do envio da nota pelo WhatsApp, K1c, + 1 dos recebíveis por loja e adquirente, L8e, + 5 da ordem de serviço, L12a, + 3 do orçamento da OS, L12b, + 2 da cobrança e da entrega da OS, L12c, + 3 das peças da OS, L12d, + 1 dos relatórios da assistência, L12e, + 2 dos documentos da venda, L5d, + 2 da conciliação fiscal, L10b, + 2 do cancelamento e da correção da nota, L10c, + 1 do valor do estoque a custo, G3b, + 2 dos códigos de outros canais, CAT-009, + 2 das regiões, ORG-009, + 1 da conta ligada à entrada, FIN-004a, + 1 da ligação do PDV da Nogle à loja, CONNECT-d, + 2 da transferência de chips, CONNECT-e, + 1 das divergências dos chips da Nogle, CONNECT-f, + 1 das consultas da Nogle, CONNECT-g, + 2 das ações na Nogle, CONNECT-j, + 2 dos documentos da conta, FIN-004b, + 1 da correção do custo, CAT-008b, + 2 da limpeza das fotos, CAT-011b, + 5 do pedido de compra, INV-009a, + 1 da carta de correção, FISC-009b, + 1 do relatório do titular, QUAL-011a, + 2 da vitrine da loja online, ONLINE-a, públicas de propósito, + 5 da reserva do site, ONLINE-b (a de reservar, pública), + 1 da conclusão da limpeza das fotos, INTEG-b, + 1 da situação das rotinas agendadas, ROT-a, + 1 da conferência do destinatário da nota, INTEG-c, + 2 da Saúde da operação e da página /saude, SAUDE-a, + 3 da remessa de transferência, TRF-a, + 6 dos avisos no celular, PWA-b (as duas da fila pedem o segredo do worker), + 7 dos extratos e da conciliação por arquivo, EXT-a, + 1 da importação do custo dos anúncios, META-a, + 1 da importação dos pedidos dos marketplaces, MKTPL-a, + 4 da carga do estoque inicial por loja, REIN-b, + 4 do pedido do site, ONLINE-d, + 1 da resolução da diferença na carga do estoque, REIN-c, + 3 das contas bancárias, CONTAS-a, + 2 dos repasses dos marketplaces, REPASSE-a, + 1 da divergência da transferência, TRF-d, + 1 da conferência do período, FIN-001a, + 1 da conferência do que foi desfeito, FIN-001b, + 3 dos repasses atrasados, FIN-007a, + 3 do débito do extrato e do estorno da venda, PAY-011a, + 2 do depósito da maquininha, FIN-006a, + 2 do aviso do erro do servidor, QUAL-006a, + 2 do pagamento pelo site, PAY-014a, + 3 do Pix pela Asaas no caixa, PAY-015a, + 3 do cartão pela Asaas no caixa, PAY-015b, + 3 da assinatura no cartão, PAY-015c, + 2 do cadastro do cliente na Nogle para preencher, AUD-f, + 2 dos repasses parciais das financeiras, #111 (o registro do repasse e os dois desfazer, no lugar do financeira_receber), + 2 do complemento fiscal B2 e do cadastro rápido na venda, #116; no L8b, a das categorias ganhou o parâmetro "entra no resultado"). Elas rodam com poder total e cada uma confere sessão, loja e permissão por
+// + 2 da leitura das entradas, R1, + 1 do nome no ranking, G1, + 2 das metas, G4b, + 3 das financeiras, L7b, + 3 da saída autorizada do caixa, L7c, + 6 das contas a pagar, L8a, + 1 das regras do bônus por meta, L9a, + 2 do fechamento do bônus, L9b, + 1 da correção do repasse das financeiras, B4, + 1 dos dados para emitir a nota, K1b, + 1 dos documentos da nota emitida, L10a, + 2 do envio da nota pelo WhatsApp, K1c, + 1 dos recebíveis por loja e adquirente, L8e, + 5 da ordem de serviço, L12a, + 3 do orçamento da OS, L12b, + 2 da cobrança e da entrega da OS, L12c, + 3 das peças da OS, L12d, + 1 dos relatórios da assistência, L12e, + 2 dos documentos da venda, L5d, + 2 da conciliação fiscal, L10b, + 2 do cancelamento e da correção da nota, L10c, + 1 do valor do estoque a custo, G3b, + 2 dos códigos de outros canais, CAT-009, + 2 das regiões, ORG-009, + 1 da conta ligada à entrada, FIN-004a, + 1 da ligação do PDV da Nogle à loja, CONNECT-d, + 2 da transferência de chips, CONNECT-e, + 1 das divergências dos chips da Nogle, CONNECT-f, + 1 das consultas da Nogle, CONNECT-g, + 2 das ações na Nogle, CONNECT-j, + 2 dos documentos da conta, FIN-004b, + 1 da correção do custo, CAT-008b, + 2 da limpeza das fotos, CAT-011b, + 5 do pedido de compra, INV-009a, + 1 da carta de correção, FISC-009b, + 1 do relatório do titular, QUAL-011a, + 2 da vitrine da loja online, ONLINE-a, públicas de propósito, + 5 da reserva do site, ONLINE-b (a de reservar, pública), + 1 da conclusão da limpeza das fotos, INTEG-b, + 1 da situação das rotinas agendadas, ROT-a, + 1 da conferência do destinatário da nota, INTEG-c, + 2 da Saúde da operação e da página /saude, SAUDE-a, + 3 da remessa de transferência, TRF-a, + 6 dos avisos no celular, PWA-b (as duas da fila pedem o segredo do worker), + 7 dos extratos e da conciliação por arquivo, EXT-a, + 1 da importação do custo dos anúncios, META-a, + 1 da importação dos pedidos dos marketplaces, MKTPL-a, + 4 da carga do estoque inicial por loja, REIN-b, + 4 do pedido do site, ONLINE-d, + 1 da resolução da diferença na carga do estoque, REIN-c, + 3 das contas bancárias, CONTAS-a, + 2 dos repasses dos marketplaces, REPASSE-a, + 1 da divergência da transferência, TRF-d, + 1 da conferência do período, FIN-001a, + 1 da conferência do que foi desfeito, FIN-001b, + 3 dos repasses atrasados, FIN-007a, + 3 do débito do extrato e do estorno da venda, PAY-011a, + 2 do depósito da maquininha, FIN-006a, + 2 do aviso do erro do servidor, QUAL-006a, + 2 do pagamento pelo site, PAY-014a, + 3 do Pix pela Asaas no caixa, PAY-015a, + 3 do cartão pela Asaas no caixa, PAY-015b, + 3 da assinatura no cartão, PAY-015c, + 2 do cadastro do cliente na Nogle para preencher, AUD-f, + 2 dos repasses parciais das financeiras, #111 (o registro do repasse e os dois desfazer, no lugar do financeira_receber), + 2 do complemento fiscal B2 e do cadastro rápido na venda, #116, + 4 da cobrança online pela PicPay (o visitante vê se ela está ligada e pede para pagar, o aviso dela pede o token e o estorno é só do Dono); no L8b, a das categorias ganhou o parâmetro "entra no resultado"). Elas rodam com poder total e cada uma confere sessão, loja e permissão por
 // conta própria. Este teste monta um "mundo" fictício com objetos reais em duas lojas e tenta cada
 // função como 13 tipos de atacante. Recusa = erro, ou resposta vazia numa leitura, e nada muda no
 // banco. O teste lista as funções no próprio banco e falha se aparecer uma nova sem casos aqui.
@@ -413,6 +413,20 @@ const CASOS: Record<string, Caso> = {
     publica: async (linhas) => linhas.length === 1 && linhas[0]?.v === false },
   "pagamento_aviso_receber(text,jsonb)": {
     A: () => ["select public.pagamento_aviso_receber('token-errado-com-tamanho-suficiente-0000000000', '{\"id\": \"evt_x\", \"evento\": \"PAYMENT_RECEIVED\"}'::jsonb) as v", []],
+  },
+  // A cobrança online pela PicPay (03/12): o visitante vê se ela está ligada (no cenário, desligada) e pede para pagar o
+  // pedido com o código e o WhatsApp (sem o par certo, nada); o aviso da PicPay só passa com o token conferido; o estorno do
+  // pedido pago pela PicPay só o Dono pede (o vendedor da loja e o dono de outra rede, não).
+  "loja_picpay_disponivel()": { A: () => ["select public.loja_picpay_disponivel() as v", []],
+    publica: async (linhas) => linhas.length === 1 && linhas[0]?.v === false },
+  "loja_pagamento_pedir_picpay(uuid,text,text)": { A: () => ["select public.loja_pagamento_pedir_picpay($1, 'AAAAAA', '41999990009') as v", [ids.organizacao]],
+    publica: async (linhas) => linhas.length === 1 && linhas[0]?.v === null },
+  "picpay_aviso_receber(text,jsonb)": {
+    A: () => ["select public.picpay_aviso_receber('token-errado-com-tamanho-suficiente-0000000000', '{\"cobranca\": \"cobranca-ficticia\"}'::jsonb) as v", []],
+  },
+  "picpay_estorno_pedir(uuid,text)": {
+    A: () => ["select public.picpay_estorno_pedir($1, 'Tentativa de estorno') as v", [alvo.picpayA]],
+    B: () => ["select public.picpay_estorno_pedir($1, 'Tentativa de estorno') as v", [alvo.picpayB]], semPermissao: true,
   },
   "loja_pedido_cancelar(uuid,text)": {
     A: () => ["select public.loja_pedido_cancelar($1, 'Tentativa') as v", [alvo.pedidoSiteA]], B: () => ["select public.loja_pedido_cancelar($1, 'Tentativa') as v", [alvo.pedidoSiteB]],
@@ -1392,6 +1406,16 @@ beforeAll(async () => {
       [ids.organizacao, loja, JSON.stringify([{ variante: cat.capa }]), telefone, `mundo:${nome}`])).rows[0]?.v.codigo;
     alvo[nome] = (await db.query<{ id: string }>("select id from public.loja_pedidos where codigo = $1", [codigo])).rows[0]?.id ?? "";
   }
+  // O pagamento pela PicPay (03/12) desses pedidos, já pago: o alvo de quem tenta pedir o estorno (só o Dono). A cobrança na
+  // PicPay é o id do pagamento; o id dela, o copia e cola e a validade são fictícios.
+  for (const [nome, pedido] of [["picpayA", alvo.pedidoSiteA], ["picpayB", alvo.pedidoSiteB]] as const) {
+    const id = randomUUID();
+    await db.query(`insert into public.loja_pagamentos (id, organizacao_id, unidade_id, pedido_id, provedor, valor_centavos, situacao, link_id, id_no_provedor,
+        pix_copia_e_cola, pix_expira_em, pago_em)
+      select $1::uuid, p.organizacao_id, p.unidade_id, p.id, 'picpay', p.total_centavos, 'pago', $1::text, $3, $4, now() + interval '1 hour', now()
+      from public.loja_pedidos p where p.id = $2`, [id, pedido, `pp-${nome}`, "00020101021226940014COM.PICPAY.P2B01-ficticio"]);
+    alvo[nome] = id;
+  }
   // Avisos no celular (PWA-b): o celular do vendedorAB, alvo de quem tenta desligá-lo.
   alvo.celularA = "https://push.exemplo.invalid/mundo/vendedorAB";
   await db.query("insert into privado.avisos_inscricoes (usuario_id, endpoint, p256dh, auth) values ($1, $2, $3, $4)",
@@ -1426,20 +1450,22 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(244);
+    expect(expostas).toHaveLength(248);
   });
 
-  it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {
+  it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {
     const { rows } = await db.query<{ f: string; gatilho: boolean }>(`
       select p.oid::regprocedure::text as f, p.prorettype = 'trigger'::regtype as gatilho from pg_proc p
       where p.pronamespace in ('public'::regnamespace, 'privado'::regnamespace) and has_function_privilege('anon', p.oid, 'EXECUTE')`);
     expect(rows.sort((a, b) => a.f.localeCompare(b.f))).toEqual([
       { f: "avisos_a_enviar(text,integer)", gatilho: false }, { f: "avisos_resultado(text,jsonb)", gatilho: false },
       { f: "erros_do_servidor_relatar(text,jsonb)", gatilho: false },
-      { f: "loja_pagamento_disponivel()", gatilho: false }, { f: "loja_pagamento_pedir(uuid,text,text)", gatilho: false },
+      { f: "loja_pagamento_disponivel()", gatilho: false }, { f: "loja_pagamento_pedir_picpay(uuid,text,text)", gatilho: false },
+      { f: "loja_pagamento_pedir(uuid,text,text)", gatilho: false },
       { f: "loja_pedido_consultar(uuid,text,text)", gatilho: false }, { f: "loja_pedir(uuid,uuid,jsonb,text,text,text,jsonb)", gatilho: false },
+      { f: "loja_picpay_disponivel()", gatilho: false },
       { f: "loja_produto(uuid,uuid)", gatilho: false }, { f: "loja_reservar(uuid,uuid,uuid,text,text,text,jsonb)", gatilho: false }, { f: "loja_vitrine(uuid,text,uuid,integer)", gatilho: false },
-      { f: "pagamento_aviso_receber(text,jsonb)", gatilho: false },
+      { f: "pagamento_aviso_receber(text,jsonb)", gatilho: false }, { f: "picpay_aviso_receber(text,jsonb)", gatilho: false },
       { f: "privado.auditoria_completar_organizacao()", gatilho: true }, { f: "privado.foto_na_vitrine(text)", gatilho: false },
       { f: "saude_do_banco(text)", gatilho: false },
     ]);

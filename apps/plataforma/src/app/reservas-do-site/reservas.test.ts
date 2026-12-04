@@ -17,6 +17,8 @@ const cenario = vi.hoisted(() => ({
   respostas: {} as Record<string, { data: unknown; error: null | { code: string; message?: string } }>,
   chamadas: [] as { nome: string; argumentos: Record<string, unknown> }[],
   depoisDaConsulta: null as null | ((tabela: string, filtros: unknown[][]) => void),
+  /** PicPay: os vínculos de quem está na sessão (o Dono vê o estorno). */
+  vinculos: [] as { papel: string; escopo: string; unidade_id: string | null }[],
 }));
 vi.mock("next/navigation", () => ({ redirect: (destino: string) => { throw new Error(`redirecionou para ${destino}`); } }));
 const supabase = {
@@ -72,10 +74,10 @@ const supabase = {
 };
 vi.mock("../../lib/acesso/sessao", () => ({
   FalhaDoServico: class FalhaDoServico extends Error {},
-  obterSessao: async () => ({ molde: { permissoes: { has: () => Boolean(cenario.vende) }, nome: null, vinculos: [], pendencias: { aprovacoes: 0, notas: 0 } }, usuario: { id: "u1" }, situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: LOJA, unidade_nome: "Santa Cândida (teste)" }, supabase }),
+  obterSessao: async () => ({ molde: { permissoes: { has: () => Boolean(cenario.vende) }, nome: null, vinculos: cenario.vinculos, pendencias: { aprovacoes: 0, notas: 0 } }, usuario: { id: "u1" }, situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: LOJA, unidade_nome: "Santa Cândida (teste)" }, supabase }),
 }));
 
-import { atenderPedido, atenderReserva, cancelarPedido, cancelarReserva, revelarContato } from "./acoes";
+import { atenderPedido, atenderReserva, cancelarPedido, cancelarReserva, pedirEstornoPicPay, revelarContato } from "./acoes";
 import ReservasDoSite from "./page";
 
 // A lista (componente de desenho sem estado) é aberta aqui; o de ver o WhatsApp (formulário) fica fechado.
@@ -127,6 +129,7 @@ beforeEach(() => {
   cenario.respostas = {};
   cenario.chamadas = [];
   cenario.depoisDaConsulta = null;
+  cenario.vinculos = [];
 });
 afterEach(() => vi.useRealTimers());
 
@@ -322,6 +325,76 @@ describe("as ações da loja (ONLINE-b)", () => {
     expect(cenario.consultas.filter((c) => c.tabela === "loja_reservas" && c.filtros.some(([m, c]) => m === "in" && c === "pedido_id")).map((c) =>
       c.filtros.filter(([m]) => m === "eq" || m === "in").map(([m, k, v]) => [m, k, Array.isArray(v) ? v.length : v])))
       .toEqual([[["eq", "unidade_id", LOJA], ["in", "pedido_id", 50]], [["eq", "unidade_id", LOJA], ["in", "pedido_id", 1]]]);
+  });
+
+  it("PicPay (03/12/2026): o pedido pago pela PicPay diz o provedor e a conciliação dela (sem taxa); o estorno só aparece ao Dono, e o em curso, o recusado e o incerto aparecem", async () => {
+    const PAGO = "00000000-0000-4000-8000-0000000000d4";
+    const PAGAMENTO = "00000000-0000-4000-8000-0000000000a4";
+    const futuro = new Date(Date.now() + 3_600_000).toISOString();
+    cenario.tabelas.loja_pedidos = { data: [{ id: PAGO, codigo: "PIC234", nome: "Cliente do Pedido", whatsapp_mascarado: "(41) 9****-0001", total_centavos: 15_800, unidades: 2,
+      situacao: "reservado", expira_em: futuro, criado_em: new Date().toISOString(), motivo_cancelamento: null }], error: null };
+    const pago = { id: PAGAMENTO, provedor: "picpay", pedido_id: PAGO, situacao: "pago", pago_em: "2026-11-24T15:00:00Z", divergencia: null, valor_centavos: 15_800,
+      valor_liquido_centavos: null, estornado_centavos: 0, situacao_no_provedor: "PAID", conferido_em: "2026-11-24T16:00:00Z", estorno_situacao: null, ultima_falha: null };
+    cenario.tabelas.loja_pagamentos = { data: [pago], error: null };
+    let arvore = await tela();
+    let t = texto(arvore);
+    for (const trecho of ["Pagamento pelo site (PicPay)", "Pago pelo site em 24/11/2026", "o Dono pede o estorno pela PicPay aqui"]) expect(t, trecho).toContain(trecho);
+    expect(t).toMatch(/Conciliação: bruto R\$\s158,00 · na PicPay: PAID \(conferido em 24\/11\/2026/);
+    expect(t).not.toContain("taxa da");
+    expect(t).not.toContain("Estornar pela PicPay");
+    expect(t.match(/Cancelar o pedido/g)).toBeNull();
+    // O Dono vê o pedido do estorno, com o id do pagamento e o valor inteiro.
+    cenario.vinculos = [{ papel: "dono", escopo: "organizacao", unidade_id: null }];
+    arvore = await tela();
+    t = texto(arvore);
+    expect(t).toContain("Estornar pela PicPay (só o Dono)");
+    expect(t).toContain("Devolver R$ 158,00");
+    expect(elementos(arvore, (p) => p.name === "pagamento" && p.value === PAGAMENTO)).toHaveLength(1);
+    // Em curso: o selo, sem o botão; recusado: o motivo e o pedir de novo; incerto: a conferência e o pedir de novo.
+    cenario.tabelas.loja_pagamentos = { data: [{ ...pago, estorno_situacao: "enviando" }], error: null };
+    t = texto(await tela());
+    expect(t).toContain("Estorno pedido à PicPay: esperando a resposta");
+    expect(t).not.toContain("Estornar pela PicPay");
+    cenario.tabelas.loja_pagamentos = { data: [{ ...pago, estorno_situacao: "recusado", ultima_falha: "a PicPay recusou (DEVOLUTION_DEADLINE_EXCEEDED)" }], error: null };
+    t = texto(await tela());
+    expect(t).toContain("A PicPay não fez o estorno: a PicPay recusou (DEVOLUTION_DEADLINE_EXCEEDED)");
+    expect(t).toContain("Pedir o estorno de novo pela PicPay (só o Dono)");
+    cenario.tabelas.loja_pagamentos = { data: [{ ...pago, estorno_situacao: "incerto", divergencia: "estorno sem resposta da PicPay: confira no painel antes de pedir de novo" }], error: null };
+    t = texto(await tela());
+    expect(t).toContain("Estorno sem resposta da PicPay: confira no painel da PicPay antes de pedir de novo.");
+    expect(t).toContain("Pedir o estorno de novo pela PicPay (só o Dono)");
+    // O pago pela Asaas segue como antes: sem o estorno daqui, mesmo para o Dono.
+    cenario.tabelas.loja_pagamentos = { data: [{ ...pago, provedor: "asaas", situacao_no_provedor: "RECEIVED", valor_liquido_centavos: 15_601 }], error: null };
+    t = texto(await tela());
+    expect(t).toContain("Pagamento pelo site (Asaas)");
+    expect(t).toContain("o dinheiro volta pela Asaas (o estorno)");
+    expect(t).toContain("taxa da Asaas R$ 1,99");
+    expect(t).not.toContain("Estornar pela PicPay");
+  });
+
+  it("PicPay: pedir o estorno confere o pagamento e o motivo antes do banco; a senha antiga leva à confirmação e volta; a recusa vira a mensagem", async () => {
+    const PAGAMENTO = "00000000-0000-4000-8000-0000000000a4";
+    await expect(pedirEstornoPicPay(formulario({ pagamento: "x", motivo: "Cliente desistiu" }))).rejects.toThrow("redirecionou para /reservas-do-site?erro=nao_encontrada");
+    await expect(pedirEstornoPicPay(formulario({ pagamento: PAGAMENTO, motivo: "x" }))).rejects.toThrow("redirecionou para /reservas-do-site?erro=motivo_estorno");
+    expect(cenario.chamadas.filter((c) => c.nome === "picpay_estorno_pedir")).toEqual([]);
+    cenario.respostas.picpay_estorno_pedir = { data: "pedido", error: null };
+    await expect(pedirEstornoPicPay(formulario({ pagamento: PAGAMENTO, motivo: "  Cliente   desistiu " }))).rejects.toThrow("redirecionou para /reservas-do-site?ok=estorno_pedido");
+    expect(cenario.chamadas.at(-1)).toEqual({ nome: "picpay_estorno_pedir", argumentos: { p_pagamento: PAGAMENTO, p_motivo: "Cliente desistiu" } });
+    cenario.respostas.picpay_estorno_pedir = { data: "ja_pedido", error: null };
+    await expect(pedirEstornoPicPay(formulario({ pagamento: PAGAMENTO, motivo: "Cliente desistiu" }))).rejects.toThrow("redirecionou para /reservas-do-site?ok=estorno_ja_pedido");
+    cenario.respostas.picpay_estorno_pedir = { data: null, error: { code: "OR033" } };
+    await expect(pedirEstornoPicPay(formulario({ pagamento: PAGAMENTO, motivo: "Cliente desistiu" }))).rejects.toThrow("redirecionou para /conta/confirmar?volta=%2Freservas-do-site");
+    for (const [erro, destino] of [
+      [{ code: "42501", message: "Só o Dono pede o estorno pela PicPay" }, "erro=sem_permissao"],
+      [{ code: "22023", message: "Só o pagamento pago pela PicPay se estorna" }, "erro=estorno"],
+      [{ code: "22023", message: "Este pagamento não é da PicPay: o estorno é pelo painel da Asaas" }, "erro=estorno"],
+    ] as const) {
+      cenario.respostas.picpay_estorno_pedir = { data: null, error: erro };
+      await expect(pedirEstornoPicPay(formulario({ pagamento: PAGAMENTO, motivo: "Cliente desistiu" })), erro.message).rejects.toThrow(`redirecionou para /reservas-do-site?${destino}`);
+    }
+    const t = texto(await tela({ ok: "estorno_pedido", erro: "estorno" }));
+    expect(t).toContain("Estorno pedido à PicPay: o servidor envia em instantes.");
+    expect(t).toContain("O estorno pela PicPay vale só para o pedido pago pela PicPay");
   });
 
   it("atender e cancelar o pedido: uma venda só, com o total anunciado; o cancelamento devolve as unidades", async () => {

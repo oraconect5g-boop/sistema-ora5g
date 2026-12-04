@@ -73,12 +73,14 @@ export default async function Carrinho({ searchParams }: { searchParams: Promise
     return <EstadoVazio titulo="A loja online ainda não está no ar" icone={Store}>Enquanto isso, procure uma das lojas da Ora 5G.</EstadoVazio>;
   }
   const produtos = [...new Set(carrinho.itens.map((i) => i.produto))];
-  // PAY-014a: se o pagamento pelo site está ligado (sem a função no banco, ou com falha, conta como desligado).
-  const [lidos, pagamento] = await Promise.all([
+  // PAY-014a: se o pagamento pelo site está ligado (sem a função no banco, ou com falha, conta como desligado). PicPay
+  // (03/12/2026): a Asaas ou a PicPay; a PicPay só liga com as chaves dela no servidor e o worker falando com ela.
+  const [lidos, pagamento, picpay] = await Promise.all([
     Promise.all(produtos.map((p) => supabase.rpc("loja_produto", { p_organizacao: organizacao, p_produto: p }))),
     supabase.rpc("loja_pagamento_disponivel"),
+    supabase.rpc("loja_picpay_disponivel"),
   ]);
-  const pagamentoPeloSite = !pagamento.error && pagamento.data === true;
+  const pagamentoPeloSite = (!pagamento.error && pagamento.data === true) || (!picpay.error && picpay.data === true);
   if (lidos.some((l) => l.error && l.error.code !== "P0002")) {
     console.error("loja: falha ao ler o carrinho", { codigos: lidos.map((l) => l.error?.code ?? null) });
     return <EstadoVazio titulo="A loja online está fora do ar agora" icone={Store}>Tente de novo em instantes.</EstadoVazio>;

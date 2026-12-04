@@ -26,6 +26,10 @@ const cenario = vi.hoisted(() => ({
   desfeito: null as unknown,
   erroDoDesfeito: { code: "PGRST202" } as null | { code: string },
   chamadasDoDesfeito: [] as Record<string, unknown>[],
+  /** PicPay (03/12/2026): a resposta de pagamentos_do_site_por_provedor (o padrão é a função ausente) e os argumentos. */
+  site: null as unknown,
+  erroDoSite: { code: "PGRST202" } as null | { code: string },
+  chamadasDoSite: [] as Record<string, unknown>[],
 }));
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
@@ -62,6 +66,10 @@ const sessaoFicticia = {
     rpc: async (nome: string, argumentos: Record<string, unknown>) => {
       if (nome === "tem_permissao") throw new Error("a tela não pergunta permissão do menu ao banco: ela chega com a sessão (molde)");
       if (nome === "pagamentos_por_terminal") return cenario.erroDasMaquininhas ? { data: null, error: cenario.erroDasMaquininhas } : { data: cenario.maquininhas, error: null };
+      if (nome === "pagamentos_do_site_por_provedor") {
+        cenario.chamadasDoSite.push(argumentos);
+        return cenario.erroDoSite ? { data: null, error: cenario.erroDoSite } : { data: cenario.site, error: null };
+      }
       if (nome === "financeiro_conferencia") {
         cenario.chamadasDaConferencia.push(argumentos);
         return cenario.erroDaConferencia ? { data: null, error: cenario.erroDaConferencia } : { data: cenario.conferencia, error: null };
@@ -85,7 +93,7 @@ import { GET as exportar } from "./exportar/route";
 
 // Texto de toda a árvore de elementos (todas as props). Executa só os componentes de apresentação
 // desta tela (síncronos, sem estado); os de cliente e o molde ficam como elementos.
-const APRESENTACAO = new Set(["ConteudoFinanceiro", "TabelaDosRegistros", "PainelDaConciliacao", "PainelDasMaquininhas", "ContaDoPeriodo", "Lado", "VendasComDiferenca", "ContaDasVendas", "ContaDoDesfeito", "Veredito"]);
+const APRESENTACAO = new Set(["ConteudoFinanceiro", "TabelaDosRegistros", "PainelDaConciliacao", "PainelDasMaquininhas", "PainelDoSite", "ContaDoPeriodo", "Lado", "VendasComDiferenca", "ContaDasVendas", "ContaDoDesfeito", "Veredito"]);
 function texto(v: unknown): string {
   if (Array.isArray(v)) return v.map(texto).join(" ");
   if (typeof v === "string" || typeof v === "number") return String(v);
@@ -125,6 +133,9 @@ beforeEach(() => {
   cenario.desfeito = null;
   cenario.erroDoDesfeito = { code: "PGRST202" };
   cenario.chamadasDoDesfeito = [];
+  cenario.site = null;
+  cenario.erroDoSite = { code: "PGRST202" };
+  cenario.chamadasDoSite = [];
   cenario.tabelas = {
     vendas: [{ id: "v1", numero: 101, unidade_id: LOJA, vendedor_id: VENDEDOR, situacao: "concluida", total_centavos: 15_800, devolvido_centavos: 7_900, concluida_em: "2026-11-10T17:00:00Z" }],
     perfis_usuario: [{ id: VENDEDOR, nome: "Ana Teste" }],
@@ -321,6 +332,43 @@ describe("pagamentos por maquininha (REPORT-005b)", () => {
     t = await tela();
     expect(t).toContain("Pagamentos por maquininha");
     expect(t).not.toContain("PicPay PP-101");
+    vi.restoreAllMocks();
+  });
+});
+
+// PicPay (03/12/2026; ORA-REPORT-005, ORA-PAY-008): o recebido pelo site, cada provedor à parte.
+describe("recebido pelo site, cada provedor à parte (PicPay)", () => {
+  const linha = (provedor: string, mais: Record<string, unknown> = {}) => ({
+    provedor, pagos: 0, recebido: 0, com_liquido: 0, liquido: 0, estornados: 0, estornado: 0, aguardando: 0, em_conferencia: 0, conferido_em: null, ...mais,
+  });
+  it("a Asaas e a PicPay em quadros separados, nunca somadas; a PicPay sem o líquido; o em conferência aparece; sem a função, o quadro some; falha aparece sem número", async () => {
+    cenario.permissoes = new Set(["venda.ver_unidade"]);
+    cenario.erroDoSite = null;
+    cenario.site = { unidade: LOJA, provedores: [
+      linha("asaas", { pagos: 2, recebido: 31_600, com_liquido: 2, liquido: 31_202 }),
+      linha("picpay", { pagos: 1, recebido: 15_800, estornados: 1, estornado: 7_900, aguardando: 1, em_conferencia: 1, conferido_em: "2026-11-10T16:00:00Z" }),
+    ] };
+    let t = (await tela()).replace(/\s+/g, " ");
+    for (const trecho of ["Recebido pelo site", "Asaas", "PicPay", "Recebido (2 pagamentos)", "R$ 316,00", "R$ 312,02", "Recebido (1 pagamento)", "R$ 158,00",
+      "não informado pela PicPay", "R$ 79,00 (1 estorno)", "1: veja em Reservas do site"]) {
+      expect(t, trecho).toContain(trecho);
+    }
+    // Nunca somadas: o total das duas (R$ 474,00) não aparece.
+    expect(t).not.toContain("R$ 474,00");
+    expect(cenario.chamadasDoSite.at(-1)).toMatchObject({ p_unidade: LOJA });
+    cenario.erroDoSite = { code: "PGRST202" };
+    expect(await tela()).not.toContain("Recebido pelo site");
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    cenario.erroDoSite = { code: "57014" };
+    t = await tela();
+    expect(t).toContain("Recebido pelo site");
+    expect(t).not.toContain("não informado pela PicPay");
+    cenario.erroDoSite = null;
+    // O provedor desconhecido é resposta fora da forma: o quadro em falha (sem número), como a falha do banco.
+    cenario.site = { unidade: LOJA, provedores: [linha("outro", { pagos: 9, recebido: 99_900 })] };
+    t = (await tela()).replace(/\s+/g, " ");
+    expect(t).toMatch(/Recebido pelo site Os pedidos da loja online pagos pelo site, cada provedor à parte, pela data do pagamento falha/);
+    expect(t).not.toContain("R$ 999,00");
     vi.restoreAllMocks();
   });
 });
