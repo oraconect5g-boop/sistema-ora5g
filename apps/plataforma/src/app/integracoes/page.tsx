@@ -110,6 +110,7 @@ function CartaoDaIntegracao({ cartao, emFoco }: { cartao: CartaoDaCentral; emFoc
   const selo = SITUACOES[situacao];
   const obrigatorias = variaveis.filter((v) => !v.opcional);
   const presentes = obrigatorias.filter((v) => v.noCofre || v.noServidor).length;
+  const ehAsaas = item.id === "pagamento_online";
   const focoAqui = emFoco !== null && item.variaveis.includes(emFoco);
   const primeira = focoAqui ? emFoco : (faltando[0] ?? item.variaveis[0]);
   return (
@@ -120,11 +121,11 @@ function CartaoDaIntegracao({ cartao, emFoco }: { cartao: CartaoDaCentral; emFoc
       className={`h-full ${focoAqui ? "ring-2 ring-acao/40" : ""}`}
     >
       <div className="flex items-center gap-3">
-        <Progresso valor={(presentes / Math.max(1, obrigatorias.length)) * 100} rotulo={`Chaves de ${item.nome}`} />
+        <Progresso valor={(presentes / Math.max(1, obrigatorias.length)) * 100} rotulo={`Configuração de ${item.nome}`} />
         <span className="numeros shrink-0 text-xs font-semibold text-suave">{`${presentes} de ${obrigatorias.length}`}</span>
       </div>
       {situacao === "aguardando_chave" && (
-        <p className="mt-3 text-sm text-aviso">Falta: <span className="break-all font-semibold">{faltando.join(", ")}</span>.</p>
+        <p className="mt-3 text-sm text-aviso">Falta: <span className="break-all font-semibold">{faltando.map((nome) => ehAsaas ? rotuloAsaas(nome) : nome).join(", ")}</span>.</p>
       )}
       {situacao === "com_erro" && <Aviso tom="perigo" className="mt-3">{erroDoWorker(erro)}</Aviso>}
       <p className="mt-2 text-xs text-suave">
@@ -142,9 +143,10 @@ function CartaoDaIntegracao({ cartao, emFoco }: { cartao: CartaoDaCentral; emFoc
       </p>
 
       <ul className="mt-3 divide-y divide-borda/70 rounded-xl border border-borda/70">
-        {variaveis.map((v) => <LinhaDaVariavel key={v.nome} variavel={v} outras={outrasQueUsam(v.nome, item.id)} />)}
+        {variaveis.map((v) => <LinhaDaVariavel key={v.nome} variavel={v} outras={outrasQueUsam(v.nome, item.id)} nomeVisivel={ehAsaas ? rotuloAsaas(v.nome) : undefined} />)}
       </ul>
 
+      {ehAsaas ? <ConfigurarAsaas variaveis={variaveis} emFoco={emFoco} /> : (
       <details className="group mt-3 rounded-xl border border-borda/70" open={focoAqui}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-acao">
           <KeyRound aria-hidden className="size-4" /> Colar ou trocar uma chave
@@ -166,11 +168,76 @@ function CartaoDaIntegracao({ cartao, emFoco }: { cartao: CartaoDaCentral; emFoc
           <Botao type="submit" enquanto="Gravando…"><KeyRound aria-hidden className="size-4" /> Gravar no cofre</Botao>
         </form>
       </details>
+      )}
     </Cartao>
   );
 }
 
-function LinhaDaVariavel({ variavel: v, outras }: { variavel: VariavelNoCartao; outras: readonly string[] }) {
+function rotuloAsaas(nome: string) {
+  switch (nome) {
+    case "ASAAS_API_KEY": return "Chave de API";
+    case "ASAAS_AMBIENTE": return "Ambiente";
+    case "ASAAS_EMAIL_DOS_AVISOS": return "E-mail de avisos";
+    default: return nome;
+  }
+}
+
+function ConfigurarAsaas({ variaveis, emFoco }: { variaveis: readonly VariavelNoCartao[]; emFoco: string | null }) {
+  const temChave = variaveis.some((v) => v.nome === "ASAAS_API_KEY" && (v.noCofre || v.noServidor));
+  return (
+    <>
+      <details className="group mt-3 rounded-xl border border-borda/70" open={emFoco === "ASAAS_API_KEY"}>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-acao">
+          <KeyRound aria-hidden className="size-4" /> {temChave ? "Trocar chave de API do Asaas" : "Cadastrar chave de API do Asaas"}
+        </summary>
+        <form action={gravarChave} className="grid gap-3 px-3 pb-3">
+          <input type="hidden" name="integracao" value="pagamento_online" />
+          <input type="hidden" name="nome" value="ASAAS_API_KEY" />
+          <label className={rotulo}>Chave de API
+            <input name="valor" type="password" required maxLength={TAMANHO_MAXIMO} autoComplete="off"
+              autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Cole aqui" className={campo} />
+          </label>
+          <p className="text-xs text-suave">
+            Cadastre uma única chave para as funções do Asaas neste ambiente. Sandbox e produção usam chaves diferentes.
+            A chave não volta à tela e a gravação exige senha recente.
+          </p>
+          <Botao type="submit" enquanto="Gravando…"><KeyRound aria-hidden className="size-4" /> Gravar chave no cofre</Botao>
+        </form>
+      </details>
+      <details className="mt-3 rounded-xl border border-borda/70" open={emFoco === "ASAAS_AMBIENTE" || emFoco === "ASAAS_EMAIL_DOS_AVISOS"}>
+        <summary className="min-h-11 cursor-pointer px-3 py-3 text-sm font-semibold text-acao">Ambiente e e-mail de avisos</summary>
+        <div className="grid gap-4 px-3 pb-3">
+          <p className="text-xs text-suave">Essas são configurações separadas, não outras chaves. Alterar uma não substitui as demais.</p>
+          <form action={gravarChave} className="grid gap-2">
+            <input type="hidden" name="integracao" value="pagamento_online" />
+            <input type="hidden" name="nome" value="ASAAS_AMBIENTE" />
+            <label className={rotulo}>Ambiente
+              <select name="valor" required defaultValue="" className={campo}>
+                <option value="" disabled>Escolha apenas se for alterar</option>
+                <option value="sandbox">Sandbox (testes)</option>
+                <option value="producao">Produção (operações reais)</option>
+              </select>
+            </label>
+            <Botao type="submit" enquanto="Gravando…">Salvar ambiente</Botao>
+          </form>
+          <form action={gravarChave} className="grid gap-2">
+            <input type="hidden" name="integracao" value="pagamento_online" />
+            <input type="hidden" name="nome" value="ASAAS_EMAIL_DOS_AVISOS" />
+            <label className={rotulo}>E-mail de avisos
+              <input name="valor" type="email" required maxLength={TAMANHO_MAXIMO} autoComplete="off"
+                autoCapitalize="none" spellCheck={false} className={campo} />
+            </label>
+            <Botao type="submit" enquanto="Gravando…">Salvar e-mail de avisos</Botao>
+          </form>
+        </div>
+      </details>
+    </>
+  );
+}
+
+function LinhaDaVariavel({ variavel: v, outras, nomeVisivel }: {
+  variavel: VariavelNoCartao; outras: readonly string[]; nomeVisivel?: string;
+}) {
   const estado = v.noCofre
     ? <Selo tom="sucesso" ponto>na central</Selo>
     : v.noServidor ? <Selo tom="info" ponto>no servidor</Selo>
@@ -179,7 +246,7 @@ function LinhaDaVariavel({ variavel: v, outras }: { variavel: VariavelNoCartao; 
   return (
     <li className="px-3 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <code className="min-w-0 break-all text-[13px] font-semibold">{v.nome}</code>
+        <code className="min-w-0 break-all text-[13px] font-semibold">{nomeVisivel ?? v.nome}</code>
         {estado}
       </div>
       {v.noCofre && (

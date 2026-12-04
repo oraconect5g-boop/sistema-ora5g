@@ -44,7 +44,7 @@ function texto(v: unknown): string {
   if (Array.isArray(v)) return v.map(texto).join(" ");
   if (typeof v === "string" || typeof v === "number") return String(v);
   if (isValidElement<Record<string, unknown>>(v)) {
-    if (typeof v.type === "function" && ["CartaoDaIntegracao", "LinhaDaVariavel"].includes(v.type.name)) return texto((v.type as (p: unknown) => unknown)(v.props));
+    if (typeof v.type === "function" && ["CartaoDaIntegracao", "LinhaDaVariavel", "ConfigurarAsaas"].includes(v.type.name)) return texto((v.type as (p: unknown) => unknown)(v.props));
     return Object.values(v.props).map(texto).join(" ");
   }
   if (v && typeof v === "object") return Object.values(v).map(texto).join(" ");
@@ -54,7 +54,7 @@ function texto(v: unknown): string {
 function elementos(v: unknown, filtro: (e: ReactElement<Record<string, unknown>>) => boolean): ReactElement<Record<string, unknown>>[] {
   if (Array.isArray(v)) return v.flatMap((x) => elementos(x, filtro));
   if (!isValidElement<Record<string, unknown>>(v)) return [];
-  if (typeof v.type === "function" && ["CartaoDaIntegracao", "LinhaDaVariavel"].includes(v.type.name)) return elementos((v.type as (p: unknown) => unknown)(v.props), filtro);
+  if (typeof v.type === "function" && ["CartaoDaIntegracao", "LinhaDaVariavel", "ConfigurarAsaas"].includes(v.type.name)) return elementos((v.type as (p: unknown) => unknown)(v.props), filtro);
   return [...(filtro(v) ? [v] : []), ...Object.values(v.props).flatMap((p) => elementos(p, filtro))];
 }
 const arvore = async (parametros: Record<string, string> = {}) => await CentralDeIntegracoes({ searchParams: Promise.resolve(parametros) }) as ReactElement;
@@ -144,12 +144,14 @@ describe("o que a central mostra", () => {
     expect(t).toContain("por Dono de teste");
     expect(t).toContain("NOGLE_ACCESS_KEY (trocar)");
     const formularios = elementos(raiz, (e) => e.type === "form");
-    // Um formulário por integração da central: 12 desde a IA pela API da Claude (04/12; ADR-031).
-    expect(formularios.length).toBe(12);
+    // Um formulário por integração da central (12 desde a IA pela API da Claude, 04/12; ADR-031); a Asaas tem três desde o
+    // PR #148: a chave de API, o ambiente e o e-mail dos avisos.
+    expect(formularios.length).toBe(14);
     expect(formularios.every((f) => f.props.action === gravarChave)).toBe(true);
     const campos = elementos(raiz, (e) => e.type === "input" && e.props.name === "valor");
-    expect(campos.length).toBe(12);
-    expect(campos.every((c) => c.props.type === "password" && c.props.autoComplete === "off" && c.props.defaultValue === undefined && c.props.value === undefined)).toBe(true);
+    // Toda chave vai num campo de senha; o e-mail dos avisos da Asaas não é segredo (o ambiente é uma lista: teste abaixo).
+    expect(campos.map((c) => c.props.type).sort()).toEqual(["email", ...Array<string>(12).fill("password")]);
+    expect(campos.every((c) => c.props.autoComplete === "off" && c.props.defaultValue === undefined && c.props.value === undefined)).toBe(true);
   });
 
   it("com a conferência do servidor: ligada, com erro e o que já está no servidor", async () => {
@@ -186,6 +188,43 @@ describe("o que a central mostra", () => {
     expect(t).not.toContain("SUPABASE_SECRET_KEY");
     expect(t).not.toContain("Chave gravada");
     expect(await tela({ erro: "linha", nome: "ASAAS_API_KEY" })).toContain("quebra de linha");
+  });
+
+  it("o cartão da Asaas (PR #148): a chave de API num campo de senha; o ambiente e o e-mail dos avisos à parte, como configuração", async () => {
+    const cartaoDaAsaas = async (parametros: Record<string, string> = {}) =>
+      elementos(await arvore(parametros), (e) => e.type === "li" && e.props.id === "integracao-pagamento_online")[0];
+    const valorDo = (f: unknown, nome: string) => elementos(f, (e) => e.type === "input" && e.props.name === nome)[0]?.props.value;
+
+    const semChave = await cartaoDaAsaas();
+    expect(elementos(semChave, (e) => e.type === "code").map((e) => e.props.children)).toEqual(["Ambiente", "Chave de API", "E-mail de avisos"]);
+    expect(texto(semChave)).toContain("Ambiente, Chave de API, E-mail de avisos");
+    expect(texto(semChave)).toContain("Cadastrar chave de API do Asaas");
+    expect(texto(semChave)).not.toContain("Colar ou trocar uma chave");
+    const formularios = elementos(semChave, (e) => e.type === "form");
+    expect(formularios.map((f) => [f.props.action === gravarChave, valorDo(f, "integracao"), valorDo(f, "nome")])).toEqual([
+      [true, "pagamento_online", "ASAAS_API_KEY"], [true, "pagamento_online", "ASAAS_AMBIENTE"], [true, "pagamento_online", "ASAAS_EMAIL_DOS_AVISOS"],
+    ]);
+    const [chave, ambiente, email] = formularios.map((f) => elementos(f, (e) => e.props.name === "valor")[0]);
+    if (!chave || !ambiente || !email) throw new Error("faltou um campo no cartão da Asaas");
+    expect([chave.type, chave.props.type, chave.props.defaultValue]).toEqual(["input", "password", undefined]);
+    expect([email.type, email.props.type, email.props.defaultValue]).toEqual(["input", "email", undefined]);
+    // O ambiente só nos dois valores que o worker aceita (ehAmbienteDaAsaas, apps/worker/src/pagamentos/asaas.ts); nada vem escolhido.
+    expect([ambiente.type, ambiente.props.defaultValue, ambiente.props.required]).toEqual(["select", "", true]);
+    expect(elementos(ambiente, (e) => e.type === "option").map((o) => [o.props.value, o.props.disabled === true])).toEqual([
+      ["", true], ["sandbox", false], ["producao", false],
+    ]);
+
+    cenario.respostas.integracoes_central = {
+      data: { chaves: [{ nome: "ASAAS_API_KEY", final: "9876", gravada_em: "2026-12-03T20:33:49Z", gravada_por: "Dono de teste" }], relato: null }, error: null,
+    };
+    const comChave = await cartaoDaAsaas({ ok: "gravada", nome: "ASAAS_AMBIENTE" });
+    expect(texto(comChave)).toContain("Trocar chave de API do Asaas");
+    expect(texto(comChave)).toContain("••••9876");
+    const abertos = elementos(comChave, (e) => e.type === "details" && e.props.open === true);
+    expect(abertos.length).toBe(1);
+    expect(texto(abertos)).toContain("Ambiente e e-mail de avisos");
+    // Os outros cartões seguem com o formulário de antes.
+    expect(await tela()).toContain("Colar ou trocar uma chave");
   });
 });
 
