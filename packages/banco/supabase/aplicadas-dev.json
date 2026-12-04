@@ -166,6 +166,11 @@
     { "versao": "20261129163118", "nome": "politica_segundo_fator_ora", "md5": "9363dbcf76e215fa6d65a6e49a667db1", "aplicada_em": "2026-12-03" },
     { "versao": "20261202103000", "nome": "elegibilidade_comercial_por_regiao", "md5": "5b8abb3f75c6c052ea654fa2575665ba", "aplicada_em": "2026-12-03" },
     { "versao": "20261202190500", "nome": "nota_no_nome_atomica", "md5": "912d55a73e0b10367888116f2d8a1f26", "aplicada_em": "2026-12-03" },
-    { "versao": "20261202221500", "nome": "venda_cadastro_rapido_atomico", "md5": "cd051938ada407aec823edc5a246d4e2", "aplicada_em": "2026-12-03" }
+    { "versao": "20261202221500", "nome": "venda_cadastro_rapido_atomico", "md5": "cd051938ada407aec823edc5a246d4e2", "aplicada_em": "2026-12-03" },
+    { "versao": "20261203203303", "nome": "medicao_e_feeds_da_loja", "md5": "91c4a182a3dc6e67d1becf7c8465a822", "aplicada_em": "2026-12-04" },
+    { "versao": "20261203203331", "nome": "whatsapp_caixa_de_entrada", "md5": "6cec18be3dca868b9c83a4f452f53447", "aplicada_em": "2026-12-04" },
+    { "versao": "20261203203349", "nome": "central_de_integracoes", "md5": "9731b1acf3ca88b6252282fcf5f866da", "aplicada_em": "2026-12-04" },
+    { "versao": "20261203203620", "nome": "picpay_cobranca_online", "md5": "7e7983d3af93aa8cf08cd8eec258b047", "aplicada_em": "2026-12-04" },
+    { "versao": "20261203204217", "nome": "marketplaces_pela_api", "md5": "f13101aa63030696e584abf2b72d33dd", "aplicada_em": "2026-12-04" }
   ]
 }
