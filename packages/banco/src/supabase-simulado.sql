@@ -88,3 +88,54 @@ as $$
 $$;
 create function cron.unschedule(job_name text) returns boolean language sql
 as $$ with apagada as (delete from cron.job where jobname = job_name and username = current_user returning 1) select exists (select 1 from apagada) $$;
+
+-- Cofre (Supabase Vault, a extensão supabase_vault 0.3.1 do ora5g-dev; ADR-026): só o que as migrations usam, com as
+-- colunas, as assinaturas e os privilégios conferidos no catálogo do ora5g-dev em 03/12/2026 (a chave secreta e o postgres
+-- leem e apagam; o anônimo e o usuário logado não alcançam nada). No Supabase real o segredo fica cifrado em
+-- vault.secrets e só a visão vault.decrypted_secrets o devolve aberto. Aqui a "cifra" é o base64, de mentira: serve para
+-- os testes conferirem que o valor só sai pela visão, nunca por uma tabela do sistema.
+create schema vault;
+create table vault.secrets (
+  id uuid primary key default gen_random_uuid(),
+  name text,
+  description text not null default '',
+  secret text not null,
+  key_id uuid,
+  nonce bytea,
+  created_at timestamptz not null default current_timestamp,
+  updated_at timestamptz not null default current_timestamp
+);
+create unique index secrets_name_idx on vault.secrets (name) where name is not null;
+create view vault.decrypted_secrets as
+  select s.id, s.name, s.description, s.secret, convert_from(decode(s.secret, 'base64'), 'utf8') as decrypted_secret,
+         s.key_id, s.nonce, s.created_at, s.updated_at
+  from vault.secrets s;
+create function vault.create_secret(new_secret text, new_name text default null, new_description text default '', new_key_id uuid default null)
+returns uuid language plpgsql security definer set search_path = ''
+as $$
+declare novo uuid;
+begin
+  insert into vault.secrets (secret, name, description, key_id)
+  values (encode(convert_to(new_secret, 'utf8'), 'base64'), new_name, coalesce(new_description, ''), new_key_id)
+  returning id into novo;
+  return novo;
+end;
+$$;
+create function vault.update_secret(secret_id uuid, new_secret text default null, new_name text default null, new_description text default null,
+  new_key_id uuid default null)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  update vault.secrets s
+  set secret = coalesce(encode(convert_to(new_secret, 'utf8'), 'base64'), s.secret), name = coalesce(new_name, s.name),
+      description = coalesce(new_description, s.description), key_id = coalesce(new_key_id, s.key_id), updated_at = current_timestamp
+  where s.id = secret_id;
+end;
+$$;
+revoke all on schema vault from public;
+revoke all on vault.secrets, vault.decrypted_secrets from public, anon, authenticated;
+revoke all on function vault.create_secret(text, text, text, uuid), vault.update_secret(uuid, text, text, text, uuid) from public, anon, authenticated;
+grant usage on schema vault to service_role;
+grant select, delete on vault.secrets to service_role;
+grant select on vault.decrypted_secrets to service_role;
+grant execute on function vault.create_secret(text, text, text, uuid), vault.update_secret(uuid, text, text, text, uuid) to service_role;

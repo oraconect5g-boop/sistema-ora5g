@@ -21,6 +21,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { INTEGRACOES_DA_MATRIZ } from "@ora5g/dominio/integracoes";
 import { ehTipoOperacao, type TipoOperacao } from "@ora5g/dominio/nogle";
 
 import { ClienteNogle, ehTipoDeChave } from "./connect/cliente-nogle.ts";
@@ -29,6 +30,7 @@ import {
   sincronizarReferencias,
 } from "./connect/processar.ts";
 import { transporteHttp } from "./connect/transporte.ts";
+import { leitorOuAmbiente } from "./integracoes/leitor.ts";
 import { bancoConnect, clienteAdministrativo } from "./supabase.ts";
 
 const exigir = createRequire(import.meta.url);
@@ -38,7 +40,12 @@ const pasta = process.env.ORA_PASTA_AMBIENTE ?? join(dirname(fileURLToPath(impor
 Object.assign(process.env, { NODE_ENV: "production" });
 loadEnvConfig(pasta, false, { info: () => {}, error: () => {} });
 
-const ler = (nome: string) => process.env[nome]?.trim() ?? "";
+const doAmbiente = (nome: string) => process.env[nome]?.trim() ?? "";
+// INTEG-CENTRAL (ADR-026): as chaves da Nogle que o Dono colou na central vêm do cofre (lido com a chave secreta); sem
+// elas, do ambiente, como antes. Os controles (NOGLE_OPERACOES_HABILITADAS e os outros) ficam só no ambiente. O cofre
+// que não abre não para a Ora Connect: o aviso vai ao log, sem segredo, e o worker segue com o ambiente.
+const ler = await leitorOuAmbiente(doAmbiente, INTEGRACOES_DA_MATRIZ.find((i) => i.id === "nogle")?.variaveis ?? [],
+  (linha) => console.error(`${new Date().toISOString()} worker da Ora Connect: ${linha}`));
 const agora = new Date().toISOString();
 const listas = process.argv.includes("--listas");
 const conciliar = process.argv.includes("--conciliar");

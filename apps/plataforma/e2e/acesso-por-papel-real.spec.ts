@@ -48,12 +48,13 @@ const AVISOS: Record<string, { aviso: string; titulo: string }> = {
   "/vender": { aviso: "Seu papel não registra vendas nesta loja.", titulo: "Vender" },
   "/reservas-do-site": { aviso: "Só quem vende nesta loja atende as reservas do site.", titulo: "Reservas do site" },
   "/metas": { aviso: "As metas são do dono, da gerência e de cada vendedor (as próprias).", titulo: "Metas e desempenho" },
+  "/integracoes": { aviso: "Só o Dono cola e troca as chaves das integrações.", titulo: "Central de integrações" },
 };
 const PROIBIDAS: Record<string, readonly string[]> = {
   [VENDEDOR]: ["/financeiro", "/relatorios", "/equipe", "/lojas", "/auditoria", "/produtos", "/entregas", "/contas-a-pagar", "/pagamentos/conciliacao",
-    "/pagamentos/maquininhas", "/operacao"],
-  [GERENTE_A]: ["/equipe", "/lojas", "/produtos", "/entregas"],
-  [ADMINISTRADOR]: ["/vender", "/reservas-do-site", "/contas-a-pagar", "/pagamentos/conciliacao", "/pagamentos/maquininhas", "/metas"],
+    "/pagamentos/maquininhas", "/operacao", "/integracoes"],
+  [GERENTE_A]: ["/equipe", "/lojas", "/produtos", "/entregas", "/integracoes"],
+  [ADMINISTRADOR]: ["/vender", "/reservas-do-site", "/contas-a-pagar", "/pagamentos/conciliacao", "/pagamentos/maquininhas", "/metas", "/integracoes"],
 };
 
 /** As telas dos atalhos do Início (o mesmo menu da pessoa, sem o Início), em ordem alfabética. */

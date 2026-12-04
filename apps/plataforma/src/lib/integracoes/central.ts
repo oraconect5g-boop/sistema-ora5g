@@ -1,0 +1,143 @@
+// A central de integrações do Dono no site (INTEG-CENTRAL, 03/12/2026; ADR-026). A lista é a da matriz das APIs
+// (docs/integracoes/MATRIZ_DAS_APIS.json, em @ora5g/dominio/integracoes) e, na junção, os descricao.ts das integrações
+// escritas à parte, no formato { id, nome, variaveis, documentacao }. Aqui ficam a leitura estrita da resposta de
+// public.integracoes_central (forma inesperada é erro, nunca "sem chave"), a conferência da chave colada antes de ir ao
+// banco e as mensagens da tela. O valor colado vai ao banco uma vez, pela função que grava no cofre (Supabase Vault), e
+// não volta: a resposta só traz o nome, os 4 últimos caracteres e quando. O site não tem a chave secreta (ADR-002 §2.5).
+import {
+  ehNomeDaCentral, juntarCentral, nomesDaCentral, type ChaveGravada, type Descricao, type ItemDaCentral, type RelatoDaIntegracao,
+  type RelatoDoWorker, type Situacao,
+} from "@ora5g/dominio/integracoes";
+
+import { RespostaInesperada } from "../financeiro/painel";
+import { booleano, ehObjeto, lista, texto, textoOuNulo, type Linha } from "../leitura-do-banco";
+
+/**
+ * Os descricao.ts das integrações escritas em paralelo (marketplaces, WhatsApp, Meta e Google, PicPay). Entram aqui na
+ * junção, cada um com a mesma forma; o de mesmo id da matriz substitui o item dela. No worker, a mesma lista leva também a
+ * regra estaLigada(ler) (apps/worker/src/integracoes/registro.ts).
+ */
+export const DESCRICOES_DA_JUNCAO: readonly Descricao[] = [];
+
+/** A central inteira, na ordem da matriz (as integrações novas da junção entram no fim). */
+export const CENTRAL: readonly ItemDaCentral[] = juntarCentral(DESCRICOES_DA_JUNCAO);
+/** Os nomes que a tela aceita colar: os das integrações da central, nunca a infraestrutura. */
+export const NOMES_DA_CENTRAL: ReadonlySet<string> = new Set(nomesDaCentral(CENTRAL));
+
+/** O id de uma integração da central (o cartão para onde a tela volta depois de gravar). */
+export const idDaCentral = (valor: unknown): string | null => (typeof valor === "string" && CENTRAL.some((i) => i.id === valor) ? valor : null);
+
+/** As outras integrações que usam a mesma variável (uma chave da Meta serve às três integrações da Meta). */
+export const outrasQueUsam = (nome: string, id: string): string[] => CENTRAL.filter((i) => i.id !== id && i.variaveis.includes(nome)).map((i) => i.nome);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// A leitura da resposta de public.integracoes_central
+// ---------------------------------------------------------------------------------------------------------------------
+
+export type CentralLida = { chaves: ChaveGravada[]; relato: RelatoDoWorker | null };
+
+const instante = (l: Linha, campo: string) => {
+  const v = texto(l, campo);
+  if (Number.isNaN(Date.parse(v))) throw new RespostaInesperada(campo);
+  return v;
+};
+
+function lerChave(l: Linha): ChaveGravada {
+  const nome = texto(l, "nome");
+  if (!ehNomeDaCentral(nome)) throw new RespostaInesperada("chaves.nome");
+  const final = textoOuNulo(l, "final");
+  if (final !== null && final.length !== 4) throw new RespostaInesperada("chaves.final");
+  return { nome, final, gravada_em: instante(l, "gravada_em"), gravada_por: textoOuNulo(l, "gravada_por") };
+}
+
+function lerRelatoDaIntegracao(l: Linha): RelatoDaIntegracao {
+  const id = texto(l, "id");
+  const presentes = l["presentes"];
+  if (!Array.isArray(presentes) || !presentes.every((n): n is string => typeof n === "string" && /^[A-Z][A-Z0-9_]{1,62}$/.test(n))) {
+    throw new RespostaInesperada("relato.presentes");
+  }
+  const erro = textoOuNulo(l, "erro");
+  if (erro !== null && !/^[a-z_]{3,30}$/.test(erro)) throw new RespostaInesperada("relato.erro");
+  return { id, ligada: booleano(l, "ligada"), presentes, erro };
+}
+
+/** Lê a resposta de public.integracoes_central. Lança RespostaInesperada quando a forma não é a combinada. */
+export function lerCentral(dado: unknown): CentralLida {
+  if (!ehObjeto(dado)) throw new RespostaInesperada("integracoes_central");
+  const r = dado["relato"];
+  if (r !== null && !ehObjeto(r)) throw new RespostaInesperada("relato");
+  return {
+    chaves: lista(dado, "chaves").map(lerChave),
+    relato: r === null ? null : { relatado_em: instante(r, "relatado_em"), integracoes: lista(r, "integracoes").map(lerRelatoDaIntegracao) },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// A chave colada: conferida aqui antes de ir ao banco (que confere de novo)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** O tamanho máximo de uma chave (o mesmo do banco). */
+export const TAMANHO_MAXIMO = 8192;
+
+export type ChaveColada = { ok: true; nome: string; valor: string } | { ok: false; erro: ErroDaCentral; nome: string | null };
+
+/** Confere o nome (só os da central) e o valor (sem espaço nas pontas, numa linha, até 8.192 caracteres). */
+export function validarChave(nome: unknown, valor: unknown): ChaveColada {
+  if (typeof nome !== "string" || !NOMES_DA_CENTRAL.has(nome)) return { ok: false, erro: "nome", nome: null };
+  const v = typeof valor === "string" ? valor.trim() : "";
+  if (v === "") return { ok: false, erro: "vazia", nome };
+  if (v.length > TAMANHO_MAXIMO) return { ok: false, erro: "longa", nome };
+  if (temControle(v)) return { ok: false, erro: "linha", nome };
+  return { ok: true, nome, valor: v };
+}
+
+/** Quebra de linha, tabulação ou outro caractere de controle (o banco recusa os mesmos). */
+const temControle = (v: string) => [...v].some((c) => {
+  const n = c.charCodeAt(0);
+  return n < 32 || (n >= 127 && n < 160);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// As mensagens da tela
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const ERROS_DA_CENTRAL = {
+  nome: "Essa variável não é da central de integrações.",
+  vazia: "Cole a chave antes de gravar.",
+  longa: "A chave passa de 8.192 caracteres: confira se colou só ela.",
+  linha: "A chave tem quebra de linha ou tabulação: cole só a chave, numa linha.",
+  permissao: "Só o Dono cola e troca as chaves das integrações.",
+  valor: "O banco recusou a chave: confira o que foi colado.",
+  falha: "Não deu para gravar agora. Confira a situação da chave abaixo e tente de novo.",
+} as const;
+export type ErroDaCentral = keyof typeof ERROS_DA_CENTRAL;
+
+/** O erro do banco ao gravar → a mensagem (a confirmação da senha, OR033, a ação trata antes). */
+export function erroAoGravar(erro: { code?: string } | null | undefined): ErroDaCentral {
+  if (erro?.code === "42501") return "permissao";
+  if (erro?.code === "22023") return "valor";
+  return "falha";
+}
+
+export const OK_DA_CENTRAL = {
+  gravada: "Chave gravada no cofre. Ela não volta à tela: daqui em diante, só o final e a data.",
+  trocada: "Chave trocada no cofre. Os workers leem a nova na próxima vez que rodarem.",
+  confirmada: "Senha confirmada. Cole a chave de novo: ela não fica guardada enquanto você confirma.",
+} as const;
+
+export const SITUACOES: Readonly<Record<Situacao, { texto: string; tom: "aviso" | "sucesso" | "perigo" }>> = {
+  aguardando_chave: { texto: "Aguardando chave", tom: "aviso" },
+  ligada: { texto: "Ligada", tom: "sucesso" },
+  com_erro: { texto: "Com erro", tom: "perigo" },
+};
+
+/** O que o worker quer dizer com cada código de erro do relato (só códigos curtos passam pelo banco: nunca valores). */
+export const ERROS_DO_WORKER: Readonly<Record<string, string>> = {
+  formato: "Uma das chaves está fora do formato que a integração espera: confira o tipo, o endereço e se a chave é do ambiente certo.",
+  nao_liga: "A integração não liga com as chaves que tem: confira cada uma.",
+};
+export const erroDoWorker = (codigo: string | null) => (codigo && Object.hasOwn(ERROS_DO_WORKER, codigo) ? ERROS_DO_WORKER[codigo] : ERROS_DO_WORKER.nao_liga);
+
+/** "03/12/2026 20:33", no fuso de São Paulo. */
+export const momento = (iso: string) =>
+  new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "");

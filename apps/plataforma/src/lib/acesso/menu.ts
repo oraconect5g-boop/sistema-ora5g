@@ -9,17 +9,17 @@ export const PERMISSOES_DO_MENU = [
   "connect.operar", "connect.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "usuarios.gerir", "unidades.gerir",
   "catalogo.gerir", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir",
   "metas.gerir", "metas.ver_unidade", "metas.ver_propria", "conta_pagar.gerir", "resultado.ver", "previsao.ver", "bonus.definir", "bonus.conferir", "bonus.aprovar",
-  "os.abrir", "os.gerir", "os.orcar",
+  "os.abrir", "os.gerir", "os.orcar", "integracoes.chaves",
 ] as const;
 export type PermissaoDoMenu = (typeof PERMISSOES_DO_MENU)[number];
 /** Conferidas para a rede inteira (sem loja): só papéis de organização as têm (dono e administrador). */
-export const PERMISSOES_DA_REDE: ReadonlySet<PermissaoDoMenu> = new Set(["usuarios.gerir", "unidades.gerir", "catalogo.gerir"]);
+export const PERMISSOES_DA_REDE: ReadonlySet<PermissaoDoMenu> = new Set(["usuarios.gerir", "unidades.gerir", "catalogo.gerir", "integracoes.chaves"]);
 
 export type PaginaReal =
   | "inicio" | "vender" | "vendas" | "reservas_site" | "clientes" | "funil" | "agenda" | "caixa" | "connect"
   | "estoque" | "transferencias" | "catalogo" | "produtos"
   | "financeiro" | "relatorios" | "metas" | "contas_pagar" | "resultado" | "previsao" | "conciliacao" | "recebiveis" | "financeiras" | "assistencia" | "maquininhas" | "aprovacoes" | "notas" | "operacao" | "entregas" | "auditoria"
-  | "equipe" | "lojas";
+  | "equipe" | "lojas" | "integracoes";
 export type GrupoReal = "Operação" | "Clientes" | "Estoque e catálogo" | "Gestão" | "Administração";
 export const GRUPOS_REAIS: readonly GrupoReal[] = ["Operação", "Clientes", "Estoque e catálogo", "Gestão", "Administração"];
 
@@ -84,11 +84,13 @@ export const PAGINAS_REAIS: Record<PaginaReal, { titulo: string; curto: string; 
   equipe: { titulo: "Equipe e acessos", curto: "Equipe", caminho: "/equipe", icone: "equipe", grupo: "Administração", liberada: (p) => p.has("usuarios.gerir") },
   // Lojas da rede (L2): cadastro, situação e configuração com vigência; dono e administrador.
   lojas: { titulo: "Lojas da rede", curto: "Lojas", caminho: "/lojas", icone: "lojas", grupo: "Administração", liberada: (p) => p.has("unidades.gerir") },
+  // Central de integrações (INTEG-CENTRAL, ADR-026): só o Dono cola as chaves (integracoes.chaves, a pedido do proprietário).
+  integracoes: { titulo: "Central de integrações", curto: "Integrações", caminho: "/integracoes", icone: "integracoes", grupo: "Administração", liberada: (p) => p.has("integracoes.chaves") },
 };
 
 // Barra inferior do celular: até 4 atalhos, na ordem de uso no balcão; o resto fica em "Mais".
 const PRIORIDADE_NO_CELULAR: readonly PaginaReal[] = [
-  "inicio", "vender", "aprovacoes", "vendas", "financeiro", "estoque", "reservas_site", "metas", "clientes", "agenda", "funil", "caixa", "connect", "assistencia", "catalogo", "produtos", "relatorios", "notas", "contas_pagar", "resultado", "previsao", "conciliacao", "recebiveis", "financeiras", "maquininhas", "equipe", "lojas", "operacao", "auditoria", "transferencias", "entregas",
+  "inicio", "vender", "aprovacoes", "vendas", "financeiro", "estoque", "reservas_site", "metas", "clientes", "agenda", "funil", "caixa", "connect", "assistencia", "catalogo", "produtos", "relatorios", "notas", "contas_pagar", "resultado", "previsao", "conciliacao", "recebiveis", "financeiras", "maquininhas", "equipe", "lojas", "operacao", "auditoria", "transferencias", "entregas", "integracoes",
 ];
 
 export function montarMenu(permissoes: Permissoes) {

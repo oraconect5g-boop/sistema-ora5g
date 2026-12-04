@@ -9741,6 +9741,19 @@ export type Database = {
         Args: { p_importacao: string; p_motivo: string }
         Returns: Json
       }
+      integracoes_central: { Args: never; Returns: Json }
+      integracoes_cofre_ler: {
+        Args: { p_nomes: string[]; p_organizacao: string }
+        Returns: Json
+      }
+      integracoes_gravar_chave: {
+        Args: { p_nome: string; p_valor: string }
+        Returns: Json
+      }
+      integracoes_relatar: {
+        Args: { p_organizacao: string; p_relato: Json }
+        Returns: boolean
+      }
       inventario_abrir: {
         Args: {
           p_chave: string

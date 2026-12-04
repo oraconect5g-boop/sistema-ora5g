@@ -10,6 +10,7 @@
     "test": "vitest run",
     "identidade": "node src/executar-identidade.ts",
     "connect": "node src/executar-connect.ts",
+    "integracoes": "node src/executar-integracoes.ts",
     "whatsapp": "node src/executar-whatsapp.ts",
     "avisos": "node src/executar-avisos.ts"
   },
