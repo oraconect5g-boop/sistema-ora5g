@@ -22,6 +22,7 @@ const rotulo = "block text-sm font-medium";
 /** O nome de quem cuida de cada parte que fica fora da central (as razões vêm de @ora5g/dominio/integracoes). */
 const NOMES_FORA_DA_CENTRAL: Readonly<Record<string, string>> = {
   supabase: "Banco (Supabase)", web_push: "Avisos no celular (Web Push)", email: "E-mail (SMTP)", monitoramento: "Monitoramento de erros",
+  meta_comercio: "Feed do catálogo da Meta", google_merchant: "Feed do Google Merchant Center",
 };
 
 // A central de integrações do Dono (INTEG-CENTRAL, 03/12/2026; ADR-026): um cartão por integração, com a situação

@@ -144,10 +144,10 @@ describe("o que a central mostra", () => {
     expect(t).toContain("por Dono de teste");
     expect(t).toContain("NOGLE_ACCESS_KEY (trocar)");
     const formularios = elementos(raiz, (e) => e.type === "form");
-    expect(formularios.length).toBe(10);
+    expect(formularios.length).toBe(11);
     expect(formularios.every((f) => f.props.action === gravarChave)).toBe(true);
     const campos = elementos(raiz, (e) => e.type === "input" && e.props.name === "valor");
-    expect(campos.length).toBe(10);
+    expect(campos.length).toBe(11);
     expect(campos.every((c) => c.props.type === "password" && c.props.autoComplete === "off" && c.props.defaultValue === undefined && c.props.value === undefined)).toBe(true);
   });
 
@@ -172,7 +172,7 @@ describe("o que a central mostra", () => {
     expect(t).toContain("Com erro");
     expect(t).toContain("fora do formato");
     expect(t).toContain("no servidor");
-    expect(t).toContain("1 de 10");
+    expect(t).toContain("1 de 11");
   });
 
   it("a volta da ação: a mensagem e o cartão da variável em foco; parâmetro desconhecido não aparece", async () => {

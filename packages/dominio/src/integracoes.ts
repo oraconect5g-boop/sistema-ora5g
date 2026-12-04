@@ -55,6 +55,11 @@ export const INTEGRACOES_DA_MATRIZ: readonly ItemDaCentral[] = [
     documentacao: "https://docs.asaas.com/", quemFornece: "O proprietário",
   },
   {
+    id: "picpay_online", nome: "PicPay: Pix online do pedido do site", origem: "matriz",
+    variaveis: ["PICPAY_AMBIENTE", "PICPAY_CLIENT_ID", "PICPAY_CLIENT_SECRET", "PICPAY_WEBHOOK_SECRET"], opcionais: [],
+    documentacao: "https://developers-business.picpay.com/pix/docs/introduction", quemFornece: "O proprietário, no Painel PicPay Empresas (com o contrato do e-commerce)",
+  },
+  {
     id: "mercadolivre", nome: "Mercado Livre", origem: "matriz",
     variaveis: ["MERCADOLIVRE_APP_ID", "MERCADOLIVRE_CLIENT_SECRET", "MERCADOLIVRE_REDIRECT_URI", "MERCADOLIVRE_WEBHOOK_PATH"], opcionais: [],
     documentacao: "https://developers.mercadolivre.com.br/pt-br/autenticacao-e-autorizacao", quemFornece: "O proprietário, no portal do canal",
@@ -76,13 +81,13 @@ export const INTEGRACOES_DA_MATRIZ: readonly ItemDaCentral[] = [
   },
   {
     id: "meta_conversoes", nome: "Meta: eventos de conversão (Conversions API)", origem: "matriz",
-    variaveis: ["META_APP_ID", "META_SYSTEM_USER_TOKEN", "META_PIXEL_ID"], opcionais: [],
-    documentacao: "https://developers.facebook.com/docs/marketing-api/conversions-api", quemFornece: "O proprietário e o jurídico",
+    variaveis: ["META_PIXEL_ID", "META_SYSTEM_USER_TOKEN", "META_TEST_EVENT_CODE"], opcionais: ["META_TEST_EVENT_CODE"],
+    documentacao: "https://developers.facebook.com/docs/marketing-api/conversions-api", quemFornece: "O proprietário (o Gerenciador de Eventos da Meta) e o jurídico (o texto do aviso)",
   },
   {
-    id: "meta_comercio", nome: "Meta: catálogo no Facebook e no Instagram", origem: "matriz",
-    variaveis: ["META_APP_ID", "META_APP_SECRET", "META_SYSTEM_USER_TOKEN"], opcionais: [],
-    documentacao: "https://developers.facebook.com/docs/commerce-platform", quemFornece: "O proprietário",
+    id: "google_ga4", nome: "Google Analytics 4 (Measurement Protocol)", origem: "matriz",
+    variaveis: ["GA4_MEASUREMENT_ID", "GA4_API_SECRET"], opcionais: [],
+    documentacao: "https://developers.google.com/analytics/devguides/collection/protocol/ga4", quemFornece: "O proprietário (o GA4) e o jurídico (o texto do aviso)",
   },
 ];
 
@@ -92,6 +97,9 @@ export const FORA_DA_CENTRAL: Readonly<Record<string, string>> = {
   web_push: "as chaves são geradas pelo próprio sistema e a pública vai ao navegador na publicação",
   email: "o SMTP próprio é configurado no painel do Supabase; o sistema não lê essas variáveis",
   monitoramento: "opcional, sem fornecedor nem código que leia a variável",
+  // Lote 3 (04/12): a senha dos feeds é lida pelo site (process.env), que não tem a chave secreta para abrir o cofre.
+  meta_comercio: "a senha do feed do catálogo da Meta é lida pelo site, que não abre o cofre: fica no ambiente do servidor",
+  google_merchant: "a senha do feed do Merchant Center é lida pelo site, que não abre o cofre: fica no ambiente do servidor",
 };
 
 /** Variáveis da matriz que são controles (ligam ou desligam operações), não chaves: ficam no servidor, fora da central. */

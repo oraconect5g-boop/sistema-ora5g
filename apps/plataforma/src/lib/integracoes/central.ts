@@ -27,7 +27,7 @@ export const NOMES_DA_CENTRAL: ReadonlySet<string> = new Set(nomesDaCentral(CENT
 /** O id de uma integração da central (o cartão para onde a tela volta depois de gravar). */
 export const idDaCentral = (valor: unknown): string | null => (typeof valor === "string" && CENTRAL.some((i) => i.id === valor) ? valor : null);
 
-/** As outras integrações que usam a mesma variável (uma chave da Meta serve às três integrações da Meta). */
+/** As outras integrações que usam a mesma variável (o token da Meta serve aos anúncios e à conversão). */
 export const outrasQueUsam = (nome: string, id: string): string[] => CENTRAL.filter((i) => i.id !== id && i.variaveis.includes(nome)).map((i) => i.nome);
 
 // ---------------------------------------------------------------------------------------------------------------------

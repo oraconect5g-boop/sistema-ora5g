@@ -3,7 +3,11 @@
 // infraestrutura), e, na junção, os descricao.ts das integrações escritas à parte. Nada aqui chama o provedor.
 import { juntarCentral, type IntegracaoDescrita, type ItemDaCentral, type Leitor } from "@ora5g/dominio/integracoes";
 
+import { estaLigada as ga4Ligada } from "@ora5g/dominio/integracoes/google-ga4/descricao";
+import { estaLigada as metaConversoesLigada } from "@ora5g/dominio/integracoes/meta-conversoes/descricao";
+
 import { ehTipoDeChave } from "../connect/cliente-nogle.ts";
+import { estaLigada as picpayLigada } from "../pagamentos/picpay/descricao.ts";
 import { oQueFaltaParaOsPagamentos } from "../pagamentos/configuracao.ts";
 
 /**
@@ -19,6 +23,11 @@ const REGRAS_DA_MATRIZ: Readonly<Record<string, (ler: Leitor) => boolean>> = {
     return ehTipoDeChave(tipo) && ler("NOGLE_API_BASE_URL") !== "" && ler("NOGLE_ACCESS_KEY") !== "" && (tipo === "marca" || ler("NOGLE_SECONDARY_KEY") !== "");
   },
   pagamento_online: (ler) => oQueFaltaParaOsPagamentos(ler).every((nome) => !nome.startsWith("ASAAS_")),
+  // Lote 3 (04/12): as integrações escritas à parte já estão na matriz, com o id dela (o id do descricao.ts de cada uma
+  // é outro); aqui entra só a regra estaLigada de cada descricao.ts, e a lista da central fica igual no site e no worker.
+  google_ga4: ga4Ligada,
+  meta_conversoes: metaConversoesLigada,
+  picpay_online: picpayLigada,
 };
 
 export type IntegracaoDoWorker = { item: ItemDaCentral; estaLigada?: (ler: Leitor) => boolean };

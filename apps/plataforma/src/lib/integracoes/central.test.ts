@@ -28,9 +28,10 @@ describe("a lista da central", () => {
     }
   });
 
-  it("o cartão de volta é um da central; a chave da Meta serve às três integrações da Meta", () => {
+  it("o cartão de volta é um da central; o token da Meta serve aos anúncios e à conversão (lote 3: o catálogo só tem a senha do feed)", () => {
     expect([idDaCentral("nogle"), idDaCentral("supabase"), idDaCentral(""), idDaCentral(null)]).toEqual(["nogle", null, null, null]);
-    expect(outrasQueUsam("META_APP_ID", "meta_ads").length).toBe(2);
+    expect(outrasQueUsam("META_SYSTEM_USER_TOKEN", "meta_ads")).toEqual(["Meta: eventos de conversão (Conversions API)"]);
+    expect(outrasQueUsam("META_APP_ID", "meta_ads")).toEqual([]);
     expect(outrasQueUsam("NOGLE_ACCESS_KEY", "nogle")).toEqual([]);
   });
 });
