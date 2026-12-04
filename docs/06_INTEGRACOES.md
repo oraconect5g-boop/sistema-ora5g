@@ -10,6 +10,7 @@
 | PicPay maquininha | Recebimentos POS no balcão | Uso frequente confirmado; **disponibilidade de API POS não estabelecida** | Registros de método/terminal/NSU/comprovantes conforme disponível, conciliação manual/arquivo primeiro; API somente após convênio/contrato. |
 | Pix/checkout online | Cobrança e confirmação | Asaas escolhida em 24/11 (ADR-025); a PicPay entra em 03/12 como a outra forma de pagar o pedido do site (ADR-030) | Adapter; webhook e consulta com dedupe, antifraude e segurança; sem cartão bruto no banco. |
 | PicPay online (Pix da API de e-commerce) | O Pix do pedido do site, com o QR Code e o copia e cola na página do pedido | Documentação oficial lida em 03/12/2026; código testado com fixtures; **desligada até o contrato do e-commerce e as quatro variáveis** (`PICPAY_AMBIENTE`, `PICPAY_CLIENT_ID`, `PICPAY_CLIENT_SECRET`, `PICPAY_WEBHOOK_SECRET`) | Worker com as credenciais (o site não guarda segredo); o aviso entra por `/api/pagamentos/picpay`, que só confere a forma e repassa ao banco (o token pela impressão digital); só a consulta confirma; o incerto vai para a conciliação; o estorno, só o Dono pede; o financeiro mostra a Asaas e a PicPay à parte. A maquininha PicPay do balcão continua manual. |
+| Asaas: o estorno da desistência pelo site | Devolver o pagamento pelo site quando o cliente desiste do pedido (art. 49 do CDC; ADR-032) | Documentação oficial lida em 04/12/2026 (`https://docs.asaas.com/reference/estornar-cobranca`: `POST /v3/payments/{id}/refund`, com o valor e a descrição); código testado com fixtures; **desligado até `ASAAS_AMBIENTE` e `ASAAS_API_KEY`** (as mesmas do pagamento pelo site) e fora do crontab | O worker `executar-devolucoes.ts` consulta a cobrança antes de pedir (o que já foi estornado não sai de novo), envia uma vez e confere pela consulta. Sem resposta, o estorno fica incerto, vai para a conciliação, e só o Dono pede de novo. A PicPay usa o estorno dela (ADR-030), sem fila nova. |
 | PayJoy | Financiamento de aparelhos | Uso presencial confirmado; API/integração digital não confirmadas | Fluxo manual assistido compatível com operação atual; validar acesso digital, elegibilidade e termos antes de automatizar. |
 | Fiscal (NF-e/NFC-e/NFS-e/NFCom) | Documentos por natureza fiscal | Obrigação existe mas detalhe depende de contador, UF, CNPJ e operação | Contratar/validar provedor; matriz fiscal homologada; estados, idempotência e contingência. |
 | WhatsApp Business Platform | Atendimento e vendas | Canal desejado; conta, número, templates e escopos não confirmados | API oficial autorizada, inbox multivendedor e política Meta; nada de spam. |
@@ -43,6 +44,11 @@
 - Primeiro: confirmação e conciliação conforme processos/extratos realmente disponíveis, sem marcar como conciliado por simples cadastro manual.
 - Depois: automatizar quando uma API contratual específica e acesso à conta forem comprovados e testados.
 - Tratar estornos, chargebacks, antecipações, taxas e data de liquidação.
+
+## Desistência do pedido pago pelo site (ADR-032)
+- **Regra de 04/12/2026 (ADR-032): o direito de arrependimento do pedido do site.** Quem pagou o pedido pelo site (Asaas ou PicPay) pode desistir em até 7 dias corridos da retirada, pela página do pedido, sem dar motivo. A regra vem do art. 49 do CDC e do art. 5º do Decreto 7.962/2013, lidos na fonte oficial em 04/12/2026. O pedido pago no balcão segue a política da loja (D-026).
+- A loja confere a unidade antes de ela voltar ao estoque, e o gerente aprova o reembolso integral. O estorno sai pelo provedor que recebeu: a Asaas pela fila do worker da devolução (`POST /v3/payments/{id}/refund`); a PicPay pelo estorno que já existe (ADR-030).
+- O estorno só é marcado quando a consulta ao provedor confirma. O incerto vai para a conciliação, e só o Dono pede de novo.
 
 ## Marketplaces
 - ID externo NUNCA substitui ID interno; idempotência `(canal, conta, pedido_externo, evento)`.

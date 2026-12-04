@@ -3,6 +3,8 @@
 // externalReference e desativar), o pagamento (consultar pelo id) e o webhook (registrar). PAY-015a (lida em 25/11): a
 // chave Pix ativa da conta (GET /pix/addressKeys), o QR Code estático com valor (POST /pix/qrCodes/static), as cobranças
 // que a Asaas cria ao receber pelo QR (GET /payments?pixQrCodeId=) e a exclusão do QR (DELETE /pix/qrCodes/static/{id}).
+// ONLINE-005 (lida em 04/12/2026, https://docs.asaas.com/reference/estornar-cobranca): o estorno da cobrança
+// (POST /payments/{id}/refund), o da desistência do pedido pago pelo site (ADR-032).
 // Valores em reais com centavos na Asaas; em centavos inteiros aqui. A chave nunca vai para o log nem para mensagem de erro.
 import type { RespostaHttp, Transporte } from "../connect/transporte.ts";
 
@@ -87,6 +89,17 @@ export type ResultadoDoLink =
   /** Pode ter sido criado (tempo esgotado, 5xx, resposta fora da forma): antes de criar de novo, procurar. */
   | { tipo: "desconhecido"; motivo: string };
 export type ConsultaDaAsaas = { id_no_provedor: string; link: string; valor_centavos: number } & LeituraDaAsaas;
+
+/**
+ * ONLINE-005: o pedido de estorno. "pedido": a Asaas aceitou (200; a resposta é a cobrança, e só a consulta depois confirma o
+ * estorno); "recusado": 4xx (nada saiu; a documentação cita o Pix estornado logo depois de recebido sem saldo na conta);
+ * "falha": nada saiu (sem conexão, 429); "desconhecido": pode ter saído (tempo esgotado, 5xx, resposta fora da forma).
+ */
+export type ResultadoDoEstorno =
+  | { tipo: "pedido"; situacao: SituacaoDaConsulta }
+  | { tipo: "recusado"; motivo: string }
+  | { tipo: "falha"; motivo: string }
+  | { tipo: "desconhecido"; motivo: string };
 
 /** PAY-015a: o QR Code estático criado (o id, o copia e cola e a imagem em base64). */
 export type QrDaAsaas = { id: string; copiaECola: string; imagem: string };
@@ -230,6 +243,22 @@ export class ClienteAsaas {
     const leitura = lerPagamentoDaAsaas(c);
     if (leitura.estornado_centavos > valor) return { id_no_provedor: id, link: c.paymentLink, valor_centavos: valor, situacao: "desconhecida", estornado_centavos: 0 };
     return { id_no_provedor: id, link: c.paymentLink, valor_centavos: valor, ...leitura };
+  }
+
+  /**
+   * ONLINE-005: o estorno da cobrança paga (Pix ou cartão), com o valor total a estornar (value, em reais) e o motivo
+   * (description), como a documentação de 04/12/2026 descreve. Sem value a Asaas estorna tudo; aqui vai o valor, para o
+   * estorno ser o do pagamento que o banco conferiu.
+   */
+  async estornarPagamento(id: string, p: { valorCentavos: number; descricao: string }): Promise<ResultadoDoEstorno> {
+    if (!ID.test(id) || !Number.isSafeInteger(p.valorCentavos) || p.valorCentavos <= 0) return { tipo: "recusado", motivo: "estorno fora da forma" };
+    const r = await this.pedir("POST", `/payments/${id}/refund`, { value: p.valorCentavos / 100, description: p.descricao.slice(0, 200) });
+    if (r.tipo === "falha") return r.enviada ? { tipo: "desconhecido", motivo: r.motivo } : { tipo: "falha", motivo: r.motivo };
+    if (r.status === 429) return { tipo: "falha", motivo: motivoHttp(429) };
+    if (r.status >= 400 && r.status < 500) return { tipo: "recusado", motivo: motivoHttp(r.status) };
+    const c = corpoDe(r);
+    if (r.status !== 200 || !c || c.id !== id) return { tipo: "desconhecido", motivo: r.status === 200 ? "resposta da Asaas fora da forma" : motivoHttp(r.status) };
+    return { tipo: "pedido", situacao: lerPagamentoDaAsaas(c).situacao };
   }
 
   /** PAY-015a: a chave Pix ativa da conta (a primeira), que recebe os pagamentos do QR. Nulo: a conta não tem chave ativa. */
