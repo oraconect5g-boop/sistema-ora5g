@@ -3,6 +3,13 @@
 import { conferirIntegracao, INTEGRACOES_DA_MATRIZ } from "@ora5g/dominio/integracoes";
 import { describe, expect, it } from "vitest";
 
+import { descricao as ga4 } from "@ora5g/dominio/integracoes/google-ga4/descricao";
+import { descricao as metaConversoes } from "@ora5g/dominio/integracoes/meta-conversoes/descricao";
+import { descricao as mercadoLivre } from "../marketplaces/mercado-livre/descricao.ts";
+import { descricao as shopee } from "../marketplaces/shopee/descricao.ts";
+import { descricao as tiktokShop } from "../marketplaces/tiktok-shop/descricao.ts";
+import { descricao as picpay } from "../pagamentos/picpay/descricao.ts";
+import { descricao as whatsapp } from "../whatsapp/descricao.ts";
 import { integracoesDoWorker } from "./registro.ts";
 
 const leitor = (valores: Record<string, string>) => (nome: string) => valores[nome] ?? "";
@@ -42,6 +49,14 @@ describe("as regras da Nogle e da Asaas (as mesmas dos executáveis delas)", () 
 });
 
 describe("os descricao.ts entram na junção", () => {
+  it("cada integração do lote 3 pede na central só o que o descricao.ts dela lê (o resto, opcional)", () => {
+    const pares = { google_ga4: ga4, meta_conversoes: metaConversoes, picpay_online: picpay, whatsapp, mercadolivre: mercadoLivre, shopee, tiktokshop: tiktokShop };
+    for (const [id, d] of Object.entries(pares)) {
+      const item = INTEGRACOES_DA_MATRIZ.find((i) => i.id === id);
+      expect(item?.variaveis.filter((n) => !item.opcionais.includes(n)).sort(), id).toEqual([...d.variaveis].sort());
+    }
+  });
+
   it("o de mesmo id substitui o item e a regra da matriz; o novo entra com a regra dele", () => {
     const lista = integracoesDoWorker([
       { descricao: { id: "pagamento_online", nome: "Asaas (descrição)", variaveis: ["ASAAS_API_KEY"], documentacao: "https://exemplo.invalid" } },

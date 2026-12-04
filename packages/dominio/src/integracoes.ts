@@ -61,7 +61,8 @@ export const INTEGRACOES_DA_MATRIZ: readonly ItemDaCentral[] = [
   },
   {
     id: "mercadolivre", nome: "Mercado Livre", origem: "matriz",
-    variaveis: ["MERCADOLIVRE_APP_ID", "MERCADOLIVRE_CLIENT_SECRET", "MERCADOLIVRE_REDIRECT_URI", "MERCADOLIVRE_WEBHOOK_PATH"], opcionais: [],
+    // Lote 3 (MKTPL-b): os caminhos dos avisos são fixos no código; a variável fica na matriz e no .env.example, sem uso.
+    variaveis: ["MERCADOLIVRE_APP_ID", "MERCADOLIVRE_CLIENT_SECRET", "MERCADOLIVRE_REDIRECT_URI", "MERCADOLIVRE_WEBHOOK_PATH"], opcionais: ["MERCADOLIVRE_WEBHOOK_PATH"],
     documentacao: "https://developers.mercadolivre.com.br/pt-br/autenticacao-e-autorizacao", quemFornece: "O proprietário, no portal do canal",
   },
   {
