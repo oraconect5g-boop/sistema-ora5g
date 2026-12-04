@@ -116,6 +116,12 @@ dialog::backdrop {
   font-variant-numeric: tabular-nums;
 }
 
+/* Campo de várias linhas com o raio de pílula dos campos (rounded-botao, 999px): a curva cortava a primeira e a última
+   linha do texto (achado na prova da sugestão da IA, 04/12). Fica o raio dos campos; fora das camadas, vale sobre o utilitário. */
+textarea.rounded-botao {
+  border-radius: var(--radius-campo);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
