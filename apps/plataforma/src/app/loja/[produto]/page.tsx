@@ -1,11 +1,14 @@
 import { Store } from "lucide-react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { EstadoVazio } from "../../../componentes/ui";
+import { COOKIE_DA_MEDICAO, destinosLigados, lerDecisao } from "../../../lib/loja/medicao";
 import { ehUuidDaVitrine, linksDasFotos, organizacaoDaLoja, type DetalheDoProduto } from "../../../lib/loja/vitrine";
 import { clienteSupabaseServidor } from "../../../lib/supabase/servidor";
 import { DetalheDaLoja } from "./DetalheDaLoja";
+import { MedicaoDaVisita } from "./MedicaoDaVisita";
 
 export const metadata: Metadata = { title: "Produto" };
 export const dynamic = "force-dynamic";
@@ -32,5 +35,12 @@ export default async function ProdutoDaLoja({ params }: { params: Promise<{ prod
   const p = data as unknown as DetalheDoProduto;
   const fotos = await linksDasFotos(supabase, p.fotos.map((f) => f.caminho));
   const imagens = p.fotos.flatMap((f) => (fotos.get(f.caminho) ? [{ ...f, url: fotos.get(f.caminho) as string }] : []));
-  return <DetalheDaLoja produto={p} imagens={imagens} />;
+  // INTEG-MG: a visita vai para a medição dos anúncios só com o sim do visitante (sem ele, a página nem leva o aviso).
+  const medir = destinosLigados().length > 0 && lerDecisao((await cookies()).get(COOKIE_DA_MEDICAO)?.value)?.situacao === "sim";
+  return (
+    <>
+      <DetalheDaLoja produto={p} imagens={imagens} />
+      {medir && <MedicaoDaVisita produto={p.id} />}
+    </>
+  );
 }

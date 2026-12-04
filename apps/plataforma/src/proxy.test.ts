@@ -253,4 +253,17 @@ describe("proxy da loja online — de onde o visitante chegou", () => {
     const atras = await proxy(new NextRequest("http://127.0.0.1:3100/loja", { headers: { referer: "https://ora5g.com.br/loja", "x-forwarded-host": "ora5g.com.br" } }));
     expect(cookieGravado(atras)).toBe("");
   });
+
+  // INTEG-MG: o fbclid do anúncio da Meta, só na sessão do navegador e só com a medição da Meta configurada (sai como fbc
+  // só no evento de quem disse sim à medição).
+  it("o fbclid do anúncio fica num cookie da sessão, só com a medição da Meta configurada; o mesmo clique não regrava", async () => {
+    const LINK = "/loja?fbclid=IwAR-Clique_Ficticio123";
+    expect(cookieGravado(await proxy(pedido(LINK, { "x-forwarded-proto": "https" })))).toBe("");
+    vi.stubEnv("META_PIXEL_ID", "123456789012345");
+    const resposta = await proxy(pedido(LINK, { "x-forwarded-proto": "https" }));
+    expect(cookieGravado(resposta)).toMatch(/^ora_fbclid=\d{13}\.IwAR-Clique_Ficticio123; Path=\/loja; Secure; HttpOnly; SameSite=lax$/i);
+    expect(resposta.headers.get("cache-control")).toBe("private, no-store");
+    expect(cookieGravado(await proxy(pedido(LINK, { cookie: "ora_fbclid=1764800000000.IwAR-Clique_Ficticio123" })))).toBe("");
+    expect(cookieGravado(await proxy(pedido("/loja?fbclid=com%20espa%C3%A7o")))).toBe("");
+  });
 });

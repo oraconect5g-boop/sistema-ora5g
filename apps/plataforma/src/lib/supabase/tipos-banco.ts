@@ -9757,6 +9757,7 @@ export type Database = {
         Args: { p_motivo: string; p_situacao: string; p_unidade: string }
         Returns: boolean
       }
+      loja_feed_produtos: { Args: { p_organizacao: string }; Returns: Json }
       loja_historico: {
         Args: { p_unidade: string }
         Returns: {
@@ -9776,6 +9777,19 @@ export type Database = {
           telefone: string
           vigente_desde: string
         }[]
+      }
+      loja_medicao_consentir: {
+        Args: {
+          p_concedido: boolean
+          p_organizacao: string
+          p_versao: string
+          p_visitante: string
+        }
+        Returns: boolean
+      }
+      loja_medicao_registrar: {
+        Args: { p_evento: Json; p_organizacao: string; p_visitante: string }
+        Returns: boolean
       }
       loja_pagamento_disponivel: { Args: never; Returns: boolean }
       loja_pagamento_pedir: {
@@ -9932,6 +9946,14 @@ export type Database = {
       marketplace_repasses_painel: {
         Args: { p_fim: string; p_inicio: string }
         Returns: Json
+      }
+      medicao_a_enviar: {
+        Args: { p_destino: string; p_limite?: number }
+        Returns: Json
+      }
+      medicao_resultado: {
+        Args: { p_destino: string; p_resultados: Json }
+        Returns: number
       }
       metas_definir: {
         Args: {

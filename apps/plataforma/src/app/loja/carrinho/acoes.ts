@@ -7,6 +7,7 @@ import {
   CARRINHO_VAZIO, codigoDoPedido, COOKIE_DO_CARRINHO, comOItem, erroDoPedido, escreverCarrinho, lerCarrinho, lerPedidoDoSite, semOItem,
   type ErroDoPedido, type PedidoDoSite,
 } from "../../../lib/loja/carrinho";
+import { registrarNaMedicao } from "../../../lib/loja/medicao-no-servidor";
 import { COOKIE_DA_ORIGEM, lerOrigem } from "../../../lib/loja/origem";
 import { criarLimitador, enderecoDeQuemPede, nomeDoFormulario, whatsappDoFormulario } from "../../../lib/loja/reserva";
 import { ehUuidDaVitrine, organizacaoDaLoja } from "../../../lib/loja/vitrine";
@@ -33,6 +34,8 @@ export async function adicionarAoCarrinho(dados: FormData) {
   if (problema === "outra_loja") redirect(`/loja/carrinho?erro=outra_loja&produto=${produto}&variante=${variante}&loja=${loja}`);
   if (problema === "cheio") redirect("/loja/carrinho?erro=cheio");
   await gravarCarrinho(carrinho);
+  // INTEG-MG: o carrinho na medição dos anúncios, só com o sim do visitante; a falha dela não muda o carrinho.
+  await registrarNaMedicao({ tipo: "carrinho", produto, variante, loja });
   redirect("/loja/carrinho?ok=posto");
 }
 
@@ -86,6 +89,8 @@ export async function pedirNoSite(_anterior: EstadoDoPedido, dados: FormData): P
     return recusa(erro);
   }
   await gravarCarrinho(CARRINHO_VAZIO);
+  // INTEG-MG: o início da compra na medição dos anúncios (o banco acha o pedido pela chave), só com o sim do visitante.
+  await registrarNaMedicao({ tipo: "inicio_compra", pedidoChave: `pedido:${chave}` });
   return { situacao: "pronto", pedido, whatsapp };
 }
 

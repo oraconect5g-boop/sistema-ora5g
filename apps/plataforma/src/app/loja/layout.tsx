@@ -5,6 +5,9 @@ import type { ReactNode } from "react";
 
 import { archivo } from "../../componentes/vitrine/partes";
 import { COOKIE_DO_CARRINHO, lerCarrinho } from "../../lib/loja/carrinho";
+import { COOKIE_DA_MEDICAO, destinosLigados, lerDecisao } from "../../lib/loja/medicao";
+import { organizacaoDaLoja } from "../../lib/loja/vitrine";
+import { AvisoDaMedicao, EscolhaDaMedicao } from "./AvisoDaMedicao";
 import "./loja-v6.css";
 
 // A loja online (ONLINE-a; ADR-009) é pública: sem o menu da equipe e sem login. Enquanto o proprietário não decide o
@@ -15,7 +18,11 @@ export const metadata: Metadata = { title: { default: "Loja online", template: "
 // pedido com as cores e a letra dela, no mesmo fluxo de antes.
 export default async function LayoutDaLoja({ children }: { children: ReactNode }) {
   // ONLINE-e: quantos itens o carrinho tem, lido do cookie dele (só os identificadores, sem dado pessoal e sem ir ao banco).
-  const noCarrinho = lerCarrinho((await cookies()).get(COOKIE_DO_CARRINHO)?.value).itens.length;
+  const pote = await cookies();
+  const noCarrinho = lerCarrinho(pote.get(COOKIE_DO_CARRINHO)?.value).itens.length;
+  // INTEG-MG: a medição dos anúncios só existe com ela configurada (o ID do pixel ou o do GA4) e a loja online ligada.
+  const medicao = destinosLigados().length > 0 && organizacaoDaLoja() !== null;
+  const decisao = medicao ? lerDecisao(pote.get(COOKIE_DA_MEDICAO)?.value) : null;
   return (
     <div className={`loja-v6 ${archivo.variable} flex min-h-dvh flex-col`}>
       <header className="loja-v6__topo">
@@ -29,6 +36,7 @@ export default async function LayoutDaLoja({ children }: { children: ReactNode }
           <Link href="/loja/pedido">Meu pedido</Link>
         </nav>
       </header>
+      {medicao && !decisao && <AvisoDaMedicao />}
       {/* A vitrine e o catálogo (.ora-site) vão de ponta a ponta; o produto, o carrinho e o pedido ficam na largura de sempre */}
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 has-[.ora-site]:max-w-none has-[.ora-site]:p-0">{children}</main>
       {/* ONLINE-g: como comprar e o pedido; embaixo, o aviso dos preços e das imagens */}
@@ -52,6 +60,7 @@ export default async function LayoutDaLoja({ children }: { children: ReactNode }
               <li><Link href="/loja/pedido">Acompanhar o pedido</Link></li>
               <li><Link href="/loja/carrinho">Ver o carrinho</Link></li>
             </ul>
+            {medicao && <EscolhaDaMedicao decisao={decisao} />}
           </div>
         </div>
         <div className="loja-v6__avisos">

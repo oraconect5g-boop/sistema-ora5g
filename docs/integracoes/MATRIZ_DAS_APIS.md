@@ -23,8 +23,10 @@
 | **Shopee (marketplace)** | bloqueio externo | A conta de desenvolvedor, o app aprovado e a autorização da conta vendedora | O proprietário, no portal do canal | O mapeamento do catálogo e do estoque por canal no sistema; a ligação espera o app aprovado |
 | **TikTok Shop (marketplace)** | bloqueio externo | A conta de desenvolvedor, o app aprovado e a autorização da conta vendedora | O proprietário, no portal do canal | O mapeamento do catálogo e do estoque por canal no sistema; a ligação espera o app aprovado |
 | **Meta: gasto e atribuição dos anúncios (Marketing API)** | bloqueio externo | A verificação da empresa na Meta e o acesso à conta de anúncios | O proprietário | Nada: o arquivo já cobre a leitura; a API espera o acesso |
-| **Meta: eventos de conversão (Conversions API)** | bloqueio externo | A conta de anúncios, a autorização e a base legal (D-022 e D-048) | O proprietário e o jurídico | Nada até a base legal |
-| **Meta: comércio (catálogo no Facebook e no Instagram)** | não iniciado | A verificação da empresa e o gerenciador de comércio | O proprietário | Publicar produtos e fotos na loja do site, que é a mesma base do catálogo |
+| **Meta: eventos de conversão (Conversions API)** | código testado | O pixel da loja e o token da API de conversões (Gerenciador de Eventos), o sim do jurídico ao texto do aviso (D-048) e o sim do dono para agendar o worker | O proprietário (o Gerenciador de Eventos da Meta) e o jurídico (o texto do aviso) | Tudo o que não chama a Meta: o aviso, o registro e a fila; sem a chave, nada sai |
+| **Meta: comércio (catálogo no Facebook e no Instagram)** | código testado | A senha do feed no servidor, o catálogo no Commerce Manager e o feed programado cadastrado pelo dono | O administrador do servidor (a senha) e o proprietário (o Commerce Manager) | Publicar produtos e fotos na loja do site, que é a mesma base do feed; o feed fica pronto e fechado até a senha |
+| **Google Analytics 4 (Measurement Protocol)** | código testado | O ID da métrica e o segredo da API do Measurement Protocol do fluxo da web (GA4), o sim do jurídico ao texto do aviso (D-048) e o sim do dono para agendar o worker | O proprietário (o GA4) e o jurídico (o texto do aviso) | Tudo o que não chama o Google: o aviso, o registro e a fila; sem a chave, nada sai |
+| **Google Merchant Center (feed dos produtos)** | código testado | A senha do feed no servidor, a conta do Merchant Center da Ora com o site da loja e a fonte de dados (busca programada) cadastrada pelo dono | O administrador do servidor (a senha) e o proprietário (o Merchant Center) | Publicar produtos e fotos na loja do site, que é a mesma base do feed; o feed fica pronto e fechado até a senha |
 | **Avisos no celular (Web Push)** | homologado | Nada (as quatro WEB_PUSH_* preenchidas, conferido só pelos nomes em 18/11) | Ninguém | Nada pendente |
 | **E-mail de envio (SMTP)** | configuração pendente | A caixa nao-responda@ora5g.com.br no cPanel e o SMTP no painel do Supabase, com os dois modelos de e-mail | O proprietário | O e-mail continua opcional no cadastro do cliente |
 | **Maquininhas PicPay POS e PagSeguro** | configuração pendente | Um extrato real de cada maquininha, como arquivo (18/11: nenhum carregado) | O proprietário | Nada: espera o arquivo |
@@ -324,46 +326,90 @@
 
 ### Meta: eventos de conversão (Conversions API)
 
-**Situação:** bloqueio externo · **Requisitos:** ORA-META-005
+**Situação:** código testado · **Requisitos:** ORA-META-005
 
 | Coluna | Detalhe |
 |---|---|
-| Documentação oficial e revisão | Oficial: Conversions API da Meta, a conferir ao ligar |
-| Operações necessárias | Mandar à Meta que um contato virou venda, só com a base legal e o consentimento |
-| O que já existe | A interface, o formato comum do evento e a regra de quais eventos podem sair, desligados (apps/worker/src/meta/conversoes.ts; ADR-020) |
-| Código que falta | O adaptador oficial e a fila dos eventos |
-| Acesso ou contrato que falta | A conta de anúncios, a autorização e a base legal (D-022 e D-048) |
-| Variáveis (só os nomes) | `META_APP_ID`, `META_SYSTEM_USER_TOKEN`, `META_PIXEL_ID` |
-| Ambiente de teste | O evento de teste do pixel (a confirmar ao ligar) |
-| Autenticação | O token de usuário do sistema |
-| Limites | A confirmar |
-| Idempotência | O mesmo evento (o mesmo identificador) não sai duas vezes |
-| Aviso (webhook) ou reconsulta | Não se aplica (envio) |
-| Conciliação | Não se aplica |
-| Testes | apps/worker/src/meta/conversoes.test.ts |
-| Publicação | Nada ligado |
+| Documentação oficial e revisão | Oficial, lida em 03/12/2026: a API de conversões (developers.facebook.com/docs/marketing-api/conversions-api: o envio, os parâmetros do evento, do cliente e da compra, o fbp e o fbc e a deduplicação com o pixel) e a resposta do pixel (marketing-api/reference/ads-pixel/events), na versão v27.0 da Graph API; as URLs no cabeçalho de apps/worker/src/meta/conversoes.ts (ADR-026) |
+| Operações necessárias | Mandar à Meta, do servidor, a visita ao produto (ViewContent), o carrinho (AddToCart), o início da compra (InitiateCheckout) e a compra (Purchase) da loja online, cada um com o event_id, só de quem disse sim no aviso da loja |
+| O que já existe | INTEG-MG (03/12): o aviso e a escolha no rodapé da loja (a decisão registrada no banco; a última vale), os eventos gravados pelo banco com o valor e os itens dele mesmo (o navegador não manda preço), a compra gerada pelo banco quando o pedido do site é pago ou atendido, a fila com o prazo de 167 horas e o envio pelo worker (apps/worker/src/meta/conversoes.ts e src/executar-medicao.ts, npm run medicao); sem as chaves, desligado ("aguardando chave") |
+| Código que falta | Nada para os quatro eventos. Fora deste lote: o pixel no navegador (o event_id já serve para deduplicar quando ele vier), o reembolso e os dados do cliente (e-mail e telefone) |
+| Acesso ou contrato que falta | O pixel da loja e o token da API de conversões (Gerenciador de Eventos), o sim do jurídico ao texto do aviso (D-048) e o sim do dono para agendar o worker |
+| Variáveis (só os nomes) | `META_PIXEL_ID`, `META_SYSTEM_USER_TOKEN`, `META_TEST_EVENT_CODE` |
+| Ambiente de teste | O código de teste do Gerenciador de Eventos (META_TEST_EVENT_CODE: os eventos aparecem em Testar eventos); aqui, os testes contra um transporte de mentira |
+| Autenticação | O token de acesso da API de conversões (gerado no Gerenciador de Eventos ou de um usuário do sistema), só no worker |
+| Limites | Até 1.000 eventos por pedido (o worker manda 100); o evento até 7 dias depois (o banco desiste em 167 horas); a Meta deduplica o mesmo event_id e event_name em 48 horas |
+| Idempotência | O event_id é o identificador do evento no banco (o da compra é o do pedido); o evento enviado não volta à fila |
+| Aviso (webhook) ou reconsulta | Não se aplica (envio); a resposta diz quantos eventos a Meta recebeu |
+| Conciliação | Não se aplica; cada evento guarda a situação em cada destino (enviado, recusado, falhou ou sem consentimento) |
+| Testes | apps/worker/src/meta/conversoes.test.ts; apps/worker/src/medicao/processar.test.ts; packages/banco/src/medicao-e-feeds.test.ts; apps/plataforma/src/app/loja/medicao.test.ts; apps/plataforma/src/lib/loja/medicao.test.ts |
+| Publicação | Nada ligado: na branch integ/meta-google-03dez (INTEG-MG, 03/12), à espera do merge, da migration da medição e da publicação |
 | Homologação | Não homologado |
 
 ### Meta: comércio (catálogo no Facebook e no Instagram)
 
-**Situação:** não iniciado · **Requisitos:** O comércio pedido na orientação de 18/11, separado dos anúncios e das conversões
+**Situação:** código testado · **Requisitos:** O comércio pedido na orientação de 18/11, separado dos anúncios e das conversões; ORA-ONLINE-001 em parte (o mesmo catálogo e o mesmo estoque, sem outro sistema de venda)
 
 | Coluna | Detalhe |
 |---|---|
-| Documentação oficial e revisão | A conferir na documentação oficial da Meta ao iniciar |
-| Operações necessárias | Publicar o catálogo, o preço e a disponibilidade |
-| O que já existe | Nada; a vitrine do site existe (/loja) |
-| Código que falta | Tudo, depois do acesso |
-| Acesso ou contrato que falta | A verificação da empresa e o gerenciador de comércio |
-| Variáveis (só os nomes) | `META_APP_ID`, `META_APP_SECRET`, `META_SYSTEM_USER_TOKEN` |
-| Ambiente de teste | A confirmar |
-| Autenticação | O token de usuário do sistema |
-| Limites | A confirmar |
-| Idempotência | A projetar |
-| Aviso (webhook) ou reconsulta | A confirmar |
-| Conciliação | A projetar |
-| Testes | Nenhum |
-| Publicação | Nada |
+| Documentação oficial e revisão | Oficial, lida em 03/12/2026: os campos do catálogo (developers.facebook.com/docs/marketing-api/catalog/reference) e o feed programado (marketing-api/catalog/guides/scheduled-feeds); as URLs no cabeçalho de apps/plataforma/src/lib/loja/feeds.ts (ADR-026) |
+| Operações necessárias | Publicar no catálogo da Meta (Facebook e Instagram) os produtos da loja online com estoque elegível, com o preço, a disponibilidade, as fotos e o link da página do produto |
+| O que já existe | INTEG-MG (03/12): o feed em CSV em /loja/feed/meta.csv, com usuário e senha (a autenticação básica do HTTP), que o Commerce Manager busca no horário marcado: uma linha por variação com foto e estoque elegível (o banco decide: public.loja_feed_produtos), o menor preço entre as lojas, o link do produto e as fotos por um endereço estável (/loja/foto/...); sem a senha configurada, o endereço responde 404 ("aguardando chave") |
+| Código que falta | Nada para o feed. Fora deste lote: a API do catálogo (empurrar a mudança na hora) e a venda dentro do Facebook ou do Instagram (a compra segue no site) |
+| Acesso ou contrato que falta | A senha do feed no servidor, o catálogo no Commerce Manager e o feed programado cadastrado pelo dono |
+| Variáveis (só os nomes) | `META_CATALOGO_SENHA_DO_FEED` |
+| Ambiente de teste | Não há sandbox: o dono confere o resultado da primeira busca no Commerce Manager; aqui, os testes do formato, da senha e do banco |
+| Autenticação | A autenticação básica do HTTP no feed (a senha só no servidor; o usuário não importa); o feed não usa token da Meta |
+| Limites | Os campos nos tamanhos da Meta (o id até 100, o título até 200, a descrição até 9.999); até 10 fotos adicionais por item |
+| Idempotência | O id é o da variação, o mesmo a cada busca (o feed vem inteiro a cada vez) |
+| Aviso (webhook) ou reconsulta | Reconsulta: a Meta busca o feed no horário marcado pelo dono |
+| Conciliação | Não se aplica; o preço e a disponibilidade vêm do banco a cada busca |
+| Testes | apps/plataforma/src/lib/loja/feeds.test.ts; apps/plataforma/src/lib/loja/feeds-no-servidor.test.ts; packages/banco/src/medicao-e-feeds.test.ts |
+| Publicação | Nada ligado: na branch integ/meta-google-03dez (INTEG-MG, 03/12), à espera do merge, da migration da medição e da publicação |
+| Homologação | Não homologado |
+
+### Google Analytics 4 (Measurement Protocol)
+
+**Situação:** código testado · **Requisitos:** O pedido do proprietário de 03/12 (os mesmos eventos da Meta, no Google, só com o consentimento); ORA-META-005 no que vale para o Google
+
+| Coluna | Detalhe |
+|---|---|
+| Documentação oficial e revisão | Oficial, lida em 03/12/2026: o envio pelo Measurement Protocol (developers.google.com/analytics/devguides/collection/protocol/ga4/sending-events), a referência do protocolo e os eventos do comércio (protocol/ga4/reference e reference/events); as URLs no cabeçalho de apps/worker/src/google/ga4.ts (ADR-026) |
+| Operações necessárias | Mandar ao fluxo de dados da web da Ora, do servidor, a visita ao produto (view_item), o carrinho (add_to_cart), o início da compra (begin_checkout) e a compra (purchase), só de quem disse sim no aviso da loja |
+| O que já existe | INTEG-MG (03/12): o mesmo aviso, o mesmo registro no banco e a mesma fila da Meta; o envio pelo worker (apps/worker/src/google/ga4.ts), com o client_id do navegador na loja, a sessão de 30 minutos e o consentimento GRANTED, sem o endereço de internet nem o navegador; sem as chaves, desligado ("aguardando chave") |
+| Código que falta | Nada para os quatro eventos. Fora deste lote: a tag do Google no navegador, o reembolso, o Google Ads e o Perfil da Empresa |
+| Acesso ou contrato que falta | O ID da métrica e o segredo da API do Measurement Protocol do fluxo da web (GA4), o sim do jurídico ao texto do aviso (D-048) e o sim do dono para agendar o worker |
+| Variáveis (só os nomes) | `GA4_MEASUREMENT_ID`, `GA4_API_SECRET` |
+| Ambiente de teste | Os relatórios em tempo real do GA4, ao ligar; aqui, os testes contra um transporte de mentira |
+| Autenticação | O segredo da API do Measurement Protocol (api_secret) na URL, só no worker |
+| Limites | Até 25 eventos por pedido e o corpo com menos de 130 kB; o evento até 72 horas para trás (o banco desiste em 71 horas); a resposta 2xx não confirma que o evento estava certo |
+| Idempotência | O evento enviado não volta à fila; a compra leva o transaction_id (o identificador do pedido) |
+| Aviso (webhook) ou reconsulta | Não se aplica (envio) |
+| Conciliação | Não se aplica; cada evento guarda a situação em cada destino |
+| Testes | apps/worker/src/google/ga4.test.ts; apps/worker/src/medicao/processar.test.ts; packages/banco/src/medicao-e-feeds.test.ts; apps/plataforma/src/app/loja/medicao.test.ts |
+| Publicação | Nada ligado: na branch integ/meta-google-03dez (INTEG-MG, 03/12), à espera do merge, da migration da medição e da publicação |
+| Homologação | Não homologado |
+
+### Google Merchant Center (feed dos produtos)
+
+**Situação:** código testado · **Requisitos:** O pedido do proprietário de 03/12; ORA-ONLINE-001 em parte (o mesmo catálogo e o mesmo estoque, sem outro sistema de venda)
+
+| Coluna | Detalhe |
+|---|---|
+| Documentação oficial e revisão | Oficial, lida em 03/12/2026: a especificação dos dados do produto (support.google.com/merchants/answer/7052112), o RSS 2.0 (answer/160589), a busca programada com usuário e senha (answer/14991445) e a taxonomia dos produtos do Google; as URLs no cabeçalho de apps/plataforma/src/lib/loja/feeds.ts (ADR-026) |
+| Operações necessárias | Publicar no Merchant Center os produtos da loja online com estoque elegível, com o preço, a disponibilidade, as fotos e o link da página do produto |
+| O que já existe | INTEG-MG (03/12): o feed em RSS 2.0 (o namespace g) em /loja/feed/google.xml, com usuário e senha, que o Merchant Center busca no horário marcado: o mesmo conteúdo do feed da Meta (public.loja_feed_produtos; as fotos por /loja/foto/...); sem a senha configurada, o endereço responde 404 ("aguardando chave") |
+| Código que falta | Nada para o feed. Fora deste lote: a API do Merchant (empurrar a mudança na hora), o frete no feed (configurado no próprio Merchant Center), o Google Ads e o Perfil da Empresa |
+| Acesso ou contrato que falta | A senha do feed no servidor, a conta do Merchant Center da Ora com o site da loja e a fonte de dados (busca programada) cadastrada pelo dono |
+| Variáveis (só os nomes) | `GOOGLE_MERCHANT_SENHA_DO_FEED` |
+| Ambiente de teste | Não há sandbox: o dono confere o diagnóstico da primeira busca no Merchant Center; aqui, os testes do formato, da senha e do banco |
+| Autenticação | A autenticação básica do HTTP no feed (a senha só no servidor; o usuário não importa); o feed não usa chave do Google |
+| Limites | Os campos nos tamanhos do Google (o id até 50, o título até 150, a descrição até 5.000); até 10 fotos adicionais por item |
+| Idempotência | O id é o da variação, o mesmo a cada busca (o feed vem inteiro a cada vez) |
+| Aviso (webhook) ou reconsulta | Reconsulta: o Merchant Center busca o feed no horário marcado pelo dono |
+| Conciliação | Não se aplica; o preço e a disponibilidade vêm do banco a cada busca |
+| Testes | apps/plataforma/src/lib/loja/feeds.test.ts; apps/plataforma/src/lib/loja/feeds-no-servidor.test.ts; packages/banco/src/medicao-e-feeds.test.ts |
+| Publicação | Nada ligado: na branch integ/meta-google-03dez (INTEG-MG, 03/12), à espera do merge, da migration da medição e da publicação |
 | Homologação | Não homologado |
 
 ### Avisos no celular (Web Push)
