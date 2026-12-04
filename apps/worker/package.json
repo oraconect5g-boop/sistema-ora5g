@@ -14,9 +14,11 @@
     "whatsapp": "node src/executar-whatsapp.ts",
     "avisos": "node src/executar-avisos.ts",
     "marketplaces": "node src/executar-marketplaces.ts",
-    "medicao": "node src/executar-medicao.ts"
+    "medicao": "node src/executar-medicao.ts",
+    "ia": "node src/executar-ia.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
     "@next/env": "16.4.6",
     "@ora5g/dominio": "0.1.0",
     "@supabase/supabase-js": "2.119.0"

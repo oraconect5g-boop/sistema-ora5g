@@ -44,6 +44,7 @@
 | 11 | Shopee | `SHOPEE_ENVIRONMENT`, `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `SHOPEE_REDIRECT_URI` | Cadastro como parceiro na Shopee Open Platform; cada loja autoriza o app e gera `shop_id` + tokens | Proprietário | A criar; aprovação de parceiro depende da Shopee |
 | 12 | TikTok Shop | `TIKTOKSHOP_APP_KEY`, `TIKTOKSHOP_APP_SECRET`, `TIKTOKSHOP_SERVICE_ID`, `TIKTOKSHOP_REDIRECT_URI` | App no TikTok Shop Partner Center; cada loja autoriza e gera token + `shop_cipher` | Proprietário | A criar; detalhes a confirmar na documentação oficial do Partner Center |
 | 13 | Monitoramento | `SENTRY_DSN` | Serviço de monitoramento de erros (opcional) | A decidir | Opcional |
+| 14 | IA pela API da Claude (04/12/2026, ADR-031) | `ANTHROPIC_API_KEY` | A chave da API da Anthropic: **Claude Console (platform.claude.com) → Settings → API keys → Create key**, numa conta da organização com crédito e com os termos comerciais da Anthropic aceitos (eles regem o uso dos dados enviados pela API). Colada pelo Dono na central (Integrações); só o worker da IA a lê. O site não recebe | Proprietário | Escrito e desligado ("aguardando chave") |
 
 **Sem credencial por decisão do projeto:** Rein (só CSV), PayJoy e Aiva (lançamento manual), maquininhas PicPay POS e PagSeguro (conciliação por comprovante/extrato).
 

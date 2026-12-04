@@ -19,7 +19,7 @@
 | Shopee | Marketplace | Canal planejado; contratos e escopos a homologar | Adapter separado; sem depender do formato Mercado Livre. |
 | TikTok Shop | Marketplace | Canal planejado; elegibilidade/regra Brasil e APIs a validar | Adapter separado, produtos/pedidos/envio/cancelamento e custos. |
 | E-commerce Ora | Site nacional | Planejado, plataforma não implementada | Pode compartilhar aplicação e backend; checkout, frete, estoque, fiscal e LGPD. |
-| IA / LLM | Atendimento e inteligência | Desejado; modelo/API/custo a escolher | Tools com permissão, RAG, guardrails, supervisão humana e gastos monitorados. |
+| IA pela API da Claude (Anthropic) | Sugestão no atendimento, qualificação, resumo verificável, recomendações de campanha e meta | Referência oficial lida em 04/12/2026 (skill `claude-api`, SDK `@anthropic-ai/sdk` 1.17.0); código testado com fixtures; **desligada até a chave** (`ANTHROPIC_API_KEY`) (ADR-031) | Worker com a chave do cofre (o site não a recebe); a IA só sugere (sem ferramentas); máscara de dado pessoal antes de guardar e de mandar; orçamento do mês com reserva do pior caso; textos apagados depois dos dias de guarda; casos de ataque no CI e, de verdade, a pedido do Dono. |
 
 ## Nogle — contrato a obter antes de codificar
 
@@ -63,6 +63,13 @@
 - Origem orgânica/paga, UTMs, campanha/conjunto/anúncio, lead e venda quando possível; dedupe e transparência das limitações de atribuição.
 - Métricas: investimento, alcance, impressões, CTR, CPC, CPM, CPL, CPA, conversões e ROAS **quando dados e fórmula permitirem**. Não tratar atribuição estimada como certeza.
 - IA supervisionada: respostas sugeridas, qualificação, agendamento e roteamento; nunca enviar dados de cartão, negociar crédito/fiscal ou aprovar desconto autonomamente.
+
+## IA pela API da Claude (ADR-031)
+- **Contrato:** `POST /v1/messages` da Anthropic pelo SDK oficial em TypeScript, só no worker (`npm run ia`); modelos Claude Opus 5.5 (padrão), Sonnet 5.5 e Haiku 5.5, com esforço por função; JSON pelo formato pedido; nada de ferramentas.
+- **Caminho:** o site pede por uma função do banco (permissão `ia.*`, função ligada, worker visto há pouco, orçamento) → o worker reserva o custo máximo, chama, registra o custo e conclui → a tela acompanha. A pessoa revisa, edita e envia; "Passar para uma pessoa" descarta a sugestão.
+- **Dados:** o texto do cliente vai mascarado (CPF, CNPJ, telefone, e-mail, CEP, endereço e números longos); a análise leva só agregados; os textos são apagados depois dos dias de guarda (30 por padrão), e o registro das chamadas guarda só modelo, tokens e custo.
+- **Custo:** orçamento do mês em dólar definido pelo Dono (sem ele, nada sai); aviso no sino a 80%; a 100% o banco recusa. O custo na tela é a estimativa pela tabela de preços; a conta é a do Claude Console.
+- **Para ligar:** a chave do Claude Console (Settings → API keys, com crédito e os termos comerciais aceitos) colada em Integrações; o orçamento e as funções em `/ia`; o agendamento do worker com o sim do proprietário.
 
 ## Fiscal
 A documentação fiscal brasileira muda. Não fixar por suposição o modelo de documento para recarga/chip/serviço de telecom. Validar responsabilidade da Ora vs operadora/Nogle, modalidade, CNPJ, operação e UF com contador/provedor e normas atuais. Emissão obrigatória não pode ficar bloqueada por aprovação interna não conformante.

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { descricao as ga4 } from "@ora5g/dominio/integracoes/google-ga4/descricao";
 import { descricao as metaConversoes } from "@ora5g/dominio/integracoes/meta-conversoes/descricao";
 import { descricao as devolucao, estaLigada as devolucaoLigada } from "../devolucao/descricao.ts";
+import { descricao as ia } from "../ia/descricao.ts";
 import { descricao as mercadoLivre } from "../marketplaces/mercado-livre/descricao.ts";
 import { descricao as shopee } from "../marketplaces/shopee/descricao.ts";
 import { descricao as tiktokShop } from "../marketplaces/tiktok-shop/descricao.ts";
@@ -42,16 +43,19 @@ describe("as regras da Nogle e da Asaas (as mesmas dos executáveis delas)", () 
     const tudo = (id: string) => Object.fromEntries((INTEGRACOES_DA_MATRIZ.find((i) => i.id === id)?.variaveis ?? []).map((n) => [n, "x"]));
     expect(conferir("meta_ads", tudo("meta_ads"))).toMatchObject({ ligada: true, erro: null });
     expect(conferir("meta_ads", {})).toMatchObject({ ligada: false, erro: null, presentes: [] });
-    for (const id of ["google_ga4", "meta_conversoes", "picpay_online", "whatsapp", "mercadolivre", "shopee", "tiktokshop"]) {
+    for (const id of ["google_ga4", "meta_conversoes", "picpay_online", "whatsapp", "mercadolivre", "shopee", "tiktokshop", "ia"]) {
       expect(conferir(id, tudo(id)), id).toMatchObject({ ligada: false, erro: "formato" });
       expect(conferir(id, {}), id).toMatchObject({ ligada: false, erro: null, presentes: [] });
     }
+    // A IA (ADR-031): a chave da Anthropic no formato liga; com aspas ou curta demais, erro de formato.
+    expect(conferir("ia", { ANTHROPIC_API_KEY: `chave-ficticia-do-teste-${"0".repeat(24)}` })).toMatchObject({ ligada: true, erro: null });
+    expect(conferir("ia", { ANTHROPIC_API_KEY: `chave"ficticia-${"0".repeat(24)}` })).toMatchObject({ ligada: false, erro: "formato" });
   });
 });
 
 describe("os descricao.ts entram na junção", () => {
-  it("cada integração do lote 3 pede na central só o que o descricao.ts dela lê (o resto, opcional)", () => {
-    const pares = { google_ga4: ga4, meta_conversoes: metaConversoes, picpay_online: picpay, whatsapp, mercadolivre: mercadoLivre, shopee, tiktokshop: tiktokShop };
+  it("cada integração do lote 3 (e a IA) pede na central só o que o descricao.ts dela lê (o resto, opcional)", () => {
+    const pares = { google_ga4: ga4, meta_conversoes: metaConversoes, picpay_online: picpay, whatsapp, mercadolivre: mercadoLivre, shopee, tiktokshop: tiktokShop, ia };
     for (const [id, d] of Object.entries(pares)) {
       const item = INTEGRACOES_DA_MATRIZ.find((i) => i.id === id);
       expect(item?.variaveis.filter((n) => !item.opcionais.includes(n)).sort(), id).toEqual([...d.variaveis].sort());

@@ -9985,6 +9985,56 @@ export type Database = {
         Args: { p_caminhos: string[] }
         Returns: Json
       }
+      ia_ajustar: {
+        Args: {
+          p_funcoes: Json
+          p_orcamento_centavos: number | null
+          p_retencao_dias: number
+        }
+        Returns: Json
+      }
+      ia_aprovar_rascunho: {
+        Args: { p_indice: number; p_pedido: string }
+        Returns: Json
+      }
+      ia_base_salvar: {
+        Args: { p_perguntas: Json; p_politicas: string }
+        Returns: Json
+      }
+      ia_orcamento_aviso: { Args: never; Returns: Json }
+      ia_painel: { Args: never; Returns: Json }
+      ia_pedido: { Args: { p_id: string }; Returns: Json }
+      ia_pedir_analise: {
+        Args: { p_chave: string; p_entrada: Json; p_funcao: string }
+        Returns: Json
+      }
+      ia_pedir_avaliacao: { Args: { p_chave: string }; Returns: Json }
+      ia_pedir_sugestao: {
+        Args: { p_chave: string; p_mensagem: string }
+        Returns: Json
+      }
+      ia_worker_concluir: {
+        Args: {
+          p_motivo: string
+          p_pedido: string
+          p_resultado: Json
+          p_situacao: string
+        }
+        Returns: boolean
+      }
+      ia_worker_limpar: { Args: { p_organizacao: string }; Returns: number }
+      ia_worker_pegar: {
+        Args: { p_limite: number; p_organizacao: string }
+        Returns: Json
+      }
+      ia_worker_registrar: {
+        Args: { p_chamada: Json; p_pedido: string }
+        Returns: boolean
+      }
+      ia_worker_reservar: {
+        Args: { p_custo_nano: number; p_pedido: string }
+        Returns: boolean
+      }
       identidade_bloqueios_a_aplicar: {
         Args: never
         Returns: {

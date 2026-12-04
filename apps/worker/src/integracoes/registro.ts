@@ -7,6 +7,7 @@ import { estaLigada as ga4Ligada } from "@ora5g/dominio/integracoes/google-ga4/d
 import { estaLigada as metaConversoesLigada } from "@ora5g/dominio/integracoes/meta-conversoes/descricao";
 
 import { ehTipoDeChave } from "../connect/cliente-nogle.ts";
+import { estaLigada as iaLigada } from "../ia/descricao.ts";
 import { estaLigada as picpayLigada } from "../pagamentos/picpay/descricao.ts";
 import { estaLigada as mercadoLivreLigado } from "../marketplaces/mercado-livre/descricao.ts";
 import { estaLigada as shopeeLigada } from "../marketplaces/shopee/descricao.ts";
@@ -37,6 +38,8 @@ const REGRAS_DA_MATRIZ: Readonly<Record<string, (ler: Leitor) => boolean>> = {
   mercadolivre: mercadoLivreLigado,
   shopee: shopeeLigada,
   tiktokshop: tiktokShopLigada,
+  // A IA pela API da Claude (04/12; ADR-031): a chave no formato (sem ela, "aguardando chave").
+  ia: iaLigada,
 };
 
 export type IntegracaoDoWorker = { item: ItemDaCentral; estaLigada?: (ler: Leitor) => boolean };

@@ -10,13 +10,15 @@ export const PERMISSOES_DO_MENU = [
   "catalogo.gerir", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir",
   "metas.gerir", "metas.ver_unidade", "metas.ver_propria", "conta_pagar.gerir", "resultado.ver", "previsao.ver", "bonus.definir", "bonus.conferir", "bonus.aprovar",
   "os.abrir", "os.gerir", "os.orcar", "integracoes.chaves",
+  // A IA pela API da Claude (ADR-031): sugerir (quem atende), a base e as análises (dono e gerência), gerir (só o dono).
+  "ia.sugerir", "ia.base", "ia.analisar", "ia.gerir",
 ] as const;
 export type PermissaoDoMenu = (typeof PERMISSOES_DO_MENU)[number];
 /** Conferidas para a rede inteira (sem loja): só papéis de organização as têm (dono e administrador). */
 export const PERMISSOES_DA_REDE: ReadonlySet<PermissaoDoMenu> = new Set(["usuarios.gerir", "unidades.gerir", "catalogo.gerir", "integracoes.chaves"]);
 
 export type PaginaReal =
-  | "inicio" | "vender" | "vendas" | "reservas_site" | "clientes" | "funil" | "agenda" | "conversas" | "caixa" | "connect"
+  | "inicio" | "vender" | "vendas" | "reservas_site" | "clientes" | "funil" | "agenda" | "conversas" | "ia" | "caixa" | "connect"
   | "estoque" | "transferencias" | "catalogo" | "produtos"
   | "financeiro" | "relatorios" | "metas" | "contas_pagar" | "resultado" | "previsao" | "conciliacao" | "recebiveis" | "financeiras" | "assistencia" | "maquininhas" | "aprovacoes" | "notas" | "operacao" | "entregas" | "auditoria"
   | "equipe" | "lojas" | "integracoes";
@@ -45,6 +47,12 @@ export const PAGINAS_REAIS: Record<PaginaReal, { titulo: string; curto: string; 
   agenda: { titulo: "Agenda", curto: "Agenda", caminho: "/crm/agenda", icone: "agenda", grupo: "Clientes", liberada: (p) => p.has("crm.atender") },
   // Conversas do WhatsApp oficial (WHATS-b): a caixa de entrada da loja do turno, para quem atende; a gerência vê a loja.
   conversas: { titulo: "Conversas do WhatsApp", curto: "Conversas", caminho: "/atendimento", icone: "conversas", grupo: "Clientes", liberada: (p) => p.has("crm.atender") },
+  // A IA pela API da Claude (ADR-031): a sugestão no atendimento, a base, as análises e o orçamento. A IA só sugere; uma
+  // pessoa revisa, edita e decide. Sem a migration da IA ninguém tem as permissões, e o item não aparece.
+  ia: {
+    titulo: "Assistente de IA", curto: "IA", caminho: "/ia", icone: "ia", grupo: "Clientes",
+    liberada: (p) => p.has("ia.sugerir") || p.has("ia.base") || p.has("ia.analisar") || p.has("ia.gerir"),
+  },
   caixa: { titulo: "Caixa", curto: "Caixa", caminho: "/caixa", icone: "financeiro", grupo: "Operação", liberada: (p) => p.has("caixa.abrir") || p.has("caixa.conferir") },
   connect: { titulo: "Ora Connect", curto: "Connect", caminho: "/connect", icone: "connect", grupo: "Operação", liberada: (p) => p.has("connect.operar") || p.has("connect.gerir") },
   // Assistência técnica (L12a, OS-001/002): quem recebe aparelhos na loja (os.abrir), a gerência (os.gerir) e o técnico (os.orcar).
@@ -92,7 +100,7 @@ export const PAGINAS_REAIS: Record<PaginaReal, { titulo: string; curto: string; 
 
 // Barra inferior do celular: até 4 atalhos, na ordem de uso no balcão; o resto fica em "Mais".
 const PRIORIDADE_NO_CELULAR: readonly PaginaReal[] = [
-  "inicio", "vender", "aprovacoes", "vendas", "financeiro", "estoque", "reservas_site", "metas", "clientes", "agenda", "funil", "conversas", "caixa", "connect", "assistencia", "catalogo", "produtos", "relatorios", "notas", "contas_pagar", "resultado", "previsao", "conciliacao", "recebiveis", "financeiras", "maquininhas", "equipe", "lojas", "operacao", "auditoria", "transferencias", "entregas", "integracoes",
+  "inicio", "vender", "aprovacoes", "vendas", "financeiro", "estoque", "reservas_site", "metas", "clientes", "agenda", "funil", "conversas", "ia", "caixa", "connect", "assistencia", "catalogo", "produtos", "relatorios", "notas", "contas_pagar", "resultado", "previsao", "conciliacao", "recebiveis", "financeiras", "maquininhas", "equipe", "lojas", "operacao", "auditoria", "transferencias", "entregas", "integracoes",
 ];
 
 export function montarMenu(permissoes: Permissoes) {

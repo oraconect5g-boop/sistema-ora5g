@@ -29,9 +29,9 @@ export const ehNomeDaCentral = (nome: unknown): nome is string => typeof nome ==
 
 /**
  * As integrações da matriz que recebem chave na central (a ordem é a da matriz). A documentação é o endereço oficial:
- * conferido em 03/12/2026 (Nogle, WhatsApp, Asaas, TikTok Shop e as três da Meta) ou o que o repositório já citava e o
- * portal não deixa ler de fora (Mercado Livre e Shopee, de 06/11). O emissor fiscal ainda não tem documentação: o provedor
- * da API a contratar não foi escolhido.
+ * conferido em 03/12/2026 (Nogle, WhatsApp, Asaas, TikTok Shop e as três da Meta), em 04/12 (a API da Claude, pela skill
+ * claude-api) ou o que o repositório já citava e o portal não deixa ler de fora (Mercado Livre e Shopee, de 06/11). O
+ * emissor fiscal ainda não tem documentação: o provedor da API a contratar não foi escolhido.
  */
 export const INTEGRACOES_DA_MATRIZ: readonly ItemDaCentral[] = [
   {
@@ -89,6 +89,12 @@ export const INTEGRACOES_DA_MATRIZ: readonly ItemDaCentral[] = [
     id: "google_ga4", nome: "Google Analytics 4 (Measurement Protocol)", origem: "matriz",
     variaveis: ["GA4_MEASUREMENT_ID", "GA4_API_SECRET"], opcionais: [],
     documentacao: "https://developers.google.com/analytics/devguides/collection/protocol/ga4", quemFornece: "O proprietário (o GA4) e o jurídico (o texto do aviso)",
+  },
+  {
+    // A IA pela API da Claude (04/12; ADR-031): só o worker da IA lê a chave; o site nunca a recebe.
+    id: "ia", nome: "IA: API da Claude (Anthropic)", origem: "matriz",
+    variaveis: ["ANTHROPIC_API_KEY"], opcionais: [],
+    documentacao: "https://platform.claude.com/docs/en/api/messages/create", quemFornece: "O proprietário, no Claude Console da Anthropic",
   },
 ];
 
