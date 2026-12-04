@@ -21,6 +21,13 @@ export type Caixa = {
   conversas: ConversaDaCaixa[];
 };
 
+/**
+ * O modelo que o cliente autorizou (o banco confere de novo, OR072): o pós-venda pede o consentimento do pós-venda; o aviso
+ * do pedido, o dos avisos do pedido e da nota. A tela não oferece o que o banco vai recusar.
+ */
+export const consentiu = (cliente: { servico: boolean; pos_venda: boolean }, modelo: Pick<ModeloDaCaixa, "finalidade">) =>
+  modelo.finalidade === "pos_venda" ? cliente.pos_venda : cliente.servico;
+
 /** O formulário de um modelo: um campo por variável do corpo, na ordem. */
 export function CamposDoModelo({ modelo }: { modelo: ModeloDaCaixa }) {
   return (

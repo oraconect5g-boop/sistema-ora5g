@@ -11,7 +11,7 @@ import { CORES, ehCor, ehFiltro, ERROS_DO_ATENDIMENTO, FILTROS, FINALIDADES_DOS_
 import { agora } from "../../lib/formato";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 import { iniciarConversa } from "./acoes";
-import { CamposDoModelo, type Caixa, type ConversaDaCaixa } from "./componentes";
+import { CamposDoModelo, consentiu, type Caixa, type ConversaDaCaixa } from "./componentes";
 
 export const metadata: Metadata = { title: "Conversas do WhatsApp" };
 export const dynamic = "force-dynamic";
@@ -69,6 +69,7 @@ export default async function Atendimento({ searchParams }: { searchParams: Prom
   const caixa = lida.data as unknown as Caixa;
   const instante = agora().getTime();
   const { contagens } = caixa;
+  const modelosDoCliente = caixa.cliente ? caixa.modelos.filter((m) => caixa.cliente !== null && consentiu(caixa.cliente, m)) : [];
   const opcoes = (Object.keys(FILTROS) as Filtro[])
     .filter((f) => (f !== "loja" || caixa.gerencia) && (f !== "sem_loja" || caixa.rede))
     .map((f) => ({
@@ -107,10 +108,10 @@ export default async function Atendimento({ searchParams }: { searchParams: Prom
             <Selo tom={caixa.cliente.servico ? "sucesso" : "neutro"}>{caixa.cliente.servico ? "Autorizou os avisos do pedido e da nota" : "Sem consentimento para os avisos"}</Selo>
             <Selo tom={caixa.cliente.pos_venda ? "sucesso" : "neutro"}>{caixa.cliente.pos_venda ? "Autorizou o pós-venda" : "Sem consentimento para o pós-venda"}</Selo>
           </p>
-          {caixa.ligado && caixa.cliente.ativo && caixa.modelos.length > 0 && (
+          {caixa.ligado && caixa.cliente.ativo && modelosDoCliente.length > 0 && (
             <div className="mt-3 space-y-2">
               <p className="text-sm font-semibold">Começar uma conversa (um modelo aprovado, só para este cliente)</p>
-              {caixa.modelos.map((m) => (
+              {modelosDoCliente.map((m) => (
                 <details key={m.id} className="rounded-xl border border-borda bg-white px-3 py-2">
                   <summary className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-semibold text-acao">
                     <MessagesSquare aria-hidden className="size-4" /> {FINALIDADES_DOS_MODELOS[m.finalidade] ?? m.finalidade}: {m.nome}
@@ -125,6 +126,9 @@ export default async function Atendimento({ searchParams }: { searchParams: Prom
             </div>
           )}
           {caixa.ligado && caixa.modelos.length === 0 && <p className="mt-3 text-sm text-suave">Nenhum modelo aprovado com finalidade escolhida pelo Dono.</p>}
+          {caixa.ligado && caixa.cliente.ativo && caixa.modelos.length > 0 && modelosDoCliente.length === 0 && (
+            <p className="mt-3 text-sm text-suave">Sem o consentimento do cliente para os modelos aprovados: registre na ficha dele antes de começar uma conversa.</p>
+          )}
         </Cartao>
       )}
 

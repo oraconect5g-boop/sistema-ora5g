@@ -16,7 +16,7 @@ import { agora } from "../../../lib/formato";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../../lib/parametros";
 import { BuscaDeCliente } from "../../clientes/BuscaDeCliente";
 import { atribuir, encerrar, enviarModelo, etiquetar, registrarOportunidade, responder, transferir, vincularCliente } from "../acoes";
-import { CamposDoModelo, type ModeloDaCaixa } from "../componentes";
+import { CamposDoModelo, consentiu, type ModeloDaCaixa } from "../componentes";
 
 export const metadata: Metadata = { title: "Conversa do WhatsApp" };
 export const dynamic = "force-dynamic";
@@ -89,6 +89,8 @@ export default async function ConversaDoWhatsApp({ params, searchParams }: {
   const minha = c.atendente?.id === c.eu;
   const podeAgir = aberta && c.loja !== null && (minha || !c.atendente || c.gerencia);
   const janelaAberta = c.janela_aberta_ate !== null;
+  // Só os modelos que o cliente autorizou, para o número do cadastro (o banco confere de novo e recusa o resto).
+  const modelos = c.cliente?.numero_confere ? c.modelos.filter((m) => c.cliente !== null && consentiu(c.cliente, m)) : [];
   const nome = c.cliente?.nome ?? c.contato.nome ?? "Contato sem nome";
   const campanha = c.campanha ? [c.campanha.headline, c.campanha.utm_campaign, c.campanha.source_type].filter(Boolean).join(" · ") : "";
   const oculto = (nomeDoCampo: string, valor: string) => <input type="hidden" name={nomeDoCampo} value={valor} />;
@@ -141,11 +143,14 @@ export default async function ConversaDoWhatsApp({ params, searchParams }: {
               </Aviso>
             )}
             {aberta && c.loja === null && <Aviso tom="aviso" className="mt-3">A conversa chegou sem loja: a gerência da rede escolhe a loja antes de responder.</Aviso>}
-            {podeAgir && c.cliente && c.modelos.length > 0 && (
+            {podeAgir && c.cliente && c.modelos.length > 0 && modelos.length === 0 && (
+              <p className="mt-3 text-sm text-suave">Sem o consentimento do cliente para os modelos aprovados (ou o WhatsApp da conversa não é o do cadastro): registre na ficha do cliente.</p>
+            )}
+            {podeAgir && c.cliente && modelos.length > 0 && (
               <details className="mt-3 rounded-xl border border-borda bg-white px-3 py-2" open={!janelaAberta}>
                 <summary className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-semibold text-acao"><Megaphone aria-hidden className="size-4" /> Mandar um modelo aprovado</summary>
                 <div className="mt-2 space-y-3">
-                  {c.modelos.map((m) => (
+                  {modelos.map((m) => (
                     <form key={m.id} action={enviarModelo} className="space-y-2 rounded-lg border border-borda p-2">
                       {oculto("conversa", c.id)}
                       <p className="text-sm font-semibold">{FINALIDADES_DOS_MODELOS[m.finalidade] ?? m.finalidade}: {m.nome}</p>

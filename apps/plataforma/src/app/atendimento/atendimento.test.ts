@@ -220,6 +220,30 @@ describe("/atendimento/[id] (a conversa)", () => {
     expect(formularios(elemento)).toContain(enviarModelo);
   });
 
+  it("nada de modelo sem o consentimento: o pós-venda pede o do pós-venda; o pedido, o dos avisos; e o número tem de ser o do cadastro", async () => {
+    const posVenda = modelo({ id: "00000000-0000-4000-9000-0000000000b8", nome: "pos_venda_obrigado", finalidade: "pos_venda", parametros: ["nome"] });
+    cenario.respostas.atendimento_conversa = { data: conversa({ janela_aberta_ate: null, modelos: [modelo(), posVenda] }), error: null };
+    let elemento = await Conversa({ params: Promise.resolve({ id: CONVERSA }), ...busca() }) as ReactElement;
+    expect(limpar(elemento)).toContain("pedido_pronto");
+    expect(limpar(elemento)).not.toContain("pos_venda_obrigado");
+    cenario.respostas.atendimento_conversa = { data: conversa({ janela_aberta_ate: null, modelos: [modelo(), posVenda],
+      cliente: { id: CLIENTE, numero: 31, nome: "Carla (teste)", telefone: null, ativo: true, servico: false, pos_venda: false, numero_confere: true } }), error: null };
+    elemento = await Conversa({ params: Promise.resolve({ id: CONVERSA }), ...busca() }) as ReactElement;
+    expect(formularios(elemento)).not.toContain(enviarModelo);
+    expect(limpar(elemento)).toContain("Sem o consentimento do cliente para os modelos aprovados");
+    cenario.respostas.atendimento_conversa = { data: conversa({ janela_aberta_ate: null,
+      cliente: { id: CLIENTE, numero: 31, nome: "Carla (teste)", telefone: null, ativo: true, servico: true, pos_venda: true, numero_confere: false } }), error: null };
+    expect(formularios(await Conversa({ params: Promise.resolve({ id: CONVERSA }), ...busca() }) as ReactElement)).not.toContain(enviarModelo);
+
+    cenario.respostas.atendimento_caixa = { data: caixa({
+      cliente: { id: CLIENTE, numero: 31, nome: "Carla (teste)", telefone: null, ativo: true, servico: false, pos_venda: true }, modelos: [modelo(), posVenda],
+    }), error: null };
+    const daCaixa = await Caixa(busca({ cliente: CLIENTE })) as ReactElement;
+    expect(formularios(daCaixa)).toEqual([iniciarConversa]);
+    expect(limpar(daCaixa)).toContain("pos_venda_obrigado");
+    expect(limpar(daCaixa)).not.toContain("pedido_pronto");
+  });
+
   it("a conversa de outra pessoa, para quem não é da gerência: só leitura", async () => {
     cenario.respostas.atendimento_conversa = { data: conversa({ atendente: { id: COLEGA, nome: "Bia (teste)" } }), error: null };
     const acoes = formularios(await Conversa({ params: Promise.resolve({ id: CONVERSA }), ...busca() }) as ReactElement);

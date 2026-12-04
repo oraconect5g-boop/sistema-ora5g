@@ -56,8 +56,8 @@ export default async function AjustesDoWhatsApp({ searchParams }: { searchParams
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DO_ATENDIMENTO[erro]}</Aviso>}
 
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Indicador rotulo="Número" valor={a.numero ? (a.numero.numero_exibicao ?? "ligado") : "desligado"} icone={Phone} tom={a.numero ? "bom" : "atencao"}
-          detalhe={a.numero ? `desde ${hora(a.numero.ligado_em)}` : "aguardando o Dono ligar"} />
+        <Indicador rotulo="Número" valor={a.numero ? "ligado" : "desligado"} icone={Phone} tom={a.numero ? "bom" : "atencao"}
+          detalhe={a.numero ? `${a.numero.numero_exibicao ?? a.numero.phone_number_id}, desde ${hora(a.numero.ligado_em)}` : "aguardando o Dono ligar"} />
         <Indicador rotulo="SLA da primeira resposta" valor={`${a.ajustes.sla_minutos} min`} icone={Timer} />
         <Indicador rotulo="Pós-venda respondido (30 dias)" valor={`${taxa}%`} icone={TrendingUp} detalhe={`${a.pos_venda.responderam} de ${a.pos_venda.enviados} modelos`} />
         <Indicador rotulo="Avisos na fila" valor={a.avisos.na_fila} icone={ShieldCheck} tom={a.avisos.recusados_7_dias ? "ruim" : "neutro"}
