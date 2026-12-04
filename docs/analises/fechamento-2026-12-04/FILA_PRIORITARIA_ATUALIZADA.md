@@ -5,7 +5,7 @@ diagnósticos desta pasta.
 
 | # | Frente | Onde está | Próximo passo | Depende de |
 |---:|---|---|---|---|
-| 1 | CNPJ e cadastro das lojas | As 11 lojas vendem pela referência comercial desde 03/12. A tela Lojas passa a dizer o mesmo que o banco (ORG-ELEG, na `main`, publicação em curso). A nota espera o CNPJ de cada filial | Mandar a razão social, a raiz e o CNPJ de cada filial; a regularização da empresa está preparada, sem executar (`DIAGNOSTICO_CNPJ_E_LOJAS.md`, seção 7). Telefone, endereço e horário das lojas | proprietário e contador |
+| 1 | CNPJ e cadastro das lojas | As 11 lojas vendem pela referência comercial desde 03/12. A tela Lojas passa a dizer o mesmo que o banco (ORG-ELEG, no ar desde 15:05). A nota espera o CNPJ de cada filial | Mandar a razão social, a raiz e o CNPJ de cada filial; a regularização da empresa está preparada, sem executar (`DIAGNOSTICO_CNPJ_E_LOJAS.md`, seção 7). Telefone, endereço e horário das lojas | proprietário e contador |
 | 2 | Estoque local | A carga, a prévia, a volta e o inventário funcionam. O saldo da Santa Cândida é a foto de 10/11 | Escolher: arquivo novo da Rein, contagem na loja, ou testar na loja de teste. Cadastrar os códigos de barras de 217 acessórios | proprietário (decisão); dados |
 | 3 | Funcionários e permissões | O convite pela tela Equipe funciona. Nenhum funcionário nas 11 lojas | Nome, e-mail e papel de cada um. O e-mail próprio do sistema (SMTP) | proprietário |
 | 4 | Balcão e PDV no celular | Testado no CI e provado no ar de 19 a 21/11, na loja de teste | Repetir as provas no ar na versão servida (pede login no domínio). Botão de mudar a quantidade no carrinho (pede migration e autorização) | proprietário |
@@ -16,6 +16,5 @@ diagnósticos desta pasta.
 
 ## Ordem do que roda sem esperar ninguém
 
-1. Publicar o ORG-ELEG (liberado) e conferir no domínio.
-2. Com a liberação, o merge e a publicação dos setores 07 e 08 e deste lote de testes e documentos.
-3. Registrar a migration `20261204170000` na lista das aplicadas (`aplicadas-dev.json`), num lote seguinte.
+1. Com a liberação, o merge e a publicação dos setores 07 e 08 e deste lote de testes e documentos, que já registra a migration `20261204170000` na lista das aplicadas (`aplicadas-dev.json`).
+2. Com o "Sim, registrar" do proprietário, o registro da publicação do ORG-ELEG.

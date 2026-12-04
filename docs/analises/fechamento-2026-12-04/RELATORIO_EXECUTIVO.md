@@ -8,9 +8,9 @@ homologação da Ora Connect com a Nogle.
 
 ## O que está no ar
 
-- `eefda4c` (lote 5, publicado às 12:24), com a ronda e o pós-deploy em ordem.
+- `6008e45` (ORG-ELEG, publicado às 15:05), com a ronda e o pós-deploy sem falha e zero erro do servidor.
 - O banco com 172 migrations, igual à `main`.
-- O ORG-ELEG está na `main` desde 14:40, com a migration aplicada e conferida. A publicação espera as verificações do GitHub.
+- A migration do ORG-ELEG, aplicada às 14:40:51 e conferida só lendo.
 
 ## O que este fechamento fez
 

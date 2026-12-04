@@ -11,9 +11,9 @@ está apta para os testes do balcão com produtos fictícios.
 
 | # | Critério | Situação | Prova | O que falta, e de quem |
 |---:|---|---|---|---|
-| 1 | A versão correta está publicada | parcial | No ar: `eefda4c` (lote 5, 04/12, 12:24). O ORG-ELEG (`6008e45`) está na `main` desde 14:40 e espera as verificações do GitHub para ser publicado. Os setores 07 e 08 (a tela do caixa) estão no CI | Publicar o ORG-ELEG (autorizado). Os setores 07 e 08 pedem a liberação do proprietário |
+| 1 | A versão correta está publicada | parcial | No ar: `6008e45` (ORG-ELEG, publicado em 04/12 às 15:05, com a ronda e o pós-deploy sem falha). Os setores 07 e 08 (a tela do caixa) passaram nos 13 passos | Os setores 07 e 08 pedem a liberação do proprietário |
 | 2 | O banco é compatível | comprovado | 172 migrations no banco, a última `20261204170000`, igual à `main` (`COMPARACAO_GITHUB_SUPABASE_SERVIDOR.md`; conferido só lendo em 04/12, 14:40:51) | — |
-| 3 | A elegibilidade comercial está correta | comprovado no banco | 13 de 15 lojas liberadas, as 11 comerciais entre elas. A Santa Cândida vende pela referência à matriz. DEFEITOS e Assistência (teste) não vendem. Fluxo K da matriz | A tela Lojas nova entra com a publicação do ORG-ELEG. A nota espera o CNPJ de cada filial (proprietário) |
+| 3 | A elegibilidade comercial está correta | comprovado no banco | 13 de 15 lojas liberadas, as 11 comerciais entre elas. A Santa Cândida vende pela referência à matriz. DEFEITOS e Assistência (teste) não vendem. Fluxo K da matriz | A tela Lojas nova está no ar desde 15:05 (falta a prova com login). A nota espera o CNPJ de cada filial (proprietário) |
 | 4 | Os funcionários possuem acesso individual | **bloqueado** | As 11 lojas comerciais não têm nenhum funcionário vinculado (`DIAGNOSTICO_FUNCIONARIOS_E_PERMISSOES.md`, seção 4). O convite pela tela Equipe funciona: 5 convites de 18 a 21/11 terminaram vinculados | Proprietário: nome, e-mail e papel de cada funcionário. O e-mail próprio do sistema (SMTP) segue pendente |
 | 5 | As permissões respeitam loja e perfil | comprovado | No CI: cada função contra 13 tipos de atacante (`autorizacao-funcoes.test.ts`). No ar: J2-b (19/11) | Repetir com os funcionários reais depois do item 4 |
 | 6 | O vendedor consegue abrir o PDV | comprovado na loja de teste | No ar: J1-b (19/11), J3-a a J3-c (21/11). No CI: `app/vender/vender.test.ts` | Na loja comercial, depende do item 4 |
@@ -35,7 +35,7 @@ está apta para os testes do balcão com produtos fictícios.
 
 ## O caminho mais curto
 
-1. Publicar o ORG-ELEG (autorizado) e, com a liberação, os setores 07 e 08.
+1. Com a liberação, publicar os setores 07 e 08 (o ORG-ELEG está no ar desde 15:05).
 2. O proprietário manda nome, e-mail e papel de quem vai testar, e decide o caixa aberto e o estoque.
 3. Os convites saem pela tela Equipe. Cada funcionário entra, escolhe a loja e abre o próprio caixa.
 4. O primeiro dia: conferir o IMEI dos 10 aparelhos e vender com o REIN ao lado, que segue oficial.

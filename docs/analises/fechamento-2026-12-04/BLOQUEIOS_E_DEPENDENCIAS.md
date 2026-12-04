@@ -4,7 +4,7 @@ O que o código sozinho não resolve. O REIN continua o sistema oficial do caixa
 
 | # | Item | Depende de | O que destrava | Situação |
 |---:|---|---|---|---|
-| 1 | Liberar a migration só de leitura do lote ORG-ELEG e publicar o lote | autorização do proprietário | A tela Lojas deixa de dizer "não vende" nas 11 lojas que o banco libera | Pronto no branch `org-eleg-04dez`, com os testes; o merge aplica a migration no banco da homologação |
+| 1 | Liberar a migration só de leitura do lote ORG-ELEG e publicar o lote | autorização do proprietário | A tela Lojas deixa de dizer "não vende" nas 11 lojas que o banco libera | **Resolvido.** Liberado pelo proprietário; na `main` às 14:40:06, a migration aplicada às 14:40:51 e no ar desde 15:05:41 (`6008e45`; ronda 12 e pós-deploy 17 sem falha, zero erro do servidor; sem prova com login) |
 | 2 | Razão social e raiz real da empresa e o CNPJ de cada filial | proprietário e contador | A nota fiscal pelas lojas comerciais (a venda já é liberada pela referência comercial) | Plano preparado, sem executar (`DIAGNOSTICO_CNPJ_E_LOJAS.md`, seção 7) |
 | 3 | Nome, e-mail e papel de cada funcionário da Santa Cândida | proprietário | O login da equipe na loja | Nenhum funcionário vinculado nas 11 lojas |
 | 4 | E-mail do sistema: a caixa `nao-responda@ora5g.com.br`, o SMTP próprio e o Site URL no painel do Supabase | proprietário (cPanel e painel do Supabase) | A entrega do convite e da recuperação de senha a quem não é da equipe do projeto | Pendente no repositório (`docs/PENDENCIAS_DO_PROPRIETARIO.md`, A2); não verificável daqui |

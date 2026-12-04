@@ -7,7 +7,7 @@ que `https://ora5g.com.br/saude/versao` responde.
 
 | Commit | O que muda | Prova | Banco | Onde está |
 |---|---|---|---|---|
-| `a1e8467` (ORG-ELEG) | A tela Lojas lê a liberação para vender pela regra do banco. A mensagem do OR038 cita a referência comercial | Testes do banco e da tela; 13 passos verdes em `6008e45` (14:25 a 14:39) | Migration `20261204170000`, só leitura, aplicada pela integração às 14:40:51 e conferida (o texto igual ao do arquivo, as permissões, a mesma liberação das 11 lojas) | Na `main` desde 14:40:06. Publicação liberada pelo proprietário, depois das verificações do GitHub |
+| `a1e8467` (ORG-ELEG) | A tela Lojas lê a liberação para vender pela regra do banco. A mensagem do OR038 cita a referência comercial | Testes do banco e da tela; 13 passos verdes em `6008e45` (14:25 a 14:39) | Migration `20261204170000`, só leitura, aplicada pela integração às 14:40:51 e conferida (o texto igual ao do arquivo, as permissões, a mesma liberação das 11 lojas) | Na `main` desde 14:40:06; verificações do GitHub às 15:00:58; no ar desde 15:05:41 (`6008e45`; ronda 12 e pós-deploy 17 sem falha, zero erro do servidor; sem prova com login) |
 | `e87186f` (setor 07) | O caixa mostra desde quando está aberto. Quem confere vê os outros caixas abertos da loja (quem, desde quando, o fundo), sem botão | `caixa.test.ts` (15 testes); 13 passos verdes em `8cbef2e` (14:39 a 14:55) | Nenhum | No branch `caixa-a-04dez`. Merge e publicação pedem a liberação do proprietário |
 
 ## Testes e documentos, sem mudar o site
