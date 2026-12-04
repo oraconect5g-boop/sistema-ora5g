@@ -1,4 +1,4 @@
-# Fila prioritária atualizada (04/12/2026, 15h)
+# Fila prioritária atualizada (04/12/2026, 17h30)
 
 Na ordem pedida pelo proprietário. Cada item diz onde está, o próximo passo e de quem ele depende. Os detalhes estão nos
 diagnósticos desta pasta.
@@ -10,11 +10,11 @@ diagnósticos desta pasta.
 | 3 | Funcionários e permissões | O convite pela tela Equipe funciona. Nenhum funcionário nas 11 lojas | Nome, e-mail e papel de cada um. O e-mail próprio do sistema (SMTP) | proprietário |
 | 4 | Balcão e PDV no celular | Testado no CI e provado no ar de 19 a 21/11, na loja de teste | Repetir as provas no ar na versão servida (pede login no domínio). Botão de mudar a quantidade no carrinho (pede migration e autorização) | proprietário |
 | 5 | Pagamentos mistos | Dinheiro, Pix e cartão registrados à mão funcionam; o cancelamento com as três formas está testado (fluxo G) | Chaves da Asaas e da PicPay; o cadastro das maquininhas de cada loja | proprietário e provedores |
-| 6 | Caixa | A tela nova (hora de abertura e os outros caixas abertos para quem confere) passou nos 13 passos | Liberar a publicação dos setores 07 e 08. Decidir o caixa da Santa Cândida aberto desde 02/12. A regra do fechamento do dia (D-017) segue parcial | proprietário |
+| 6 | Caixa | A tela nova (hora de abertura e os outros caixas abertos para quem confere) foi publicada em 04/12 às 16:16 | Conferir com login. Decidir o caixa da Santa Cândida aberto desde 02/12. A regra do fechamento do dia (D-017) segue parcial | proprietário |
 | 7 | Ora Connect | 62 funções da Nogle no inventário, 16 com chamada de verdade, nenhuma homologada. 6 recargas por link não pago sem fim | Chip ou linha de teste e as respostas da Nogle; decidir as 6 recargas; uma migration para encerrar a recarga não paga, com autorização | Nogle e proprietário |
 | 8 | Integração completa | A matriz dos fluxos A a K e o checklist dos 21 critérios | A Santa Cândida comercial fica apta quando os itens 2, 3, 6 e 7 se resolverem | os itens acima |
 
 ## Ordem do que roda sem esperar ninguém
 
-1. Com a liberação, o merge e a publicação dos setores 07 e 08 e deste lote de testes e documentos, que já registra a migration `20261204170000` na lista das aplicadas (`aplicadas-dev.json`).
-2. Com o "Sim, registrar" do proprietário, o registro da publicação do ORG-ELEG.
+1. Com a liberação do proprietário, o merge e a publicação do lote do PR #148 (o cartão da Asaas na central) e destes documentos.
+2. A conferência com login de cada tela, pelo [roteiro por tela](ROTEIRO_POR_TELA_COM_LOGIN.md), fica com o proprietário.

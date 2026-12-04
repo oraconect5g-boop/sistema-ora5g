@@ -23,8 +23,8 @@ Para voltar a uma versão anterior à mão:
 | Lote | Commit | O que muda no site | Voltar |
 |---|---|---|---|
 | ORG-ELEG | `6008e45` | A tela Lojas lê a liberação para vender pela regra do banco. A mensagem OR038 e os números de Entregas | Publicar `eefda4c` |
-| Setores 07 e 08 | `e87186f`, `8cbef2e` | A tela do caixa mostra a hora de abertura e, para quem confere, os outros caixas abertos da loja. O resto é documento | Publicar o commit anterior a eles |
-| Fluxos | este lote | Só testes e documentos: nada muda no site | Não precisa |
+| Setores 07 e 08 e fluxos | `275d340` | A tela do caixa mostra a hora de abertura e, para quem confere, os outros caixas abertos da loja. O resto é teste e documento | Publicar `6008e45` |
+| PR #148 | o lote do PR #148 | O cartão da Asaas na central: a chave de API num campo, o ambiente e o e-mail dos avisos à parte. Sem migration | Publicar `275d340`; no código, reverter o merge, sem SQL |
 
 ## 3. O banco
 

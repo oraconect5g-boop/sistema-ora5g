@@ -6,9 +6,9 @@ O sistema está testado de ponta a ponta na loja de teste, mas a Santa Cândida 
 controlado: faltam os funcionários, uma decisão sobre o estoque, uma decisão sobre o caixa aberto desde 02/12 e a
 homologação da Ora Connect com a Nogle.
 
-## O que está no ar
+## O que foi publicado em 04/12
 
-- `6008e45` (ORG-ELEG, publicado às 15:05), com a ronda e o pós-deploy sem falha e zero erro do servidor.
+- `b9f370e` (lote 3, às 07:32), `df3efcc` (lote 4, às 10:01), `eefda4c` (lote 5, às 12:24), `6008e45` (ORG-ELEG, às 15:05) e `275d340` (a tela do caixa e os fluxos, às 16:16). Cada um com o SHA conferido, a ronda e o pós-deploy sem falha e zero erro do servidor, sem login. Registrados na branch `registro/publicacoes`. A versão servida é a que `/saude/versao` responde.
 - O banco com 172 migrations, igual à `main`.
 - A migration do ORG-ELEG, aplicada às 14:40:51 e conferida só lendo.
 
@@ -16,11 +16,12 @@ homologação da Ora Connect com a Nogle.
 
 - Conferiu o ambiente servido, o banco e o repositório (`COMPARACAO_GITHUB_SUPABASE_SERVIDOR.md`).
 - Diagnosticou as 8 frentes na ordem pedida: lojas e CNPJ, estoque, equipe, balcão, pagamentos, caixa, Ora Connect e a integração.
-- Reproduziu 4 defeitos e corrigiu 3 (`DEFEITOS_REPRODUZIDOS.md`). O quarto, a recarga não paga sem fim, pede a Nogle e uma
-  autorização.
+- Reproduziu 5 defeitos e corrigiu 4 (`DEFEITOS_REPRODUZIDOS.md`). O quarto, a recarga não paga sem fim, pede a Nogle e uma
+  autorização. O quinto era do teste da central, no PR #148.
 - Acrescentou os testes dos fluxos G (cancelar a venda mista) e K (loja liberada pela referência e a nota).
 - Montou a matriz dos fluxos A a K, o inventário de 118 páginas e 422 funções, o checklist dos 21 critérios e o plano de
   reversão.
+- Escreveu o [roteiro por tela](ROTEIRO_POR_TELA_COM_LOGIN.md) com o go/no-go técnico do piloto: as telas que só o proprietário confere, com login.
 
 ## O que não foi feito, de propósito
 
@@ -34,7 +35,7 @@ feita. O REIN segue oficial.
 2. O estoque: arquivo novo da Rein, contagem na loja, ou a loja de teste.
 3. O caixa aberto desde 02/12.
 4. As 6 recargas por link não pago, e o pedido à Nogle de um chip ou linha de teste.
-5. A liberação dos setores 07 e 08 (a tela do caixa) e deste lote de testes e documentos.
+5. A liberação do lote do PR #148 (o cartão da Asaas na central) e a conferência com login, pelo [roteiro por tela](ROTEIRO_POR_TELA_COM_LOGIN.md).
 6. O CNPJ de cada filial, com o contador, para a nota.
 
 ## A conciliação com os 179 requisitos
