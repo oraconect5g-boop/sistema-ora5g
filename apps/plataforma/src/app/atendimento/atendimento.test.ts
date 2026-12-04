@@ -46,6 +46,7 @@ vi.mock("../../lib/acesso/sessao", () => ({ FalhaDoServico: class extends Error 
 import {
   ajustesDoFormulario, campanhaDoAnuncio, camposDoModelo, erroDoAtendimento, haQuanto, textoDaResposta,
 } from "../../lib/atendimento/regras";
+import { SugestaoDaIa } from "../ia/SugestaoDaIa";
 import Conversa from "./[id]/page";
 import {
   ajustar, atribuir, definirFinalidade, encerrar, enviarModelo, etiquetar, iniciarConversa, registrarOportunidade, responder, salvarEtiqueta,
@@ -68,6 +69,15 @@ function formularios(v: unknown, saida: unknown[] = []): unknown[] {
   else if (isValidElement<Record<string, unknown>>(v)) {
     if (v.type === "form") saida.push(v.props.action);
     for (const p of Object.values(v.props)) formularios(p, saida);
+  }
+  return saida;
+}
+/** Os elementos da tela que passam no filtro (os componentes não são abertos: vê-se só o que a tela passa a eles). */
+function elementos(v: unknown, filtro: (e: ReactElement<Record<string, unknown>>) => boolean, saida: ReactElement<Record<string, unknown>>[] = []) {
+  if (Array.isArray(v)) for (const x of v) elementos(x, filtro, saida);
+  else if (isValidElement<Record<string, unknown>>(v)) {
+    if (filtro(v)) saida.push(v);
+    for (const p of Object.values(v.props)) elementos(p, filtro, saida);
   }
   return saida;
 }
@@ -262,6 +272,29 @@ describe("/atendimento/[id] (a conversa)", () => {
     expect(limpar(semLoja)).toContain("chegou sem loja");
     expect(formularios(semLoja)).not.toContain(responder);
     expect(formularios(semLoja)).not.toContain(vincularCliente);
+  });
+
+  it("a sugestão da IA (ORA-WHATS-007): só com ia.sugerir e para quem responde, com a última mensagem de texto do cliente", async () => {
+    const longa = `Tem capinha para o A15? ${"a".repeat(4_100)}`;
+    const mensagens = [...conversa().mensagens,
+      { id: 3, direcao: "entrada", tipo: "texto", texto: longa, situacao: "recebida", erro: null, autor: null, ocorrido_em: "2026-12-03T11:10:00Z", modelo: null },
+      { id: 4, direcao: "entrada", tipo: "imagem", texto: null, situacao: "recebida", erro: null, autor: null, ocorrido_em: "2026-12-03T11:11:00Z", modelo: null }];
+    const tela = async (mudancas: Record<string, unknown> = {}) => {
+      cenario.respostas.atendimento_conversa = { data: conversa({ mensagens, ...mudancas }), error: null };
+      return await Conversa({ params: Promise.resolve({ id: CONVERSA }), ...busca() }) as ReactElement;
+    };
+    const sugestoes = (v: unknown) => elementos(v, (e) => e.type === SugestaoDaIa);
+    expect(sugestoes(await tela())).toEqual([]);
+
+    cenario.permissoes.add("ia.sugerir");
+    const comIa = await tela();
+    // A última de texto do cliente (a imagem depois dela não conta), cortada no limite do pedido.
+    expect(sugestoes(comIa).map((e) => e.props)).toEqual([{ mensagem: longa.slice(0, 4_000), campoDaResposta: "resposta-da-conversa", ancoraDePassar: "quem-atende" }]);
+    expect(elementos(comIa, (e) => e.type === "textarea" && e.props.id === "resposta-da-conversa")).toHaveLength(1);
+    expect(elementos(comIa, (e) => e.props.id === "quem-atende")).toHaveLength(1);
+    expect(sugestoes(await tela({ janela_aberta_ate: null }))).toEqual([]);
+    expect(sugestoes(await tela({ atendente: { id: COLEGA, nome: "Bia (teste)" } }))).toEqual([]);
+    expect(sugestoes(await tela({ mensagens: mensagens.filter((m) => m.direcao === "saida") })).map((e) => e.props.mensagem)).toEqual([""]);
   });
 });
 

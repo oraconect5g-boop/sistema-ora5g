@@ -6,6 +6,7 @@ import Link from "next/link";
 
 import { MoldeReal } from "../../../componentes/MoldeReal";
 import { Aviso, Botao, BotaoLink, Cartao, Selo, TituloPagina } from "../../../componentes/ui";
+import { permite } from "../../../lib/acesso/molde";
 import { ehUuid } from "../../../lib/acesso/regras";
 import { FalhaDoServico, obterSessao } from "../../../lib/acesso/sessao";
 import {
@@ -15,6 +16,7 @@ import { ETAPAS, type Etapa } from "../../../lib/crm/regras";
 import { agora } from "../../../lib/formato";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../../lib/parametros";
 import { BuscaDeCliente } from "../../clientes/BuscaDeCliente";
+import { SugestaoDaIa } from "../../ia/SugestaoDaIa";
 import { atribuir, encerrar, enviarModelo, etiquetar, registrarOportunidade, responder, transferir, vincularCliente } from "../acoes";
 import { CamposDoModelo, consentiu, type ModeloDaCaixa } from "../componentes";
 
@@ -89,6 +91,8 @@ export default async function ConversaDoWhatsApp({ params, searchParams }: {
   const minha = c.atendente?.id === c.eu;
   const podeAgir = aberta && c.loja !== null && (minha || !c.atendente || c.gerencia);
   const janelaAberta = c.janela_aberta_ate !== null;
+  // A sugestão da IA (ORA-WHATS-007; ADR-031) parte da última mensagem de texto do cliente; o pedido aceita até 4.000 caracteres.
+  const doCliente = c.mensagens.findLast((m) => m.direcao === "entrada" && m.texto)?.texto?.slice(0, 4_000) ?? "";
   // Só os modelos que o cliente autorizou, para o número do cadastro (o banco confere de novo e recusa o resto).
   const modelos = c.cliente?.numero_confere ? c.modelos.filter((m) => c.cliente !== null && consentiu(c.cliente, m)) : [];
   const nome = c.cliente?.nome ?? c.contato.nome ?? "Contato sem nome";
@@ -119,6 +123,9 @@ export default async function ConversaDoWhatsApp({ params, searchParams }: {
               {c.mensagens.length === 0 && <li className="py-6 text-center text-sm text-suave">Nenhuma mensagem guardada.</li>}
             </ol>
 
+            {podeAgir && janelaAberta && permite(sessao, "ia.sugerir") && (
+              <div className="mt-3"><SugestaoDaIa mensagem={doCliente} campoDaResposta="resposta-da-conversa" ancoraDePassar="quem-atende" /></div>
+            )}
             {podeAgir && janelaAberta && (
               <form action={responder} className="mt-3 space-y-2">
                 {oculto("conversa", c.id)}
@@ -132,7 +139,7 @@ export default async function ConversaDoWhatsApp({ params, searchParams }: {
                   </label>
                 )}
                 <label className="block text-sm font-medium">Sua resposta
-                  <textarea name="texto" rows={3} maxLength={4096} className={`${campo} py-2`} placeholder="Escreva para o cliente" />
+                  <textarea id="resposta-da-conversa" name="texto" rows={3} maxLength={4096} className={`${campo} py-2`} placeholder="Escreva para o cliente" />
                 </label>
                 <Botao type="submit">Enviar</Botao>
               </form>
@@ -199,7 +206,7 @@ export default async function ConversaDoWhatsApp({ params, searchParams }: {
           </Cartao>
 
           {aberta && (
-            <Cartao titulo="Quem atende" icone={Store}>
+            <Cartao titulo="Quem atende" icone={Store} id="quem-atende" className="scroll-mt-24">
               <div className="space-y-3 text-sm">
                 {!c.atendente && c.loja && (
                   <form action={atribuir}>{oculto("conversa", c.id)}{oculto("atendente", "eu")}<Botao type="submit">Assumir a conversa</Botao></form>

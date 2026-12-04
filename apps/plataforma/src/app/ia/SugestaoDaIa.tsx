@@ -8,15 +8,14 @@ import { brl } from "../../lib/formato";
 import type { PedidoDaSugestao, SugestaoNaTela } from "../../lib/ia/regras";
 import { pedirSugestao, verSugestao } from "./acoes";
 
-// A sugestão da IA no atendimento (ORA-AI-002, ORA-AI-003 e ORA-WHATS-007; ADR-031), pronta para encaixar ao lado da
-// resposta da conversa: a pessoa pede, a IA sugere a resposta, a qualificação do contato e os produtos com estoque da loja
-// do turno, e a pessoa revisa, edita e envia. A IA nunca envia nem grava nada sozinha (ORA-AI-005): "Usar esta resposta"
-// só põe o texto no campo de resposta (ou copia), e quem envia é a pessoa, pelo botão da própria conversa. "Passar para
-// uma pessoa" descarta a sugestão e leva a quem atende.
+// A sugestão da IA no atendimento (ORA-AI-002, ORA-AI-003 e ORA-WHATS-007; ADR-031), acima da resposta da conversa: a
+// pessoa pede, a IA sugere a resposta, a qualificação do contato e os produtos com estoque da loja do turno, e a pessoa
+// revisa, edita e envia. A IA nunca envia nem grava nada sozinha (ORA-AI-005): "Usar esta resposta" só põe o texto no
+// campo de resposta (ou copia), e quem envia é a pessoa, pelo botão da própria conversa. "Passar para uma pessoa"
+// descarta a sugestão e leva a quem atende.
 //
-// Onde entra: app/atendimento/[id]/page.tsx, no cartão Mensagens, acima do formulário da resposta, só para quem tem
-// ia.sugerir: <SugestaoDaIa mensagem={última mensagem do cliente} campoDaResposta="id do textarea name=texto"
-// ancoraDePassar="id do cartão Quem atende" />. Sem `mensagem`, o componente pede o texto (a tela /ia usa assim).
+// Onde está: app/atendimento/[id]/page.tsx (cartão Mensagens, acima da resposta, só para quem tem ia.sugerir, com a
+// última mensagem de texto do cliente) e a tela /ia, sem `mensagem`: aí o componente pede o texto.
 
 const ESPERA_MS = 2_000;
 const SEM_CONEXAO = "Não deu para falar com o servidor: confira a conexão e peça de novo.";
