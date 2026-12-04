@@ -17,6 +17,7 @@
     "medicao": "node src/executar-medicao.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
     "@next/env": "16.4.6",
     "@ora5g/dominio": "0.1.0",
     "@supabase/supabase-js": "2.119.0"
