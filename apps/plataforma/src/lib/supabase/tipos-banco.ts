@@ -8735,6 +8735,75 @@ export type Database = {
       assinaturas_a_conferir: { Args: { p_limite?: number }; Returns: Json }
       assinaturas_a_criar: { Args: { p_limite?: number }; Returns: Json }
       assinaturas_do_cliente: { Args: { p_cliente: string }; Returns: Json }
+      atendimento_ajustar: { Args: { p_dados: Json }; Returns: boolean }
+      atendimento_ajustes: { Args: never; Returns: Json }
+      atendimento_atribuir: {
+        Args: { p_atendente: string; p_conversa: string; p_motivo: string }
+        Returns: boolean
+      }
+      atendimento_caixa: {
+        Args: { p_cliente: string; p_filtro: string }
+        Returns: Json
+      }
+      atendimento_conversa: { Args: { p_conversa: string }; Returns: Json }
+      atendimento_encerrar: { Args: { p_conversa: string }; Returns: boolean }
+      atendimento_enviar_modelo: {
+        Args: {
+          p_chave: string
+          p_conversa: string
+          p_modelo: string
+          p_parametros: Json
+        }
+        Returns: number
+      }
+      atendimento_etiqueta_salvar: {
+        Args: {
+          p_ativa: boolean
+          p_cor: string
+          p_etiqueta: string
+          p_nome: string
+        }
+        Returns: string
+      }
+      atendimento_etiquetar: {
+        Args: { p_conversa: string; p_etiqueta: string; p_ligar: boolean }
+        Returns: boolean
+      }
+      atendimento_iniciar: {
+        Args: {
+          p_chave: string
+          p_cliente: string
+          p_modelo: string
+          p_parametros: Json
+        }
+        Returns: string
+      }
+      atendimento_modelo_finalidade: {
+        Args: { p_finalidade: string; p_modelo: string }
+        Returns: boolean
+      }
+      atendimento_responder: {
+        Args: { p_chave: string; p_conversa: string; p_texto: string }
+        Returns: number
+      }
+      atendimento_resposta_salvar: {
+        Args: {
+          p_atalho: string
+          p_ativa: boolean
+          p_rede: boolean
+          p_resposta: string
+          p_texto: string
+        }
+        Returns: string
+      }
+      atendimento_transferir: {
+        Args: { p_conversa: string; p_motivo: string; p_unidade: string }
+        Returns: boolean
+      }
+      atendimento_vincular_cliente: {
+        Args: { p_cliente: string; p_conversa: string }
+        Returns: boolean
+      }
       atividade_criar: {
         Args: { p_chave: string; p_dados: Json }
         Returns: Json
@@ -10556,9 +10625,27 @@ export type Database = {
         Args: { p_detalhe: string; p_provedor_id: string; p_status: string }
         Returns: boolean
       }
+      whatsapp_aviso_receber: {
+        Args: { p_assinatura: string; p_corpo: string; p_token: string }
+        Returns: string
+      }
       whatsapp_envio_resolver: {
         Args: { p_envio: string; p_motivo: string }
         Returns: boolean
+      }
+      whatsapp_worker_aviso_aplicar: {
+        Args: { p_aviso: number; p_resultado: Json }
+        Returns: Json
+      }
+      whatsapp_worker_avisos: { Args: { p_limite: number }; Returns: Json }
+      whatsapp_worker_ligar: {
+        Args: { p_impressao: string; p_phone_number_id: string }
+        Returns: Json
+      }
+      whatsapp_worker_limpar: { Args: never; Returns: Json }
+      whatsapp_worker_modelos: {
+        Args: { p_modelos: Json; p_phone_number_id: string }
+        Returns: number
       }
       whatsapp_worker_reivindicar: {
         Args: { p_limite: number }
@@ -10576,6 +10663,14 @@ export type Database = {
       whatsapp_worker_resultado: {
         Args: { p_envio: string; p_resultado: Json }
         Returns: string
+      }
+      whatsapp_worker_saida_resultado: {
+        Args: { p_mensagem: number; p_resultado: Json }
+        Returns: string
+      }
+      whatsapp_worker_saidas: {
+        Args: { p_limite: number; p_phone_number_id: string }
+        Returns: Json
       }
     }
     Enums: {

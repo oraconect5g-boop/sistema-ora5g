@@ -19,7 +19,8 @@ export const GUARDAM_NASCIMENTO: readonly Finalidade[] = ["ora_connect", "financ
 export const GUARDAM_ENDERECO: readonly Finalidade[] = ["entrega", "ora_connect", "financiamento", "nota_fiscal"];
 
 export const CANAIS = { whatsapp: "WhatsApp", sms: "SMS", email: "E-mail", ligacao: "Ligação" } as const;
-export const FINALIDADES_DE_CONTATO = { ofertas: "Ofertas e campanhas", pos_venda: "Pós-venda e pesquisa de satisfação" } as const;
+// WHATS-b (ORA-WHATS-001): "servico" é o consentimento para a nota e os avisos do pedido pelo WhatsApp oficial; sem ele, nada vai.
+export const FINALIDADES_DE_CONTATO = { servico: "Avisos do pedido e da nota", ofertas: "Ofertas e campanhas", pos_venda: "Pós-venda e pesquisa de satisfação" } as const;
 export const FONTES = { loja: "Na loja", whatsapp: "Pelo WhatsApp", online: "No site", telefone: "Por telefone" } as const;
 export const CRITERIOS = { documento: "CPF ou CNPJ", telefone: "Telefone", codigo: "Código do cliente", nome: "Nome" } as const;
 export type Criterio = keyof typeof CRITERIOS;

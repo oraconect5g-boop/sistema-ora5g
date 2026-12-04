@@ -16,7 +16,7 @@ export type PermissaoDoMenu = (typeof PERMISSOES_DO_MENU)[number];
 export const PERMISSOES_DA_REDE: ReadonlySet<PermissaoDoMenu> = new Set(["usuarios.gerir", "unidades.gerir", "catalogo.gerir"]);
 
 export type PaginaReal =
-  | "inicio" | "vender" | "vendas" | "reservas_site" | "clientes" | "funil" | "agenda" | "caixa" | "connect"
+  | "inicio" | "vender" | "vendas" | "reservas_site" | "clientes" | "funil" | "agenda" | "conversas" | "caixa" | "connect"
   | "estoque" | "transferencias" | "catalogo" | "produtos"
   | "financeiro" | "relatorios" | "metas" | "contas_pagar" | "resultado" | "previsao" | "conciliacao" | "recebiveis" | "financeiras" | "assistencia" | "maquininhas" | "aprovacoes" | "notas" | "operacao" | "entregas" | "auditoria"
   | "equipe" | "lojas";
@@ -43,6 +43,8 @@ export const PAGINAS_REAIS: Record<PaginaReal, { titulo: string; curto: string; 
   // Funil e agenda (L5b): quem atende (dono, gerente e vendedor); a gerência vê a loja inteira.
   funil: { titulo: "Funil de oportunidades", curto: "Funil", caminho: "/crm", icone: "funil", grupo: "Clientes", liberada: (p) => p.has("crm.atender") },
   agenda: { titulo: "Agenda", curto: "Agenda", caminho: "/crm/agenda", icone: "agenda", grupo: "Clientes", liberada: (p) => p.has("crm.atender") },
+  // Conversas do WhatsApp oficial (WHATS-b): a caixa de entrada da loja do turno, para quem atende; a gerência vê a loja.
+  conversas: { titulo: "Conversas do WhatsApp", curto: "Conversas", caminho: "/atendimento", icone: "conversas", grupo: "Clientes", liberada: (p) => p.has("crm.atender") },
   caixa: { titulo: "Caixa", curto: "Caixa", caminho: "/caixa", icone: "financeiro", grupo: "Operação", liberada: (p) => p.has("caixa.abrir") || p.has("caixa.conferir") },
   connect: { titulo: "Ora Connect", curto: "Connect", caminho: "/connect", icone: "connect", grupo: "Operação", liberada: (p) => p.has("connect.operar") || p.has("connect.gerir") },
   // Assistência técnica (L12a, OS-001/002): quem recebe aparelhos na loja (os.abrir), a gerência (os.gerir) e o técnico (os.orcar).
@@ -88,7 +90,7 @@ export const PAGINAS_REAIS: Record<PaginaReal, { titulo: string; curto: string; 
 
 // Barra inferior do celular: até 4 atalhos, na ordem de uso no balcão; o resto fica em "Mais".
 const PRIORIDADE_NO_CELULAR: readonly PaginaReal[] = [
-  "inicio", "vender", "aprovacoes", "vendas", "financeiro", "estoque", "reservas_site", "metas", "clientes", "agenda", "funil", "caixa", "connect", "assistencia", "catalogo", "produtos", "relatorios", "notas", "contas_pagar", "resultado", "previsao", "conciliacao", "recebiveis", "financeiras", "maquininhas", "equipe", "lojas", "operacao", "auditoria", "transferencias", "entregas",
+  "inicio", "vender", "aprovacoes", "vendas", "financeiro", "estoque", "reservas_site", "metas", "clientes", "agenda", "funil", "conversas", "caixa", "connect", "assistencia", "catalogo", "produtos", "relatorios", "notas", "contas_pagar", "resultado", "previsao", "conciliacao", "recebiveis", "financeiras", "maquininhas", "equipe", "lojas", "operacao", "auditoria", "transferencias", "entregas",
 ];
 
 export function montarMenu(permissoes: Permissoes) {

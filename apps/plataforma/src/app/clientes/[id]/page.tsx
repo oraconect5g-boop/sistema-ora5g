@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { ArrowLeft, CalendarClock, CreditCard, Eye, MessageSquareHeart, PencilLine, RadioTower, ShieldCheck, ShoppingBag, Wrench } from "lucide-react";
+import { ArrowLeft, CalendarClock, CreditCard, Eye, MessageSquareHeart, MessagesSquare, PencilLine, RadioTower, ShieldCheck, ShoppingBag, Wrench } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -69,6 +69,8 @@ export default async function FichaDoCliente({ params, searchParams }: { params:
   const cadastro = permite(sessao, "cliente.cadastrar");
   const auditoria = permite(sessao, "auditoria.ver");
   const abreOs = permite(sessao, "os.abrir");
+  // WHATS-b: as conversas do WhatsApp oficial com este cliente, para quem atende (a caixa de entrada filtra pela loja).
+  const atende = permite(sessao, "crm.atender");
   // QUAL-011a: o relatório dos dados do titular é do dono (cliente.exportar).
   const exporta = permite(sessao, "cliente.exportar");
   if (!busca) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Seu papel não consulta clientes.</Aviso></MoldeReal>;
@@ -156,7 +158,8 @@ export default async function FichaDoCliente({ params, searchParams }: { params:
 
       <AssinaturasNoCartao cliente={f.id} lidas={assinaturas} podeCriar={ativo && !f.mesclado_em} />
 
-      <Cartao className="mt-4" titulo="Contato e consentimento" subtitulo="Ofertas e pós-venda só com consentimento; retirar vale na hora para as mensagens automáticas. Avisos do próprio serviço (nota, assistência) não dependem disto." icone={MessageSquareHeart}>
+      <Cartao className="mt-4" titulo="Contato e consentimento" subtitulo="Ofertas, pós-venda e a nota e os avisos do pedido pelo WhatsApp só com consentimento; retirar vale na hora para as mensagens automáticas." icone={MessageSquareHeart}
+        acao={atende && !f.mesclado_em ? <BotaoLink href={`/atendimento?cliente=${f.id}`} tamanho="sm" variante="secundario"><MessagesSquare aria-hidden className="size-4" /> Conversas do WhatsApp</BotaoLink> : undefined}>
         <ul className="divide-y divide-borda text-sm">
           {f.consentimentos.map((c) => (
             <li key={`${c.canal}:${c.finalidade}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -164,7 +167,7 @@ export default async function FichaDoCliente({ params, searchParams }: { params:
               <span className="flex items-center gap-2 text-xs text-suave"><Selo tom={c.situacao === "concedido" ? "sucesso" : "neutro"}>{c.situacao}</Selo>{FONTES[c.fonte]?.toLowerCase()} · {quando(c.registrado_em, true)}</span>
             </li>
           ))}
-          {f.consentimentos.length === 0 && <li className="py-2 text-suave">Nenhum consentimento registrado: o cliente não recebe ofertas nem pós-venda.</li>}
+          {f.consentimentos.length === 0 && <li className="py-2 text-suave">Nenhum consentimento registrado: o cliente não recebe ofertas, pós-venda nem a nota pelo WhatsApp.</li>}
         </ul>
         {cadastro && ativo && (
           <form action={registrarConsentimento} className="mt-3 grid gap-2 sm:grid-cols-5">

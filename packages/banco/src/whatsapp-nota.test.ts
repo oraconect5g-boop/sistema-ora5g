@@ -78,12 +78,14 @@ const envio = async (id: string) => (await db.query<Record<string, unknown>>(
 const eventos = async (id: string) => (await db.query<{ situacao: string; origem: string }>("select situacao, origem from public.whatsapp_envio_eventos where envio_id = $1 order by id", [id])).rows.map((e) => `${e.situacao}/${e.origem}`);
 
 /** Venda da Ana com a cliente Carla (WhatsApp no cadastro), nota emitida pelo dono e o PDF guardado. */
-async function notaEmitida(numero: number, opcoes: { comPdf?: boolean; cliente?: "com_whatsapp" | "sem_cliente" } = {}) {
+async function notaEmitida(numero: number, opcoes: { comPdf?: boolean; cliente?: "com_whatsapp" | "sem_cliente"; consentimento?: boolean } = {}) {
   const ana = await naLoja(ids.vendedorA, ids.lojaA);
   const dono = await naLoja(ids.dono, ids.lojaA);
   await valor(ana, "select public.abrir_caixa(10000, $1) as v", [chave("caixa")]).catch(() => undefined);
   const carla = (await valor<{ id: string }>(ana, "select public.cliente_salvar(null, $1::jsonb, null, $2) as v",
     [JSON.stringify({ tipo: "pessoa_fisica", nome: "Carla Cliente", documento: cpf(String(529982200 + numero)), telefone: `4198765${String(numero).padStart(4, "0")}` }), chave("cli")])).id;
+  // WHATS-b: a nota só vai pelo WhatsApp com o consentimento dos avisos do serviço (de propósito sem ele, no teste da recusa).
+  if (opcoes.consentimento !== false) await valor(ana, "select public.cliente_consentir($1, 'whatsapp', 'servico', true, 'loja') as v", [carla]);
   const venda = await valor<string>(ana, "select public.criar_venda($1) as v", [chave("venda")]);
   await valor(ana, "select public.adicionar_item($1, $2, null, 1, $3) as v", [venda, cat.capa, chave("item")]);
   await valor(ana, "select public.concluir_venda($1, $2::jsonb, $3::jsonb, $4) as v",
@@ -184,5 +186,23 @@ describe("envio da nota pelo WhatsApp: o worker e os avisos da Meta (K1c)", () =
     expect(await valor<boolean>(n.dono, "select public.whatsapp_envio_resolver($1, 'Cliente disse que não chegou') as v", [segundo])).toBe(true);
     expect(await envio(segundo)).toMatchObject({ situacao: "falhou", erro: "Conferido pela loja: Cliente disse que não chegou" });
     expect(await valor<string>(n.ana, ENVIAR, [n.pedido, chave("envio"), "Reenvio depois da conferência"])).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
+
+describe("envio da nota pelo WhatsApp: o consentimento (WHATS-b)", () => {
+  it("sem o consentimento dos avisos do serviço, o pedido é recusado (OR072); ofertas não contam; retirado depois do pedido, o worker não expede", async () => {
+    const n = await notaEmitida(811, { consentimento: false });
+    expect(await tentar(n.ana, ENVIAR, [n.pedido, chave("envio"), null])).toMatchObject({ codigo: "OR072" });
+    // Cada finalidade é uma autorização: aceitar ofertas não autoriza a nota.
+    await valor(n.ana, "select public.cliente_consentir($1, 'whatsapp', 'ofertas', true, 'loja') as v", [n.carla]);
+    expect(await codigo(n.ana, ENVIAR, [n.pedido, chave("envio"), null])).toBe("OR072");
+    expect((await db.query("select count(*)::int as n from public.whatsapp_envios where pedido_id = $1", [n.pedido])).rows[0]).toEqual({ n: 0 });
+    await valor(n.ana, "select public.cliente_consentir($1, 'whatsapp', 'servico', true, 'loja') as v", [n.carla]);
+    const id = await valor<string>(n.ana, ENVIAR, [n.pedido, chave("envio"), null]);
+    // A cliente retira antes de o worker passar: nada sai, o envio falha com o motivo.
+    await valor(n.ana, "select public.cliente_consentir($1, 'whatsapp', 'servico', false, 'loja') as v", [n.carla]);
+    expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toEqual([]);
+    expect(await envio(id)).toMatchObject({ situacao: "falhou", erro: "Sem o consentimento do cliente para receber a nota pelo WhatsApp: nada foi enviado" });
+    expect(await eventos(id)).toEqual(["na_fila/pedido", "falhou/worker"]);
   });
 });
