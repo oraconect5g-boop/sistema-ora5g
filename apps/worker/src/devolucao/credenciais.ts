@@ -4,8 +4,9 @@
 // desligado e diz "aguardando chave", só com os NOMES do que falta: valores nunca aparecem, e nada chama a Asaas.
 //
 //   ASAAS_AMBIENTE  sandbox | producao (a chave de um não vale no outro)
-//   ASAAS_API_KEY   a chave da API da conta (painel da Asaas: Integrações > Chave da API); começa com $aact_prod_ na
-//                   produção e $aact_hmlg_ no sandbox (a documentação)
+//   ASAAS_API_KEY   a chave da API da conta, criada por um administrador da conta na web, na área "Integrações >
+//                   Chaves de API" (não pelo aplicativo; a do sandbox não vale na produção): https://docs.asaas.com/docs/chaves-de-api,
+//                   lida em 04/12/2026. Começa com $aact_prod_ na produção e $aact_hmlg_ no sandbox (o asaas.ts)
 // O estorno da PicPay não passa por aqui: é a fila do worker da PicPay (executar-picpay.ts), com as chaves dela.
 import { chaveDoAmbiente, ehAmbienteDaAsaas, type AmbienteDaAsaas } from "../pagamentos/asaas.ts";
 
