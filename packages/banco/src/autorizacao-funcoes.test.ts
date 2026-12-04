@@ -1493,6 +1493,7 @@ beforeAll(async () => {
       select $1::uuid, p.organizacao_id, p.unidade_id, p.id, 'picpay', p.total_centavos, 'pago', $1::text, $3, $4, now() + interval '1 hour', now()
       from public.loja_pedidos p where p.id = $2`, [id, pedido, `pp-${nome}`, "00020101021226940014COM.PICPAY.P2B01-ficticio"]);
     alvo[nome] = id;
+  }
   // WHATS-b: o número da Meta ligado à rede, um modelo de utilidade aprovado (pedido), uma etiqueta, uma resposta rápida e
   // uma conversa do vendedorAB em cada loja (gravados pelo banco, com números fictícios: só alvo).
   await db.query("insert into privado.whatsapp_numeros (phone_number_id, organizacao_id, ligado_por, ligado_em) values ('109876543210', $1, $2, now())",
