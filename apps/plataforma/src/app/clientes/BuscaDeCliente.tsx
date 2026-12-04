@@ -66,7 +66,9 @@ export function BuscaDeCliente({ modo, completa = false, inicial = null }: { mod
           inputMode={criterio === "nome" ? "text" : "numeric"} maxLength={40}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); buscar(); } }}
           placeholder={criterio === "documento" ? "CPF ou CNPJ completo" : criterio === "telefone" ? "(41) 9 0000-0000" : criterio === "codigo" ? "nº do cliente" : "parte do nome"}
-          className={`${campo} min-w-0 flex-1`} />
+          // Mínimo de 12rem: numa coluna estreita (celular, cartão lateral) o campo vai para uma linha só dele, na largura
+          // toda, em vez de encolher até mostrar só "CPF"; o CNPJ formatado cabe inteiro (achado na prova da conversa, 04/12).
+          className={`${campo} min-w-48 flex-1`} />
         <button type="button" onClick={buscar} disabled={buscando || valor.trim() === ""}
           className="inline-flex min-h-11 items-center gap-1 rounded-botao bg-acao px-4 text-sm font-semibold text-white disabled:opacity-50">
           <Search aria-hidden className="size-4" /> {buscando ? "Buscando" : "Buscar"}
