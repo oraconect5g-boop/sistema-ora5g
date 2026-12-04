@@ -119,7 +119,7 @@ describe("sessão que vale", () => {
     await obterSessao({ exigirLoja: true });
     expect(cenario.argumentos).toHaveLength(1);
     const { p_permissoes_da_loja: daLoja, p_permissoes_da_rede: daRede } = cenario.argumentos[0]?.argumentos as { p_permissoes_da_loja: string[]; p_permissoes_da_rede: string[] };
-    expect(new Set(daRede)).toEqual(new Set(["usuarios.gerir", "unidades.gerir", "catalogo.gerir"]));
+    expect(new Set(daRede)).toEqual(new Set(["usuarios.gerir", "unidades.gerir", "catalogo.gerir", "integracoes.chaves"]));
     expect(daLoja).toEqual(expect.arrayContaining(["venda.registrar", "caixa.abrir", "desconto.aprovar", "nota.aprovar", "ranking.ver", "venda.ver_propria", "custo.ver"]));
     for (const permissao of PERMISSOES_DO_MENU) expect([...daLoja, ...daRede], permissao).toContain(permissao);
     expect(new Set([...daLoja, ...daRede]).size).toBe(daLoja.length + daRede.length);

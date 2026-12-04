@@ -6,7 +6,7 @@ import { montarMenu, PAGINAS_REAIS } from "./menu";
 const PAPEL = {
   vendedor: ["venda.registrar", "caixa.abrir", "estoque.consultar", "connect.operar", "cliente.buscar", "crm.atender", "metas.ver_propria", "os.abrir"],
   gerente: ["venda.registrar", "venda.ver_unidade", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir", "metas.gerir", "metas.ver_unidade", "conta_pagar.gerir", "os.abrir", "os.gerir"],
-  dono: ["venda.registrar", "venda.ver_unidade", "venda.ver_todas", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "usuarios.gerir", "unidades.gerir", "catalogo.gerir", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir", "metas.gerir", "metas.ver_unidade", "metas.ver_propria", "conta_pagar.gerir", "resultado.ver", "previsao.ver", "os.abrir", "os.gerir"],
+  dono: ["venda.registrar", "venda.ver_unidade", "venda.ver_todas", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "usuarios.gerir", "unidades.gerir", "catalogo.gerir", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir", "metas.gerir", "metas.ver_unidade", "metas.ver_propria", "conta_pagar.gerir", "resultado.ver", "previsao.ver", "os.abrir", "os.gerir", "integracoes.chaves"],
   administrador: ["venda.ver_todas", "estoque.consultar", "auditoria.ver", "usuarios.gerir", "unidades.gerir", "catalogo.gerir"],
   tecnico: ["os.orcar"],
 } as const;
@@ -86,7 +86,15 @@ describe("menu único das telas reais", () => {
     expect(menu("dono").visiveis).toContain("lojas");
     expect(menu("administrador").visiveis).toContain("lojas");
     for (const papel of ["gerente", "vendedor", "tecnico"] as const) expect(menu(papel).visiveis).not.toContain("lojas");
-    expect(menu("dono").grupos.find((g) => g.grupo === "Administração")?.paginas).toEqual(["equipe", "lojas"]);
+    expect(menu("dono").grupos.find((g) => g.grupo === "Administração")?.paginas).toEqual(["equipe", "lojas", "integracoes"]);
+  });
+
+  it("central de integrações (INTEG-CENTRAL, ADR-026): só o dono, no grupo Administração, depois das lojas; administrador (que gere a Ora Connect), gerente, vendedor e técnico não", () => {
+    expect(menu("dono").visiveis).toContain("integracoes");
+    for (const papel of ["administrador", "gerente", "vendedor", "tecnico"] as const) expect(menu(papel).visiveis).not.toContain("integracoes");
+    expect(montarMenu(new Set(["integracoes.gerir", "usuarios.gerir"])).visiveis).not.toContain("integracoes");
+    expect(PAGINAS_REAIS.integracoes).toMatchObject({ caminho: "/integracoes", grupo: "Administração", icone: "integracoes", titulo: "Central de integrações" });
+    expect(menu("dono").atalhos).not.toContain("integracoes");
   });
 
   it("cadastro de produtos (L3a): dono e administrador, em Estoque e catálogo; gerente e vendedor só veem o catálogo", () => {

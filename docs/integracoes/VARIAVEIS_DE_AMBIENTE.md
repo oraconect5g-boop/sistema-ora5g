@@ -14,6 +14,7 @@
 4. **Credenciais do aplicativo ficam no `.env`; tokens de cada loja/conta ficam no banco, criptografados** com `APP_ENCRYPTION_KEY`. Motivo: Mercado Livre, Shopee e TikTok Shop entregam tokens que **vencem em horas** e são renovados automaticamente. Se ficassem no `.env`, o sistema pararia a cada vencimento.
 5. **O sistema confere na inicialização** se as variáveis obrigatórias existem e recusa subir com configuração incompleta. Integração sem credencial aparece como **"desligada"** no painel — nunca finge funcionar.
 6. **Troca de chave (rotação)** documentada: se uma chave vazar, troca-se no painel do fornecedor e no servidor, sem mudar código.
+7. **Central de integrações do Dono (03/12/2026, ADR-026):** o Dono também pode colar as chaves das integrações na tela `/integracoes`. A chave vai ao cofre do banco (Supabase Vault) e nunca volta à tela; o worker lê primeiro o cofre e, sem valor nele, o ambiente, nome a nome. A infraestrutura (Supabase, Web Push, `APP_`, `ORA_`, `CRON_` e as outras) e os controles da Nogle continuam só no servidor.
 
 ---
 

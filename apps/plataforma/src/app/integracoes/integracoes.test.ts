@@ -1,0 +1,233 @@
+// A central de integrações do Dono (INTEG-CENTRAL; ADR-026) montada com a sessão e o Supabase SIMULADOS: nenhuma
+// credencial, nenhuma rede, valores FICTÍCIOS. Confere quem abre, o que a tela mostra (a situação, o que falta, a
+// documentação, o final da chave e nunca o valor) e o que a ação manda ao banco. As regras do banco (o cofre, a
+// auditoria sem o valor, os papéis) estão provadas em packages/banco/src/central-de-integracoes.test.ts.
+import { isValidElement, type ReactElement } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const LOJA = "00000000-0000-4000-8000-0000000000cc";
+const DONO = "00000000-0000-4000-8000-0000000000aa";
+const COLADA = "chave-ficticia-colada-9876";
+
+const cenario = vi.hoisted(() => ({
+  permissoes: new Set<string>(),
+  vinculos: [] as { papel: string; escopo: string; unidade_id: string | null }[],
+  chamadas: [] as { nome: string; argumentos: Record<string, unknown> }[],
+  respostas: {} as Record<string, { data: unknown; error: null | { code: string; message?: string } }>,
+}));
+
+vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
+vi.mock("next/navigation", () => ({ redirect: (destino: string) => { throw new Error(`redirecionou para ${destino}`); } }));
+
+const sessaoFicticia = {
+  get molde() { return { permissoes: { has: (p: string) => cenario.permissoes.has(p) }, nome: "Dono de teste", vinculos: cenario.vinculos, pendencias: { aprovacoes: 0, notas: 0 } }; },
+  usuario: { id: DONO },
+  situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: LOJA, unidade_nome: "Santa Cândida (teste)", turno_termina_em: "2026-12-03T23:00:00Z" },
+  supabase: {
+    rpc: async (nome: string, argumentos: Record<string, unknown> = {}) => {
+      cenario.chamadas.push({ nome, argumentos });
+      return cenario.respostas[nome] ?? { data: null, error: null };
+    },
+  },
+};
+vi.mock("../../lib/acesso/sessao", () => ({
+  FalhaDoServico: class extends Error { constructor(etapa: string) { super(`Falha ao consultar o serviço (${etapa})`); } },
+  obterSessao: async () => sessaoFicticia,
+}));
+
+import { RespostaInesperada } from "../../lib/financeiro/painel";
+import { gravarChave } from "./acoes";
+import CentralDeIntegracoes from "./page";
+
+/** O texto da árvore; os componentes da própria tela são chamados para ver o que eles mostram. */
+function texto(v: unknown): string {
+  if (Array.isArray(v)) return v.map(texto).join(" ");
+  if (typeof v === "string" || typeof v === "number") return String(v);
+  if (isValidElement<Record<string, unknown>>(v)) {
+    if (typeof v.type === "function" && ["CartaoDaIntegracao", "LinhaDaVariavel"].includes(v.type.name)) return texto((v.type as (p: unknown) => unknown)(v.props));
+    return Object.values(v.props).map(texto).join(" ");
+  }
+  if (v && typeof v === "object") return Object.values(v).map(texto).join(" ");
+  return "";
+}
+/** Os elementos da árvore que passam no filtro (com os componentes da tela abertos). */
+function elementos(v: unknown, filtro: (e: ReactElement<Record<string, unknown>>) => boolean): ReactElement<Record<string, unknown>>[] {
+  if (Array.isArray(v)) return v.flatMap((x) => elementos(x, filtro));
+  if (!isValidElement<Record<string, unknown>>(v)) return [];
+  if (typeof v.type === "function" && ["CartaoDaIntegracao", "LinhaDaVariavel"].includes(v.type.name)) return elementos((v.type as (p: unknown) => unknown)(v.props), filtro);
+  return [...(filtro(v) ? [v] : []), ...Object.values(v.props).flatMap((p) => elementos(p, filtro))];
+}
+const arvore = async (parametros: Record<string, string> = {}) => await CentralDeIntegracoes({ searchParams: Promise.resolve(parametros) }) as ReactElement;
+const tela = async (parametros: Record<string, string> = {}) => texto(await arvore(parametros));
+const destinoDe = async (acao: Promise<unknown>) => {
+  try { await acao; } catch (e) { return (e as Error).message.replace("redirecionou para ", ""); }
+  throw new Error("a ação não redirecionou");
+};
+const formulario = (campos: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(campos)) f.set(k, v);
+  return f;
+};
+
+const CENTRAL_VAZIA = { data: { chaves: [], relato: null }, error: null };
+const comoDono = () => {
+  cenario.permissoes = new Set(["integracoes.chaves"]);
+  cenario.vinculos = [{ papel: "dono", escopo: "organizacao", unidade_id: null }];
+};
+
+beforeEach(() => {
+  cenario.permissoes = new Set();
+  cenario.vinculos = [{ papel: "gerente", escopo: "unidade", unidade_id: LOJA }];
+  cenario.chamadas = [];
+  cenario.respostas = { integracoes_central: CENTRAL_VAZIA };
+});
+
+describe("quem abre a central", () => {
+  it("gerente (e qualquer papel sem a permissão): o aviso, sem perguntar nada ao banco", async () => {
+    const t = await tela();
+    expect(t).toContain("Sem permissão");
+    expect(t).toContain("Só o Dono cola e troca as chaves das integrações.");
+    expect(t).not.toContain("O banco desta instalação");
+    expect(cenario.chamadas).toEqual([]);
+  });
+
+  it("o Dono num banco ainda sem a central (sem a permissão): o aviso diz que as chaves continuam no servidor", async () => {
+    cenario.vinculos = [{ papel: "dono", escopo: "organizacao", unidade_id: null }];
+    const t = await tela();
+    expect(t).toContain("Sem permissão");
+    expect(t).toContain("O banco desta instalação ainda não tem a central de integrações");
+    expect(cenario.chamadas).toEqual([]);
+  });
+
+  it("o Dono: a central, um cartão por integração da matriz", async () => {
+    comoDono();
+    const t = await tela();
+    expect(cenario.chamadas).toEqual([{ nome: "integracoes_central", argumentos: {} }]);
+    for (const nome of ["Nogle (Ora Connect)", "Asaas (Pix, cartão e link de pagamento)", "WhatsApp Business Platform (Cloud API)", "Mercado Livre", "Emissor fiscal (NFC-e, NF-e, NFS-e)"]) {
+      expect(t).toContain(nome);
+    }
+    expect(t).not.toContain("Sem permissão");
+  });
+
+  it("falha do banco é erro da tela (nunca \"sem chave\"); resposta fora da forma também", async () => {
+    comoDono();
+    cenario.respostas.integracoes_central = { data: null, error: { code: "57014" } };
+    await expect(tela()).rejects.toThrow(/integracoes/);
+    cenario.respostas.integracoes_central = { data: { chaves: [{ nome: "NOGLE_ACCESS_KEY" }], relato: null }, error: null };
+    await expect(tela()).rejects.toThrow(RespostaInesperada);
+  });
+});
+
+describe("o que a central mostra", () => {
+  beforeEach(comoDono);
+
+  it("sem chave nem conferência: todas aguardando chave, o que falta, a documentação oficial e o aviso da conferência", async () => {
+    const t = await tela();
+    expect(t).toContain("O servidor ainda não conferiu as integrações");
+    expect(t).toContain("Aguardando chave");
+    expect(t).not.toContain("Ligada ");
+    expect(t).toContain("NOGLE_API_BASE_URL, NOGLE_AUTH_KEY_TYPE, NOGLE_ACCESS_KEY");
+    expect(t).toContain("Documentação oficial: a definir");
+    const links = elementos(await arvore(), (e) => e.type === "a").map((e) => [e.props.href, e.props.target, e.props.rel]);
+    expect(links).toContainEqual(["https://docs.nogle.tech/", "_blank", "noopener noreferrer"]);
+    expect(links).toContainEqual(["https://docs.asaas.com/", "_blank", "noopener noreferrer"]);
+  });
+
+  it("a chave colada aparece só pelo final e pela data; o formulário manda o valor por POST, num campo de senha", async () => {
+    cenario.respostas.integracoes_central = {
+      data: { chaves: [{ nome: "NOGLE_ACCESS_KEY", final: "9876", gravada_em: "2026-12-03T20:33:49Z", gravada_por: "Dono de teste" }], relato: null }, error: null,
+    };
+    const raiz = await arvore();
+    const t = texto(raiz);
+    expect(t).toContain("••••9876");
+    expect(t).toContain("colada em 03/12/2026 17:33");
+    expect(t).toContain("por Dono de teste");
+    expect(t).toContain("NOGLE_ACCESS_KEY (trocar)");
+    const formularios = elementos(raiz, (e) => e.type === "form");
+    expect(formularios.length).toBe(10);
+    expect(formularios.every((f) => f.props.action === gravarChave)).toBe(true);
+    const campos = elementos(raiz, (e) => e.type === "input" && e.props.name === "valor");
+    expect(campos.length).toBe(10);
+    expect(campos.every((c) => c.props.type === "password" && c.props.autoComplete === "off" && c.props.defaultValue === undefined && c.props.value === undefined)).toBe(true);
+  });
+
+  it("com a conferência do servidor: ligada, com erro e o que já está no servidor", async () => {
+    cenario.respostas.integracoes_central = {
+      data: {
+        chaves: [],
+        relato: {
+          relatado_em: "2026-12-03T21:00:00Z",
+          integracoes: [
+            { id: "nogle", ligada: true, presentes: ["NOGLE_API_BASE_URL", "NOGLE_AUTH_KEY_TYPE", "NOGLE_ACCESS_KEY"], erro: null },
+            { id: "pagamento_online", ligada: false, presentes: ["ASAAS_AMBIENTE", "ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"], erro: "formato" },
+          ],
+        },
+      },
+      error: null,
+    };
+    const t = await tela();
+    expect(t).not.toContain("O servidor ainda não conferiu as integrações");
+    expect(t).toContain("Última conferência do servidor: 03/12/2026 18:00");
+    expect(t).toContain("Ligada");
+    expect(t).toContain("Com erro");
+    expect(t).toContain("fora do formato");
+    expect(t).toContain("no servidor");
+    expect(t).toContain("1 de 10");
+  });
+
+  it("a volta da ação: a mensagem e o cartão da variável em foco; parâmetro desconhecido não aparece", async () => {
+    const raiz = await arvore({ ok: "gravada", nome: "ASAAS_API_KEY" });
+    expect(texto(raiz)).toContain("Chave gravada no cofre");
+    const abertos = elementos(raiz, (e) => e.type === "details" && e.props.open === true);
+    expect(abertos.length).toBe(1);
+    expect(texto(abertos)).toContain("ASAAS_API_KEY");
+    const t = await tela({ erro: "inventado", ok: "outro", nome: "SUPABASE_SECRET_KEY" });
+    expect(t).not.toContain("SUPABASE_SECRET_KEY");
+    expect(t).not.toContain("Chave gravada");
+    expect(await tela({ erro: "linha", nome: "ASAAS_API_KEY" })).toContain("quebra de linha");
+  });
+});
+
+describe("a ação de colar a chave", () => {
+  beforeEach(comoDono);
+  const gravar = (campos: Record<string, string>) => destinoDe(gravarChave(formulario(campos)));
+
+  it("grava no cofre pela função do banco, com o valor sem espaços nas pontas; volta ao cartão sem o valor no endereço", async () => {
+    cenario.respostas.integracoes_gravar_chave = { data: { nome: "NOGLE_ACCESS_KEY", final: "9876", gravada_em: "2026-12-03T20:33:49Z", trocada: false }, error: null };
+    const destino = await gravar({ integracao: "nogle", nome: "NOGLE_ACCESS_KEY", valor: `  ${COLADA}  ` });
+    expect(destino).toBe("/integracoes?ok=gravada&nome=NOGLE_ACCESS_KEY#integracao-nogle");
+    expect(cenario.chamadas).toEqual([{ nome: "integracoes_gravar_chave", argumentos: { p_nome: "NOGLE_ACCESS_KEY", p_valor: COLADA } }]);
+    cenario.respostas.integracoes_gravar_chave = { data: { nome: "NOGLE_ACCESS_KEY", final: "9876", gravada_em: "2026-12-03T20:35:00Z", trocada: true }, error: null };
+    expect(await gravar({ integracao: "nogle", nome: "NOGLE_ACCESS_KEY", valor: COLADA })).toBe("/integracoes?ok=trocada&nome=NOGLE_ACCESS_KEY#integracao-nogle");
+  });
+
+  it("nome fora da central, chave vazia ou com quebra de linha: volta com o erro, sem ir ao banco", async () => {
+    expect(await gravar({ integracao: "nogle", nome: "SUPABASE_SECRET_KEY", valor: COLADA })).toBe("/integracoes?erro=nome#integracao-nogle");
+    expect(await gravar({ integracao: "inventada", nome: "ASAAS_API_KEY", valor: "   " })).toBe("/integracoes?erro=vazia&nome=ASAAS_API_KEY");
+    expect(await gravar({ integracao: "pagamento_online", nome: "ASAAS_API_KEY", valor: "a\nb" })).toBe("/integracoes?erro=linha&nome=ASAAS_API_KEY#integracao-pagamento_online");
+    expect(cenario.chamadas).toEqual([]);
+  });
+
+  it("quem não é o Dono nem manda o valor ao banco", async () => {
+    cenario.permissoes = new Set(["integracoes.gerir"]);
+    expect(await gravar({ integracao: "nogle", nome: "NOGLE_ACCESS_KEY", valor: COLADA })).toBe("/integracoes?erro=permissao");
+    expect(cenario.chamadas).toEqual([]);
+  });
+
+  it("senha antiga (OR033): a confirmação, com a volta ao cartão; o valor não vai junto", async () => {
+    cenario.respostas.integracoes_gravar_chave = { data: null, error: { code: "OR033" } };
+    const destino = await gravar({ integracao: "nogle", nome: "NOGLE_ACCESS_KEY", valor: COLADA });
+    expect(destino).toBe(`/conta/confirmar?${new URLSearchParams({ volta: "/integracoes?ok=confirmada&nome=NOGLE_ACCESS_KEY#integracao-nogle" })}`);
+    expect(destino).not.toContain(COLADA);
+  });
+
+  it("as recusas do banco viram a mensagem; o valor nunca vai ao endereço", async () => {
+    const casos = [["42501", "permissao"], ["22023", "valor"], ["57014", "falha"]] as const;
+    for (const [codigo, erro] of casos) {
+      cenario.respostas.integracoes_gravar_chave = { data: null, error: { code: codigo } };
+      const destino = await gravar({ integracao: "nogle", nome: "NOGLE_ACCESS_KEY", valor: COLADA });
+      expect(destino).toBe(`/integracoes?erro=${erro}&nome=NOGLE_ACCESS_KEY#integracao-nogle`);
+      expect(destino).not.toContain(COLADA);
+    }
+  });
+});

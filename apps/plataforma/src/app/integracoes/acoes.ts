@@ -1,0 +1,30 @@
+"use server";
+
+import { redirect } from "next/navigation";
+
+import { enderecoDaConfirmacao, precisaConfirmar } from "../../lib/acesso/confirmacao";
+import { permite } from "../../lib/acesso/molde";
+import { obterSessao } from "../../lib/acesso/sessao";
+import { ehObjeto } from "../../lib/leitura-do-banco";
+import { erroAoGravar, idDaCentral, validarChave } from "../../lib/integracoes/central";
+
+// A central de integrações do Dono (INTEG-CENTRAL; ADR-026). A ação chama UMA função do banco como a pessoa logada (sem
+// chave secreta, ADR-002 §2.5): public.integracoes_gravar_chave confere a senha recente (OR033), a permissão (só o Dono),
+// o nome e o valor, grava no cofre (Supabase Vault) e a auditoria sem o valor, na mesma transação. O valor vai no corpo do
+// formulário (POST) e nunca no endereço; a volta leva só o nome da variável e o código do resultado.
+export async function gravarChave(dados: FormData) {
+  const integracao = idDaCentral(dados.get("integracao"));
+  const ancora = integracao ? `#integracao-${integracao}` : "";
+  const colada = validarChave(dados.get("nome"), dados.get("valor"));
+  if (!colada.ok) redirect(`/integracoes?erro=${colada.erro}${colada.nome ? `&nome=${colada.nome}` : ""}${ancora}`);
+  const sessao = await obterSessao({ exigirLoja: true });
+  // Quem não é o Dono nem manda o valor ao banco (que recusaria do mesmo jeito).
+  if (!permite(sessao, "integracoes.chaves")) redirect("/integracoes?erro=permissao");
+  const { data, error } = await sessao.supabase.rpc("integracoes_gravar_chave", { p_nome: colada.nome, p_valor: colada.valor });
+  // Colar uma chave pede a senha digitada há pouco; confirmada, a pessoa volta ao cartão e cola de novo (o valor não fica
+  // guardado em lugar nenhum enquanto ela confirma).
+  if (precisaConfirmar(error)) redirect(enderecoDaConfirmacao(`/integracoes?ok=confirmada&nome=${colada.nome}${ancora}`));
+  if (error) redirect(`/integracoes?erro=${erroAoGravar(error)}&nome=${colada.nome}${ancora}`);
+  const trocada = ehObjeto(data) && data["trocada"] === true;
+  redirect(`/integracoes?ok=${trocada ? "trocada" : "gravada"}&nome=${colada.nome}${ancora}`);
+}

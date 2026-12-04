@@ -8,6 +8,7 @@ import type { AssinaturaAConferir, AssinaturaACriar, BancoDasAssinaturas } from 
 import type { AvisoParaEnviar, BancoDosAvisos, ResultadoDoAviso } from "./avisos/processar.ts";
 import type { BancoConnect } from "./connect/processar.ts";
 import type { BancoWhatsApp, EnvioParaFazer, ResultadoDoEnvio } from "./whatsapp/processar.ts";
+import type { BancoDoCofre } from "./integracoes/cofre.ts";
 import { mensagemSegura, type DesfechoDoConvite, type ServicoIdentidade } from "./identidade.ts";
 
 // Bloqueio no Auth: 100 anos (o desbloqueio usa "none"). O banco é a fonte da verdade do acesso.
@@ -188,6 +189,35 @@ export function bancoWhatsApp(cliente: SupabaseClient): BancoWhatsApp {
     async linkTemporario(caminho, segundos) {
       const { data, error } = await cliente.storage.from("notas").createSignedUrl(caminho, segundos);
       return error || !data?.signedUrl ? null : data.signedUrl;
+    },
+  };
+}
+
+// O cofre da central de integrações do Dono (INTEG-CENTRAL; ADR-026): public.integracoes_cofre_ler e
+// public.integracoes_relatar, só com a chave secreta. Sem a função no banco (a migration ainda não aplicada, PGRST202), a
+// leitura responde nulo e o leitor fica só com o ambiente, como antes. Cada pedido tem prazo: o banco que não responde
+// vira erro, e os workers em uso seguem com o ambiente (integracoes/leitor.ts), em vez de ficarem parados.
+export const PRAZO_DO_COFRE_MS = 10_000;
+function comPrazo<T>(pedido: PromiseLike<T>, prazoMs: number): Promise<T> {
+  let relogio: ReturnType<typeof setTimeout> | undefined;
+  const esgotado = new Promise<never>((_, rejeitar) => {
+    relogio = setTimeout(() => rejeitar(Object.assign(new Error("o cofre das integrações não respondeu a tempo"), { code: "prazo_esgotado" })), prazoMs);
+  });
+  return Promise.race([Promise.resolve(pedido), esgotado]).finally(() => clearTimeout(relogio));
+}
+
+export function bancoDoCofre(cliente: SupabaseClient, prazoMs = PRAZO_DO_COFRE_MS): BancoDoCofre {
+  return {
+    async ler(organizacao, nomes) {
+      const { data, error } = await comPrazo(cliente.rpc("integracoes_cofre_ler", { p_organizacao: organizacao, p_nomes: [...nomes] }), prazoMs);
+      if (error?.code === "PGRST202") return null;
+      if (error) throw error;
+      if (data === null || data === undefined) throw new Error("o cofre das integrações respondeu fora da forma");
+      return data as unknown;
+    },
+    async relatar(organizacao, relato) {
+      const { error } = await comPrazo(cliente.rpc("integracoes_relatar", { p_organizacao: organizacao, p_relato: relato }), prazoMs);
+      if (error) throw error;
     },
   };
 }

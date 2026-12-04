@@ -14,8 +14,11 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { INTEGRACOES_DA_MATRIZ } from "@ora5g/dominio/integracoes";
+
 import { transporteHttp } from "./connect/transporte.ts";
 import { mensagemSegura } from "./identidade.ts";
+import { leitorOuAmbiente } from "./integracoes/leitor.ts";
 import { ClienteAsaas, ENDERECOS_DA_ASAAS, type AmbienteDaAsaas } from "./pagamentos/asaas.ts";
 import { oQueFaltaParaOsPagamentos } from "./pagamentos/configuracao.ts";
 import { rodadaDoCaixa, RESUMO_DO_CAIXA_VAZIO, situacaoDoPix, type ResumoDoCaixa } from "./pagamentos/caixa.ts";
@@ -31,8 +34,13 @@ const pasta = process.env.ORA_PASTA_AMBIENTE ?? join(dirname(fileURLToPath(impor
 Object.assign(process.env, { NODE_ENV: "production" });
 loadEnvConfig(pasta, false, { info: () => {}, error: () => {} });
 
-const ler = (nome: string) => process.env[nome]?.trim() ?? "";
+const doAmbiente = (nome: string) => process.env[nome]?.trim() ?? "";
 const agora = () => new Date().toISOString();
+// INTEG-CENTRAL (ADR-026): as chaves da Asaas que o Dono colou na central vêm do cofre (lido com a chave secreta); sem
+// elas, do ambiente, como antes. O cofre que não abre não para os pagamentos: o aviso vai ao log, sem segredo, e o
+// worker segue com o ambiente.
+const ler = await leitorOuAmbiente(doAmbiente, INTEGRACOES_DA_MATRIZ.find((i) => i.id === "pagamento_online")?.variaveis ?? [],
+  (linha) => console.error(`${agora()} worker dos pagamentos: ${linha}`));
 
 const faltando = oQueFaltaParaOsPagamentos(ler);
 if (faltando.length > 0) {
