@@ -11,16 +11,16 @@ Em vez de responder roteiro por roteiro, percorra **uma jornada por vez**: o cam
 | [J03 — Estoque inicial e inventário](#j03) | 11 | 0 | 11 | 18 (7 / 11 / 0) |
 | [J04 — Transferência](#j04) | 10 | 0 | 10 | 3 (1 / 2 / 0) |
 | [J05 — Venda presencial](#j05) | 13 | 0 | 13 | 16 (6 / 10 / 0) |
-| [J06 — Cliente e fiscal](#j06) | 5 | 0 | 5 | 23 (13 / 9 / 1) |
+| [J06 — Cliente e fiscal](#j06) | 5 | 0 | 5 | 23 (13 / 10 / 0) |
 | [J07 — Devolução e troca](#j07) | 2 | 0 | 2 | 4 (1 / 3 / 0) |
 | [J08 — Caixa e financeiro](#j08) | 14 | 0 | 14 | 25 (10 / 15 / 0) |
 | [J09 — Site e retirada na loja](#j09) | 15 | 0 | 15 | 17 (5 / 12 / 0) |
 | [J10 — Ora Connect](#j10) | 14 | 0 | 14 | 12 (5 / 7 / 0) |
 | [J11 — Financeiras (PayJoy e Aiva)](#j11) | 5 | 0 | 5 | 10 (5 / 5 / 0) |
-| [J12 — Marketplaces e Meta](#j12) | 7 | 0 | 7 | 19 (7 / 9 / 3) |
+| [J12 — Marketplaces e Meta](#j12) | 7 | 0 | 7 | 19 (7 / 12 / 0) |
 | [J13 — Assistência](#j13) | 1 | 0 | 1 | 15 (12 / 3 / 0) |
 | [J14 — Metas e bônus](#j14) | 2 | 0 | 2 | 16 (12 / 4 / 0) |
-| [J15 — Operação e publicação](#j15) | 15 | 1 | 14 | 19 (0 / 13 / 6) |
+| [J15 — Operação e publicação](#j15) | 15 | 1 | 14 | 19 (0 / 14 / 5) |
 
 ## J01
 
@@ -118,7 +118,7 @@ Em vez de responder roteiro por roteiro, percorra **uma jornada por vez**: o cam
 
 **Cliente e fiscal.** O caminho: Cadastro rápido com nome e WhatsApp → reaproveitar o cliente → completar os dados para a nota → pedido de nota → emissor → XML e PDF → envio.
 
-**Os requisitos que os roteiros cobrem:** ORA-CRM-001 (🧪 testado), ORA-CRM-002 (🟡 parcial), ORA-CRM-003 (🧪 testado), ORA-CRM-004 (🧪 testado), ORA-CRM-005 (🧪 testado), ORA-CRM-009 (🟡 parcial), ORA-FISC-001 (🧪 testado), ORA-FISC-002 (🧪 testado), ORA-ONLINE-006 (🟡 parcial), ORA-OS-001 (🧪 testado), ORA-OS-002 (🟡 parcial), ORA-OS-003 (🧪 testado), ORA-OS-004 (🧪 testado), ORA-OS-006 (🧪 testado), ORA-PAY-001 (🟡 parcial), ORA-PAY-014 (🟡 parcial), ORA-PERF-003 (🧪 testado), ORA-PERF-004 (🟡 parcial), ORA-PERF-005 (🟡 parcial), ORA-POS-008 (🧪 testado), ORA-POS-011 (🧪 testado), ORA-WHATS-001 (⛔ bloqueado), ORA-WHATS-006 (🟡 parcial).
+**Os requisitos que os roteiros cobrem:** ORA-CRM-001 (🧪 testado), ORA-CRM-002 (🟡 parcial), ORA-CRM-003 (🧪 testado), ORA-CRM-004 (🧪 testado), ORA-CRM-005 (🧪 testado), ORA-CRM-009 (🟡 parcial), ORA-FISC-001 (🧪 testado), ORA-FISC-002 (🧪 testado), ORA-ONLINE-006 (🟡 parcial), ORA-OS-001 (🧪 testado), ORA-OS-002 (🟡 parcial), ORA-OS-003 (🧪 testado), ORA-OS-004 (🧪 testado), ORA-OS-006 (🧪 testado), ORA-PAY-001 (🟡 parcial), ORA-PAY-014 (🟡 parcial), ORA-PERF-003 (🧪 testado), ORA-PERF-004 (🟡 parcial), ORA-PERF-005 (🟡 parcial), ORA-POS-008 (🧪 testado), ORA-POS-011 (🧪 testado), ORA-WHATS-001 (🟡 parcial), ORA-WHATS-006 (🟡 parcial).
 
 | Lote | O que entrega | Roteiro | No ar | Resposta |
 |---|---|---|---|---|
@@ -227,7 +227,7 @@ Em vez de responder roteiro por roteiro, percorra **uma jornada por vez**: o cam
 
 **Marketplaces e Meta.** O caminho: Conta ligada → produto e estoque → pedido → reserva e baixa → entrega → tarifa e repasse → conciliação; anúncios → custo e atribuição.
 
-**Os requisitos que os roteiros cobrem:** ORA-CAT-002 (🧪 testado), ORA-FIN-006 (🟡 parcial), ORA-INV-004 (🟡 parcial), ORA-META-001 (🟡 parcial), ORA-META-002 (🟡 parcial), ORA-META-003 (🧪 testado), ORA-META-004 (🧪 testado), ORA-META-006 (🧪 testado), ORA-MKTPL-001 (⛔ bloqueado), ORA-MKTPL-002 (⛔ bloqueado), ORA-MKTPL-003 (🟡 parcial), ORA-MKTPL-004 (🟡 parcial), ORA-MKTPL-005 (🟡 parcial), ORA-MKTPL-006 (🟡 parcial), ORA-MKTPL-007 (⛔ bloqueado), ORA-MKTPL-008 (🟡 parcial), ORA-ONLINE-003 (🧪 testado), ORA-PAY-009 (🧪 testado), ORA-REPORT-008 (🧪 testado).
+**Os requisitos que os roteiros cobrem:** ORA-CAT-002 (🧪 testado), ORA-FIN-006 (🟡 parcial), ORA-INV-004 (🟡 parcial), ORA-META-001 (🟡 parcial), ORA-META-002 (🟡 parcial), ORA-META-003 (🧪 testado), ORA-META-004 (🧪 testado), ORA-META-006 (🧪 testado), ORA-MKTPL-001 (🟡 parcial), ORA-MKTPL-002 (🟡 parcial), ORA-MKTPL-003 (🟡 parcial), ORA-MKTPL-004 (🟡 parcial), ORA-MKTPL-005 (🟡 parcial), ORA-MKTPL-006 (🟡 parcial), ORA-MKTPL-007 (🟡 parcial), ORA-MKTPL-008 (🟡 parcial), ORA-ONLINE-003 (🧪 testado), ORA-PAY-009 (🧪 testado), ORA-REPORT-008 (🧪 testado).
 
 | Lote | O que entrega | Roteiro | No ar | Resposta |
 |---|---|---|---|---|
@@ -264,7 +264,7 @@ Em vez de responder roteiro por roteiro, percorra **uma jornada por vez**: o cam
 
 **Operação e publicação.** O caminho: Commit → CI → migration compatível → publicação → domínio e SHA → conferência → monitoramento → recuperação.
 
-**Os requisitos que os roteiros cobrem:** ORA-FISC-007 (⛔ bloqueado), ORA-FISC-008 (🟡 parcial), ORA-FISC-010 (⛔ bloqueado), ORA-META-005 (⛔ bloqueado), ORA-ONLINE-007 (⛔ bloqueado), ORA-ONLINE-008 (⛔ bloqueado), ORA-ORG-004 (🟡 parcial), ORA-PAY-013 (⛔ bloqueado), ORA-PAY-014 (🟡 parcial), ORA-QUAL-001 (🟡 parcial), ORA-QUAL-002 (🟡 parcial), ORA-QUAL-004 (🟡 parcial), ORA-QUAL-006 (🟡 parcial), ORA-QUAL-008 (🟡 parcial), ORA-QUAL-010 (🟡 parcial), ORA-QUAL-013 (🟡 parcial), ORA-QUAL-014 (🟡 parcial), ORA-REPORT-002 (🟡 parcial), ORA-REPORT-003 (🟡 parcial).
+**Os requisitos que os roteiros cobrem:** ORA-FISC-007 (⛔ bloqueado), ORA-FISC-008 (🟡 parcial), ORA-FISC-010 (⛔ bloqueado), ORA-META-005 (🟡 parcial), ORA-ONLINE-007 (⛔ bloqueado), ORA-ONLINE-008 (⛔ bloqueado), ORA-ORG-004 (🟡 parcial), ORA-PAY-013 (⛔ bloqueado), ORA-PAY-014 (🟡 parcial), ORA-QUAL-001 (🟡 parcial), ORA-QUAL-002 (🟡 parcial), ORA-QUAL-004 (🟡 parcial), ORA-QUAL-006 (🟡 parcial), ORA-QUAL-008 (🟡 parcial), ORA-QUAL-010 (🟡 parcial), ORA-QUAL-013 (🟡 parcial), ORA-QUAL-014 (🟡 parcial), ORA-REPORT-002 (🟡 parcial), ORA-REPORT-003 (🟡 parcial).
 
 | Lote | O que entrega | Roteiro | No ar | Resposta |
 |---|---|---|---|---|

@@ -5,7 +5,7 @@
 ## Placar
 
 <!-- placar: gerado por scripts/gerar-rastreabilidade.mjs a partir de status-requisitos.json; não editar à mão -->
-Dos 179 requisitos: **73 testados**, 78 parciais, 14 não iniciados, 12 bloqueados e 2 restrições respeitadas. Nenhum homologado: o aceite do proprietário e a revisão do Codex vêm depois de cada lote. Parcial não conta como pronto.
+Dos 179 requisitos: **73 testados**, 96 parciais, 1 não iniciado, 7 bloqueados e 2 restrições respeitadas. Nenhum homologado: o aceite do proprietário e a revisão do Codex vêm depois de cada lote. Parcial não conta como pronto.
 <!-- fim do placar -->
 
 ## O que já saiu do prompt

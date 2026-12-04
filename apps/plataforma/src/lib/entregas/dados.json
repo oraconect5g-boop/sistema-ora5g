@@ -4,10 +4,10 @@
   "total": 179,
   "homologados": 0,
   "contagem": {
-    "nao_iniciado": 14,
-    "parcial": 78,
+    "nao_iniciado": 1,
+    "parcial": 96,
     "testado": 73,
-    "bloqueado": 12,
+    "bloqueado": 7,
     "respeitado": 2
   },
   "lotes": [

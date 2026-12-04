@@ -1,6 +1,6 @@
 # ADR-028 — Os marketplaces pela API: a conta do vendedor, a reserva antes do anúncio e os pedidos pela fila
 
-- **Data:** 03/12/2026 · **Situação:** proposta (lote MKTPL-b; revisão do Codex e aceite do proprietário pendentes) · **Requisitos:** ORA-MKTPL-001, ORA-MKTPL-002, ORA-MKTPL-005 e ORA-MKTPL-007
+- **Data:** 03/12/2026 · **Situação:** proposta (lote MKTPL-b; no ar desde 04/12/2026 às 07:32 no `b9f370e` (lote 3), com a migration aplicada no `ora5g-dev` às 07:08; desligado até as chaves; revisão do Codex e aceite do proprietário pendentes; o worker dos marketplaces fora do crontab até o sim do proprietário) · **Requisitos:** ORA-MKTPL-001, ORA-MKTPL-002, ORA-MKTPL-005 e ORA-MKTPL-007
 - **Pedido do proprietário (03/12):** escrever as integrações do Mercado Livre, da Shopee e do TikTok Shop pela documentação oficial, desligadas até as chaves.
 - **Contrato:** só a documentação oficial, lida em 03/12/2026 e citada com o endereço no cabeçalho de cada adaptador (`apps/worker/src/marketplaces/<canal>/adaptador.ts`). O que a leitura não mostrou não foi suposto: a operação fica desligada e diz o motivo.
 - **Sobre:** o ADR-018 (os pedidos por arquivo) continua valendo; este é o caminho pela API, ao lado dele.

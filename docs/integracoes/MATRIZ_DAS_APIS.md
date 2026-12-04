@@ -1,6 +1,6 @@
 # A matriz das APIs: uma linha por integração
 
-**Atualizada em:** 04/12/2026 (a linha da Asaas: o estorno da desistência do pedido pago pelo site, ADR-032; antes, 03/12/2026: a linha nova da PicPay online, o Pix do pedido do site, ADR-030; a das maquininhas diz que a PicPay do balcão segue manual; antes, 25/11, lote PAY-015c: a linha da Asaas, com a assinatura no cartão; antes, o PAY-015b: o cartão no caixa; antes, o CONNECT-l: a linha da Nogle, com o Pix da Nogle na loja; antes, o PAY-015a: a linha da Asaas, com o Pix no caixa; antes, 23/11, lote REIN-d) · **Por:** Claude Code · **Revisor:** Codex · **Para:** o proprietário
+**Atualizada em:** 04/12/2026 (a coluna da publicação depois dos lotes 3, 4 e 5 no ar: o WhatsApp, a PicPay online, os marketplaces pela API, a Meta, o Google e a IA; antes, a linha da Asaas: o estorno da desistência do pedido pago pelo site, ADR-032; antes, 03/12/2026: a linha nova da PicPay online, o Pix do pedido do site, ADR-030; a das maquininhas diz que a PicPay do balcão segue manual; antes, 25/11, lote PAY-015c: a linha da Asaas, com a assinatura no cartão; antes, o PAY-015b: o cartão no caixa; antes, o CONNECT-l: a linha da Nogle, com o Pix da Nogle na loja; antes, o PAY-015a: a linha da Asaas, com o Pix no caixa; antes, 23/11, lote REIN-d) · **Por:** Claude Code · **Revisor:** Codex · **Para:** o proprietário
 
 **A fonte é o arquivo [`MATRIZ_DAS_APIS.json`](MATRIZ_DAS_APIS.json):** um teste confere que cada linha tem todas as colunas, que a situação é uma das sete da orientação de 18/11 e que cada variável existe no `.env.example`. Aqui aparecem só os **nomes** das variáveis, nunca os valores. Os fatos vêm da [lista de APIs](APIS_E_HABILITACOES_NECESSARIAS.md), da [referência da Nogle](NOGLE_API_REFERENCIA.md), do [ADR-020](../adr/ADR-020-integracoes-que-esperam-contrato.md), do código do worker e da PR #97. O que não se sabe fica "a confirmar", com quem confirma.
 
@@ -15,7 +15,7 @@
 | **Emissor fiscal (NFC-e, NF-e, NFS-e)** | bloqueio externo | Acessos dos emissores, certificados A1 e cadastro fiscal das filiais. Regime por filial, CFOP, CST/CSOSN e NCM dos produtos são dependências técnicas da configuração do emissor. | O Dono providencia os acessos. O contador orienta a parametrização técnica. | A preparação por filial e a fila fiscal já existem. A homologação do emissor precede a ativação da emissão automática. |
 | **WhatsApp Business Platform (Cloud API)** | configuração pendente | A verificação da empresa na Meta, o número habilitado, o token de usuário do sistema, o segredo do app, o token da verificação cadastrado no aviso do app e os modelos de utilidade aprovados (pedido, nota e pós-venda) | O proprietário, no Meta for Developers | Com as chaves no servidor, o Dono liga o número em Conversas do WhatsApp, Ajustes, e escolhe a finalidade de cada modelo aprovado; sem elas, tudo fica desligado e diz "aguardando chave" |
 | **Link de pagamento e Pix online (Asaas)** | parcial | A conta de teste da Asaas com uma chave Pix aleatória, a chave de API de teste e o e-mail dos avisos, gravados pelo comando da lista única (o sim para o teste veio em 25/11) | O proprietário | A conciliação com o extrato, sem a chave; o ensaio no sandbox espera a conta de teste |
-| **PicPay: Pix online do pedido do site** | código testado | O contrato do e-commerce da PicPay; as credenciais de teste (client_id e client_secret do "Teste Checkout API") e o token da URL de notificação, gravados no servidor pelo comando da lista única, nunca no chat | O proprietário, no Painel PicPay Empresas (com o contrato do e-commerce) | Tudo do lado do sistema: o código e os testes com fixtures; o pedido do site segue com a Asaas e com o pagamento na loja |
+| **PicPay: Pix online do pedido do site** | configuração pendente | O contrato do e-commerce da PicPay; as credenciais de teste (client_id e client_secret do "Teste Checkout API") e o token da URL de notificação, gravados no servidor pelo comando da lista única, nunca no chat | O proprietário, no Painel PicPay Empresas (com o contrato do e-commerce) | Tudo do lado do sistema: o código e os testes com fixtures; o pedido do site segue com a Asaas e com o pagamento na loja |
 | **PayJoy (financiamento do aparelho)** | bloqueio externo | O contrato e a documentação da conta da Ora; o valor e o prazo do repasse (P8) | A PayJoy, pelo proprietário | O modelo por capacidade (em preparação, aguardando contrato, em homologação, ativo), sem nenhum botão de aprovar que só grave sucesso local |
 | **Aiva (financiamento do aparelho)** | bloqueio externo | A documentação e a parceria pelo canal oficial; o valor e o prazo do repasse (P8) | A Aiva, pelo proprietário | O mesmo modelo por capacidade da PayJoy |
 | **QI Tech (crédito; extensão futura)** | não iniciado | O produto e a parceria da Ora, o acesso provisionado e os requisitos de produção | A QI Tech, pelo proprietário | Nada específico até a parceria |
@@ -24,17 +24,17 @@
 | **Shopee (marketplace)** | bloqueio externo | A conta de desenvolvedor, o app aprovado e a autorização da conta vendedora | O proprietário, no portal do canal | O mapeamento do catálogo e do estoque por canal no sistema; a ligação espera o app aprovado |
 | **TikTok Shop (marketplace)** | bloqueio externo | A conta de desenvolvedor, o app aprovado e a autorização da conta vendedora | O proprietário, no portal do canal | O mapeamento do catálogo e do estoque por canal no sistema; a ligação espera o app aprovado |
 | **Meta: gasto e atribuição dos anúncios (Marketing API)** | bloqueio externo | A verificação da empresa na Meta e o acesso à conta de anúncios | O proprietário | Nada: o arquivo já cobre a leitura; a API espera o acesso |
-| **Meta: eventos de conversão (Conversions API)** | código testado | O pixel da loja e o token da API de conversões (Gerenciador de Eventos), o sim do jurídico ao texto do aviso (D-048) e o sim do dono para agendar o worker | O proprietário (o Gerenciador de Eventos da Meta) e o jurídico (o texto do aviso) | Tudo o que não chama a Meta: o aviso, o registro e a fila; sem a chave, nada sai |
-| **Meta: comércio (catálogo no Facebook e no Instagram)** | código testado | A senha do feed no servidor, o catálogo no Commerce Manager e o feed programado cadastrado pelo dono | O administrador do servidor (a senha) e o proprietário (o Commerce Manager) | Publicar produtos e fotos na loja do site, que é a mesma base do feed; o feed fica pronto e fechado até a senha |
-| **Google Analytics 4 (Measurement Protocol)** | código testado | O ID da métrica e o segredo da API do Measurement Protocol do fluxo da web (GA4), o sim do jurídico ao texto do aviso (D-048) e o sim do dono para agendar o worker | O proprietário (o GA4) e o jurídico (o texto do aviso) | Tudo o que não chama o Google: o aviso, o registro e a fila; sem a chave, nada sai |
-| **Google Merchant Center (feed dos produtos)** | código testado | A senha do feed no servidor, a conta do Merchant Center da Ora com o site da loja e a fonte de dados (busca programada) cadastrada pelo dono | O administrador do servidor (a senha) e o proprietário (o Merchant Center) | Publicar produtos e fotos na loja do site, que é a mesma base do feed; o feed fica pronto e fechado até a senha |
+| **Meta: eventos de conversão (Conversions API)** | configuração pendente | O pixel da loja e o token da API de conversões (Gerenciador de Eventos), o sim do jurídico ao texto do aviso (D-048) e o sim do dono para agendar o worker | O proprietário (o Gerenciador de Eventos da Meta) e o jurídico (o texto do aviso) | Tudo o que não chama a Meta: o aviso, o registro e a fila; sem a chave, nada sai |
+| **Meta: comércio (catálogo no Facebook e no Instagram)** | configuração pendente | A senha do feed no servidor, o catálogo no Commerce Manager e o feed programado cadastrado pelo dono | O administrador do servidor (a senha) e o proprietário (o Commerce Manager) | Publicar produtos e fotos na loja do site, que é a mesma base do feed; o feed fica pronto e fechado até a senha |
+| **Google Analytics 4 (Measurement Protocol)** | configuração pendente | O ID da métrica e o segredo da API do Measurement Protocol do fluxo da web (GA4), o sim do jurídico ao texto do aviso (D-048) e o sim do dono para agendar o worker | O proprietário (o GA4) e o jurídico (o texto do aviso) | Tudo o que não chama o Google: o aviso, o registro e a fila; sem a chave, nada sai |
+| **Google Merchant Center (feed dos produtos)** | configuração pendente | A senha do feed no servidor, a conta do Merchant Center da Ora com o site da loja e a fonte de dados (busca programada) cadastrada pelo dono | O administrador do servidor (a senha) e o proprietário (o Merchant Center) | Publicar produtos e fotos na loja do site, que é a mesma base do feed; o feed fica pronto e fechado até a senha |
 | **Avisos no celular (Web Push)** | homologado | Nada (as quatro WEB_PUSH_* preenchidas, conferido só pelos nomes em 18/11) | Ninguém | Nada pendente |
 | **E-mail de envio (SMTP)** | configuração pendente | A caixa nao-responda@ora5g.com.br no cPanel e o SMTP no painel do Supabase, com os dois modelos de e-mail | O proprietário | O e-mail continua opcional no cadastro do cliente |
 | **Maquininhas PicPay POS e PagSeguro** | configuração pendente | Um extrato real de cada maquininha, como arquivo (18/11: nenhum carregado) | O proprietário | Nada: espera o arquivo |
 | **Extratos do banco e Pix** | configuração pendente | Um extrato real do banco; a decisão D-011 para a API | O proprietário | Nada: espera o arquivo |
 | **Frete, etiqueta e rastreio da loja online** | bloqueio externo | As decisões P10 e D-025 (o CNPJ da nota online, de onde sai o estoque, a transportadora) | O proprietário | A disponibilidade por loja e a retirada |
 | **Rein (sistema atual)** | publicado | As decisões do proprietário (a tabela de preço, o tipo das famílias e o código do produto) e o sim dele para a prévia; a planilha chegou em 23/11 e fica em ~/entrada/rein/, fora do GitHub | O proprietário | Tudo o que não usa o catálogo de verdade |
-| **IA pela API da Claude (atendimento e análises)** | código testado | A chave da API criada pelo proprietário no Claude Console (platform.claude.com, Settings, API keys), com a conta da Anthropic com crédito e os termos comerciais aceitos (o uso dos dados pela API), colada na central em Integrações; o orçamento do mês e as funções que o Dono liga em IA | O proprietário, no Claude Console da Anthropic | Tudo do lado do sistema: o código, os testes com as respostas gravadas e a tela; sem a chave, nada sai e a tela diz "aguardando chave" |
+| **IA pela API da Claude (atendimento e análises)** | configuração pendente | A chave da API criada pelo proprietário no Claude Console (platform.claude.com, Settings, API keys), com a conta da Anthropic com crédito e os termos comerciais aceitos (o uso dos dados pela API), colada na central em Integrações; o orçamento do mês e as funções que o Dono liga em IA | O proprietário, no Claude Console da Anthropic | Tudo do lado do sistema: o código, os testes com as respostas gravadas e a tela; sem a chave, nada sai e a tela diz "aguardando chave" |
 | **Monitoramento de erros** | não iniciado | A escolha (opcional) | O proprietário | Nada |
 
 ## Cada API, coluna por coluna
@@ -124,7 +124,7 @@
 | Aviso (webhook) ou reconsulta | O aviso verificado traz as mensagens recebidas e a situação de cada envio (enviado, entregue, lido, falhou); o worker confere a assinatura de novo antes de aplicar |
 | Conciliação | A situação de cada envio (enviado, entregue, lido, falhou) contra a fila |
 | Testes | packages/banco/src/whatsapp-caixa.test.ts, apps/worker/src/whatsapp/*.test.ts, apps/plataforma/src/app/api/whatsapp/aviso/route.test.ts e apps/plataforma/src/app/atendimento/atendimento.test.ts |
-| Publicação | Não publicado: a migration da caixa de entrada não está aplicada e o worker do WhatsApp não está no crontab; o botão que abre a conversa pronta está no ar |
+| Publicação | No ar desde 04/12 às 07:32 (b9f370e, lote 3), desligado até as chaves: a caixa de entrada, a rota do aviso e os ajustes; a migration aplicada no ora5g-dev às 07:08; o worker do WhatsApp fora do crontab até o sim do proprietário; o botão que abre a conversa pronta segue no ar |
 | Homologação | Não homologado |
 
 ### Link de pagamento e Pix online (Asaas)
@@ -168,7 +168,7 @@
 | Aviso (webhook) ou reconsulta | O aviso (com o token conferido pelo banco) só leva à consulta da cobrança; só a consulta confirma, conferindo a cobrança, o id, o valor e a passagem da situação; sem aviso, a conferência periódica acha o pagamento |
 | Conciliação | O que não fecha (o pago depois de cancelado, o estorno parcial, a contestação, o estorno sem resposta, outro valor) vira divergência em Reservas do site; o financeiro mostra o recebido pelo site de cada provedor à parte (a PicPay não informa o líquido na consulta); o extrato da PicPay fecha o dia (a fazer) |
 | Testes | apps/worker/src/pagamentos/picpay/ (cliente, configuração, processar e ponta-a-ponta, com as fixtures no formato oficial); packages/banco/src/picpay-cobranca-online.test.ts; apps/plataforma/src/app/api/pagamentos/picpay/route.test.ts; apps/plataforma/src/app/loja/carrinho; apps/plataforma/src/app/reservas-do-site/reservas.test.ts; apps/plataforma/src/app/financeiro/financeiro.test.ts |
-| Publicação | Não publicado (branch integ/picpay-03dez); a migration não aplicada |
+| Publicação | No ar desde 04/12 às 07:32 (b9f370e, lote 3), desligado até o contrato e as chaves; a migration aplicada no ora5g-dev às 07:08; o worker da PicPay fora do crontab até o sim do proprietário |
 | Homologação | Não homologado |
 
 ### PayJoy (financiamento do aparelho)
@@ -278,7 +278,7 @@
 | Aviso (webhook) ou reconsulta | O aviso do canal leva à reconsulta do recurso avisado |
 | Conciliação | O repasse do canal contra o pedido; hoje pelo arquivo |
 | Testes | apps/worker/src/marketplaces/adaptadores.test.ts; os testes da importação por arquivo |
-| Publicação | A importação por arquivo está no ar (/relatorios/marketplaces e /relatorios/canais) |
+| Publicação | A importação por arquivo está no ar (/relatorios/marketplaces e /relatorios/canais); a integração pela API está no ar desde 04/12 às 07:32 (b9f370e, lote 3), desligada até as chaves; o worker dos marketplaces fora do crontab até o sim do proprietário |
 | Homologação | Não homologado |
 
 ### Shopee (marketplace)
@@ -300,7 +300,7 @@
 | Aviso (webhook) ou reconsulta | O aviso do canal leva à reconsulta do recurso avisado |
 | Conciliação | O repasse do canal contra o pedido; hoje pelo arquivo |
 | Testes | apps/worker/src/marketplaces/adaptadores.test.ts; os testes da importação por arquivo |
-| Publicação | A importação por arquivo está no ar (/relatorios/marketplaces e /relatorios/canais) |
+| Publicação | A importação por arquivo está no ar (/relatorios/marketplaces e /relatorios/canais); o adaptador da API está no ar desde 04/12 às 07:32 (b9f370e, lote 3), bloqueado por inteiro até o contrato conferido |
 | Homologação | Não homologado |
 
 ### TikTok Shop (marketplace)
@@ -322,7 +322,7 @@
 | Aviso (webhook) ou reconsulta | O aviso do canal leva à reconsulta do recurso avisado |
 | Conciliação | O repasse do canal contra o pedido; hoje pelo arquivo |
 | Testes | apps/worker/src/marketplaces/adaptadores.test.ts; os testes da importação por arquivo |
-| Publicação | A importação por arquivo está no ar (/relatorios/marketplaces e /relatorios/canais) |
+| Publicação | A importação por arquivo está no ar (/relatorios/marketplaces e /relatorios/canais); a conexão pela API e os avisos assinados estão no ar desde 04/12 às 07:32 (b9f370e, lote 3), desligados até as chaves; os pedidos, o preço e o estoque pela API seguem bloqueados |
 | Homologação | Não homologado |
 
 ### Meta: gasto e atribuição dos anúncios (Marketing API)
@@ -366,7 +366,7 @@
 | Aviso (webhook) ou reconsulta | Não se aplica (envio); a resposta diz quantos eventos a Meta recebeu |
 | Conciliação | Não se aplica; cada evento guarda a situação em cada destino (enviado, recusado, falhou ou sem consentimento) |
 | Testes | apps/worker/src/meta/conversoes.test.ts; apps/worker/src/medicao/processar.test.ts; packages/banco/src/medicao-e-feeds.test.ts; apps/plataforma/src/app/loja/medicao.test.ts; apps/plataforma/src/lib/loja/medicao.test.ts |
-| Publicação | Nada ligado: na branch integ/meta-google-03dez (INTEG-MG, 03/12), à espera do merge, da migration da medição e da publicação |
+| Publicação | No ar desde 04/12 às 07:32 (b9f370e, lote 3), desligado até as chaves e o D-048; a migration da medição aplicada no ora5g-dev às 07:08; o worker da medição fora do crontab até o sim do proprietário |
 | Homologação | Não homologado |
 
 ### Meta: comércio (catálogo no Facebook e no Instagram)
@@ -388,7 +388,7 @@
 | Aviso (webhook) ou reconsulta | Reconsulta: a Meta busca o feed no horário marcado pelo dono |
 | Conciliação | Não se aplica; o preço e a disponibilidade vêm do banco a cada busca |
 | Testes | apps/plataforma/src/lib/loja/feeds.test.ts; apps/plataforma/src/lib/loja/feeds-no-servidor.test.ts; packages/banco/src/medicao-e-feeds.test.ts |
-| Publicação | Nada ligado: na branch integ/meta-google-03dez (INTEG-MG, 03/12), à espera do merge, da migration da medição e da publicação |
+| Publicação | No ar desde 04/12 às 07:32 (b9f370e, lote 3), desligado: o feed responde 404 até a senha dele no servidor; a migration aplicada no ora5g-dev às 07:08 |
 | Homologação | Não homologado |
 
 ### Google Analytics 4 (Measurement Protocol)
@@ -410,7 +410,7 @@
 | Aviso (webhook) ou reconsulta | Não se aplica (envio) |
 | Conciliação | Não se aplica; cada evento guarda a situação em cada destino |
 | Testes | apps/worker/src/google/ga4.test.ts; apps/worker/src/medicao/processar.test.ts; packages/banco/src/medicao-e-feeds.test.ts; apps/plataforma/src/app/loja/medicao.test.ts |
-| Publicação | Nada ligado: na branch integ/meta-google-03dez (INTEG-MG, 03/12), à espera do merge, da migration da medição e da publicação |
+| Publicação | No ar desde 04/12 às 07:32 (b9f370e, lote 3), desligado até as chaves e o D-048; a migration da medição aplicada no ora5g-dev às 07:08; o worker da medição fora do crontab até o sim do proprietário |
 | Homologação | Não homologado |
 
 ### Google Merchant Center (feed dos produtos)
@@ -432,7 +432,7 @@
 | Aviso (webhook) ou reconsulta | Reconsulta: o Merchant Center busca o feed no horário marcado pelo dono |
 | Conciliação | Não se aplica; o preço e a disponibilidade vêm do banco a cada busca |
 | Testes | apps/plataforma/src/lib/loja/feeds.test.ts; apps/plataforma/src/lib/loja/feeds-no-servidor.test.ts; packages/banco/src/medicao-e-feeds.test.ts |
-| Publicação | Nada ligado: na branch integ/meta-google-03dez (INTEG-MG, 03/12), à espera do merge, da migration da medição e da publicação |
+| Publicação | No ar desde 04/12 às 07:32 (b9f370e, lote 3), desligado: o feed responde 404 até a senha dele no servidor; a migration aplicada no ora5g-dev às 07:08 |
 | Homologação | Não homologado |
 
 ### Avisos no celular (Web Push)
@@ -586,7 +586,7 @@
 | Aviso (webhook) ou reconsulta | Não se aplica (a resposta vem na mesma chamada) |
 | Conciliação | O custo estimado de cada chamada (os tokens que a API devolve, pela tabela de preços) fica no banco, por função e por dia; o Dono compara com o uso no Claude Console |
 | Testes | packages/dominio/src/integracoes/ia/ia.test.ts; packages/banco/src/ia.test.ts e o inventário de autorização; apps/worker/src/ia/ (cliente, processar, executar e ponta-a-ponta, com as respostas no formato oficial); apps/plataforma/src/app/ia e src/lib/ia |
-| Publicação | Não publicado (branch integ/ia-03dez); a migration não aplicada |
+| Publicação | No ar desde 04/12 às 10:01 (df3efcc, lote 4), desligada até a chave; a migration aplicada no ora5g-dev às 09:40; a sugestão na conversa do WhatsApp desde as 12:24 (eefda4c, lote 5); o worker da IA fora do crontab até o sim do proprietário |
 | Homologação | Não homologado |
 
 ### Monitoramento de erros

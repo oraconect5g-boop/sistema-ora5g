@@ -1,6 +1,6 @@
 # ADR-029 — O WhatsApp oficial (Cloud API) e a caixa de entrada no CRM
 
-- **Data:** 03/12/2026 · **Situação:** proposta (lote WHATS-b, branch `integ/whatsapp-03dez`; sem publicar) · **Requisitos:** ORA-WHATS-001 a 006; ORA-WHATS-007 e 008 só como ganchos desligados
+- **Data:** 03/12/2026 · **Situação:** proposta (lote WHATS-b; no ar desde 04/12/2026 às 07:32 no `b9f370e` (lote 3), com a migration aplicada no `ora5g-dev` às 07:08; desligado até as chaves; o worker do WhatsApp fora do crontab até o sim do proprietário) · **Requisitos:** ORA-WHATS-001 a 006; ORA-WHATS-007 e 008 só como ganchos desligados
 - **Decisão do proprietário (03/12):** escrever a integração agora, em paralelo com outras quatro; nenhuma mensagem sem consentimento e nada de disparo em massa; o aviso (webhook) entra por uma rota pública do app que só confere a assinatura e enfileira, sem a chave secreta do Supabase.
 - **Contrato:** só a documentação oficial da Meta, lida em 03/12/2026 (as páginas estão no cabeçalho de `apps/worker/src/whatsapp/meta.ts`): o envio de mensagens (`POST /<versão>/<PHONE_NUMBER_ID>/messages`, `Bearer`), as mensagens de texto e de documento, os modelos (categorias, gestão e a lista `GET /<WABA_ID>/message_templates`), o consentimento (opt-in), os códigos de erro, e os avisos (o desafio `hub.mode`/`hub.verify_token`/`hub.challenge`, a assinatura `X-Hub-Signature-256` com o segredo do app, as mensagens e a situação de cada envio). Nada foi chamado de verdade: os testes usam uma Meta de mentira local.
 

@@ -1506,10 +1506,10 @@
     }
   },
   "contagem_dos_estados": {
-    "nao_iniciado": 14,
-    "parcial": 78,
+    "nao_iniciado": 1,
+    "parcial": 96,
     "testado": 73,
-    "bloqueado": 12,
+    "bloqueado": 7,
     "respeitado": 2
   },
   "requisitos": {
@@ -2344,7 +2344,7 @@
     "ORA-PERF-010": {
       "titulo": "IA recomenda campanhas/metas com aprovação humana",
       "prioridade": "P2",
-      "estado": "nao_iniciado",
+      "estado": "parcial",
       "lote": "L9 metas/comissões",
       "bloqueio_externo": null,
       "revisado_codex": false,
@@ -2578,7 +2578,7 @@
     "ORA-ONLINE-005": {
       "titulo": "Devolução, arrependimento e reembolso de venda online",
       "prioridade": "P1",
-      "estado": "nao_iniciado",
+      "estado": "parcial",
       "lote": "L13 loja online",
       "bloqueio_externo": null,
       "revisado_codex": false,
@@ -2614,7 +2614,7 @@
     "ORA-MKTPL-001": {
       "titulo": "Preparar adaptadores separados Mercado Livre/Shopee/TikTok Shop",
       "prioridade": "P1",
-      "estado": "bloqueado",
+      "estado": "parcial",
       "lote": "MKTPL-a (17/11; ADR-018)",
       "bloqueio_externo": "contrato e aplicativo aprovado de cada canal (Mercado Livre, Shopee, TikTok Shop)",
       "revisado_codex": false,
@@ -2623,7 +2623,7 @@
     "ORA-MKTPL-002": {
       "titulo": "Sincronizar SKU/preço/estoque/anúncio conforme recursos",
       "prioridade": "P1",
-      "estado": "bloqueado",
+      "estado": "parcial",
       "lote": "MKTPL-a (17/11; ADR-018)",
       "bloqueio_externo": "contrato de cada canal; a baixa do estoque pelo pedido do canal é decisão do proprietário",
       "revisado_codex": false,
@@ -2668,7 +2668,7 @@
     "ORA-MKTPL-007": {
       "titulo": "Sincronização near-real-time por webhooks/adapters",
       "prioridade": "P2",
-      "estado": "bloqueado",
+      "estado": "parcial",
       "lote": "MKTPL-a (17/11; ADR-018)",
       "bloqueio_externo": "contrato de cada canal",
       "revisado_codex": false,
@@ -2686,7 +2686,7 @@
     "ORA-WHATS-001": {
       "titulo": "WhatsApp Business Platform oficial conectado ao CRM",
       "prioridade": "P1",
-      "estado": "bloqueado",
+      "estado": "parcial",
       "lote": "K1c envio da nota pelo WhatsApp (14/11); INTEG-a (16/11): #88, conferência antes de expedir; WHATS-a (17/11): o executável do worker, ligado à fila e desligado sem a Meta",
       "bloqueio_externo": "Meta: verificação da empresa, número, token, modelo de utilidade aprovado (lista de integrações)",
       "revisado_codex": false,
@@ -2695,7 +2695,7 @@
     "ORA-WHATS-002": {
       "titulo": "Caixa de entrada multiatendente com atribuição à loja/vendedor",
       "prioridade": "P1",
-      "estado": "nao_iniciado",
+      "estado": "parcial",
       "lote": "L15 WhatsApp",
       "bloqueio_externo": null,
       "revisado_codex": false,
@@ -2704,7 +2704,7 @@
     "ORA-WHATS-003": {
       "titulo": "Leads orgânicos e pagos identificados por origem consentida",
       "prioridade": "P1",
-      "estado": "nao_iniciado",
+      "estado": "parcial",
       "lote": "L15 WhatsApp",
       "bloqueio_externo": null,
       "revisado_codex": false,
@@ -2713,7 +2713,7 @@
     "ORA-WHATS-004": {
       "titulo": "Histórico 360 de conversas/negócios por cliente",
       "prioridade": "P1",
-      "estado": "nao_iniciado",
+      "estado": "parcial",
       "lote": "L15 WhatsApp",
       "bloqueio_externo": null,
       "revisado_codex": false,
@@ -2722,7 +2722,7 @@
     "ORA-WHATS-005": {
       "titulo": "Respostas rápidas, etiquetas, SLA e repasse para humano",
       "prioridade": "P1",
-      "estado": "nao_iniciado",
+      "estado": "parcial",
       "lote": "L15 WhatsApp",
       "bloqueio_externo": null,
       "revisado_codex": false,
@@ -2740,7 +2740,7 @@
     "ORA-WHATS-007": {
       "titulo": "IA supervisionada para qualificação e sugestão de respostas",
       "prioridade": "P2",
-      "estado": "nao_iniciado",
+      "estado": "parcial",
       "lote": "L15 WhatsApp",
       "bloqueio_externo": null,
       "revisado_codex": false,
@@ -2749,7 +2749,7 @@
     "ORA-WHATS-008": {
       "titulo": "Recuperação de carrinho e pós-venda sob consentimento",
       "prioridade": "P2",
-      "estado": "nao_iniciado",
+      "estado": "parcial",
       "lote": "L15 WhatsApp",
       "bloqueio_externo": null,
       "revisado_codex": false,
@@ -2794,7 +2794,7 @@
     "ORA-META-005": {
       "titulo": "Conversions API/eventos com consentimento e dedupe",
       "prioridade": "P2",
-      "estado": "bloqueado",
+      "estado": "parcial",
       "lote": "L16 Meta Ads; ADAPT-a (17/11): bloqueado com o que falta (ADR-020)",
       "bloqueio_externo": "a conta de anúncios, a autorização e a base legal do consentimento (D-022, D-048)",
       "revisado_codex": false,
@@ -2821,7 +2821,7 @@
     "ORA-AI-002": {
       "titulo": "IA auxilia atendimento e qualificação de leads",
       "prioridade": "P2",
-      "estado": "nao_iniciado",
+      "estado": "parcial",
       "lote": "L17 IA assistiva",
       "bloqueio_externo": null,
       "revisado_codex": false,
@@ -2830,7 +2830,7 @@
     "ORA-AI-003": {
       "titulo": "IA sugere produtos, respostas e roteamento de cliente",
       "prioridade": "P2",
-      "estado": "nao_iniciado",
+      "estado": "parcial",
       "lote": "L17 IA assistiva",
       "bloqueio_externo": null,
       "revisado_codex": false,
@@ -2839,7 +2839,7 @@
     "ORA-AI-004": {
       "titulo": "IA resume campanhas, metas e falhas operacionais",
       "prioridade": "P2",
-      "estado": "nao_iniciado",
+      "estado": "parcial",
       "lote": "L17 IA assistiva",
       "bloqueio_externo": null,
       "revisado_codex": false,
@@ -2857,7 +2857,7 @@
     "ORA-AI-006": {
       "titulo": "Controle de custo por chamada de modelo e retenção",
       "prioridade": "P2",
-      "estado": "nao_iniciado",
+      "estado": "parcial",
       "lote": "L17 IA assistiva",
       "bloqueio_externo": null,
       "revisado_codex": false,
@@ -2866,7 +2866,7 @@
     "ORA-AI-007": {
       "titulo": "Avaliação de qualidade e red-team de agentes",
       "prioridade": "P2",
-      "estado": "nao_iniciado",
+      "estado": "parcial",
       "lote": "L17 IA assistiva",
       "bloqueio_externo": null,
       "revisado_codex": false,

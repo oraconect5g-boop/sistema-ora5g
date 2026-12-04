@@ -1,6 +1,6 @@
 {
   "atualizado_em": "2026-12-04",
-  "lote": "Devolução pelo site (04/12)",
+  "lote": "Rastreabilidade dos lotes 3, 4 e 5 (04/12)",
   "origem": "a orientação do proprietário de 18/11 (seção 4) e a reanálise do Codex de 18/11; os fatos vêm de docs/integracoes/APIS_E_HABILITACOES_NECESSARIAS.md, docs/integracoes/NOGLE_API_REFERENCIA.md, docs/adr/ADR-020-integracoes-que-esperam-contrato.md, do código do worker e da PR #97 (PRIORIDADES_BASE_REAL_E_APIS_FINANCEIRAS_2026-11-14.md)",
   "situacoes": [
     "não iniciado",
@@ -141,7 +141,7 @@
       "aviso_ou_reconsulta": "O aviso verificado traz as mensagens recebidas e a situação de cada envio (enviado, entregue, lido, falhou); o worker confere a assinatura de novo antes de aplicar",
       "conciliacao": "A situação de cada envio (enviado, entregue, lido, falhou) contra a fila",
       "testes": "packages/banco/src/whatsapp-caixa.test.ts, apps/worker/src/whatsapp/*.test.ts, apps/plataforma/src/app/api/whatsapp/aviso/route.test.ts e apps/plataforma/src/app/atendimento/atendimento.test.ts",
-      "publicacao": "Não publicado: a migration da caixa de entrada não está aplicada e o worker do WhatsApp não está no crontab; o botão que abre a conversa pronta está no ar",
+      "publicacao": "No ar desde 04/12 às 07:32 (b9f370e, lote 3), desligado até as chaves: a caixa de entrada, a rota do aviso e os ajustes; a migration aplicada no ora5g-dev às 07:08; o worker do WhatsApp fora do crontab até o sim do proprietário; o botão que abre a conversa pronta segue no ar",
       "homologacao": "Não homologado",
       "pode_prosseguir": "Com as chaves no servidor, o Dono liga o número em Conversas do WhatsApp, Ajustes, e escolhe a finalidade de cada modelo aprovado; sem elas, tudo fica desligado e diz \"aguardando chave\"",
       "situacao": "configuração pendente"
@@ -196,10 +196,10 @@
       "aviso_ou_reconsulta": "O aviso (com o token conferido pelo banco) só leva à consulta da cobrança; só a consulta confirma, conferindo a cobrança, o id, o valor e a passagem da situação; sem aviso, a conferência periódica acha o pagamento",
       "conciliacao": "O que não fecha (o pago depois de cancelado, o estorno parcial, a contestação, o estorno sem resposta, outro valor) vira divergência em Reservas do site; o financeiro mostra o recebido pelo site de cada provedor à parte (a PicPay não informa o líquido na consulta); o extrato da PicPay fecha o dia (a fazer)",
       "testes": "apps/worker/src/pagamentos/picpay/ (cliente, configuração, processar e ponta-a-ponta, com as fixtures no formato oficial); packages/banco/src/picpay-cobranca-online.test.ts; apps/plataforma/src/app/api/pagamentos/picpay/route.test.ts; apps/plataforma/src/app/loja/carrinho; apps/plataforma/src/app/reservas-do-site/reservas.test.ts; apps/plataforma/src/app/financeiro/financeiro.test.ts",
-      "publicacao": "Não publicado (branch integ/picpay-03dez); a migration não aplicada",
+      "publicacao": "No ar desde 04/12 às 07:32 (b9f370e, lote 3), desligado até o contrato e as chaves; a migration aplicada no ora5g-dev às 07:08; o worker da PicPay fora do crontab até o sim do proprietário",
       "homologacao": "Não homologado",
       "pode_prosseguir": "Tudo do lado do sistema: o código e os testes com fixtures; o pedido do site segue com a Asaas e com o pagamento na loja",
-      "situacao": "código testado"
+      "situacao": "configuração pendente"
     },
     {
       "id": "payjoy",
@@ -316,7 +316,7 @@
       "aviso_ou_reconsulta": "O aviso do canal leva à reconsulta do recurso avisado",
       "conciliacao": "O repasse do canal contra o pedido; hoje pelo arquivo",
       "testes": "apps/worker/src/marketplaces/adaptadores.test.ts; os testes da importação por arquivo",
-      "publicacao": "A importação por arquivo está no ar (/relatorios/marketplaces e /relatorios/canais)",
+      "publicacao": "A importação por arquivo está no ar (/relatorios/marketplaces e /relatorios/canais); a integração pela API está no ar desde 04/12 às 07:32 (b9f370e, lote 3), desligada até as chaves; o worker dos marketplaces fora do crontab até o sim do proprietário",
       "homologacao": "Não homologado",
       "pode_prosseguir": "O mapeamento do catálogo e do estoque por canal no sistema; a ligação espera o app aprovado",
       "situacao": "bloqueio externo"
@@ -344,7 +344,7 @@
       "aviso_ou_reconsulta": "O aviso do canal leva à reconsulta do recurso avisado",
       "conciliacao": "O repasse do canal contra o pedido; hoje pelo arquivo",
       "testes": "apps/worker/src/marketplaces/adaptadores.test.ts; os testes da importação por arquivo",
-      "publicacao": "A importação por arquivo está no ar (/relatorios/marketplaces e /relatorios/canais)",
+      "publicacao": "A importação por arquivo está no ar (/relatorios/marketplaces e /relatorios/canais); o adaptador da API está no ar desde 04/12 às 07:32 (b9f370e, lote 3), bloqueado por inteiro até o contrato conferido",
       "homologacao": "Não homologado",
       "pode_prosseguir": "O mapeamento do catálogo e do estoque por canal no sistema; a ligação espera o app aprovado",
       "situacao": "bloqueio externo"
@@ -372,7 +372,7 @@
       "aviso_ou_reconsulta": "O aviso do canal leva à reconsulta do recurso avisado",
       "conciliacao": "O repasse do canal contra o pedido; hoje pelo arquivo",
       "testes": "apps/worker/src/marketplaces/adaptadores.test.ts; os testes da importação por arquivo",
-      "publicacao": "A importação por arquivo está no ar (/relatorios/marketplaces e /relatorios/canais)",
+      "publicacao": "A importação por arquivo está no ar (/relatorios/marketplaces e /relatorios/canais); a conexão pela API e os avisos assinados estão no ar desde 04/12 às 07:32 (b9f370e, lote 3), desligados até as chaves; os pedidos, o preço e o estoque pela API seguem bloqueados",
       "homologacao": "Não homologado",
       "pode_prosseguir": "O mapeamento do catálogo e do estoque por canal no sistema; a ligação espera o app aprovado",
       "situacao": "bloqueio externo"
@@ -427,10 +427,10 @@
       "aviso_ou_reconsulta": "Não se aplica (envio); a resposta diz quantos eventos a Meta recebeu",
       "conciliacao": "Não se aplica; cada evento guarda a situação em cada destino (enviado, recusado, falhou ou sem consentimento)",
       "testes": "apps/worker/src/meta/conversoes.test.ts; apps/worker/src/medicao/processar.test.ts; packages/banco/src/medicao-e-feeds.test.ts; apps/plataforma/src/app/loja/medicao.test.ts; apps/plataforma/src/lib/loja/medicao.test.ts",
-      "publicacao": "Nada ligado: na branch integ/meta-google-03dez (INTEG-MG, 03/12), à espera do merge, da migration da medição e da publicação",
+      "publicacao": "No ar desde 04/12 às 07:32 (b9f370e, lote 3), desligado até as chaves e o D-048; a migration da medição aplicada no ora5g-dev às 07:08; o worker da medição fora do crontab até o sim do proprietário",
       "homologacao": "Não homologado",
       "pode_prosseguir": "Tudo o que não chama a Meta: o aviso, o registro e a fila; sem a chave, nada sai",
-      "situacao": "código testado"
+      "situacao": "configuração pendente"
     },
     {
       "id": "meta_comercio",
@@ -452,10 +452,10 @@
       "aviso_ou_reconsulta": "Reconsulta: a Meta busca o feed no horário marcado pelo dono",
       "conciliacao": "Não se aplica; o preço e a disponibilidade vêm do banco a cada busca",
       "testes": "apps/plataforma/src/lib/loja/feeds.test.ts; apps/plataforma/src/lib/loja/feeds-no-servidor.test.ts; packages/banco/src/medicao-e-feeds.test.ts",
-      "publicacao": "Nada ligado: na branch integ/meta-google-03dez (INTEG-MG, 03/12), à espera do merge, da migration da medição e da publicação",
+      "publicacao": "No ar desde 04/12 às 07:32 (b9f370e, lote 3), desligado: o feed responde 404 até a senha dele no servidor; a migration aplicada no ora5g-dev às 07:08",
       "homologacao": "Não homologado",
       "pode_prosseguir": "Publicar produtos e fotos na loja do site, que é a mesma base do feed; o feed fica pronto e fechado até a senha",
-      "situacao": "código testado"
+      "situacao": "configuração pendente"
     },
     {
       "id": "google_ga4",
@@ -478,10 +478,10 @@
       "aviso_ou_reconsulta": "Não se aplica (envio)",
       "conciliacao": "Não se aplica; cada evento guarda a situação em cada destino",
       "testes": "apps/worker/src/google/ga4.test.ts; apps/worker/src/medicao/processar.test.ts; packages/banco/src/medicao-e-feeds.test.ts; apps/plataforma/src/app/loja/medicao.test.ts",
-      "publicacao": "Nada ligado: na branch integ/meta-google-03dez (INTEG-MG, 03/12), à espera do merge, da migration da medição e da publicação",
+      "publicacao": "No ar desde 04/12 às 07:32 (b9f370e, lote 3), desligado até as chaves e o D-048; a migration da medição aplicada no ora5g-dev às 07:08; o worker da medição fora do crontab até o sim do proprietário",
       "homologacao": "Não homologado",
       "pode_prosseguir": "Tudo o que não chama o Google: o aviso, o registro e a fila; sem a chave, nada sai",
-      "situacao": "código testado"
+      "situacao": "configuração pendente"
     },
     {
       "id": "google_merchant",
@@ -503,10 +503,10 @@
       "aviso_ou_reconsulta": "Reconsulta: o Merchant Center busca o feed no horário marcado pelo dono",
       "conciliacao": "Não se aplica; o preço e a disponibilidade vêm do banco a cada busca",
       "testes": "apps/plataforma/src/lib/loja/feeds.test.ts; apps/plataforma/src/lib/loja/feeds-no-servidor.test.ts; packages/banco/src/medicao-e-feeds.test.ts",
-      "publicacao": "Nada ligado: na branch integ/meta-google-03dez (INTEG-MG, 03/12), à espera do merge, da migration da medição e da publicação",
+      "publicacao": "No ar desde 04/12 às 07:32 (b9f370e, lote 3), desligado: o feed responde 404 até a senha dele no servidor; a migration aplicada no ora5g-dev às 07:08",
       "homologacao": "Não homologado",
       "pode_prosseguir": "Publicar produtos e fotos na loja do site, que é a mesma base do feed; o feed fica pronto e fechado até a senha",
-      "situacao": "código testado"
+      "situacao": "configuração pendente"
     },
     {
       "id": "web_push",
@@ -677,10 +677,10 @@
       "aviso_ou_reconsulta": "Não se aplica (a resposta vem na mesma chamada)",
       "conciliacao": "O custo estimado de cada chamada (os tokens que a API devolve, pela tabela de preços) fica no banco, por função e por dia; o Dono compara com o uso no Claude Console",
       "testes": "packages/dominio/src/integracoes/ia/ia.test.ts; packages/banco/src/ia.test.ts e o inventário de autorização; apps/worker/src/ia/ (cliente, processar, executar e ponta-a-ponta, com as respostas no formato oficial); apps/plataforma/src/app/ia e src/lib/ia",
-      "publicacao": "Não publicado (branch integ/ia-03dez); a migration não aplicada",
+      "publicacao": "No ar desde 04/12 às 10:01 (df3efcc, lote 4), desligada até a chave; a migration aplicada no ora5g-dev às 09:40; a sugestão na conversa do WhatsApp desde as 12:24 (eefda4c, lote 5); o worker da IA fora do crontab até o sim do proprietário",
       "homologacao": "Não homologado",
       "pode_prosseguir": "Tudo do lado do sistema: o código, os testes com as respostas gravadas e a tela; sem a chave, nada sai e a tela diz \"aguardando chave\"",
-      "situacao": "código testado"
+      "situacao": "configuração pendente"
     },
     {
       "id": "monitoramento",
