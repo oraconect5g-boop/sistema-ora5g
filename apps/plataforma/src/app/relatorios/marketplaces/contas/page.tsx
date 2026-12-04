@@ -28,7 +28,7 @@ const motivo = (m: string | null) => (m ? m.replace(/_/g, " ") : null);
 function Conectar({ caminho, texto }: { caminho: string; texto: string }) {
   return (
     <form action={`/api/marketplaces/${caminho}/conectar`} method="post">
-      <Botao type="submit" tamanho="sm" variante="secundario" enquanto="Abrindo o canal…"><PlugZap className="size-4" aria-hidden />{texto}</Botao>
+      <Botao type="submit" tamanho="sm" variante="secundario"><PlugZap className="size-4" aria-hidden />{texto}</Botao>
     </form>
   );
 }
