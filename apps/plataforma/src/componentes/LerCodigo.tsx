@@ -26,12 +26,17 @@ export function LerCodigo({ alvo, enviar = true }: { alvo: string; enviar?: bool
     const detector = new Construtor({ formats: FORMATOS });
     (async () => {
       try {
-        fluxo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-        if (!ativo || !video.current) return;
+        const recebido = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        if (!ativo || !video.current) {
+          recebido.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        fluxo = recebido;
         video.current.srcObject = fluxo;
         await video.current.play();
         while (ativo && video.current) {
           const achados = await detector.detect(video.current).catch(() => []);
+          if (!ativo) return;
           const lido = achados[0]?.rawValue?.trim();
           if (lido) {
             const campo = document.getElementById(alvo) as HTMLInputElement | HTMLTextAreaElement | null;
