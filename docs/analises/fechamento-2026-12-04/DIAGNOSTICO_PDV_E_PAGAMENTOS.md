@@ -91,6 +91,7 @@ A prova no site é a de 21/11 (vendas nº 9 a 11 da loja de teste). Rodar de nov
 | Provedor fora do ar, pagamento recusado | Os mesmos arquivos: a falha volta para a fila; a recusa para de vez |
 | Pagamento cancelado e venda esperando | `pix-da-asaas-no-caixa.test.ts`: com o QR esperando, a venda não conclui (OR059) |
 | Estorno total | `vendas.test.ts` ("concluída: só a gerência cancela, com estorno no caixa…"); `pix-da-asaas-no-caixa.test.ts` |
+| Cancelar a venda mista (o fluxo G do roteiro) | **novo** em `regressao-j3b.test.ts`: a venda do J3-b cancelada pela gerente; o dinheiro volta do caixa dela (sem dinheiro bastante, recusa); o Pix e o cartão ficam a estornar até o comprovante; a capa volta no retorno conferido; o painel mostra o cancelamento; repetir não lança nada |
 | Estorno parcial | `pagamento-pelo-site.test.ts` ("o estorno parcial não passa como pago…"); `devolucao.test.ts` (devolução de parte dos itens) |
 
 ## 3. O caixa, os recebíveis e a conciliação (etapa 7)
@@ -130,8 +131,7 @@ Fechar ou manter esse caixa é decisão do proprietário. Para fechar, a própri
 
 1. **Maquininhas da Santa Cândida** (provedor e identificador): sem elas, o cartão entra sem a maquininha ligada à venda, e a conciliação por maquininha fica sem par.
 2. **Chaves da Asaas**, para ligar o Pix e o cartão automáticos no caixa, e o **contrato e a chave da PicPay**, para o PAY-013.
-3. **Cancelar uma venda paga em várias formas:** não há teste explícito com três formas (o cancelamento com estorno no caixa está provado com uma).
-4. **Mudar a quantidade no carrinho** é feito em dois passos. Um botão direto pede uma função nova no banco, ou seja, uma migration, e a autorização do proprietário.
+3. **Mudar a quantidade no carrinho** é feito em dois passos. Um botão direto pede uma função nova no banco, ou seja, uma migration, e a autorização do proprietário.
 
 ## 5. Não conferido nesta rodada
 

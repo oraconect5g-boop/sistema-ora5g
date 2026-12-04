@@ -2,7 +2,8 @@
 // sem gravar nada no site. Capa de R$ 79,00 com R$ 5,00 de desconto aprovado pelo gerente: R$ 74,00 pagos com R$ 30,00 em
 // dinheiro, R$ 20,00 em Pix direto e R$ 24,00 no cartão da PicPay (comprovantes fictícios). Antes da conclusão, os erros
 // de soma do roteiro. A prova de ponta a ponta no site é apps/plataforma/e2e/venda-com-desconto-real.spec.ts (as vendas
-// nº 9 a 11 da loja de teste, em 21/11). Banco em memória com todas as migrations; a transação é desfeita no fim.
+// nº 9 a 11 da loja de teste, em 21/11). O último teste cancela a mesma venda (o fluxo G do roteiro). Banco em memória com
+// todas as migrations; a transação é desfeita no fim.
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -159,5 +160,70 @@ describe("regressão J3-b (setor 06)", () => {
 
     expect(await valor<string>(bia, "select public.aplicar_desconto($1, 0) as v", [capa])).toBe("sem_desconto");
     expect(await valor<Resultado>(bia, CONCLUIR, [venda, JSON.stringify([{ meio: "dinheiro", valor: 7_900 }]), chave("concluir")])).toMatchObject({ total: 7_900, recebido: 7_900 });
+  });
+
+  it("fluxo G do roteiro: cancelar a venda do J3-b; o dinheiro volta do caixa de quem cancela, o Pix e o cartão ficam a estornar até o comprovante, a capa volta no retorno conferido; repetir não lança nada", async () => {
+    const bia = await naLoja(ids.vendedorAB, ids.lojaB);
+    const caixaBia = await valor<string>(bia, "select public.abrir_caixa(10000, $1) as v", [chave("caixa")]);
+    const venda = await valor<string>(bia, "select public.criar_venda($1) as v", [chave("venda")]);
+    const capa = await valor<string>(bia, "select public.adicionar_item($1, $2, null, 1, $3) as v", [venda, cat.capa, chave("item")]);
+    await valor(bia, "select public.aplicar_desconto($1, 500) as v", [capa]);
+    const pedido = await valor<string>(bia, "select public.pedir_aprovacao($1, 'Cliente antigo da loja') as v", [capa]);
+    const gerente = await naLoja(ids.gerenteB, ids.lojaB);
+    await valor(gerente, "select public.decidir_aprovacao($1, true, 'Ok') as v", [pedido]);
+    expect(await valor<Resultado>(bia, CONCLUIR, [venda, JSON.stringify([DINHEIRO, PIX, CARTAO]), chave("concluir")])).toMatchObject({ total: 7_400, recebido: 7_400 });
+
+    const CANCELAR = "select public.cancelar_venda($1, 'Cliente desistiu na hora') as v";
+    // Concluída, só a gerência cancela; quem cancela devolve o dinheiro do próprio caixa, e precisa ter o bastante nele.
+    expect(await errou(bia, CANCELAR, [venda])).toBe("P0002");
+    expect(await errou(gerente, CANCELAR, [venda])).toBe("OR008");
+    const caixaGerente = await valor<string>(gerente, "select public.abrir_caixa(2000, $1) as v", [chave("caixa")]);
+    expect(await errou(gerente, CANCELAR, [venda])).toBe("23514");
+    await valor(gerente, "select public.movimentar_caixa('suprimento', 1000, 'Troco do cofre', $1) as v", [chave("m")]);
+    expect(await valor<boolean>(gerente, CANCELAR, [venda])).toBe(true);
+
+    const dinheiro = async (caixa: string) =>
+      Number((await db.query<{ v: string }>("select coalesce(sum(valor_centavos), 0) as v from public.caixa_movimentos where caixa_id = $1 and meio = 'dinheiro'", [caixa])).rows[0]?.v);
+    const pagamentos = async () => (await db.query<{ meio: string; situacao: string }>("select meio, situacao from public.venda_pagamentos where venda_id = $1 order by ordem", [venda])).rows;
+    const estornos = async () => (await db.query<{ id: string; meio: string; valor_centavos: number; situacao: string }>(
+      "select id, meio, valor_centavos, situacao from public.estornos_externos where venda_id = $1 order by meio", [venda])).rows;
+    const capaNaLoja = async () => (await db.query("select quantidade, reservado from public.estoque_saldos where unidade_id = $1 and variante_id = $2", [ids.lojaB, cat.capa])).rows;
+
+    // Cada forma do seu jeito: o dinheiro sai do caixa da gerente; o caixa da vendedora fica como estava.
+    expect(await dinheiro(caixaGerente)).toBe(0);
+    expect(await dinheiro(caixaBia)).toBe(13_000);
+    expect(await pagamentos()).toEqual([
+      { meio: "dinheiro", situacao: "estornado" },
+      { meio: "pix_direto", situacao: "estorno_pendente" },
+      { meio: "cartao_picpay", situacao: "estorno_pendente" },
+    ]);
+    expect((await estornos()).map((e) => [e.meio, e.valor_centavos, e.situacao])).toEqual([["cartao_picpay", 2_400, "pendente"], ["pix_direto", 2_000, "pendente"]]);
+    expect((await db.query("select situacao from public.vendas where id = $1", [venda])).rows).toEqual([{ situacao: "cancelada" }]);
+    // O cancelamento não repõe o estoque sozinho: a capa espera o retorno conferido.
+    expect(await capaNaLoja()).toEqual([{ quantidade: 2, reservado: 0 }]);
+
+    // Repetir o cancelamento não lança nada de novo.
+    expect(await valor<boolean>(gerente, CANCELAR, [venda])).toBe(false);
+    expect(await dinheiro(caixaGerente)).toBe(0);
+    expect(await estornos()).toHaveLength(2);
+
+    // O Pix e o cartão só viram estornados com o comprovante, pela gerência.
+    const [cartao, pix] = await estornos();
+    expect(await errou(bia, "select public.confirmar_estorno_externo($1, 'EST-PIX-1', null)", [pix?.id])).toBe("P0002");
+    await valor(gerente, "select public.confirmar_estorno_externo($1, 'EST-PIX-1', null) as v", [pix?.id]);
+    await valor(gerente, "select public.confirmar_estorno_externo($1, 'EST-CARTAO-1', null) as v", [cartao?.id]);
+    expect((await pagamentos()).map((p) => p.situacao)).toEqual(["estornado", "estornado", "estornado"]);
+
+    const retorno = (await db.query<{ id: string }>("select id from public.venda_retornos where venda_id = $1 and situacao = 'pendente'", [venda])).rows[0]?.id;
+    expect(await valor(gerente, "select public.conferir_retorno($1, true, null, 'novo', null) as v", [retorno])).toBe("recebido");
+    expect(await capaNaLoja()).toEqual([{ quantidade: 3, reservado: 0 }]);
+    expect((await db.query("select regra from privado.divergencias_estoque()")).rows).toEqual([]);
+
+    const dono = await naLoja(ids.dono, ids.lojaB);
+    const inicio = new Date(Date.now() - 86_400_000).toISOString();
+    const fim = new Date(Date.now() + 86_400_000).toISOString();
+    const painel = await valor<Painel>(dono, "select public.vendas_painel($1, $2, $3, $4, $5) as v", [inicio, fim, ids.lojaB, false, null]);
+    expect(painel.totais).toMatchObject({ cancelamentos: 1, cancelado: 7_400 });
+    expect(painel.vendedores).toEqual([expect.objectContaining({ vendedor_id: ids.vendedorAB, cancelamentos: 1, cancelado: 7_400 })]);
   });
 });
