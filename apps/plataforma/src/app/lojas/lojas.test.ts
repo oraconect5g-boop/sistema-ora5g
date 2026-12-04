@@ -113,7 +113,7 @@ describe("/lojas", () => {
   it("dono: resumo, dados vigentes formatados, próxima versão e a loja inativa", async () => {
     cenario.permissoes = new Set(["unidades.gerir"]);
     const t = await tela();
-    expect(cenario.chamadas.map((c) => c.nome)).toEqual(["lojas_da_rede"]);
+    expect(cenario.chamadas.map((c) => c.nome)).toEqual(["lojas_da_rede", "lojas_cadastro_comercial"]);
     for (const trecho of ["Santa Cândida (teste)", "11.222.333/0001-81", "(41) 3333-4444", "Rua Fictícia, 100 – Centro – 80010-000", "Seg a Sex 09:00–18:00", "Próxima versão", "Loja 02 (teste)", "inativa", "Reativar loja", "Ora 5G (teste)"]) {
       expect(t).toContain(trecho);
     }
@@ -121,6 +121,32 @@ describe("/lojas", () => {
     expect(t).not.toContain("Falta cadastrar");
     cenario.respostas.lojas_da_rede = { data: [{ ...SANTA, telefone: null }, FECHADA], error: null };
     expect(await tela()).toMatch(/Falta cadastrar:\s+telefone\s+\./);
+  });
+
+  it("ORG-ELEG: na loja sem CNPJ próprio, o selo e o subtítulo seguem o banco (a regra do OR038), não só o CNPJ", async () => {
+    cenario.permissoes = new Set(["unidades.gerir"]);
+    const semCnpj = { ...SANTA, cnpj: null };
+    const matriz = { ...FECHADA, status: "ativa", cnpj: null, nome: "Butiatuvinha (teste)" };
+    cenario.respostas.lojas_da_rede = { data: [semCnpj, matriz], error: null };
+    // Num banco sem a função (migration ainda não aplicada), vale só o CNPJ próprio.
+    cenario.respostas.lojas_cadastro_comercial = { data: null, error: { code: "PGRST202" } };
+    expect(await tela()).toContain("não vende: falta o CNPJ ou a referência comercial");
+    cenario.respostas.lojas_cadastro_comercial = { data: [
+      { id: LOJA, cnpj_proprio: false, documento_comercial: false, referencia_comercial_id: OUTRA, cadastro_comercial: true },
+      { id: OUTRA, cnpj_proprio: false, documento_comercial: true, referencia_comercial_id: null, cadastro_comercial: true },
+    ], error: null };
+    const t = await tela();
+    expect(t).not.toContain("não vende:");
+    expect(t).not.toContain("sem um deles, a loja não vende");
+    for (const trecho of ["vende pela referência comercial: Butiatuvinha (teste)", "vende pelo documento comercial próprio", "sem CNPJ da filial (cadastro fiscal pendente)"]) {
+      expect(t).toContain(trecho);
+    }
+    // A referência que o banco não aceita (loja inativa ou sem documento) bloqueia, com o motivo.
+    cenario.respostas.lojas_cadastro_comercial = { data: [{ id: LOJA, cnpj_proprio: false, documento_comercial: false, referencia_comercial_id: OUTRA, cadastro_comercial: false }], error: null };
+    expect(await tela()).toContain("não vende: a referência comercial não vale");
+    // Outra falha da leitura não vira "vende": a tela mostra a falha.
+    cenario.respostas.lojas_cadastro_comercial = { data: null, error: { code: "57014" } };
+    await expect(tela()).rejects.toThrow();
   });
 
   it("pendências da inativação: só as chaves do catálogo aparecem, com o que fazer", async () => {
@@ -137,7 +163,7 @@ describe("/lojas", () => {
   it("histórico: só para um identificador válido, com a versão vigente, a agendada e a substituída", async () => {
     cenario.permissoes = new Set(["unidades.gerir"]);
     await tela({ historico: "abc" });
-    expect(cenario.chamadas.map((c) => c.nome)).toEqual(["lojas_da_rede"]);
+    expect(cenario.chamadas.map((c) => c.nome)).toEqual(["lojas_da_rede", "lojas_cadastro_comercial"]);
     cenario.chamadas = [];
     const versao = (id: number, desde: string, telefone: string) => ({ id, vigente_desde: desde, telefone, cep: null, logradouro: null, numero: null, complemento: null, bairro: null, inscricao_estadual: null, inscricao_municipal: null, horarios: [], motivo: `Motivo ${id}`, criado_por_nome: "Dono Teste", criado_em: "2026-10-01T12:00:00Z" });
     cenario.respostas.loja_historico = { data: [versao(3, "2099-12-01T11:00:00Z", "4130000003"), versao(2, SANTA.vigente_desde, "4133334444"), versao(1, "2026-10-01T12:00:00Z", "4130000001")], error: null };

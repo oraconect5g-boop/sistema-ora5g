@@ -73,19 +73,50 @@ export function pendenciasDaMensagem(mensagem: string | null | undefined): Pende
 }
 
 // Erro do banco → chave do catálogo (a tela nunca mostra o texto cru do banco).
+/** O que o banco diz da loja (lojas_cadastro_comercial, ORG-ELEG), pela mesma regra do OR038; nunca o número do documento. */
+export type CadastroComercial = { documentoComercial: boolean; referencia: string | null; liberada: boolean };
+
+/** As linhas da lojas_cadastro_comercial por loja. Linha fora da forma: lança (a tela mostra a falha, nunca "vende"). */
+export function cadastrosComerciais(linhas: unknown): Map<string, CadastroComercial> {
+  const mapa = new Map<string, CadastroComercial>();
+  for (const linha of Array.isArray(linhas) ? linhas : []) {
+    const l = (linha ?? {}) as Record<string, unknown>;
+    const referencia = l.referencia_comercial_id ?? null;
+    if (!ehUuid(l.id) || typeof l.documento_comercial !== "boolean" || typeof l.cadastro_comercial !== "boolean" || (referencia !== null && !ehUuid(referencia))) {
+      throw new Error("lojas_cadastro_comercial: linha fora da forma");
+    }
+    mapa.set(l.id, { documentoComercial: l.documento_comercial, referencia, liberada: l.cadastro_comercial });
+  }
+  return mapa;
+}
+
 /**
- * Por que o local não vende (nulo quando vende), no selo da tela Lojas: a loja física sem o CNPJ da filial (ORG-a, OR038
- * no banco), o depósito (D-043, padrão do CD-a, OR043) e o local de exceção, DEFEITOS (ADR-007). A loja online e a
- * assistência seguem as próprias regras.
+ * Por que o local não vende (nulo quando vende), no selo da tela Lojas: a loja física sem o CNPJ da filial nem uma
+ * referência comercial válida (OR038; quem decide é o banco, pelo cadastro comercial, ORG-ELEG), o depósito (D-043,
+ * padrão do CD-a, OR043) e o local de exceção, DEFEITOS (ADR-007). A loja online e a assistência seguem as próprias
+ * regras. Sem o cadastro do banco (função ainda não aplicada), vale só o CNPJ próprio.
  */
-export function porQueNaoVende(l: { tipo: string; cnpj: string | null }): string | null {
+export function porQueNaoVende(l: { tipo: string; cnpj?: string | null }, cadastro?: CadastroComercial | null): string | null {
   if (l.tipo === "excecao") return "não vende: local de exceção";
   if (l.tipo === "deposito") return "não vende: depósito";
-  if (l.tipo === "loja_fisica" && l.cnpj === null) return "não vende: falta o CNPJ";
-  return null;
+  if (l.tipo !== "loja_fisica" || (cadastro ? cadastro.liberada : l.cnpj !== null)) return null;
+  return cadastro?.referencia ? "não vende: a referência comercial não vale" : "não vende: falta o CNPJ ou a referência comercial";
 }
 /** O local vende? */
-export const vendeNaLoja = (l: { tipo: string; cnpj: string | null }) => porQueNaoVende(l) === null;
+export const vendeNaLoja = (l: { tipo: string; cnpj?: string | null }, cadastro?: CadastroComercial | null) => porQueNaoVende(l, cadastro) === null;
+
+/** No subtítulo: o CNPJ da filial, a emissora ou, na loja física sem CNPJ, o que a libera para vender e a nota pendente. */
+export function identidadeDaLoja(
+  l: { tipo: string; cnpj: string | null; unidade_emissora_id: string | null }, cadastro: CadastroComercial | null | undefined, nomeDaLoja: (id: string) => string,
+): string {
+  if (l.cnpj) return `CNPJ ${formatarCnpj(l.cnpj)}`;
+  if (l.unidade_emissora_id) return `notas pela ${nomeDaLoja(l.unidade_emissora_id)}`;
+  if (l.tipo !== "loja_fisica") return "sem CNPJ";
+  const comercial = !cadastro?.liberada ? null
+    : cadastro.documentoComercial ? "vende pelo documento comercial próprio"
+    : cadastro.referencia ? `vende pela referência comercial: ${nomeDaLoja(cadastro.referencia)}` : null;
+  return [comercial, "sem CNPJ da filial (cadastro fiscal pendente)"].filter(Boolean).join(" · ");
+}
 
 export function erroDeLojas(erro: { code?: string; message?: string } | null | undefined): ErroDeLojas {
   const codigo = erro?.code ?? "";
@@ -289,11 +320,13 @@ export function textoDoEndereco(c: { logradouro?: string | null; numero?: string
 }
 
 /** O que falta na configuração de uma loja ativa que vende (para o resumo do topo). */
-export function lacunasDaLoja(l: { tipo: string; status: string; cnpj?: string | null; telefone: string | null; logradouro: string | null; horarios: unknown }) {
+export function lacunasDaLoja(
+  l: { tipo: string; status: string; cnpj?: string | null; telefone: string | null; logradouro: string | null; horarios: unknown }, cadastro?: CadastroComercial | null,
+) {
   if (l.status !== "ativa" || l.tipo === "excecao" || l.tipo === "deposito") return [];
   const faltas: string[] = [];
-  // ORG-a: a loja física sem o CNPJ da filial existe, mas não vende até ele chegar.
-  if (l.tipo === "loja_fisica" && l.cnpj === null) faltas.push("CNPJ (sem ele, a loja não vende)");
+  // ORG-a e ORG-ELEG: a loja física sem o CNPJ da filial nem uma referência comercial válida existe, mas não vende.
+  if (porQueNaoVende(l, cadastro)) faltas.push("CNPJ ou referência comercial (sem um deles, a loja não vende)");
   if (!l.telefone) faltas.push("telefone");
   if (l.tipo !== "online" && !l.logradouro) faltas.push("endereço");
   if (!Array.isArray(l.horarios) || l.horarios.length === 0) faltas.push("horário");

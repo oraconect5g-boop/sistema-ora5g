@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  erroDeLojas, horaDeSaoPauloParaIso, isoParaHoraDeSaoPaulo, lacunasDaLoja, pendenciasDaMensagem, porQueNaoVende, textoDoEndereco, textoDosHorarios, vendeNaLoja,
+  cadastrosComerciais, erroDeLojas, horaDeSaoPauloParaIso, identidadeDaLoja, isoParaHoraDeSaoPaulo, lacunasDaLoja, pendenciasDaMensagem, porQueNaoVende, textoDoEndereco, textoDosHorarios, vendeNaLoja,
   validarConfiguracao, validarEdicao, validarNovaLoja, formatarTelefone,
 } from "./regras";
 
@@ -149,7 +149,7 @@ describe("apresentação", () => {
     expect(lacunasDaLoja({ tipo: "loja_fisica", status: "inativa", telefone: null, logradouro: null, horarios: [] })).toEqual([]);
     // ORG-a: a loja física sem CNPJ mostra o CNPJ entre o que falta; o DEFEITOS (exceção) não tem lacuna.
     expect(lacunasDaLoja({ tipo: "loja_fisica", status: "ativa", cnpj: null, telefone: null, logradouro: null, horarios: [] }))
-      .toEqual(["CNPJ (sem ele, a loja não vende)", "telefone", "endereço", "horário"]);
+      .toEqual(["CNPJ ou referência comercial (sem um deles, a loja não vende)", "telefone", "endereço", "horário"]);
     expect(lacunasDaLoja({ tipo: "excecao", status: "ativa", cnpj: null, telefone: null, logradouro: null, horarios: [] })).toEqual([]);
     expect(vendeNaLoja({ tipo: "loja_fisica", cnpj: null })).toBe(false);
     expect(vendeNaLoja({ tipo: "loja_fisica", cnpj: "11222333000181" })).toBe(true);
@@ -159,6 +159,42 @@ describe("apresentação", () => {
     expect(vendeNaLoja({ tipo: "excecao", cnpj: null })).toBe(false);
     const locais: [string, string | null][] = [["loja_fisica", null], ["loja_fisica", "11222333000181"], ["deposito", null], ["excecao", null], ["online", null], ["assistencia", null]];
     expect(locais.map(([tipo, cnpj]) => porQueNaoVende({ tipo, cnpj })))
-      .toEqual(["não vende: falta o CNPJ", null, "não vende: depósito", "não vende: local de exceção", null, null]);
+      .toEqual(["não vende: falta o CNPJ ou a referência comercial", null, "não vende: depósito", "não vende: local de exceção", null, null]);
+  });
+
+  it("ORG-ELEG: a loja física sem CNPJ próprio segue o banco (a regra do OR038), não só o CNPJ", () => {
+    const [loja, matriz] = ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"];
+    const cadastros = cadastrosComerciais([
+      { id: loja, cnpj_proprio: false, documento_comercial: false, referencia_comercial_id: matriz, cadastro_comercial: true },
+      { id: matriz, cnpj_proprio: false, documento_comercial: true, referencia_comercial_id: null, cadastro_comercial: true },
+    ]);
+    const pelaReferencia = { documentoComercial: false, referencia: matriz, liberada: true };
+    const peloDocumento = { documentoComercial: true, referencia: null, liberada: true };
+    expect(cadastros.get(loja)).toEqual(pelaReferencia);
+    expect(cadastros.get(matriz)).toEqual(peloDocumento);
+    expect(cadastrosComerciais(null).size).toBe(0);
+    expect(() => cadastrosComerciais([{ id: loja, documento_comercial: false, cadastro_comercial: "sim" }])).toThrow();
+    expect(() => cadastrosComerciais([{ id: "x", documento_comercial: false, referencia_comercial_id: null, cadastro_comercial: true }])).toThrow();
+
+    const fisica = { tipo: "loja_fisica", cnpj: null };
+    expect(porQueNaoVende(fisica, pelaReferencia)).toBeNull();
+    expect(vendeNaLoja(fisica, peloDocumento)).toBe(true);
+    expect(porQueNaoVende(fisica, { ...pelaReferencia, liberada: false })).toBe("não vende: a referência comercial não vale");
+    expect(porQueNaoVende(fisica, { documentoComercial: false, referencia: null, liberada: false })).toBe("não vende: falta o CNPJ ou a referência comercial");
+    // O tipo continua mandando: DEFEITOS e depósito não vendem, diga o que disser o cadastro.
+    expect(porQueNaoVende({ tipo: "excecao", cnpj: null }, peloDocumento)).toBe("não vende: local de exceção");
+    expect(porQueNaoVende({ tipo: "deposito", cnpj: null }, peloDocumento)).toBe("não vende: depósito");
+    const ativa = { tipo: "loja_fisica", status: "ativa", cnpj: null, telefone: "4133334444", logradouro: "Rua Fictícia", horarios: [{ dia: 1 }] };
+    expect(lacunasDaLoja(ativa, pelaReferencia)).toEqual([]);
+    expect(lacunasDaLoja(ativa, { ...pelaReferencia, liberada: false })).toEqual(["CNPJ ou referência comercial (sem um deles, a loja não vende)"]);
+
+    const nome = (id: string) => (id === matriz ? "Butiatuvinha" : "—");
+    const semCnpj = { tipo: "loja_fisica", cnpj: null, unidade_emissora_id: null };
+    expect(identidadeDaLoja(semCnpj, pelaReferencia, nome)).toBe("vende pela referência comercial: Butiatuvinha · sem CNPJ da filial (cadastro fiscal pendente)");
+    expect(identidadeDaLoja(semCnpj, peloDocumento, nome)).toBe("vende pelo documento comercial próprio · sem CNPJ da filial (cadastro fiscal pendente)");
+    expect(identidadeDaLoja(semCnpj, { ...pelaReferencia, liberada: false }, nome)).toBe("sem CNPJ da filial (cadastro fiscal pendente)");
+    expect(identidadeDaLoja({ ...semCnpj, cnpj: "11222333000181" }, null, nome)).toBe("CNPJ 11.222.333/0001-81");
+    expect(identidadeDaLoja({ tipo: "online", cnpj: null, unidade_emissora_id: matriz }, null, nome)).toBe("notas pela Butiatuvinha");
+    expect(identidadeDaLoja({ tipo: "excecao", cnpj: null, unidade_emissora_id: null }, null, nome)).toBe("sem CNPJ");
   });
 });

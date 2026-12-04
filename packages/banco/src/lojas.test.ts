@@ -297,3 +297,60 @@ describe("situação da loja (L2)", () => {
     expect(await comoBanco("select privado.lancar_movimento($1, $2, 1, 'entrada_importacao', null, null, null, null, 'lojas:mov:2')", [ids.lojaB, cat.capa])).toBeNull();
   });
 });
+
+// ORG-ELEG (04/12): a tela Lojas lê a liberação para vender pela mesma regra do gatilho OR038, sem o número do documento.
+describe("a liberação para vender na tela Lojas (ORG-ELEG)", () => {
+  type Cadastro = { id: string; cnpj_proprio: boolean; documento_comercial: boolean; referencia_comercial_id: string | null; cadastro_comercial: boolean };
+  const LER = "select * from public.lojas_cadastro_comercial()";
+  const ler = (s: Sessao) => comoUsuario(db, s, async () => (await db.query<Cadastro>(LER)).rows);
+  const porLoja = async (s: Sessao) => new Map((await ler(s)).map((l) => [l.id, l]));
+  const lojaD = "66100000-0000-4000-8000-000000000001"; // física, sem CNPJ e sem referência
+  const lojaE = "66100000-0000-4000-8000-000000000002"; // física inativa, com documento comercial
+
+  it("CNPJ próprio, documento comercial ou referência válida liberam; sem eles, ou com a referência inativa, a venda é recusada (OR038) e a leitura diz o mesmo", async () => {
+    const documentoC = cnpj(RAIZ, "0093");
+    const preparo: [string, unknown[]][] = [
+      ["update public.unidades set cnpj = null where id = any($1::uuid[])", [[ids.lojaB, ids.lojaC]]],
+      ["insert into privado.referencias_comerciais (unidade_id, organizacao_id, cnpj) values ($1, $2, $3)", [ids.lojaC, ids.organizacao, documentoC]],
+      ["update public.unidades set unidade_referencia_comercial_id = $2 where id = $1", [ids.lojaB, ids.lojaC]],
+      ["insert into public.unidades (id, organizacao_id, empresa_id, codigo, nome, tipo) values ($1, $2, $3, 'loja-d', 'Loja D', 'loja_fisica')", [lojaD, ids.organizacao, ids.empresa]],
+      ["insert into public.unidades (id, organizacao_id, empresa_id, codigo, nome, tipo, status) values ($1, $2, $3, 'loja-e', 'Loja E', 'loja_fisica', 'inativa')", [lojaE, ids.organizacao, ids.empresa]],
+      ["insert into privado.referencias_comerciais (unidade_id, organizacao_id, cnpj) values ($1, $2, $3)", [lojaE, ids.organizacao, cnpj(RAIZ, "0094")]],
+    ];
+    for (const [sql, params] of preparo) expect(await comoBanco(sql, params), sql).toBeNull();
+
+    const dono = sessao(ids.dono);
+    const antes = await porLoja(dono);
+    expect(antes.get(ids.lojaA)).toMatchObject({ cnpj_proprio: true, documento_comercial: false, referencia_comercial_id: null, cadastro_comercial: true });
+    expect(antes.get(ids.lojaB)).toMatchObject({ cnpj_proprio: false, documento_comercial: false, referencia_comercial_id: ids.lojaC, cadastro_comercial: true });
+    expect(antes.get(ids.lojaC)).toMatchObject({ cnpj_proprio: false, documento_comercial: true, referencia_comercial_id: null, cadastro_comercial: true });
+    expect(antes.get(lojaD)).toMatchObject({ cnpj_proprio: false, documento_comercial: false, referencia_comercial_id: null, cadastro_comercial: false });
+    expect(antes.get(ids.assistencia)).toMatchObject({ cadastro_comercial: false });
+    expect(antes.has(ids.lojaOutraOrg)).toBe(false);
+    expect(JSON.stringify([...antes.values()])).not.toContain(documentoC);
+
+    // A referência para uma loja inativa não libera, nem a ela mesma, ainda que tenha documento.
+    expect(await comoBanco("update public.unidades set unidade_referencia_comercial_id = $2 where id = $1", [ids.lojaB, lojaE])).toBeNull();
+    const depois = await porLoja(dono);
+    expect(depois.get(ids.lojaB)).toMatchObject({ referencia_comercial_id: lojaE, cadastro_comercial: false });
+    expect(depois.get(lojaE)).toMatchObject({ documento_comercial: true, cadastro_comercial: false });
+
+    // A mesma regra do gatilho: a venda direta, pelo dono das tabelas, é recusada (OR038) só onde a leitura diz que não.
+    const venda = "insert into public.vendas (organizacao_id, unidade_id, vendedor_id, chave_criacao) values ($1, $2, $3, $4)";
+    for (const [loja, liberada] of [[ids.lojaA, true], [ids.lojaB, false], [ids.lojaC, true], [lojaD, false]] as const) {
+      expect(depois.get(loja)?.cadastro_comercial).toBe(liberada);
+      const erro = await comoBanco(venda, [ids.organizacao, loja, ids.dono, `org-eleg:${loja}`]);
+      if (liberada) expect(erro).not.toBe("OR038");
+      else expect(erro).toBe("OR038");
+    }
+  });
+
+  it("só quem gere a rede lê: vendedor e gerente leem vazio, a outra rede só a dela e quem não entrou é recusado", async () => {
+    expect(await ler(await naLoja(ids.vendedorA, ids.lojaA))).toEqual([]);
+    expect(await ler(await naLoja(ids.gerenteB, ids.lojaB))).toEqual([]);
+    expect((await ler(sessao(ids.donoOutraOrg))).map((l) => l.id)).toEqual([ids.lojaOutraOrg]);
+    expect((await ler(sessao(ids.administrador))).map((l) => l.id))
+      .toEqual(expect.arrayContaining([ids.lojaA, ids.lojaB, ids.lojaC, ids.online, ids.assistencia]));
+    expect(await codigo(null, LER)).toBe("42501");
+  });
+});

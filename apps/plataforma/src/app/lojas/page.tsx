@@ -9,8 +9,8 @@ import { permite } from "../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { dataCurta } from "../../lib/formato";
 import {
-  DIAS_DA_SEMANA, ERROS_DE_LOJAS, PENDENCIAS, TIPOS_DE_LOJA, ehPendencia, ehTipoDeLoja, formatarCnpj, formatarTelefone,
-  isoParaHoraDeSaoPaulo, lacunasDaLoja, textoDoEndereco, textoDosHorarios, type Horario, porQueNaoVende,
+  DIAS_DA_SEMANA, ERROS_DE_LOJAS, PENDENCIAS, TIPOS_DE_LOJA, cadastrosComerciais, ehPendencia, ehTipoDeLoja, formatarCnpj, formatarTelefone,
+  identidadeDaLoja, isoParaHoraDeSaoPaulo, lacunasDaLoja, textoDoEndereco, textoDosHorarios, type Horario, porQueNaoVende,
 } from "../../lib/lojas/regras";
 import { lerRegioesDoPainel } from "../../lib/lojas/regioes";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
@@ -87,20 +87,25 @@ export default async function Lojas({ searchParams }: {
   }
 
   // ORG-009: as regiões (num banco sem a migration, nulo: os blocos das regiões não aparecem).
-  const [resposta, empresasResposta, historicoResposta, regioes] = await Promise.all([
+  const [resposta, empresasResposta, historicoResposta, regioes, cadastroResposta] = await Promise.all([
     supabase.rpc("lojas_da_rede"),
     supabase.from("empresas").select("id, organizacao_id, razao_social, nome_fantasia, cnpj_raiz").eq("status", "ativa").order("razao_social"),
     historicoDe ? supabase.rpc("loja_historico", { p_unidade: historicoDe }) : Promise.resolve({ data: [], error: null }),
     lerRegioesDoPainel(supabase),
+    supabase.rpc("lojas_cadastro_comercial"),
   ]);
-  if (resposta.error || empresasResposta.error || historicoResposta.error) throw new FalhaDoServico("lojas");
+  // ORG-ELEG: a liberação para vender vem do banco (a regra do OR038). Num banco sem a função, vale só o CNPJ próprio.
+  const semCadastro = cadastroResposta.error && ["PGRST202", "42883"].includes(cadastroResposta.error.code ?? "");
+  if (resposta.error || empresasResposta.error || historicoResposta.error || (cadastroResposta.error && !semCadastro)) throw new FalhaDoServico("lojas");
+  const cadastros = cadastrosComerciais(cadastroResposta.data);
+  const cadastroDe = (id: string) => cadastros.get(id) ?? null;
   const lojas = (resposta.data ?? []) as unknown as LojaDaRede[];
   const historico = (historicoResposta.data ?? []) as unknown as Versao[];
   const organizacoes = new Set(lojas.map((l) => l.organizacao_id));
   const empresas = empresasResposta.data.filter((e) => organizacoes.has(e.organizacao_id));
   const nomeDaLoja = (id: string | null) => lojas.find((l) => l.id === id)?.nome ?? "—";
   const ativas = lojas.filter((l) => l.status === "ativa");
-  const incompletas = lojas.filter((l) => lacunasDaLoja({ ...l, horarios: horariosDe(l.horarios) }).length > 0);
+  const incompletas = lojas.filter((l) => lacunasDaLoja({ ...l, horarios: horariosDe(l.horarios) }, cadastroDe(l.id)).length > 0);
   const agoraEmSaoPaulo = isoParaHoraDeSaoPaulo(new Date().toISOString());
 
   return (
@@ -172,7 +177,9 @@ export default async function Lojas({ searchParams }: {
       <ul className="mt-4 space-y-4">
         {lojas.map((l) => {
           const horarios = horariosDe(l.horarios);
-          const lacunas = lacunasDaLoja({ ...l, horarios });
+          const cadastro = cadastroDe(l.id);
+          const lacunas = lacunasDaLoja({ ...l, horarios }, cadastro);
+          const naoVende = porQueNaoVende(l, cadastro);
           const ativa = l.status === "ativa";
           const tipo = ehTipoDeLoja(l.tipo) ? TIPOS_DE_LOJA[l.tipo] : l.tipo;
           const emFoco = lojaEmFoco === l.id || historicoDe === l.id;
@@ -180,8 +187,8 @@ export default async function Lojas({ searchParams }: {
           return (
             <li key={l.id} id={`loja-${l.id}`} className="scroll-mt-24">
               <Cartao
-                titulo={<span className="flex flex-wrap items-center gap-2">{l.nome}<Selo tom={ativa ? "sucesso" : "neutro"} ponto>{ativa ? "ativa" : "inativa"}</Selo>{porQueNaoVende(l) && <Selo tom="aviso">{porQueNaoVende(l)}</Selo>}</span>}
-                subtitulo={[tipo, l.codigo, l.cnpj ? `CNPJ ${formatarCnpj(l.cnpj)}` : l.unidade_emissora_id ? `notas pela ${nomeDaLoja(l.unidade_emissora_id)}` : "sem CNPJ", [l.cidade, l.uf].filter(Boolean).join("/")].filter(Boolean).join(" · ")}
+                titulo={<span className="flex flex-wrap items-center gap-2">{l.nome}<Selo tom={ativa ? "sucesso" : "neutro"} ponto>{ativa ? "ativa" : "inativa"}</Selo>{naoVende && <Selo tom="aviso">{naoVende}</Selo>}</span>}
+                subtitulo={[tipo, l.codigo, identidadeDaLoja(l, cadastro, nomeDaLoja), [l.cidade, l.uf].filter(Boolean).join("/")].filter(Boolean).join(" · ")}
                 icone={Building2}
                 className={emFoco ? "ring-2 ring-acao/40" : ""}
               >

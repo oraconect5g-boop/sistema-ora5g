@@ -10315,6 +10315,16 @@ export type Database = {
         }
         Returns: Json
       }
+      lojas_cadastro_comercial: {
+        Args: never
+        Returns: {
+          cadastro_comercial: boolean
+          cnpj_proprio: boolean
+          documento_comercial: boolean
+          id: string
+          referencia_comercial_id: string
+        }[]
+      }
       lojas_da_rede: {
         Args: never
         Returns: {

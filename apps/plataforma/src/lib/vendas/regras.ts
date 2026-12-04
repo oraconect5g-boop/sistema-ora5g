@@ -40,7 +40,7 @@ export const ERROS_DA_VENDA = {
   cliente: "Cliente não encontrado nesta rede (ou inativo): busque de novo pelo CPF ou telefone.",
   os_cobrada: "Esta ordem de serviço já foi cobrada em outra venda: tire o conserto do carrinho.",
   so_pela_os: "Este item só sai pela ordem de serviço: o conserto entra pela OS e a peça da assistência não se vende no PDV.",
-  loja_sem_cnpj: "Esta loja ainda não está liberada para vender: falta o CNPJ da filial no cadastro da loja (Gestão → Lojas).",
+  loja_sem_cnpj: "Esta loja ainda não está liberada para vender: falta o CNPJ da filial ou uma referência comercial ativa no cadastro da loja (Gestão → Lojas).",
   deposito: "O depósito não vende: ele guarda o estoque e abastece as lojas. Para vender, troque para uma loja (Trocar de loja).",
   pago_pelo_site: "Este pedido foi pago pelo site: os itens dele saem pelo preço pago, sem desconto, e não saem da venda. Conclua a venda; se o cliente desistir, o estorno é pelo painel da Asaas ou, se foi pela PicPay, o Dono pede em Reservas do site.",
   // ONLINE-005 (ADR-032): o cliente desistiu do pedido pago pelo site antes da retirada.
