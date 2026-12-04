@@ -1,6 +1,6 @@
 import { Botao } from "../../componentes/ui";
 import { TEXTO_DO_AVISO, type DecisaoDaMedicao } from "../../lib/loja/medicao";
-import { decidirMedicao } from "./medicao-acoes";
+import { decidirMedicao } from "./acoes";
 
 // A medição dos anúncios (INTEG-MG; ORA-META-005; ADR-027): o aviso aparece enquanto o visitante não escolheu (e só com a
 // medição configurada); nada é registrado antes do sim. A escolha muda a qualquer hora pelo rodapé. As cores são as da
@@ -24,9 +24,9 @@ export function EscolhaDaMedicao({ decisao }: { decisao: DecisaoDaMedicao | null
   return (
     <form action={decidirMedicao} className="mt-1">
       <p>Medição dos anúncios: {aceita ? "aceita" : decisao ? "recusada" : "sem escolha"}.</p>
-      <button type="submit" name="decisao" value={aceita ? "nao" : "sim"} className="mt-1 min-h-11 underline underline-offset-2">
+      <Botao type="submit" name="decisao" value={aceita ? "nao" : "sim"} variante="secundario" className="mt-2">
         {aceita ? "Não quero mais a medição" : "Aceito a medição"}
-      </button>
+      </Botao>
     </form>
   );
 }

@@ -35,7 +35,7 @@ import { COOKIE_DO_CARRINHO, escreverCarrinho } from "../../lib/loja/carrinho";
 import { COOKIE_DA_MEDICAO, escreverNao, escreverSim, VERSAO_DA_MEDICAO } from "../../lib/loja/medicao";
 import { adicionarAoCarrinho, pedirNoSite } from "./carrinho/acoes";
 import LayoutDaLoja from "./layout";
-import { decidirMedicao, medirVisita } from "./medicao-acoes";
+import { decidirMedicao, medirVisita } from "./acoes";
 
 const VISITANTE = "5e000000-0000-4000-8000-000000000001";
 const formulario = (campos: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(campos)) f.set(k, v); return f; };
