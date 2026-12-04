@@ -7,6 +7,7 @@ import { useActionState, type ReactNode } from "react";
 import { Aviso, Botao } from "../../../componentes/ui";
 import { brl } from "../../../lib/formato";
 import { ERROS_DO_PEDIDO, nomeDoItem, type PedidoDoSite } from "../../../lib/loja/carrinho";
+import { DesistenciaDoPedido } from "../pedido/DesistenciaDoPedido";
 import { pedirNoSite, type EstadoDoPedido } from "./acoes";
 import { ComOPix } from "./PagamentoDoPedido";
 
@@ -40,6 +41,8 @@ export function PedidoDoSiteNaTela({ pedido: inicial, feito, whatsapp }: { pedid
         )}
       </dl>
       {pix}
+      {/* ONLINE-005 (ADR-032): a desistência do pedido pago pelo site; o pago na loja segue a política da loja (D-026). */}
+      {whatsapp !== null && <DesistenciaDoPedido pedido={pedido} whatsapp={whatsapp} />}
       <p className="text-xs text-suave">Guarde o código: com ele e o seu WhatsApp, você acompanha o pedido em &quot;Meu pedido&quot;. Depois do prazo, o pedido vence sozinho.</p>
       <Link href="/loja" className="inline-flex min-h-10 items-center text-sm font-semibold text-acao">Voltar à loja</Link>
     </section>

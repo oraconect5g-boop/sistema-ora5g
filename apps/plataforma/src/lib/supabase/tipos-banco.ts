@@ -4684,6 +4684,212 @@ export type Database = {
           },
         ]
       }
+      loja_devolucao_unidades: {
+        Row: {
+          condicao: string | null
+          conferida_em: string | null
+          conferida_por: string | null
+          devolucao_id: string
+          id: string
+          organizacao_id: string
+          quantidade: number
+          situacao: string
+          unidade_id: string
+          venda_item_id: string
+        }
+        Insert: {
+          condicao?: string | null
+          conferida_em?: string | null
+          conferida_por?: string | null
+          devolucao_id: string
+          id?: string
+          organizacao_id: string
+          quantidade: number
+          situacao?: string
+          unidade_id: string
+          venda_item_id: string
+        }
+        Update: {
+          condicao?: string | null
+          conferida_em?: string | null
+          conferida_por?: string | null
+          devolucao_id?: string
+          id?: string
+          organizacao_id?: string
+          quantidade?: number
+          situacao?: string
+          unidade_id?: string
+          venda_item_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loja_devolucao_unidades_conferida_por_fkey"
+            columns: ["conferida_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loja_devolucao_unidades_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "loja_devolucoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loja_devolucao_unidades_unidade_id_organizacao_id_fkey"
+            columns: ["unidade_id", "organizacao_id"]
+            isOneToOne: false
+            referencedRelation: "unidades"
+            referencedColumns: ["id", "organizacao_id"]
+          },
+          {
+            foreignKeyName: "loja_devolucao_unidades_venda_item_id_fkey"
+            columns: ["venda_item_id"]
+            isOneToOne: false
+            referencedRelation: "venda_itens"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      loja_devolucoes: {
+        Row: {
+          aprovada_em: string | null
+          aprovada_por: string | null
+          explicacao_recusa: string | null
+          id: string
+          motivo_recusa: string | null
+          numero: number
+          organizacao_id: string
+          pagamento_id: string
+          pedida_em: string
+          pedido_id: string
+          prazo_ate: string | null
+          provedor: string
+          recebida_em: string | null
+          recebida_por: string | null
+          recebido_pelo_cliente_em: string | null
+          recusada_em: string | null
+          recusada_por: string | null
+          reembolsada_em: string | null
+          situacao: string
+          unidade_id: string
+          valor_centavos: number
+          venda_devolucao_id: string | null
+          venda_id: string | null
+          whatsapp_avisado_em: string | null
+        }
+        Insert: {
+          aprovada_em?: string | null
+          aprovada_por?: string | null
+          explicacao_recusa?: string | null
+          id?: string
+          motivo_recusa?: string | null
+          numero?: number
+          organizacao_id: string
+          pagamento_id: string
+          pedida_em?: string
+          pedido_id: string
+          prazo_ate?: string | null
+          provedor: string
+          recebida_em?: string | null
+          recebida_por?: string | null
+          recebido_pelo_cliente_em?: string | null
+          recusada_em?: string | null
+          recusada_por?: string | null
+          reembolsada_em?: string | null
+          situacao?: string
+          unidade_id: string
+          valor_centavos: number
+          venda_devolucao_id?: string | null
+          venda_id?: string | null
+          whatsapp_avisado_em?: string | null
+        }
+        Update: {
+          aprovada_em?: string | null
+          aprovada_por?: string | null
+          explicacao_recusa?: string | null
+          id?: string
+          motivo_recusa?: string | null
+          numero?: number
+          organizacao_id?: string
+          pagamento_id?: string
+          pedida_em?: string
+          pedido_id?: string
+          prazo_ate?: string | null
+          provedor?: string
+          recebida_em?: string | null
+          recebida_por?: string | null
+          recebido_pelo_cliente_em?: string | null
+          recusada_em?: string | null
+          recusada_por?: string | null
+          reembolsada_em?: string | null
+          situacao?: string
+          unidade_id?: string
+          valor_centavos?: number
+          venda_devolucao_id?: string | null
+          venda_id?: string | null
+          whatsapp_avisado_em?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loja_devolucoes_aprovada_por_fkey"
+            columns: ["aprovada_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loja_devolucoes_pagamento_id_fkey"
+            columns: ["pagamento_id"]
+            isOneToOne: false
+            referencedRelation: "loja_pagamentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loja_devolucoes_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "loja_pedidos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loja_devolucoes_recebida_por_fkey"
+            columns: ["recebida_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loja_devolucoes_recusada_por_fkey"
+            columns: ["recusada_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loja_devolucoes_unidade_id_organizacao_id_fkey"
+            columns: ["unidade_id", "organizacao_id"]
+            isOneToOne: false
+            referencedRelation: "unidades"
+            referencedColumns: ["id", "organizacao_id"]
+          },
+          {
+            foreignKeyName: "loja_devolucoes_venda_devolucao_id_fkey"
+            columns: ["venda_devolucao_id"]
+            isOneToOne: true
+            referencedRelation: "venda_devolucoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loja_devolucoes_venda_id_fkey"
+            columns: ["venda_id"]
+            isOneToOne: false
+            referencedRelation: "vendas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       loja_pagamentos: {
         Row: {
           atualizado_em: string
@@ -9471,6 +9677,20 @@ export type Database = {
         Args: { p_aprovacao: string; p_aprovar: boolean; p_observacao: string }
         Returns: boolean
       }
+      devolucao_estorno_conferido: {
+        Args: { p_consulta: Json; p_devolucao: string }
+        Returns: string
+      }
+      devolucao_estorno_enviando: {
+        Args: { p_devolucao: string }
+        Returns: boolean
+      }
+      devolucao_estorno_resultado: {
+        Args: { p_devolucao: string; p_motivo: string; p_resultado: string }
+        Returns: string
+      }
+      devolucao_estornos_a_conferir: { Args: { p_limite?: number }; Returns: Json }
+      devolucao_estornos_a_enviar: { Args: { p_limite?: number }; Returns: Json }
       devolver_itens: {
         Args: {
           p_chave: string
@@ -9875,6 +10095,14 @@ export type Database = {
         Returns: boolean
       }
       liberar_reserva: { Args: { p_reserva: string }; Returns: boolean }
+      loja_arrependimento_consultar: {
+        Args: { p_codigo: string; p_organizacao: string; p_whatsapp: string }
+        Returns: Json
+      }
+      loja_arrependimento_pedir: {
+        Args: { p_codigo: string; p_organizacao: string; p_whatsapp: string }
+        Returns: Json
+      }
       loja_atualizar: {
         Args: {
           p_cidade: string
@@ -9918,6 +10146,23 @@ export type Database = {
         Returns: boolean
       }
       loja_feed_produtos: { Args: { p_organizacao: string }; Returns: Json }
+      loja_devolucao_aprovar: {
+        Args: { p_devolucao: string }
+        Returns: Json
+      }
+      loja_devolucao_conferir: {
+        Args: { p_condicao: string; p_devolucao: string; p_identificador: string; p_unidade: string }
+        Returns: string
+      }
+      loja_devolucao_estorno_de_novo: {
+        Args: { p_devolucao: string; p_motivo: string }
+        Returns: string
+      }
+      loja_devolucao_recusar: {
+        Args: { p_devolucao: string; p_explicacao: string }
+        Returns: boolean
+      }
+      loja_devolucoes_da_loja: { Args: never; Returns: Json }
       loja_historico: {
         Args: { p_unidade: string }
         Returns: {

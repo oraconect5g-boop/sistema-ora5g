@@ -142,6 +142,8 @@ export default async function ReservasDoSite({ searchParams }: { searchParams: P
     <MoldeReal sessao={sessao}>
       <TituloPagina titulo="Reservas do site" subtitulo="Pedidos da loja online para retirar aqui. Sem pagamento, a reserva vale 24 horas. Pedidos pagos seguem o prazo informado."
         acao={<div className="flex flex-wrap gap-2">
+          {/* ONLINE-005 (ADR-032): a fila das desistências dos pedidos pagos pelo site. */}
+          <BotaoLink href="/reservas-do-site/devolucoes" prefetch={false} tamanho="sm" variante="secundario">Devoluções do site</BotaoLink>
           {permite(sessao, "estoque.consultar") && <BotaoLink href="/estoque" prefetch={false} tamanho="sm" variante="secundario">Consultar estoque</BotaoLink>}
           <BotaoLink href="/vender" prefetch={false} tamanho="sm" variante="secundario">Voltar ao PDV</BotaoLink>
         </div>} />

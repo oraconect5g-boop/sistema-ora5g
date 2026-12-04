@@ -58,6 +58,8 @@ describe("erros e busca", () => {
     expect(erroDaVenda({ code: "toString" })).toBe("falha");
     // PAY-014b: o item pago pelo site não sai e a venda aberta do pedido pago não se cancela; o desconto abaixo do pago.
     expect(erroDaVenda({ code: "OR048" })).toBe("pago_pelo_site");
+    // ONLINE-005: a desistência pelo site antes da retirada segura a conclusão da venda do pedido.
+    expect(erroDaVenda({ code: "OR075" })).toBe("desistencia_do_site");
     expect(erroDoPagamento("O pedido foi pago pelo site pelo preço anunciado: tire o desconto dos itens dele")).toBe("pago_pelo_site");
     expect(ERROS_DA_VENDA.pago_pelo_site).toContain("painel da Asaas");
   });
