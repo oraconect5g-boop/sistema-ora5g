@@ -51,6 +51,15 @@ describe("configuração do aplicativo web na publicação (#55)", () => {
     expect(filtrar("APP_ENV=homologacao\nORA_NOTA_NA_VENDA=1\nexport ORA_NOTA_NA_VENDA=1\n").web).toBe("APP_ENV=homologacao\n");
   });
 
+  it("WHATS-b (ADR-029): o web recebe só o segredo do app e o token da verificação da Meta, para a rota dos avisos; o token de acesso fica no worker", () => {
+    const { web } = filtrar([
+      "WHATSAPP_ACCESS_TOKEN=ficticia-8", "WHATSAPP_APP_SECRET=ficticia-9", "WHATSAPP_WEBHOOK_VERIFY_TOKEN=ficticia-10",
+      "WHATSAPP_PHONE_NUMBER_ID=109876543210", "WHATSAPP_BUSINESS_ACCOUNT_ID=100000000000001", "WHATSAPP_GRAPH_API_VERSION=v23.0",
+      "WHATSAPP_APP_SECRET_ANTIGO=ficticia-11",
+    ].join("\n") + "\n");
+    expect(web.trimEnd().split("\n")).toEqual(["WHATSAPP_APP_SECRET=ficticia-9", "WHATSAPP_WEBHOOK_VERIFY_TOKEN=ficticia-10"]);
+  });
+
   it("arquivo só com segredos gera o web vazio, sem erro", () => {
     expect(filtrar("SUPABASE_SECRET_KEY=ficticia\nNOGLE_ACCESS_KEY=ficticia\n").web).toBe("");
   });

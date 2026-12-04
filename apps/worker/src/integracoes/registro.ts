@@ -8,6 +8,7 @@ import { estaLigada as metaConversoesLigada } from "@ora5g/dominio/integracoes/m
 
 import { ehTipoDeChave } from "../connect/cliente-nogle.ts";
 import { estaLigada as picpayLigada } from "../pagamentos/picpay/descricao.ts";
+import { estaLigada as whatsappLigada } from "../whatsapp/descricao.ts";
 import { oQueFaltaParaOsPagamentos } from "../pagamentos/configuracao.ts";
 
 /**
@@ -28,6 +29,7 @@ const REGRAS_DA_MATRIZ: Readonly<Record<string, (ler: Leitor) => boolean>> = {
   google_ga4: ga4Ligada,
   meta_conversoes: metaConversoesLigada,
   picpay_online: picpayLigada,
+  whatsapp: whatsappLigada,
 };
 
 export type IntegracaoDoWorker = { item: ItemDaCentral; estaLigada?: (ler: Leitor) => boolean };

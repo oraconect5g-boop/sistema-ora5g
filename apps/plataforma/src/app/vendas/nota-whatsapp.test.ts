@@ -61,6 +61,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
   }),
 }));
 
+import { ERROS_DAS_NOTAS } from "../../lib/notas/regras";
 import { conferirEnvioDesconhecido, confirmarDestinatarioDaNota, corrigirNota, enviarNotaPeloWhatsApp } from "../notas/acoes";
 import Venda from "./[id]/page";
 
@@ -206,5 +207,11 @@ describe("a nota antiga sem a identidade do destinatário comprovada (INTEG-c, #
     }
     cenario.respostas.nota_enviar_whatsapp = { data: null, error: { code: "OR037", message: "A identidade do destinatário desta nota não está comprovada" } };
     expect(await destinoDe(enviarNotaPeloWhatsApp(formulario({ pedido: PEDIDO, venda: VENDA, chave: "00000000-0000-4000-8000-00000000c010" })))).toBe(`/vendas/${VENDA}?erro_nota=whatsapp_identidade`);
+  });
+
+  it("WHATS-b: sem o consentimento do cliente (OR072), a nota não entra na fila e a tela pede o consentimento na ficha", async () => {
+    cenario.respostas.nota_enviar_whatsapp = { data: null, error: { code: "OR072", message: "O cliente não autorizou receber a nota e os avisos pelo WhatsApp: registre o consentimento na ficha do cliente" } };
+    expect(await destinoDe(enviarNotaPeloWhatsApp(formulario({ pedido: PEDIDO, venda: VENDA, chave: "00000000-0000-4000-8000-00000000c011" })))).toBe(`/vendas/${VENDA}?erro_nota=whatsapp_consentimento`);
+    expect(ERROS_DAS_NOTAS.whatsapp_consentimento).toMatch(/ficha/);
   });
 });

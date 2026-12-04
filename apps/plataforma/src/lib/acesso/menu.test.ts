@@ -15,7 +15,7 @@ const menu = (papel: keyof typeof PAPEL) => montarMenu(new Set(PAPEL[papel]));
 describe("menu único das telas reais", () => {
   it("vendedor: vende, vê as próprias vendas, caixa, Connect, estoque e catálogo; da gestão, só as próprias metas", () => {
     const m = menu("vendedor");
-    expect(m.visiveis).toEqual(["inicio", "vender", "vendas", "reservas_site", "clientes", "funil", "agenda", "caixa", "connect", "assistencia", "estoque", "transferencias", "catalogo", "metas"]);
+    expect(m.visiveis).toEqual(["inicio", "vender", "vendas", "reservas_site", "clientes", "funil", "agenda", "conversas", "caixa", "connect", "assistencia", "estoque", "transferencias", "catalogo", "metas"]);
     expect(m.atalhos).toEqual(["inicio", "vender", "vendas", "estoque"]);
     expect(m.grupos.map((g) => g.grupo)).toEqual(["Operação", "Clientes", "Estoque e catálogo", "Gestão"]);
     expect(m.grupos.find((g) => g.grupo === "Gestão")?.paginas).toEqual(["metas"]);
@@ -123,6 +123,14 @@ describe("menu único das telas reais", () => {
     expect(PAGINAS_REAIS.clientes.grupo).toBe("Clientes");
     for (const papel of ["dono", "gerente", "vendedor"] as const) expect(menu(papel).visiveis).toEqual(expect.arrayContaining(["funil", "agenda"]));
     for (const papel of ["administrador", "tecnico"] as const) expect(menu(papel).visiveis).not.toContain("funil");
+  });
+
+  it("conversas do WhatsApp (WHATS-b): quem atende (dono, gerente e vendedor), no grupo Clientes, sem tirar o estoque dos atalhos do celular", () => {
+    for (const papel of ["dono", "gerente", "vendedor"] as const) expect(menu(papel).visiveis).toContain("conversas");
+    for (const papel of ["administrador", "tecnico"] as const) expect(menu(papel).visiveis).not.toContain("conversas");
+    expect(PAGINAS_REAIS.conversas).toMatchObject({ caminho: "/atendimento", grupo: "Clientes", icone: "conversas", titulo: "Conversas do WhatsApp" });
+    expect(menu("vendedor").grupos.find((g) => g.grupo === "Clientes")?.paginas).toEqual(["clientes", "funil", "agenda", "conversas"]);
+    expect(menu("vendedor").atalhos).toEqual(["inicio", "vender", "vendas", "estoque"]);
   });
 
   it("conciliação e maquininhas (L7a): gerência da loja (dono e gerente) em Gestão; vendedor, administrador e técnico não", () => {

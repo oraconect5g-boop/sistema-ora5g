@@ -13,7 +13,7 @@
 | **Supabase: login, banco e arquivos** | configuração pendente | O SMTP próprio, os dois modelos de e-mail e a Site URL no painel; para a produção, outro projeto com backup (D-027). A SUPABASE_SECRET_KEY está no servidor desde 18/11 (só os workers a leem) | O proprietário (o SMTP, os modelos e a Site URL, no painel) | Tudo: o código, os testes e as provas autenticadas por perfil seguem; só o e-mail do convite e o da recuperação de senha esperam o SMTP |
 | **Nogle: Ora Connect (chips, ativação, recarga, portabilidade, carteira)** | bloqueio externo | O tipo da chave (P9) e, se ele pedir, a segunda chave (a de acesso está no servidor desde 18/11, só no worker); quais operações ligar; as respostas às perguntas 6, 7, 11 e 12 e, da 10, o nome do uuid e a liberação de /consultaPagamento; uma linha e um chip de teste autorizados. Comissões e bonificações: a Nogle respondeu que não há na API; a fonte oficial (relatório ou extrato da Nogle) precisa ser indicada (D-016, #54) | A Nogle (chaves, respostas, linha de teste e a fonte das comissões), pelo proprietário | Feito no CONNECT-c: a conciliação com os relatórios, provada com os exemplos oficiais; a conferência real espera a Nogle ligada |
 | **Emissor fiscal (NFC-e, NF-e, NFS-e)** | bloqueio externo | Acessos dos emissores, certificados A1 e cadastro fiscal das filiais. Regime por filial, CFOP, CST/CSOSN e NCM dos produtos são dependências técnicas da configuração do emissor. | O Dono providencia os acessos. O contador orienta a parametrização técnica. | A preparação por filial e a fila fiscal já existem. A homologação do emissor precede a ativação da emissão automática. |
-| **WhatsApp Business Platform (Cloud API)** | bloqueio externo | A verificação da empresa na Meta, o número habilitado, o token de usuário do sistema, o segredo do app e um modelo de utilidade aprovado | O proprietário, no Meta for Developers | A caixa de entrada e o atendimento no sistema (histórico, etiquetas, distribuição), sem envio real; o e-mail continua opcional |
+| **WhatsApp Business Platform (Cloud API)** | configuração pendente | A verificação da empresa na Meta, o número habilitado, o token de usuário do sistema, o segredo do app, o token da verificação cadastrado no aviso do app e os modelos de utilidade aprovados (pedido, nota e pós-venda) | O proprietário, no Meta for Developers | Com as chaves no servidor, o Dono liga o número em Conversas do WhatsApp, Ajustes, e escolhe a finalidade de cada modelo aprovado; sem elas, tudo fica desligado e diz "aguardando chave" |
 | **Link de pagamento e Pix online (Asaas)** | parcial | A conta de teste da Asaas com uma chave Pix aleatória, a chave de API de teste e o e-mail dos avisos, gravados pelo comando da lista única (o sim para o teste veio em 25/11) | O proprietário | A conciliação com o extrato, sem a chave; o ensaio no sandbox espera a conta de teste |
 | **PicPay: Pix online do pedido do site** | código testado | O contrato do e-commerce da PicPay; as credenciais de teste (client_id e client_secret do "Teste Checkout API") e o token da URL de notificação, gravados no servidor pelo comando da lista única, nunca no chat | O proprietário, no Painel PicPay Empresas (com o contrato do e-commerce) | Tudo do lado do sistema: o código e os testes com fixtures; o pedido do site segue com a Asaas e com o pagamento na loja |
 | **PayJoy (financiamento do aparelho)** | bloqueio externo | O contrato e a documentação da conta da Ora; o valor e o prazo do repasse (P8) | A PayJoy, pelo proprietário | O modelo por capacidade (em preparação, aguardando contrato, em homologação, ativo), sem nenhum botão de aprovar que só grave sucesso local |
@@ -107,24 +107,24 @@
 
 ### WhatsApp Business Platform (Cloud API)
 
-**Situação:** bloqueio externo · **Requisitos:** ORA-WHATS-001 a 008, ORA-OS-005, ORA-CRM-007 e o contato do ORA-META-002
+**Situação:** configuração pendente · **Requisitos:** ORA-WHATS-001 a 008, ORA-OS-005, ORA-CRM-007 e o contato do ORA-META-002
 
 | Coluna | Detalhe |
 |---|---|
-| Documentação oficial e revisão | Oficial: developers.facebook.com/docs/whatsapp/cloud-api, consultada em 06/11; reconfirmar ao ligar |
+| Documentação oficial e revisão | Oficial: developers.facebook.com/docs/whatsapp/cloud-api (envio, modelos, consentimento, códigos de erro e avisos), consultada em 03/12/2026; as páginas lidas estão no cabeçalho de apps/worker/src/whatsapp/meta.ts |
 | Operações necessárias | Enviar modelo de utilidade com documento (a nota, o orçamento da OS); receber e verificar o aviso (as mensagens e a situação de cada envio); a caixa de entrada do atendimento, com histórico, etiquetas, distribuição e pós-venda |
-| O que já existe | A fila da nota com estados e sem envio duplicado (K1c); o programa que lê a fila (WHATS-a), desligado; a conferência do destinatário (INTEG-c); o botão que abre a conversa pronta, sem automação |
-| Código que falta | O adaptador oficial (o envio do modelo com o documento e a leitura da resposta da Meta); a rota do aviso, com o token de verificação e a assinatura com o segredo do app; a caixa de entrada, as etiquetas, a distribuição e o pós-venda |
-| Acesso ou contrato que falta | A verificação da empresa na Meta, o número habilitado, o token de usuário do sistema, o segredo do app e um modelo de utilidade aprovado |
+| O que já existe | WHATS-b (03/12, sem publicar): o adaptador oficial no worker (texto na janela de 24 horas, modelo de utilidade com o documento, a lista dos modelos aprovados, os erros da Meta lidos pelo código); a rota pública do aviso (/api/whatsapp/aviso: o desafio da verificação e a assinatura X-Hub-Signature-256; só enfileira, sem a chave secreta do Supabase), conferida de novo no worker; a caixa de entrada por loja e atendente (/atendimento: atribuição, transferência, respostas rápidas, etiquetas, SLA, pedido de uma pessoa e a história por cliente) e os ajustes do Dono; a nota pelo WhatsApp (K1c) só com o consentimento "Avisos do pedido e da nota"; os ganchos do WHATS-007 e 008, desligados |
+| Código que falta | O download das mídias recebidas, a automação das palavras de saída do cliente e o pós-venda automático (os ganchos do WHATS-007 e 008 existem, desligados) |
+| Acesso ou contrato que falta | A verificação da empresa na Meta, o número habilitado, o token de usuário do sistema, o segredo do app, o token da verificação cadastrado no aviso do app e os modelos de utilidade aprovados (pedido, nota e pós-venda) |
 | Variáveis (só os nomes) | `WHATSAPP_GRAPH_API_VERSION`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN` |
-| Ambiente de teste | O número de teste do app na Meta (a confirmar na documentação ao ligar) |
-| Autenticação | O token de acesso do usuário do sistema (Graph API); o token de verificação do aviso o Claude gera, com autorização |
-| Limites | Fora da janela de 24 horas, só modelo aprovado; os limites de envio por número a confirmar na documentação ao ligar |
-| Idempotência | A fila nunca marca "enviado" sem a resposta da Meta; o mesmo pedido não sai duas vezes |
-| Aviso (webhook) ou reconsulta | O aviso verificado traz a situação de cada envio e as mensagens recebidas |
+| Ambiente de teste | O número de teste do app na Meta (a confirmar ao ligar); nos testes, uma Meta de mentira local (apps/worker/src/whatsapp/ponta-a-ponta.test.ts) |
+| Autenticação | O token de acesso do usuário do sistema (Bearer), só no worker; o segredo do app confere a assinatura de cada aviso, no web e de novo no worker (ADR-029); o token de verificação do aviso o Claude gera, com autorização |
+| Limites | Fora da janela de 24 horas, só modelo aprovado; um cliente de cada vez, com limite por cliente por dia e por atendente por hora (nos ajustes); nada de envio em massa; a Meta pede espera nos códigos 4, 80007, 130429 e 131056 |
+| Idempotência | A fila nunca marca "enviado" sem a resposta da Meta; o mesmo pedido não sai duas vezes; o aviso repetido é guardado uma vez; a resposta incerta fica "desconhecido" e não se reenvia |
+| Aviso (webhook) ou reconsulta | O aviso verificado traz as mensagens recebidas e a situação de cada envio (enviado, entregue, lido, falhou); o worker confere a assinatura de novo antes de aplicar |
 | Conciliação | A situação de cada envio (enviado, entregue, lido, falhou) contra a fila |
-| Testes | apps/worker/src/whatsapp/*.test.ts |
-| Publicação | O worker não está ligado; o botão que abre a conversa está no ar |
+| Testes | packages/banco/src/whatsapp-caixa.test.ts, apps/worker/src/whatsapp/*.test.ts, apps/plataforma/src/app/api/whatsapp/aviso/route.test.ts e apps/plataforma/src/app/atendimento/atendimento.test.ts |
+| Publicação | Não publicado: a migration da caixa de entrada não está aplicada e o worker do WhatsApp não está no crontab; o botão que abre a conversa pronta está no ar |
 | Homologação | Não homologado |
 
 ### Link de pagamento e Pix online (Asaas)

@@ -103,6 +103,8 @@ describe("NF-e modelo 55 no fluxo interno, de ponta a ponta (27/11/2026)", () =>
       .toMatchObject({ codigo: "22023", mensagem: "Informe o nome completo (nome e sobrenome)" });
     const joana = (await valor<{ id: string }>(ana, SALVAR, [null, JSON.stringify({ tipo: "pessoa_fisica", nome: "Joana Nota Teste", telefone: "41987650955" }), null, chave("cliente")])).id;
     await valor(ana, "select public.venda_vincular_cliente($1, $2, 'Cliente pediu a nota no nome dela') as v", [venda, joana]);
+    // WHATS-b: a cliente autoriza os avisos do serviço pelo WhatsApp (sem isso, a nota não vai por lá).
+    await valor(ana, "select public.cliente_consentir($1, 'whatsapp', 'servico', true, 'loja') as v", [joana]);
 
     // 3. A nota no nome da cliente pede o CPF e depois o endereço; os dois entram no MESMO cadastro, e o pedido sai uma vez.
     const NO_NOME = JSON.stringify({ cliente: joana });

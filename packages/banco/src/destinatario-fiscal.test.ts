@@ -78,10 +78,13 @@ function chaveDeAcesso(cnpj: string, numero: number) {
 const ENDERECO = { cep: "80000000", logradouro: "Rua Fictícia", numero: "10", bairro: "Centro", cidade: "Curitiba", uf: "PR" };
 const NOVO_ENDERECO = { cep: "82640000", logradouro: "Rua Nova Fictícia", numero: "200", bairro: "Santa Cândida", cidade: "Curitiba", uf: "PR" };
 async function cliente(s: Sessao, nome: string, numero: number) {
-  return (await valor<{ id: string }>(s, "select public.cliente_salvar(null, $1::jsonb, null, $2) as v", [JSON.stringify({
+  const id = (await valor<{ id: string }>(s, "select public.cliente_salvar(null, $1::jsonb, null, $2) as v", [JSON.stringify({
     tipo: "pessoa_fisica", nome, telefone: `4198700${String(numero).padStart(4, "0")}`, documento: cpf(String(529982200 + numero)),
     finalidades: ["nota_fiscal"], endereco: ENDERECO,
   }), chave("cliente")])).id;
+  // WHATS-b: a nota só vai pelo WhatsApp com o consentimento dos avisos do serviço registrado.
+  await valor(s, "select public.cliente_consentir($1, 'whatsapp', 'servico', true, 'loja') as v", [id]);
+  return id;
 }
 /** Venda da Ana para a cliente Alfa, concluída, com a nota pedida no nome da Alfa (o destinatário guardado completo). */
 async function preparar() {

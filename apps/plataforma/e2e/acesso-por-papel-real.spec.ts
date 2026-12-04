@@ -20,7 +20,7 @@ import {
 
 // As telas do menu de cada papel, sem o Início (lib/acesso/menu.ts, com as permissões de cada papel no banco em 19/11/2026).
 const MENU_DO_VENDEDOR = [
-  "Vender", "Vendas", "Reservas do site", "Clientes", "Funil de oportunidades", "Agenda", "Caixa", "Ora Connect", "Assistência",
+  "Vender", "Vendas", "Reservas do site", "Clientes", "Funil de oportunidades", "Agenda", "Conversas do WhatsApp", "Caixa", "Ora Connect", "Assistência",
   "Estoque e conferência", "Transferências entre lojas", "Catálogo e fotos", "Metas e desempenho",
 ];
 const MENU_DO_GERENTE = [

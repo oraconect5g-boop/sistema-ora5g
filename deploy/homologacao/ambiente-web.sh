@@ -11,5 +11,10 @@ set -euo pipefail
 # ORA_MEDIR_TEMPOS (VEL-a, ADR-010): "1" liga o log de tempos das idas ao banco; não é segredo.
 # ORA_DEMO_DESLIGADA (DEMO-a, ADR-022): "1" tira a demonstração (/demo) do ar; não é segredo.
 PERMITIDAS='APP_ENV|APP_TIMEZONE|APP_DEFAULT_CURRENCY|LOJA_ONLINE_ORGANIZACAO|ORA_MEDIR_TEMPOS|ORA_DEMO_DESLIGADA|NEXT_PUBLIC_[A-Z0-9_]+'
+# WHATSAPP_APP_SECRET e WHATSAPP_WEBHOOK_VERIFY_TOKEN (WHATS-b, ADR-029): a rota pública dos avisos da Meta
+# (/api/whatsapp/aviso) confere a assinatura X-Hub-Signature-256 com o segredo do app e responde ao desafio da
+# verificação; só enfileira, sem a chave secreta do Supabase. O token de acesso da Meta (WHATSAPP_ACCESS_TOKEN)
+# continua só no worker.
+PERMITIDAS="${PERMITIDAS}|WHATSAPP_APP_SECRET|WHATSAPP_WEBHOOK_VERIFY_TOKEN"
 install -m 600 /dev/null "$2"
 grep -E "^[[:space:]]*(export[[:space:]]+)?(${PERMITIDAS})[[:space:]]*=" "$1" >"$2" || true

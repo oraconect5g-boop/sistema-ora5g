@@ -12,6 +12,8 @@ import type { DestinoDaMedicao, ResultadoDaMedicao } from "./medicao/fila.ts";
 import type { BancoDaMedicao } from "./medicao/processar.ts";
 import type { BancoWhatsApp, EnvioParaFazer, ResultadoDoEnvio } from "./whatsapp/processar.ts";
 import type { BancoDoCofre } from "./integracoes/cofre.ts";
+import type { BancoDaCaixa, Ligacao, Saida } from "./whatsapp/caixa.ts";
+import type { ModeloParaEnviar } from "./whatsapp/meta.ts";
 import { mensagemSegura, type DesfechoDoConvite, type ServicoIdentidade } from "./identidade.ts";
 
 // Bloqueio no Auth: 100 anos (o desbloqueio usa "none"). O banco é a fonte da verdade do acesso.
@@ -263,5 +265,40 @@ export function bancoDoCofre(cliente: SupabaseClient, prazoMs = PRAZO_DO_COFRE_M
       const { error } = await comPrazo(cliente.rpc("integracoes_relatar", { p_organizacao: organizacao, p_relato: relato }), prazoMs);
       if (error) throw error;
     },
+  };
+}
+
+// A caixa de entrada do WhatsApp (lote WHATS-b): as funções whatsapp_worker_* da migration 20261203203331 (só
+// service_role). O banco devolve jsonb; aqui só se traduz para o núcleo (caixa.ts), sem decidir nada.
+type ModeloDoBanco = { nome: string; idioma: string; formato: string; parametros: string[] | null } | null;
+const modeloDoBanco = (m: ModeloDoBanco): ModeloParaEnviar | null =>
+  m ? { nome: m.nome, idioma: m.idioma, formato: m.formato === "NAMED" ? "NAMED" : "POSITIONAL", parametros: m.parametros ?? [] } : null;
+type SaidaDoBanco = {
+  id: number; wa_id: string | null; usuario: string | null; tipo: string; texto: string | null; modelo: ModeloDoBanco; valores: string[] | null;
+};
+export function bancoDaCaixa(cliente: SupabaseClient): BancoDaCaixa {
+  const rpc = async <T>(nome: string, argumentos: Record<string, unknown>): Promise<T> => {
+    const { data, error } = await cliente.rpc(nome, argumentos);
+    if (error) throw error;
+    return data as T;
+  };
+  return {
+    async ligar(numero, impressao): Promise<Ligacao> {
+      const r = await rpc<{ organizacao_id: string | null; modelos_sincronizados_em: string | null; nota: ModeloDoBanco }>(
+        "whatsapp_worker_ligar", { p_phone_number_id: numero, p_impressao: impressao });
+      return { organizacaoId: r.organizacao_id ?? null, modelosSincronizadosEm: r.modelos_sincronizados_em ?? null, nota: modeloDoBanco(r.nota ?? null) };
+    },
+    gravarModelos: (numero, modelos) => rpc<number>("whatsapp_worker_modelos", { p_phone_number_id: numero, p_modelos: modelos }),
+    avisos: async (limite) => (await rpc<{ id: number; corpo: string | null; assinatura: string | null }[] | null>("whatsapp_worker_avisos", { p_limite: limite })) ?? [],
+    aplicarAviso: (id, resultado) => rpc<unknown>("whatsapp_worker_aviso_aplicar", { p_aviso: id, p_resultado: resultado }),
+    async saidas(numero, limite): Promise<Saida[]> {
+      const linhas = (await rpc<SaidaDoBanco[] | null>("whatsapp_worker_saidas", { p_phone_number_id: numero, p_limite: limite })) ?? [];
+      return linhas.map((l) => ({
+        id: l.id, waId: l.wa_id ?? null, usuario: l.usuario ?? null, tipo: l.tipo, texto: l.texto ?? null, modelo: modeloDoBanco(l.modelo ?? null),
+        valores: l.valores ?? [],
+      }));
+    },
+    resultadoDaSaida: (id, resultado) => rpc<string>("whatsapp_worker_saida_resultado", { p_mensagem: id, p_resultado: resultado }),
+    limpar: () => rpc<{ avisos: number; mensagens: number }>("whatsapp_worker_limpar", {}),
   };
 }

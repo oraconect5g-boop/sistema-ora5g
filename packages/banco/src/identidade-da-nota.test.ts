@@ -72,10 +72,19 @@ function mundo(db: PGlite) {
     return r.v;
   }
   async function cliente(s: Sessao, nome: string, numero: number) {
-    return (await valor<{ id: string }>(s, "select public.cliente_salvar(null, $1::jsonb, null, $2) as v", [JSON.stringify({
+    const id = (await valor<{ id: string }>(s, "select public.cliente_salvar(null, $1::jsonb, null, $2) as v", [JSON.stringify({
       tipo: "pessoa_fisica", nome, telefone: `4198700${String(numero).padStart(4, "0")}`, documento: cpf(String(529982200 + numero)),
       finalidades: ["nota_fiscal"], endereco: ENDERECO,
     }), chave("cliente")])).id;
+    await consentir(s, id);
+    return id;
+  }
+  // WHATS-b: com a migration do WhatsApp aplicada (o banco inteiro; o antigo para antes dela), a nota só vai pelo
+  // WhatsApp com o consentimento dos avisos do serviço registrado.
+  async function consentir(s: Sessao, id: string) {
+    if ((await db.query<{ ok: boolean }>("select to_regclass('privado.whatsapp_numeros') is not null as ok")).rows[0]?.ok) {
+      await valor(s, "select public.cliente_consentir($1, 'whatsapp', 'servico', true, 'loja') as v", [id]);
+    }
   }
   /** A venda da Ana para Alfa, concluída, com a nota pedida no nome da Alfa, emitida e com o PDF guardado. */
   async function notaEmitidaDeAlfa() {
@@ -107,7 +116,7 @@ function mundo(db: PGlite) {
     await db.exec("set role service_role");
     try { return (await db.query<T>(sql, params)).rows; } finally { await db.exec("reset role"); }
   };
-  return { chave, naLoja, tentar, valor, cliente, notaEmitidaDeAlfa, vincular, ENVIAR, daNota, envios, comoWorker };
+  return { chave, naLoja, tentar, valor, cliente, consentir, notaEmitidaDeAlfa, vincular, ENVIAR, daNota, envios, comoWorker };
 }
 
 describe("#101: a nota antiga só vai pelo WhatsApp com a identidade do destinatário comprovada (INTEG-c)", () => {
@@ -167,6 +176,8 @@ describe("#101: a nota antiga só vai pelo WhatsApp com a identidade do destinat
     expect(auditoria).toEqual([{ acao: "notas_pedidos.destinatario_conferido", motivo: "Conferi o CPF do DANFE com o cadastro", usuario_id: ids.dono }]);
     expect(await m.tentar(n.dono, CONFIRMAR, [n.pedido, "Conferi de novo no PDF da nota"])).toMatchObject({ codigo: "22023" });
 
+    // As migrations seguintes (até a do WhatsApp, WHATS-b) entraram junto: a Alfa autoriza os avisos do serviço.
+    await m.consentir(n.ana, n.alfa);
     expect(await m.valor<string>(n.ana, m.ENVIAR, [n.pedido, m.chave("envio")])).toBeTruthy();
     expect(await m.envios(n.pedido)).toMatchObject([{ situacao: "na_fila", cliente_id: n.alfa }]);
   });

@@ -1,6 +1,6 @@
-// A ligação do worker do WhatsApp com o banco (lote WHATS-a), com o cliente do Supabase SIMULADO: as funções
+// A ligação do worker do WhatsApp com o banco (lotes WHATS-a e WHATS-b), com o cliente do Supabase SIMULADO: as funções
 // whatsapp_worker_* com os argumentos certos, a fila traduzida para o núcleo e o link do PDF no bucket privado "notas".
-// E o executável: sem credencial, diz o que falta e termina sem erro.
+// E o executável: sem credencial, diz "aguardando chave" com os nomes, termina sem erro e não chama nada.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
-import { bancoWhatsApp } from "../supabase.ts";
+import { bancoDaCaixa, bancoWhatsApp } from "../supabase.ts";
 
 function simulado(respostas: Record<string, { data: unknown; error: unknown }>, link: { data: unknown; error: unknown }) {
   const chamadas: { nome: string; argumentos: unknown }[] = [];
@@ -45,8 +45,51 @@ describe("a ligação do worker do WhatsApp com o banco", () => {
   });
 });
 
+describe("a ligação da caixa de entrada com o banco (WHATS-b)", () => {
+  it("cada função com os argumentos certos e o jsonb traduzido para o núcleo", async () => {
+    const modelo = { nome: "pedido_pronto", idioma: "pt_BR", formato: "NAMED", parametros: ["nome"] };
+    const s = simulado({
+      whatsapp_worker_ligar: { data: { organizacao_id: "o1", modelos_sincronizados_em: null, nota: null }, error: null },
+      whatsapp_worker_modelos: { data: 0, error: null },
+      whatsapp_worker_avisos: { data: [{ id: 7, corpo: "{}", assinatura: `sha256=${"a".repeat(64)}` }], error: null },
+      whatsapp_worker_aviso_aplicar: { data: { mensagens: 0 }, error: null },
+      whatsapp_worker_saidas: { data: [{ id: 9, wa_id: "5541987650001", usuario: null, tipo: "modelo", texto: null, modelo, valores: ["Carla"] }], error: null },
+      whatsapp_worker_saida_resultado: { data: "aceita", error: null },
+      whatsapp_worker_limpar: { data: { avisos: 1, mensagens: 0 }, error: null },
+    }, { data: null, error: null });
+    const banco = bancoDaCaixa(s.cliente);
+    expect(await banco.ligar("109876543210", "f".repeat(64))).toEqual({ organizacaoId: "o1", modelosSincronizadosEm: null, nota: null });
+    expect(await banco.gravarModelos("109876543210", [])).toBe(0);
+    expect(await banco.avisos(20)).toEqual([{ id: 7, corpo: "{}", assinatura: `sha256=${"a".repeat(64)}` }]);
+    await banco.aplicarAviso(7, { assinatura_valida: true, eventos: [] });
+    expect(await banco.saidas("109876543210", 10)).toEqual([
+      { id: 9, waId: "5541987650001", usuario: null, tipo: "modelo", texto: null, modelo: { nome: "pedido_pronto", idioma: "pt_BR", formato: "NAMED", parametros: ["nome"] }, valores: ["Carla"] },
+    ]);
+    expect(await banco.resultadoDaSaida(9, { situacao: "aceita", provedor_id: "wamid.x" })).toBe("aceita");
+    expect(await banco.limpar()).toEqual({ avisos: 1, mensagens: 0 });
+    expect(s.chamadas).toEqual([
+      { nome: "whatsapp_worker_ligar", argumentos: { p_phone_number_id: "109876543210", p_impressao: "f".repeat(64) } },
+      { nome: "whatsapp_worker_modelos", argumentos: { p_phone_number_id: "109876543210", p_modelos: [] } },
+      { nome: "whatsapp_worker_avisos", argumentos: { p_limite: 20 } },
+      { nome: "whatsapp_worker_aviso_aplicar", argumentos: { p_aviso: 7, p_resultado: { assinatura_valida: true, eventos: [] } } },
+      { nome: "whatsapp_worker_saidas", argumentos: { p_phone_number_id: "109876543210", p_limite: 10 } },
+      { nome: "whatsapp_worker_saida_resultado", argumentos: { p_mensagem: 9, p_resultado: { situacao: "aceita", provedor_id: "wamid.x" } } },
+      { nome: "whatsapp_worker_limpar", argumentos: {} },
+    ]);
+  });
+
+  it("o modelo da nota vem traduzido; a função que falta no banco (migration não aplicada) sobe como erro", async () => {
+    const s = simulado({
+      whatsapp_worker_ligar: { data: { organizacao_id: "o1", modelos_sincronizados_em: "2026-12-03T20:00:00Z", nota: { nome: "nota_fiscal", idioma: "pt_BR", formato: "POSITIONAL", parametros: ["1", "2"] } }, error: null },
+    }, { data: null, error: null });
+    const banco = bancoDaCaixa(s.cliente);
+    expect((await banco.ligar("109876543210", "f".repeat(64))).nota).toEqual({ nome: "nota_fiscal", idioma: "pt_BR", formato: "POSITIONAL", parametros: ["1", "2"] });
+    await expect(banco.saidas("109876543210", 10)).rejects.toMatchObject({ code: "PGRST202" });
+  });
+});
+
 describe("o executável do worker do WhatsApp", () => {
-  it("sem credencial, diz o que falta, termina sem erro e não chama nada", () => {
+  it("sem credencial, diz \"aguardando chave\" com os nomes, termina sem erro e não chama nada", () => {
     const pastaVazia = mkdtempSync(join(tmpdir(), "ora5g-whatsapp-"));
     try {
       const raiz = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -55,8 +98,7 @@ describe("o executável do worker do WhatsApp", () => {
         env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ORA_PASTA_AMBIENTE: pastaVazia },
       });
       expect(r.status).toBe(0);
-      expect(r.stdout).toMatch(/worker do WhatsApp desligado: falta NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY, WHATSAPP_GRAPH_API_VERSION/);
-      expect(r.stdout).toMatch(/o adaptador oficial da Meta/);
+      expect(r.stdout).toMatch(/worker do WhatsApp desligado: aguardando chave \(NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY, WHATSAPP_GRAPH_API_VERSION, WHATSAPP_BUSINESS_ACCOUNT_ID, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_ACCESS_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_WEBHOOK_VERIFY_TOKEN\)/);
     } finally {
       rmSync(pastaVazia, { recursive: true, force: true });
     }
