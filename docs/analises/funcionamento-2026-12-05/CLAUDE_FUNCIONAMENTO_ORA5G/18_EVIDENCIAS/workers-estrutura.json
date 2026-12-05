@@ -1,0 +1,267 @@
+{
+ "executar-avisos.ts": {
+  "rpcs": [
+   "avisos_a_enviar",
+   "avisos_resultado",
+   "erros_do_servidor_relatar"
+  ],
+  "tabelas": [],
+  "hosts": [
+   "api-sandbox.asaas.com",
+   "api.asaas.com",
+   "checkout-api-sandbox.picpay.com",
+   "developers-business.picpay.com",
+   "developers.facebook.com",
+   "docs.asaas.com",
+   "ecommerce-api.svcp.picpay.com",
+   "graph.facebook.com",
+   "picpay.github.io"
+  ],
+  "arquivos": 28,
+  "rpcs_ja_chamadas": [
+   "avisos_a_enviar",
+   "avisos_resultado",
+   "erros_do_servidor_relatar"
+  ],
+  "chamadas": 42533
+ },
+ "executar-connect.ts": {
+  "rpcs": [
+   "connect_worker_acoes_a_enviar",
+   "connect_worker_atualizar_referencias",
+   "connect_worker_chips_no_estoque",
+   "connect_worker_consultas_a_fazer",
+   "connect_worker_gravar_estoque",
+   "connect_worker_limpar_consultas",
+   "connect_worker_operacoes_a_consultar",
+   "connect_worker_planos_no_caixa",
+   "connect_worker_registrar_acao",
+   "connect_worker_registrar_conciliacao",
+   "connect_worker_registrar_consulta",
+   "connect_worker_registrar_envio",
+   "connect_worker_registrar_material_esim",
+   "connect_worker_registrar_resposta_da_consulta",
+   "connect_worker_registrar_transferencia",
+   "connect_worker_reivindicar_envios",
+   "connect_worker_transferencias_a_enviar"
+  ],
+  "tabelas": [],
+  "hosts": [
+   "api-sandbox.asaas.com",
+   "api.asaas.com",
+   "checkout-api-sandbox.picpay.com",
+   "developers-business.picpay.com",
+   "developers.facebook.com",
+   "docs.asaas.com",
+   "ecommerce-api.svcp.picpay.com",
+   "graph.facebook.com",
+   "picpay.github.io"
+  ],
+  "arquivos": 28,
+  "rpcs_ja_chamadas": [
+   "connect_worker_acoes_a_enviar",
+   "connect_worker_atualizar_referencias",
+   "connect_worker_chips_no_estoque",
+   "connect_worker_consultas_a_fazer",
+   "connect_worker_gravar_estoque",
+   "connect_worker_limpar_consultas",
+   "connect_worker_operacoes_a_consultar",
+   "connect_worker_planos_no_caixa",
+   "connect_worker_registrar_consulta",
+   "connect_worker_registrar_envio",
+   "connect_worker_registrar_resposta_da_consulta",
+   "connect_worker_reivindicar_envios",
+   "connect_worker_transferencias_a_enviar"
+  ],
+  "chamadas": 424626
+ },
+ "executar-devolucoes.ts": {
+  "rpcs": [],
+  "tabelas": [],
+  "hosts": [
+   "api-sandbox.asaas.com",
+   "api.asaas.com",
+   "checkout-api-sandbox.picpay.com",
+   "developers-business.picpay.com",
+   "developers.facebook.com",
+   "docs.asaas.com",
+   "ecommerce-api.svcp.picpay.com",
+   "graph.facebook.com",
+   "picpay.github.io"
+  ],
+  "arquivos": 31,
+  "rpcs_ja_chamadas": [],
+  "chamadas": 0
+ },
+ "executar-ia.ts": {
+  "rpcs": [],
+  "tabelas": [],
+  "hosts": [
+   "api-sandbox.asaas.com",
+   "api.anthropic.com",
+   "api.asaas.com",
+   "checkout-api-sandbox.picpay.com",
+   "developers-business.picpay.com",
+   "developers.facebook.com",
+   "docs.asaas.com",
+   "ecommerce-api.svcp.picpay.com",
+   "graph.facebook.com",
+   "picpay.github.io"
+  ],
+  "arquivos": 32,
+  "rpcs_ja_chamadas": [],
+  "chamadas": 0
+ },
+ "executar-identidade.ts": {
+  "rpcs": [],
+  "tabelas": [],
+  "hosts": [
+   "api-sandbox.asaas.com",
+   "api.asaas.com",
+   "checkout-api-sandbox.picpay.com",
+   "developers-business.picpay.com",
+   "developers.facebook.com",
+   "docs.asaas.com",
+   "ecommerce-api.svcp.picpay.com",
+   "graph.facebook.com",
+   "picpay.github.io"
+  ],
+  "arquivos": 27,
+  "rpcs_ja_chamadas": [],
+  "chamadas": 0
+ },
+ "executar-integracoes.ts": {
+  "rpcs": [],
+  "tabelas": [],
+  "hosts": [
+   "api-sandbox.asaas.com",
+   "api.asaas.com",
+   "checkout-api-sandbox.picpay.com",
+   "developers-business.picpay.com",
+   "developers.facebook.com",
+   "docs.asaas.com",
+   "ecommerce-api.svcp.picpay.com",
+   "graph.facebook.com",
+   "picpay.github.io",
+   "platform.claude.com"
+  ],
+  "arquivos": 39,
+  "rpcs_ja_chamadas": [],
+  "chamadas": 0
+ },
+ "executar-marketplaces.ts": {
+  "rpcs": [
+   "marketplace_worker_anuncio_resultado",
+   "marketplace_worker_autorizacao_concluir",
+   "marketplace_worker_aviso_concluir",
+   "marketplace_worker_consulta_feita",
+   "marketplace_worker_conta_atualizar",
+   "marketplace_worker_ligar_fila",
+   "marketplace_worker_pedido_gravar"
+  ],
+  "tabelas": [],
+  "hosts": [
+   "api-sandbox.asaas.com",
+   "api.asaas.com",
+   "api.mercadolibre.com",
+   "auth.tiktok-shops.com",
+   "checkout-api-sandbox.picpay.com",
+   "developers-business.picpay.com",
+   "developers.facebook.com",
+   "developers.mercadolivre.com.br",
+   "docs.asaas.com",
+   "ecommerce-api.svcp.picpay.com",
+   "graph.facebook.com",
+   "open-api.tiktokglobalshop.com",
+   "open.shopee.com",
+   "partner.tiktokshop.com",
+   "picpay.github.io",
+   "services.tiktokshop.com"
+  ],
+  "arquivos": 31,
+  "rpcs_ja_chamadas": [],
+  "chamadas": 0
+ },
+ "executar-medicao.ts": {
+  "rpcs": [
+   "medicao_a_enviar",
+   "medicao_resultado"
+  ],
+  "tabelas": [],
+  "hosts": [
+   "api-sandbox.asaas.com",
+   "api.asaas.com",
+   "checkout-api-sandbox.picpay.com",
+   "codelabs.developers.google.com",
+   "developers-business.picpay.com",
+   "developers.facebook.com",
+   "developers.google.com",
+   "docs.asaas.com",
+   "ecommerce-api.svcp.picpay.com",
+   "graph.facebook.com",
+   "picpay.github.io",
+   "www.google-analytics.com"
+  ],
+  "arquivos": 29,
+  "rpcs_ja_chamadas": [],
+  "chamadas": 0
+ },
+ "executar-pagamentos.ts": {
+  "rpcs": [
+   "pagamento_ligar"
+  ],
+  "tabelas": [],
+  "hosts": [
+   "api-sandbox.asaas.com",
+   "api.asaas.com",
+   "checkout-api-sandbox.picpay.com",
+   "developers-business.picpay.com",
+   "developers.facebook.com",
+   "docs.asaas.com",
+   "ecommerce-api.svcp.picpay.com",
+   "graph.facebook.com",
+   "picpay.github.io"
+  ],
+  "arquivos": 29,
+  "rpcs_ja_chamadas": [],
+  "chamadas": 0
+ },
+ "executar-picpay.ts": {
+  "rpcs": [],
+  "tabelas": [],
+  "hosts": [
+   "api-sandbox.asaas.com",
+   "api.asaas.com",
+   "checkout-api-sandbox.picpay.com",
+   "developers-business.picpay.com",
+   "developers.facebook.com",
+   "docs.asaas.com",
+   "ecommerce-api.svcp.picpay.com",
+   "graph.facebook.com",
+   "picpay.github.io"
+  ],
+  "arquivos": 27,
+  "rpcs_ja_chamadas": [],
+  "chamadas": 0
+ },
+ "executar-whatsapp.ts": {
+  "rpcs": [],
+  "tabelas": [
+   "notas"
+  ],
+  "hosts": [
+   "api-sandbox.asaas.com",
+   "api.asaas.com",
+   "checkout-api-sandbox.picpay.com",
+   "developers-business.picpay.com",
+   "developers.facebook.com",
+   "docs.asaas.com",
+   "ecommerce-api.svcp.picpay.com",
+   "graph.facebook.com",
+   "picpay.github.io"
+  ],
+  "arquivos": 29,
+  "rpcs_ja_chamadas": [],
+  "chamadas": 0
+ }
+}

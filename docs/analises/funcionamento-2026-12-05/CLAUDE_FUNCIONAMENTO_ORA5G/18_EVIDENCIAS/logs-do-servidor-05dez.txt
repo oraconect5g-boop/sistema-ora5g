@@ -1,0 +1,46 @@
+# Resumo dos logs do servidor em 05/12/2026 (sem dados de cliente)
+## crontab (workers agendados)
+@reboot garantir-no-ar.sh
+*/5 * * * * garantir-no-ar.sh
+* * * * * bash worker-avisos.sh
+* * * * * bash worker-identidade.sh
+*/30 7-21 * * * bash worker-connect.sh --estoque
+0 22 * * * bash worker-connect.sh --estoque
+* * * * * bash worker-connect.sh --transferencias
+0 6 * * * bash worker-connect.sh --listas
+* * * * * bash worker-connect.sh
+* * * * * bash worker-connect.sh --consultas
+* * * * * bash worker-connect.sh --acoes
+
+## plataforma.log: erros por tipo (arquivo inteiro, sem data nas linhas)
+   2092   __isAuthError: true,
+   2070 Error [AuthApiError]: Request rate limit reached
+    515 Error: The Server Reference ID did not match the expected format. Received "<valor>".
+     50 ⨯ TypeError: Failed to parse body as FormData.
+     28 Error: Invalid Server Actions request.
+     22 Error [AuthApiError]: Invalid Refresh Token: Refresh Token Not Found
+     12 ⨯ Error [InvariantError]: Invariant: Expected RSC response, got text/plain. This is a bug in Next.js.
+      8 ⨯ Error: The router state header was sent but could not be parsed.
+      6 Error: The Server Reference ID did not match the expected format. Received "<id>
+      5 Failed to proxy https://localhost:3100/ Error: write EPROTO 805DC30BF97F0000:error:0A00010B:SSL routines:tls_v
+      5 Error: write EPROTO 805DC30BF97F0000:error:0A00010B:SSL routines:tls_validate_record_header:wrong version numb
+      5 Error: Failed to find Server Action "<id>". This request might be from a
+      4 ⨯ Error: Functions cannot be passed directly to Client Components unless you explicitly expose it by marking i
+      1 ⨯ Error: Only plain objects, and a few built-ins, can be passed to Client Components from Server Components. C
+
+## worker-connect.log: últimas 4 linhas
+2026-12-05T21:35:03.123Z envio: 0 aceitas, 0 recusadas, 0 desconhecidas, 0 de volta à fila; consulta: 1 consultadas, 0 confirmadas, 0 bloqueadas, 0 falhas
+2026-12-05T22:00:04.232Z estoque de chips da Nogle: leitura nº 339, 18 PDVs (18 lidos), 636 chips, 0 falhas, 0 fora da forma; no estoque das lojas: 0 chips entraram, 0 com o ICCID fora da forma, 48 divergências
+2026-12-05T22:30:02.647Z estoque de chips da Nogle: leitura nº 340, 18 PDVs (18 lidos), 636 chips, 0 falhas, 0 fora da forma; no estoque das lojas: 0 chips entraram, 0 com o ICCID fora da forma, 48 divergências
+2026-12-05T23:00:03.071Z estoque de chips da Nogle: leitura nº 341, 18 PDVs (18 lidos), 636 chips, 0 falhas, 0 fora da forma; no estoque das lojas: 0 chips entraram, 0 com o ICCID fora da forma, 48 divergências
+
+## worker-avisos.log: últimas 3 linhas
+2026-12-03T03:00:01.441Z avisos: 1 na vez, 1 entregues, 0 celulares fora, 0 falhas
+2026-12-04T03:00:01.465Z avisos: 1 na vez, 1 entregues, 0 celulares fora, 0 falhas
+2026-12-05T19:23:02.060Z relato dos erros do site falhou: 57014: canceling statement due to statement timeout
+
+## worker-identidade.log: última linha
+2026-12-05T23:25:01.519Z convites: 0 enviados, 0 vinculados, 0 recusados, 0 falhas; bloqueios: 0 aplicados, 0 falhas
+
+## processos ouvindo
+127.0.0.1:3100 next-server em ~/homologacao/versoes/56a17da-e8652c6b364a (única versão servida)

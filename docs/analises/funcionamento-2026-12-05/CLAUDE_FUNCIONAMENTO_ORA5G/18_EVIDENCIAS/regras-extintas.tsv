@@ -1,0 +1,36 @@
+funcao	mensagem_da_regra	ultima_migration_com_ela	primeira_migration_sem_ela	mesma_frase_em_outra_funcao_vigente
+bonus_fechamento_aprovar	O valor a pagar vai de R$ 0,00 a R$ 400.000,00	20261114104004	20261118192056	sim (texto igual ou quase)
+cliente_salvar	Nota fiscal no nome do cliente pede o CPF ou o CNPJ	20261111191909	20261114145608	sim (texto igual ou quase)
+cliente_salvar	Financiamento é de pessoa física e pede CPF, telefone, e-mail e data de nascimento	20261111191909	20261114145608	sim (texto igual ou quase)
+concluir_venda	Link de pagamento ainda não integrado: use outro meio	20261118155834	20261124213514	não
+concluir_venda	PayJoy exige o e-mail do cliente	20261114202336	20261116095941	não
+concluir_venda	O cartão parcela de 1 a 24 vezes	20261125204032	20261126224000	não
+connect_cancelar	Só dá para cancelar antes do envio à Contel (situação: %)	20261109123402	20261109201940	não
+connect_consultar	O saldo da carteira é de quem gere a Ora Connect na rede	20261125164116	20261125180630	não
+connect_consultar	O saldo da carteira não leva linha nem ICCID	20261125164116	20261125180630	não
+connect_registrar	Operação ainda não liberada: falta a homologação com a Contel	20261109190400	20261109201940	sim (texto igual ou quase)
+connect_registrar	SALDO: venda e receba o serviço no caixa antes de pedir à Contel	20261109190400	20261109201940	sim (texto igual ou quase)
+connect_registrar	Plano não encontrado na lista da Contel	20261109190400	20261109201940	não
+connect_registrar	DDD fora da lista da Contel	20261109190400	20261109201940	não
+connect_registrar	Cidade fora da lista da Contel	20261109190400	20261109201940	não
+connect_registrar	A linha doadora é a da outra operadora: não pode ser a mesma da Contel	20261109190400	20261109201940	sim (texto igual ou quase)
+connect_registrar	Operadora doadora fora da lista da Contel	20261109190400	20261109201940	não
+connect_registrar	Este serviço já foi pago no caixa: use SALDO (o LINK cobraria o cliente de novo)	20261125131555	20261125195945	não
+devolver_itens	Condição do item: novo, seminovo ou avariado	20261109190240	20261111142627	sim (texto igual ou quase)
+financeira_receber	Conta a receber não encontrada para você	20261114145505	20261126223000	sim (texto igual ou quase)
+financeira_receber	Conta cancelada com a venda: não há o que receber	20261114145505	20261126223000	não
+financeira_receber	Informe a referência do repasse (de 3 a 80 letras): código, lote ou linha do extrato	20261114145505	20261126223000	sim (texto igual ou quase)
+financeira_receber	Valor recebido entre zero e o valor a receber	20261114145505	20261126223000	sim (texto igual ou quase)
+financeira_receber	A data do repasse vai do dia da venda até hoje	20261114145505	20261126223000	sim (texto igual ou quase)
+financeira_receber	Recebimento já registrado: desfaça antes de mudar	20261114145505	20261126223000	sim (texto igual ou quase)
+financeira_receber	Venda cancelada: não há o que receber da financeira	20261114145505	20261126223000	sim (texto igual ou quase)
+importacao_aplicar	O SKU % foi cadastrado depois da prévia: gere outra prévia	20261111135906	20261112163333	não
+inventario_decidir	Quem abriu ou enviou o inventário não aprova: outra pessoa decide	20261111142726	20261114145334	não
+loja_atualizar	Loja física precisa do CNPJ da filial	20261111132503	20261117160216	não
+loja_criar	Loja física precisa do CNPJ da filial	20261111132503	20261117160216	não
+loja_liberada_para_vender	Esta loja ainda não está liberada para vender: falta o CNPJ da filial no cadastro da loja	20261117160216	20261202103000	sim (texto igual ou quase)
+loja_produto	Produto não encontrado na loja online	20261115210812	20261117071458	sim (texto igual ou quase)
+loja_reservar	Sem estoque nesta loja agora	20261117174218	20261118031404	sim (texto igual ou quase)
+nota_enviar_whatsapp	Ligue a venda ao cliente da rede antes de enviar a nota pelo WhatsApp	20261114150135	20261116095825	não
+notas_da_venda_cancelada	Venda com nota emitida: faça antes o cancelamento ou a devolução fiscal	20261109123757	20261114215128	não
+validar_movimento	O item não é desta variação ou não está nesta loja	20261108150620	20261108195850	não

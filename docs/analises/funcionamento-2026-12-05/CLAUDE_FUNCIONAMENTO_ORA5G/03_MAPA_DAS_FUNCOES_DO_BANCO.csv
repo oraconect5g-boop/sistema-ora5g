@@ -1,0 +1,669 @@
+# SHA 56a17da (main = versão servida) · ambiente: Ora Dev + Supabase ora5g-dev (só leitura) · data 05/12/2026 · fonte: packages/banco/supabase/migrations (172), pg_stat_statements desde 07/11, chamadas .rpc() do site e do worker
+esquema,funcao,primeira_migration,ultima_migration,definicoes,chamada_por,chamadas_no_banco_desde_0711,media_ms,max_ms,situacao
+privado,abaixo_do_custo,20261108233546,20261108233546,1,,0,,,interna (chamada por outras funções)
+privado,alerta_do_servidor,20261124121856,20261124121856,1,,0,,,interna (chamada por outras funções)
+privado,alertas_das_filas,20261117221322,20261117221322,1,,0,,,interna (chamada por outras funções)
+privado,arrependimento_do_pedido,20261204075007,20261204075007,1,,0,,,interna (chamada por outras funções)
+privado,arrependimento_em_json,20261204075007,20261204075007,1,,0,,,interna (chamada por outras funções)
+privado,arrependimento_prazo_ate,20261204075007,20261204075007,1,,0,,,interna (chamada por outras funções)
+privado,atualizar_espera_de_aprovacao,20261108233546,20261108233546,1,,0,,,interna (chamada por outras funções)
+privado,atualizar_saldo,20261108150620,20261108195850,2,,0,,,interna (chamada por outras funções)
+privado,auditar_mudanca,20261108150432,20261108150432,1,,0,,,interna (chamada por outras funções)
+privado,auditoria_completar_organizacao,20261107151305,20261107151305,1,,0,,,interna (chamada por outras funções)
+privado,auditoria_imutavel,20261107140352,20261107140352,1,,0,,,interna (chamada por outras funções)
+privado,autenticacao_recente,20261115181750,20261115181750,1,,0,,,interna (chamada por outras funções)
+privado,aviso_da_nota,20261117190556,20261117190556,1,,0,,,interna (chamada por outras funções)
+privado,aviso_da_saida,20261117190556,20261117190556,1,,0,,,interna (chamada por outras funções)
+privado,aviso_do_desconto,20261117190556,20261117190556,1,,0,,,interna (chamada por outras funções)
+privado,bonus_da_medida,20261114092832,20261114092832,1,,0,,,interna (chamada por outras funções)
+privado,bonus_so_aprovacao,20261114104004,20261114104004,1,,0,,,interna (chamada por outras funções)
+privado,caixa_cartao_ligado,20261125204032,20261125204032,1,,0,,,interna (chamada por outras funções)
+privado,caixa_comprometido,20261125204032,20261125204032,1,,0,,,interna (chamada por outras funções)
+privado,caixa_pix_ligado,20261125192529,20261125192529,1,,0,,,interna (chamada por outras funções)
+privado,campo_de_campanha,20261117174218,20261117174218,1,,0,,,interna (chamada por outras funções)
+privado,chave_de_acesso_valida,20261109123757,20261109123757,1,,0,,,interna (chamada por outras funções)
+privado,chave_de_campanha,20261117232910,20261117232910,1,,0,,,interna (chamada por outras funções)
+privado,cliente_compras,20261111195120,20261111195120,1,,0,,,interna (chamada por outras funções)
+privado,cliente_consultas_recentes,20261111191909,20261111191909,1,,0,,,interna (chamada por outras funções)
+privado,cliente_contexto,20261111191909,20261111191909,1,,0,,,interna (chamada por outras funções)
+privado,cliente_explicacao,20261111195120,20261111195120,1,,0,,,interna (chamada por outras funções)
+privado,cliente_mesclado_fixo,20261111195120,20261111195120,1,,0,,,interna (chamada por outras funções)
+privado,cliente_pode_contatar,20261111191909,20261111191909,1,,0,,,interna (chamada por outras funções)
+privado,cliente_registrar_acesso,20261111191909,20261111191909,1,,0,,,interna (chamada por outras funções)
+privado,cliente_resumo,20261111191909,20261111191909,1,,0,,,interna (chamada por outras funções)
+privado,cliente_segmento,20261111195120,20261111195120,1,,0,,,interna (chamada por outras funções)
+privado,cnpj_valido,20261107140352,20261107140352,1,,0,,,interna (chamada por outras funções)
+privado,codigo_de_reserva,20261116093359,20261116093359,1,,0,,,interna (chamada por outras funções)
+privado,codigo_do_site,20261118031404,20261118031404,1,,0,,,interna (chamada por outras funções)
+privado,compromissos_do_whatsapp,20261118031404,20261118031404,1,,0,,,interna (chamada por outras funções)
+privado,comprovante_do_estorno_do_site,20261204075007,20261204075007,1,,0,,,interna (chamada por outras funções)
+privado,configuracao_vigente,20261111132503,20261111132503,1,,0,,,interna (chamada por outras funções)
+privado,connect_chips_divergentes,20261125130939,20261125130939,1,tela /connect/chips,29,75,997,interna (chamada por outras funções)
+privado,connect_cliente_da_acao,20261125172755,20261125172755,1,,0,,,interna (chamada por outras funções)
+privado,connect_documento_mascarado,20261125180630,20261125180630,1,,0,,,interna (chamada por outras funções)
+privado,connect_evento,20261109123402,20261109123402,1,,0,,,interna (chamada por outras funções)
+privado,connect_operacao_travada,20261109123402,20261109123402,1,,0,,,interna (chamada por outras funções)
+privado,connect_pix_copia_cola_valido,20261128203100,20261128203100,1,,0,,,interna (chamada por outras funções)
+privado,connect_resumo_titular,20261109190400,20261109190400,1,,0,,,interna (chamada por outras funções)
+privado,connect_texto,20261109123402,20261109123402,1,,0,,,interna (chamada por outras funções)
+privado,conta_anexo_so_retirada,20261115102440,20261115102440,1,,0,,,interna (chamada por outras funções)
+privado,conta_bancaria_conferir,20261118201911,20261118201911,1,,0,,,interna (chamada por outras funções)
+privado,contas_pagar_categorias_da_organizacao,20261114012952,20261114012952,1,,0,,,interna (chamada por outras funções)
+privado,contas_pagar_semear_categorias,20261114012952,20261114013120,2,,0,,,interna (chamada por outras funções)
+privado,conteudo_do_item,20261108233546,20261108233546,1,,0,,,interna (chamada por outras funções)
+privado,cpf_valido,20261109123402,20261109123402,1,,0,,,interna (chamada por outras funções)
+privado,crm_atende_na_loja,20261111193816,20261111193816,1,,0,,,interna (chamada por outras funções)
+privado,crm_criar_segredo,20261111191909,20261111191909,1,,0,,,interna (chamada por outras funções)
+privado,crm_evento,20261111193816,20261111193816,1,,0,,,interna (chamada por outras funções)
+privado,crm_pode_conduzir,20261111193816,20261111193816,1,,0,,,interna (chamada por outras funções)
+privado,crm_proximo_passo,20261111193816,20261111193816,1,,0,,,interna (chamada por outras funções)
+privado,custo_atual,20261111135906,20261111135906,1,,0,,,interna (chamada por outras funções)
+privado,custo_pelo_historico,20261115102535,20261115102535,1,,0,,,interna (chamada por outras funções)
+privado,custo_vigente,20261112163333,20261112163333,1,,0,,,interna (chamada por outras funções)
+privado,deposito_esperado,20261124111725,20261124111725,1,,0,,,interna (chamada por outras funções)
+privado,deposito_nao_muda,20261124111725,20261124111725,1,,0,,,interna (chamada por outras funções)
+privado,deposito_nao_vende,20261118194259,20261118194259,1,,0,,,interna (chamada por outras funções)
+privado,deposito_ocupa_a_linha,20261124111725,20261124111725,1,,0,,,interna (chamada por outras funções)
+privado,deposito_solta_a_linha,20261124111725,20261124111725,1,,0,,,interna (chamada por outras funções)
+privado,devolucao_do_site_estornada,20261204075007,20261204075007,1,,0,,,interna (chamada por outras funções)
+privado,devolucao_do_site_fixa,20261204075007,20261204075007,1,,0,,,interna (chamada por outras funções)
+privado,devolucao_do_site_para_a_loja,20261204075007,20261204075007,1,,0,,,interna (chamada por outras funções)
+privado,devolucao_estorno_sem_resposta,20261204075007,20261204075007,1,,0,,,interna (chamada por outras funções)
+privado,dinheiro_no_caixa,20261108233546,20261108233546,1,,0,,,interna (chamada por outras funções)
+privado,divergencias_estoque,20261108195850,20261108195850,1,,0,,,interna (chamada por outras funções)
+privado,dono_da_organizacao,20261108202654,20261108202654,1,,0,,,interna (chamada por outras funções)
+privado,encerrar_reserva,20261108150620,20261108195850,2,,0,,,interna (chamada por outras funções)
+privado,endereco_da_loja,20261124205119,20261124205119,1,,0,,,interna (chamada por outras funções)
+privado,enfileirar_aviso,20261117190556,20261117190556,1,,0,,,interna (chamada por outras funções)
+privado,entrada_em_json,20261112033713,20261126220000,2,,0,,,interna (chamada por outras funções)
+privado,estoque_carga_totais,20261118135333,20261118135333,1,,0,,,interna (chamada por outras funções)
+privado,exigir_autenticacao_recente,20261115181750,20261115181750,1,,0,,,interna (chamada por outras funções)
+privado,exigir_motivo,20261108202654,20261108202654,1,,0,,,interna (chamada por outras funções)
+privado,expirar_reservas,20261108150620,20261108195850,2,,0,,,interna (chamada por outras funções)
+privado,extrato_e_meu,20261117225818,20261117225818,1,,0,,,interna (chamada por outras funções)
+privado,extrato_linha_de_estorno,20261124082944,20261124082944,1,,0,,,interna (chamada por outras funções)
+privado,extrato_linha_de_volta,20261117225818,20261117225818,1,,0,,,interna (chamada por outras funções)
+privado,extrato_linha_um_uso,20261123121828,20261124111725,2,,0,,,interna (chamada por outras funções)
+privado,fim_do_turno,20261108202654,20261108202654,1,,0,,,interna (chamada por outras funções)
+privado,foto_na_vitrine,20261115210812,20261115210812,1,,0,,,interna (chamada por outras funções)
+privado,foto_principal_da_vitrine,20261115210812,20261115210812,1,,0,,,interna (chamada por outras funções)
+privado,foto_registrada,20261115142547,20261115142547,1,,0,,,interna (chamada por outras funções)
+privado,foto_separada_para_limpeza,20261116102346,20261116102346,1,,0,,,interna (chamada por outras funções)
+privado,gere_catalogo,20261111132621,20261111132621,1,,0,,,interna (chamada por outras funções)
+privado,gere_lojas_da_organizacao,20261111132503,20261111132503,1,,0,,,interna (chamada por outras funções)
+privado,gere_organizacao,20261108202654,20261108202654,1,,0,,,interna (chamada por outras funções)
+privado,gestao_do_bonus,20261114104004,20261114104004,1,,0,,,interna (chamada por outras funções)
+privado,gtin_valido,20261203203303,20261203203303,1,,0,,,interna (chamada por outras funções)
+privado,horarios_validos,20261111132503,20261111132503,1,,0,,,interna (chamada por outras funções)
+privado,ia_consumo,20261204074350,20261204074350,1,,0,,,interna (chamada por outras funções)
+privado,ia_exigir_pronta,20261204074350,20261204074350,1,,0,,,interna (chamada por outras funções)
+privado,ia_funcoes_padrao,20261204074350,20261204074350,1,,0,,,interna (chamada por outras funções)
+privado,ia_mascarar,20261204074350,20261204074350,1,,0,,,interna (chamada por outras funções)
+privado,iccid_valido,20261108150620,20261108150620,1,,0,,,interna (chamada por outras funções)
+privado,imei_valido,20261108150620,20261108150620,1,,0,,,interna (chamada por outras funções)
+privado,importacao_atualizar_estatisticas,20261116130100,20261116130100,1,,0,,,interna (chamada por outras funções)
+privado,importacao_comparar,20261112163333,20261112163333,1,,0,,,interna (chamada por outras funções)
+privado,importacao_conferir_travas,20261112163333,20261112163333,1,,0,,,interna (chamada por outras funções)
+privado,importacao_recomparar,20261112163333,20261116130100,2,,0,,,interna (chamada por outras funções)
+privado,importacao_totais,20261112163333,20261112163333,1,,0,,,interna (chamada por outras funções)
+privado,integracoes_nome_valido,20261203203349,20261203203349,1,,0,,,interna (chamada por outras funções)
+privado,item_saiu_por_estorno_de_entrada,20261112033713,20261112033713,1,,0,,,interna (chamada por outras funções)
+privado,item_so_teve_recebimentos,20261112033713,20261112033713,1,,0,,,interna (chamada por outras funções)
+privado,lancar_movimento,20261108150620,20261108195850,2,,0,,,interna (chamada por outras funções)
+privado,limpar_registros_das_rotinas,20261117124230,20261117124230,1,,0,,,interna (chamada por outras funções)
+privado,linha_valida,20261109123402,20261109123402,1,,0,,,interna (chamada por outras funções)
+privado,livro_imutavel,20261108150620,20261108150620,1,,0,,,interna (chamada por outras funções)
+privado,local_de_excecao_nao_vende,20261109193043,20261109193043,1,,0,,,interna (chamada por outras funções)
+privado,loja_ativa_para_movimento,20261111132503,20261111132503,1,,0,,,interna (chamada por outras funções)
+privado,loja_liberada_para_vender,20261117160216,20261202103000,2,,0,,,interna (chamada por outras funções)
+privado,loja_online_no_ar,20261203203303,20261203203303,1,,0,,,interna (chamada por outras funções)
+privado,luhn_valido,20261108150620,20261108150620,1,,0,,,interna (chamada por outras funções)
+privado,marketplace_rede_do_dono,20261203204217,20261203204217,1,,0,,,interna (chamada por outras funções)
+privado,marketplace_reservar_unidades,20261203204217,20261203204217,1,,0,,,interna (chamada por outras funções)
+privado,marketplace_soltar_unidades,20261203204217,20261203204217,1,,0,,,interna (chamada por outras funções)
+privado,marketplace_unidades_no_anuncio,20261203204217,20261203204217,1,,0,,,interna (chamada por outras funções)
+privado,mascara_documento,20261111191909,20261111191909,1,,0,,,interna (chamada por outras funções)
+privado,mascara_email,20261111191909,20261111191909,1,,0,,,interna (chamada por outras funções)
+privado,mascara_telefone,20261111191909,20261111191909,1,,0,,,interna (chamada por outras funções)
+privado,mascarar_documento,20261109123757,20261109123757,1,,0,,,interna (chamada por outras funções)
+privado,maximo_sem_aprovacao,20261108233546,20261108233546,1,,0,,,interna (chamada por outras funções)
+privado,medicao_apagar_identificadores,20261203203303,20261203203303,1,,0,,,interna (chamada por outras funções)
+privado,medicao_consentida,20261203203303,20261203203303,1,,0,,,interna (chamada por outras funções)
+privado,meio_com_comprovante,20261108233546,20261126224000,3,,0,,,interna (chamada por outras funções)
+privado,meio_financeira,20261108233546,20261108233546,1,,0,,,interna (chamada por outras funções)
+privado,meio_liquidavel,20261111201342,20261126224000,2,,0,,,interna (chamada por outras funções)
+privado,meio_provedor,20261111201342,20261126224000,2,,0,,,interna (chamada por outras funções)
+privado,meio_valido,20261108233546,20261126224000,5,,0,,,interna (chamada por outras funções)
+privado,meios_da_maquininha,20261124111725,20261124111725,1,,0,,,interna (chamada por outras funções)
+privado,meu_caixa_aberto,20261108233546,20261108233546,1,,0,,,interna (chamada por outras funções)
+privado,minha_venda_aberta,20261108233546,20261108233546,1,,0,,,interna (chamada por outras funções)
+privado,nota_documento,20261109123757,20261109123757,1,,0,,,interna (chamada por outras funções)
+privado,nota_documento_so_substituir,20261114150027,20261114150027,1,,0,,,interna (chamada por outras funções)
+privado,nota_evento,20261109123757,20261109123757,1,,0,,,interna (chamada por outras funções)
+privado,nota_para_aprovar,20261109123757,20261109123757,1,,0,,,interna (chamada por outras funções)
+privado,notas_da_venda_cancelada,20261109123757,20261114215128,2,,0,,,interna (chamada por outras funções)
+privado,notas_pedidos_origem_do_cliente,20261117135133,20261117135133,1,,0,,,interna (chamada por outras funções)
+privado,ofertas_da_vitrine,20261115210812,20261124220512,4,,0,,,interna (chamada por outras funções)
+privado,ofertas_dos_produtos,20261124220512,20261202103000,2,,0,,,interna (chamada por outras funções)
+privado,ora_exige_segundo_fator,20261129163118,20261129163118,1,,0,,,interna (chamada por outras funções)
+privado,organizacoes_com_permissao,20261107151305,20261107151305,1,,0,,,interna (chamada por outras funções)
+privado,organizacoes_do_catalogo,20261108204536,20261108204536,1,,0,,,interna (chamada por outras funções)
+privado,organizacoes_que_enviam_fotos,20261108204536,20261108204536,1,,0,,,interna (chamada por outras funções)
+privado,os_da_venda_cancelada,20261114202336,20261114202336,1,,0,,,interna (chamada por outras funções)
+privado,os_evento,20261114162103,20261114162103,1,,0,,,interna (chamada por outras funções)
+privado,os_orcamento_aprovado,20261114202336,20261114202336,1,,0,,,interna (chamada por outras funções)
+privado,os_orcamento_so_resposta,20261114162305,20261114162305,1,,0,,,interna (chamada por outras funções)
+privado,os_peca_so_devolucao,20261114202444,20261114202444,1,,0,,,interna (chamada por outras funções)
+privado,os_variante_do_conserto,20261114202336,20261114202336,1,,0,,,interna (chamada por outras funções)
+privado,pagamento_do_pedido_em_json,20261124155208,20261203203620,2,,0,,,interna (chamada por outras funções)
+privado,papel_de_direcao,20261108202654,20261108202654,1,,0,,,interna (chamada por outras funções)
+privado,pedido_compra_so_encerramento,20261115150738,20261115150738,1,,0,,,interna (chamada por outras funções)
+privado,pedido_do_site_em_json,20261118031404,20261124205119,3,,0,,,interna (chamada por outras funções)
+privado,pedido_do_site_para_a_loja,20261118031404,20261118031404,1,,0,,,interna (chamada por outras funções)
+privado,pedido_do_visitante,20261204075007,20261204075007,1,,0,,,interna (chamada por outras funções)
+privado,perfis_que_gero,20261107151305,20261107151305,1,,0,,,interna (chamada por outras funções)
+privado,permissoes_vigentes,20261119134800,20261119134800,1,,0,,,interna (chamada por outras funções)
+privado,pessoa_gere_equipe,20261109150526,20261109150526,1,,0,,,interna (chamada por outras funções)
+privado,picpay_ligada,20261203203620,20261203203620,1,,0,,,interna (chamada por outras funções)
+privado,pode_alterar_preco,20261111133804,20261111133804,1,,0,,,interna (chamada por outras funções)
+privado,pode_gerir_conta_pagar,20261114012952,20261114012952,1,,0,,,interna (chamada por outras funções)
+privado,preco_do_balcao,20261115210812,20261115210812,1,,0,,,interna (chamada por outras funções)
+privado,preco_geral_aberto,20261111135906,20261111135906,1,,0,,,interna (chamada por outras funções)
+privado,preco_vigente_linha,20261114012647,20261114012647,1,,0,,,interna (chamada por outras funções)
+privado,precos_protegidos,20261111133804,20261111133804,1,,0,,,interna (chamada por outras funções)
+privado,produto_reservado_fixo,20261114202336,20261114202336,1,,0,,,interna (chamada por outras funções)
+privado,proteger_chip_com_ativacao,20261109123402,20261109123402,1,,0,,,interna (chamada por outras funções)
+privado,proteger_posicao_item,20261108195850,20261108195850,1,,0,,,interna (chamada por outras funções)
+privado,proteger_venda_com_connect,20261109123402,20261109123402,1,,0,,,interna (chamada por outras funções)
+privado,proteger_venda_com_devolucao,20261109134507,20261109134507,1,,0,,,interna (chamada por outras funções)
+privado,quem_recebe_aviso,20261117190556,20261117190556,1,,0,,,interna (chamada por outras funções)
+privado,quem_recebe_aviso_da_rede,20261117221322,20261117221322,1,,0,,,interna (chamada por outras funções)
+privado,recebido_do_pedido,20261115150738,20261115150738,1,,0,,,interna (chamada por outras funções)
+privado,reconciliar_identidades_do_catalogo,20261112163333,20261112163333,1,,0,,,interna (chamada por outras funções)
+privado,registrar_identificadores,20261108195850,20261108195850,1,,0,,,interna (chamada por outras funções)
+privado,registrar_item_serializado,20261108150620,20261109190240,3,,0,,,interna (chamada por outras funções)
+privado,repasse_esperado,20261118202002,20261118202002,1,,0,,,interna (chamada por outras funções)
+privado,repasse_nao_muda_de_linha,20261123121828,20261123121828,1,,0,,,interna (chamada por outras funções)
+privado,repasse_ocupa_a_linha,20261123121828,20261123121828,1,,0,,,interna (chamada por outras funções)
+privado,repasse_solta_a_linha,20261123121828,20261123121828,1,,0,,,interna (chamada por outras funções)
+privado,repasses_da_rede,20261118202002,20261118202002,1,,0,,,interna (chamada por outras funções)
+privado,reserva_do_site_em_json,20261116093359,20261124205119,2,,0,,,interna (chamada por outras funções)
+privado,reserva_do_site_para_a_loja,20261116093359,20261116093359,1,,0,,,interna (chamada por outras funções)
+privado,reservar_unidade_do_site,20261118031404,20261118031404,1,,0,,,interna (chamada por outras funções)
+privado,resolucao_nao_muda,20261123133323,20261123133323,1,,0,,,interna (chamada por outras funções)
+privado,retirada_do_pedido,20261204075007,20261204075007,1,,0,,,interna (chamada por outras funções)
+privado,rodar_rotina,20261117124230,20261117221322,2,,0,,,interna (chamada por outras funções)
+privado,segredo_confere,20261117190556,20261117190556,1,,0,,,interna (chamada por outras funções)
+privado,segundo_fator_em_dia,20261115164226,20261129163118,2,,0,,,interna (chamada por outras funções)
+privado,sessao_atual,20261107140352,20261107140352,1,,0,,,interna (chamada por outras funções)
+privado,sessao_no_turno,20261108202654,20261108202654,1,,0,,,interna (chamada por outras funções)
+privado,situacao_do_dinheiro,20261111201342,20261111201342,1,,0,,,interna (chamada por outras funções)
+privado,so_desfecho_do_pendente,20261109190240,20261109190240,1,,0,,,interna (chamada por outras funções)
+privado,so_insercao,20261108233546,20261108233546,1,,0,,,interna (chamada por outras funções)
+privado,telefone_normalizado,20261111191909,20261111191909,1,,0,,,interna (chamada por outras funções)
+privado,terminal_do_pagamento,20261111201342,20261111201342,1,,0,,,interna (chamada por outras funções)
+privado,tipo_da_variante,20261108150620,20261108150620,1,,0,,,interna (chamada por outras funções)
+privado,transferencia_reservar,20261118142358,20261118142358,1,,0,,,interna (chamada por outras funções)
+privado,transferencia_travada,20261109193043,20261109193043,1,,0,,,interna (chamada por outras funções)
+privado,trava_da_chave,20261108195850,20261108195850,1,,0,,,interna (chamada por outras funções)
+privado,travar_preco,20261111133804,20261111133804,1,,0,,,interna (chamada por outras funções)
+privado,trocar_preco_geral,20261111135906,20261112163333,2,,0,,,interna (chamada por outras funções)
+privado,turno_valido,20261108202654,20261108202654,1,,0,,,interna (chamada por outras funções)
+privado,unidade_com_cadastro_comercial,20261202103000,20261202103000,1,,0,,,interna (chamada por outras funções)
+privado,unidades_com_permissao,20261108150620,20261108150620,1,,0,,,interna (chamada por outras funções)
+privado,unidades_visiveis,20261107140352,20261107140352,1,,0,,,interna (chamada por outras funções)
+privado,usuario_ativo,20261107140352,20261107140352,1,,0,,,interna (chamada por outras funções)
+privado,vale_no_pagamento,20261109134507,20261109134507,1,,0,,,interna (chamada por outras funções)
+privado,validar_item_serializado,20261108150620,20261108150620,1,,0,,,interna (chamada por outras funções)
+privado,validar_movimento,20261108150620,20261112033713,4,,0,,,interna (chamada por outras funções)
+privado,validar_tender_manual,20261126224000,20261126224000,1,,0,,,interna (chamada por outras funções)
+privado,validar_unidade,20261107140352,20261107140352,1,,0,,,interna (chamada por outras funções)
+privado,validar_vinculo,20261107140352,20261107151305,2,,0,,,interna (chamada por outras funções)
+privado,variante_codigo_so_desligamento,20261115000401,20261115000401,1,,0,,,interna (chamada por outras funções)
+privado,variante_com_estoque,20261111132621,20261111132621,1,,0,,,interna (chamada por outras funções)
+privado,variante_usada,20261111132621,20261111132621,1,,0,,,interna (chamada por outras funções)
+privado,venda_anexo_so_retirada,20261114205327,20261114205327,1,,0,,,interna (chamada por outras funções)
+privado,venda_item_reservado,20261114202336,20261114202444,2,,0,,,interna (chamada por outras funções)
+privado,venda_sem_desistencia_do_site,20261204075007,20261204075007,1,,0,,,interna (chamada por outras funções)
+privado,vinculos_vigentes,20261107140352,20261115164226,3,,0,,,interna (chamada por outras funções)
+privado,whatsapp_ajustes_da_rede,20261203203331,20261203203331,1,,0,,,interna (chamada por outras funções)
+privado,whatsapp_contato,20261203203331,20261203203331,1,,0,,,interna (chamada por outras funções)
+privado,whatsapp_conversa_de_quem_chama,20261203203331,20261203203331,1,,0,,,interna (chamada por outras funções)
+privado,whatsapp_conversa_evento,20261203203331,20261203203331,1,,0,,,interna (chamada por outras funções)
+privado,whatsapp_conversa_para_agir,20261203203331,20261203203331,1,,0,,,interna (chamada por outras funções)
+privado,whatsapp_evento,20261114150135,20261114150135,1,,0,,,interna (chamada por outras funções)
+privado,whatsapp_mensagem_da_chave,20261203203331,20261203203331,1,,0,,,interna (chamada por outras funções)
+privado,whatsapp_modelo_na_fila,20261203203331,20261203203331,1,,0,,,interna (chamada por outras funções)
+privado,whatsapp_nome,20261203203331,20261203203331,1,,0,,,interna (chamada por outras funções)
+privado,whatsapp_pede_humano,20261203203331,20261203203331,1,,0,,,interna (chamada por outras funções)
+privado,whatsapp_rotear,20261203203331,20261203203331,1,,0,,,interna (chamada por outras funções)
+privado,whatsapp_telefone_do_wa_id,20261203203331,20261203203331,1,,0,,,interna (chamada por outras funções)
+public,abrir_caixa,20261108233546,20261108233546,1,tela /caixa | tela /vendas/[id] | tela /vender,16,53,122,em uso
+public,adicionar_item,20261108233546,20261114012647,2,tela /caixa | tela /vendas/[id] | tela /vender,28,133,1110,em uso
+public,alterar_situacao_pessoa,20261108202654,20261115181750,3,tela /equipe,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,anuncios_importar,20261117232910,20261117232910,1,api /relatorios/anuncios/enviar,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,anuncios_painel,20261117232910,20261118014003,2,tela /relatorios/anuncios | tela /relatorios/canais,19,543,6068,em uso
+public,aplicar_desconto,20261108233546,20261108233546,1,tela /caixa | tela /vendas/[id] | tela /vender,4,54,69,usada poucas vezes (teste)
+public,assinatura_cancelada_na_asaas,20261125211142,20261125211142,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,assinatura_cancelar,20261125211142,20261125211142,1,tela /atendimento/[id] | tela /clientes | tela /clientes/[id] | tela /clientes/duplicados | tela /clientes/novo | tela /crm | tela /vendas/[id] | tela /vender,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,assinatura_consulta_aplicar,20261125211142,20261125211142,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,assinatura_criacao_falhou,20261125211142,20261125211142,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,assinatura_link_registrar,20261125211142,20261125211142,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,assinatura_pedir,20261125211142,20261125211142,1,tela /atendimento/[id] | tela /clientes | tela /clientes/[id] | tela /clientes/duplicados | tela /clientes/novo | tela /crm | tela /vendas/[id] | tela /vender,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,assinaturas_a_cancelar,20261125211142,20261125211142,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,assinaturas_a_conferir,20261125211142,20261125211142,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,assinaturas_a_criar,20261125211142,20261125211142,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,assinaturas_do_cliente,20261125211142,20261125211142,1,tela /clientes/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,atendimento_ajustar,20261203203331,20261203203331,1,tela /atendimento | tela /atendimento/[id] | tela /atendimento/ajustes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,atendimento_ajustes,20261203203331,20261203203331,1,tela /atendimento/ajustes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,atendimento_atribuir,20261203203331,20261203203331,1,tela /atendimento | tela /atendimento/[id] | tela /atendimento/ajustes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,atendimento_caixa,20261203203331,20261203203331,1,tela /atendimento,1,113,113,usada poucas vezes (teste)
+public,atendimento_conversa,20261203203331,20261203203331,1,tela /atendimento | tela /atendimento/[id] | tela /atendimento/ajustes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,atendimento_encerrar,20261203203331,20261203203331,1,tela /atendimento | tela /atendimento/[id] | tela /atendimento/ajustes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,atendimento_enviar_modelo,20261203203331,20261203203331,1,tela /atendimento | tela /atendimento/[id] | tela /atendimento/ajustes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,atendimento_etiqueta_salvar,20261203203331,20261203203331,1,tela /atendimento | tela /atendimento/[id] | tela /atendimento/ajustes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,atendimento_etiquetar,20261203203331,20261203203331,1,tela /atendimento | tela /atendimento/[id] | tela /atendimento/ajustes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,atendimento_iniciar,20261203203331,20261203203331,1,tela /atendimento | tela /atendimento/[id] | tela /atendimento/ajustes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,atendimento_modelo_finalidade,20261203203331,20261203203331,1,tela /atendimento | tela /atendimento/[id] | tela /atendimento/ajustes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,atendimento_responder,20261203203331,20261203203331,1,tela /atendimento | tela /atendimento/[id] | tela /atendimento/ajustes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,atendimento_resposta_salvar,20261203203331,20261203203331,1,tela /atendimento | tela /atendimento/[id] | tela /atendimento/ajustes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,atendimento_transferir,20261203203331,20261203203331,1,tela /atendimento | tela /atendimento/[id] | tela /atendimento/ajustes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,atendimento_vincular_cliente,20261203203331,20261203203331,1,tela /atendimento | tela /atendimento/[id] | tela /atendimento/ajustes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,atividade_criar,20261111193816,20261111193816,1,tela /crm | tela /crm/[id] | tela /crm/agenda,3,64,103,usada poucas vezes (teste)
+public,atividade_encerrar,20261111193816,20261111193816,1,tela /crm | tela /crm/[id] | tela /crm/agenda,3,54,106,usada poucas vezes (teste)
+public,aviso_cancelar,20261117190556,20261117190556,1,tela /conta/avisos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,aviso_inscrever,20261117190556,20261117190556,1,tela /conta/avisos,2,15,21,usada poucas vezes (teste)
+public,aviso_minhas_inscricoes,20261117190556,20261117190556,1,tela /conta/avisos,23,91,386,em uso
+public,aviso_teste,20261117190556,20261117190556,1,tela /conta/avisos,1,15,15,usada poucas vezes (teste)
+public,avisos_a_enviar,20261117190556,20261117221322,2,worker executar-avisos.ts,26073,14,2787,em uso
+public,avisos_resultado,20261117190556,20261117190556,1,worker executar-avisos.ts,16,163,1831,em uso
+public,bonus_definir,20261114092832,20261118192056,2,tela /metas/bonus,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,bonus_do_mes,20261114092832,20261114092832,1,tela /metas | tela /metas/bonus | tela /metas/extrato | tela /metas/fechamento,184,502,6078,em uso
+public,bonus_fechamento_aprovar,20261114104004,20261118192056,2,tela /metas/fechamento,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,bonus_fechamento_do_mes,20261114104004,20261114104004,1,tela /metas | tela /metas/bonus | tela /metas/extrato | tela /metas/fechamento,64,116,1151,em uso
+public,bonus_fechamento_enviar,20261114104004,20261114104004,1,tela /metas/fechamento,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_cancelar_saida,20261114012802,20261114012802,1,tela /aprovacoes | tela /caixa,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_cartao_a_conferir,20261125204032,20261125204032,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_cartao_a_criar,20261125204032,20261125204032,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_cartao_a_desativar,20261125204032,20261125204032,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_cartao_cancelar,20261125204032,20261125204032,1,tela /caixa | tela /vendas/[id] | tela /vender,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_cartao_consulta_aplicar,20261125204032,20261125204032,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_cartao_criacao_falhou,20261125204032,20261125204032,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_cartao_da_venda,20261125204032,20261125204032,1,tela /vender,60,82,1845,em uso
+public,caixa_cartao_link_desativado,20261125204032,20261125204032,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_cartao_link_registrar,20261125204032,20261125204032,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_cartao_pedir,20261125204032,20261125204032,1,tela /caixa | tela /vendas/[id] | tela /vender,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_cartao_situacao,20261125204032,20261125204032,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_decidir_saida,20261114012802,20261115181750,2,tela /aprovacoes | tela /caixa,5,31,48,em uso
+public,caixa_pedir_saida,20261114012802,20261114012802,1,tela /aprovacoes | tela /caixa,5,75,111,em uso
+public,caixa_pix_a_conferir,20261125192529,20261125192529,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_pix_a_criar,20261125192529,20261125192529,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_pix_a_excluir,20261125192529,20261125192529,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_pix_cancelar,20261125192529,20261125192529,1,tela /caixa | tela /vendas/[id] | tela /vender,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_pix_consulta_aplicar,20261125192529,20261125192529,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_pix_criacao_falhou,20261125192529,20261125192529,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_pix_da_venda,20261125192529,20261125192529,1,tela /vender,63,81,1954,em uso
+public,caixa_pix_pedir,20261125192529,20261125204032,2,tela /caixa | tela /vendas/[id] | tela /vender,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_pix_qr_excluido,20261125192529,20261125192529,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_pix_qr_registrar,20261125192529,20261125192529,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,caixa_pix_situacao,20261125192529,20261125192529,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,cancelar_convite,20261108202654,20261115181750,2,tela /equipe,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,cancelar_venda,20261108233546,20261125204032,5,tela /caixa | tela /vendas/[id] | tela /vender,5,117,241,em uso
+public,catalogo_definir_peca_de_assistencia,20261114202444,20261114202444,1,tela /produtos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,catalogo_definir_politica_desconto,20261111132621,20261111132621,1,tela /produtos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,catalogo_desligar_codigo,20261115000401,20261115000401,1,tela /produtos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,catalogo_ligar_codigo,20261115000401,20261115000401,1,tela /produtos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,catalogo_salvar_categoria,20261111132621,20261111132621,1,tela /produtos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,catalogo_salvar_marca,20261111132621,20261111132621,1,tela /produtos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,catalogo_salvar_produto,20261111132621,20261111132621,1,tela /produtos,694,3,73,em uso
+public,catalogo_salvar_variante,20261111132621,20261111132621,1,tela /produtos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,catalogo_tela,20261119131724,20261119131724,1,tela /catalogo | tela /estoque,157,281,4918,em uso
+public,catalogo_variante_por_codigo,20261115000401,20261115000401,1,,0,,,órfã: sem chamador no site nem no worker
+public,cliente_buscar,20261111191909,20261111191909,1,tela /atendimento/[id] | tela /clientes | tela /clientes/[id] | tela /clientes/duplicados | tela /clientes/novo | tela /crm | tela /vendas/[id] | tela /vender,6,36,65,em uso
+public,cliente_consentir,20261111191909,20261203203331,2,tela /atendimento/[id] | tela /clientes | tela /clientes/[id] | tela /clientes/duplicados | tela /clientes/novo | tela /crm | tela /vendas/[id] | tela /vender,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,cliente_dados_do_titular,20261115193611,20261115193611,1,tela /clientes/[id]/titular,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,cliente_ficha,20261111191909,20261111195120,2,tela /assistencia/nova | tela /clientes/[id] | tela /clientes/[id]/titular | tela /vendas/[id],14,85,303,em uso
+public,cliente_revelar,20261111191909,20261111191909,1,tela /atendimento/[id] | tela /clientes | tela /clientes/[id] | tela /clientes/duplicados | tela /clientes/novo | tela /crm | tela /vendas/[id] | tela /vender,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,cliente_salvar,20261111191909,20261114145608,2,tela /atendimento/[id] | tela /clientes | tela /clientes/[id] | tela /clientes/duplicados | tela /clientes/novo | tela /crm | tela /vendas/[id] | tela /vender,1,41,41,usada poucas vezes (teste)
+public,clientes_duplicados,20261111195120,20261111195120,1,tela /clientes/duplicados,13,78,435,em uso
+public,clientes_marcar_diferentes,20261111195120,20261111195120,1,tela /atendimento/[id] | tela /clientes | tela /clientes/[id] | tela /clientes/duplicados | tela /clientes/novo | tela /crm | tela /vendas/[id] | tela /vender,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,clientes_mesclar,20261111195120,20261111195120,1,tela /atendimento/[id] | tela /clientes | tela /clientes/[id] | tela /clientes/duplicados | tela /clientes/novo | tela /crm | tela /vendas/[id] | tela /vender,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,clientes_segmentos,20261111195120,20261111195120,1,tela /clientes/segmentos,13,208,1495,em uso
+public,cobranca_de_repasse_registrar,20261123230314,20261123230314,1,tela /pagamentos/conciliacao | tela /pagamentos/financeiras | tela /pagamentos/maquininhas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,concluir_venda,20261108233546,20261126224000,11,tela /caixa | tela /vendas/[id] | tela /vender,24,241,1483,em uso
+public,conferir_caixa,20261108233546,20261115181750,2,tela /aprovacoes | tela /caixa,11,23,67,em uso
+public,conferir_item,20261108150620,20261108150620,1,tela /estoque,9,25,52,em uso
+public,conferir_retorno,20261109190240,20261109190240,1,tela /caixa | tela /vendas/[id] | tela /vender,2,60,65,usada poucas vezes (teste)
+public,confirmar_estorno_externo,20261109190240,20261109190240,1,tela /caixa | tela /vendas/[id] | tela /vender,2,30,37,usada poucas vezes (teste)
+public,connect_cadastro_da_nogle,20261128203200,20261128203200,1,tela /connect | tela /connect/acoes-na-nogle | tela /connect/ativar | tela /connect/integracao | tela /connect/portabilidade | tela /connect/recarga,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,connect_cadastro_da_nogle_descartar,20261128203200,20261128203200,1,tela /connect | tela /connect/acoes-na-nogle | tela /connect/ativar | tela /connect/integracao | tela /connect/portabilidade | tela /connect/recarga,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,connect_cancelar,20261109123402,20261109201940,2,tela /connect | tela /connect/acoes-na-nogle | tela /connect/ativar | tela /connect/integracao | tela /connect/portabilidade | tela /connect/recarga,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,connect_cancelar_acao,20261125172755,20261125172755,1,tela /connect/acoes-na-nogle,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,connect_cancelar_transferencia,20261125124255,20261125124255,1,tela /connect/chips,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,connect_chips_divergentes,20261125130939,20261125130939,1,tela /connect/chips,29,75,997,em uso
+public,connect_consultar,20261125141320,20261128203200,4,tela /connect | tela /connect/acoes-na-nogle | tela /connect/ativar | tela /connect/carteira | tela /connect/integracao | tela /connect/linha | tela /connect/portabilidade | tela /connect/recarga,21,72,187,em uso
+public,connect_habilitar,20261109123402,20261109123402,1,tela /connect | tela /connect/acoes-na-nogle | tela /connect/ativar | tela /connect/integracao | tela /connect/portabilidade | tela /connect/recarga,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,connect_ligar_pdv,20261125015559,20261125015559,1,tela /connect/chips,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,connect_painel,20261114012431,20261114012431,1,api /relatorios/exportar | tela /connect | tela /ia | tela /inicio | tela /metas | tela /metas/extrato | tela /metas/fechamento | tela /relatorios | tela /relatorios/anuncios | tela /vendas | tela /vendas/[id],1375,326,6020,em uso
+public,connect_pedir_acao,20261125172755,20261125172755,1,tela /connect/acoes-na-nogle,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,connect_registrar,20261109123402,20261125195945,5,tela /connect | tela /connect/acoes-na-nogle | tela /connect/ativar | tela /connect/integracao | tela /connect/portabilidade | tela /connect/recarga,6,238,449,em uso
+public,connect_resolver,20261109123402,20261109123402,1,tela /connect | tela /connect/acoes-na-nogle | tela /connect/ativar | tela /connect/integracao | tela /connect/portabilidade | tela /connect/recarga,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,connect_somas_por,20261128203300,20261128203300,1,tela /connect | tela /connect/carteira | tela /connect/relatorio,43,171,1845,em uso
+public,connect_transferir_chips,20261125124255,20261125124255,1,tela /connect/chips,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,connect_worker_acoes_a_enviar,20261125172755,20261125172755,1,worker executar-connect.ts,14682,16,2858,em uso
+public,connect_worker_atualizar_referencias,20261109123402,20261109123402,1,worker executar-connect.ts,60,19,50,em uso
+public,connect_worker_chips_no_estoque,20261125130939,20261125130939,1,worker executar-connect.ts,329,156,619,em uso
+public,connect_worker_consultas_a_fazer,20261125141320,20261125141320,1,worker executar-connect.ts,349234,1,1782,em uso
+public,connect_worker_gravar_estoque,20261125015559,20261125022938,2,worker executar-connect.ts,340,198,1917,em uso
+public,connect_worker_limpar_consultas,20261125141320,20261128203200,4,worker executar-connect.ts,14893,13,1653,em uso
+public,connect_worker_operacoes_a_consultar,20261109123402,20261128203100,3,worker executar-connect.ts,14947,10,1401,em uso
+public,connect_worker_planos_no_caixa,20261125130939,20261125130939,1,worker executar-connect.ts,11,147,206,em uso
+public,connect_worker_registrar_acao,20261125172755,20261125172755,1,worker executar-connect.ts,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,connect_worker_registrar_conciliacao,20261118151653,20261118151653,1,worker executar-connect.ts,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,connect_worker_registrar_consulta,20261109123402,20261128203100,6,worker executar-connect.ts,169,78,1347,em uso
+public,connect_worker_registrar_envio,20261109123402,20261128203100,3,worker executar-connect.ts,6,734,4179,em uso
+public,connect_worker_registrar_material_esim,20261128203100,20261128203100,1,worker executar-connect.ts,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,connect_worker_registrar_resposta_da_consulta,20261125141320,20261125164116,2,worker executar-connect.ts,21,29,95,em uso
+public,connect_worker_registrar_transferencia,20261125124255,20261125124255,1,worker executar-connect.ts,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,connect_worker_reivindicar_envios,20261109123402,20261109201940,2,worker executar-connect.ts,14949,17,3076,em uso
+public,connect_worker_transferencias_a_enviar,20261125124255,20261125124255,1,worker executar-connect.ts,14985,11,2713,em uso
+public,conta_bancaria_atualizar,20261118201911,20261118201911,1,tela /pagamentos/contas-bancarias,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,conta_bancaria_criar,20261118201911,20261118201911,1,tela /pagamentos/contas-bancarias,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,conta_pagar_anexar,20261115102440,20261115102440,1,api /contas-a-pagar/[id]/documentos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,conta_pagar_cancelar,20261114012952,20261114012952,1,tela /contas-a-pagar,1,14,14,usada poucas vezes (teste)
+public,conta_pagar_categoria_salvar,20261114012952,20261114013120,2,tela /contas-a-pagar,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,conta_pagar_corrigir,20261114012952,20261114012952,1,tela /contas-a-pagar,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,conta_pagar_desfazer_pagamento,20261114012952,20261114012952,1,tela /contas-a-pagar,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,conta_pagar_lancar,20261114012952,20261114012952,1,tela /contas-a-pagar,2,25,32,usada poucas vezes (teste)
+public,conta_pagar_ligar_entrada,20261115102358,20261115102358,1,tela /contas-a-pagar,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,conta_pagar_pagar,20261114012952,20261114012952,1,tela /contas-a-pagar,1,11,11,usada poucas vezes (teste)
+public,conta_pagar_retirar_anexo,20261115102440,20261115102440,1,tela /contas-a-pagar,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,contas_a_pagar_resumo,20261114012952,20261114012952,1,api /contas-a-pagar/exportar | tela /contas-a-pagar,66,307,3300,em uso
+public,contas_bancarias_saldos,20261118201911,20261118201911,1,tela /pagamentos/contas-bancarias,19,143,786,em uso
+public,convidar_pessoa,20261108202654,20261115181750,3,tela /equipe,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,criar_venda,20261108233546,20261108233546,1,tela /assistencia | tela /assistencia/[id] | tela /assistencia/nova | tela /caixa | tela /vendas/[id] | tela /vender,29,79,249,em uso
+public,crm_agenda,20261111193816,20261111193816,1,tela /crm/agenda,39,78,593,em uso
+public,crm_funil,20261111193816,20261111193816,1,tela /crm,55,148,3453,em uso
+public,custo_corrigir,20261115102535,20261115102535,1,tela /produtos/precos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,decidir_aprovacao,20261108233546,20261115181750,3,tela /aprovacoes | tela /caixa,4,46,84,usada poucas vezes (teste)
+public,devolucao_estorno_conferido,20261204075007,20261204075007,1,worker (nome citado em devolucao/banco.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,devolucao_estorno_enviando,20261204075007,20261204075007,1,worker (nome citado em devolucao/banco.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,devolucao_estorno_resultado,20261204075007,20261204075007,1,worker (nome citado em devolucao/banco.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,devolucao_estornos_a_conferir,20261204075007,20261204075007,1,worker (nome citado em devolucao/banco.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,devolucao_estornos_a_enviar,20261204075007,20261204075007,1,worker (nome citado em devolucao/banco.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,devolver_itens,20261109134507,20261111142627,3,tela /caixa | tela /vendas/[id] | tela /vender,2,71,91,usada poucas vezes (teste)
+public,disponibilidade_na_rede,20261108150620,20261108150620,1,,0,,,órfã: sem chamador no site nem no worker
+public,encerrar_vinculo,20261108202654,20261115181750,3,tela /equipe,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,equipe_por_papel,20261114012623,20261114012623,1,tela /equipe,25,72,463,em uso
+public,erros_do_servidor_relatar,20261124121856,20261124121856,1,worker executar-avisos.ts,16444,36,2912,em uso
+public,erros_do_servidor_situacao,20261124121856,20261124121856,1,tela /operacao,16,156,585,em uso
+public,estoque_carga_aplicar,20261118021151,20261118135333,2,site (nome citado em app/estoque/carga/acoes.ts),12,242,381,em uso
+public,estoque_carga_descartar,20261118021151,20261118021151,1,site (nome citado em app/estoque/carga/acoes.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,estoque_carga_desfazer,20261118021151,20261118135333,2,site (nome citado em app/estoque/carga/acoes.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,estoque_carga_previa,20261118021151,20261118135333,2,api /estoque/carga/enviar,12,79,187,em uso
+public,estoque_carga_resolver,20261118135333,20261118135333,1,tela /estoque/carga | tela /estoque/carga/[id],10,9,15,em uso
+public,estoque_entrada,20261112033713,20261112033713,1,tela /estoque/entrada,14,48,109,em uso
+public,estoque_entradas,20261112033713,20261112033713,1,tela /estoque/entrada,69,124,906,em uso
+public,estoque_estornar_entrada,20261111141337,20261115102535,2,tela /estoque/entrada | tela /estoque/inventario | tela /estoque/pedidos,3,64,109,usada poucas vezes (teste)
+public,estoque_lista,20261119131724,20261119131724,1,tela /estoque,302,142,4185,em uso
+public,estoque_na_rede,20261109193043,20261109193043,1,tela /estoque,73,57,1068,em uso
+public,estoque_painel,20261114012407,20261114012407,1,api /estoque/exportar | tela /estoque | tela /inicio | tela /operacao,1375,587,6486,em uso
+public,estoque_registrar_entrada,20261111141337,20261126220000,3,tela /estoque/entrada | tela /estoque/inventario | tela /estoque/pedidos,4,263,438,usada poucas vezes (teste)
+public,estoque_valor_em_custo,20261115000320,20261115000320,1,tela /estoque,37,131,1217,em uso
+public,extrato_casar_estorno,20261124082944,20261124082944,1,tela /pagamentos/extratos | tela /pagamentos/extratos/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,extrato_conciliar,20261117225818,20261124111725,3,tela /pagamentos/extratos | tela /pagamentos/extratos/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,extrato_conciliar_certas,20261117225818,20261117225818,1,tela /pagamentos/extratos | tela /pagamentos/extratos/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,extrato_da_conta,20261118201911,20261118201911,1,tela /pagamentos/contas-bancarias,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,extrato_desfazer,20261117225818,20261124111725,4,tela /pagamentos/extratos | tela /pagamentos/extratos/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,extrato_do_vendedor,20261114092832,20261118192056,2,tela /metas | tela /metas/bonus | tela /metas/extrato | tela /metas/fechamento,21,238,1209,em uso
+public,extrato_estorno_chargeback,20261124082944,20261124082944,1,tela /pagamentos/extratos | tela /pagamentos/extratos/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,extrato_ignorar,20261117225818,20261124111725,4,tela /pagamentos/extratos | tela /pagamentos/extratos/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,extrato_importar,20261117225818,20261117225818,1,api /pagamentos/extratos/enviar,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,extrato_resumo,20261117225818,20261124111725,4,tela /pagamentos/extratos/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,extrato_sugestoes,20261117225818,20261117225818,1,tela /pagamentos/extratos/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,extrato_sugestoes_de_estorno,20261124082944,20261124082944,1,tela /pagamentos/extratos/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,extratos_recentes,20261117225818,20261124111725,4,tela /pagamentos/extratos,42,171,2268,em uso
+public,fechar_caixa,20261108233546,20261108233546,1,tela /aprovacoes | tela /caixa,11,32,58,em uso
+public,financeira_corrigir_recebimento,20261114145505,20261126223000,2,tela /pagamentos/conciliacao | tela /pagamentos/financeiras | tela /pagamentos/maquininhas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,financeira_desfazer_recebimento,20261114012722,20261126223000,3,tela /pagamentos/conciliacao | tela /pagamentos/financeiras | tela /pagamentos/maquininhas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,financeira_desfazer_repasse_final,20261126223000,20261126223000,1,tela /pagamentos/conciliacao | tela /pagamentos/financeiras | tela /pagamentos/maquininhas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,financeira_desfazer_repasse_parcial,20261126223000,20261126223000,1,tela /pagamentos/conciliacao | tela /pagamentos/financeiras | tela /pagamentos/maquininhas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,financeira_receber,20261114012722,20261126223000,3,,1,17,17,"órfã: já foi chamada, hoje sem chamador"
+public,financeira_registrar_repasse,20261126223000,20261126223000,1,tela /pagamentos/conciliacao | tela /pagamentos/financeiras | tela /pagamentos/maquininhas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,financeiras_a_receber,20261114012722,20261126223000,3,tela /pagamentos/conciliacao | tela /pagamentos/financeiras | tela /pagamentos/maquininhas,48,128,1654,em uso
+public,financeiro_conferencia,20261123182645,20261123182645,1,site (nome citado em lib/financeiro/conferencia.ts),103,524,6225,em uso
+public,financeiro_conferencia_do_desfeito,20261123221242,20261123221242,1,site (nome citado em lib/financeiro/conferencia.ts),76,777,7809,em uso
+public,financeiro_painel,20261110224537,20261126223000,3,api /relatorios/exportar | tela /financeiro | tela /ia | tela /inicio | tela /metas | tela /metas/extrato | tela /metas/fechamento | tela /relatorios/anuncios | tela /relatorios/canais | tela /vendas | tela /vendas/[id],1564,731,7857,em uso
+public,fiscal_definir_politica,20261109123757,20261109123757,1,tela /notas | tela /notas/conciliacao | tela /vendas/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,fornecedor_salvar,20261111141337,20261111141337,1,tela /estoque/entrada | tela /estoque/inventario | tela /estoque/pedidos,1,46,46,usada poucas vezes (teste)
+public,fotos_limpeza_concluir,20261116102346,20261116102346,1,tela /catalogo | tela /catalogo/lote,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,fotos_sem_registro,20261115142547,20261115142547,1,tela /catalogo | tela /catalogo/lote,2319,13,2192,em uso
+public,fotos_sem_registro_limpar,20261115142547,20261116102346,2,tela /catalogo | tela /catalogo/lote,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,ia_ajustar,20261204074350,20261204074350,1,tela /atendimento/[id] | tela /ia,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,ia_aprovar_rascunho,20261204074350,20261204074350,1,tela /atendimento/[id] | tela /ia,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,ia_base_salvar,20261204074350,20261204074350,1,tela /atendimento/[id] | tela /ia,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,ia_orcamento_aviso,20261204074350,20261204074350,1,api /api/pendencias | tela /inicio | tela /operacao,31,850,4066,em uso
+public,ia_painel,20261204074350,20261204074350,1,tela /ia,1,254,254,usada poucas vezes (teste)
+public,ia_pedido,20261204074350,20261204074350,1,tela /atendimento/[id] | tela /ia,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,ia_pedir_analise,20261204074350,20261204074350,1,tela /atendimento/[id] | tela /ia,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,ia_pedir_avaliacao,20261204074350,20261204074350,1,tela /atendimento/[id] | tela /ia,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,ia_pedir_sugestao,20261204074350,20261204074350,1,tela /atendimento/[id] | tela /ia,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,ia_worker_concluir,20261204074350,20261204074350,1,worker (nome citado em ia/banco.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,ia_worker_limpar,20261204074350,20261204074350,1,worker (nome citado em ia/banco.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,ia_worker_pegar,20261204074350,20261204074350,1,worker (nome citado em ia/banco.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,ia_worker_registrar,20261204074350,20261204074350,1,worker (nome citado em ia/banco.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,ia_worker_reservar,20261204074350,20261204074350,1,worker (nome citado em ia/banco.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,identidade_bloqueios_a_aplicar,20261108202654,20261108202654,1,worker (nome citado em supabase.ts),24547,14,3435,em uso
+public,identidade_concluir_convite,20261108202654,20261109150526,2,worker (nome citado em supabase.ts),5,19,35,em uso
+public,identidade_convites_a_processar,20261108202654,20261109150526,2,worker (nome citado em supabase.ts),24567,12,1798,em uso
+public,identidade_falha_convite,20261108202654,20261108202654,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,identidade_usuario_por_email,20261108202654,20261108202654,1,worker (nome citado em supabase.ts),5,1,3,em uso
+public,importacao_aplicar,20261111135906,20261112163333,2,tela /produtos/importar,3,1377,3349,usada poucas vezes (teste)
+public,importacao_catalogo_previa,20261111135906,20261112163333,2,api /produtos/importar/enviar,2,713,1309,usada poucas vezes (teste)
+public,importacao_descartar,20261111135906,20261111135906,1,tela /produtos/importar,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,importacao_desfazer,20261111135906,20261112163333,2,tela /produtos/importar,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,integracoes_central,20261203203349,20261203203349,1,tela /integracoes,4,63,122,usada poucas vezes (teste)
+public,integracoes_cofre_ler,20261203203349,20261203203349,1,worker (nome citado em supabase.ts),8881,5,1228,em uso
+public,integracoes_gravar_chave,20261203203349,20261203203349,1,tela /integracoes,1,221,221,usada poucas vezes (teste)
+public,integracoes_relatar,20261203203349,20261203203349,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,inventario_abrir,20261111142726,20261111142726,1,tela /estoque/inventario | tela /estoque/inventario/[id],2,56,83,usada poucas vezes (teste)
+public,inventario_cancelar,20261111142726,20261111142726,1,site (nome citado em app/estoque/inventario/acoes.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,inventario_contar,20261111142726,20261114145334,2,tela /estoque/inventario | tela /estoque/inventario/[id],2,40,59,usada poucas vezes (teste)
+public,inventario_decidir,20261111142726,20261114145334,2,tela /estoque/inventario | tela /estoque/inventario/[id],2,53,57,usada poucas vezes (teste)
+public,inventario_enviar,20261111142726,20261111142726,1,site (nome citado em app/estoque/inventario/acoes.ts),2,51,63,usada poucas vezes (teste)
+public,liberar_reserva,20261108150620,20261108195850,2,,0,,,órfã: sem chamador no site nem no worker
+public,loja_arrependimento_consultar,20261204075007,20261204075007,1,tela /loja/carrinho | tela /loja/pedido,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_arrependimento_pedir,20261204075007,20261204075007,1,tela /loja/carrinho | tela /loja/pedido,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_atualizar,20261111132503,20261117160216,2,tela /lojas,3,55,141,usada poucas vezes (teste)
+public,loja_criar,20261111132503,20261117160216,2,tela /lojas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_definir_configuracao,20261111132503,20261111132503,1,tela /lojas,4,29,58,usada poucas vezes (teste)
+public,loja_definir_regiao,20261115000433,20261115000433,1,tela /lojas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_definir_situacao,20261111132503,20261114162103,2,tela /lojas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_devolucao_aprovar,20261204075007,20261204075007,1,tela /reservas-do-site/devolucoes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_devolucao_conferir,20261204075007,20261204075007,1,tela /reservas-do-site/devolucoes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_devolucao_estorno_de_novo,20261204075007,20261204075007,1,tela /reservas-do-site/devolucoes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_devolucao_recusar,20261204075007,20261204075007,1,tela /reservas-do-site/devolucoes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_devolucoes_da_loja,20261204075007,20261204075007,1,tela /reservas-do-site/devolucoes,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_feed_produtos,20261203203303,20261203203303,1,api /loja/feed/google.xml | api /loja/feed/meta.csv,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_historico,20261111132503,20261111132503,1,tela /lojas,13,233,1852,em uso
+public,loja_medicao_consentir,20261203203303,20261203203303,1,tela /loja | tela /loja/[produto],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_medicao_registrar,20261203203303,20261203203303,1,tela /loja | tela /loja/[produto] | tela /loja/carrinho | tela /loja/pedido,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_pagamento_disponivel,20261124155208,20261124155208,1,tela /loja/carrinho,8,60,334,em uso
+public,loja_pagamento_pedir,20261124155208,20261124155208,1,tela /loja/[produto] | tela /loja/carrinho | tela /loja/pedido,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_pagamento_pedir_picpay,20261203203620,20261203203620,1,tela /loja/[produto] | tela /loja/carrinho | tela /loja/pedido,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_pedido_atender,20261118031404,20261124213514,2,tela /reservas-do-site,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_pedido_cancelar,20261118031404,20261124155208,2,tela /reservas-do-site,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_pedido_consultar,20261118031404,20261118031404,1,tela /loja/[produto] | tela /loja/carrinho | tela /loja/pedido,3,6,15,usada poucas vezes (teste)
+public,loja_pedir,20261118031404,20261118031404,1,tela /loja/[produto] | tela /loja/carrinho | tela /loja/pedido,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_picpay_disponivel,20261203203620,20261203203620,1,tela /loja/carrinho,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_produto,20261115210812,20261124205119,3,tela /loja/[produto] | tela /loja/[produto]/reservar | tela /loja/carrinho,1401,10,1600,em uso
+public,loja_reserva_atender,20261116093359,20261118031404,2,tela /reservas-do-site,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_reserva_cancelar,20261116093359,20261118031404,2,tela /reservas-do-site,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_reserva_contato,20261116093359,20261116093359,1,tela /reservas-do-site,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_reservar,20261116093359,20261118031404,5,tela /loja/[produto]/reservar,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,loja_reservas_liberar_vencidas,20261116093359,20261116093359,1,tela /reservas-do-site | tela /vender,279,78,3849,em uso
+public,loja_vitrine,20261115210812,20261124220512,3,tela /loja,461,299,2814,em uso
+public,lojas_cadastro_comercial,20261204170000,20261204170000,1,tela /lojas,2,35,40,usada poucas vezes (teste)
+public,lojas_da_rede,20261111132503,20261111132503,1,tela /lojas,56,176,2961,em uso
+public,maquininha_deposito_casar,20261124111725,20261124111725,1,tela /pagamentos/depositos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,maquininha_deposito_desfazer,20261124111725,20261124111725,1,tela /pagamentos/depositos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,maquininha_depositos_painel,20261124111725,20261124111725,1,tela /pagamentos/depositos,9,136,196,em uso
+public,margem_itens,20261113065706,20261113065706,1,api /relatorios/exportar | tela /ia | tela /inicio | tela /metas | tela /metas/extrato | tela /metas/fechamento | tela /relatorios | tela /relatorios/anuncios | tela /relatorios/canais | tela /vendas | tela /vendas/[id],162,821,6541,em uso
+public,margem_painel,20261113065706,20261113065706,1,api /relatorios/exportar | tela /ia | tela /inicio | tela /metas | tela /metas/extrato | tela /metas/fechamento | tela /relatorios | tela /relatorios/anuncios | tela /relatorios/canais | tela /vendas | tela /vendas/[id],1183,421,7926,em uso
+public,margem_por_vendedor,20261115102330,20261115102330,1,api /relatorios/exportar | tela /ia | tela /inicio | tela /metas | tela /metas/extrato | tela /metas/fechamento | tela /relatorios | tela /relatorios/anuncios | tela /relatorios/canais | tela /vendas | tela /vendas/[id],159,944,6901,em uso
+public,marketplace_anuncio_encerrar,20261203204217,20261203204217,1,tela /relatorios/marketplaces/contas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_anuncio_salvar,20261203204217,20261203204217,1,tela /relatorios/marketplaces/contas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_autorizacao_iniciar,20261203204217,20261203204217,1,api /api/marketplaces/[canal]/conectar,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_autorizacao_receber,20261203204217,20261203204217,1,api /api/marketplaces/[canal]/retorno,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_aviso_receber,20261203204217,20261203204217,1,api /api/webhooks/mercadolivre | api /api/webhooks/tiktokshop,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_contas_painel,20261203204217,20261203204217,1,tela /relatorios/marketplaces/contas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_importar,20261118010000,20261118010000,1,api /relatorios/marketplaces/enviar,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_painel,20261118010000,20261118010000,1,tela /relatorios/canais | tela /relatorios/marketplaces,21,287,1850,em uso
+public,marketplace_repasse_casar,20261118202002,20261124111725,3,tela /relatorios/marketplaces/repasses,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_repasse_desfazer,20261118202002,20261123121828,2,tela /relatorios/marketplaces/repasses,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_repasses_painel,20261118202002,20261123121828,2,tela /relatorios/marketplaces/repasses,13,543,4447,em uso
+public,marketplace_worker_anuncio_resultado,20261203204217,20261203204217,1,worker executar-marketplaces.ts,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_worker_anuncios,20261203204217,20261203204217,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_worker_autorizacao_concluir,20261203204217,20261203204217,1,worker executar-marketplaces.ts,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_worker_autorizacoes,20261203204217,20261203204217,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_worker_aviso_concluir,20261203204217,20261203204217,1,worker executar-marketplaces.ts,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_worker_avisos,20261203204217,20261203204217,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_worker_consulta_feita,20261203204217,20261203204217,1,worker executar-marketplaces.ts,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_worker_conta_atualizar,20261203204217,20261203204217,1,worker executar-marketplaces.ts,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_worker_contas,20261203204217,20261203204217,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_worker_ligar_fila,20261203204217,20261203204217,1,worker executar-marketplaces.ts,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,marketplace_worker_pedido_gravar,20261203204217,20261203204217,1,worker executar-marketplaces.ts,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,medicao_a_enviar,20261203203303,20261203203303,1,worker executar-medicao.ts,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,medicao_resultado,20261203203303,20261203203303,1,worker executar-medicao.ts,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,metas_definir,20261114012538,20261118192056,2,tela /metas,4,35,67,usada poucas vezes (teste)
+public,metas_equipe,20261114012538,20261114012538,1,api /relatorios/exportar | tela /ia | tela /inicio | tela /metas | tela /metas/extrato | tela /metas/fechamento | tela /relatorios | tela /relatorios/anuncios | tela /vendas | tela /vendas/[id],149,109,2662,em uso
+public,metas_lojas,20261114012604,20261118192056,2,api /relatorios/exportar | tela /ia | tela /inicio | tela /metas | tela /metas/extrato | tela /metas/fechamento | tela /relatorios | tela /relatorios/anuncios | tela /vendas | tela /vendas/[id],1027,814,7628,em uso
+public,metas_painel,20261114012538,20261118192056,2,api /relatorios/exportar | tela /ia | tela /inicio | tela /metas | tela /metas/extrato | tela /metas/fechamento | tela /relatorios | tela /relatorios/anuncios | tela /vendas | tela /vendas/[id],387,571,6128,em uso
+public,molde_da_sessao,20261117015315,20261119134800,2,api /api/marketplaces/[canal]/conectar | api /api/marketplaces/[canal]/retorno | api /api/pendencias | api /auditoria/exportar | api /contas-a-pagar/[id]/documentos | api /contas-a-pagar/[id]/documentos/[documento] | api /contas-a-pagar/exportar | api /equipe/exportar | api /estoque/carga/enviar | a,26831,63,6079,em uso
+public,movimentar_caixa,20261108233546,20261108233546,1,tela /aprovacoes | tela /caixa,10,31,99,em uso
+public,nota_confirmar_destinatario,20261117135133,20261117135133,1,tela /notas | tela /notas/conciliacao | tela /vendas/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,nota_enviar_whatsapp,20261114150135,20261203203331,4,tela /notas | tela /notas/conciliacao | tela /vendas/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,nota_no_nome_completar,20261202190500,20261202190500,1,tela /notas | tela /notas/conciliacao | tela /vendas/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,notas_anexar_documento,20261114150027,20261114150027,1,api /notas/[id]/documentos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,notas_cancelar,20261109123757,20261109123757,1,tela /notas | tela /notas/conciliacao | tela /vendas/[id],2,28,43,usada poucas vezes (teste)
+public,notas_conciliacao,20261114215050,20261114215050,1,api /api/pendencias | tela /inicio | tela /notas | tela /notas/conciliacao | tela /vendas/[id],1852,271,6910,em uso
+public,notas_conferir_divergencia,20261114215050,20261114215050,1,tela /notas | tela /notas/conciliacao | tela /vendas/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,notas_corrigir,20261109123757,20261116095825,2,tela /notas | tela /notas/conciliacao | tela /vendas/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,notas_corrigir_chave,20261114215128,20261114215128,1,tela /notas | tela /notas/conciliacao | tela /vendas/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,notas_dados_para_emitir,20261114145952,20261114145952,1,tela /notas/[id]/emitir,1,117,117,usada poucas vezes (teste)
+public,notas_decidir,20261109123757,20261115181750,2,tela /notas | tela /notas/conciliacao | tela /vendas/[id],3,74,109,usada poucas vezes (teste)
+public,notas_registrar_cancelamento,20261114215128,20261114215128,1,tela /notas | tela /notas/conciliacao | tela /vendas/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,notas_registrar_carta_de_correcao,20261115181840,20261115181840,1,tela /notas | tela /notas/conciliacao | tela /vendas/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,notas_registrar_emissao,20261109123757,20261109123757,1,tela /notas | tela /notas/conciliacao | tela /vendas/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,notas_solicitar,20261109123757,20261116095825,4,tela /notas | tela /notas/conciliacao | tela /vendas/[id],3,926,2535,usada poucas vezes (teste)
+public,notas_vendas_sem_pedido,20261117145723,20261117145723,1,tela /operacao,60,145,1590,em uso
+public,oportunidade_anotar,20261111193816,20261111193816,1,tela /crm | tela /crm/[id] | tela /crm/agenda,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,oportunidade_atribuir,20261111193816,20261111193816,1,tela /crm | tela /crm/[id] | tela /crm/agenda,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,oportunidade_detalhe,20261111193816,20261111193816,1,tela /crm/[id],25,434,7836,em uso
+public,oportunidade_mover,20261111193816,20261111193816,1,tela /crm | tela /crm/[id] | tela /crm/agenda,5,47,89,em uso
+public,oportunidade_registrar,20261111193816,20261111193816,1,tela /atendimento | tela /atendimento/[id] | tela /atendimento/ajustes | tela /crm | tela /crm/[id] | tela /crm/agenda,3,59,91,usada poucas vezes (teste)
+public,os_abrir,20261114162103,20261114162103,1,tela /assistencia | tela /assistencia/[id] | tela /assistencia/nova,3,431,1139,usada poucas vezes (teste)
+public,os_anexar_foto,20261114162103,20261114162103,1,tela /assistencia | tela /assistencia/[id] | tela /assistencia/nova,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,os_assistencias,20261114162103,20261114162103,1,tela /assistencia | tela /assistencia/[id],12,22,73,em uso
+public,os_cobrar,20261114202336,20261114202336,1,tela /assistencia | tela /assistencia/[id] | tela /assistencia/nova,3,112,215,usada poucas vezes (teste)
+public,os_concluir_servico,20261114162305,20261114162305,1,tela /assistencia | tela /assistencia/[id] | tela /assistencia/nova,3,25,52,usada poucas vezes (teste)
+public,os_contato_whatsapp,20261114162103,20261114202336,3,tela /assistencia | tela /assistencia/[id] | tela /assistencia/nova,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,os_custodia,20261114162103,20261114202336,2,tela /assistencia | tela /assistencia/[id] | tela /assistencia/nova,12,86,321,em uso
+public,os_devolver_peca,20261114202444,20261114202444,1,tela /assistencia | tela /assistencia/[id] | tela /assistencia/nova,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,os_entregar,20261114202336,20261114202336,1,tela /assistencia | tela /assistencia/[id] | tela /assistencia/nova,3,17,25,usada poucas vezes (teste)
+public,os_orcar,20261114162305,20261114162305,1,tela /assistencia | tela /assistencia/[id] | tela /assistencia/nova,3,94,214,usada poucas vezes (teste)
+public,os_relatorio,20261114202535,20261114202535,1,tela /assistencia/relatorios | tela /notas | tela /notas/conciliacao,38,157,399,em uso
+public,os_responder_orcamento,20261114162305,20261114162305,1,tela /assistencia | tela /assistencia/[id] | tela /assistencia/nova,3,22,33,usada poucas vezes (teste)
+public,os_usar_peca,20261114202444,20261114202444,1,tela /assistencia | tela /assistencia/[id] | tela /assistencia/nova,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pagamento_aviso_concluir,20261124155208,20261124155208,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pagamento_aviso_receber,20261124155208,20261124155208,1,api /api/pagamentos/asaas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pagamento_avisos_a_processar,20261124155208,20261124155208,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pagamento_conciliar,20261111201342,20261111201342,1,tela /pagamentos/conciliacao | tela /pagamentos/financeiras | tela /pagamentos/maquininhas,1,23,23,usada poucas vezes (teste)
+public,pagamento_configuracao,20261124155208,20261124155208,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pagamento_consulta_aplicar,20261124155208,20261128203400,2,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pagamento_criacao_falhou,20261124155208,20261124155208,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pagamento_desconciliar,20261111201342,20261111201342,1,tela /pagamentos/conciliacao | tela /pagamentos/financeiras | tela /pagamentos/maquininhas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pagamento_ligar,20261124155208,20261124155208,1,worker executar-pagamentos.ts,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pagamento_link_desativado,20261124155208,20261124155208,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pagamento_link_registrar,20261124155208,20261124155208,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pagamentos_a_criar,20261124155208,20261203203620,2,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pagamentos_a_desativar,20261124155208,20261203203620,2,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pagamentos_do_periodo,20261111201342,20261111201342,1,tela /pagamentos/conciliacao,40,315,5335,em uso
+public,pagamentos_do_site_por_provedor,20261203203620,20261203203620,1,tela /financeiro,2,27,36,usada poucas vezes (teste)
+public,pagamentos_por_terminal,20261115043059,20261115043059,1,tela /financeiro,190,181,3847,em uso
+public,pdv_tela,20261117015315,20261124213514,2,tela /vender,230,114,4872,em uso
+public,pedido_compra,20261115150738,20261115150738,1,tela /estoque/entrada | tela /estoque/pedidos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pedido_compra_criar,20261115150738,20261115150738,1,tela /estoque/pedidos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pedido_compra_encerrar,20261115150738,20261115150738,1,tela /estoque/pedidos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pedido_compra_ligar_entrada,20261115150738,20261115150738,1,tela /estoque/entrada | tela /estoque/inventario | tela /estoque/pedidos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,pedidos_compra,20261115150738,20261115150738,1,tela /estoque/entrada | tela /estoque/pedidos,47,163,1861,em uso
+public,pedir_aprovacao,20261108233546,20261108233546,1,tela /caixa | tela /vendas/[id] | tela /vender,4,55,77,usada poucas vezes (teste)
+public,pendencias_da_loja,20261118165816,20261124021740,4,api /api/pendencias | tela /inicio | tela /operacao,2549,329,7299,em uso
+public,pendencias_de_foto,20261108204536,20261108204536,1,tela /catalogo | tela /estoque,18,19,81,em uso
+public,picpay_a_cancelar,20261203203620,20261203203620,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,picpay_a_conferir,20261203203620,20261203203620,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,picpay_a_criar,20261203203620,20261203203620,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,picpay_aviso_receber,20261203203620,20261203203620,1,api /api/pagamentos/picpay,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,picpay_cancelamento_falhou,20261203203620,20261203203620,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,picpay_cobranca_registrar,20261203203620,20261203203620,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,picpay_consulta_aplicar,20261203203620,20261203203620,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,picpay_criacao_falhou,20261203203620,20261203203620,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,picpay_estorno_enviando,20261203203620,20261203203620,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,picpay_estorno_pedir,20261203203620,20261203203620,1,tela /reservas-do-site,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,picpay_estorno_resultado,20261203203620,20261203203620,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,picpay_estornos_a_fazer,20261203203620,20261203203620,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,picpay_ligar,20261203203620,20261203203620,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,picpay_situacao,20261203203620,20261203203620,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,prazo_de_repasse_definir,20261123230314,20261123230314,1,tela /pagamentos/conciliacao | tela /pagamentos/financeiras | tela /pagamentos/maquininhas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,preco_campanha,20261111133804,20261111133804,1,tela /produtos/precos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,preco_cancelar,20261111133804,20261111133804,1,tela /produtos/precos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,preco_definir,20261111133804,20261112163333,2,tela /produtos/precos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,preco_vigente,20261108150620,20261114012647,3,,5,16,26,"órfã: já foi chamada, hoje sem chamador"
+public,precos_por_loja,20261111133804,20261111133804,1,tela /produtos/precos,38,62,238,em uso
+public,precos_vigentes,20261118095048,20261118095048,1,tela /vender,28,27,111,em uso
+public,previsao_de_caixa,20261114013159,20261126224500,5,tela /previsao,34,1102,6389,em uso
+public,ranking_nomes,20261112195200,20261112195200,1,api /relatorios/exportar | tela /ia | tela /inicio | tela /metas | tela /metas/extrato | tela /metas/fechamento | tela /relatorios | tela /relatorios/anuncios | tela /relatorios/canais | tela /vendas | tela /vendas/[id],819,83,2693,em uso
+public,recebiveis_painel,20261114161903,20261126223000,2,tela /pagamentos/recebiveis,53,274,2496,em uso
+public,regiao_salvar,20261115000433,20261115000433,1,tela /lojas,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,registrar_foto,20261108204536,20261116102346,3,tela /catalogo | tela /catalogo/lote,2269,12,954,em uso
+public,remover_item,20261108233546,20261124213514,2,tela /caixa | tela /vendas/[id] | tela /vender,5,94,200,em uso
+public,repasses_atrasados,20261123230314,20261126223000,2,tela /pagamentos/conciliacao | tela /pagamentos/financeiras | tela /pagamentos/maquininhas,52,188,1565,em uso
+public,repetir_convite,20261108202654,20261115181750,2,tela /equipe,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,reservar_estoque,20261108150620,20261109190240,3,,0,,,órfã: sem chamador no site nem no worker
+public,reservas_do_site_painel,20261117174218,20261128203000,2,api /relatorios/exportar | tela /relatorios | tela /relatorios/canais,166,271,3069,em uso
+public,resultado_do_mes,20261114013120,20261126224500,4,api /resultado/exportar | tela /inicio | tela /lojas | tela /relatorios | tela /resultado,39,820,5773,em uso
+public,rotinas_situacao,20261117124230,20261117124230,1,tela /operacao,66,236,2486,em uso
+public,saude_do_banco,20261117145723,20261117145723,1,tela /saude,6022,23,2606,em uso
+public,selecionar_unidade,20261107140352,20261108202654,2,tela /conta/confirmar | tela /escolher-loja,809,102,2221,em uso
+public,situacao_da_sessao,20261108202654,20261129163118,3,tela /conta/confirmar | tela /conta/senha | tela /entrar/codigo,561,17,234,em uso
+public,tem_permissao,20261107140352,20261107140352,1,tela /estoque/inventario/[id] | tela /vendas/[id],8779,7,671,em uso
+public,terminal_salvar,20261111201342,20261126224000,2,tela /pagamentos/conciliacao | tela /pagamentos/financeiras | tela /pagamentos/maquininhas,1,33,33,usada poucas vezes (teste)
+public,transferencia_encerrar,20261109193043,20261109193043,1,tela /estoque | tela /transferencias | tela /transferencias/remessa,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,transferencia_enviar,20261109193043,20261109193043,1,tela /estoque | tela /transferencias | tela /transferencias/remessa,19,100,324,em uso
+public,transferencia_lojas,20261117165326,20261117165326,1,tela /transferencias/remessa,41,157,1823,em uso
+public,transferencia_receber,20261109193043,20261109193043,1,tela /estoque | tela /transferencias | tela /transferencias/remessa,21,105,787,em uso
+public,transferencia_remessa_enviar,20261117165326,20261117165326,1,tela /estoque | tela /transferencias | tela /transferencias/remessa,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,transferencia_resolver_divergencia,20261123133323,20261123133323,1,tela /estoque | tela /transferencias | tela /transferencias/remessa,4,104,151,usada poucas vezes (teste)
+public,transferencia_separar,20261109193043,20261118142358,2,tela /estoque | tela /transferencias | tela /transferencias/remessa,21,95,590,em uso
+public,transferencia_solicitar,20261109193043,20261118142358,2,tela /estoque | tela /transferencias | tela /transferencias/remessa,19,127,810,em uso
+public,transferencia_solicitar_remessa,20261117165326,20261118142358,2,tela /estoque | tela /transferencias | tela /transferencias/remessa,1,114,114,usada poucas vezes (teste)
+public,transferencias_tela,20261119184550,20261124230046,3,tela /transferencias,161,294,4451,em uso
+public,unidade_atual,20261107140352,20261107140352,1,,0,,,órfã: sem chamador no site nem no worker
+public,venda_anexar_documento,20261114205327,20261114205327,1,api /vendas/[id]/anexos,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,venda_cadastrar_cliente,20261202221500,20261202221500,1,tela /notas | tela /notas/conciliacao | tela /vendas/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,venda_retirar_anexo,20261114205327,20261114205327,1,tela /caixa | tela /vendas/[id] | tela /vender,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,venda_vincular_cliente,20261111191909,20261111191909,1,tela /atendimento/[id] | tela /clientes | tela /clientes/[id] | tela /clientes/duplicados | tela /clientes/novo | tela /crm | tela /vendas/[id] | tela /vender,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,vendas_painel,20261112195200,20261112195200,1,api /relatorios/exportar | tela /ia | tela /inicio | tela /metas | tela /metas/extrato | tela /metas/fechamento | tela /relatorios | tela /relatorios/anuncios | tela /relatorios/canais | tela /vendas | tela /vendas/[id],2894,442,7900,em uso
+public,vincular_pessoa,20261108202654,20261115181750,2,tela /equipe,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,whatsapp_aviso_de_status,20261114150135,20261114150135,1,,0,,,órfã: sem chamador no site nem no worker
+public,whatsapp_aviso_receber,20261203203331,20261203203331,1,api /api/whatsapp/aviso,0,,,"ligada a tela/worker, nunca chamada no banco"
+public,whatsapp_envio_resolver,20261114150135,20261114150135,1,tela /notas | tela /notas/conciliacao | tela /vendas/[id],0,,,"ligada a tela/worker, nunca chamada no banco"
+public,whatsapp_worker_aviso_aplicar,20261203203331,20261203203331,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,whatsapp_worker_avisos,20261203203331,20261203203331,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,whatsapp_worker_ligar,20261203203331,20261203203331,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,whatsapp_worker_limpar,20261203203331,20261203203331,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,whatsapp_worker_modelos,20261203203331,20261203203331,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,whatsapp_worker_reivindicar,20261114150135,20261203203331,4,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,whatsapp_worker_resultado,20261114150135,20261114150135,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,whatsapp_worker_saida_resultado,20261203203331,20261203203331,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"
+public,whatsapp_worker_saidas,20261203203331,20261203203331,1,worker (nome citado em supabase.ts),0,,,"ligada a tela/worker, nunca chamada no banco"

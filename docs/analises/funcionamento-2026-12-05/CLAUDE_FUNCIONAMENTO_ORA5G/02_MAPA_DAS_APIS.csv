@@ -1,0 +1,35 @@
+# SHA 56a17da (main = versão servida) · ambiente: Ora Dev + Supabase ora5g-dev (só leitura) · data 05/12/2026 · fonte: apps/plataforma/src/app (route.ts)
+rota,arquivo,metodos,funcoes_do_banco_usadas,chamadas_no_banco_desde_0711,funcoes_nunca_chamadas,quem_chama_de_fora
+/api/marketplaces/[canal]/conectar,apps/plataforma/src/app/api/marketplaces/[canal]/conectar/route.ts,POST,1,0,marketplace_autorizacao_iniciar,tela do sistema
+/api/marketplaces/[canal]/retorno,apps/plataforma/src/app/api/marketplaces/[canal]/retorno/route.ts,GET,1,0,marketplace_autorizacao_receber,tela do sistema
+/api/pagamentos/asaas,apps/plataforma/src/app/api/pagamentos/asaas/route.ts,POST,1,0,pagamento_aviso_receber,parceiro (webhook)
+/api/pagamentos/picpay,apps/plataforma/src/app/api/pagamentos/picpay/route.ts,POST,1,0,picpay_aviso_receber,parceiro (webhook)
+/api/pendencias,apps/plataforma/src/app/api/pendencias/route.ts,GET,2,1883,,tela do sistema
+/api/webhooks/mercadolivre,apps/plataforma/src/app/api/webhooks/mercadolivre/route.ts,POST,1,0,marketplace_aviso_receber,parceiro (webhook)
+/api/webhooks/tiktokshop,apps/plataforma/src/app/api/webhooks/tiktokshop/route.ts,POST,1,0,marketplace_aviso_receber,parceiro (webhook)
+/api/whatsapp/aviso,apps/plataforma/src/app/api/whatsapp/aviso/route.ts,GET POST,1,0,whatsapp_aviso_receber,parceiro (webhook)
+/auditoria/exportar,apps/plataforma/src/app/auditoria/exportar/route.ts,GET,0,0,,tela do sistema
+/auth/confirmar,apps/plataforma/src/app/auth/confirmar/route.ts,GET,0,0,,tela do sistema
+/contas-a-pagar/[id]/documentos,apps/plataforma/src/app/contas-a-pagar/[id]/documentos/route.ts,POST,1,0,conta_pagar_anexar,tela do sistema
+/contas-a-pagar/[id]/documentos/[documento],apps/plataforma/src/app/contas-a-pagar/[id]/documentos/[documento]/route.ts,GET,0,0,,tela do sistema
+/contas-a-pagar/exportar,apps/plataforma/src/app/contas-a-pagar/exportar/route.ts,GET,1,66,,tela do sistema
+/demo/loja/usar,apps/plataforma/src/app/demo/loja/usar/route.ts,GET,0,0,,tela do sistema
+/demo/perfil/usar,apps/plataforma/src/app/demo/perfil/usar/route.ts,GET,0,0,,tela do sistema
+/equipe/exportar,apps/plataforma/src/app/equipe/exportar/route.ts,GET,0,0,,tela do sistema
+/estoque/carga/enviar,apps/plataforma/src/app/estoque/carga/enviar/route.ts,POST,1,12,,tela do sistema
+/estoque/exportar,apps/plataforma/src/app/estoque/exportar/route.ts,GET,1,1375,,tela do sistema
+/financeiro/exportar,apps/plataforma/src/app/financeiro/exportar/route.ts,GET,0,0,,tela do sistema
+/loja/feed/google.xml,apps/plataforma/src/app/loja/feed/google.xml/route.ts,GET,1,0,loja_feed_produtos,feed público
+/loja/feed/meta.csv,apps/plataforma/src/app/loja/feed/meta.csv/route.ts,GET,1,0,loja_feed_produtos,feed público
+/loja/foto/[...caminho],apps/plataforma/src/app/loja/foto/[...caminho]/route.ts,GET,0,0,,tela do sistema
+/notas/[id]/documentos,apps/plataforma/src/app/notas/[id]/documentos/route.ts,POST,1,0,notas_anexar_documento,tela do sistema
+/pagamentos/extratos/enviar,apps/plataforma/src/app/pagamentos/extratos/enviar/route.ts,POST,1,0,extrato_importar,tela do sistema
+/produtos/importar/enviar,apps/plataforma/src/app/produtos/importar/enviar/route.ts,POST,1,2,,tela do sistema
+/relatorios/anuncios/enviar,apps/plataforma/src/app/relatorios/anuncios/enviar/route.ts,POST,1,0,anuncios_importar,tela do sistema
+/relatorios/exportar,apps/plataforma/src/app/relatorios/exportar/route.ts,GET,11,9885,,tela do sistema
+/relatorios/marketplaces/enviar,apps/plataforma/src/app/relatorios/marketplaces/enviar/route.ts,POST,1,0,marketplace_importar,tela do sistema
+/resultado/exportar,apps/plataforma/src/app/resultado/exportar/route.ts,GET,1,39,,tela do sistema
+/sair,apps/plataforma/src/app/sair/route.ts,GET,0,0,,tela do sistema
+/saude/erros,apps/plataforma/src/app/saude/erros/route.ts,GET,0,0,,monitor
+/saude/versao,apps/plataforma/src/app/saude/versao/route.ts,GET,0,0,,monitor
+/vendas/[id]/anexos,apps/plataforma/src/app/vendas/[id]/anexos/route.ts,POST,1,0,venda_anexar_documento,tela do sistema

@@ -1,0 +1,18 @@
+# GET sem login em ora5g.com.br, 05/12/2026 20:21 -03. Colunas: rota, status, segundos, bytes, destino do redirecionamento
+/saude/versao	200	0.011390	130	
+/saude/erros	404	0.007250	0	
+/	200	0.017150	49687	
+/loja	200	2.152247	204049	
+/entrar	200	0.011965	24200	
+/entrar/recuperar	200	0.009305	13660	
+/demo	404	0.035021	95247	
+/demo/vender	404	0.021538	18753	
+/inicio	307	0.013639	9766	https://ora5g.com.br/entrar
+/vender	307	0.010983	9891	https://ora5g.com.br/entrar
+/loja/feed/google.xml	404	0.011020	34	
+/loja/feed/meta.csv	404	0.010858	34	
+/loja/carrinho	200	0.012008	16026	
+/loja/pedido	200	0.012273	15858	
+/api/pendencias	307	0.008532	0	https://ora5g.com.br/entrar
+/sw.js	200	0.006266	3378	
+/manifest.webmanifest	200	0.007118	569	

@@ -1,0 +1,181 @@
+{
+ "pacote": "CLAUDE_FUNCIONAMENTO_ORA5G",
+ "pedido": "engenharia reversa completa do que funciona, do que não funciona e do que está parado (telas, back-end, APIs, workers) e das versões passadas",
+ "sha_auditado": "56a17da6453817e7dade376b572eb4908f19bac5",
+ "data": "2026-12-05",
+ "gerado_em": "2026-12-05T20:27:35-03:00",
+ "ambiente": {
+  "servidor": "Ora Dev (usuário dev)",
+  "banco": "Supabase ora5g-dev: execute_sql só de consulta e query_logs das últimas 24 h",
+  "dominio": "ora5g.com.br: 17 GET sem login",
+  "codigo": "git archive da main do espelho em ~/relatorios/_trabalho-funcional-05dez/main"
+ },
+ "fontes": [
+  "apps/plataforma/src/app (118 page.tsx, 33 route.ts), lib/acesso/menu.ts",
+  "apps/worker/src (11 executar-*.ts) e deploy/homologacao (scripts de agendamento)",
+  "packages/banco/supabase/migrations (172)",
+  "~/homologacao/versoes: app-paths-manifest.json das 239 versões publicadas",
+  "crontab do usuário dev; ~/homologacao/logs (plataforma, worker-avisos, worker-connect, worker-identidade)",
+  "pg_stat_statements desde 2026-11-07; contagem e última data de cada tabela; filas por situação; cron.job",
+  "edge_logs e postgres_logs das últimas 24 h",
+  "processos ouvindo no servidor (ss)"
+ ],
+ "comandos": [
+  "scripts/estrutura.py (mapas 01, 02, 03)",
+  "scripts/estado.py (04, 05)",
+  "scripts/regras_removidas.py e scripts/regras_extintas.py (regras que saíram das funções)",
+  "comparação das rotas das 239 versões (rotas-por-build.tsv)",
+  "curl GET sem login (get-publico-05dez.tsv)",
+  "consultas em 18_EVIDENCIAS/consultas-ao-banco.sql"
+ ],
+ "limites": [
+  "mapa tela→função pelo que a tela importa até 2 níveis; nomes montados em tempo de execução entram pelo nome citado",
+  "chamadas no banco incluem testes no site e rondas",
+  "nenhuma tela aberta com login; nenhuma gravação",
+  "plataforma.log sem data nas linhas",
+  "versões antigas não foram reexecutadas contra os mesmos dados",
+  "3 das 19 regras extintas sem conferência linha a linha",
+  "lista de órfãs é de candidatas (preco_vigente a conferir)"
+ ],
+ "restricoes_respeitadas": [
+  "nenhum código alterado",
+  "nenhum merge, commit ou push neste pedido",
+  "nenhuma publicação",
+  "nenhuma migration",
+  "nenhuma gravação no banco",
+  "nenhum worker ligado ou desligado",
+  "nenhum arquivo apagado",
+  "sem credenciais, dados pessoais ou conteúdo de .env nos arquivos"
+ ],
+ "contagens": {
+  "telas": 118,
+  "telas_reais": 99,
+  "telas_demo": 19,
+  "telas_no_menu": 34,
+  "apis": 33,
+  "funcoes": 667,
+  "funcoes_publicas": 429,
+  "publicas_ja_chamadas": 173,
+  "publicas_nunca_chamadas": 256,
+  "workers": 11,
+  "workers_agendados": 3,
+  "versoes_publicadas": 239,
+  "rotas_ja_vistas": 156,
+  "rotas_sumidas": 0,
+  "regras_extintas_para_triagem": 19,
+  "erros_500_em_24h": 11,
+  "modulos": 32
+ },
+ "arquivos": [
+  {
+   "arquivo": "00_RESUMO_EXECUTIVO.md",
+   "bytes": 5233,
+   "sha256": "0b30bc04c94b0ee32dff544bd557fc8fa9840e8db5e00da0992ff4fa491def0a"
+  },
+  {
+   "arquivo": "01_MAPA_DAS_TELAS.csv",
+   "bytes": 25695,
+   "sha256": "4f6df17fdb0ce5c2d2e6803672abbc4018ce507f22c7a024bc8db55006d5e696"
+  },
+  {
+   "arquivo": "02_MAPA_DAS_APIS.csv",
+   "bytes": 4040,
+   "sha256": "c31a8c1476e0cbd275dfa23018ea3653c72a44c52fcb47c83e33bb8563bb4a19"
+  },
+  {
+   "arquivo": "03_MAPA_DAS_FUNCOES_DO_BANCO.csv",
+   "bytes": 89969,
+   "sha256": "2375e326f29be4141b22ef981f517023bb03b6d71aac801d1aad5b1a7625fe9c"
+  },
+  {
+   "arquivo": "04_WORKERS.csv",
+   "bytes": 3080,
+   "sha256": "954ea163cab94ba1dc66da96f3094f3c5b69ef6cd7fd9018c523a0cc7447cc94"
+  },
+  {
+   "arquivo": "05_ESTADO_POR_MODULO.csv",
+   "bytes": 6728,
+   "sha256": "4b7d14d1062c66ed1aa323423f805025fe99d940b9387cf1fa9203951cfaa963"
+  },
+  {
+   "arquivo": "06_VERSOES_PASSADAS_E_REGRESSOES.md",
+   "bytes": 6620,
+   "sha256": "3c67843f5b75adec0a6880c9bdd1d127a939e83d1e9f6ad7057fd501239eaf17"
+  },
+  {
+   "arquivo": "07_O_QUE_NAO_FUNCIONA_E_O_QUE_ESTA_PARADO.md",
+   "bytes": 5083,
+   "sha256": "784d740df2a9dbe1e755337a2a90a45ecb806095129008d892406ef857136e38"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/arvore-da-main.txt",
+   "bytes": 105078,
+   "sha256": "1fa16eaca8e00032cfdf61f675820412d9b409f4ed1d06492e384589ff885a8c"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/banco-resultados-05dez.md",
+   "bytes": 4383,
+   "sha256": "bc14331afa765f6a3940d70b7e9dec626e2897e2e31639ed41944cec6378f39e"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/chamadas-por-funcao.txt",
+   "bytes": 5418,
+   "sha256": "187b73f49062be47326fcd71d4bb7e68595885c6da3cdc223b7a4433113de926"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/consultas-ao-banco.sql",
+   "bytes": 1874,
+   "sha256": "a872ac74c28cc2e99a94bf336277dad5e2a368c0c11dbdb7ceeac91862f27562"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/get-publico-05dez.tsv",
+   "bytes": 735,
+   "sha256": "574ff01c5254dba6ad2f5cdcfb1d7f1fae39545e682ef8a7e506842b9a528809"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/logs-do-servidor-05dez.txt",
+   "bytes": 3234,
+   "sha256": "a6417a49ba1b61ab36630bd20bb0b81bb490a690d54215b83c08b5c597b4005f"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/regras-extintas.tsv",
+   "bytes": 4219,
+   "sha256": "f8606e19932ffd7eeb147930c7d8614abe5b5598cd87685e0bc449e59506dadc"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/regras-removidas.tsv",
+   "bytes": 24907,
+   "sha256": "c06de99ab4b2699c60434e776eac995c848369a9555f8ecad08543e1b3dcf8f3"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/rotas-por-build.tsv",
+   "bytes": 18068,
+   "sha256": "2b9b56b1eb6b2eb82626c54e10bf870dd6b4e2e523beded6c8c2afbb58e4e8b0"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/scripts/estado.py",
+   "bytes": 11877,
+   "sha256": "e9b37caf6f3bdcbd4688e114ace7a00af5cd47ce0d7669575cdef38281f0d50a"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/scripts/estrutura.py",
+   "bytes": 9287,
+   "sha256": "e2257983249e3b6687d6135e4e69084c204ebcccdb4330e90c889d51f2045787"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/scripts/regras_extintas.py",
+   "bytes": 1843,
+   "sha256": "5b3d3c3719957f607d42c28a055e0d7249c6efc9717bdd5870006bd1e48f8df2"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/scripts/regras_removidas.py",
+   "bytes": 1655,
+   "sha256": "16d644adfb1b7e4e21e62b0308fb14d0300332c7461f284e7c294d85729e7d10"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/workers-estrutura.json",
+   "bytes": 6487,
+   "sha256": "ffa32d060b9174734bfe7d9fc92499c3331b82391dcbd24279012304414965ec"
+  }
+ ]
+}
