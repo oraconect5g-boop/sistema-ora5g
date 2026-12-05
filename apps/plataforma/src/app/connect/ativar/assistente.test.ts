@@ -22,7 +22,7 @@ const dados = (campos: Record<string, string>) => {
   for (const [k, v] of Object.entries(campos)) d.set(k, v);
   return d;
 };
-const CLIENTE = { nome: "Cliente Fictício", documento: CPF, cep: "80000-000", id_cidade: "4106902", rua: "Rua Fictícia", numero_endereco: "100", bairro: "Centro" };
+const CLIENTE = { nome: "Cliente Fictício", documento: CPF, data_nascimento: "1990-05-20", cep: "80000-000", id_cidade: "4106902", rua: "Rua Fictícia", numero_endereco: "100", bairro: "Centro" };
 const COMPLETO = { iccid: ICCID, ...CLIENTE, plano: "1718", ddd: "41", metodo: "LINK", venda_item: "" };
 const LISTAS = {
   planos: [{ codigo: "1718", nome: "10 GB", valor_centavos: 5_490 }],
@@ -49,6 +49,10 @@ describe("os passos do assistente", () => {
     expect(faltaNaEtapa(1, dados({ ...CLIENTE, nome: "Jo" }))).toMatch(/nome completo/);
     expect(faltaNaEtapa(1, dados({ ...CLIENTE, documento: "52998224724" }))).toMatch(/CPF \(11 dígitos\) ou CNPJ/);
     expect(faltaNaEtapa(1, dados({ ...CLIENTE, documento: "12.345.678/0001-90" }))).toBeNull();
+    // O banco recusa CPF sem nascimento (connect_registrar, 22023): o passo pede antes, para o registro não voltar sem o formulário.
+    expect(faltaNaEtapa(1, dados({ ...CLIENTE, data_nascimento: "" }))).toBe("Informe a data de nascimento do cliente (obrigatória para CPF).");
+    expect(faltaNaEtapa(1, dados({ ...CLIENTE, documento: "12.345.678/0001-90", data_nascimento: "" }))).toBeNull();
+    expect(primeiraEtapaIncompleta(dados({ ...COMPLETO, data_nascimento: "" }))?.etapa).toBe(1);
     expect(faltaNaEtapa(1, dados({ ...CLIENTE, email: "sem-arroba" }))).toMatch(/e-mail/);
     expect(faltaNaEtapa(1, dados({ ...CLIENTE, telefone: "9999" }))).toMatch(/Telefone/);
     expect(faltaNaEtapa(1, dados({ ...CLIENTE, cep: "8000" }))).toMatch(/CEP/);

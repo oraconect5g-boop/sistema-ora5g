@@ -29,6 +29,8 @@ export function faltaNaEtapa(etapa: number, dados: Dados): string | null {
     if (texto(dados, "nome").length < 3) return "Informe o nome completo do cliente, como no documento.";
     const documento = digitos(texto(dados, "documento"));
     if (!(documento.length === 11 && cpfValido(documento)) && documento.length !== 14) return "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.";
+    // O banco recusa CPF sem nascimento (connect_registrar, 22023); sem este aviso o registro voltava com o formulário vazio.
+    if (documento.length === 11 && !/^\d{4}-\d{2}-\d{2}$/.test(texto(dados, "data_nascimento"))) return "Informe a data de nascimento do cliente (obrigatória para CPF).";
     const email = texto(dados, "email");
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Confira o e-mail (ou deixe em branco).";
     const telefone = digitos(texto(dados, "telefone"));
