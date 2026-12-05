@@ -212,9 +212,11 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
           <Cartao titulo={`Venda nº ${venda.numero}`} subtitulo={venda.situacao === "aguardando_aprovacao" ? "Aguardando aprovação de desconto" : "Em andamento"} icone={ShoppingCart}>
             {/* A busca troca só o endereço (?q=) sem recarregar a página (next/form): o carrinho fica na tela enquanto os
                 resultados chegam e o botão avisa que está buscando. A chave do campo devolve a ele o termo que o servidor
-                usou: depois de pôr um item a tela volta sem busca e o campo volta vazio, pronto para o próximo produto. */}
+                usou: depois de pôr um item a tela volta sem busca e o campo volta vazio, pronto para o próximo produto. O campo
+                parte de 14rem (basis-56): no celular ele fica com a linha inteira e Câmera e Buscar descem; com flex-1 a base era
+                zero, a linha nunca quebrava e, a 360 px, o campo do IMEI ficava com uns 55 px. */}
             <Form action="/vender" prefetch={false} className="flex flex-wrap items-end gap-2" role="search">
-              <label className="min-w-0 flex-1 text-sm font-medium">Produto, código ou IMEI/ICCID<input key={busca} id="busca-pdv" name="q" defaultValue={busca} className={campo} autoComplete="off" placeholder="Ex.: Galaxy, 0042, código de barras ou IMEI completo" /></label>
+              <label className="min-w-0 grow basis-56 text-sm font-medium">Produto, código ou IMEI/ICCID<input key={busca} id="busca-pdv" name="q" defaultValue={busca} className={campo} autoComplete="off" placeholder="Ex.: Galaxy, 0042, código de barras ou IMEI completo" /></label>
               <LerCodigo alvo="busca-pdv" />
               <Botao type="submit" enquanto="Buscando…"><ScanLine aria-hidden className="size-4" /> Buscar</Botao>
             </Form>
