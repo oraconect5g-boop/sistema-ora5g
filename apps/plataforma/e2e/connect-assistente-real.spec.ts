@@ -46,6 +46,11 @@ test.describe("o assistente de ativação, no site no ar (CONNECT-n)", () => {
       await v.getByLabel("Rua").fill("Rua Fictícia");
       await v.getByLabel("Número", { exact: true }).fill("100");
       await v.getByLabel("Bairro").fill("Centro");
+      // O nascimento é obrigatório para CPF (o banco recusa sem ele): sem a data, o aviso, e o passo não muda.
+      await continuar.click();
+      await expect(v.getByRole("alert").getByText("Informe a data de nascimento do cliente (obrigatória para CPF).")).toBeVisible();
+      await passo("Etapa 2 de 5: Cliente");
+      await v.getByLabel("Nascimento (pessoa física)").fill("1990-05-20");
       // AUD-f: pelo teclado, o Enter num campo é o "Continuar" do passo (nunca registra: o registro só pelo botão, depois da revisão).
       await v.getByLabel("Bairro").press("Enter");
 
