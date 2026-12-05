@@ -1,0 +1,269 @@
+{
+ "pacote": "CLAUDE_ESTADO_ATUAL_ORA5G",
+ "autor": "Claude Code (Opus 5.5), sessão de auditoria só de leitura",
+ "data": "2026-12-05",
+ "janela_de_coleta": "2026-12-05 09:55–10:20 America/Sao_Paulo (documentos escritos até ~11:00)",
+ "ambiente": {
+  "servidor": "Ora Dev (homologação, ora5g.com.br)",
+  "banco": "Supabase ora5g-dev (único banco: lojas de teste + 11 comerciais)",
+  "arvore_lida": "~/homologacao/versoes/56a17da-e8652c6b364a (versão servida, só leitura)"
+ },
+ "sha": {
+  "main_github": "56a17da6453817e7dade376b572eb4908f19bac5",
+  "servida": "56a17da",
+  "build_servido_utc": "2026-12-04T21:37:07Z",
+  "registro_publicacoes": "4833be4",
+  "juncao_piloto_em_ci_outra_sessao": "9746a1e (não tocada)",
+  "branches_sem_pr": [
+   "fix/pdv-busca-celular-05dez 71a211b",
+   "fix/connect-nascimento-05dez 057c8d5"
+  ]
+ },
+ "migrations": {
+  "repositorio": 172,
+  "aplicadas_ora5g_dev": 172
+ },
+ "fontes": [
+  "AGENTS.md e CLAUDE.md do repositório (56a17da)",
+  "docs/alinhamento/status-requisitos.json (atualizado 2026-12-04)",
+  "docs/alinhamento/execucao-integral-status.json (atualizado 2026-11-24)",
+  "docs/alinhamento/backlog.json (179 IDs)",
+  "docs/aceite/jornadas.json e JORNADAS.md (J01–J15)",
+  "docs/analises/fechamento-2026-12-04/*",
+  "docs/10_DECISOES_PENDENTES.md, docs/00_CONTEXTO_E_DECISOES.md, docs/PENDENCIAS_DO_PROPRIETARIO.md, ADRs em docs/",
+  "~/planos/BASE_DO_BOB_2026-12-01.md",
+  "~/planos/fechamento-04dez/04_EXECUCAO_MESTRA_PONYTAIL.md e CHECKPOINT.md (05/12 09:58)",
+  "~/entrada/kit-execucao-02dez/.../10-FRENTES-PLANEJADAS-EXECUCAO.md (PLAN-06, PLAN-07, PLAN-08)",
+  "~/relatorios/AUDITORIA-04DEZ/ e ~/relatorios/RELATORIO-179-03DEZ/lotes-04dez.json",
+  "Git local e remoto (git ls-remote, merge-base, worktree list)",
+  "GitHub pelo conector (lista de PRs, diffs dos abertos)",
+  "Supabase ora5g-dev: execute_sql só SELECT, list_migrations, get_advisors (segurança)",
+  "Memória do projeto em ~/.claude/projects/-home-dev/memory"
+ ],
+ "nao_encontrado_ou_inacessivel": [
+  "'Base Operacional v1.1' com esse nome: não existe no servidor nem no repositório (usada a Base do Bob de 01/12)",
+  "Planejamento técnico próprio de crédito e de MDM: não existe (só PLAN-06/07/08 e D-013)",
+  "Matriz de APIs como documento próprio: não encontrada; o arquivo 04 foi gerado a partir do código",
+  "Painel de backups do Supabase e logs do Apache (root): não lidos",
+  "Conector GitHub do plugin falhou (Authorization header); usado o outro conector",
+  "Conteúdo de variáveis de ambiente e chaves: deliberadamente não lido"
+ ],
+ "metodos": {
+  "scripts": "17_EVIDENCIAS/scripts/inventario.py, matriz179.py, prs.py (geram 02, 04, 06, 07, 08, 09)",
+  "consultas_banco": "17_EVIDENCIAS/supabase-leitura-05dez.md (contagens de schema, cron, volumes, agregados, as 6 recargas sem dado pessoal)",
+  "ponytail": "skill invocada no nível lite (auditoria só de leitura, sem código)"
+ },
+ "restricoes_respeitadas": [
+  "sem commit, merge, push, migration, reinício ou deploy",
+  "sem chamada externa com efeito (nenhuma chamada à Nogle, Asaas, PicPay)",
+  "sem transação ou teste destrutivo no banco compartilhado",
+  "sem alterar permissões",
+  "sem tabela nova",
+  "CI do piloto em ~/ci/lote-piloto-05dez não tocado",
+  "segredos não expostos",
+  "classificação dos 179 preservada como está no repositório"
+ ],
+ "limitacoes": [
+  "coluna 'situacao' do inventário é heurística por nome/padrão",
+  "contagem de funções sem chamador TS inclui auxiliares chamadas por outras funções ou por nome dinâmico",
+  "estado dos workers lido do crontab e do banco, não de logs de execução completos"
+ ],
+ "arquivos": [
+  {
+   "caminho": "00_RESUMO_EXECUTIVO.md",
+   "bytes": 7617,
+   "sha256": "f07c239415ab5a95b3c327406689825f59ee7954b937ecf8c9ba3260e36739d1"
+  },
+  {
+   "caminho": "01_ARQUITETURA_REAL.md",
+   "bytes": 14431,
+   "sha256": "0e6002bc78b57769d646c592e42ae0e122863fc31e1446f37e75d277ee8757aa"
+  },
+  {
+   "caminho": "02_INVENTARIO_TECNICO.csv",
+   "bytes": 759508,
+   "sha256": "c79e18d5f4bd7c5579727027444da1a5af7a6b5c63b69f6997a1bb335a5ab709"
+  },
+  {
+   "caminho": "03_MODELO_DE_DADOS_E_RELACIONAMENTOS.md",
+   "bytes": 11761,
+   "sha256": "79999022d86b129c699244e9ff57b35b1d82af201ec14d5fe30ee59fefad9bf1"
+  },
+  {
+   "caminho": "04_MAPA_DE_APIS_RPC_WORKERS.csv",
+   "bytes": 104175,
+   "sha256": "f0b52a3367d0c7ec76d44cc68f1b5e82b9f827697e118c07c434199567cd6737"
+  },
+  {
+   "caminho": "05_FLUXOS_TRANSACIONAIS_E_DIAGRAMAS.md",
+   "bytes": 20003,
+   "sha256": "8fdfbff948996ce37763206b3b744ff5bb73fafc12f7640a8d8705215a27e60f"
+  },
+  {
+   "caminho": "06_MATRIZ_DE_DEPENDENCIAS_CRUZADAS.csv",
+   "bytes": 27553,
+   "sha256": "9f09b649e0900aca1f43e5e8a649e65ac9c75d783fe9083d55fbe7447ab3b47e"
+  },
+  {
+   "caminho": "07_AUDITORIA_DE_PRS_E_BRANCHES.csv",
+   "bytes": 17457,
+   "sha256": "349d4616bf748d6764b1a6c753a48006316c2f32d06d9276e53d16f94de97d63"
+  },
+  {
+   "caminho": "08_MATRIZ_DOS_179_REQUISITOS.csv",
+   "bytes": 234372,
+   "sha256": "ddb1c547c5e24c9061479905c1828daf552f673ff122cbd15b11265ec91d44ba"
+  },
+  {
+   "caminho": "09_MATRIZ_DAS_15_JORNADAS.csv",
+   "bytes": 12204,
+   "sha256": "a855991634c4476efe9a2e55ca9cbde4029c3e172f5b5ba42db26496eb19010e"
+  },
+  {
+   "caminho": "10_GITHUB_SUPABASE_SERVIDOR.md",
+   "bytes": 10008,
+   "sha256": "54011adf9804621382cd12b551f4911bfabfc9710403f47116adfda81249b30e"
+  },
+  {
+   "caminho": "11_DIAGNOSTICO_DE_SEGURANCA.md",
+   "bytes": 7162,
+   "sha256": "83c3b3771c7da267c4084b4279a6b1039ef66ae8540ea125366a0319e4f33a65"
+  },
+  {
+   "caminho": "12_CAUSAS_DA_ESTAGNACAO.md",
+   "bytes": 7941,
+   "sha256": "ae46ab7ffa2558c6cee34c98f88f27f9568ca239c1b79a9c5ce28e168ce99a9a"
+  },
+  {
+   "caminho": "13_PLANEJAMENTO_PRELIMINAR_ORA_CREDITO.md",
+   "bytes": 8319,
+   "sha256": "f36d54bef483ac9df2b3fa9f875510a3186f1ea6c9cad6aac13957b5308a6daf"
+  },
+  {
+   "caminho": "14_PLANEJAMENTO_PRELIMINAR_ORA_MDM_APPLE.md",
+   "bytes": 6582,
+   "sha256": "159db75e24cf5a462d63898a5a9e28b627d1e22e4e8ce063bfdb6f84e7da2b1c"
+  },
+  {
+   "caminho": "15_PROPOSTA_DE_INTEGRACAO_E_SIMPLIFICACAO.md",
+   "bytes": 6806,
+   "sha256": "5618a3e33a71980e82937938d77bef8b2c20ee4403041f90db0ac1843ccf6b44"
+  },
+  {
+   "caminho": "16_BLOQUEIOS_E_DECISOES_NECESSARIAS.md",
+   "bytes": 4762,
+   "sha256": "8c82702f2c8cfc9dcc17391d673663314daa971de6e4f28a1c99fd21397e493b"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/branches-com-commits-fora-da-main.txt",
+   "bytes": 1150,
+   "sha256": "a245f98eff224cbc5129b430c824b28ef3f6a21d61374d3c9c1d6ab2d9bbaa3f"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/branches-remotas.txt",
+   "bytes": 25081,
+   "sha256": "17457c021465b0c016c48c4e89d17a7d7b4e25e9c7867caa46839d00bde170c1"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/commits-locais-fora-das-remotas.txt",
+   "bytes": 1063,
+   "sha256": "9a6d7de6ae64a96c2dbd8a6c9cdfbdc554b86d8b7900f90d96d50ce593b5c940"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/diffs-prs-abertos/connect-nasc-05dez.diff",
+   "bytes": 4450,
+   "sha256": "a670dc612b69920944950356bf7c7a8d8a05515303d4d9a3c6f0d8349afe9e68"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/diffs-prs-abertos/connect-nasc-05dez.stat.txt",
+   "bytes": 255,
+   "sha256": "284f2da07687d8726239eb6cfaa7ffe79b05bb496f79b92d88060d89da576b71"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/diffs-prs-abertos/pdv-busca-05dez.diff",
+   "bytes": 3227,
+   "sha256": "b1f8f182a2f2d04b72cf937ad4e24727e30d453a979287dd5e5a75780bc38691"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/diffs-prs-abertos/pdv-busca-05dez.stat.txt",
+   "bytes": 165,
+   "sha256": "cf6fce7d62bf4554cca3bf00f2e21e9b8ce8db11f50e089a406bfd2e6845abc5"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/diffs-prs-abertos/pr138.diff",
+   "bytes": 1668,
+   "sha256": "146ea575fb214566f9978e93478d40a758b01c35110c0b18756e606f852f5179"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/diffs-prs-abertos/pr138.stat.txt",
+   "bytes": 114,
+   "sha256": "3d0931065a61d44b83cb7dce2fe18402950b3335db4dfc688c2b969c0dd9f0ef"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/diffs-prs-abertos/pr140.diff",
+   "bytes": 14104,
+   "sha256": "83fb868feb2831fcb45d0ed2c8b29cb308673358101a13e3e2b95432214eedaa"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/diffs-prs-abertos/pr140.stat.txt",
+   "bytes": 264,
+   "sha256": "2a1ea26130e0b44e9eac01ec7ba66b0de8fc03f9f8743a6acc4e44a584a4fa6b"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/diffs-prs-abertos/pr145.diff",
+   "bytes": 45759,
+   "sha256": "5450dfa664e1668ed473a230f48661c37dc1a5c0200cf458cf6c53175ba1695a"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/diffs-prs-abertos/pr145.stat.txt",
+   "bytes": 334,
+   "sha256": "710cee899db879926aa9e6fd69d2a3cc4c4951450f347520725bb292bf037d27"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/inventario-resumo.json",
+   "bytes": 28313,
+   "sha256": "8efd88f60f117be1aafdf2ff389a48a54c27e0db72a1f43b284236970d91624b"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/ls-remote-heads.txt",
+   "bytes": 13519,
+   "sha256": "b5fefaa8f66d941c89bb72782ca7ae666165e3c8d7b3836d9f309e7e111cc0d1"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/matriz179-resumo.json",
+   "bytes": 979,
+   "sha256": "77a749bc95be12bb55e24532d3ba41f473197a231c7e70c5a9c616b5e65eada9"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/scripts/inventario.py",
+   "bytes": 21453,
+   "sha256": "72854cb8531e07f6b4b4b84d442d35e487a3ea046f8149337bdb3f240d01ed24"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/scripts/matriz179.py",
+   "bytes": 7961,
+   "sha256": "3fc676a36ae680ccba8f06d1601e99fd4f07ae4b2cc9a993dbf509711bcee007"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/scripts/prs.py",
+   "bytes": 14589,
+   "sha256": "d2bacc11fbaa23b63e7731d08b8156d066ece9dd26fb68e142a3ae180bbb7688"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/supabase-advisors-seguranca-05dez.txt",
+   "bytes": 1055,
+   "sha256": "47b66d62234c9d083f8b3988d0099de7b95e92f23ad2841d9c22e9a12fba99a5"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/supabase-leitura-05dez.md",
+   "bytes": 4535,
+   "sha256": "3547f115fb6dd1e4e1ab5fd699d3ad483d9e61e08cb73015ad76d28221ad85fe"
+  },
+  {
+   "caminho": "17_EVIDENCIAS/worktrees-com-alteracoes.txt",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+ ],
+ "nota_publicacao": "Cópia enviada ao GitHub (repositório público) em 2026-12-05 com o sim do proprietário; nome do proprietário trocado por 'proprietário'."
+}

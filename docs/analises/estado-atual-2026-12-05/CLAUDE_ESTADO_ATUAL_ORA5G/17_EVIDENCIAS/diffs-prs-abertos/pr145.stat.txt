@@ -1,0 +1,7 @@
+ apps/plataforma/package.json  |  16 +-
+ apps/worker/package.json      |   6 +-
+ package-lock.json             | 478 +++++++++++++++++++++++-------------------
+ packages/banco/package.json   |   6 +-
+ packages/config/package.json  |   2 +-
+ packages/dominio/package.json |   2 +-
+ 6 files changed, 284 insertions(+), 226 deletions(-)

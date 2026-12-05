@@ -1,0 +1,279 @@
+# fonte: árvore 56a17da (main = versão servida em 05/12/2026), ambiente homologação ora5g.com.br + Supabase ora5g-dev; gerado por inventario.py em 05/12/2026
+# leitura: o módulo da tela/worker que chama a função (origem) depende das tabelas do módulo destino; contagem = pares função×tabela
+modulo_origem,modulo_destino,tipo,pares_funcao_tabela,cruza_modulo,exemplos_de_funcoes
+pagamentos,financeiro,le,49,sim,"cobranca_de_repasse_registrar,conta_bancaria_atualizar,contas_bancarias_saldos,extrato_casar_estorno,extrato_conciliar,extrato_conciliar_certas,extrato_da_conta,extrato_desfazer,extrato_estorno_chargeback,extrato_ignorar,extrato_importar,extrato_resumo"
+atendimento,whatsapp,le,40,sim,"atendimento_ajustar,atendimento_ajustes,atendimento_atribuir,atendimento_caixa,atendimento_conversa,atendimento_encerrar,atendimento_enviar_modelo,atendimento_etiqueta_salvar,atendimento_etiquetar,atendimento_iniciar,atendimento_modelo_finalidade,atendimento_responder"
+produtos,catalogo,le,36,sim,"catalogo_definir_peca_de_assistencia,catalogo_definir_politica_desconto,catalogo_desligar_codigo,catalogo_ligar_codigo,catalogo_salvar_categoria,catalogo_salvar_marca,catalogo_salvar_produto,catalogo_salvar_variante,custo_corrigir,importacao_aplicar,importacao_catalogo_previa,importacao_descartar"
+estoque,estoque,le,34,nao,"conferir_item,estoque_carga_previa,estoque_carga_resolver,estoque_entrada,estoque_entradas,estoque_estornar_entrada,estoque_lista,estoque_na_rede,estoque_painel,estoque_registrar_entrada,estoque_valor_em_custo,inventario_abrir"
+vender,vendas,le,29,sim,"adicionar_item,aplicar_desconto,caixa_cartao_cancelar,caixa_cartao_da_venda,caixa_cartao_pedir,caixa_pix_cancelar,caixa_pix_da_venda,caixa_pix_pedir,cancelar_venda,concluir_venda,conferir_retorno,confirmar_estorno_externo"
+pagamentos,vendas,le,28,sim,"cobranca_de_repasse_registrar,extrato_casar_estorno,extrato_conciliar,extrato_desfazer,extrato_sugestoes,extrato_sugestoes_de_estorno,financeira_corrigir_recebimento,financeira_desfazer_recebimento,financeira_desfazer_repasse_final,financeira_desfazer_repasse_parcial,financeira_registrar_repasse,financeiras_a_receber"
+produtos,catalogo,escreve,27,sim,"catalogo_definir_peca_de_assistencia,catalogo_definir_politica_desconto,catalogo_desligar_codigo,catalogo_ligar_codigo,catalogo_salvar_categoria,catalogo_salvar_marca,catalogo_salvar_produto,catalogo_salvar_variante,custo_corrigir,importacao_aplicar,importacao_catalogo_previa,importacao_descartar"
+connect,connect,le,23,nao,"connect_cadastro_da_nogle,connect_cancelar,connect_cancelar_acao,connect_cancelar_transferencia,connect_chips_divergentes,connect_consultar,connect_ligar_pdv,connect_painel,connect_pedir_acao,connect_registrar,connect_resolver,connect_somas_por"
+loja,loja_online,le,23,sim,"loja_arrependimento_pedir,loja_medicao_consentir,loja_medicao_registrar,loja_pagamento_pedir,loja_pagamento_pedir_picpay,loja_pedido_consultar,loja_pedir,loja_reservar,loja_reservas_liberar_vencidas,reservas_do_site_painel"
+notas,fiscal,le,22,sim,"nota_confirmar_destinatario,nota_enviar_whatsapp,nota_no_nome_completar,notas_anexar_documento,notas_cancelar,notas_conciliacao,notas_conferir_divergencia,notas_corrigir,notas_corrigir_chave,notas_dados_para_emitir,notas_registrar_cancelamento,notas_registrar_carta_de_correcao"
+clientes,clientes,le,22,nao,"assinatura_pedir,assinaturas_do_cliente,cliente_buscar,cliente_consentir,cliente_dados_do_titular,cliente_ficha,cliente_revelar,cliente_salvar,clientes_duplicados,clientes_marcar_diferentes,clientes_mesclar,clientes_segmentos"
+vender,vendas,escreve,21,sim,"adicionar_item,aplicar_desconto,cancelar_venda,concluir_venda,conferir_retorno,confirmar_estorno_externo,devolver_itens,pedir_aprovacao,remover_item,venda_retirar_anexo"
+assistencia,assistencia,le,21,nao,"os_abrir,os_anexar_foto,os_cobrar,os_concluir_servico,os_contato_whatsapp,os_custodia,os_devolver_peca,os_entregar,os_orcar,os_relatorio,os_responder_orcamento,os_usar_peca"
+loja,catalogo,le,21,sim,"loja_feed_produtos,loja_medicao_registrar,loja_pedir,loja_produto,loja_reservar,loja_vitrine"
+pagamentos,financeiro,escreve,20,sim,"cobranca_de_repasse_registrar,conta_bancaria_atualizar,conta_bancaria_criar,extrato_casar_estorno,extrato_conciliar,extrato_da_conta,extrato_desfazer,extrato_estorno_chargeback,extrato_ignorar,extrato_importar,financeira_corrigir_recebimento,financeira_desfazer_recebimento"
+notas,fiscal,escreve,18,sim,"fiscal_definir_politica,nota_confirmar_destinatario,nota_no_nome_completar,notas_anexar_documento,notas_cancelar,notas_conferir_divergencia,notas_corrigir,notas_corrigir_chave,notas_decidir,notas_registrar_cancelamento,notas_registrar_carta_de_correcao,notas_registrar_emissao"
+relatorios,marketplaces,le,18,sim,"marketplace_anuncio_encerrar,marketplace_anuncio_salvar,marketplace_contas_painel,marketplace_importar,marketplace_painel,marketplace_repasse_casar,marketplace_repasse_desfazer,marketplace_repasses_painel"
+connect,connect,escreve,17,nao,"connect_cadastro_da_nogle_descartar,connect_cancelar,connect_cancelar_acao,connect_cancelar_transferencia,connect_consultar,connect_habilitar,connect_ligar_pdv,connect_pedir_acao,connect_registrar,connect_resolver,connect_transferir_chips"
+estoque,catalogo,le,17,sim,"estoque_carga_previa,estoque_lista,estoque_painel,estoque_registrar_entrada,estoque_valor_em_custo,inventario_abrir,pedido_compra,pedido_compra_criar"
+ia,ia,le,17,nao,"ia_ajustar,ia_aprovar_rascunho,ia_base_salvar,ia_painel,ia_pedido,ia_pedir_analise,ia_pedir_avaliacao,ia_pedir_sugestao"
+estoque,estoque,escreve,16,nao,"conferir_item,estoque_carga_previa,estoque_carga_resolver,estoque_estornar_entrada,estoque_registrar_entrada,inventario_abrir,inventario_contar,inventario_decidir,pedido_compra_ligar_entrada"
+reservas-do-site,loja_online,le,16,sim,"loja_devolucao_aprovar,loja_devolucao_conferir,loja_devolucao_estorno_de_novo,loja_devolucoes_da_loja,loja_pedido_atender,loja_pedido_cancelar,loja_reserva_contato,picpay_estorno_pedir"
+equipe,acesso,le,15,sim,"alterar_situacao_pessoa,cancelar_convite,convidar_pessoa,encerrar_vinculo,equipe_por_papel,repetir_convite,vincular_pessoa"
+transferencias,transferencias,le,15,nao,"transferencia_encerrar,transferencia_enviar,transferencia_receber,transferencia_remessa_enviar,transferencia_resolver_divergencia,transferencia_separar,transferencia_solicitar,transferencia_solicitar_remessa,transferencias_tela"
+lojas,org,le,15,sim,"loja_atualizar,loja_criar,loja_definir_configuracao,loja_definir_regiao,loja_definir_situacao,loja_historico,lojas_cadastro_comercial,lojas_da_rede,regiao_salvar"
+reservas-do-site,loja_online,escreve,15,sim,"loja_devolucao_aprovar,loja_devolucao_conferir,loja_devolucao_estorno_de_novo,loja_devolucao_recusar,loja_pedido_atender,loja_pedido_cancelar,loja_reserva_atender,loja_reserva_cancelar,picpay_estorno_pedir"
+vender,caixa,le,14,sim,"abrir_caixa,caixa_cartao_cancelar,caixa_cartao_da_venda,caixa_cartao_pedir,caixa_pix_cancelar,caixa_pix_da_venda,caixa_pix_pedir,cancelar_venda,concluir_venda"
+margem,vendas,le,14,sim,"margem_itens,margem_painel,margem_por_vendedor"
+contas-a-pagar,financeiro,le,14,sim,"conta_pagar_anexar,conta_pagar_cancelar,conta_pagar_categoria_salvar,conta_pagar_corrigir,conta_pagar_desfazer_pagamento,conta_pagar_lancar,conta_pagar_ligar_entrada,conta_pagar_pagar,conta_pagar_retirar_anexo,contas_a_pagar_resumo"
+atendimento,whatsapp,escreve,14,sim,"atendimento_ajustar,atendimento_atribuir,atendimento_encerrar,atendimento_etiqueta_salvar,atendimento_etiquetar,atendimento_iniciar,atendimento_modelo_finalidade,atendimento_responder,atendimento_resposta_salvar,atendimento_transferir,atendimento_vincular_cliente"
+catalogo,catalogo,le,13,nao,"catalogo_tela,fotos_limpeza_concluir,fotos_sem_registro,fotos_sem_registro_limpar,pendencias_de_foto,registrar_foto"
+vender,caixa,escreve,13,sim,"abrir_caixa,caixa_cartao_cancelar,caixa_cartao_pedir,caixa_pix_cancelar,caixa_pix_pedir,cancelar_venda,concluir_venda,devolver_itens"
+pagamentos,org,le,13,sim,"conta_bancaria_criar,contas_bancarias_saldos,extrato_importar,extrato_sugestoes,extrato_sugestoes_de_estorno,extratos_recentes,maquininha_deposito_casar,maquininha_deposito_desfazer,maquininha_depositos_painel,prazo_de_repasse_definir,recebiveis_painel,repasses_atrasados"
+loja,loja_online,escreve,13,sim,"loja_arrependimento_pedir,loja_medicao_consentir,loja_medicao_registrar,loja_pagamento_pedir,loja_pagamento_pedir_picpay,loja_pedir,loja_reservar"
+estoque,compras,le,12,sim,"estoque_registrar_entrada,fornecedor_salvar,pedido_compra,pedido_compra_criar,pedido_compra_encerrar,pedido_compra_ligar_entrada,pedidos_compra"
+crm,crm,le,12,nao,"atividade_criar,atividade_encerrar,crm_agenda,crm_funil,oportunidade_anotar,oportunidade_atribuir,oportunidade_detalhe,oportunidade_mover"
+transferencias,transferencias,escreve,11,nao,"transferencia_encerrar,transferencia_enviar,transferencia_receber,transferencia_resolver_divergencia,transferencia_separar,transferencia_solicitar,transferencia_solicitar_remessa"
+assistencia,assistencia,escreve,11,nao,"os_abrir,os_anexar_foto,os_concluir_servico,os_custodia,os_devolver_peca,os_entregar,os_orcar,os_responder_orcamento,os_usar_peca"
+financeiro (trigger),auditoria,escreve,11,sim,"cobrancas_de_repasse_auditar,conta_pagar_anexos_auditar,contas_a_pagar_auditar,contas_a_receber_auditar,contas_bancarias_auditar,contas_pagar_categorias_auditar,extrato_linhas_auditar,extratos_auditar,extratos_auditar_conta,prazos_de_repasse_auditar,repasses_das_financeiras_auditar"
+atendimento,org,le,10,sim,"atendimento_ajustar,atendimento_ajustes,atendimento_caixa,atendimento_conversa,atendimento_etiqueta_salvar,atendimento_iniciar,atendimento_modelo_finalidade,atendimento_resposta_salvar,atendimento_transferir,oportunidade_registrar"
+pagamentos,pagamentos,le,10,nao,"extrato_casar_estorno,extrato_desfazer,extrato_sugestoes,extrato_sugestoes_de_estorno,maquininha_deposito_casar,maquininha_deposito_desfazer,maquininha_depositos_painel,pagamentos_do_periodo,recebiveis_painel,terminal_salvar"
+metas,vendas,le,10,sim,"metas_equipe,metas_lojas,metas_painel"
+notas,clientes,le,9,sim,"nota_confirmar_destinatario,nota_enviar_whatsapp,nota_no_nome_completar,notas_corrigir,notas_solicitar,venda_cadastrar_cliente"
+metas,metas,le,9,nao,"bonus_definir,bonus_fechamento_aprovar,bonus_fechamento_enviar,metas_definir,metas_equipe,metas_lojas,metas_painel"
+contas-a-pagar,financeiro,escreve,9,sim,"conta_pagar_anexar,conta_pagar_cancelar,conta_pagar_categoria_salvar,conta_pagar_corrigir,conta_pagar_desfazer_pagamento,conta_pagar_lancar,conta_pagar_ligar_entrada,conta_pagar_pagar,conta_pagar_retirar_anexo"
+relatorios,org,le,9,sim,"anuncios_importar,anuncios_painel,marketplace_anuncio_salvar,marketplace_contas_painel,marketplace_importar,marketplace_painel,marketplace_repasse_casar,marketplace_repasse_desfazer,marketplace_repasses_painel"
+catalogo (trigger),auditoria,escreve,9,sim,"categorias_auditar,custos_auditar,fotos_produto_auditar,importacoes_auditar,marcas_auditar,precos_auditar,produtos_auditar,variante_codigos_auditar,variantes_auditar"
+transferencias,catalogo,le,8,sim,"transferencia_separar,transferencia_solicitar,transferencia_solicitar_remessa,transferencias_tela"
+estoque,org,le,8,sim,"estoque_carga_previa,estoque_na_rede,estoque_painel,estoque_registrar_entrada,estoque_valor_em_custo,fornecedor_salvar,inventario_abrir,pedido_compra_criar"
+inicio,vendas,le,8,sim,"pendencias_da_loja,ranking_nomes,vendas_painel"
+metas,metas,escreve,8,nao,"bonus_definir,bonus_fechamento_aprovar,bonus_fechamento_enviar,metas_definir"
+relatorios,catalogo,le,8,sim,"anuncios_painel,marketplace_anuncio_salvar,marketplace_contas_painel,marketplace_importar,marketplace_painel"
+equipe,acesso,escreve,7,sim,"alterar_situacao_pessoa,cancelar_convite,convidar_pessoa,encerrar_vinculo,repetir_convite,vincular_pessoa"
+caixa,caixa,escreve,7,nao,"caixa_cancelar_saida,caixa_decidir_saida,caixa_pedir_saida,conferir_caixa,fechar_caixa,movimentar_caixa"
+vender,loja_online,le,7,sim,"cancelar_venda,concluir_venda,remover_item"
+notas,vendas,le,7,sim,"nota_confirmar_destinatario,nota_enviar_whatsapp,nota_no_nome_completar,notas_conciliacao,notas_corrigir,notas_solicitar,venda_cadastrar_cliente"
+transferencias,org,le,7,sim,"transferencia_enviar,transferencia_lojas,transferencia_resolver_divergencia,transferencia_separar,transferencia_solicitar,transferencia_solicitar_remessa,transferencias_tela"
+transferencias,estoque,le,7,sim,"transferencia_encerrar,transferencia_enviar,transferencia_receber,transferencia_resolver_divergencia,transferencia_separar,transferencias_tela"
+clientes,vendas,le,7,sim,"cliente_dados_do_titular,cliente_ficha,clientes_duplicados,venda_vincular_cliente"
+clientes,clientes,escreve,7,nao,"cliente_consentir,cliente_salvar,clientes_marcar_diferentes,clientes_mesclar"
+atendimento,clientes,le,7,sim,"atendimento_caixa,atendimento_conversa,atendimento_iniciar,atendimento_vincular_cliente,oportunidade_registrar"
+relatorios,vendas,le,7,sim,anuncios_painel
+relatorios,marketplaces,escreve,7,sim,"marketplace_anuncio_encerrar,marketplace_anuncio_salvar,marketplace_importar,marketplace_repasse_casar,marketplace_repasse_desfazer"
+reservas-do-site,vendas,le,7,sim,"loja_devolucao_aprovar,loja_devolucao_conferir,loja_devolucoes_da_loja,loja_pedido_atender"
+ia,org,le,7,sim,"ia_ajustar,ia_aprovar_rascunho,ia_base_salvar,ia_painel,ia_pedir_analise,ia_pedir_avaliacao,ia_pedir_sugestao"
+caixa,caixa,le,6,nao,"caixa_cancelar_saida,caixa_decidir_saida,caixa_pedir_saida,conferir_caixa,movimentar_caixa"
+assistencia,vendas,le,6,sim,"criar_venda,os_cobrar,os_entregar,os_relatorio"
+financeiro,vendas,le,6,sim,"financeiro_painel,pagamentos_por_terminal"
+lojas,org,escreve,6,sim,"loja_atualizar,loja_criar,loja_definir_configuracao,loja_definir_regiao,loja_definir_situacao,regiao_salvar"
+resultado,vendas,le,6,sim,resultado_do_mes
+ia,ia,escreve,6,nao,"ia_ajustar,ia_aprovar_rascunho,ia_base_salvar,ia_pedir_analise,ia_pedir_avaliacao,ia_pedir_sugestao"
+acesso (trigger),auditoria,escreve,6,sim,"convites_auditar,papeis_auditar,papel_permissoes_auditar,perfis_usuario_auditar,permissoes_auditar,vinculos_auditar"
+assistencia,org,le,5,sim,"criar_venda,os_abrir,os_assistencias,os_custodia,os_relatorio"
+vender,estoque,le,5,sim,"cancelar_venda,concluir_venda,conferir_retorno,devolver_itens"
+connect,org,le,5,sim,"connect_consultar,connect_habilitar,connect_ligar_pdv,connect_pedir_acao,connect_registrar"
+vendas,vendas,le,5,nao,"pdv_tela,venda_anexar_documento"
+conta,avisos,le,5,sim,"aviso_cancelar,aviso_inscrever,aviso_minhas_inscricoes,aviso_teste"
+reservas-do-site,vendas,escreve,5,sim,"loja_devolucao_aprovar,loja_pedido_atender"
+relatorios,financeiro,le,5,sim,"marketplace_repasse_casar,marketplace_repasse_desfazer,marketplace_repasses_painel"
+org (trigger),auditoria,escreve,5,sim,"empresas_auditar,organizacoes_auditar,regioes_auditar,unidade_configuracoes_auditar,unidades_auditar"
+vendas (trigger),auditoria,escreve,5,sim,"aprovacoes_auditar,venda_anexos_auditar,venda_pagamentos_auditar,venda_retornos_auditar,vendas_auditar"
+connect (trigger),auditoria,escreve,5,sim,"connect_acoes_auditar,connect_conciliacoes_auditar,connect_habilitacoes_auditar,connect_pdvs_auditar_ligacao,connect_transferencias_chips_auditar"
+pagamentos (trigger),auditoria,escreve,5,sim,"assinatura_cobrancas_auditar,assinaturas_auditar,estornos_externos_auditar,maquininha_depositos_auditar,terminais_auditar"
+metas (trigger),auditoria,escreve,5,sim,"bonus_contestacoes_auditar,bonus_fechamento_linhas_auditar,bonus_fechamentos_auditar,bonus_regras_auditar,metas_auditar"
+connect,vendas,le,4,sim,"connect_painel,connect_registrar"
+notas,org,le,4,sim,"fiscal_definir_politica,notas_conciliacao,notas_corrigir_chave,notas_registrar_emissao"
+estoque,compras,escreve,4,sim,"fornecedor_salvar,pedido_compra_criar,pedido_compra_encerrar"
+clientes,org,le,4,sim,"assinatura_pedir,assinaturas_do_cliente,cliente_dados_do_titular,cliente_ficha"
+crm,crm,escreve,4,nao,"atividade_criar,atividade_encerrar,oportunidade_atribuir,oportunidade_mover"
+crm,clientes,le,4,sim,"atividade_criar,crm_agenda,crm_funil,oportunidade_detalhe"
+crm,acesso,le,4,sim,"crm_agenda,crm_funil,oportunidade_detalhe"
+metas,acesso,le,4,sim,"metas_definir,metas_equipe"
+metas,org,le,4,sim,"bonus_definir,bonus_fechamento_enviar,metas_definir,metas_lojas"
+bonus,metas,le,4,sim,"bonus_do_mes,bonus_fechamento_do_mes"
+bonus,vendas,le,4,sim,extrato_do_vendedor
+inicio,financeiro,le,4,sim,pendencias_da_loja
+clientes,pagamentos,le,4,sim,"assinatura_cancelar,assinatura_pedir,assinaturas_do_cliente"
+worker/supabase,loja_online,le,4,sim,medicao_a_enviar
+caixa (trigger),auditoria,escreve,4,sim,"caixa_cartao_auditar,caixa_pix_auditar,caixa_saidas_auditar,caixas_auditar"
+catalogo,catalogo,escreve,3,nao,"fotos_limpeza_concluir,fotos_sem_registro_limpar,registrar_foto"
+vender,catalogo,le,3,sim,adicionar_item
+caixa,vendas,le,3,sim,decidir_aprovacao
+vender,pagamentos,escreve,3,sim,"cancelar_venda,confirmar_estorno_externo,devolver_itens"
+connect,catalogo,le,3,sim,"connect_chips_divergentes,connect_registrar"
+transferencias,estoque,escreve,3,sim,transferencia_separar
+estoque,transferencias,le,3,sim,"estoque_na_rede,estoque_painel,estoque_valor_em_custo"
+lojas,estoque,le,3,sim,loja_definir_situacao
+pagamentos,pagamentos,escreve,3,nao,"maquininha_deposito_casar,maquininha_deposito_desfazer,terminal_salvar"
+inicio,catalogo,le,3,sim,vendas_painel
+inicio,org,le,3,sim,"ia_orcamento_aviso,ranking_nomes,vendas_painel"
+metas,connect,le,3,sim,"metas_equipe,metas_lojas,metas_painel"
+contas-a-pagar,org,le,3,sim,"conta_pagar_categoria_salvar,conta_pagar_lancar,contas_a_pagar_resumo"
+resultado,financeiro,le,3,sim,resultado_do_mes
+previsao,caixa,le,3,sim,previsao_de_caixa
+previsao,financeiro,le,3,sim,previsao_de_caixa
+notas,whatsapp,escreve,3,sim,"nota_enviar_whatsapp,whatsapp_envio_resolver"
+assistencia,clientes,le,3,sim,"os_abrir,os_contato_whatsapp"
+assistencia,catalogo,le,3,sim,"os_devolver_peca,os_usar_peca"
+loja,org,le,3,sim,"loja_pedir,loja_produto,loja_reservar"
+worker/supabase,avisos,escreve,3,sim,"avisos_a_enviar,avisos_resultado"
+worker/supabase,avisos,le,3,sim,"avisos_a_enviar,avisos_resultado"
+relatorios,anuncios,le,3,sim,"anuncios_importar,anuncios_painel"
+worker/supabase,loja_online,escreve,3,sim,"medicao_a_enviar,medicao_resultado"
+integracoes,integracoes,le,3,nao,"integracoes_central,integracoes_gravar_chave"
+reservas-do-site,estoque,le,3,sim,"loja_devolucao_aprovar,loja_devolucao_conferir,loja_devolucoes_da_loja"
+fiscal (trigger),auditoria,escreve,3,sim,"fiscal_politicas_auditar,notas_divergencias_conferidas_auditar,notas_documentos_auditar"
+transferencias (trigger),auditoria,escreve,3,sim,"transferencia_remessas_auditar,transferencia_resolucoes_auditar,transferencias_auditar"
+estoque (trigger),auditoria,escreve,3,sim,"entradas_estoque_auditar,estoque_cargas_auditar,inventarios_auditar"
+assistencia (trigger),auditoria,escreve,3,sim,"ordens_servico_auditar,os_orcamentos_auditar,os_pecas_auditar"
+loja_online (trigger),auditoria,escreve,3,sim,"loja_devolucao_unidades_auditar,loja_devolucoes_auditar,loja_pagamentos_auditar_estorno"
+escolher-loja,acesso,escreve,2,sim,selecionar_unidade
+equipe,org,le,2,sim,"convidar_pessoa,vincular_pessoa"
+vender,org,le,2,sim,"abrir_caixa,concluir_venda"
+assistencia,vendas,escreve,2,sim,"criar_venda,os_cobrar"
+vender,financeiro,escreve,2,sim,"cancelar_venda,concluir_venda"
+vender,connect,le,2,sim,"cancelar_venda,devolver_itens"
+connect,estoque,le,2,sim,"connect_chips_divergentes,connect_registrar"
+vender,estoque,escreve,2,sim,"conferir_retorno,devolver_itens"
+financeiro,caixa,le,2,sim,financeiro_painel
+financeiro,pagamentos,le,2,sim,"financeiro_painel,pagamentos_por_terminal"
+produtos,auditoria,le,2,sim,"importacao_aplicar,importacao_desfazer"
+estoque,catalogo,escreve,2,sim,"estoque_estornar_entrada,estoque_registrar_entrada"
+estoque,outros,le,2,sim,"estoque_registrar_entrada,inventario_contar"
+clientes,vendas,escreve,2,sim,"clientes_mesclar,venda_vincular_cliente"
+atendimento,crm,le,2,sim,"atendimento_conversa,oportunidade_registrar"
+clientes,crm,escreve,2,sim,clientes_mesclar
+pagamentos,vendas,escreve,2,sim,"pagamento_conciliar,pagamento_desconciliar"
+previsao,vendas,le,2,sim,previsao_de_caixa
+bonus,connect,le,2,sim,extrato_do_vendedor
+notas,whatsapp,le,2,sim,"nota_enviar_whatsapp,whatsapp_envio_resolver"
+clientes,crm,le,2,sim,cliente_dados_do_titular
+loja,estoque,le,2,sim,"loja_feed_produtos,loja_reservas_liberar_vencidas"
+acesso,acesso,le,2,nao,molde_da_sessao
+vendas,loja_online,le,2,sim,pdv_tela
+vendas,catalogo,le,2,sim,pdv_tela
+operacao,rotinas,le,2,sim,rotinas_situacao
+loja,vendas,le,2,sim,"loja_arrependimento_pedir,reservas_do_site_painel"
+conta,avisos,escreve,2,sim,"aviso_cancelar,aviso_inscrever"
+relatorios,anuncios,escreve,2,sim,anuncios_importar
+reservas-do-site,estoque,escreve,2,sim,"loja_devolucao_aprovar,loja_pedido_atender"
+inicio,caixa,le,2,sim,pendencias_da_loja
+loja,pagamentos,le,2,sim,"loja_pagamento_disponivel,loja_pagamento_pedir"
+api/pagamentos,pagamentos,escreve,2,sim,"pagamento_aviso_receber,picpay_aviso_receber"
+clientes,pagamentos,escreve,2,sim,"assinatura_cancelar,assinatura_pedir"
+atendimento,acesso,le,2,sim,atendimento_conversa
+integracoes,org,le,2,sim,"integracoes_central,integracoes_gravar_chave"
+api/marketplaces,marketplaces,escreve,2,sim,"marketplace_autorizacao_iniciar,marketplace_autorizacao_receber"
+ia,catalogo,le,2,sim,ia_pedir_sugestao
+reservas-do-site,outros,le,2,sim,"loja_devolucao_estorno_de_novo,loja_devolucoes_da_loja"
+reservas-do-site,catalogo,le,2,sim,loja_devolucoes_da_loja
+reservas-do-site,outros,escreve,2,sim,"loja_devolucao_aprovar,loja_devolucao_estorno_de_novo"
+vendas (trigger),fiscal,escreve,2,sim,vendas_notas
+compras (trigger),auditoria,escreve,2,sim,"fornecedores_auditar,pedidos_compra_auditar"
+clientes (trigger),auditoria,escreve,2,sim,"cliente_consentimentos_auditar,cliente_nao_duplicados_auditar"
+crm (trigger),auditoria,escreve,2,sim,"atividades_auditar,oportunidades_auditar"
+whatsapp (trigger),auditoria,escreve,2,sim,"whatsapp_conversa_eventos_auditar,whatsapp_envios_auditar"
+marketplaces (trigger),auditoria,escreve,2,sim,"marketplace_importacoes_auditar,marketplace_repasses_auditar"
+marketplaces (trigger),financeiro,escreve,2,sim,"marketplace_repasses_ocupa_a_linha,marketplace_repasses_solta_a_linha"
+pagamentos (trigger),financeiro,escreve,2,sim,"maquininha_depositos_ocupa_a_linha,maquininha_depositos_solta_a_linha"
+outros (trigger),auditoria,escreve,2,sim,"devolucao_estornos_asaas_auditar_de_novo,devolucao_estornos_asaas_auditar_pedido"
+vendas,acesso,le,1,sim,tem_permissao
+vendas,org,le,1,sim,tem_permissao
+escolher-loja,acesso,le,1,sim,selecionar_unidade
+entrar,org,le,1,sim,situacao_da_sessao
+caixa,vendas,escreve,1,sim,decidir_aprovacao
+vender,assistencia,escreve,1,sim,concluir_venda
+vender,clientes,le,1,sim,concluir_venda
+vender,assistencia,le,1,sim,concluir_venda
+notas,clientes,escreve,1,sim,notas_solicitar
+vender,fiscal,escreve,1,sim,devolver_itens
+vender,fiscal,le,1,sim,devolver_itens
+vender,pagamentos,le,1,sim,confirmar_estorno_externo
+financeiro,financeiro,le,1,nao,financeiro_painel
+lojas,acesso,le,1,sim,loja_historico
+lojas,caixa,le,1,sim,loja_definir_situacao
+lojas,fiscal,le,1,sim,loja_definir_situacao
+lojas,assistencia,le,1,sim,loja_definir_situacao
+lojas,transferencias,le,1,sim,loja_definir_situacao
+lojas,vendas,le,1,sim,loja_definir_situacao
+produtos,org,le,1,sim,precos_por_loja
+atendimento,crm,escreve,1,sim,oportunidade_registrar
+crm,vendas,le,1,sim,oportunidade_mover
+crm,org,le,1,sim,atividade_criar
+inicio,acesso,le,1,sim,ranking_nomes
+margem,org,le,1,sim,margem_itens
+margem,catalogo,le,1,sim,margem_itens
+estoque,vendas,le,1,sim,estoque_painel
+contas-a-pagar,compras,le,1,sim,conta_pagar_lancar
+resultado,caixa,le,1,sim,resultado_do_mes
+resultado,org,le,1,sim,resultado_do_mes
+previsao,pagamentos,le,1,sim,previsao_de_caixa
+previsao,org,le,1,sim,previsao_de_caixa
+bonus,org,le,1,sim,bonus_do_mes
+assistencia,clientes,escreve,1,sim,os_abrir
+assistencia,acesso,le,1,sim,os_relatorio
+vendas,vendas,escreve,1,nao,venda_anexar_documento
+notas,acesso,le,1,sim,notas_conciliacao
+contas-a-pagar,estoque,le,1,sim,conta_pagar_ligar_entrada
+clientes,auditoria,le,1,sim,cliente_dados_do_titular
+clientes,estoque,le,1,sim,cliente_dados_do_titular
+clientes,fiscal,le,1,sim,cliente_dados_do_titular
+clientes,assistencia,le,1,sim,cliente_dados_do_titular
+clientes,catalogo,le,1,sim,cliente_dados_do_titular
+acesso,vendas,le,1,sim,molde_da_sessao
+acesso,fiscal,le,1,sim,molde_da_sessao
+vendas,caixa,le,1,sim,pdv_tela
+vendas,estoque,le,1,sim,pdv_tela
+vendas,assistencia,le,1,sim,pdv_tela
+vendas,pagamentos,le,1,sim,pdv_tela
+operacao,fiscal,le,1,sim,notas_vendas_sem_pedido
+operacao,vendas,le,1,sim,notas_vendas_sem_pedido
+conta,org,le,1,sim,aviso_minhas_inscricoes
+conta,acesso,le,1,sim,aviso_teste
+worker/supabase,vendas,le,1,sim,avisos_a_enviar
+worker/supabase,caixa,le,1,sim,avisos_a_enviar
+worker/supabase,fiscal,le,1,sim,avisos_a_enviar
+pagamentos,marketplaces,le,1,sim,extrato_conciliar
+relatorios,loja_online,le,1,sim,anuncios_painel
+relatorios,crm,le,1,sim,anuncios_painel
+inicio,metas,le,1,sim,pendencias_da_loja
+inicio,connect,le,1,sim,pendencias_da_loja
+inicio,pagamentos,le,1,sim,pendencias_da_loja
+inicio,fiscal,le,1,sim,pendencias_da_loja
+inicio,assistencia,le,1,sim,pendencias_da_loja
+inicio,transferencias,le,1,sim,pendencias_da_loja
+catalogo,estoque,le,1,sim,catalogo_tela
+pagamentos,acesso,le,1,sim,repasses_atrasados
+worker/supabase,saude,escreve,1,sim,erros_do_servidor_relatar
+worker/supabase,saude,le,1,sim,erros_do_servidor_relatar
+saude,saude,le,1,nao,erros_do_servidor_situacao
+saude,org,le,1,sim,erros_do_servidor_situacao
+api/whatsapp,whatsapp,escreve,1,sim,whatsapp_aviso_receber
+api/whatsapp,whatsapp,le,1,sim,whatsapp_aviso_receber
+integracoes,integracoes,escreve,1,nao,integracoes_gravar_chave
+integracoes,acesso,le,1,sim,integracoes_central
+worker/supabase,integracoes,le,1,sim,integracoes_cofre_ler
+worker/supabase,integracoes,escreve,1,sim,integracoes_relatar
+worker/supabase,org,le,1,sim,integracoes_relatar
+financeiro,loja_online,le,1,sim,pagamentos_do_site_por_provedor
+api/marketplaces,marketplaces,le,1,sim,marketplace_autorizacao_receber
+relatorios,estoque,le,1,sim,marketplace_contas_painel
+marketplaces,marketplaces,escreve,1,nao,marketplace_aviso_receber
+ia,acesso,le,1,sim,ia_painel
+ia,estoque,le,1,sim,ia_pedir_sugestao
+reservas-do-site,connect,le,1,sim,loja_devolucoes_da_loja
+reservas-do-site,pagamentos,escreve,1,sim,loja_devolucao_aprovar
+reservas-do-site,fiscal,escreve,1,sim,loja_devolucao_aprovar
+reservas-do-site,fiscal,le,1,sim,loja_devolucao_aprovar
+lojas,outros,le,1,sim,lojas_cadastro_comercial
+estoque (trigger),outros,escreve,1,sim,itens_serializados_identificadores
+org (trigger),outros,escreve,1,sim,organizacoes_segredo_crm
+vendas (trigger),assistencia,escreve,1,sim,vendas_os_cobrada
+vendas (trigger),financeiro,escreve,1,sim,venda_pagamentos_extrato_de_volta
+anuncios (trigger),auditoria,escreve,1,sim,anuncios_importacoes_auditar
+loja_online (trigger),outros,escreve,1,sim,loja_pagamentos_devolucao_do_site
+loja_online (trigger),pagamentos,escreve,1,sim,loja_pagamentos_devolucao_do_site

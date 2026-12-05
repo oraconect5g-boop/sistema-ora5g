@@ -1,0 +1,793 @@
+{
+ "sha": "56a17da6453817e7dade376b572eb4908f19bac5",
+ "migrations": 172,
+ "tabelas_nas_migrations": 176,
+ "funcoes_nas_migrations": 668,
+ "funcoes_trigger": 55,
+ "triggers": 213,
+ "politicas": 137,
+ "crons": 3,
+ "rpcs_chamadas_no_codigo": 317,
+ "rpcs_chamadas_sem_definicao": [],
+ "funcoes_sem_chamador": [
+  "privado.abaixo_do_custo",
+  "privado.alerta_do_servidor",
+  "privado.alertas_das_filas",
+  "privado.arrependimento_do_pedido",
+  "privado.arrependimento_em_json",
+  "privado.arrependimento_prazo_ate",
+  "privado.atualizar_espera_de_aprovacao",
+  "privado.autenticacao_recente",
+  "privado.bonus_da_medida",
+  "privado.caixa_cartao_ligado",
+  "privado.caixa_comprometido",
+  "privado.caixa_pix_ligado",
+  "privado.campo_de_campanha",
+  "privado.chave_de_acesso_valida",
+  "privado.chave_de_campanha",
+  "privado.cliente_compras",
+  "privado.cliente_consultas_recentes",
+  "privado.cliente_contexto",
+  "privado.cliente_explicacao",
+  "privado.cliente_pode_contatar",
+  "privado.cliente_registrar_acesso",
+  "privado.cliente_resumo",
+  "privado.cliente_segmento",
+  "privado.cnpj_valido",
+  "privado.codigo_de_reserva",
+  "privado.codigo_do_site",
+  "privado.compromissos_do_whatsapp",
+  "privado.comprovante_do_estorno_do_site",
+  "privado.configuracao_vigente",
+  "privado.connect_cliente_da_acao",
+  "privado.connect_documento_mascarado",
+  "privado.connect_evento",
+  "privado.connect_operacao_travada",
+  "privado.connect_pix_copia_cola_valido",
+  "privado.connect_resumo_titular",
+  "privado.connect_texto",
+  "privado.conta_bancaria_conferir",
+  "privado.contas_pagar_semear_categorias",
+  "privado.conteudo_do_item",
+  "privado.cpf_valido",
+  "privado.crm_atende_na_loja",
+  "privado.crm_evento",
+  "privado.crm_pode_conduzir",
+  "privado.crm_proximo_passo",
+  "privado.custo_atual",
+  "privado.custo_pelo_historico",
+  "privado.custo_vigente",
+  "privado.deposito_esperado",
+  "privado.devolucao_do_site_para_a_loja",
+  "privado.devolucao_estorno_sem_resposta",
+  "privado.dinheiro_no_caixa",
+  "privado.divergencias_estoque",
+  "privado.dono_da_organizacao",
+  "privado.encerrar_reserva",
+  "privado.endereco_da_loja",
+  "privado.enfileirar_aviso",
+  "privado.entrada_em_json",
+  "privado.estoque_carga_totais",
+  "privado.exigir_autenticacao_recente",
+  "privado.exigir_motivo",
+  "privado.expirar_reservas",
+  "privado.extrato_e_meu",
+  "privado.fim_do_turno",
+  "privado.foto_na_vitrine",
+  "privado.foto_principal_da_vitrine",
+  "privado.foto_registrada",
+  "privado.foto_separada_para_limpeza",
+  "privado.gere_catalogo",
+  "privado.gere_lojas_da_organizacao",
+  "privado.gere_organizacao",
+  "privado.gestao_do_bonus",
+  "privado.gtin_valido",
+  "privado.horarios_validos",
+  "privado.ia_consumo",
+  "privado.ia_exigir_pronta",
+  "privado.ia_funcoes_padrao",
+  "privado.ia_mascarar",
+  "privado.iccid_valido",
+  "privado.imei_valido",
+  "privado.importacao_atualizar_estatisticas",
+  "privado.importacao_comparar",
+  "privado.importacao_conferir_travas",
+  "privado.importacao_recomparar",
+  "privado.importacao_totais",
+  "privado.integracoes_nome_valido",
+  "privado.item_saiu_por_estorno_de_entrada",
+  "privado.item_so_teve_recebimentos",
+  "privado.lancar_movimento",
+  "privado.limpar_registros_das_rotinas",
+  "privado.linha_valida",
+  "privado.loja_online_no_ar",
+  "privado.luhn_valido",
+  "privado.marketplace_rede_do_dono",
+  "privado.marketplace_reservar_unidades",
+  "privado.marketplace_soltar_unidades",
+  "privado.marketplace_unidades_no_anuncio",
+  "privado.mascara_documento",
+  "privado.mascara_email",
+  "privado.mascara_telefone",
+  "privado.mascarar_documento",
+  "privado.maximo_sem_aprovacao",
+  "privado.medicao_apagar_identificadores",
+  "privado.medicao_consentida",
+  "privado.meio_com_comprovante",
+  "privado.meio_financeira",
+  "privado.meio_liquidavel",
+  "privado.meio_provedor",
+  "privado.meio_valido",
+  "privado.meios_da_maquininha",
+  "privado.meu_caixa_aberto",
+  "privado.minha_venda_aberta",
+  "privado.nota_documento",
+  "privado.nota_evento",
+  "privado.nota_para_aprovar",
+  "privado.ofertas_da_vitrine",
+  "privado.ofertas_dos_produtos",
+  "privado.ora_exige_segundo_fator",
+  "privado.organizacoes_com_permissao",
+  "privado.organizacoes_do_catalogo",
+  "privado.organizacoes_que_enviam_fotos",
+  "privado.os_evento",
+  "privado.os_orcamento_aprovado",
+  "privado.os_variante_do_conserto",
+  "privado.pagamento_do_pedido_em_json",
+  "privado.papel_de_direcao",
+  "privado.pedido_do_site_em_json",
+  "privado.pedido_do_site_para_a_loja",
+  "privado.pedido_do_visitante",
+  "privado.perfis_que_gero",
+  "privado.permissoes_vigentes",
+  "privado.pessoa_gere_equipe",
+  "privado.picpay_ligada",
+  "privado.pode_alterar_preco",
+  "privado.pode_gerir_conta_pagar",
+  "privado.preco_do_balcao",
+  "privado.preco_geral_aberto",
+  "privado.preco_vigente_linha",
+  "privado.quem_recebe_aviso",
+  "privado.quem_recebe_aviso_da_rede",
+  "privado.recebido_do_pedido",
+  "privado.reconciliar_identidades_do_catalogo",
+  "privado.registrar_item_serializado",
+  "privado.repasse_esperado",
+  "privado.repasses_da_rede",
+  "privado.reserva_do_site_em_json",
+  "privado.reserva_do_site_para_a_loja",
+  "privado.reservar_unidade_do_site",
+  "privado.retirada_do_pedido",
+  "privado.rodar_rotina",
+  "privado.segredo_confere",
+  "privado.segundo_fator_em_dia",
+  "privado.sessao_atual",
+  "privado.sessao_no_turno",
+  "privado.situacao_do_dinheiro",
+  "privado.telefone_normalizado",
+  "privado.terminal_do_pagamento",
+  "privado.tipo_da_variante",
+  "privado.transferencia_reservar",
+  "privado.transferencia_travada",
+  "privado.trava_da_chave",
+  "privado.travar_preco",
+  "privado.trocar_preco_geral",
+  "privado.turno_valido",
+  "privado.unidade_com_cadastro_comercial",
+  "privado.unidades_com_permissao",
+  "privado.unidades_visiveis",
+  "privado.usuario_ativo",
+  "privado.validar_tender_manual",
+  "privado.variante_com_estoque",
+  "privado.variante_usada",
+  "privado.vinculos_vigentes",
+  "privado.whatsapp_ajustes_da_rede",
+  "privado.whatsapp_contato",
+  "privado.whatsapp_conversa_de_quem_chama",
+  "privado.whatsapp_conversa_evento",
+  "privado.whatsapp_conversa_para_agir",
+  "privado.whatsapp_evento",
+  "privado.whatsapp_mensagem_da_chave",
+  "privado.whatsapp_modelo_na_fila",
+  "privado.whatsapp_nome",
+  "privado.whatsapp_pede_humano",
+  "privado.whatsapp_rotear",
+  "privado.whatsapp_telefone_do_wa_id",
+  "public.assinatura_cancelada_na_asaas",
+  "public.assinatura_consulta_aplicar",
+  "public.assinatura_criacao_falhou",
+  "public.assinatura_link_registrar",
+  "public.assinaturas_a_cancelar",
+  "public.assinaturas_a_conferir",
+  "public.assinaturas_a_criar",
+  "public.caixa_cartao_a_conferir",
+  "public.caixa_cartao_a_criar",
+  "public.caixa_cartao_a_desativar",
+  "public.caixa_cartao_consulta_aplicar",
+  "public.caixa_cartao_criacao_falhou",
+  "public.caixa_cartao_link_desativado",
+  "public.caixa_cartao_link_registrar",
+  "public.caixa_cartao_situacao",
+  "public.caixa_pix_a_conferir",
+  "public.caixa_pix_a_criar",
+  "public.caixa_pix_a_excluir",
+  "public.caixa_pix_consulta_aplicar",
+  "public.caixa_pix_criacao_falhou",
+  "public.caixa_pix_qr_excluido",
+  "public.caixa_pix_qr_registrar",
+  "public.caixa_pix_situacao",
+  "public.catalogo_variante_por_codigo",
+  "public.connect_worker_acoes_a_enviar",
+  "public.connect_worker_atualizar_referencias",
+  "public.connect_worker_chips_no_estoque",
+  "public.connect_worker_consultas_a_fazer",
+  "public.connect_worker_gravar_estoque",
+  "public.connect_worker_limpar_consultas",
+  "public.connect_worker_operacoes_a_consultar",
+  "public.connect_worker_planos_no_caixa",
+  "public.connect_worker_registrar_acao",
+  "public.connect_worker_registrar_conciliacao",
+  "public.connect_worker_registrar_consulta",
+  "public.connect_worker_registrar_envio",
+  "public.connect_worker_registrar_material_esim",
+  "public.connect_worker_registrar_resposta_da_consulta",
+  "public.connect_worker_registrar_transferencia",
+  "public.connect_worker_reivindicar_envios",
+  "public.connect_worker_transferencias_a_enviar",
+  "public.devolucao_estorno_conferido",
+  "public.devolucao_estorno_enviando",
+  "public.devolucao_estorno_resultado",
+  "public.devolucao_estornos_a_conferir",
+  "public.devolucao_estornos_a_enviar",
+  "public.disponibilidade_na_rede",
+  "public.estoque_carga_aplicar",
+  "public.estoque_carga_descartar",
+  "public.estoque_carga_desfazer",
+  "public.financeira_receber",
+  "public.financeiro_conferencia",
+  "public.financeiro_conferencia_do_desfeito",
+  "public.ia_worker_concluir",
+  "public.ia_worker_limpar",
+  "public.ia_worker_pegar",
+  "public.ia_worker_registrar",
+  "public.ia_worker_reservar",
+  "public.identidade_bloqueios_a_aplicar",
+  "public.identidade_concluir_convite",
+  "public.identidade_convites_a_processar",
+  "public.identidade_falha_convite",
+  "public.identidade_usuario_por_email",
+  "public.inventario_cancelar",
+  "public.inventario_enviar",
+  "public.liberar_reserva",
+  "public.marketplace_worker_anuncio_resultado",
+  "public.marketplace_worker_anuncios",
+  "public.marketplace_worker_autorizacao_concluir",
+  "public.marketplace_worker_autorizacoes",
+  "public.marketplace_worker_aviso_concluir",
+  "public.marketplace_worker_avisos",
+  "public.marketplace_worker_consulta_feita",
+  "public.marketplace_worker_conta_atualizar",
+  "public.marketplace_worker_contas",
+  "public.marketplace_worker_ligar_fila",
+  "public.marketplace_worker_pedido_gravar",
+  "public.pagamento_aviso_concluir",
+  "public.pagamento_avisos_a_processar",
+  "public.pagamento_configuracao",
+  "public.pagamento_consulta_aplicar",
+  "public.pagamento_criacao_falhou",
+  "public.pagamento_ligar",
+  "public.pagamento_link_desativado",
+  "public.pagamento_link_registrar",
+  "public.pagamentos_a_criar",
+  "public.pagamentos_a_desativar",
+  "public.picpay_a_cancelar",
+  "public.picpay_a_conferir",
+  "public.picpay_a_criar",
+  "public.picpay_cancelamento_falhou",
+  "public.picpay_cobranca_registrar",
+  "public.picpay_consulta_aplicar",
+  "public.picpay_criacao_falhou",
+  "public.picpay_estorno_enviando",
+  "public.picpay_estorno_resultado",
+  "public.picpay_estornos_a_fazer",
+  "public.picpay_ligar",
+  "public.picpay_situacao",
+  "public.preco_vigente",
+  "public.reservar_estoque",
+  "public.unidade_atual",
+  "public.whatsapp_aviso_de_status",
+  "public.whatsapp_worker_aviso_aplicar",
+  "public.whatsapp_worker_avisos",
+  "public.whatsapp_worker_ligar",
+  "public.whatsapp_worker_limpar",
+  "public.whatsapp_worker_modelos",
+  "public.whatsapp_worker_reivindicar",
+  "public.whatsapp_worker_resultado",
+  "public.whatsapp_worker_saida_resultado",
+  "public.whatsapp_worker_saidas"
+ ],
+ "contagem_tipos": {
+  "teste": 525,
+  "rota_http": 33,
+  "layout": 33,
+  "componente": 187,
+  "pagina": 118,
+  "server_actions": 50,
+  "modulo_ts": 230,
+  "adaptador_externo": 17,
+  "worker_modulo": 56,
+  "worker": 11,
+  "script_publicacao": 12,
+  "script": 13,
+  "funcao_de_dominio": 12,
+  "tabela": 176,
+  "funcao_sql": 668,
+  "trigger": 213,
+  "politica_rls": 137,
+  "job_pg_cron": 3,
+  "migration": 172
+ },
+ "arquivos_fonte": 1297,
+ "paginas_demo": 19,
+ "tabelas_acesso_direto_no_codigo": {
+  "aprovacoes_desconto": [
+   "apps/plataforma/src/app/aprovacoes/page.tsx",
+   "apps/plataforma/src/lib/inicio/pendencias.ts",
+   "apps/plataforma/src/lib/operacao/filas.ts"
+  ],
+  "os": [
+   "apps/plataforma/src/app/assistencia/[id]/EnviarFotoDaOs.tsx",
+   "apps/plataforma/src/app/assistencia/acoes.ts",
+   "apps/plataforma/src/lib/assistencia/consulta.ts"
+  ],
+  "ordens_servico": [
+   "apps/plataforma/src/app/assistencia/acoes.ts",
+   "apps/plataforma/src/app/estoque/page.tsx",
+   "apps/plataforma/src/lib/assistencia/consulta.ts",
+   "apps/plataforma/src/lib/clientes/historico.ts",
+   "apps/plataforma/src/lib/inicio/pendencias.ts",
+   "apps/plataforma/src/lib/operacao/filas.ts",
+   "apps/plataforma/src/lib/vendas/os-dos-itens.ts"
+  ],
+  "os_eventos": [
+   "apps/plataforma/src/app/assistencia/acoes.ts",
+   "apps/plataforma/src/lib/assistencia/consulta.ts"
+  ],
+  "os_orcamentos": [
+   "apps/plataforma/src/app/assistencia/acoes.ts",
+   "apps/plataforma/src/lib/assistencia/consulta.ts"
+  ],
+  "vendas": [
+   "apps/plataforma/src/app/assistencia/acoes.ts",
+   "apps/plataforma/src/app/clientes/[id]/page.tsx",
+   "apps/plataforma/src/app/crm/[id]/page.tsx",
+   "apps/plataforma/src/app/notas/[id]/emitir/page.tsx",
+   "apps/plataforma/src/app/notas/page.tsx",
+   "apps/plataforma/src/app/vendas/Pendencias.tsx",
+   "apps/plataforma/src/app/vendas/[id]/anexos/route.ts",
+   "apps/plataforma/src/app/vendas/[id]/page.tsx",
+   "apps/plataforma/src/app/vendas/page.tsx",
+   "apps/plataforma/src/lib/assistencia/consulta.ts",
+   "apps/plataforma/src/lib/financeiro/registros.ts"
+  ],
+  "variantes": [
+   "apps/plataforma/src/app/assistencia/acoes.ts",
+   "apps/plataforma/src/app/catalogo/acoes.ts",
+   "apps/plataforma/src/app/catalogo/page.tsx",
+   "apps/plataforma/src/app/estoque/entrada/acoes.ts",
+   "apps/plataforma/src/app/estoque/entrada/consulta-da-compra.ts",
+   "apps/plataforma/src/app/estoque/exportar/route.ts",
+   "apps/plataforma/src/app/estoque/page.tsx",
+   "apps/plataforma/src/app/notas/[id]/emitir/page.tsx",
+   "apps/plataforma/src/app/produtos/page.tsx",
+   "apps/plataforma/src/app/produtos/precos/page.tsx",
+   "apps/plataforma/src/app/reservas-do-site/page.tsx",
+   "apps/plataforma/src/app/transferencias/remessa/page.tsx",
+   "apps/plataforma/src/app/vendas/[id]/page.tsx",
+   "apps/plataforma/src/app/vender/page.tsx",
+   "apps/plataforma/src/lib/assistencia/consulta.ts",
+   "apps/plataforma/src/lib/catalogo/busca.ts",
+   "apps/plataforma/src/lib/catalogo/tela.ts",
+   "apps/plataforma/src/lib/estoque/lista.ts",
+   "apps/plataforma/src/lib/estoque/receber-do-pedido.ts",
+   "apps/plataforma/src/lib/transferencias/tela.ts"
+  ],
+  "auditoria": [
+   "apps/plataforma/src/app/auditoria/exportar/route.ts",
+   "apps/plataforma/src/app/auditoria/page.tsx",
+   "apps/plataforma/src/app/clientes/[id]/page.tsx"
+  ],
+  "perfis_usuario": [
+   "apps/plataforma/src/app/auditoria/exportar/route.ts",
+   "apps/plataforma/src/app/auditoria/page.tsx",
+   "apps/plataforma/src/app/clientes/[id]/page.tsx",
+   "apps/plataforma/src/app/connect/carteira/page.tsx",
+   "apps/plataforma/src/app/connect/page.tsx",
+   "apps/plataforma/src/app/connect/relatorio/page.tsx",
+   "apps/plataforma/src/app/conta/page.tsx",
+   "apps/plataforma/src/app/equipe/exportar/route.ts",
+   "apps/plataforma/src/app/equipe/page.tsx",
+   "apps/plataforma/src/app/estoque/carga/[id]/page.tsx",
+   "apps/plataforma/src/app/financeiro/exportar/route.ts",
+   "apps/plataforma/src/app/financeiro/page.tsx",
+   "apps/plataforma/src/app/vendas/[id]/page.tsx",
+   "apps/plataforma/src/app/vendas/page.tsx",
+   "apps/plataforma/src/lib/assistencia/consulta.ts",
+   "apps/plataforma/src/lib/caixa/saidas.ts"
+  ],
+  "caixas": [
+   "apps/plataforma/src/app/caixa/page.tsx",
+   "apps/plataforma/src/lib/financeiro/registros.ts",
+   "apps/plataforma/src/lib/inicio/pendencias.ts",
+   "apps/plataforma/src/lib/operacao/filas.ts"
+  ],
+  "caixa_movimentos": [
+   "apps/plataforma/src/app/caixa/page.tsx"
+  ],
+  "produtos": [
+   "apps/plataforma/src/app/catalogo/EnviarFoto.tsx",
+   "apps/plataforma/src/app/catalogo/acoes.ts",
+   "apps/plataforma/src/app/catalogo/lote/FotosEmLote.tsx",
+   "apps/plataforma/src/app/catalogo/page.tsx",
+   "apps/plataforma/src/app/estoque/exportar/route.ts",
+   "apps/plataforma/src/app/estoque/page.tsx",
+   "apps/plataforma/src/app/produtos/page.tsx",
+   "apps/plataforma/src/app/vender/page.tsx",
+   "apps/plataforma/src/lib/catalogo/busca.ts",
+   "apps/plataforma/src/lib/catalogo/tela.ts",
+   "apps/plataforma/src/lib/loja/vitrine.ts"
+  ],
+  "fotos_produto": [
+   "apps/plataforma/src/app/catalogo/acoes.ts",
+   "apps/plataforma/src/app/estoque/page.tsx",
+   "apps/plataforma/src/app/vender/page.tsx",
+   "apps/plataforma/src/lib/catalogo/tela.ts"
+  ],
+  "itens_serializados": [
+   "apps/plataforma/src/app/catalogo/page.tsx",
+   "apps/plataforma/src/app/estoque/acoes.ts",
+   "apps/plataforma/src/app/estoque/exportar/route.ts",
+   "apps/plataforma/src/app/estoque/page.tsx",
+   "apps/plataforma/src/app/reservas-do-site/page.tsx",
+   "apps/plataforma/src/app/vendas/[id]/page.tsx",
+   "apps/plataforma/src/app/vender/page.tsx",
+   "apps/plataforma/src/lib/catalogo/busca.ts",
+   "apps/plataforma/src/lib/transferencias/tela.ts"
+  ],
+  "clientes": [
+   "apps/plataforma/src/app/clientes/page.tsx",
+   "apps/plataforma/src/lib/supabase/servidor.test.ts"
+  ],
+  "connect_acoes": [
+   "apps/plataforma/src/app/connect/acoes-na-nogle/page.tsx"
+  ],
+  "connect_pdvs": [
+   "apps/plataforma/src/app/connect/acoes-na-nogle/page.tsx",
+   "apps/plataforma/src/app/connect/chips/page.tsx"
+  ],
+  "unidades": [
+   "apps/plataforma/src/app/connect/acoes-na-nogle/page.tsx",
+   "apps/plataforma/src/app/connect/chips/page.tsx",
+   "apps/plataforma/src/app/connect/relatorio/page.tsx",
+   "apps/plataforma/src/app/conta/page.tsx",
+   "apps/plataforma/src/app/equipe/exportar/route.ts",
+   "apps/plataforma/src/app/equipe/page.tsx",
+   "apps/plataforma/src/app/escolher-loja/page.tsx",
+   "apps/plataforma/src/app/estoque/carga/enviar/route.ts",
+   "apps/plataforma/src/app/estoque/entrada/acoes.ts",
+   "apps/plataforma/src/app/estoque/page.tsx",
+   "apps/plataforma/src/app/financeiro/exportar/route.ts",
+   "apps/plataforma/src/app/financeiro/page.tsx",
+   "apps/plataforma/src/app/lojas/acoes.ts",
+   "apps/plataforma/src/app/notas/[id]/emitir/page.tsx",
+   "apps/plataforma/src/app/pagamentos/extratos/[id]/page.tsx",
+   "apps/plataforma/src/app/produtos/acoes.ts",
+   "apps/plataforma/src/app/produtos/importar/enviar/route.ts",
+   "apps/plataforma/src/app/relatorios/marketplaces/contas/page.tsx",
+   "apps/plataforma/src/app/vendas/[id]/page.tsx",
+   "apps/plataforma/src/lib/estoque/carga-lojas.ts",
+   "apps/plataforma/src/lib/inicio/consulta.ts",
+   "apps/plataforma/src/lib/lojas/regioes.ts",
+   "apps/plataforma/src/lib/transferencias/tela.ts"
+  ],
+  "connect_consultas": [
+   "apps/plataforma/src/app/connect/carteira/page.tsx",
+   "apps/plataforma/src/app/connect/linha/[id]/page.tsx",
+   "apps/plataforma/src/app/connect/linha/page.tsx"
+  ],
+  "connect_conciliacoes": [
+   "apps/plataforma/src/app/connect/carteira/page.tsx",
+   "apps/plataforma/src/app/connect/conciliacao/page.tsx"
+  ],
+  "connect_leituras_nogle": [
+   "apps/plataforma/src/app/connect/chips/page.tsx"
+  ],
+  "connect_transferencias_chips": [
+   "apps/plataforma/src/app/connect/chips/page.tsx"
+  ],
+  "connect_chips_nogle": [
+   "apps/plataforma/src/app/connect/chips/page.tsx"
+  ],
+  "connect_conciliacao_linhas": [
+   "apps/plataforma/src/app/connect/conciliacao/page.tsx"
+  ],
+  "connect_conciliacao_so_aqui": [
+   "apps/plataforma/src/app/connect/conciliacao/page.tsx"
+  ],
+  "connect_habilitacoes": [
+   "apps/plataforma/src/app/connect/formularios.tsx",
+   "apps/plataforma/src/app/connect/integracao/page.tsx"
+  ],
+  "venda_itens": [
+   "apps/plataforma/src/app/connect/formularios.tsx",
+   "apps/plataforma/src/app/notas/[id]/emitir/page.tsx",
+   "apps/plataforma/src/app/vendas/[id]/page.tsx",
+   "apps/plataforma/src/app/vender/acoes.ts",
+   "apps/plataforma/src/lib/clientes/historico.ts",
+   "apps/plataforma/src/lib/vendas/os-dos-itens.ts",
+   "apps/plataforma/src/lib/vendas/regra-de-preco.ts"
+  ],
+  "connect_operacoes": [
+   "apps/plataforma/src/app/connect/formularios.tsx",
+   "apps/plataforma/src/app/connect/page.tsx",
+   "apps/plataforma/src/app/connect/portabilidade/page.tsx",
+   "apps/plataforma/src/app/connect/relatorio/page.tsx",
+   "apps/plataforma/src/lib/clientes/historico.ts",
+   "apps/plataforma/src/lib/inicio/pendencias.ts",
+   "apps/plataforma/src/lib/operacao/filas.ts"
+  ],
+  "connect_referencias": [
+   "apps/plataforma/src/app/connect/integracao/page.tsx",
+   "apps/plataforma/src/app/connect/linha/[id]/page.tsx",
+   "apps/plataforma/src/app/connect/linha/page.tsx",
+   "apps/plataforma/src/lib/connect/referencias.ts"
+  ],
+  "connect_operacoes_custos": [
+   "apps/plataforma/src/app/connect/page.tsx"
+  ],
+  "conta_pagar_anexos": [
+   "apps/plataforma/src/app/contas-a-pagar/[id]/documentos/[documento]/route.ts",
+   "apps/plataforma/src/lib/contas-a-pagar/documentos.ts"
+  ],
+  "contas": [
+   "apps/plataforma/src/app/contas-a-pagar/[id]/documentos/[documento]/route.ts",
+   "apps/plataforma/src/app/contas-a-pagar/[id]/documentos/route.ts"
+  ],
+  "contas_a_pagar": [
+   "apps/plataforma/src/app/contas-a-pagar/[id]/documentos/route.ts",
+   "apps/plataforma/src/app/contas-a-pagar/acoes.ts",
+   "apps/plataforma/src/lib/contas-a-pagar/consulta.ts",
+   "apps/plataforma/src/lib/contas-a-pagar/entradas.ts",
+   "apps/plataforma/src/lib/inicio/pendencias.ts",
+   "apps/plataforma/src/lib/operacao/filas.ts"
+  ],
+  "vinculos": [
+   "apps/plataforma/src/app/equipe/exportar/route.ts",
+   "apps/plataforma/src/app/equipe/page.tsx",
+   "apps/plataforma/src/app/notas/page.tsx"
+  ],
+  "organizacoes": [
+   "apps/plataforma/src/app/equipe/exportar/route.ts",
+   "apps/plataforma/src/app/equipe/page.tsx"
+  ],
+  "convites": [
+   "apps/plataforma/src/app/equipe/exportar/route.ts",
+   "apps/plataforma/src/app/equipe/page.tsx"
+  ],
+  "estoque_cargas": [
+   "apps/plataforma/src/app/estoque/carga/[id]/page.tsx",
+   "apps/plataforma/src/app/estoque/carga/page.tsx"
+  ],
+  "estoque_carga_linhas": [
+   "apps/plataforma/src/app/estoque/carga/[id]/page.tsx"
+  ],
+  "estoque_saldos": [
+   "apps/plataforma/src/app/estoque/entrada/consulta-da-compra.ts",
+   "apps/plataforma/src/app/estoque/exportar/route.ts",
+   "apps/plataforma/src/app/estoque/page.tsx",
+   "apps/plataforma/src/app/vender/page.tsx",
+   "apps/plataforma/src/lib/catalogo/tela.ts",
+   "apps/plataforma/src/lib/transferencias/tela.ts"
+  ],
+  "fornecedores": [
+   "apps/plataforma/src/app/estoque/entrada/page.tsx",
+   "apps/plataforma/src/app/estoque/pedidos/page.tsx",
+   "apps/plataforma/src/lib/contas-a-pagar/consulta.ts"
+  ],
+  "categorias": [
+   "apps/plataforma/src/app/estoque/exportar/route.ts",
+   "apps/plataforma/src/app/produtos/importar/page.tsx",
+   "apps/plataforma/src/app/produtos/page.tsx"
+  ],
+  "marcas": [
+   "apps/plataforma/src/app/estoque/exportar/route.ts",
+   "apps/plataforma/src/app/produtos/page.tsx",
+   "apps/plataforma/src/lib/catalogo/busca.ts"
+  ],
+  "inventarios": [
+   "apps/plataforma/src/app/estoque/inventario/[id]/page.tsx",
+   "apps/plataforma/src/app/estoque/inventario/page.tsx"
+  ],
+  "inventario_itens": [
+   "apps/plataforma/src/app/estoque/inventario/[id]/page.tsx"
+  ],
+  "inventario_contagens": [
+   "apps/plataforma/src/app/estoque/inventario/[id]/page.tsx"
+  ],
+  "estoque_movimentos": [
+   "apps/plataforma/src/app/estoque/page.tsx"
+  ],
+  "empresas": [
+   "apps/plataforma/src/app/lojas/page.tsx",
+   "apps/plataforma/src/app/pagamentos/contas-bancarias/page.tsx"
+  ],
+  "notas_pedidos": [
+   "apps/plataforma/src/app/notas/[id]/documentos/route.ts",
+   "apps/plataforma/src/app/notas/[id]/emitir/page.tsx",
+   "apps/plataforma/src/app/notas/page.tsx",
+   "apps/plataforma/src/app/vendas/Pendencias.tsx",
+   "apps/plataforma/src/app/vendas/[id]/page.tsx",
+   "apps/plataforma/src/app/vendas/page.tsx",
+   "apps/plataforma/src/lib/inicio/pendencias.ts",
+   "apps/plataforma/src/lib/operacao/filas.ts"
+  ],
+  "notas": [
+   "apps/plataforma/src/app/notas/[id]/documentos/route.ts",
+   "apps/plataforma/src/app/vendas/[id]/page.tsx",
+   "apps/worker/src/supabase.ts"
+  ],
+  "venda_pagamentos": [
+   "apps/plataforma/src/app/notas/[id]/emitir/page.tsx",
+   "apps/plataforma/src/app/pagamentos/extratos/[id]/page.tsx",
+   "apps/plataforma/src/app/vendas/[id]/page.tsx",
+   "apps/plataforma/src/lib/financeiro/registros.ts",
+   "apps/plataforma/src/lib/operacao/filas.ts"
+  ],
+  "venda_devolucoes": [
+   "apps/plataforma/src/app/notas/[id]/emitir/page.tsx",
+   "apps/plataforma/src/app/vendas/[id]/page.tsx",
+   "apps/plataforma/src/app/vender/acoes.ts",
+   "apps/plataforma/src/lib/financeiro/registros.ts"
+  ],
+  "estornos_externos": [
+   "apps/plataforma/src/app/notas/[id]/emitir/page.tsx",
+   "apps/plataforma/src/app/vendas/Pendencias.tsx",
+   "apps/plataforma/src/app/vendas/[id]/page.tsx",
+   "apps/plataforma/src/lib/inicio/pendencias.ts",
+   "apps/plataforma/src/lib/operacao/filas.ts"
+  ],
+  "unidade_configuracoes": [
+   "apps/plataforma/src/app/notas/[id]/emitir/page.tsx"
+  ],
+  "fiscal_politicas": [
+   "apps/plataforma/src/app/notas/conciliacao/page.tsx",
+   "apps/plataforma/src/app/notas/page.tsx"
+  ],
+  "extratos": [
+   "apps/plataforma/src/app/pagamentos/contas-bancarias/page.tsx",
+   "apps/plataforma/src/app/pagamentos/extratos/[id]/page.tsx"
+  ],
+  "extrato_linhas": [
+   "apps/plataforma/src/app/pagamentos/extratos/[id]/page.tsx",
+   "apps/plataforma/src/lib/extratos/estornos.ts"
+  ],
+  "marketplace_repasses": [
+   "apps/plataforma/src/app/pagamentos/extratos/[id]/page.tsx"
+  ],
+  "maquininha_depositos": [
+   "apps/plataforma/src/app/pagamentos/extratos/[id]/page.tsx"
+  ],
+  "terminais": [
+   "apps/plataforma/src/app/pagamentos/maquininhas/page.tsx"
+  ],
+  "importacoes": [
+   "apps/plataforma/src/app/produtos/importar/page.tsx",
+   "apps/plataforma/src/lib/operacao/filas.ts"
+  ],
+  "importacao_linhas": [
+   "apps/plataforma/src/app/produtos/importar/page.tsx"
+  ],
+  "precos": [
+   "apps/plataforma/src/app/produtos/precos/page.tsx",
+   "apps/plataforma/src/lib/vendas/regra-de-preco.ts"
+  ],
+  "anuncios_importacoes": [
+   "apps/plataforma/src/app/relatorios/anuncios/page.tsx"
+  ],
+  "marketplace_importacoes": [
+   "apps/plataforma/src/app/relatorios/marketplaces/page.tsx"
+  ],
+  "loja_pagamentos": [
+   "apps/plataforma/src/app/reservas-do-site/page.tsx"
+  ],
+  "loja_reservas": [
+   "apps/plataforma/src/app/reservas-do-site/page.tsx",
+   "apps/plataforma/src/lib/loja/vendas-do-site.ts"
+  ],
+  "loja_pedidos": [
+   "apps/plataforma/src/app/reservas-do-site/page.tsx",
+   "apps/plataforma/src/lib/loja/vendas-do-site.ts"
+  ],
+  "venda_retornos": [
+   "apps/plataforma/src/app/vendas/Pendencias.tsx",
+   "apps/plataforma/src/app/vendas/[id]/page.tsx",
+   "apps/plataforma/src/lib/inicio/pendencias.ts",
+   "apps/plataforma/src/lib/operacao/filas.ts"
+  ],
+  "notas_documentos": [
+   "apps/plataforma/src/app/vendas/[id]/page.tsx"
+  ],
+  "whatsapp_envios": [
+   "apps/plataforma/src/app/vendas/[id]/page.tsx",
+   "apps/plataforma/src/lib/operacao/filas.ts"
+  ],
+  "notas_cartas_de_correcao": [
+   "apps/plataforma/src/app/vendas/[id]/page.tsx"
+  ],
+  "venda_anexos": [
+   "apps/plataforma/src/app/vendas/[id]/page.tsx"
+  ],
+  "os_fotos": [
+   "apps/plataforma/src/lib/assistencia/consulta.ts"
+  ],
+  "os_pecas": [
+   "apps/plataforma/src/lib/assistencia/consulta.ts"
+  ],
+  "bonus_regras": [
+   "apps/plataforma/src/lib/bonus/consulta.ts"
+  ],
+  "bonus_fechamentos": [
+   "apps/plataforma/src/lib/bonus/consulta.ts",
+   "apps/plataforma/src/lib/inicio/pendencias.ts",
+   "apps/plataforma/src/lib/operacao/filas.ts"
+  ],
+  "caixa_saidas": [
+   "apps/plataforma/src/lib/caixa/saidas.ts",
+   "apps/plataforma/src/lib/inicio/pendencias.ts",
+   "apps/plataforma/src/lib/operacao/filas.ts"
+  ],
+  "variante_codigos_externos": [
+   "apps/plataforma/src/lib/catalogo/busca.ts",
+   "apps/plataforma/src/lib/catalogo/codigos.ts"
+  ],
+  "custos": [
+   "apps/plataforma/src/lib/catalogo/custos.ts"
+  ],
+  "oportunidades": [
+   "apps/plataforma/src/lib/clientes/historico.ts"
+  ],
+  "atividades": [
+   "apps/plataforma/src/lib/clientes/historico.ts"
+  ],
+  "contas_pagar_categorias": [
+   "apps/plataforma/src/lib/contas-a-pagar/consulta.ts"
+  ],
+  "entradas_estoque": [
+   "apps/plataforma/src/lib/contas-a-pagar/entradas.ts",
+   "apps/plataforma/src/lib/estoque/pedidos-de-compra.ts"
+  ],
+  "transferencias": [
+   "apps/plataforma/src/lib/inicio/pendencias.ts",
+   "apps/plataforma/src/lib/operacao/filas.ts",
+   "apps/plataforma/src/lib/transferencias/tela.ts"
+  ],
+  "regioes": [
+   "apps/plataforma/src/lib/lojas/regioes.ts"
+  ],
+  "transferencia_itens": [
+   "apps/plataforma/src/lib/transferencias/tela.ts"
+  ],
+  "transferencia_remessas": [
+   "apps/plataforma/src/lib/transferencias/tela.ts"
+  ],
+  "123456789": [
+   "apps/plataforma/src/lib/xlsx.test.ts"
+  ],
+  "0123456789abcdef": [
+   "apps/worker/src/avisos/web-push.test.ts"
+  ],
+  "x": [
+   "apps/worker/src/avisos/web-push.test.ts"
+  ]
+ }
+}

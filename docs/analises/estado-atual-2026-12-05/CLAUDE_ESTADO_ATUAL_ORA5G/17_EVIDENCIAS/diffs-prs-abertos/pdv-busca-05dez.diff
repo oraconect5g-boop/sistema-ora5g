@@ -1,0 +1,34 @@
+diff --git a/apps/plataforma/src/app/vender/page.tsx b/apps/plataforma/src/app/vender/page.tsx
+index 7141ef0..2dc7b5d 100644
+--- a/apps/plataforma/src/app/vender/page.tsx
++++ b/apps/plataforma/src/app/vender/page.tsx
+@@ -212,9 +212,11 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
+           <Cartao titulo={`Venda nº ${venda.numero}`} subtitulo={venda.situacao === "aguardando_aprovacao" ? "Aguardando aprovação de desconto" : "Em andamento"} icone={ShoppingCart}>
+             {/* A busca troca só o endereço (?q=) sem recarregar a página (next/form): o carrinho fica na tela enquanto os
+                 resultados chegam e o botão avisa que está buscando. A chave do campo devolve a ele o termo que o servidor
+-                usou: depois de pôr um item a tela volta sem busca e o campo volta vazio, pronto para o próximo produto. */}
++                usou: depois de pôr um item a tela volta sem busca e o campo volta vazio, pronto para o próximo produto. O campo
++                parte de 14rem (basis-56): no celular ele fica com a linha inteira e Câmera e Buscar descem; com flex-1 a base era
++                zero, a linha nunca quebrava e, a 360 px, o campo do IMEI ficava com uns 55 px. */}
+             <Form action="/vender" prefetch={false} className="flex flex-wrap items-end gap-2" role="search">
+-              <label className="min-w-0 flex-1 text-sm font-medium">Produto, código ou IMEI/ICCID<input key={busca} id="busca-pdv" name="q" defaultValue={busca} className={campo} autoComplete="off" placeholder="Ex.: Galaxy, 0042, código de barras ou IMEI completo" /></label>
++              <label className="min-w-0 grow basis-56 text-sm font-medium">Produto, código ou IMEI/ICCID<input key={busca} id="busca-pdv" name="q" defaultValue={busca} className={campo} autoComplete="off" placeholder="Ex.: Galaxy, 0042, código de barras ou IMEI completo" /></label>
+               <LerCodigo alvo="busca-pdv" />
+               <Botao type="submit" enquanto="Buscando…"><ScanLine aria-hidden className="size-4" /> Buscar</Botao>
+             </Form>
+diff --git a/apps/plataforma/src/app/vender/vender.test.ts b/apps/plataforma/src/app/vender/vender.test.ts
+index 366c2ad..5ecfe7b 100644
+--- a/apps/plataforma/src/app/vender/vender.test.ts
++++ b/apps/plataforma/src/app/vender/vender.test.ts
+@@ -426,6 +426,11 @@ describe("o que o PDV mostra", () => {
+     expect(formularios(arvore, concluirVenda)).toEqual([]);
+     expect(formularios(arvore, novaVenda)).toEqual([]);
+     expect(formularios(arvore, cancelarVenda).map((f) => f.escondidos)).toEqual([{ venda: VENDA }]);
++    // No celular o campo da busca fica com a linha inteira e os botões descem: a base do rótulo não pode ser zero (flex-1).
++    const rotulo = elementos(arvore).find((e) => e.type === "label" && elementos(e.props.children).some((c) => c.props.id === "busca-pdv"));
++    const classes = String(rotulo?.props.className).split(" ");
++    expect(classes).toEqual(expect.arrayContaining(["grow", "basis-56"]));
++    expect(classes).not.toContain("flex-1");
+   });
+ 
+   it("carrinho: nome, SKU, final do IMEI, quantidade e preço, campanha, conserto da OS, desconto e totais", async () => {

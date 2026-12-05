@@ -1,0 +1,56 @@
+{
+ "status": {
+  "parcial": 96,
+  "testado": 73,
+  "respeitado": 2,
+  "bloqueado": 7,
+  "nao_iniciado": 1
+ },
+ "prova": {
+  "parte": 47,
+  "semprova": 74,
+  "ok": 48,
+  "regra": 2,
+  "fora": 8
+ },
+ "bloqueio": {
+  "decisão": 32,
+  "aceite": 80,
+  "configuração": 3,
+  "parceiro": 44,
+  "nada": 2,
+  "código": 18
+ },
+ "lacunas": {
+  "1 evidência(s) citada(s) não existe(m) no caminho": 4,
+  "ID não citado no código (rastreio só pela nota)": 24,
+  "testado sem prova no domínio": 21
+ },
+ "sem_citacao_no_codigo": [
+  "ORA-ORG-002",
+  "ORA-ORG-003",
+  "ORA-ORG-010",
+  "ORA-CAT-003",
+  "ORA-INV-002",
+  "ORA-POS-001",
+  "ORA-POS-003",
+  "ORA-POS-004",
+  "ORA-PAY-013",
+  "ORA-PERF-006",
+  "ORA-PERF-007",
+  "ORA-PERF-008",
+  "ORA-FISC-004",
+  "ORA-FISC-010",
+  "ORA-CONNECT-004",
+  "ORA-CONNECT-005",
+  "ORA-CONNECT-010",
+  "ORA-ONLINE-007",
+  "ORA-ONLINE-008",
+  "ORA-AI-001",
+  "ORA-QUAL-005",
+  "ORA-QUAL-007",
+  "ORA-QUAL-008",
+  "ORA-QUAL-009",
+  "ORA-QUAL-014"
+ ]
+}

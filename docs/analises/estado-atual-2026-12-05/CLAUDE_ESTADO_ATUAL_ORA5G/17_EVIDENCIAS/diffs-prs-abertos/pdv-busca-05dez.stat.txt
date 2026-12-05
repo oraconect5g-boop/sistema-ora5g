@@ -1,0 +1,3 @@
+ apps/plataforma/src/app/vender/page.tsx       | 6 ++++--
+ apps/plataforma/src/app/vender/vender.test.ts | 5 +++++
+ 2 files changed, 9 insertions(+), 2 deletions(-)

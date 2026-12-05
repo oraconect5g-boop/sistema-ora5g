@@ -1,0 +1,4 @@
+ apps/plataforma/src/app/loja/VitrineDaLoja.tsx |  9 +--
+ apps/plataforma/src/app/page.tsx               | 97 +++++++++++++-------------
+ apps/plataforma/src/app/vitrine-v6.module.css  | 75 ++++++++++++++++++++
+ 3 files changed, 129 insertions(+), 52 deletions(-)

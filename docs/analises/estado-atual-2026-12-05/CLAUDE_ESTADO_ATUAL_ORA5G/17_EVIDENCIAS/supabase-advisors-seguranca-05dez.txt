@@ -1,0 +1,5 @@
+# get_advisors(security) ora5g-dev, 05/12/2026 ~10:05 BRT; nível | regra | ocorrências | primeiros objetos
+INFO | rls_enabled_no_policy | 59 | assinatura_cobrancas, assinaturas, avisos, avisos_inscricoes, caixa_pix_imagens, cliente_dados, connect_acoes_dados, connect_dados_envio, connect_segredos, crm_segredos, devolucao_estornos_asaas, erros_do_servidor
+WARN | anon_security_definer_function_executable | 22 | avisos_a_enviar, avisos_resultado, erros_do_servidor_relatar, loja_arrependimento_consultar, loja_arrependimento_pedir, loja_feed_produtos, loja_medicao_consentir, loja_medicao_registrar, loja_pagamento_disponivel, loja_pagamento_pedir, loja_pagamento_pedir_picpay, loja_pedido_consultar
+WARN | authenticated_security_definer_function_executable | 291 | abrir_caixa, adicionar_item, alterar_situacao_pessoa, anuncios_importar, aplicar_desconto, assinatura_cancelar, assinatura_pedir, assinaturas_do_cliente, atendimento_ajustar, atendimento_ajustes, atendimento_atribuir, atendimento_caixa
+WARN | auth_leaked_password_protection | 1 | None

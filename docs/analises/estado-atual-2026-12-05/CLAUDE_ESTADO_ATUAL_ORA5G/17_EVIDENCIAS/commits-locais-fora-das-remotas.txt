@@ -1,0 +1,11 @@
+4252628b 2026-12-03 ensaio local, não enviar: a loja ONLINE-k (7f78fd8) sobre a árvore conjunta 0d21d07 (#113 → #129 → #133 → #116 + 244)
+0d21d07f 2026-12-03 ensaio local, não enviar: a contagem do inventário em 244 (#113 + #116)
+01b8d631 2026-12-03 ensaio local, não enviar: merge do #116 (1e805120)
+831216c1 2026-12-03 ensaio local, não enviar: merge do #133 (28cbd338)
+63ee6f26 2026-12-03 ensaio local, não enviar: merge do #129 (bc93140f)
+4d42420c 2026-12-03 ensaio local, não enviar: merge do #113 (6598f38b)
+a7d84a78 2026-11-28 fix(nfe55-b2): higiene do esquema e o pedido para reabrir quando o cliente ou a venda mudou
+7b3d927c 2026-11-28 feat(nfe55-b2): aplica sem mudança o rascunho B2 de referência (anexo 01 de 28/11, base c37900b)
+40a21de5 2026-11-28 chore(nfe55-b): traz só o B do #116 (c37900b) para a base publicada 26ada0c, desligado
+37c57140 2026-11-19 wip(j1-a): a prova #11, o login de verdade com a conta de teste no site no ar
+96566d37 2026-11-18 wip(contas-a): as contas bancárias de cada empresa, com o saldo pelo extrato

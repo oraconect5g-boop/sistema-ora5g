@@ -1,0 +1,4 @@
+ apps/plataforma/e2e/connect-assistente-real.spec.ts       | 5 +++++
+ apps/plataforma/src/app/connect/ativar/assistente.test.ts | 6 +++++-
+ apps/plataforma/src/app/connect/ativar/etapas.ts          | 2 ++
+ 3 files changed, 12 insertions(+), 1 deletion(-)
