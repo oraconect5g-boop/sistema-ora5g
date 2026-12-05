@@ -426,6 +426,11 @@ describe("o que o PDV mostra", () => {
     expect(formularios(arvore, concluirVenda)).toEqual([]);
     expect(formularios(arvore, novaVenda)).toEqual([]);
     expect(formularios(arvore, cancelarVenda).map((f) => f.escondidos)).toEqual([{ venda: VENDA }]);
+    // No celular o campo da busca fica com a linha inteira e os botões descem: a base do rótulo não pode ser zero (flex-1).
+    const rotulo = elementos(arvore).find((e) => e.type === "label" && elementos(e.props.children).some((c) => c.props.id === "busca-pdv"));
+    const classes = String(rotulo?.props.className).split(" ");
+    expect(classes).toEqual(expect.arrayContaining(["grow", "basis-56"]));
+    expect(classes).not.toContain("flex-1");
   });
 
   it("carrinho: nome, SKU, final do IMEI, quantidade e preço, campanha, conserto da OS, desconto e totais", async () => {
