@@ -1,0 +1,72 @@
+=== 5fc97a1e-ORA-PDV-maquininhas-UX.patch.txt: 1290/1299 linhas já na main (99%)
+   falta: apps/plataforma/src/app/vendas/[id]/page.tsx: import { BANDEIRAS, ehBandeira } from "../../../lib/vendas/cartao-manual";
+   falta: apps/plataforma/src/app/vendas/[id]/page.tsx: <li key={p.ordem} className="numeros">{nomeDoPagamento({ meio: p.meio, entradaDoFinanciamento: p.entrada_do_fi
+   falta: apps/plataforma/src/lib/financeiro/terminais.ts: if (!ehUuid(terminal) || !ehUuid(unidade) || !ehProvedorManual(provedor) || typeof l.ativo !== "boolean") falh
+   falta: apps/plataforma/src/lib/financeiro/terminais.ts: terminal, unidade, provedor, identificador: t(l, "identificador"), apelido: t(l, "apelido"), ativo: l.ativo as
+   falta: apps/plataforma/src/app/vender/page.tsx: import { Aviso, Botao, Cartao, classeBotao, Selo, TituloPagina } from "../../componentes/ui";
+   falta: apps/plataforma/src/app/vender/page.tsx: if (porNumero.error || porNome.error || porCodigoExato.error) throw new FalhaDoServico("busca");
+=== 7e92e887-01-fiscal-b2-referencia.patch.txt: 31/359 linhas já na main (8%)
+   falta: apps/plataforma/src/app/notas/acoes.ts: // NFE55-B2: as ações continuam desligadas no web, e as funções ainda não têm
+   falta: apps/plataforma/src/app/notas/acoes.ts: // EXECUTE para o aplicativo. Sem compatibilidade com gravações separadas.
+   falta: apps/plataforma/src/app/notas/acoes.ts: if (!ehUuid(chave)) redirect(`/vendas/${venda}?erro_cliente=dados`);
+   falta: apps/plataforma/src/app/notas/acoes.ts: const { data, error } = await supabase.rpc("venda_cadastrar_cliente", {
+   falta: apps/plataforma/src/app/notas/acoes.ts: p_venda: venda, p_chave: chave, p_dados: { tipo, nome, telefone, ...(telefone_compartilhado ? { telefone_compa
+   falta: apps/plataforma/src/app/notas/acoes.ts: if (!ehUuid(data)) redirect(`/vendas/${venda}?erro_cliente=falha`);
+=== 8366af1c-03-asaas-retencao-referencia.patch.txt: 15/403 linhas já na main (3%)
+   falta: apps/plataforma/src/lib/loja/reserva.test.ts: [{ code: "P0002" }, "nao_encontrada"], [{ code: "42501" }, "sem_permissao"], [{ code: "OR048" }, "pago_pelo_si
+   falta: apps/plataforma/src/lib/loja/reserva.test.ts: [{ code: "55P03" }, "pagamento_em_conferencia"], [null, "falha"]] as const;
+   falta: apps/plataforma/src/lib/loja/reserva.ts: pagamento_retido: "A retirada está retida por estorno ou contestação na Asaas. Confira com o financeiro antes 
+   falta: apps/plataforma/src/lib/loja/reserva.ts: pagamento_em_conferencia: "O pagamento do pedido está em conferência. Recarregue e tente de novo.",
+   falta: apps/plataforma/src/lib/loja/reserva.ts: if (erro?.code === "OR060") return "pagamento_retido";
+   falta: apps/plataforma/src/lib/loja/reserva.ts: if (erro?.code === "55P03") return "pagamento_em_conferencia";
+=== c54b92c4-02-pdv-piso-pendencias.patch.txt: 0/329 linhas já na main (0%)
+   falta: apps/plataforma/src/app/aprovacoes/PedidosDeDesconto.tsx: import { Botao, Selo } from "../../componentes/ui";
+   falta: apps/plataforma/src/app/aprovacoes/PedidosDeDesconto.tsx: import type { obterSessao } from "../../lib/acesso/sessao";
+   falta: apps/plataforma/src/app/aprovacoes/PedidosDeDesconto.tsx: import { centavosDoBanco } from "../../lib/dinheiro";
+   falta: apps/plataforma/src/app/aprovacoes/PedidosDeDesconto.tsx: import { brl } from "../../lib/formato";
+   falta: apps/plataforma/src/app/aprovacoes/PedidosDeDesconto.tsx: type Cliente = Awaited<ReturnType<typeof obterSessao>>["supabase"];
+   falta: apps/plataforma/src/app/aprovacoes/PedidosDeDesconto.tsx: const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus
+=== ASAAS-PAY015a-formato-disponivel-7c23e07.patch: 3/20 linhas já na main (15%)
+   falta: apps/plataforma/src/app/vender/page.tsx: {p.situacao === "aguardando" && (p.imagem || p.copia_e_cola) && (
+   falta: apps/plataforma/src/app/vender/page.tsx: /* eslint-disable-next-line @next/next/no-img-element -- o PNG fornecido pela Asaas só enquanto espera */
+   falta: apps/plataforma/src/app/vender/page.tsx: <img src={`data:image/png;base64,${p.imagem}`} alt={`QR Code do Pix de ${brl(p.valor_centavos)}`} className="s
+   falta: apps/plataforma/src/app/vender/page.tsx: {p.imagem ? "Leia o QR Code no app do banco." : "Copie o código para pagar no app do banco."}
+   falta: apps/plataforma/src/app/vender/page.tsx: {p.imagem && p.copia_e_cola ? " Ou copie o código abaixo." : ""}
+   falta: apps/plataforma/src/app/vender/page.tsx: {horaDe(p.expira_em) ? ` Válido até ${horaDe(p.expira_em)}.` : ""}
+=== INV009-compra-7c23e07.patch: 120/125 linhas já na main (96%)
+   falta: apps/plataforma/src/app/estoque/entrada/PreviaDaCompra.tsx: import { useState } from "react";
+   falta: apps/plataforma/src/app/estoque/entrada/PreviaDaCompra.tsx: async function conferir(dados: FormData) {
+   falta: apps/plataforma/src/app/estoque/entrada/PreviaDaCompra.tsx: </> : <form onSubmit={e => { e.preventDefault(); void conferir(new FormData(e.currentTarget)); }}>
+   falta: apps/plataforma/src/app/estoque/entrada/PreviaDaCompra.tsx: <fieldset disabled={lendo} className="grid gap-3">
+   falta: apps/plataforma/src/app/estoque/entrada/PreviaDaCompra.tsx: <button className="min-h-11 rounded-botao border border-borda" type="submit">{lendo ? "Conferindo…" : "Conferi
+=== J13-aviso-tecnico-7c23e07.patch: 15/15 linhas já na main (100%)
+=== CONNECT-recarga-qr-7c23e07.patch: 31/34 linhas já na main (91%)
+   falta: apps/plataforma/src/app/connect/abas.test.ts: expect(elementos(fila, "PixDaNogle")).toHaveLength(0);
+   falta: apps/plataforma/src/app/connect/abas.test.ts: expect(elementos(atualizado, "PixDaNogle")).toContainEqual(expect.objectContaining({ link }));
+   falta: apps/plataforma/src/app/connect/page.tsx: || (o.situacao === "aguardando_operadora" && !linkDePagamento(o.link_pagamento)))) && (
+=== 01-lote-a.patch: 94/98 linhas já na main (95%)
+   falta: apps/plataforma/src/app/catalogo/busca.test.ts: it("sem estoque.consultar não consulta o identificador inteiro; nome e SKU continuam", async () => {
+   falta: apps/plataforma/src/app/catalogo/busca.test.ts: it("mantém o sufixo de IMEI já disponível", async () => {
+   falta: apps/plataforma/src/app/catalogo/busca.test.ts: expect(await tela("0028")).toContain("ALVO-201");
+   falta: apps/plataforma/src/app/catalogo/page.tsx: : termo ? await buscarNoCatalogo(supabase, termo, { limite: LIMITE }) : null;
+=== 02-online003.patch: 113/113 linhas já na main (100%)
+=== diff-0ec0000-d84085e.diff: 124/125 linhas já na main (99%)
+   falta: packages/banco/src/autorizacao-funcoes.test.ts: expect(expostas).toHaveLength(242);
+=== diff-7cb7343-0ec0000.diff: 483/514 linhas já na main (93%)
+   falta: apps/plataforma/src/app/notas/acoes.ts: import type { Json } from "../../lib/supabase/tipos-banco";
+   falta: apps/plataforma/src/app/notas/acoes.ts: // A mesma chave do formulário devolve o mesmo cliente (o toque repetido não cadastra dois).
+   falta: apps/plataforma/src/app/notas/acoes.ts: const criado = await supabase.rpc("cliente_salvar", {
+   falta: apps/plataforma/src/app/notas/acoes.ts: p_cliente: null as unknown as string, p_dados: lido.dados as unknown as Json, p_motivo: null as unknown as str
+   falta: apps/plataforma/src/app/notas/acoes.ts: if (criado.error) redirect(`/vendas/${venda}?erro_cliente=${erroDoCliente(criado.error)}`);
+   falta: apps/plataforma/src/app/notas/acoes.ts: const cliente = (criado.data as { id?: unknown } | null)?.id;
+=== ajuste-244.diff: 0/3 linhas já na main (0%)
+   falta: packages/banco/src/autorizacao-funcoes.test.ts: // pela API: 244 em 03/12 (48 + 6 do cadastro de lojas, L2, + 5 do cadastro do catálogo, L3a, + 4 dos preços, 
+   falta: packages/banco/src/autorizacao-funcoes.test.ts: // + 2 da leitura das entradas, R1, + 1 do nome no ranking, G1, + 2 das metas, G4b, + 3 das financeiras, L7b, 
+   falta: packages/banco/src/autorizacao-funcoes.test.ts: expect(expostas).toHaveLength(244);
+=== e2141870-04-pdv-qa-referencias.txt: 5/67 linhas já na main (7%)
+   falta: packages/banco/src/vendas.test.ts: it("duas abas na mesma sessão: trocar a loja não conclui nem muda o rascunho que ficou na outra aba", async ()
+   falta: packages/banco/src/vendas.test.ts: // Duas abas do navegador compartilham a mesma sessão, que guarda uma loja do turno por vez.
+   falta: packages/banco/src/vendas.test.ts: const sessao = await naLoja(ids.vendedorAB, ids.lojaA);
+   falta: packages/banco/src/vendas.test.ts: const caixaA = await abrirCaixa(sessao, 1_000);
+   falta: packages/banco/src/vendas.test.ts: const venda = await novaVenda(sessao);
+   falta: packages/banco/src/vendas.test.ts: await adicionar(sessao, venda, cat.capa, null);

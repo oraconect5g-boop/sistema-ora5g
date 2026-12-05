@@ -1,0 +1,39 @@
+{
+ "denominador": 179,
+ "por_categoria": {
+  "Decisão de negócio": 33,
+  "Somente homologação": 81,
+  "Configuração": 10,
+  "Dependência externa": 52,
+  "Integração de componentes existentes": 1,
+  "Recuperação de código existente": 1,
+  "Desenvolvimento realmente novo": 1
+ },
+ "codigo_novo_depois_do_parceiro": [
+  "ORA-FISC-003",
+  "ORA-FISC-004",
+  "ORA-FISC-007",
+  "ORA-FISC-010",
+  "ORA-ONLINE-007",
+  "ORA-ONLINE-008",
+  "ORA-PAY-013"
+ ],
+ "com_trabalho_exclusivo_fora_da_main": [
+  "ORA-CONNECT-001",
+  "ORA-CONNECT-002",
+  "ORA-INV-002",
+  "ORA-ONLINE-005",
+  "ORA-PAY-001",
+  "ORA-PAY-002",
+  "ORA-PAY-003",
+  "ORA-PAY-011",
+  "ORA-PAY-014",
+  "ORA-POS-001",
+  "ORA-POS-002",
+  "ORA-POS-005",
+  "ORA-POS-006",
+  "ORA-POS-007",
+  "ORA-QUAL-010",
+  "ORA-QUAL-012"
+ ]
+}

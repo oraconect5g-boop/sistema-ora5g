@@ -1,0 +1,68 @@
+# Fonte: conector GitHub list_pull_requests state=all, 05/12/2026 ~12:10 (66 PRs; números faltantes são issues)
+numero	estado	integrado	rascunho	head_ref	head_sha	base_sha	autor	criado	integrado_em	titulo
+148	closed	true	false	fix/central-asaas-uma-chave	65b3642	6038c7f	proprietario	2026-12-04	2026-12-04	Central: uma chave de API do Asaas por ambiente
+147	closed	true	false	claude/project-thread-5dirk9	f5a523d	f63d0fb	proprietario	2026-12-03	2026-12-03	ONLINE-003 · Registrar a migration aplicada e a regra de uma venda por pedido
+146	closed	true	true	fix/ora-leitor-camera-encerrar	ca7342d	8aec4d7	proprietario	2026-12-03	2026-12-03	POS-016 · Encerrar a câmera ao fechar o leitor
+145	open	false	false	dependabot/npm_and_yarn/correcoes-e-menores-9c247a212d	58a164e	df3efcc	dependabot	2026-12-03		bump correcoes-e-menores (10 updates)
+144	closed	true	false	docs/matriz-integracoes-fiscal-asaas	c21cbdd	7cb7343	proprietario	2026-12-03	2026-12-03	Matriz de APIs · Registrar decisões de pagamento e emissão fiscal
+143	closed	true	false	test/org-002-selecao-loja-vinculo	b5b3621	7cb7343	proprietario	2026-12-03	2026-12-03	ORG-002 · Cobrir seleção da loja conforme vínculo
+142	closed	true	true	fix/inv-007-preservar-quantidades-remessa	fd3ecba	7cb7343	proprietario	2026-12-03	2026-12-03	INV-007 · Preservar quantidades ao tirar item da remessa
+141	closed	true	false	feat/site-v6-02dez	8d95c24	7cb7343	proprietario	2026-12-03	2026-12-03	ONLINE-j: integrar a vitrine Ora 5G V6
+140	open	false	true	feat/vitrine-v6-home-loja	fbf64b4	7cb7343	proprietario	2026-12-02		PLAN-01 / J09: adaptar a home e a abertura da loja à V6
+139	closed	true	false	fix/qr-sem-recorte-02dez	6592824	7cb7343	proprietario	2026-12-02	2026-12-03	Connect: o QR do Pix da Nogle sem o recorte em círculo (CONNECT-l)
+138	open	false	true	test/j03-privacidade-csv	56baf53	7cb7343	proprietario	2026-12-02		J03: versionar provas da privacidade da prévia CSV
+137	closed	true	false	chore/alinhar-historico-supabase-02dez	24182d9	066cfaa	proprietario	2026-12-02	2026-12-02	REV-018: alinhar registro Git às 155 migrações já aplicadas
+136	closed	true	false	fix/j03-previa-compra-csv-02dez	f710e37	066cfaa	proprietario	2026-12-02	2026-12-02	J03 / INV-009: prévia de recebimento da compra por CSV
+135	closed	true	false	fix/j13-aviso-tecnico-02dez	0d1b317	066cfaa	proprietario	2026-12-02	2026-12-02	J13: distinguir recebimento pelo técnico de retorno à loja
+134	closed	true	false	fix/fin-006-conferencia-ofx-01dez	25f5f4e	066cfaa	proprietario	2026-12-02	2026-12-02	FIN-006: conferir saldo do OFX sem importar
+133	closed	true	true	fix/j09-cnpj-raiz-opt-in-02dez	28cbd33	066cfaa	proprietario	2026-12-02	2026-12-03	J09: separar identidade comercial regional do cadastro fiscal
+132	closed	true	false	fix/connect-recarga-qr-01dez	4855a38	066cfaa	proprietario	2026-12-02	2026-12-02	Ora Connect: exibir o QR da recarga sem precisar cancelar
+131	closed	true	false	fix/trf-busca-leitor-01dez	e75c817	066cfaa	proprietario	2026-12-02	2026-12-02	Transferências: buscar produto pelo leitor na nova remessa
+130	closed	true	false	fix/d017-contagem-do-fechamento-01dez	8b38521	7c23e07	proprietario	2026-12-02	2026-12-02	D-017: mostrar a referência de R$ 100 no fechamento de caixa
+129	closed	true	false	fix/online-003-reservas-por-venda-01dez	bc93140	b756ca3	proprietario	2026-12-01	2026-12-03	ONLINE-003: contar uma venda por pedido nos relatórios de campanha
+128	closed	true	true	fix/perf-005-calendario-metas-01dez	b1cef3d	b756ca3	proprietario	2026-12-01	2026-12-01	PERF-005: preservar o período escolhido em Metas e Extrato
+127	closed	true	true	codex/fin-001-divergencias-01dez	ff6c581	3fe0968	proprietario	2026-12-01	2026-12-01	FIN-001: mostrar divergências por área na conta do período
+126	closed	true	true	codex/os-006-entregues-01dez	f8c37d4	3fe0968	proprietario	2026-12-01	2026-12-01	OS-006: distinguir entregas de cobranças no relatório de Assistência
+125	closed	true	false	fix/ora-recarga-aviso-cancelamento	05d1832	fc36666	proprietario	2026-11-30	2026-11-30	Ora Connect: aviso quando o cancelamento não é confirmado
+124	closed	true	false	fix/ora-lote-a-30nov	90f078e	fc36666	proprietario	2026-11-30	2026-11-30	Ora 5G: quatro correções operacionais do lote 01
+123	closed	false	false	dependabot/npm_and_yarn/correcoes-e-menores-e428d11a58	8f882c8	fc36666	dependabot	2026-11-30		bump correcoes-e-menores (7 updates), fechado sem merge
+122	closed	true	false	org-007-pausa-reversivel-2fa	9461ab6	fc36666	proprietario	2026-11-29	2026-12-03	ORG-007: pausa reversível do 2FA do Ora, sem remover autenticadores
+121	closed	true	false	bob/nfe55-fila-sem-cliente	8ac09bd	26ada0c	proprietario	2026-11-28	2026-11-28	NFE55: abrir Dados para emitir pela fila sem destinatário
+120	closed	true	true	bob/pay014-fila-dia4	60548a8	26ada0c	proprietario	2026-11-28	2026-12-02	PAY-014: manter pedidos pagos ativos na fila de retirada
+119	closed	true	false	bob/nfe55-a-only	b5ebac7	d90e184	proprietario	2026-11-27	2026-11-28	NF-e 55: conferência interna dos dados para emitir
+118	closed	true	true	bob/test-mercado-pago-relatorios	97f424a	d90e184	proprietario	2026-11-27	2026-12-02	Teste: conferir valores do Mercado Pago sem analisar UUIDs
+117	closed	true	false	bob/atalho-ora-connect-pdv	5977c48	d90e184	proprietario	2026-11-27	2026-11-27	PDV móvel: atalho Ativar/Portar sem perder a venda
+116	closed	true	true	feat/nfe-55-fluxo-interno	1e80512	7cb7343	proprietario	2026-11-27	2026-12-03	NF-e 55: fluxo interno e cadastro na tela de venda
+115	closed	true	false	fix/recebiveis-mercado-pago	28a5d6b	f58e14e	proprietario	2026-11-27	2026-11-27	Recebíveis: reconhecer Mercado Pago na leitura do site
+114	closed	true	false	pdv/balcao-simplificado	d4c2fdd	f58e14e	proprietario	2026-11-27	2026-11-27	PDV: simplificar venda, caixa e estoque (lote B)
+113	closed	true	true	fix/AUD-f-connect-e-asaas	6598f38	f837e14	proprietario	2026-11-26	2026-12-03	Ora Connect e Asaas: corrigir consulta e fluxos em homologação
+112	closed	true	false	pdv/maquininhas-manuais	ed6d8b5	b5d0b60	proprietario	2026-11-26	2026-11-27	PDV: separar maquininha, bandeira e juros do cartão manual
+111	closed	true	false	bob/repasse-parcial	763ca0f	4d1f4f1	proprietario	2026-11-26	2026-11-26	Financeiro: manter saldo em aberto nos repasses parciais
+110	closed	true	false	bob/entrada-imei-duplo	02a86e5	e7f55b2	proprietario	2026-11-26	2026-11-26	Estoque: entrada com IMEI 1 e IMEI 2 na mesma unidade
+109	open	false	false	docs/auditoria-avanco-20261125	14ec8ee	e7f55b2	proprietario	2026-11-26		docs: avanço de 25/11, bloqueios operacionais e risco no cancelamento Asaas
+108	open	false	false	docs/revisao-visual-fluxos-20261124	1abc932	003421d	proprietario	2026-11-24		docs: revisão visual, defeito na fila de transferências e plano de estabilização em 5 dias
+107	open	false	false	dependabot/npm_and_yarn/eslint-10.15.0	c64a91a	8aec4d7	dependabot	2026-11-23		bump eslint 9.39.5 -> 10.16.0
+106	closed	false	false	dependabot/npm_and_yarn/correcoes-e-menores-2ffed9e1b8	f1edf71	053cdc4	dependabot	2026-11-23		bump correcoes-e-menores (5), fechado sem merge
+105	open	false	false	docs/auditoria-integral-20261121	b819678	c1b8e60	proprietario	2026-11-22		docs: diagnóstico integral de 21/11 e bugs de importação e conciliação
+104	open	false	false	docs/auditoria-planejamento-20261117	b5ab7b8	7c7bdf1	proprietario	2026-11-18		docs: auditoria integral de 17/11 e reanálise de 18/11
+103	closed	true	false	dependabot/npm_and_yarn/correcoes-e-menores-54a7c39389	7571e3f	69bfab6	dependabot	2026-11-17	2026-11-17	bump correcoes-e-menores (8 updates)
+100	open	false	false	docs/diagnostico-integral-supabase-20261116	e311060	5468d9e	proprietario	2026-11-16		docs: diagnóstico Ora, 179 requisitos e prompt para loja/canais/publicação real
+97	open	false	false	docs/verificacao-prompt86-20261114	a7ff0f5	309a7ac	proprietario	2026-11-15		docs: revisão dos 179 requisitos e publicação por etapa no domínio
+94	closed	false	false	dependabot/npm_and_yarn/eslint-10.14.0	04dce33	252bcad	dependabot	2026-11-14		bump eslint 10.15.0, fechado sem merge
+93	open	false	false	dependabot/npm_and_yarn/typescript-7.0.2	3ce15b1	3235772	dependabot	2026-11-14		bump typescript 6.0.3 -> 7.0.2
+92	open	false	false	dependabot/npm_and_yarn/types/node-26.6.6	94324a2	8aec4d7	dependabot	2026-11-14		bump @types/node 22 -> 26
+91	closed	false	false	dependabot/npm_and_yarn/correcoes-e-menores-4a377ed8c9	35f8210	89927dc	dependabot	2026-11-14		bump correcoes-e-menores (6), fechado sem merge
+86	open	false	false	docs/prompt-conclusao-total-20261114	568ad2d	dd31e91	proprietario	2026-11-14		docs: prompt para corrigir os bugs e concluir os 179 requisitos a partir do L9b
+85	open	false	false	docs/planejamento-bugs-config-20261113	c4a07c5	51417a8	proprietario	2026-11-14		docs: relatório dos 179 requisitos, bugs e configurações para o Claude
+81	open	false	false	docs/auditoria-diretorios-real-20261112	fe2b8bb	51fc428	proprietario	2026-11-13		docs: auditoria dos 147 diretórios, versão real e três bugs reproduzidos
+77	open	false	false	docs/clientes-nota-whatsapp-20261112	6b71bb0	8af4b34	proprietario	2026-11-12		docs: nome e WhatsApp no cadastro rápido, e-mail opcional e envio de nota
+68	open	false	false	docs/revisao-integral-claude-20261111	df4eba7	953b21e	proprietario	2026-11-11		docs: revisão dos lotes do Claude com defeitos reproduzidos e plano × realidade
+67	open	false	false	docs/execucao-integral-20261110	d8c1bc6	0b6b45e	proprietario	2026-11-10		docs: prompt de execução integral dos 179 requisitos e 18 domínios
+66	open	false	false	docs/prompt-financeiro-real-20261110	9216f92	84ecefe	proprietario	2026-11-10		docs: prompt para financeiro real e conclusão do planejamento
+64	closed	true	false	fix/usuarios-teste-gerente-20261110	c6480d5	eb0a947	proprietario	2026-11-10	2026-11-10	fix(banco): vincular gerente junto aos usuários de teste
+61	closed	true	false	docs/skill-engenheiro-senior-ora5g-2026-11-10	c643b9a	9579398	proprietario	2026-11-10	2026-11-10	docs: instalar skill de engenharia sênior Ora 5G e prompt de leitura para Claude
+33	open	false	false	docs/revisao-web-nogle-2026-11-08	290f111	9b1109e	proprietario	2026-11-08		Revisão Nogle e merges: 11 lojas, transferências e perguntas da API
+25	closed	true	false	docs/auditoria-claude-code-2026-11-08	f472635	7f5fd41	proprietario	2026-11-08	2026-11-08	docs: auditoria e execução prioritária do núcleo operacional
+15	closed	true	false	docs/configuracao-e-transicao-2026-11-07	5f4dec7	56ec9de	proprietario	2026-11-07	2026-11-08	docs: auditoria funcional do front-end, backend e Supabase
+8	closed	true	false	docs/analise-sistemas-2026-11-07	173fd5c	a152516	proprietario	2026-11-07	2026-11-07	docs: análise de sistemas, aderência ao escopo e andamento da Ora 5G
+1	closed	true	false	feature/ORA-002-esqueleto-monorepo	e4d386f	297b1f2	proprietario	2026-11-06	2026-11-07	feat(ORA-002): esqueleto do monorepo com a página /saude

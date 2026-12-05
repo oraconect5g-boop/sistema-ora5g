@@ -1,0 +1,6 @@
+0d21d07f5a258a97d9ac7966d4e88a3fbca8f3f9|2026-12-03 17:38|ensaio local, não enviar: a contagem do inventário em 244 (#113 + #116)|cnpj-unidade-base composto-1740-sobre-8aec4d7 
+a7d84a781922adbeedc1c196e9ceb614a9f99131|2026-11-28 08:38|fix(nfe55-b2): higiene do esquema e o pedido para reabrir quando o cliente ou a venda mudou|feat/nfe55-b2-cadastro-fiscal 
+7b3d927c431a4171291c78944f5ef7f7c29d8652|2026-11-28 08:25|feat(nfe55-b2): aplica sem mudança o rascunho B2 de referência (anexo 01 de 28/11, base c37900b)|feat/nfe55-b2-cadastro-fiscal 
+40a21de5088c1b6a4d1fb1b0426a364b7f04ebaf|2026-11-28 08:25|chore(nfe55-b): traz só o B do #116 (c37900b) para a base publicada 26ada0c, desligado|feat/nfe55-b2-cadastro-fiscal 
+37c571400c038975a7d4b5d40456fe27390971b7|2026-11-19 10:00|wip(j1-a): a prova #11, o login de verdade com a conta de teste no site no ar|feat/J1-a-login-real 
+96566d3708024a187443a08d373443a78e5f9a98|2026-11-18 16:43|wip(contas-a): as contas bancárias de cada empresa, com o saldo pelo extrato|feat/CONTAS-a-contas-bancarias 

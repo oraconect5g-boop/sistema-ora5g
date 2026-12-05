@@ -1,0 +1,259 @@
+{
+ "pacote": "CLAUDE_CONSOLIDACAO_ORA5G",
+ "pedido": "ORA 5G — Auditoria forense de versões, recuperação de código e planejamento da consolidação definitiva",
+ "sha_auditado": "56a17da6453817e7dade376b572eb4908f19bac5",
+ "publicacao_registrada": "4833be4 (branch registro/publicacoes); build 2026-12-04T21:37:07Z",
+ "ambiente": {
+  "servidor": "Ora Dev",
+  "banco": "Supabase ora5g-dev (só leitura: list_migrations, execute_sql de consulta)",
+  "dominio": "ora5g.com.br (/saude/versao, só GET)",
+  "github": "espelho por git clone --mirror em ~/relatorios/_espelho-consolidacao-05dez.git; PRs pelo conector (só leitura)"
+ },
+ "data": "2026-12-05",
+ "gerado_em": "2026-12-05T12:22:22-03:00",
+ "ponto_de_partida": "CLAUDE_ESTADO_ATUAL_ORA5G (branch docs/estado-atual-ora5g-05dez, caca579), números conferidos de novo",
+ "fontes": [
+  "repositório /home/dev/sistema-ora5g e 275 worktrees",
+  "espelho do GitHub: 344 branches, 66 PRs (+20 refs de merge)",
+  "~/ci (272 clones, 60 worktrees, 290 entradas sem Git)",
+  "~/homologacao/versoes (239 builds de 235 commits)",
+  "~/entrada e ~/.claude/uploads (patches do Bob e pacotes do Codex)",
+  "~/relatorios/provas",
+  "~/planos/fechamento-04dez/CHECKPOINT.md",
+  "Supabase ora5g-dev: 172 migrations, 429 funções públicas",
+  "docs/aceite e status dos 179 requisitos na main"
+ ],
+ "comandos": [
+  "git for-each-ref / rev-parse / merge-base --is-ancestor",
+  "git cherry e git patch-id --stable (equivalência de patch)",
+  "git merge-tree --write-tree (conflito sem tocar worktree)",
+  "git apply --cached --check com GIT_INDEX_FILE temporário no espelho",
+  "git worktree list --porcelain; git status --porcelain em cada worktree",
+  "git log --diff-filter=D; grep de create/drop function nas migrations",
+  "du -sh (armazenamento)",
+  "18_EVIDENCIAS/scripts: versoes.py, modulos.py, cobertura_patch.py, gerar_csvs.py, gerar_csvs2.py"
+ ],
+ "itens_inacessiveis_ou_nao_encontrados": [
+  "arquivo 'Base Operacional v1.1' (citado em documentos; não existe no servidor nem no GitHub)",
+  "pacote BOB_ESTADO_ATUAL_ORA5G (não encontrado)",
+  "conteúdo de .env e chaves: não lido, por regra",
+  "conteúdo das provas com dados de cliente: não copiado"
+ ],
+ "skills": {
+  "ponytail": "ativa, nível lite (auditoria só de leitura)",
+  "sistema-supercell": "contexto do projeto"
+ },
+ "restricoes_respeitadas": [
+  "nenhum código reescrito ou implementado",
+  "nenhum merge, commit, push ou PR neste pedido",
+  "nenhuma publicação",
+  "nenhuma migration aplicada",
+  "nenhuma permissão alterada",
+  "nenhuma operação comercial",
+  "nenhuma versão, worktree, cache ou arquivo apagado",
+  "nenhuma sessão interrompida",
+  "main não modificada",
+  "plano de consolidação não executado",
+  "sem credenciais, dados pessoais ou conteúdo de .env nos arquivos"
+ ],
+ "pastas_auxiliares_fora_do_pacote": [
+  "~/relatorios/_espelho-consolidacao-05dez.git (espelho, 23 MB)",
+  "~/relatorios/_trabalho-consolidacao-05dez (zips descompactados e índice temporário)"
+ ],
+ "contagens_principais": {
+  "refs": 700,
+  "shas_distintos": 362,
+  "ancestrais_da_main": 324,
+  "conteudo_igual_a_main": 2,
+  "documentacao_exclusiva": 15,
+  "codigo_exclusivo": 21,
+  "commits_locais_fora_das_remotas": 6,
+  "worktrees_com_alteracoes": 0,
+  "requisitos": {
+   "denominador": 179,
+   "Somente homologação": 81,
+   "Dependência externa": 52,
+   "Decisão de negócio": 33,
+   "Configuração": 10,
+   "Recuperação de código existente": 1,
+   "Integração de componentes existentes": 1,
+   "Desenvolvimento realmente novo": 1,
+   "Correção pontual": 0,
+   "Adaptação ao banco atual": 0,
+   "Não verificado": 0,
+   "código novo depois do parceiro": 7
+  }
+ },
+ "arquivos": [
+  {
+   "arquivo": "00_RESUMO_EXECUTIVO.md",
+   "bytes": 9486,
+   "sha256": "f123fdae5ab571df57254e5787d07d85b5ffa8c3a4c11f6d7188c2242d0ad063"
+  },
+  {
+   "arquivo": "01_INVENTARIO_DE_VERSOES.csv",
+   "bytes": 261198,
+   "sha256": "143e934e5fc2f3a8aac50278dfb6140e8496d25d1fd705b3c5bc081a7a82ffb9"
+  },
+  {
+   "arquivo": "02_HISTORICO_EVOLUTIVO_DOS_MODULOS.md",
+   "bytes": 9745,
+   "sha256": "e1f79ed6dd07e97dc0d7e8275e1f33d84a71d9fff1985a047e51388bf34bb921"
+  },
+  {
+   "arquivo": "03_MATRIZ_DE_FUNCOES_E_IMPLEMENTACOES.csv",
+   "bytes": 11779,
+   "sha256": "b8fc1e843d02a7ec5e914af762460e7b81d9983803a1a7354ae0bdcfd5edd27c"
+  },
+  {
+   "arquivo": "04_DUPLICACOES_E_REGRESSOES.csv",
+   "bytes": 5066,
+   "sha256": "f7ac5e830a5e8b9c0b81c342cb9b97be17a5264d5f42e380e7560c371a2ed317"
+  },
+  {
+   "arquivo": "05_AUDITORIA_DE_PRS_E_PATCHES.csv",
+   "bytes": 43026,
+   "sha256": "ff2262d9196a96506e13ac672957fc932c45212596f8a91cfb0aa44e53632ad5"
+  },
+  {
+   "arquivo": "06_TRABALHOS_LOCAIS_RECUPERAVEIS.csv",
+   "bytes": 4241,
+   "sha256": "2c9322d751a12e2e53c58d1c3990bfb2b2c4bd3f5474bb6db7b77bac4709e99d"
+  },
+  {
+   "arquivo": "07_COMPATIBILIDADE_COM_BANCO.md",
+   "bytes": 5347,
+   "sha256": "52a466f9a44918385f6ee17d8d906aa387a7660cb1590d1aabe22ef3087ed024"
+  },
+  {
+   "arquivo": "08_DEPENDENCIAS_ENTRE_MODULOS.csv",
+   "bytes": 3551,
+   "sha256": "0f4fdb530b8ee176ebed9e200e8009447d43485d7d665a8ee9634bf4a51e2a5f"
+  },
+  {
+   "arquivo": "09_MATRIZ_DE_REAPROVEITAMENTO_179.csv",
+   "bytes": 111529,
+   "sha256": "e6bccfcf531d0b7247bef154f8d81ae2b3717f2908db556f610e32da20453920"
+  },
+  {
+   "arquivo": "10_CONSOLIDACAO_DAS_15_JORNADAS.csv",
+   "bytes": 5702,
+   "sha256": "34aa382f5c49f4e62b6c57af3acfc60990c06ddd004409ccf41e43176354ac97"
+  },
+  {
+   "arquivo": "11_REAPROVEITAMENTO_VISUAL.md",
+   "bytes": 4720,
+   "sha256": "24f9571e1d28377e5ca9f9445d3d63906fbd0cb3427a9df401a69e315e9d48f9"
+  },
+  {
+   "arquivo": "12_INVENTARIO_DE_ARMAZENAMENTO.csv",
+   "bytes": 2971,
+   "sha256": "48adac4ef70e365d6f21dd08bd1fc2a3330238d5e948819c00c7fb02040d8ca6"
+  },
+  {
+   "arquivo": "13_COMPARACAO_DAS_ESTRATEGIAS.md",
+   "bytes": 3808,
+   "sha256": "c7e3e9da736f840c8cb53988b59437eec01e9478fef270037cec826c1644651c"
+  },
+  {
+   "arquivo": "14_BASE_RECOMENDADA.md",
+   "bytes": 2495,
+   "sha256": "7c0daab136c97b3663c8d32ca4b554855f5c60c5b549cd0b747a9b1ae2d0403c"
+  },
+  {
+   "arquivo": "15_PLANO_DE_CONSOLIDACAO.md",
+   "bytes": 4949,
+   "sha256": "10d925bf3ef342aa5220022e6bbfda0011c4a7fc688a077d97777c89f675f312"
+  },
+  {
+   "arquivo": "16_O_QUE_REALMENTE_FALTA_DESENVOLVER.md",
+   "bytes": 3680,
+   "sha256": "c87de1cfc858345a8baaa8eb9795e19077f454d54ef6c02397647e12e5961bb2"
+  },
+  {
+   "arquivo": "17_PLANO_DE_TESTES_E_REVERSAO.md",
+   "bytes": 3641,
+   "sha256": "1660fcaba5adfaa1100f921e0b073743cbce263842b8bd62acaf1003fac82af0"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/ci-pastas.tsv",
+   "bytes": 16769,
+   "sha256": "94b1d5fe1f16416869edaa8856ab08687f4e037416464682ad2fb6d2327054d2"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/commits-locais-fora-das-remotas.txt",
+   "bytes": 1051,
+   "sha256": "0fc80b477bbe06948a6f646c3e88c44b843dc6a999eaef1151fbe8cae363b353"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/du-armazenamento.txt",
+   "bytes": 16957,
+   "sha256": "89741b7ee2ddb32ff60f1bf3874a9c2db342432d61c223078bc5ce57ad4c8233"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/matriz179-reaproveitamento-resumo.json",
+   "bytes": 789,
+   "sha256": "66fc49571af9b4b95e3b27de6cd715001a89d86a83500b63fe62470263c10f1a"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/modulos-historico.json",
+   "bytes": 36378,
+   "sha256": "bb55f8302aafcbb62e6ab9e0378e9f38c2f61f8f5dbf477aa1dce6d96d3cd707"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/patches-cobertura.txt",
+   "bytes": 8707,
+   "sha256": "8822e74a39f0ee0d86832558ee01c70a1ae26838310f19ebd9cf167a09129bd1"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/patches-contra-main.tsv",
+   "bytes": 7420,
+   "sha256": "03f67c65c33ff5489f282658be85e91adc972f870aae4c1a6ae20d416055ac4f"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/prs-github-05dez.tsv",
+   "bytes": 10913,
+   "sha256": "c7273f7878aa1ecdef3da22f56fcf2fec381156469fec17353395b74b9611d4a"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/scripts/cobertura_patch.py",
+   "bytes": 1099,
+   "sha256": "4476a1d0f1a49809d3c1e64c788364b2f1769dee323bd92925a9c65fd53c5865"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/scripts/gerar_csvs.py",
+   "bytes": 33885,
+   "sha256": "ed635df2fe2e66113fda1b1374ca4635592f4fa49ca6710265faf78f428e0c03"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/scripts/gerar_csvs2.py",
+   "bytes": 22132,
+   "sha256": "0dc195b6c106f379ef398373ba1829b1c178f734421da8a8b32406d7a16b7c62"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/scripts/modulos.py",
+   "bytes": 7164,
+   "sha256": "64172654114532eaaead6cdd9c857d102a648cfa92ca4e808200559bcd585128"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/scripts/versoes.py",
+   "bytes": 5126,
+   "sha256": "e291ec303c9485a66d8b8f687d4e5b130421fe0edd70da969be72a37e881786f"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/versoes-brutas.csv",
+   "bytes": 153545,
+   "sha256": "5d21e44f313be9dcee85642da8a5ea5e2f3dc009804b1e75dba72f26fa386c90"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/worktrees-com-alteracoes.txt",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "arquivo": "18_EVIDENCIAS/worktrees-porcelain.txt",
+   "bytes": 31568,
+   "sha256": "e50f438a6de9039fa2494f2457546d14b5f4114b3a843c9cadda83109d60ce9a"
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+# SHA 56a17da (main = servida = registrada 4833be4) · ambiente: Ora Dev + Supabase ora5g-dev · data 05/12/2026 · fonte: du -x -k -d1 (ionice -c3) em /home/dev, /home/dev/ci e ~/homologacao/versoes às 12:03; df -h
+pasta,gb,categoria,conteudo,codigo_exclusivo,reconstruivel,politica_sugerida
+/home/dev/homologacao,300.7,Builds publicados,"239 pastas de 235 commits; cada uma ≈1,2 GB node_modules + 0,2 GB .next + ~10 MB de código; todos os commits estão no GitHub",não,reconstruível (git checkout + npm ci + build),manter a versão no ar + 3 anteriores + as registradas em registro/publicacoes do último mês
+/home/dev/ci,99.6,Cópias do CI,272 clones + 60 worktrees + 13 cópias + logs; 1 clone com 2 commits locais idênticos à main,não (conferido por commit),reconstruível,apagar node_modules das cópias com mais de 7 dias depois do lote integrado; manter as provas (.saida/.log)
+/home/dev/.claude,3.6,"Sessões, uploads e memória",uploads com patches/ZIPs do Bob e do Codex (exclusivos!),SIM (uploads 4a69f6c3),não reconstruível,preservar; copiar os 4 patches do Bob para ~/relatorios
+/home/dev/teste-publicacao,3.3,Teste de publicação,cópia de ensaio,não verificado,provável cópia,conferir antes de qualquer limpeza
+/home/dev/ora5g-connect,2.9,Outro projeto/serviço (Connect),não auditado nesta etapa,não verificado,—,conferir com o proprietário
+/home/dev/.npm,1.9,Cache npm,cache,não,reconstruível,limpar com npm cache clean quando faltar disco
+/home/dev/.cache,1.4,Caches (Playwright etc.),navegadores do Playwright,não,reconstruível,manter o Chromium em uso
+/home/dev/sistema-ora5g,1.2,Repositório principal,Git + checkout em branch antiga,histórico Git (todo no GitHub),—,manter
+/home/dev/.local,0.6,Ferramentas do usuário,binários,não,reconstruível,manter
+/home/dev/relatorios,0.1,Relatórios e provas,"provas, pacotes, espelho desta auditoria",SIM (provas),não reconstruível,preservar
+/home/dev/ferramentas,0.0,Outros,,não verificado,,
+/home/dev/entrada,0.0,Entradas do proprietário,"XLSX da Rein (privado), kits, patches do Codex",SIM,não reconstruível,preservar (dados privados)
+/home/dev/leitura-pr104,0.0,Outros,,não verificado,,
+/home/dev/.ora-approved-skills-9930295fc43e44a3b911d44cad2d101b,0.0,Outros,,não verificado,,
+/home/dev/kpa-asaas-sandbox,0.0,Outros,,não verificado,,
+/home/dev/planos,0.0,Outros,,não verificado,,
+/home/dev/.ssh,0.0,Outros,,não verificado,,
+/home/dev/.claude-install-kpa.RTNXwe,0.0,Outros,,não verificado,,
+/home/dev/.fontconfig,0.0,Outros,,não verificado,,
+/home/dev/.config,0.0,Outros,,não verificado,,
+/home/dev/.supabase,0.0,Outros,,não verificado,,
+/home/dev/.bashrc.d,0.0,Outros,,não verificado,,
+/ (disco),431 de 503,uso total 90%,df -h às 12:00 de 05/12,,,meta: abaixo de 70%; nada foi apagado nesta auditoria
+"/tmp (loop 3,9 GB)","1,0",temporário do CI,node-compile-cache e ora5g-pg-*,não,sim,limpar caches velhos antes dos 13 passos

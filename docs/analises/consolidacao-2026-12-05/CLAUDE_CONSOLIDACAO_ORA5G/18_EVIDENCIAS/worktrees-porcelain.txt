@@ -1,0 +1,1100 @@
+worktree /home/dev/sistema-ora5g
+HEAD 5775f60fb3ce204b246b656773f38a426bd4ae8a
+branch refs/heads/fix/residuos-codex-2026-11-07
+
+worktree /home/dev/ci/busca-cliente
+HEAD 84d3b821a739aceba963e00c5ed20c0c8200d413
+branch refs/heads/fix/busca-cliente-fora-de-ordem-03dez
+
+worktree /home/dev/ci/cnpj-unidade-base
+HEAD 4252628b7c4dadae62debc9e60601461448482c8
+branch refs/heads/cnpj-unidade-base
+
+worktree /home/dev/ci/composto-113-116
+HEAD 0d21d07f5a258a97d9ac7966d4e88a3fbca8f3f9
+branch refs/heads/composto-1740-sobre-8aec4d7
+
+worktree /home/dev/ci/docs-claude-02dez
+HEAD 2e72b9fac4e621856be621dc6dc181d585cead63
+branch refs/heads/docs/claude-fila-oficial-02dez
+
+worktree /home/dev/ci/estado-atual-05dez
+HEAD caca5791daebc967703b76dc6a2999c4844e25cb
+branch refs/heads/docs/estado-atual-ora5g-05dez
+
+worktree /home/dev/ci/fiscal-b
+HEAD a7d84a781922adbeedc1c196e9ceb614a9f99131
+branch refs/heads/feat/nfe55-b2-cadastro-fiscal
+
+worktree /home/dev/ci/integrar-124-125
+HEAD 3fe09682b424d61168cbfadb509ac9485a7d7214
+detached
+
+worktree /home/dev/ci/integrar-126-127
+HEAD b756ca324a89a57977242ffd253f5ff14b8bf7bf
+detached
+
+worktree /home/dev/ci/integrar-128
+HEAD f837e14c5c66462cf2814e04f3cb69b09fe6bb04
+detached
+
+worktree /home/dev/ci/integrar-140
+HEAD d74e2b0069c8eab7cdc68ad24622f5581357bece
+detached
+
+worktree /home/dev/ci/integrar-141
+HEAD 7050b5c98e5927b7216558b55e4ef3fecf05b045
+detached
+
+worktree /home/dev/ci/integrar-141-8d95c24
+HEAD 8719ea1d5335b14a48a14a36025de6dc648f7e45
+detached
+
+worktree /home/dev/ci/integrar-141-sobre-142
+HEAD a44bb5c88ffcc84b62c5e47318174ad09aa4d470
+detached
+
+worktree /home/dev/ci/integrar-141-sobre-144
+HEAD 8aec4d7861bc9e2436950eb13d7493c4d3d2f1d1
+detached
+
+worktree /home/dev/ci/integrar-142
+HEAD 06663e00ee844e0c5d1629602b87751bb4891268
+detached
+
+worktree /home/dev/ci/integrar-142-sobre-v6
+HEAD 84281cd403ceaf30046ed401c19cca8c3a8a8266
+detached
+
+worktree /home/dev/ci/integrar-143
+HEAD 95b75c4c5321b9eab3a078ae6391552fa0e1387d
+detached
+
+worktree /home/dev/ci/integrar-143-144
+HEAD 26eddfb0e105384619b3aa589f58cf99e0a16667
+detached
+
+worktree /home/dev/ci/integrar-143-144-b
+HEAD 13db0522c57872c0f4c3c7ac2cd0c817eabf67c6
+detached
+
+worktree /home/dev/ci/integrar-144
+HEAD f9b5b5ed040a060c5734dc361424c7c9542efd6b
+detached
+
+worktree /home/dev/ci/integrar-d017
+HEAD 4df80c8a56bacf4adfeb74169d088afb5e07d537
+detached
+
+worktree /home/dev/ci/integrar-d017-so
+HEAD 369727bcc9b626cc2f7fc90be8d203966fd338ec
+detached
+
+worktree /home/dev/ci/integrar-fin006
+HEAD 71b06dedcbf7f0dcd74a9e40d72ad44e990e02f4
+detached
+
+worktree /home/dev/ci/loja-v6
+HEAD 7f78fd8950242862875f481977f7ae79945f6c12
+branch refs/heads/feat/loja-v6-03dez
+
+worktree /home/dev/ci/merge-main
+HEAD fc36666d7d5749acc03b233e457dd4ab9cbe74cd
+detached
+
+worktree /home/dev/ci/pdv
+HEAD c37900bf35d944e2f641ab0b613142e9fa10bc41
+branch refs/heads/feat/nfe-55-fluxo-interno
+
+worktree /home/dev/ci/pr-connect-recarga
+HEAD 4855a38dce84254be656fd63623640a0adaea1d2
+branch refs/heads/fix/connect-recarga-qr-01dez
+
+worktree /home/dev/ci/pr-d017
+HEAD 8b3852147b2e2c3d1d24533f9d5724769068c357
+detached
+
+worktree /home/dev/ci/pr-fin006
+HEAD 25f5f4e1aafbc6a0b6df97a439e6f2c048518eef
+detached
+
+worktree /home/dev/ci/pr-trf-leitor
+HEAD 8005a370d571ef9d33844d470b5c120fbab325df
+detached
+
+worktree /home/dev/ci/pr111
+HEAD 763ca0f96678f1caa79beede85c4dabd674c080f
+branch refs/heads/pr111-correcao
+
+worktree /home/dev/ci/site-v6
+HEAD 6650bb3ca873acbc4d87a9fdc26e4be499467697
+branch refs/heads/feat/site-v6-02dez
+
+worktree /home/dev/ci/v6-foco
+HEAD 8d95c24197b292e52f2f2144425e3846a89f40e1
+branch refs/heads/fix/v6-foco-menu-03dez
+
+worktree /home/dev/ci/varredor-travas
+HEAD 75395fa00563d7d148aa19e21f3898687357f1b9
+branch refs/heads/fix/varredor-travas-01dez
+
+worktree /home/dev/homologacao/versoes/003421d-72ce229a1fe9
+HEAD 003421d83985f68b04db200c4a168e2872ebd836
+detached
+
+worktree /home/dev/homologacao/versoes/01f3587-72ce229a1fe9
+HEAD 01f3587529bd8a11bf5c9424720131efbac5dcad
+detached
+
+worktree /home/dev/homologacao/versoes/0292c69-9517faba2e7c
+HEAD 0292c69e4b3a5dffca770f9dc2b84f9cd21449e8
+detached
+
+worktree /home/dev/homologacao/versoes/02da4ea-9517faba2e7c
+HEAD 02da4ead5fa8929df9eb9e0c52027d8bb7bed820
+detached
+
+worktree /home/dev/homologacao/versoes/03123d0-796ebd6f2fde
+HEAD 03123d042f0d51493a17eec449967a5a48124a59
+detached
+
+worktree /home/dev/homologacao/versoes/0434cb5-72ce229a1fe9
+HEAD 0434cb50e11ab4002845f2838a5b1331fd80d3b4
+detached
+
+worktree /home/dev/homologacao/versoes/053cdc4-e8652c6b364a
+HEAD 053cdc4cdff6e8f3dc0b23cde9b8ca5fcb199e2b
+detached
+
+worktree /home/dev/homologacao/versoes/05a104a-9517faba2e7c
+HEAD 05a104af8a4027cc00b5f1230e7e9a94e672914c
+detached
+
+worktree /home/dev/homologacao/versoes/06663e0-e8652c6b364a
+HEAD 06663e00ee844e0c5d1629602b87751bb4891268
+detached
+
+worktree /home/dev/homologacao/versoes/066cfaa-e8652c6b364a
+HEAD 066cfaa6c4e0ab9645803b382e76deeba1fbec04
+detached
+
+worktree /home/dev/homologacao/versoes/069d614-72ce229a1fe9
+HEAD 069d6141c26366f25c228886e27db6bf5bcd0474
+detached
+
+worktree /home/dev/homologacao/versoes/070dbb2-9517faba2e7c
+HEAD 070dbb2d922065325e22c7f304eb7006890e0d6f
+detached
+
+worktree /home/dev/homologacao/versoes/076e05f-9517faba2e7c
+HEAD 076e05f0992e9b6c8cc288eaeab28d2b6e48af07
+detached
+
+worktree /home/dev/homologacao/versoes/082e065-9517faba2e7c
+HEAD 082e0656dd08ea061f70ad93a8c6e532b28e327d
+detached
+
+worktree /home/dev/homologacao/versoes/087ef53-796ebd6f2fde
+HEAD 087ef53dd236f188d88a0dfcb078ffd2b76f4f02
+detached
+
+worktree /home/dev/homologacao/versoes/096c9bd-796ebd6f2fde
+HEAD 096c9bd036e133c186e29c7e08c0d66b03798641
+detached
+
+worktree /home/dev/homologacao/versoes/09d5a55-72ce229a1fe9
+HEAD 09d5a55b6ee80c46015c117cfe07bf9f12ce48c0
+detached
+
+worktree /home/dev/homologacao/versoes/0b6b45e-9517faba2e7c
+HEAD 0b6b45ebb3387862c3e8eeb61cdd86afa79a9d82
+detached
+
+worktree /home/dev/homologacao/versoes/0bfad91-796ebd6f2fde
+HEAD 0bfad91373523da64a7af41de211abf9794c76e6
+detached
+
+worktree /home/dev/homologacao/versoes/0c6ffd9-9517faba2e7c
+HEAD 0c6ffd93c5afccf6d385b5fe1752be3cee430ca9
+detached
+
+worktree /home/dev/homologacao/versoes/0cbeb89-e8652c6b364a
+HEAD 0cbeb89e7219740d3f05f1f5ae76431ce961d91d
+detached
+
+worktree /home/dev/homologacao/versoes/0e82715-e8652c6b364a
+HEAD 0e82715e921358b358c619c40fa8756e37fc0ce1
+detached
+
+worktree /home/dev/homologacao/versoes/11c534f-d3309662d32e
+HEAD 11c534fb0650f27743874c71ad72d79ee9c4c222
+detached
+
+worktree /home/dev/homologacao/versoes/13fca19-796ebd6f2fde
+HEAD 13fca19bca3fdbd79f6e924fbde500a2970c4b95
+detached
+
+worktree /home/dev/homologacao/versoes/14fe77d-72ce229a1fe9
+HEAD 14fe77d7060d7e401308db473550672f35ba0ae0
+detached
+
+worktree /home/dev/homologacao/versoes/19ac570-72ce229a1fe9
+HEAD 19ac57050017ec8f593fc69e0ff9233fbbc691ab
+detached
+
+worktree /home/dev/homologacao/versoes/22a47c4-9517faba2e7c
+HEAD 22a47c45cd212d7b8ac6f575fa1bef4ee0916f4d
+detached
+
+worktree /home/dev/homologacao/versoes/22a551c-9517faba2e7c
+HEAD 22a551c4a55b322eb3190a2717c5d9b7c1a1c080
+detached
+
+worktree /home/dev/homologacao/versoes/230a23b-9517faba2e7c
+HEAD 230a23b038ea91fb62e68a69eecc1302a3ccd252
+detached
+
+worktree /home/dev/homologacao/versoes/235c56c-2ee67fa836df
+HEAD 235c56c506accdc8d8e0b06d019365c3d958c0bc
+detached
+
+worktree /home/dev/homologacao/versoes/252bcad-a682cdee3c45
+HEAD 252bcad1dfbabdd6314311bbbe14df93e714744f
+detached
+
+worktree /home/dev/homologacao/versoes/26ada0c-e8652c6b364a
+HEAD 26ada0c87b3367189cfa461d662806584bc53eb0
+detached
+
+worktree /home/dev/homologacao/versoes/275d340-e8652c6b364a
+HEAD 275d340bbd8794ef547518d1078afd6061b5ebbe
+detached
+
+worktree /home/dev/homologacao/versoes/27b4f6e-a682cdee3c45
+HEAD 27b4f6eeb9b4b456b2283d9b365ebecc0901f6ef
+detached
+
+worktree /home/dev/homologacao/versoes/27bd799-9517faba2e7c
+HEAD 27bd799c108cc63bc01117866df386b2039ebcb0
+detached
+
+worktree /home/dev/homologacao/versoes/2864c0a-6ae296da4a63
+HEAD 2864c0aed388529352ace630065547d36b33153a
+detached
+
+worktree /home/dev/homologacao/versoes/28b3edb-9517faba2e7c
+HEAD 28b3edb90025e9f99eddafa2e4d1ac063fc8d51d
+detached
+
+worktree /home/dev/homologacao/versoes/2a1f6ce-72ce229a1fe9
+HEAD 2a1f6ce2a77b84482fca8a234fa58a3cd7d2b987
+detached
+
+worktree /home/dev/homologacao/versoes/2b604d3-9517faba2e7c
+HEAD 2b604d33eef3a423a60a592e639c949bdf15145a
+detached
+
+worktree /home/dev/homologacao/versoes/2c6c164-9517faba2e7c
+HEAD 2c6c16449a4dfd3f7239e006a8e71f9f973b20e4
+detached
+
+worktree /home/dev/homologacao/versoes/2e3fa24-796ebd6f2fde
+HEAD 2e3fa24aca23ce585e07bff8c7e2388134abab26
+detached
+
+worktree /home/dev/homologacao/versoes/2efe8cc-a682cdee3c45
+HEAD 2efe8cca0a7c2aedfbae31552030cc710db36ed8
+detached
+
+worktree /home/dev/homologacao/versoes/3095891-9517faba2e7c
+HEAD 30958915040dd97a58ea5c87cd30033badb5127a
+detached
+
+worktree /home/dev/homologacao/versoes/309a7ac-9517faba2e7c
+HEAD 309a7ace9bb1aa8e5970468527a54cdc8c7bd753
+detached
+
+worktree /home/dev/homologacao/versoes/3135435-a682cdee3c45
+HEAD 31354358a1168c6fdf097abb806b1e8a093b1877
+detached
+
+worktree /home/dev/homologacao/versoes/3157e70-9517faba2e7c
+HEAD 3157e70e72aed31f1340785b22ac6d78263b8411
+detached
+
+worktree /home/dev/homologacao/versoes/3235772-796ebd6f2fde
+HEAD 323577208e8095085ae2ce8dc509b8a585e32bd4
+detached
+
+worktree /home/dev/homologacao/versoes/3244734-72ce229a1fe9
+HEAD 3244734675fa14fc466ddd4e97f5243608933ea2
+detached
+
+worktree /home/dev/homologacao/versoes/324d7b8-2ee67fa836df
+HEAD 324d7b869392b26f0f0048ec40db92557d3bdbe8
+detached
+
+worktree /home/dev/homologacao/versoes/329e736-72ce229a1fe9
+HEAD 329e7365896f17f95192d8843f11d8b3530b7f7b
+detached
+
+worktree /home/dev/homologacao/versoes/32efcc4-796ebd6f2fde
+HEAD 32efcc4d90a9d316eb1d8bcd2a690b3c2e492d4c
+detached
+
+worktree /home/dev/homologacao/versoes/3390f44-9517faba2e7c
+HEAD 3390f442997d77ffcb8341a91a089c44dec43b58
+detached
+
+worktree /home/dev/homologacao/versoes/363f844-72ce229a1fe9
+HEAD 363f84472203012d960761c760bdcdb349fd8dc9
+detached
+
+worktree /home/dev/homologacao/versoes/369727b-e8652c6b364a
+HEAD 369727bcc9b626cc2f7fc90be8d203966fd338ec
+detached
+
+worktree /home/dev/homologacao/versoes/3758823-6ae296da4a63
+HEAD 37588230ebc1f3380bd3053f041794e0f4b016a0
+detached
+
+worktree /home/dev/homologacao/versoes/376f0ff-d3309662d32e
+HEAD 376f0ffafa8c6926a263a67984100b2c2782686c
+detached
+
+worktree /home/dev/homologacao/versoes/379e27f-9517faba2e7c
+HEAD 379e27fbe1f5e500f31c221118834cb5aef12410
+detached
+
+worktree /home/dev/homologacao/versoes/37a2b03-a682cdee3c45
+HEAD 37a2b0352506f0d19ff30a8f9b772062640d0ea5
+detached
+
+worktree /home/dev/homologacao/versoes/37faa93-9517faba2e7c
+HEAD 37faa93e45a7ad67303c86e718ea024434afc7c6
+detached
+
+worktree /home/dev/homologacao/versoes/3839819-2ee67fa836df
+HEAD 3839819371725e5afd73148060a4f5b2c0cd7b23
+detached
+
+worktree /home/dev/homologacao/versoes/38fd013-72ce229a1fe9
+HEAD 38fd013429aff22a85ae93a3e57dce9887d922eb
+detached
+
+worktree /home/dev/homologacao/versoes/3c617c7-a682cdee3c45
+HEAD 3c617c70b4dc7e1b1a6c732371d4e5effd30b8a2
+detached
+
+worktree /home/dev/homologacao/versoes/3e198a6-9517faba2e7c
+HEAD 3e198a6057a50b5bd979bcd215f39a2177f6c187
+detached
+
+worktree /home/dev/homologacao/versoes/3e48808-9517faba2e7c
+HEAD 3e488081d4a89f7d931e38a5b8b20b802ed9c296
+detached
+
+worktree /home/dev/homologacao/versoes/3f4d904-6ae296da4a63
+HEAD 3f4d904e66cac1c93727cfb9c82f505fc6809493
+detached
+
+worktree /home/dev/homologacao/versoes/3f4d904-e8652c6b364a
+HEAD 3f4d904e66cac1c93727cfb9c82f505fc6809493
+detached
+
+worktree /home/dev/homologacao/versoes/3fd64b6-a682cdee3c45
+HEAD 3fd64b62f29222efcdaaf624c94c3fcb73a4a3ed
+detached
+
+worktree /home/dev/homologacao/versoes/3fe0968-e8652c6b364a
+HEAD 3fe09682b424d61168cbfadb509ac9485a7d7214
+detached
+
+worktree /home/dev/homologacao/versoes/4063f39-72ce229a1fe9
+HEAD 4063f39a05b4970a1c68c6d441da4cefc8637db0
+detached
+
+worktree /home/dev/homologacao/versoes/4070a8b-c432f00d835c
+HEAD 4070a8bd8ba0328f2767dc4ae98bd6ddae7aed73
+detached
+
+worktree /home/dev/homologacao/versoes/4131453-72ce229a1fe9
+HEAD 4131453cc8a731710dea2aaecf0734dd8ee48efa
+detached
+
+worktree /home/dev/homologacao/versoes/41d69f2-72ce229a1fe9
+HEAD 41d69f26b7c5fe7b8bd5b324433fae3895b95532
+detached
+
+worktree /home/dev/homologacao/versoes/42bd4a0-72ce229a1fe9
+HEAD 42bd4a07fd25a591b1482f589a9784d3da9fe6e8
+detached
+
+worktree /home/dev/homologacao/versoes/42bd4a0-776d5a437531
+HEAD 42bd4a07fd25a591b1482f589a9784d3da9fe6e8
+detached
+
+worktree /home/dev/homologacao/versoes/43ff5da-9517faba2e7c
+HEAD 43ff5da8afa4d7e2a727966963fcf9fc80a59aba
+detached
+
+worktree /home/dev/homologacao/versoes/440993e-9517faba2e7c
+HEAD 440993e70422d7d5a7cf0eb96a3a4ad57a6f955c
+detached
+
+worktree /home/dev/homologacao/versoes/452f4a0-9517faba2e7c
+HEAD 452f4a0da0c1c5a9a01df1fec64756267fb98cc9
+detached
+
+worktree /home/dev/homologacao/versoes/46638ee-9517faba2e7c
+HEAD 46638ee07acade6fc85cba3dc635416f3f74d836
+detached
+
+worktree /home/dev/homologacao/versoes/475ad3e-a682cdee3c45
+HEAD 475ad3eb0e9f79c9bcac671df239140c25402e54
+detached
+
+worktree /home/dev/homologacao/versoes/47f2c4f-a682cdee3c45
+HEAD 47f2c4f3816bfa6e5a3a03f7a4c4ca251b3f8e3a
+detached
+
+worktree /home/dev/homologacao/versoes/47ff2cf-9517faba2e7c
+HEAD 47ff2cff39c44cf8479183cf562e0a4bca57722f
+detached
+
+worktree /home/dev/homologacao/versoes/488844b-a682cdee3c45
+HEAD 488844b759d617ae042f5f7cc0b855f2d7a2b8b5
+detached
+
+worktree /home/dev/homologacao/versoes/48c5e00-c432f00d835c
+HEAD 48c5e009904fbb061f633032e71fc24d04ec3133
+detached
+
+worktree /home/dev/homologacao/versoes/49e4e4e-9517faba2e7c
+HEAD 49e4e4ec3a89d55ae6b328bc285920bb2a231a22
+detached
+
+worktree /home/dev/homologacao/versoes/4ba10ab-6ae296da4a63
+HEAD 4ba10ab7305fde180188f933e838c36605b20148
+detached
+
+worktree /home/dev/homologacao/versoes/4cd2bfd-e8652c6b364a
+HEAD 4cd2bfd658617a8772577b22d3fcfa8e48628bfc
+detached
+
+worktree /home/dev/homologacao/versoes/4d1f4f1-e8652c6b364a
+HEAD 4d1f4f1d8a9c7c8646b9e3cc8cbff69cb513642f
+detached
+
+worktree /home/dev/homologacao/versoes/4e1a5d1-d3309662d32e
+HEAD 4e1a5d1c592c3884312d37f34faafd25fa49e9e6
+detached
+
+worktree /home/dev/homologacao/versoes/4fd4446-e8652c6b364a
+HEAD 4fd44469462ea979641d248bcd626549e8b7ed53
+detached
+
+worktree /home/dev/homologacao/versoes/50fa702-9517faba2e7c
+HEAD 50fa70256eac877a15fb28b65c87a4bc93a35f74
+detached
+
+worktree /home/dev/homologacao/versoes/51417a8-9517faba2e7c
+HEAD 51417a8af70e1277328c78962fee2397a4d2a171
+detached
+
+worktree /home/dev/homologacao/versoes/52d0fff-2ee67fa836df
+HEAD 52d0fffb691f8327d6891e2d1f17a57277c2d485
+detached
+
+worktree /home/dev/homologacao/versoes/5334b6a-a682cdee3c45
+HEAD 5334b6a6dd61b4b80a2b027fe436b1a9ed7c349d
+detached
+
+worktree /home/dev/homologacao/versoes/538e9a0-72ce229a1fe9
+HEAD 538e9a0dab6dcc3e7539ae82a77b56469b65cfee
+detached
+
+worktree /home/dev/homologacao/versoes/5468d9e-d3309662d32e
+HEAD 5468d9e59d6a68587ba176fff178163eec81ff9c
+detached
+
+worktree /home/dev/homologacao/versoes/54ebbec-9517faba2e7c
+HEAD 54ebbecd449f42c21f195db5cf30cd174f5a39cc
+detached
+
+worktree /home/dev/homologacao/versoes/54efc74-9517faba2e7c
+HEAD 54efc74ffa03ca77377e4f02994157ff4e2a08a9
+detached
+
+worktree /home/dev/homologacao/versoes/5617351-72ce229a1fe9
+HEAD 56173519ba1996e553598fc275ed0551ac066115
+detached
+
+worktree /home/dev/homologacao/versoes/569eab8-796ebd6f2fde
+HEAD 569eab823c54798665e32ad313366b0a085c9966
+detached
+
+worktree /home/dev/homologacao/versoes/56a17da-e8652c6b364a
+HEAD 56a17da6453817e7dade376b572eb4908f19bac5
+detached
+
+worktree /home/dev/homologacao/versoes/56c4bde-9517faba2e7c
+HEAD 56c4bde003e719f3ea902c3335f7526b6d1f6a67
+detached
+
+worktree /home/dev/homologacao/versoes/5711cab-72ce229a1fe9
+HEAD 5711cab81bfc552fb18ee7493b88d1ff357603fe
+detached
+
+worktree /home/dev/homologacao/versoes/571465d-9517faba2e7c
+HEAD 571465d1520c710e2bb104441a1f0b5c09c4274e
+detached
+
+worktree /home/dev/homologacao/versoes/572e3a0-9517faba2e7c
+HEAD 572e3a0742e49db3d4b0c75cc5467b219cbcd477
+detached
+
+worktree /home/dev/homologacao/versoes/57ae0e5-9517faba2e7c
+HEAD 57ae0e53035c85ec29f42ecbbcfa8d31bf7fd7c9
+detached
+
+worktree /home/dev/homologacao/versoes/5bd0fd4-9517faba2e7c
+HEAD 5bd0fd465f74b83c45841151f27d7ddbc1a1f5de
+detached
+
+worktree /home/dev/homologacao/versoes/5d3a8ce-72ce229a1fe9
+HEAD 5d3a8ced3a14e187a3cdf63e38bb6bba9f0cb9ef
+detached
+
+worktree /home/dev/homologacao/versoes/5fc91b6-72ce229a1fe9
+HEAD 5fc91b60ebff4602c1297619d868ae55e048195f
+detached
+
+worktree /home/dev/homologacao/versoes/6008e45-e8652c6b364a
+HEAD 6008e45e631a1aa469bcae524b5df12d9ed20655
+detached
+
+worktree /home/dev/homologacao/versoes/60a9a8d-9517faba2e7c
+HEAD 60a9a8dc3e57ccef69f544849c53f256b9de36c7
+detached
+
+worktree /home/dev/homologacao/versoes/67a27db-796ebd6f2fde
+HEAD 67a27dbbfb6d141858a0607d7f31cfe568c67aa5
+detached
+
+worktree /home/dev/homologacao/versoes/67c22a2-9517faba2e7c
+HEAD 67c22a224f50a0eb829c87c55a610ae9002a94f2
+detached
+
+worktree /home/dev/homologacao/versoes/687d04e-9517faba2e7c
+HEAD 687d04e0f915ce2cbef630666e83c74ec4e0297f
+detached
+
+worktree /home/dev/homologacao/versoes/696f352-9517faba2e7c
+HEAD 696f352fbb0e1d87d286850df0375c200207d2db
+detached
+
+worktree /home/dev/homologacao/versoes/69bfab6-796ebd6f2fde
+HEAD 69bfab6bd398acef364c4d5a624520b3382d09c3
+detached
+
+worktree /home/dev/homologacao/versoes/69c95a3-e8652c6b364a
+HEAD 69c95a30c16c667d26532f5bc8c311c4aae4e600
+detached
+
+worktree /home/dev/homologacao/versoes/7015083-9517faba2e7c
+HEAD 701508380f7a32a82d50770282971097e55cd07c
+detached
+
+worktree /home/dev/homologacao/versoes/7026a16-a682cdee3c45
+HEAD 7026a168b8cc26100de945a3e69533c0af259bb3
+detached
+
+worktree /home/dev/homologacao/versoes/71bf338-72ce229a1fe9
+HEAD 71bf3387f9f29eba7bc5ca696d7f87f45b744ea8
+detached
+
+worktree /home/dev/homologacao/versoes/721e021-a682cdee3c45
+HEAD 721e021a9618fc10519438b19e21c62e901a6527
+detached
+
+worktree /home/dev/homologacao/versoes/728a7a4-e8652c6b364a
+HEAD 728a7a4ecf00c49ef9a6361667920b3b471ef4cb
+detached
+
+worktree /home/dev/homologacao/versoes/7594a52-72ce229a1fe9
+HEAD 7594a521088d74486f17849cc20d8e51f02c7333
+detached
+
+worktree /home/dev/homologacao/versoes/75e2e86-c432f00d835c
+HEAD 75e2e86f14e81c5b3adf3d9ef3c090beb7e6fc53
+detached
+
+worktree /home/dev/homologacao/versoes/75fc23a-72ce229a1fe9
+HEAD 75fc23ad6dc124efbfdf25befc618f24b3ea6c8d
+detached
+
+worktree /home/dev/homologacao/versoes/760a858-9517faba2e7c
+HEAD 760a858150eaf2908691be0725b5c589506c27d0
+detached
+
+worktree /home/dev/homologacao/versoes/7626f14-72ce229a1fe9
+HEAD 7626f14016cdc9f473bbd48c31b0ab97b8b60b7f
+detached
+
+worktree /home/dev/homologacao/versoes/7700211-9517faba2e7c
+HEAD 77002112c64408a29c1513030bfc11349a3d6dc5
+detached
+
+worktree /home/dev/homologacao/versoes/7a90956-9517faba2e7c
+HEAD 7a90956d5e8bb475d49da7e0c9c1f5ce2f9e4f8d
+detached
+
+worktree /home/dev/homologacao/versoes/7c23e07-e8652c6b364a
+HEAD 7c23e07415ae5848b6f093931629e2bdced6d052
+detached
+
+worktree /home/dev/homologacao/versoes/7c7bdf1-a682cdee3c45
+HEAD 7c7bdf19ca4531bbb7f1892264044ce185f4d053
+detached
+
+worktree /home/dev/homologacao/versoes/7cb7343-e8652c6b364a
+HEAD 7cb734379be0ee4f6a9a5e7f4d022149eb7c5ce1
+detached
+
+worktree /home/dev/homologacao/versoes/7db5c6c-72ce229a1fe9
+HEAD 7db5c6c45e7b877356ea3a8434a220eb8d57d693
+detached
+
+worktree /home/dev/homologacao/versoes/7dee004-9517faba2e7c
+HEAD 7dee004fea668b0725e876e08606511b9c0d507f
+detached
+
+worktree /home/dev/homologacao/versoes/7e1ff5f-796ebd6f2fde
+HEAD 7e1ff5f845c924f01d1008ee881ff95ed3557ab7
+detached
+
+worktree /home/dev/homologacao/versoes/818bc20-9517faba2e7c
+HEAD 818bc20de8426610ccf885acce0a3089a0770e62
+detached
+
+worktree /home/dev/homologacao/versoes/8334dda-9517faba2e7c
+HEAD 8334dda18d46caf65f56b006a6893c5a474befe8
+detached
+
+worktree /home/dev/homologacao/versoes/84ecefe-9517faba2e7c
+HEAD 84ecefea496afe1159f355e14491b995240a347e
+detached
+
+worktree /home/dev/homologacao/versoes/87c8dbe-a682cdee3c45
+HEAD 87c8dbea02ddfcab00de02513b0f9e67b87c7925
+detached
+
+worktree /home/dev/homologacao/versoes/89927dc-d3309662d32e
+HEAD 89927dc2a82f07cfd5a04fcee503d307ac1037f6
+detached
+
+worktree /home/dev/homologacao/versoes/8ac0e78-72ce229a1fe9
+HEAD 8ac0e781874a1ba0fee1688a153da5c3326a6a8b
+detached
+
+worktree /home/dev/homologacao/versoes/8aec4d7-e8652c6b364a
+HEAD 8aec4d7861bc9e2436950eb13d7493c4d3d2f1d1
+detached
+
+worktree /home/dev/homologacao/versoes/8b60d89-6ae296da4a63
+HEAD 8b60d897e38950bafdee25845ac29ed1762e496c
+detached
+
+worktree /home/dev/homologacao/versoes/8f7a458-9517faba2e7c
+HEAD 8f7a458c2b91dfca3ce98cbba4214739b62593cb
+detached
+
+worktree /home/dev/homologacao/versoes/9012f7f-796ebd6f2fde
+HEAD 9012f7f47c5b7454c4d6f355e7eb52235ce53741
+detached
+
+worktree /home/dev/homologacao/versoes/90612ac-9517faba2e7c
+HEAD 90612ac96e9bdf53b1d1fbf4453fbdc667f7f001
+detached
+
+worktree /home/dev/homologacao/versoes/92fe105-72ce229a1fe9
+HEAD 92fe10551b9ecfaf6463ce3452c1fa19135a8463
+detached
+
+worktree /home/dev/homologacao/versoes/93966d8-9517faba2e7c
+HEAD 93966d806e86279da4b1aad2e6ad71efe5cdafc7
+detached
+
+worktree /home/dev/homologacao/versoes/93f3a6d-a682cdee3c45
+HEAD 93f3a6d8dcd28d6cb784b529fda88a8d9ea9596c
+detached
+
+worktree /home/dev/homologacao/versoes/947a391-72ce229a1fe9
+HEAD 947a391de34612d4c129b9df06f655d814fe905d
+detached
+
+worktree /home/dev/homologacao/versoes/9495691-9517faba2e7c
+HEAD 94956918bdfc449d171ad907f93aa25cc6c42da5
+detached
+
+worktree /home/dev/homologacao/versoes/95b75c4-e8652c6b364a
+HEAD 95b75c4c5321b9eab3a078ae6391552fa0e1387d
+detached
+
+worktree /home/dev/homologacao/versoes/9652e20-72ce229a1fe9
+HEAD 9652e2066ab145b2a5552a8a1bb241399ff01b50
+detached
+
+worktree /home/dev/homologacao/versoes/96db1d6-9517faba2e7c
+HEAD 96db1d63e6211f37c0cc102d16a5ab6344b423a9
+detached
+
+worktree /home/dev/homologacao/versoes/9e47f60-72ce229a1fe9
+HEAD 9e47f6040246652cd7129dd6209c48500ca26e61
+detached
+
+worktree /home/dev/homologacao/versoes/9f064d8-a682cdee3c45
+HEAD 9f064d80260ca32df9d87ced9429b4d3f398577f
+detached
+
+worktree /home/dev/homologacao/versoes/a0ac5c5-a682cdee3c45
+HEAD a0ac5c5a5e828a998bcbec3ef36e1966f4871956
+detached
+
+worktree /home/dev/homologacao/versoes/a1100f7-72ce229a1fe9
+HEAD a1100f70c76de498b6c068205171a4bb0734ea52
+detached
+
+worktree /home/dev/homologacao/versoes/a2041b1-796ebd6f2fde
+HEAD a2041b1fb80a9b97f81846a1ad8b73aa04e5e16d
+detached
+
+worktree /home/dev/homologacao/versoes/a458b05-b3d5316faf2a
+HEAD a458b0559bc13cac1edfa20c749842f2acbf02cc
+detached
+
+worktree /home/dev/homologacao/versoes/a4cf325-9517faba2e7c
+HEAD a4cf3257753dfc1405ef41bcf2ce2a88cc341aab
+detached
+
+worktree /home/dev/homologacao/versoes/a5c039b-9517faba2e7c
+HEAD a5c039b01308b08dbadd894cd45b12940059d25b
+detached
+
+worktree /home/dev/homologacao/versoes/a7e3501-72ce229a1fe9
+HEAD a7e3501098d82e16c7c1bd3ac733e269ed7888c7
+detached
+
+worktree /home/dev/homologacao/versoes/aaedf0d-a682cdee3c45
+HEAD aaedf0d0ab4717e47cbc8837fbd9d49d75e9ae43
+detached
+
+worktree /home/dev/homologacao/versoes/abfa5e8-9517faba2e7c
+HEAD abfa5e8a9db483f2028d8a636f07bcad161c7508
+detached
+
+worktree /home/dev/homologacao/versoes/ac1d041-9517faba2e7c
+HEAD ac1d041a927d20528cb379de7c80aaee45ac6020
+detached
+
+worktree /home/dev/homologacao/versoes/ad4e377-9517faba2e7c
+HEAD ad4e377a0de2dd3a87fbe38dba0f2d536975c4b8
+detached
+
+worktree /home/dev/homologacao/versoes/ad6beb4-d3309662d32e
+HEAD ad6beb434c421e2f68940f94dca830e7bd06673c
+detached
+
+worktree /home/dev/homologacao/versoes/b061e86-72ce229a1fe9
+HEAD b061e86d56d7dd840618d3a2ce9ae0c629090273
+detached
+
+worktree /home/dev/homologacao/versoes/b1c60ba-9517faba2e7c
+HEAD b1c60ba871402b6d32da98de56cfcc68e91979a4
+detached
+
+worktree /home/dev/homologacao/versoes/b2d275b-72ce229a1fe9
+HEAD b2d275b25b7ea75f92e9da2faff657cd49664e3f
+detached
+
+worktree /home/dev/homologacao/versoes/b547bcb-9517faba2e7c
+HEAD b547bcb42933a88a30788d90ed3c99477f624540
+detached
+
+worktree /home/dev/homologacao/versoes/b5b6408-9517faba2e7c
+HEAD b5b6408af44a6b17be37ebae4d8ccd6ab02c2ea2
+detached
+
+worktree /home/dev/homologacao/versoes/b5d0b60-e8652c6b364a
+HEAD b5d0b603cf653790bbf4de088a962d75f5ac3e20
+detached
+
+worktree /home/dev/homologacao/versoes/b756ca3-e8652c6b364a
+HEAD b756ca324a89a57977242ffd253f5ff14b8bf7bf
+detached
+
+worktree /home/dev/homologacao/versoes/b8760d2-a682cdee3c45
+HEAD b8760d2973f210c1d6770602f08a3d09e27f6a61
+detached
+
+worktree /home/dev/homologacao/versoes/b9eec8d-9517faba2e7c
+HEAD b9eec8d32d9b3e6016fc3c494973ad194efe262d
+detached
+
+worktree /home/dev/homologacao/versoes/b9f370e-e8652c6b364a
+HEAD b9f370eaa8543c9b6d95f9429401e3533dce641e
+detached
+
+worktree /home/dev/homologacao/versoes/bdbd8b6-a682cdee3c45
+HEAD bdbd8b6c2c9b8a78a9c6b402d985d2298cc35a1a
+detached
+
+worktree /home/dev/homologacao/versoes/be8bf3c-e8652c6b364a
+HEAD be8bf3ce40ba9c1c092f5e57a4cd9071757e80aa
+detached
+
+worktree /home/dev/homologacao/versoes/bf5eaf5-a682cdee3c45
+HEAD bf5eaf50eecffa4503fac379b83ed7784581ff11
+detached
+
+worktree /home/dev/homologacao/versoes/bfb3125-2ee67fa836df
+HEAD bfb3125acd07f6cd5eb4df063cf57facb94b2732
+detached
+
+worktree /home/dev/homologacao/versoes/bfeff44-72ce229a1fe9
+HEAD bfeff442ee83af9d22b7350722e6f30bb21bff20
+detached
+
+worktree /home/dev/homologacao/versoes/bff87de-72ce229a1fe9
+HEAD bff87dea617f4060f6057f3cacda769b34bb0cac
+detached
+
+worktree /home/dev/homologacao/versoes/c1b8e60-72ce229a1fe9
+HEAD c1b8e6086d509f388e6080eb829af7a8b6ac316b
+detached
+
+worktree /home/dev/homologacao/versoes/c330d0d-a682cdee3c45
+HEAD c330d0d138a2357342d72800b7c80ffa6204882d
+detached
+
+worktree /home/dev/homologacao/versoes/c35c7c8-9517faba2e7c
+HEAD c35c7c8ead673cdec60efb1cf721f3a99e1e56c7
+detached
+
+worktree /home/dev/homologacao/versoes/c3f772a-9517faba2e7c
+HEAD c3f772a2adeca4c6059cc0811a8714f7f7cd00e5
+detached
+
+worktree /home/dev/homologacao/versoes/c494425-c432f00d835c
+HEAD c494425ffe7d61e45933e0c52e52fbc492d46299
+detached
+
+worktree /home/dev/homologacao/versoes/c6b6a33-9517faba2e7c
+HEAD c6b6a33cd018f778e304d3ed277a0da9f49ad636
+detached
+
+worktree /home/dev/homologacao/versoes/c75a3e7-9517faba2e7c
+HEAD c75a3e7f4c647f9f122c1389b9e550eaa319e06f
+detached
+
+worktree /home/dev/homologacao/versoes/c76631a-72ce229a1fe9
+HEAD c76631aab0aca72bc819b5ed3a1e42954e6ecbf3
+detached
+
+worktree /home/dev/homologacao/versoes/c87b1a8-9517faba2e7c
+HEAD c87b1a874b3810346908b9e7ac9bda52ef8f92d3
+detached
+
+worktree /home/dev/homologacao/versoes/c926d1d-9517faba2e7c
+HEAD c926d1dabec92a0eb0aebad24c3e47a571c5ba1a
+detached
+
+worktree /home/dev/homologacao/versoes/c92dc36-e8652c6b364a
+HEAD c92dc368fb2b6cf7f38cbc36f847848021586f50
+detached
+
+worktree /home/dev/homologacao/versoes/cb25b5e-9517faba2e7c
+HEAD cb25b5ee4b45d0094867d1a24ed55070b3b97907
+detached
+
+worktree /home/dev/homologacao/versoes/cc50523-a682cdee3c45
+HEAD cc50523fd6039fc78ee7ae93d7d712acadd45215
+detached
+
+worktree /home/dev/homologacao/versoes/ccdf342-796ebd6f2fde
+HEAD ccdf3422cbf90526ebcae63c79f952c3d4e110fb
+detached
+
+worktree /home/dev/homologacao/versoes/ce8b5db-72ce229a1fe9
+HEAD ce8b5db1f7f2bc56ab8ab046dfec1752d11c5067
+detached
+
+worktree /home/dev/homologacao/versoes/d27dd1a-a682cdee3c45
+HEAD d27dd1af5161f274fc7d097bc810ed8c9fe25969
+detached
+
+worktree /home/dev/homologacao/versoes/d2a4b75-72ce229a1fe9
+HEAD d2a4b75552806fe600f2f8a1d03341362773caa4
+detached
+
+worktree /home/dev/homologacao/versoes/d2a6e4f-72ce229a1fe9
+HEAD d2a6e4fb2efa569231d5ac253494901b8328c4ab
+detached
+
+worktree /home/dev/homologacao/versoes/d5c9fa5-9517faba2e7c
+HEAD d5c9fa5291016f0c5fa81fb3272f46051446a396
+detached
+
+worktree /home/dev/homologacao/versoes/d6265c7-9517faba2e7c
+HEAD d6265c7d58a641342cf98387bf245df634e96478
+detached
+
+worktree /home/dev/homologacao/versoes/d90e184-e8652c6b364a
+HEAD d90e184d642965be05df6e84da98923ab30b416d
+detached
+
+worktree /home/dev/homologacao/versoes/db1b8a0-9517faba2e7c
+HEAD db1b8a04844e0678aefc6015aaa047fb00c83431
+detached
+
+worktree /home/dev/homologacao/versoes/db1b8a0-d3309662d32e
+HEAD db1b8a04844e0678aefc6015aaa047fb00c83431
+detached
+
+worktree /home/dev/homologacao/versoes/dc12dce-796ebd6f2fde
+HEAD dc12dce9e7cae2c3d269ee56208b1b0942c199fa
+detached
+
+worktree /home/dev/homologacao/versoes/dd31e91-9517faba2e7c
+HEAD dd31e91465335b7ad4a4f1ff59e80f7981ddd78d
+detached
+
+worktree /home/dev/homologacao/versoes/ddb6cd6-a682cdee3c45
+HEAD ddb6cd6bbde4c38ea6eeffd4af1a5ee37543142f
+detached
+
+worktree /home/dev/homologacao/versoes/df3efcc-e8652c6b364a
+HEAD df3efccec36697aca073ee0a4dc02b75e0ff332d
+detached
+
+worktree /home/dev/homologacao/versoes/dff73fd-9517faba2e7c
+HEAD dff73fd3cb9a37db35906858bf8309511197825d
+detached
+
+worktree /home/dev/homologacao/versoes/e07a8ce-e8652c6b364a
+HEAD e07a8ceaceeaaf68aba6b805423f447735416e0f
+detached
+
+worktree /home/dev/homologacao/versoes/e603531-796ebd6f2fde
+HEAD e603531fe11a81b59871df7d81bf4ed958732ec7
+detached
+
+worktree /home/dev/homologacao/versoes/e607413-9517faba2e7c
+HEAD e607413a656d020f243bad6c49d2ea4b4cbd49ce
+detached
+
+worktree /home/dev/homologacao/versoes/e6d21ee-9517faba2e7c
+HEAD e6d21ee5d2313232079e35ef89e366d10648b87b
+detached
+
+worktree /home/dev/homologacao/versoes/e7d255a-9517faba2e7c
+HEAD e7d255a83e1b228ed9d563110ff26f15ebaca766
+detached
+
+worktree /home/dev/homologacao/versoes/e7f55b2-e8652c6b364a
+HEAD e7f55b2f0a4f8beaef4109307ab3a7ad40019131
+detached
+
+worktree /home/dev/homologacao/versoes/e86db02-72ce229a1fe9
+HEAD e86db023efd967173d82f139f2b251a0c0702005
+detached
+
+worktree /home/dev/homologacao/versoes/ec98b1b-9517faba2e7c
+HEAD ec98b1b6eac0a2ec7ecc0c58fcb72308f51fdd36
+detached
+
+worktree /home/dev/homologacao/versoes/ed1c7b0-72ce229a1fe9
+HEAD ed1c7b0b6901a0316ab0ab8162fe6c73e8e1e893
+detached
+
+worktree /home/dev/homologacao/versoes/ed37080-9517faba2e7c
+HEAD ed37080181b33bfd78bd20d55eb842a6e650c71a
+detached
+
+worktree /home/dev/homologacao/versoes/ee9604b-72ce229a1fe9
+HEAD ee9604b47d9a5252452ca4a52fd731df647134af
+detached
+
+worktree /home/dev/homologacao/versoes/eefda4c-e8652c6b364a
+HEAD eefda4c5c1540c00c28bba462c5d7cb731c945b3
+detached
+
+worktree /home/dev/homologacao/versoes/ef7f0ac-9517faba2e7c
+HEAD ef7f0acedfe475813e7f8af242e834ba50a38147
+detached
+
+worktree /home/dev/homologacao/versoes/f22ca11-9517faba2e7c
+HEAD f22ca11501c4659d4280ccab350bea89b2b86a7e
+detached
+
+worktree /home/dev/homologacao/versoes/f38a01e-9517faba2e7c
+HEAD f38a01efda3ae6630d998f8e3549e55a28d5ff24
+detached
+
+worktree /home/dev/homologacao/versoes/f3f1abc-72ce229a1fe9
+HEAD f3f1abcda15929566e13942e4af1ec3dd90a3907
+detached
+
+worktree /home/dev/homologacao/versoes/f4c806a-e8652c6b364a
+HEAD f4c806a2289d22f52e5fa3868e32bddb7008ea76
+detached
+
+worktree /home/dev/homologacao/versoes/f55856e-9517faba2e7c
+HEAD f55856e54e5016475320bdc108c009830007ff99
+detached
+
+worktree /home/dev/homologacao/versoes/f58e14e-e8652c6b364a
+HEAD f58e14ea07233ec7e44648c5ecea477231853d7c
+detached
+
+worktree /home/dev/homologacao/versoes/f63d0fb-e8652c6b364a
+HEAD f63d0fb26272a105d7661a7c8924f5c8ae85b016
+detached
+
+worktree /home/dev/homologacao/versoes/f78523f-9517faba2e7c
+HEAD f78523f9c888387cba8b06573e71344cf88a64e0
+detached
+
+worktree /home/dev/homologacao/versoes/f837e14-e8652c6b364a
+HEAD f837e14c5c66462cf2814e04f3cb69b09fe6bb04
+detached
+
+worktree /home/dev/homologacao/versoes/f9b5b5e-e8652c6b364a
+HEAD f9b5b5ed040a060c5734dc361424c7c9542efd6b
+detached
+
+worktree /home/dev/homologacao/versoes/fc36666-b56cc642a7df
+HEAD fc36666d7d5749acc03b233e457dd4ab9cbe74cd
+detached
+
+worktree /home/dev/homologacao/versoes/fc36666-e8652c6b364a
+HEAD fc36666d7d5749acc03b233e457dd4ab9cbe74cd
+detached
+
+worktree /home/dev/homologacao/versoes/fdaaee0-9517faba2e7c
+HEAD fdaaee077887086b17686f7186b2ad257cb9719a
+detached
+
+worktree /home/dev/homologacao/versoes/fdd19b1-9517faba2e7c
+HEAD fdd19b1ccb786f796e3acb69994dadf112199290
+detached
+
+worktree /home/dev/homologacao/versoes/fe31895-9517faba2e7c
+HEAD fe31895e333fd5109b5da4f270e4c3b73a5c9bc6
+detached
+
+worktree /home/dev/ora5g-connect
+HEAD 95ddddc5e7ceba88c828ed8bfb92fedbe33ed21b
+branch refs/heads/fix/AUD-f-connect-e-asaas
+

@@ -1,0 +1,1178 @@
+{
+ "Organização": {
+  "commits": 10,
+  "primeiro": [
+   "9a884ad8e7a8cbb61582789aa862b0fa14ca1183",
+   "2026-11-10 21:25",
+   "feat(lojas): cadastro, situação e configuração com vigência das lojas da rede (L2: ORA-ORG-001, ORA-ORG-008)"
+  ],
+  "ultimo": [
+   "a1e846792955326fb4b10c325fefd4aa92af95b9",
+   "2026-12-04 13:54",
+   "ORG-ELEG: a tela Lojas lê a liberação para vender pela regra do banco"
+  ],
+  "correcoes": 0,
+  "exemplos_correcoes": [],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 0,
+  "primeira_migration": "",
+  "ultima_migration": ""
+ },
+ "Funcionários": {
+  "commits": 7,
+  "primeiro": [
+   "bf3986bf50e51da78bf4a938bf6c8bec00e1e15e",
+   "2026-11-08 17:36",
+   "feat(plataforma): acesso real com loja do turno, equipe e acessos, convite e senha (ORA-006, pedido de 08/11)"
+  ],
+  "ultimo": [
+   "472e028dc9ebff261484606e1a70334f8f3a384a",
+   "2026-11-18 06:58",
+   "feat(vel-b): as permissões do molde da sessão, o preço em lote na busca do PDV e o Caixa em três rodadas"
+  ],
+  "correcoes": 0,
+  "exemplos_correcoes": [],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 0,
+  "primeira_migration": "",
+  "ultima_migration": ""
+ },
+ "Login": {
+  "commits": 31,
+  "primeiro": [
+   "1b7eb8190effb6863eab3938820ddabab729e868",
+   "2026-11-07 11:49",
+   "feat(plataforma): demonstracao com dados ficticios, login real e Supabase"
+  ],
+  "ultimo": [
+   "baffecd09203ab5cc74eb89aab4aa19f173a8d28",
+   "2026-11-29 13:39",
+   "feat(acesso): preparar pausa reversível do segundo fator do Ora"
+  ],
+  "correcoes": 7,
+  "exemplos_correcoes": [
+   [
+    "fceb37209a9bb318862a986fe1067c620abded21",
+    "2026-11-08 09:35",
+    "fix(plataforma): código de erro e filtros do endereço validados (REV-017, #16)"
+   ],
+   [
+    "bf450d976adc56f27c2449371acb2ecaab8c4ce9",
+    "2026-11-09 12:15",
+    "fix(acesso): lote 1 do prompt consolidado — #55, #27–#30, #45, #56 e matriz de reconciliação"
+   ],
+   [
+    "14b7ca9a7dd4cf2710ec8db7772f836b29c260cd",
+    "2026-11-14 10:47",
+    "fix(leituras): listas e planilhas completas abaixo do teto de linhas da API (B5: REV-PLAN-003; ORA-FIN-009, INV-001, CAT-011)"
+   ],
+   [
+    "63e26f78f61ef998acd1252c857e547e72fecc95",
+    "2026-11-15 13:06",
+    "fix(acesso): a troca de senha de quem tem o segundo fator passa antes pelo código (ORG-007a)"
+   ],
+   [
+    "8f15d3a327e8977b4bb37949099a00ba977ac76d",
+    "2026-11-16 07:02",
+    "fix(integridade): sino por pessoa, publicação conferida pela identidade, e-mail opcional na PayJoy e as migrations do INTEG-a aplicadas (#96, #99)"
+   ],
+   [
+    "21c7ab0f6cc6396c1ade9e6cf1a0e8a335ff3f20",
+    "2026-11-17 17:48",
+    "fix(avisos): o item \"Avisos no celular\" no menu de todas as telas"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 2,
+  "primeira_migration": "20261108202654_acesso_sessao_e_equipe.sql",
+  "ultima_migration": "20261116150000_sessao_molde_e_pdv.sql"
+ },
+ "Permissões": {
+  "commits": 36,
+  "primeiro": [
+   "bf3986bf50e51da78bf4a938bf6c8bec00e1e15e",
+   "2026-11-08 17:36",
+   "feat(plataforma): acesso real com loja do turno, equipe e acessos, convite e senha (ORA-006, pedido de 08/11)"
+  ],
+  "ultimo": [
+   "9a7ad66c0bc1bbb18567472df0c1cd52e65d5a78",
+   "2026-12-04 08:58",
+   "IA pela API da Claude: a tela /ia, a sugestão pronta para o atendimento e o ADR-031"
+  ],
+  "correcoes": 1,
+  "exemplos_correcoes": [
+   [
+    "63e26f78f61ef998acd1252c857e547e72fecc95",
+    "2026-11-15 13:06",
+    "fix(acesso): a troca de senha de quem tem o segundo fator passa antes pelo código (ORG-007a)"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 2,
+  "primeira_migration": "20261113184205_equipe_por_papel.sql",
+  "ultima_migration": "20261119134800_permissoes_numa_conta.sql"
+ },
+ "Página inicial": {
+  "commits": 39,
+  "primeiro": [
+   "bf3986bf50e51da78bf4a938bf6c8bec00e1e15e",
+   "2026-11-08 17:36",
+   "feat(plataforma): acesso real com loja do turno, equipe e acessos, convite e senha (ORA-006, pedido de 08/11)"
+  ],
+  "ultimo": [
+   "9a7ad66c0bc1bbb18567472df0c1cd52e65d5a78",
+   "2026-12-04 08:58",
+   "IA pela API da Claude: a tela /ia, a sugestão pronta para o atendimento e o ADR-031"
+  ],
+  "correcoes": 5,
+  "exemplos_correcoes": [
+   [
+    "c996ba6a4ae94d9482f23f4ae9e95ea0ee4f8702",
+    "2026-11-13 17:25",
+    "fix(inicio): contagem sem número não vira zero na pendência das saídas do caixa (L7c)"
+   ],
+   [
+    "506d6df89c3a4ca445ebf7a79965fef6aa28611b",
+    "2026-11-14 17:08",
+    "fix(inicio): janelas dos alertas fora do componente (regra de pureza do React) (L12f)"
+   ],
+   [
+    "8f15d3a327e8977b4bb37949099a00ba977ac76d",
+    "2026-11-16 07:02",
+    "fix(integridade): sino por pessoa, publicação conferida pela identidade, e-mail opcional na PayJoy e as migrations do INTEG-a aplicadas (#96, #99)"
+   ],
+   [
+    "8bce4c289a552cbe5c3b7d8bd2199bdd3cf5955d",
+    "2026-11-16 07:57",
+    "fix(acesso): o sino não segura a lista depois de uma falha de acesso (#96, complemento)"
+   ],
+   [
+    "92a23cbc41552e08b4a58901fd66e6678f46e312",
+    "2026-11-21 07:18",
+    "fix(rob-a): o Início que não cai e a página de erro com atalhos; a varredura de todas as telas (ORA-QUAL-008, ORA-REPORT-003)"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 0,
+  "primeira_migration": "",
+  "ultima_migration": ""
+ },
+ "Catálogo": {
+  "commits": 40,
+  "primeiro": [
+   "d4fcda9707b6ccb190582e1be81dc9fc7d72b732",
+   "2026-11-08 12:07",
+   "feat(banco): catálogo, preço, custo e estoque com IMEI/ICCID (ADR-003, ORA-007/010/011)"
+  ],
+  "ultimo": [
+   "90f078e89718e0eaac613edf5a9a8c63452a4a56",
+   "2026-11-30 12:06",
+   "Catálogo: limita busca de sufixo à loja e à permissão de estoque"
+  ],
+  "correcoes": 9,
+  "exemplos_correcoes": [
+   [
+    "14b7ca9a7dd4cf2710ec8db7772f836b29c260cd",
+    "2026-11-14 10:47",
+    "fix(leituras): listas e planilhas completas abaixo do teto de linhas da API (B5: REV-PLAN-003; ORA-FIN-009, INV-001, CAT-011)"
+   ],
+   [
+    "d92664ceef96b80be6c514e63bf1f9673a85ba8d",
+    "2026-11-16 07:11",
+    "fix(fotos): a limpeza das fotos sem registro vira protocolo (separar, apagar, concluir) e não apaga a foto em registro (#98)"
+   ],
+   [
+    "262b2ac78987e56abaa584842a679bf97b3b6087",
+    "2026-11-17 22:52",
+    "fix(aud-a): o que a auditoria do Codex de 17/11 pediu (rodapé da planilha, anúncios com devoluções, estados honestos)"
+   ],
+   [
+    "7b16f7fff8c326a95a1f6ef8bc9f4bb950eec435",
+    "2026-11-18 10:19",
+    "fix(aud-b): a quantidade e o dinheiro do Excel pela origem e o rodapé comprovado ou candidato"
+   ],
+   [
+    "14c751f60d5b4b157cd6578931cbfd1cdc9a6634",
+    "2026-11-23 09:25",
+    "fix(aud-c): o rodapé da planilha da Rein escrito com vírgula em células de número volta a ser reconhecido (F21-01)"
+   ],
+   [
+    "dfdc7803d9fd55221b02d63084c9c1ca7ff2f303",
+    "2026-11-23 18:45",
+    "fix(rein-d): a leitura do relatório de verdade da Rein (o rodapé com os totais deslocados e mais quatro ajustes)"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [
+   [
+    "bcd2dd839527c395b5bed54f940f5891f07deebc",
+    "2026-11-11 11:02",
+    "feat(importacao): catálogo por planilha CSV com prévia, aprovação por outra pessoa e desfazer lógico (L3c: ORA-CAT-002, ORA-CAT-010)"
+   ]
+  ],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 9,
+  "primeira_migration": "20261108150620_catalogo_estoque.sql",
+  "ultima_migration": "20261119131724_catalogo_e_estoque_numa_ida.sql"
+ },
+ "Estoque": {
+  "commits": 47,
+  "primeiro": [
+   "d4fcda9707b6ccb190582e1be81dc9fc7d72b732",
+   "2026-11-08 12:07",
+   "feat(banco): catálogo, preço, custo e estoque com IMEI/ICCID (ADR-003, ORA-007/010/011)"
+  ],
+  "ultimo": [
+   "396690f4d48078919cf6882fa192bc5047788b45",
+   "2026-12-04 00:37",
+   "WHATS-b: WhatsApp oficial (Cloud API) e a caixa de entrada no CRM"
+  ],
+  "correcoes": 10,
+  "exemplos_correcoes": [
+   [
+    "0b8bd0ae511a5c783df49e795fe7a8e637ef87ca",
+    "2026-11-14 10:17",
+    "fix(estoque): conferência do dia contada no banco, sem \"Tudo conferido\" falso (B2: #80, ORA-INV-004)"
+   ],
+   [
+    "14b7ca9a7dd4cf2710ec8db7772f836b29c260cd",
+    "2026-11-14 10:47",
+    "fix(leituras): listas e planilhas completas abaixo do teto de linhas da API (B5: REV-PLAN-003; ORA-FIN-009, INV-001, CAT-011)"
+   ],
+   [
+    "7b16f7fff8c326a95a1f6ef8bc9f4bb950eec435",
+    "2026-11-18 10:19",
+    "fix(aud-b): a quantidade e o dinheiro do Excel pela origem e o rodapé comprovado ou candidato"
+   ],
+   [
+    "14c751f60d5b4b157cd6578931cbfd1cdc9a6634",
+    "2026-11-23 09:25",
+    "fix(aud-c): o rodapé da planilha da Rein escrito com vírgula em células de número volta a ser reconhecido (F21-01)"
+   ],
+   [
+    "dfdc7803d9fd55221b02d63084c9c1ca7ff2f303",
+    "2026-11-23 18:45",
+    "fix(rein-d): a leitura do relatório de verdade da Rein (o rodapé com os totais deslocados e mais quatro ajustes)"
+   ],
+   [
+    "b8dfd7938729a948df217c1c3173f90df7f4ab1b",
+    "2026-11-24 20:09",
+    "fix(estoque): as transferências em andamento, o histórico e a busca; o estoque sem perder a busca (TRF-f)"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 15,
+  "primeira_migration": "20261108150620_catalogo_estoque.sql",
+  "ultima_migration": "20261203203331_whatsapp_caixa_de_entrada.sql"
+ },
+ "IMEI e ICCID": {
+  "commits": 4,
+  "primeiro": [
+   "c1167fd66de22f1b3e0a7c9b8f31c9151f3f8605",
+   "2026-11-07 11:49",
+   "feat(dominio): regras de negocio puras com testes"
+  ],
+  "ultimo": [
+   "02a86e56847bbcd30b163c248e2970bc388cf09c",
+   "2026-11-26 18:20",
+   "Estoque: registrar IMEI 1 e IMEI 2 na mesma unidade"
+  ],
+  "correcoes": 0,
+  "exemplos_correcoes": [],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 1,
+  "primeira_migration": "20261126220000_entrada_imei_duplo.sql",
+  "ultima_migration": "20261126220000_entrada_imei_duplo.sql"
+ },
+ "Transferências": {
+  "commits": 18,
+  "primeiro": [
+   "7a8a47c5fbabcadabbae650a93aecef19eb852ce",
+   "2026-11-09 16:35",
+   "feat(estoque): lote 5 — pedidos internos de transferência e local DEFEITOS (#60, ADR-007)"
+  ],
+  "ultimo": [
+   "fd3ecba647df53f2025ac776889ff04f014d35a6",
+   "2026-12-03 10:39",
+   "fix(transferencias): preservar quantidades ao tirar item da remessa (INV-007)"
+  ],
+  "correcoes": 5,
+  "exemplos_correcoes": [
+   [
+    "9a12d1d406090f56d17ab693afc902553e0ba067",
+    "2026-11-17 14:12",
+    "fix(trf-a): as buscas da remessa pelo Form do Next, como nas outras telas"
+   ],
+   [
+    "63e62e568766617c399d35515c148f6bbf938694",
+    "2026-11-23 14:51",
+    "fix(trf-e): a transferência recebida com falta continua nas pendências da loja até o que faltou ter destino"
+   ],
+   [
+    "4b1ead42d499cbdfb73772add2066fa13eed2f41",
+    "2026-11-24 20:09",
+    "fix(banco): a transferência em andamento não some da tela (TRF-f, F24-01)"
+   ],
+   [
+    "b8dfd7938729a948df217c1c3173f90df7f4ab1b",
+    "2026-11-24 20:09",
+    "fix(estoque): as transferências em andamento, o histórico e a busca; o estoque sem perder a busca (TRF-f)"
+   ],
+   [
+    "fd3ecba647df53f2025ac776889ff04f014d35a6",
+    "2026-12-03 10:39",
+    "fix(transferencias): preservar quantidades ao tirar item da remessa (INV-007)"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 8,
+  "primeira_migration": "20261109193043_transferencias_e_defeitos.sql",
+  "ultima_migration": "20261125094000_transferencia_de_chips.sql"
+ },
+ "PDV": {
+  "commits": 72,
+  "primeiro": [
+   "c1167fd66de22f1b3e0a7c9b8f31c9151f3f8605",
+   "2026-11-07 11:49",
+   "feat(dominio): regras de negocio puras com testes"
+  ],
+  "ultimo": [
+   "a1e846792955326fb4b10c325fefd4aa92af95b9",
+   "2026-12-04 13:54",
+   "ORG-ELEG: a tela Lojas lê a liberação para vender pela regra do banco"
+  ],
+  "correcoes": 12,
+  "exemplos_correcoes": [
+   [
+    "263f79bc0d3976c7e6c48f99e00e3daaded5cc98",
+    "2026-11-17 11:00",
+    "fix(notas): a conferência do destinatário da nota antiga na tela da venda (INTEG-c, #101)"
+   ],
+   [
+    "6744c06c864830a23919e805b2b4031496c8e991",
+    "2026-11-19 17:44",
+    "fix(vnd-a): o nome de quem vendeu e as vendas da loja para a rede, na lista de Vendas (ORA-POS-008)"
+   ],
+   [
+    "c37900bf35d944e2f641ab0b613142e9fa10bc41",
+    "2026-11-27 10:51",
+    "fix(notas): revisão do PR #116 — \"Dados para emitir\" pela leitura do comprovante, sem pagamento no texto; NFE55-b em espera"
+   ],
+   [
+    "bc93140f7e51b8aae99d419a99a28bc2e8bff466",
+    "2026-12-01 12:57",
+    "fix(relatorios): contar uma venda por pedido nas campanhas"
+   ],
+   [
+    "0ec0000b8b402a0b2ca78d2a31c381521a53c374",
+    "2026-12-02 19:17",
+    "fix(fiscal): concluir cadastro e solicitação de NF-e em uma transação"
+   ],
+   [
+    "3615ce0a3708bb78c45ad4cedb2fd966d24dc691",
+    "2026-12-02 22:29",
+    "fix(fiscal): cadastrar e vincular cliente à venda na mesma transação"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 13,
+  "primeira_migration": "20261108233546_vendas_pagamentos_e_caixa.sql",
+  "ultima_migration": "20261202221500_venda_cadastro_rapido_atomico.sql"
+ },
+ "Pagamentos": {
+  "commits": 43,
+  "primeiro": [
+   "c1167fd66de22f1b3e0a7c9b8f31c9151f3f8605",
+   "2026-11-07 11:49",
+   "feat(dominio): regras de negocio puras com testes"
+  ],
+  "ultimo": [
+   "931fac82d36ba116599d95a07acc1cb17b7dad19",
+   "2026-12-04 08:54",
+   "Devolução pelo site: o direito de arrependimento do pedido pago pelo site (ONLINE-005, ADR-032)"
+  ],
+  "correcoes": 5,
+  "exemplos_correcoes": [
+   [
+    "cbbef1f7da961340b77770519b8cc072ad52cfa3",
+    "2026-11-07 12:20",
+    "fix(dominio): leitura de reais e validação de valores (REV-007, REV-008)"
+   ],
+   [
+    "163c44b7316f177e4990a80ac5bd8dd1e29d4f46",
+    "2026-11-09 16:06",
+    "fix(vendas,connect): lote 2 do prompt consolidado — #46–#53, #34, #35, #57–#59"
+   ],
+   [
+    "b8bfd14d7c2696acccba2bdccc9c27899b07798d",
+    "2026-11-14 10:37",
+    "fix(pagamentos): desfazer o repasse da financeira não reabre crédito de venda cancelada (B4: #83, ORA-PAY-011)"
+   ],
+   [
+    "8f15d3a327e8977b4bb37949099a00ba977ac76d",
+    "2026-11-16 07:02",
+    "fix(integridade): sino por pessoa, publicação conferida pela identidade, e-mail opcional na PayJoy e as migrations do INTEG-a aplicadas (#96, #99)"
+   ],
+   [
+    "169d4fc61d7822190bcc0bdd4f5c176c8732261c",
+    "2026-11-23 09:25",
+    "fix(aud-c): a linha do extrato tem um uso só: o mesmo crédito não concilia uma venda e um repasse (F21-02)"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [
+   [
+    "b8bfd14d7c2696acccba2bdccc9c27899b07798d",
+    "2026-11-14 10:37",
+    "fix(pagamentos): desfazer o repasse da financeira não reabre crédito de venda cancelada (B4: #83, ORA-PAY-011)"
+   ],
+   [
+    "28a5d6b1aada5c07e20456db5a42f2cfe575bf5c",
+    "2026-11-26 23:19",
+    "Recebíveis: a Mercado Pago entre as adquirentes da tela (regressão do #112)"
+   ]
+  ],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 14,
+  "primeira_migration": "20261108233546_vendas_pagamentos_e_caixa.sql",
+  "ultima_migration": "20261203203620_picpay_cobranca_online.sql"
+ },
+ "Caixa": {
+  "commits": 16,
+  "primeiro": [
+   "2ebdd5290ec8a7783cea3d0f8d54477e7134ca5d",
+   "2026-11-08 20:36",
+   "feat(banco): vendas, pagamentos e caixa reais no banco (ADR-004 proposto; ORA-POS, ORA-PAY, ORA-FIN-001)"
+  ],
+  "ultimo": [
+   "e87186f0bd675a87b678df5dbd28087030f688c3",
+   "2026-12-04 14:28",
+   "Setor 07: a tela do caixa mostra quando abriu e os caixas abertos da loja para quem confere"
+  ],
+  "correcoes": 1,
+  "exemplos_correcoes": [
+   [
+    "163c44b7316f177e4990a80ac5bd8dd1e29d4f46",
+    "2026-11-09 16:06",
+    "fix(vendas,connect): lote 2 do prompt consolidado — #46–#53, #34, #35, #57–#59"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 6,
+  "primeira_migration": "20261108233546_vendas_pagamentos_e_caixa.sql",
+  "ultima_migration": "20261203203331_whatsapp_caixa_de_entrada.sql"
+ },
+ "Ora Connect": {
+  "commits": 47,
+  "primeiro": [
+   "a6baa6538c283cd5c7b187044e4e0fd9f26a009a",
+   "2026-11-08 21:23",
+   "feat(connect): operações Ora Connect persistentes e worker Nogle no servidor (ADR-005, item 11)"
+  ],
+  "ultimo": [
+   "265c9d095c6558a95e44e08ba5fb55f9b0fddf98",
+   "2026-12-03 21:08",
+   "INTEG-CENTRAL: a central de integrações do Dono (ADR-026)"
+  ],
+  "correcoes": 5,
+  "exemplos_correcoes": [
+   [
+    "2e30a5a9e0ebe337dd9b074717b8e656335e3988",
+    "2026-11-08 21:37",
+    "fix(connect): janela dos serviços pagos sem Date.now no render (regra de pureza do React)"
+   ],
+   [
+    "bf450d976adc56f27c2449371acb2ecaab8c4ce9",
+    "2026-11-09 12:15",
+    "fix(acesso): lote 1 do prompt consolidado — #55, #27–#30, #45, #56 e matriz de reconciliação"
+   ],
+   [
+    "163c44b7316f177e4990a80ac5bd8dd1e29d4f46",
+    "2026-11-09 16:06",
+    "fix(vendas,connect): lote 2 do prompt consolidado — #46–#53, #34, #35, #57–#59"
+   ],
+   [
+    "f77b0df42ee67c915975a275ca214defccbd42a4",
+    "2026-11-09 17:21",
+    "fix(connect): nome da integração é Nogle em telas, mensagens e documentos"
+   ],
+   [
+    "8b0957fd5b57863e57e3ba6455ac86e42c02c416",
+    "2026-12-02 15:49",
+    "fix(Connect): mantém os três QRs do AUD-f sem recorte"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 16,
+  "primeira_migration": "20261109000000_ora_connect_operacoes.sql",
+  "ultima_migration": "20261126210000_cadastro_da_nogle_pelo_documento.sql"
+ },
+ "Financeiras": {
+  "commits": 11,
+  "primeiro": [
+   "02d4f26f38d2f2b995eb0046369f99eac9f2584d",
+   "2026-11-13 16:29",
+   "feat(pagamentos): valores a receber das financeiras e o registro do repasse (L7b: ORA-PAY-011, ORA-PAY-003 em parte)"
+  ],
+  "ultimo": [
+   "763ca0f96678f1caa79beede85c4dabd674c080f",
+   "2026-11-26 19:34",
+   "Financeiro: índices das chaves e comentário da tabela dos repasses (higiene do esquema)"
+  ],
+  "correcoes": 2,
+  "exemplos_correcoes": [
+   [
+    "b8bfd14d7c2696acccba2bdccc9c27899b07798d",
+    "2026-11-14 10:37",
+    "fix(pagamentos): desfazer o repasse da financeira não reabre crédito de venda cancelada (B4: #83, ORA-PAY-011)"
+   ],
+   [
+    "8f15d3a327e8977b4bb37949099a00ba977ac76d",
+    "2026-11-16 07:02",
+    "fix(integridade): sino por pessoa, publicação conferida pela identidade, e-mail opcional na PayJoy e as migrations do INTEG-a aplicadas (#96, #99)"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [
+   [
+    "b8bfd14d7c2696acccba2bdccc9c27899b07798d",
+    "2026-11-14 10:37",
+    "fix(pagamentos): desfazer o repasse da financeira não reabre crédito de venda cancelada (B4: #83, ORA-PAY-011)"
+   ]
+  ],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 8,
+  "primeira_migration": "20261113191951_financeiras_a_receber.sql",
+  "ultima_migration": "20261126223000_repasses_parciais_das_financeiras.sql"
+ },
+ "Financeiro": {
+  "commits": 54,
+  "primeiro": [
+   "dc775b0dd3130629c9b581167faaf73d6bb5db28",
+   "2026-11-10 19:49",
+   "feat(financeiro): /financeiro real com vendas, pagamentos por meio e caixas somados no banco (#65, lote 1)"
+  ],
+  "ultimo": [
+   "d32cf40e4911c790196b6b4fc9159f612505a57d",
+   "2026-12-04 00:35",
+   "PicPay online: o Pix da API de e-commerce no pedido do site, ao lado da Asaas (ADR-030)"
+  ],
+  "correcoes": 6,
+  "exemplos_correcoes": [
+   [
+    "4ce6997d6c81065b6d0679c5533f65adb1c3250d",
+    "2026-11-10 20:48",
+    "fix(financeiro): sem login, /financeiro redireciona no servidor (307) antes do esqueleto"
+   ],
+   [
+    "975aff9a7ddd2d621c3c08e08ee652a990c0e41e",
+    "2026-11-14 10:25",
+    "fix(financeiro): previsão de caixa só desconta a devolução quando o dinheiro sai (B3: #82, ORA-FIN-010)"
+   ],
+   [
+    "b8bfd14d7c2696acccba2bdccc9c27899b07798d",
+    "2026-11-14 10:37",
+    "fix(pagamentos): desfazer o repasse da financeira não reabre crédito de venda cancelada (B4: #83, ORA-PAY-011)"
+   ],
+   [
+    "14b7ca9a7dd4cf2710ec8db7772f836b29c260cd",
+    "2026-11-14 10:47",
+    "fix(leituras): listas e planilhas completas abaixo do teto de linhas da API (B5: REV-PLAN-003; ORA-FIN-009, INV-001, CAT-011)"
+   ],
+   [
+    "169d4fc61d7822190bcc0bdd4f5c176c8732261c",
+    "2026-11-23 09:25",
+    "fix(aud-c): a linha do extrato tem um uso só: o mesmo crédito não concilia uma venda e um repasse (F21-02)"
+   ],
+   [
+    "ff6c581e60aeec8f9e75327790711e12267de475",
+    "2026-12-01 09:59",
+    "fix(financeiro): indicar divergências por área (FIN-001)"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [
+   [
+    "b8bfd14d7c2696acccba2bdccc9c27899b07798d",
+    "2026-11-14 10:37",
+    "fix(pagamentos): desfazer o repasse da financeira não reabre crédito de venda cancelada (B4: #83, ORA-PAY-011)"
+   ]
+  ],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 17,
+  "primeira_migration": "20261110224537_financeiro_painel.sql",
+  "ultima_migration": "20261126223000_repasses_parciais_das_financeiras.sql"
+ },
+ "CRM": {
+  "commits": 21,
+  "primeiro": [
+   "357fc3bd9c8e729cc7a9e679a0d49d00ec4f4421",
+   "2026-11-11 16:23",
+   "feat(crm): cliente compartilhado da rede com busca exata registrada e dados pessoais protegidos (L5a: ORA-CRM-001, 002, 003, 007)"
+  ],
+  "ultimo": [
+   "16a43e59cefefe8178e702df9e3655db0b363cad",
+   "2026-12-04 11:03",
+   "Lote 5: o campo da busca de cliente não encolhe até sumir"
+  ],
+  "correcoes": 0,
+  "exemplos_correcoes": [],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 5,
+  "primeira_migration": "20261111191909_clientes_compartilhados.sql",
+  "ultima_migration": "20261114135430_clientes_nome_e_whatsapp.sql"
+ },
+ "Fiscal": {
+  "commits": 37,
+  "primeiro": [
+   "82c71efaf60c8af36446be2ebafc0ef0c68f9a09",
+   "2026-11-08 21:32",
+   "feat(fiscal): fila fiscal interna — pedido da venda, aprovação que não segura a emissão e registro pela chave de acesso (ADR-006, item 12)"
+  ],
+  "ultimo": [
+   "396690f4d48078919cf6882fa192bc5047788b45",
+   "2026-12-04 00:37",
+   "WHATS-b: WhatsApp oficial (Cloud API) e a caixa de entrada no CRM"
+  ],
+  "correcoes": 11,
+  "exemplos_correcoes": [
+   [
+    "ffabfd032452fff52ec6c536038fa6029144ff89",
+    "2026-12-02 10:16",
+    "fix(loja): permitir elegibilidade comercial por CNPJ raiz com autorização por unidade"
+   ],
+   [
+    "0ec0000b8b402a0b2ca78d2a31c381521a53c374",
+    "2026-12-02 19:17",
+    "fix(fiscal): concluir cadastro e solicitação de NF-e em uma transação"
+   ],
+   [
+    "3615ce0a3708bb78c45ad4cedb2fd966d24dc691",
+    "2026-12-02 22:29",
+    "fix(fiscal): cadastrar e vincular cliente à venda na mesma transação"
+   ],
+   [
+    "483989c32adbe4c91cda676434670acdd124eaf0",
+    "2026-12-03 01:06",
+    "fix(fiscal): exigir marcação do B2 e alinhar alçada da fila"
+   ],
+   [
+    "38c7a17c05bfd6e913b1a8dd49bfac8dbe7c0942",
+    "2026-12-03 09:55",
+    "fix(fiscal): alinhar registro de emissão do B2 aprovado à alçada do Dono"
+   ],
+   [
+    "1e805120c59a5df89cf137ca07bbd3214e5cdd8f",
+    "2026-12-03 11:33",
+    "fix(fiscal): alinhar registro de emissão dos pedidos B2 em aberto"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 14,
+  "primeira_migration": "20261109000100_fila_fiscal.sql",
+  "ultima_migration": "20261202190500_nota_no_nome_atomica.sql"
+ },
+ "Metas": {
+  "commits": 11,
+  "primeiro": [
+   "6f91f2585ebdc168fdcf81e33bce67b2ceb69f9a",
+   "2026-11-13 14:33",
+   "feat(metas): metas mensais da loja e de cada vendedor (G4b: ORA-PERF-004, ORA-PERF-005, ORA-PERF-001)"
+  ],
+  "ultimo": [
+   "b1cef3d4ac60a13af5d330cc9d54e82570d0f85d",
+   "2026-12-01 12:52",
+   "fix(metas): preservar o período escolhido entre Metas e Extrato"
+  ],
+  "correcoes": 2,
+  "exemplos_correcoes": [
+   [
+    "9258b07d7eb4856caa4b57a332c3124ef2f69297",
+    "2026-11-13 14:38",
+    "fix(metas): /metas sem login responde 307 (sessão conferida no layout, antes do esqueleto)"
+   ],
+   [
+    "b1cef3d4ac60a13af5d330cc9d54e82570d0f85d",
+    "2026-12-01 12:52",
+    "fix(metas): preservar o período escolhido entre Metas e Extrato"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 3,
+  "primeira_migration": "20261113165651_metas.sql",
+  "ultima_migration": "20261118192056_chips_nas_metas.sql"
+ },
+ "Bônus": {
+  "commits": 6,
+  "primeiro": [
+   "4bcd4cb0bd892eda04ced1271b896031f4161dc5",
+   "2026-11-13 23:50",
+   "feat(metas): bônus por meta, regras do dono e extrato do vendedor (L9a: ORA-PERF-001 a 003, 005 a 007)"
+  ],
+  "ultimo": [
+   "5ad3ca20f08d05d5225950298d8148a25dbef4c2",
+   "2026-11-18 16:25",
+   "feat(perf-a): os chips contam à parte nas metas e no bônus, como a quinta medida (ORA-PERF-001)"
+  ],
+  "correcoes": 0,
+  "exemplos_correcoes": [],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 2,
+  "primeira_migration": "20261114021654_bonus_por_meta.sql",
+  "ultima_migration": "20261114095656_bonus_fechamento.sql"
+ },
+ "Assistência": {
+  "commits": 11,
+  "primeiro": [
+   "0103fcbbc358f5bf2f02c9b915755840bd0180a4",
+   "2026-11-14 12:56",
+   "feat(assistencia): ordem de serviço com custódia, fotos e aviso pelo WhatsApp (L12a: ORA-OS-001, ORA-OS-002, ORA-OS-005 em parte)"
+  ],
+  "ultimo": [
+   "0d1b317b42cd681530df7ae7a3cae3a696c046a9",
+   "2026-12-02 10:19",
+   "J13: mostrar a prévia do aviso após o recebimento pelo técnico"
+  ],
+  "correcoes": 1,
+  "exemplos_correcoes": [
+   [
+    "f8c37d4e7dcd1e2fca8158759ac5fe58a2f9c19b",
+    "2026-12-01 09:57",
+    "fix(assistencia): distinguir entregas de cobranças (OS-006)"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 1,
+  "primeira_migration": "20261114193000_relatorio_da_assistencia.sql",
+  "ultima_migration": "20261114193000_relatorio_da_assistencia.sql"
+ },
+ "Site": {
+  "commits": 23,
+  "primeiro": [
+   "4873657cf272706ab9077720ef5d1605ebf16bb9",
+   "2026-11-06 20:07",
+   "feat(ORA-002): esqueleto do monorepo com a pagina /saude"
+  ],
+  "ultimo": [
+   "eefda4c5c1540c00c28bba462c5d7cb731c945b3",
+   "2026-12-04 11:22",
+   "Lote 5: o campo de várias linhas não corta a primeira e a última linha"
+  ],
+  "correcoes": 1,
+  "exemplos_correcoes": [
+   [
+    "f62bf8faf6c67352e5eaf84b535aad058f705dc5",
+    "2026-11-17 23:57",
+    "fix(demo-a): a página inicial e os testes de navegação seguem a ADR-022"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [
+   "apps/plataforma/public/vitrine/aparelhos/iphone-18-pro-max.webp",
+   "apps/plataforma/public/vitrine/aparelhos/poco-f9-ultra-1600.webp",
+   "apps/plataforma/public/vitrine/aparelhos/poco-f9-ultra-800.webp",
+   "apps/plataforma/public/vitrine/texturas/globo-brasil.webp",
+   "apps/plataforma/public/vitrine/texturas/terra-cor-2048.webp",
+   "apps/plataforma/public/vitrine/texturas/terra-cor-4096.webp",
+   "apps/plataforma/public/vitrine/texturas/terra-relevo-2048.webp",
+   "apps/plataforma/public/vitrine/texturas/terra-relevo-4096.webp"
+  ],
+  "n_arquivos_removidos": 8,
+  "migrations": 8,
+  "primeira_migration": "20261115220000_loja_online_vitrine.sql",
+  "ultima_migration": "20261204075007_devolucao_do_site.sql"
+ },
+ "Loja online": {
+  "commits": 40,
+  "primeiro": [
+   "9a884ad8e7a8cbb61582789aa862b0fa14ca1183",
+   "2026-11-10 21:25",
+   "feat(lojas): cadastro, situação e configuração com vigência das lojas da rede (L2: ORA-ORG-001, ORA-ORG-008)"
+  ],
+  "ultimo": [
+   "a1e846792955326fb4b10c325fefd4aa92af95b9",
+   "2026-12-04 13:54",
+   "ORG-ELEG: a tela Lojas lê a liberação para vender pela regra do banco"
+  ],
+  "correcoes": 5,
+  "exemplos_correcoes": [
+   [
+    "f79d9bbdbebb77ba135db6c54137e8e2bdf6d7bf",
+    "2026-11-17 04:38",
+    "fix(banco): a loja online sem erro 500 para o visitante (ONLINE-c)"
+   ],
+   [
+    "b56d8e36d17af0552df9a1e35b7541c37290956e",
+    "2026-11-17 04:38",
+    "fix(loja): a resposta vazia do banco vira \"não encontrada\" e o OR036, \"indisponível\" (ONLINE-c)"
+   ],
+   [
+    "bc93140f7e51b8aae99d419a99a28bc2e8bff466",
+    "2026-12-01 12:57",
+    "fix(relatorios): contar uma venda por pedido nas campanhas"
+   ],
+   [
+    "e86aeaf10b77219c6b9e7974273bc0da6b8b336e",
+    "2026-12-03 17:29",
+    "fix(loja): ONLINE-k, o pedido reservado aparece depois de \"Reservar pedido\" no carrinho"
+   ],
+   [
+    "7f78fd8950242862875f481977f7ae79945f6c12",
+    "2026-12-03 17:50",
+    "fix(loja): ONLINE-k, o \"Buscar\" do catálogo é o botão de envio da casa"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 7,
+  "primeira_migration": "20261115220000_loja_online_vitrine.sql",
+  "ultima_migration": "20261128203000_reserva_uma_venda_por_campanha.sql"
+ },
+ "WhatsApp": {
+  "commits": 5,
+  "primeiro": [
+   "133d15a8c6d890f0f465725dd27e5bda2041184d",
+   "2026-11-14 11:04",
+   "feat(clientes): cadastro rápido com nome completo e WhatsApp; e-mail sempre opcional; a nota pede documento e endereço (K1a: #76, ORA-CRM-001)"
+  ],
+  "ultimo": [
+   "396690f4d48078919cf6882fa192bc5047788b45",
+   "2026-12-04 00:37",
+   "WHATS-b: WhatsApp oficial (Cloud API) e a caixa de entrada no CRM"
+  ],
+  "correcoes": 0,
+  "exemplos_correcoes": [],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 3,
+  "primeira_migration": "20261114135430_clientes_nome_e_whatsapp.sql",
+  "ultima_migration": "20261203203331_whatsapp_caixa_de_entrada.sql"
+ },
+ "Marketplaces": {
+  "commits": 4,
+  "primeiro": [
+   "eb7641ebbb759ebf5c0d7be7c44757408506dd42",
+   "2026-11-17 21:02",
+   "MKTPL-a: o lucro de cada pedido do Mercado Livre, da Shopee e do TikTok Shop (por arquivo; Onda 3)"
+  ],
+  "ultimo": [
+   "7440b3639aace01f6f81a37e0151d5b90af20bba",
+   "2026-12-04 00:33",
+   "Marketplaces pela API: Mercado Livre, TikTok Shop e Shopee (lote MKTPL-b)"
+  ],
+  "correcoes": 1,
+  "exemplos_correcoes": [
+   [
+    "169d4fc61d7822190bcc0bdd4f5c176c8732261c",
+    "2026-11-23 09:25",
+    "fix(aud-c): a linha do extrato tem um uso só: o mesmo crédito não concilia uma venda e um repasse (F21-02)"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 3,
+  "primeira_migration": "20261118010000_marketplaces_por_arquivo.sql",
+  "ultima_migration": "20261203204217_marketplaces_pela_api.sql"
+ },
+ "Marketing": {
+  "commits": 11,
+  "primeiro": [
+   "bd0c57c92f9c728e06c30771ead5fd56e15be7c5",
+   "2026-11-11 10:39",
+   "feat(precos): preço por loja e canal, mudança agendada e campanha com vigência pela tela (L3b: ORA-CAT-004, ORA-CAT-007)"
+  ],
+  "ultimo": [
+   "36b00ab2fa4932abd8390ee14097dcd4194ae7a7",
+   "2026-12-03 21:19",
+   "INTEG-MG: o ADR vira o 027; o aviso da medição nas cores da loja; uma visita por produto aberto"
+  ],
+  "correcoes": 2,
+  "exemplos_correcoes": [
+   [
+    "262b2ac78987e56abaa584842a679bf97b3b6087",
+    "2026-11-17 22:52",
+    "fix(aud-a): o que a auditoria do Codex de 17/11 pediu (rodapé da planilha, anúncios com devoluções, estados honestos)"
+   ],
+   [
+    "bc93140f7e51b8aae99d419a99a28bc2e8bff466",
+    "2026-12-01 12:57",
+    "fix(relatorios): contar uma venda por pedido nas campanhas"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 6,
+  "primeira_migration": "20261111133804_precos_e_campanhas.sql",
+  "ultima_migration": "20261203203303_medicao_e_feeds_da_loja.sql"
+ },
+ "Inteligência artificial": {
+  "commits": 13,
+  "primeiro": [
+   "345bd0bb63637647423573754d80dd1a87c073bf",
+   "2026-11-08 12:07",
+   "feat(banco): auditoria automática das mudanças de acesso (ORA-ORG-005)"
+  ],
+  "ultimo": [
+   "dfb9c9f5d116067c661fb6766ac5580bbd2963d7",
+   "2026-12-04 10:43",
+   "Lote 5: a sugestão da IA na conversa do WhatsApp"
+  ],
+  "correcoes": 2,
+  "exemplos_correcoes": [
+   [
+    "163c44b7316f177e4990a80ac5bd8dd1e29d4f46",
+    "2026-11-09 16:06",
+    "fix(vendas,connect): lote 2 do prompt consolidado — #46–#53, #34, #35, #57–#59"
+   ],
+   [
+    "63e62e568766617c399d35515c148f6bbf938694",
+    "2026-11-23 14:51",
+    "fix(trf-e): a transferência recebida com falta continua nas pendências da loja até o que faltou ter destino"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 10,
+  "primeira_migration": "20261108150432_auditoria_automatica_acesso.sql",
+  "ultima_migration": "20261204074350_ia_pela_api_da_claude.sql"
+ },
+ "Central de integrações": {
+  "commits": 12,
+  "primeiro": [
+   "eb3710d9ab1eac38dd1f4276b21504b44a1fdd45",
+   "2026-11-07 11:06",
+   "feat(ORA-004/005): primeira migration do acesso com RLS e testes T1-T12"
+  ],
+  "ultimo": [
+   "65b36427a07bcd65a12c1ffcf74620e73b77a774",
+   "2026-12-04 17:12",
+   "Testes da central: o cartão da Asaas do PR #148"
+  ],
+  "correcoes": 1,
+  "exemplos_correcoes": [
+   [
+    "88207f679dacbd2dbd30fc0e85ced2a38d816596",
+    "2026-11-08 11:50",
+    "fix(banco): versões das migrations iguais às do Supabase (REV-018, #17)"
+   ]
+  ],
+  "reverts_ou_regressoes_no_texto": [],
+  "arquivos_removidos": [],
+  "n_arquivos_removidos": 0,
+  "migrations": 2,
+  "primeira_migration": "20261107130000_indices_chaves_estrangeiras.sql",
+  "ultima_migration": "20261203203349_central_de_integracoes.sql"
+ },
+ "Crédito": {
+  "commits": 0
+ },
+ "MDM": {
+  "commits": 0
+ },
+ "_funcoes_sql": {
+  "definidas": 668,
+  "redefinidas_mais_de_uma_vez": 130,
+  "top_redefinidas": [
+   [
+    "public.concluir_venda",
+    11
+   ],
+   [
+    "public.connect_worker_registrar_consulta",
+    6
+   ],
+   [
+    "privado.meio_valido",
+    5
+   ],
+   [
+    "public.cancelar_venda",
+    5
+   ],
+   [
+    "public.connect_registrar",
+    5
+   ],
+   [
+    "public.previsao_de_caixa",
+    5
+   ],
+   [
+    "public.loja_reservar",
+    5
+   ],
+   [
+    "privado.validar_movimento",
+    4
+   ],
+   [
+    "public.notas_solicitar",
+    4
+   ],
+   [
+    "public.resultado_do_mes",
+    4
+   ],
+   [
+    "public.nota_enviar_whatsapp",
+    4
+   ],
+   [
+    "public.whatsapp_worker_reivindicar",
+    4
+   ],
+   [
+    "privado.ofertas_da_vitrine",
+    4
+   ],
+   [
+    "public.extratos_recentes",
+    4
+   ],
+   [
+    "public.extrato_ignorar",
+    4
+   ],
+   [
+    "public.extrato_desfazer",
+    4
+   ],
+   [
+    "public.extrato_resumo",
+    4
+   ],
+   [
+    "public.pendencias_da_loja",
+    4
+   ],
+   [
+    "public.connect_consultar",
+    4
+   ],
+   [
+    "public.connect_worker_limpar_consultas",
+    4
+   ],
+   [
+    "privado.vinculos_vigentes",
+    3
+   ],
+   [
+    "privado.registrar_item_serializado",
+    3
+   ],
+   [
+    "public.preco_vigente",
+    3
+   ],
+   [
+    "public.reservar_estoque",
+    3
+   ],
+   [
+    "public.situacao_da_sessao",
+    3
+   ],
+   [
+    "public.encerrar_vinculo",
+    3
+   ],
+   [
+    "public.alterar_situacao_pessoa",
+    3
+   ],
+   [
+    "public.convidar_pessoa",
+    3
+   ],
+   [
+    "public.registrar_foto",
+    3
+   ],
+   [
+    "privado.meio_com_comprovante",
+    3
+   ],
+   [
+    "public.decidir_aprovacao",
+    3
+   ],
+   [
+    "public.connect_worker_registrar_envio",
+    3
+   ],
+   [
+    "public.connect_worker_operacoes_a_consultar",
+    3
+   ],
+   [
+    "public.devolver_itens",
+    3
+   ],
+   [
+    "public.financeiro_painel",
+    3
+   ],
+   [
+    "public.estoque_registrar_entrada",
+    3
+   ],
+   [
+    "public.financeira_receber",
+    3
+   ],
+   [
+    "public.financeira_desfazer_recebimento",
+    3
+   ],
+   [
+    "public.financeiras_a_receber",
+    3
+   ],
+   [
+    "public.os_contato_whatsapp",
+    3
+   ]
+  ],
+  "removidas_sem_recriar": []
+ },
+ "_total_commits_sem_merge": 647,
+ "_reverts_globais": []
+}

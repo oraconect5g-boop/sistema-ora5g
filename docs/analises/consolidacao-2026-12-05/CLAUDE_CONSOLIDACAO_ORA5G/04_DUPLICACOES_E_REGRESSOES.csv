@@ -1,0 +1,28 @@
+# SHA 56a17da (main = servida = registrada 4833be4) · ambiente: Ora Dev + Supabase ora5g-dev · data 05/12/2026 · fonte: versoes.py, patch-id, cobertura_patch.py, modulos-historico.json, git grep e Supabase (05/12)
+tipo,categoria,achado,evidencia,decisao_proposta
+A,Cópias idênticas,239 builds em ~/homologacao/versoes de 235 commits (4 recompilados com outra configuração),todos os commits estão no GitHub,manter política de retenção (12)
+A,Cópias idênticas,272 clones e 60 worktrees do CI,1 clone com 2 commits; patch-id idêntico a bcd0b860 e d33836fc,descartáveis depois do lote integrado
+A,Cópias idênticas,migrations 20261126230100–230400 (ensaios locais) = 20261128203100–203400 da main,diff vazio arquivo a arquivo,não reaplicar as antigas
+A,Cópias idênticas,"patches do ZIP de 30/11, ~/ci/pdv-patches, J13, TRF-leitor, recortes D-017/FIN-006/V6-foco",92–100% das linhas na main; vários aplicam ao contrário,nada a recuperar
+B,Dependências e builds,"node_modules de ~1,2 GB em cada build e clone (~510 cópias)",du 12:03,reconstruível com npm ci
+C,Evolução legítima,"130 funções SQL redefinidas por create or replace; concluir_venda 11 vezes, connect_worker_registrar_consulta 6, cancelar_venda 5, connect_registrar 5, loja_reservar 5, previsao_de_caixa 5",modulos-historico.json,sempre partir da última definição
+C,Evolução legítima,PR #119 e #121: o head difere da main porque a main evoluiu o mesmo código depois,frases do head conferidas na main,nada a recuperar
+C,Evolução legítima,testes do lote 01 (busca) reescritos mais rígidos na main,busca.test.ts linhas 120 e 140,nada a recuperar
+D,Reimplementação desnecessária,"cadastro de cliente por 5 caminhos (cliente_salvar, venda_cadastrar_cliente, venda_vincular_cliente, nome solto no Connect, os_abrir com nome, loja_reservar com nome+WhatsApp)",15 do pacote anterior,"unificar pelo cliente_id (integração, com migration de dados)"
+D,Reimplementação desnecessária,telas do Connect refeitas no 'formato da demonstração' (CONNECT-m/n/o) enquanto as 19 páginas /demo e os _paineis da demo continuam no build,git log CONNECT-m/n/o; app/demo,retirar /demo do build de homologação (decisão)
+D,Reimplementação desnecessária,classe de campo de formulário definida localmente em 94 arquivos (const campo = …) e 27 arquivos com <button> cru apesar de Botao em ui.tsx,git grep,componente Campo em componentes/ui.tsx (11)
+D,Reimplementação desnecessária,contas bancárias feitas duas vezes em 18/11 (20:19 na main; 23:59 wip local),96566d3 × 20261118201911,manter a da main
+E,Implementações alternativas,NF-e B2: local de 28/11 (tabela privado.nfe55_b2_operacoes) × main de 02/12 (nota_no_nome_atomica + venda_cadastro_rapido_atomico),"a7d84a7, 7e92e887 × 20261202190500/221500",a da main; descartar a local
+E,Implementações alternativas,Pix do site: Asaas (PAY-014a) e PicPay e-commerce (ADR-030) lado a lado,intencional (ADR-030),manter; ligar o que tiver contrato
+E,Implementações alternativas,Pix do Connect: direto da Nogle × cliente na Asaas e depois Nogle pelo saldo (regra de 02/12),memória regra-pagamento-connect,manter as duas com a regra
+F,Incompletas que se complementam,"retenção Asaas do Bob completa o registro de estorno/contestação do #113 (a main registra, não segura a entrega)",8366af1c × 20261128203400,adaptar
+F,Incompletas que se complementam,piso absoluto do Bob completa a alçada de desconto da main,c54b92c4,adaptar com decisão do piso
+F,Incompletas que se complementam,QR Asaas do Codex completa PAY-015a,aplica limpo,recuperar
+F,Incompletas que se complementam,nascimento no assistente (057c8d5) completa a regra do banco que existe desde 09/11 em connect_registrar,menções a nascimento em todas as 5 definições,recuperar
+G,Incompatíveis,B2 local × banco atual: create function sem or replace falha (as 2 funções existem) e a tabela privado.nfe55_b2_operacoes não existe,"Supabase 05/12: b2_funcoes=2, b2_tabela_antiga=0",não reaproveitar
+G,Incompatíveis,"PR #140 × V6 da main (page.tsx, VitrineDaLoja.tsx)",merge-tree com conflito,não reaproveitar
+G,Incompatíveis,PR #92 @types/node 26 × Node 22.23.4 no servidor; #93 TypeScript 7; #107 eslint 10,versões maiores,só com teste de migração de ferramenta
+H,Regressões,"nenhuma regressão comprovada por reverter código: 0 commits de revert, 0 funções SQL removidas sem recriar, arquivos de código removidos só os 8 ativos da V6",modulos-historico.json; git log --diff-filter=D,—
+H,Regressões (perda intencional),fotos iPhone/POCO e texturas do globo da V6 removidas em 6650bb3 (direito de uso),branch local v6-fotos-fe2c719,recuperável pelo Git só com licença
+H,Defeito de integração (não regressão),"assistente CONNECT-n (25/11) deixava avançar sem nascimento, regra do banco desde 09/11; achado no piloto em 05/12",PILOTO-SC C6,recuperar 057c8d5
+H,Defeito de integração (não regressão),busca do PDV cortada a 360 px; achada no piloto em 05/12,PILOTO-SC defeito 1,recuperar 71a211b
