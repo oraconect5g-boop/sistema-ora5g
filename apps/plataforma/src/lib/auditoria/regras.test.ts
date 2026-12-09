@@ -41,7 +41,8 @@ for (const [insert] of sql.matchAll(/insert into public\.auditoria(?:'(?:[^']|''
   for (const linha of linhasGravadas(insert)) for (const coluna of ["acao", "alvo_tipo", "origem"] as const) for (const t of linha[coluna] ?? []) if (t) gravadoAMao[coluna].add(t);
 }
 for (const m of sql.matchAll(/privado\.cliente_registrar_acesso\('([^']+)'/g)) gravadoAMao.acao.add(m[1] ?? "");
-const auditadas = new Set([...sql.matchAll(/\bon\s+(?:public\.)?(\w+)\s+for each row execute (?:function|procedure) privado\.auditar_mudanca\(\)/gi)].map((m) => m[1] ?? ""));
+// Também as tabelas do schema privado e os gatilhos com "when (...)" (revisão de 09/12: faltavam 5).
+const auditadas = new Set([...sql.matchAll(/\bon\s+(?:\w+\.)?(\w+)\s+for each row\s+(?:when\s*\([^;]*?\)\s*)?execute (?:function|procedure) privado\.auditar_mudanca\(\)/gi)].map((m) => m[1] ?? ""));
 
 describe("auditoria real: nomes legíveis", () => {
   it("assunto e operação do gatilho de auditoria", () => {
@@ -85,7 +86,7 @@ describe("ORDEM_DOS_PERIODOS_DA_AUDITORIA", () => {
 
 describe("toda ação, assunto e origem que o banco grava tem nome em português (aceite de 09/12)", () => {
   it("as tabelas com o gatilho de auditoria", () => {
-    expect(auditadas.size).toBeGreaterThanOrEqual(76);
+    expect(auditadas.size).toBeGreaterThanOrEqual(81);
     for (const t of auditadas) {
       for (const op of ["criado", "alterado", "removido"]) expect(nomeDaAcao(`${t}.${op}`), t).not.toBe(`${t}.${op}`);
       expect(nomeDoAlvo(t), t).not.toBe(t);

@@ -43,6 +43,8 @@ describe("catálogo gerado da documentação oficial", () => {
   it("bloqueio e desbloqueio de linha ficam com a gestão; consulta de linha fica na loja", () => {
     expect(FUNCOES_NOGLE.find((f) => f.caminho === "/atendimento/bloqueio")?.quem).toBe("gestao");
     expect(FUNCOES_NOGLE.find((f) => f.caminho === "/linhas/detalhes")?.quem).toBe("loja");
+    // O rastreio da compra é uma consulta da aba Consultar linha (lib/connect/consultas.ts), não uma ação avulsa (revisão de 09/12).
+    expect(FUNCOES_NOGLE.find((f) => f.caminho === "/compra/rastrear")).toMatchObject({ aba: "linha", quem: "loja" });
   });
 });
 

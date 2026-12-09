@@ -30,6 +30,8 @@ const ASSUNTOS: Record<string, string> = {
   transferencia_remessas: "Remessa da transferência", transferencia_resolucoes: "Resolução da transferência",
   unidade_configuracoes: "Configuração da loja", variante_codigos_externos: "Código externo da variação",
   venda_anexos: "Documento da venda", venda_retornos: "Retorno da venda", whatsapp_envios: "Envio pelo WhatsApp",
+  connect_pdvs: "PDV da Nogle", devolucao_estornos_asaas: "Estorno da devolução pela Asaas", loja_pagamentos: "Pagamento pelo site",
+  repasses_das_financeiras: "Repasse da financeira", whatsapp_conversa_eventos: "Evento da conversa do WhatsApp",
 };
 const OPERACOES: Record<string, string> = {
   criado: "criado", alterado: "alterado", removido: "removido", encerrado: "encerrado", bloqueado: "bloqueado", desbloqueado: "desbloqueado",

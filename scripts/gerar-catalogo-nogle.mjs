@@ -28,7 +28,7 @@ const USO = {
   "/recarga/solicitar": ["recarga", "loja", "escrita"], "/recarga/alterarStatusRecargaAutomatica": ["atendimento", "gestao", "escrita"], "/recarga/saldo/adicionar": ["atendimento", "gestao", "escrita"],
   "/portabilidade/solicitar": ["portabilidade", "loja", "escrita"], "/portabilidade/status": ["portabilidade", "loja", "leitura"],
   "/portabilidade/operadorasDisponiveis": ["portabilidade", "loja", "leitura"], "/portabilidade/reenviarsms": ["atendimento", "gestao", "escrita"],
-  "/compra/solicitar": ["atendimento", "gestao", "escrita"], "/compra/rastrear": ["atendimento", "gestao", "leitura"],
+  "/compra/solicitar": ["atendimento", "gestao", "escrita"], "/compra/rastrear": ["linha", "loja", "leitura"],
   "/atendimento/bloqueio": ["atendimento", "gestao", "escrita"], "/atendimento/desbloqueio": ["atendimento", "gestao", "escrita"],
   "/portabilidade/listar": ["carteira", "gestao", "leitura"], "/relatorios/ativacoes": ["carteira", "gestao", "leitura"],
   "/relatorios/recargas": ["carteira", "gestao", "leitura"], "/relatorios/transacoes": ["carteira", "gestao", "leitura"],

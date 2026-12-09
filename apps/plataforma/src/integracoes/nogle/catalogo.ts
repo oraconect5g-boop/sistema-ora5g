@@ -618,8 +618,8 @@ export const FUNCOES_NOGLE: readonly FuncaoNogle[] = [
     "metodo": "POST",
     "caminho": "/compra/rastrear",
     "descricao": "Rastreio de chip enviado via logística por transportadora.",
-    "aba": "atendimento",
-    "quem": "gestao",
+    "aba": "linha",
+    "quem": "loja",
     "efeito": "leitura",
     "corpoEmGet": false,
     "obrigatorios": [
