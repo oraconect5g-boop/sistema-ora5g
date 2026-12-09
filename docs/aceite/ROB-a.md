@@ -51,6 +51,14 @@ PROFUNDIDADE=3 LIMITE=220 node scripts/varrer-telas.mjs https://ora5g.com.br ~/h
 
 Para o dono e o administrador, que escolhem a loja ao entrar, acrescente a loja no fim do comando: `"Santa Cândida (teste)"`.
 
+Desde 01/12, o varredor tem as travas da ronda só de leitura daquele dia (`scripts/travas-da-varredura.mjs`, com o teste em `packages/config/src/travas-da-varredura.test.ts`):
+
+- **Rotas bloqueadas no navegador:** `/vender` e `/reservas-do-site` (o GET expira reservas), `/connect` (consulta a Nogle), `/conta` e "Dados para emitir" (`/notas/<id>/emitir`, grava auditoria). Desde 02/12, também a ficha do cliente (`/clientes/<id>`), os dados do titular (`/clientes/<id>/titular`) e a "Nova OS" com o cliente (`/assistencia/nova?cliente=<id>`): as três gravam o acesso ao cliente ao abrir. A "Nova OS" sem o cliente continua na varredura. Ele não segue essas rotas, e nenhum pedido a elas sai do navegador, nem no pré-carregamento, nem no redirecionamento de uma navegação. O pré-carregamento das outras telas também é recusado, e o service worker do site fica bloqueado.
+- **Escritas:** depois do login, todo pedido que não é GET nem HEAD é abortado e contado.
+- **No JSON:** `bloqueadas` conta os pedidos às rotas bloqueadas, por rota (a "Nova OS" com o cliente aparece como `/assistencia/nova?cliente=:id`). `abortados` conta os pedidos que gravariam. `escapadas` conta o que chegou ao site apesar das travas: um redirecionamento em cadeia, ou dentro de um pedido que não é navegação, que o navegador segue sem passar pelas travas.
+- **Saída com erro (código 1):** quando `abortados` ou `escapadas` não está vazio. Uma tela tentou gravar, ou uma trava falhou. O campo `problemas` da tela diz qual foi. Entenda a causa antes de varrer de novo.
+- **Uma varredura por conta de cada vez:** o `/sair` do fim encerra todas as sessões da conta.
+
 ## O que você não vê (provado pelo Claude Code)
 
 - `apps/plataforma/src/app/inicio/inicio.test.ts`: com a leitura das pendências falhando (o banco lento, 57014), a tela continua, sem nenhum cartão de pendência e com o aviso. Os quatro testes que exigiam a queda da tela passaram para a regra nova.
