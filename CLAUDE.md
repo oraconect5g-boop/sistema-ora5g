@@ -52,3 +52,22 @@ Diga o que você entendeu, quais arquivos realmente leu, o que encontrou impleme
 - Todo código vai para branch e PR revisado pelo Codex; nada é publicado em produção sem deploy aprovado pelo proprietário. Você não acessa o `.env` de produção, o WHM, o e-mail nem o DNS.
 - **Merges (decisão do proprietário, 07/11/2026):** você faz os merges na `main` depois de rodar no servidor, a partir de instalação limpa, a mesma sequência do CI (`npm ci`, `segredos`, `lint`, `typecheck`, `test`, `build`, `audit --omit=dev`, `test:e2e`). O Codex continua revisando os commits; correções voltam como novos commits.
 - Detalhes: ADR-001, seção 2.7.
+
+## Fila oficial, homologação e publicação (decisão do proprietário, 02/12/2026)
+Regras permanentes, somadas às de cima. A decisão explícita mais recente do proprietário prevalece sobre este arquivo e sobre notas antigas.
+- **Onde a fila roda:** a fila oficial de homologação e publicação é a sessão do Claude Code no servidor Ora5G Dev. Sessões na nuvem ou em outro ambiente (como o ambiente "Default" da nuvem) não executam a fila, não integram, não publicam e não fixam base; o que já fizeram serve só como referência histórica.
+- **Antes de agir:** confronte o checklist dos 179 requisitos e o planejamento vigente com a `main`, os PRs e a versão servida (`/saude/versao`). Confirme na fonte; números de PR, contagens e status não viram regra.
+- **Estados separados:** código local → teste isolado → PR/CI → integração → publicação → verificação na versão servida → aceite operacional. Diga sempre se a prova veio de mock, Sandbox, homologação ou site no ar. O aceite operacional, tela a tela, é do proprietário.
+- **Provas:** não repita teste comprovado para o mesmo requisito, cenário, versão relevante e ambiente. Reaproveite a evidência equivalente (por exemplo, a mesma árvore de commit) e teste de novo só o que mudou.
+- **O que entra na fila:** os testados e os recortes parciais seguros, sem exigir que o parcial esteja completo de ponta a ponta; o que falta continua dito como parcial. Bloqueados e não iniciados ficam fora, com o motivo. Não abra PR duplicado: se outro já cobre o problema, vincule as evidências.
+- **Integrar e publicar** só pelo procedimento oficial, depois das verificações aplicáveis: PR aberto por uma pessoa; "Verificações" do GitHub no PR; merge na `main` com guarda da base e do head; a sequência do CI no servidor sobre a árvore exata do merge; envio sem forçar; "Verificações" na `main`; `publicar.sh`; conferência do SHA em `/saude/versao` e dos fluxos afetados. Não contorne aprovações nem verificações exigidas.
+- **Banco:** migration só com alvo e reversão confirmados. Reverter o commit não desfaz SQL nem dados.
+- **Testes sem efeito real:** nenhum teste gera cobrança, nota, mensagem, ativação, mudança de estoque ou operação real de parceiro. Testes assim só com dados fictícios, em ambiente isolado.
+- **No site, só leitura comprovada.** Rota que grava ao abrir (GET) não é leitura. As conhecidas em 02/12/2026 (confira o código antes de confiar na lista): `/vender` e `/reservas-do-site` (expiram reservas); `/notas/<id>/emitir` (grava auditoria); `/clientes/<id>`, `/clientes/<id>/titular` e `/assistencia/nova?cliente=` (gravam o acesso à ficha); `/escolher-loja` (grava a loja da sessão, só como parte da entrada). `/connect` e `/conta` também ficam fora das rondas sem o sim do proprietário.
+- **Varredor:** o varredor automatizado de telas (`scripts/varrer-telas.mjs`) não roda contra o domínio enquanto as travas dele não estiverem na `main` e comprovadas.
+- **Depois de publicar:** confirme o SHA servido e diga o que ficou simulado, parcial ou bloqueado.
+
+**Decisões que atualizam este arquivo** (o texto de cima foi preservado):
+- **Fiscal (28/11/2026):** no fluxo aprovado para a Ora, o vendedor solicita no caixa e só o dono confirma internamente; não há etapa de aprovação por contador. Isso prevalece sobre "Contador e provedor fiscal devem homologar", nos mandamentos. Continua valendo confirmar os requisitos aplicáveis e a capacidade do emissor antes de habilitar uma emissão, e separar a NF-e 55 da NFS-e.
+- **Pagamentos (28/11/2026):** a PicPay é só o registro manual da maquininha no balcão; não criar API PicPay. Os pagamentos online são pela Asaas. Não confundir Nogle com Asaas nem simulação com integração comprovada.
+- **Caixa:** o REIN segue como caixa oficial até o proprietário confirmar a transição. O fundo de troco é de R$ 100 por loja, fica na gaveta e não entra no movimento nem no resultado.
