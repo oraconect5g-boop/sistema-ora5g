@@ -32,14 +32,17 @@ export function DetalheDaLoja({ produto, imagens }: { produto: DetalheDoProduto;
             </div>
           )}
           {imagens.length > 1 && (
-            <ul className="flex gap-2 overflow-x-auto">
-              {imagens.slice(1).map((f) => (
-                <li key={f.caminho} className="size-20 shrink-0 overflow-hidden rounded-xl border border-borda bg-[#f2ede6]">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- link temporário do armazenamento */}
-                  <img src={f.url} alt={`${p.nome}: outra foto`} loading="lazy" className="size-full object-contain p-1" />
-                </li>
-              ))}
-            </ul>
+            // Com muitas fotos a fileira rola para o lado: a faixa recebe o foco do teclado (axe scrollable-region-focusable).
+            <div role="region" aria-label="Outras fotos" tabIndex={0} className="overflow-x-auto">
+              <ul className="flex gap-2">
+                {imagens.slice(1).map((f) => (
+                  <li key={f.caminho} className="size-20 shrink-0 overflow-hidden rounded-xl border border-borda bg-[#f2ede6]">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- link temporário do armazenamento */}
+                    <img src={f.url} alt={`${p.nome}: outra foto`} loading="lazy" className="size-full object-contain p-1" />
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </section>
 

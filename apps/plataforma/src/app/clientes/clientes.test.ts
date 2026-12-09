@@ -17,6 +17,9 @@ const cenario = vi.hoisted(() => ({
   tabelas: {} as Record<string, Record<string, unknown>[]>,
   /** Erro de leitura por tabela (L5e: falha e tabela ausente nos blocos da ficha). */
   erros: {} as Record<string, { code: string }>,
+  /** Achado 18 (06/12): o que a nomes_da_equipe devolve (null: o banco sem a função; o nome vem do perfil) e o que a tela leu. */
+  equipe: null as { id: string; nome: string }[] | null,
+  lidas: [] as string[],
 }));
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
@@ -28,7 +31,7 @@ vi.mock("next/navigation", () => ({
 class Consulta {
   linhas: Record<string, unknown>[];
   erro: { code: string } | null;
-  constructor(nome: string) { this.linhas = [...(cenario.tabelas[nome] ?? [])]; this.erro = cenario.erros[nome] ?? null; }
+  constructor(nome: string) { cenario.lidas.push(nome); this.linhas = [...(cenario.tabelas[nome] ?? [])]; this.erro = cenario.erros[nome] ?? null; }
   select() { return this; }
   eq(coluna: string, valor: unknown) { this.linhas = this.linhas.filter((l) => l[coluna] === undefined || l[coluna] === valor); return this; }
   in() { return this; }
@@ -49,6 +52,11 @@ const sessaoFicticia = {
     from: (nome: string) => new Consulta(nome),
     rpc: async (nome: string, argumentos: Record<string, unknown> = {}) => {
       if (nome === "tem_permissao") return { data: cenario.permissoes.has(String(argumentos.p_permissao)), error: null };
+      if (nome === "nomes_da_equipe") {
+        cenario.lidas.push(nome);
+        const pedidas = argumentos.p_pessoas as string[];
+        return cenario.equipe ? { data: cenario.equipe.filter((p) => pedidas.includes(p.id)), error: null } : { data: null, error: { code: "PGRST202" } };
+      }
       cenario.chamadas.push({ nome, argumentos });
       return cenario.respostas[nome] ?? { data: null, error: null };
     },
@@ -99,6 +107,8 @@ beforeEach(() => {
   cenario.chamadas = [];
   cenario.respostas = {};
   cenario.erros = {};
+  cenario.equipe = null;
+  cenario.lidas = [];
   cenario.tabelas = {
     clientes: [{ id: CLIENTE, numero: 42, nome: "Maria Teste", documento_mascara: "•••.•••.247-25", telefone_mascara: "(41) •••••-0001", situacao: "ativo", criado_em: "2026-11-01T13:00:00Z" }],
     vendas: [{ id: VENDA, numero: 77, concluida_em: "2026-11-10T15:00:00Z", total_centavos: "7900", situacao: "concluida", cliente_id: CLIENTE }],
@@ -190,6 +200,30 @@ describe("/clientes/[id]", () => {
     cenario.respostas.cliente_ficha = { data: null, error: { code: "P0002" } };
     await expect(abrir()).rejects.toThrow("não encontrado");
     await expect(FichaDoCliente({ params: Promise.resolve({ id: "abc" }), searchParams: Promise.resolve({}) })).rejects.toThrow("não encontrado");
+  });
+
+  it("achado 18 (06/12): a gerência lê pela nomes_da_equipe o nome de quem consultou a ficha, sem ler o perfil dos colegas; o vendedor não pede nome", async () => {
+    const VENDEDORA = "00000000-0000-4000-8000-0000000000ab";
+    // A gerência vê a auditoria da loja; a perfis_ler dá só o próprio perfil (o da tabela), a função dá o nome da colega da loja.
+    cenario.permissoes = new Set(["cliente.buscar", "auditoria.ver", "os.abrir"]);
+    cenario.respostas.cliente_ficha = { data: ficha(), error: null };
+    cenario.tabelas.auditoria = [
+      { id: 2, ocorrido_em: "2026-11-11T13:00:00Z", acao: "cliente.ficha", usuario_id: VENDEDORA, depois: {}, alvo_tipo: "cliente", alvo_id: CLIENTE },
+      ...(cenario.tabelas.auditoria ?? []),
+    ];
+    cenario.equipe = [{ id: VENDEDORA, nome: "Vendedora Teste" }, { id: DONO, nome: "Dono Teste" }];
+    const t = limpar(await abrir() as ReactElement);
+    expect(t).toContain("Vendedora Teste abriu a ficha");
+    expect(t).toContain("Dono Teste viu CPF/CNPJ");
+    expect(cenario.lidas.filter((x) => x === "nomes_da_equipe" || x === "perfis_usuario")).toEqual(["nomes_da_equipe"]);
+    // Quem a função não devolve fica com o texto de sempre.
+    cenario.equipe = [{ id: DONO, nome: "Dono Teste" }];
+    expect(limpar(await abrir() as ReactElement)).toContain("— abriu a ficha");
+    // O vendedor não vê quem consultou: não pede o nome de ninguém.
+    cenario.permissoes = new Set(["cliente.buscar", "cliente.cadastrar"]);
+    cenario.lidas = [];
+    expect(limpar(await abrir() as ReactElement)).not.toContain("Quem consultou");
+    expect(cenario.lidas.filter((x) => x === "nomes_da_equipe" || x === "perfis_usuario")).toEqual([]);
   });
 
   // L5e (CRM-002): a ficha 360, lida pelo RLS de quem abre (aqui, o que o banco simulado devolve).

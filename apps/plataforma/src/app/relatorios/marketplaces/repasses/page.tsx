@@ -44,7 +44,12 @@ export default async function RepassesDosMarketplaces({ searchParams }: {
   const sessao = await obterSessao({ exigirLoja: true });
   const { permissoes } = sessao.molde;
   if (!permissoes.has("resultado.ver") || !permissoes.has("pagamento.conciliar")) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">{ERROS_DOS_REPASSES.permissao}</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Repasses dos marketplaces" />
+        <Aviso tom="aviso">{ERROS_DOS_REPASSES.permissao}</Aviso>
+      </MoldeReal>
+    );
   }
   const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const { inicio, fim } = periodoDosMarketplaces(textoDoParametro(parametros.inicio), textoDoParametro(parametros.fim), hoje);

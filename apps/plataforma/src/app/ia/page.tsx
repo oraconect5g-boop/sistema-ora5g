@@ -29,7 +29,7 @@ export default async function AssistenteDeIa({ searchParams }: { searchParams: P
   const algumaPermissao = permite(sessao, "ia.sugerir") || permite(sessao, "ia.base") || permite(sessao, "ia.analisar") || permite(sessao, "ia.gerir");
   const semPermissao = (
     <MoldeReal sessao={sessao} largura="max-w-6xl">
-      <Cartao titulo="Sem permissão" icone={ShieldAlert}>
+      <Cartao nivelDoTitulo={1} titulo="Sem permissão" icone={ShieldAlert}>
         <p className="text-sm text-suave">A IA é de quem atende (a sugestão) e da gerência e do Dono (a base, as análises e o orçamento). O banco também recusa, mesmo que alguém digite o endereço.</p>
       </Cartao>
     </MoldeReal>
@@ -42,7 +42,7 @@ export default async function AssistenteDeIa({ searchParams }: { searchParams: P
     if (FUNCAO_AUSENTE.has(resposta.error.code)) {
       return (
         <MoldeReal sessao={sessao} largura="max-w-6xl">
-          <Cartao titulo="A IA ainda não está neste banco" icone={DatabaseZap}>
+          <Cartao nivelDoTitulo={1} titulo="A IA ainda não está neste banco" icone={DatabaseZap}>
             <p className="text-sm text-suave">O banco desta instalação ainda não tem a IA (a migration não foi aplicada). Nada vai à IA.</p>
           </Cartao>
         </MoldeReal>

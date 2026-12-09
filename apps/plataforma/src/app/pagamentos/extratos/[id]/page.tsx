@@ -79,7 +79,12 @@ export default async function ExtratoImportado({ params, searchParams }: {
   const sessao = await obterSessao({ exigirLoja: true });
   const { supabase } = sessao;
   if (!sessao.molde.permissoes.has("pagamento.conciliar")) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Conciliar pagamentos é da gerência da loja.</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Extrato" />
+        <Aviso tom="aviso">Conciliar pagamentos é da gerência da loja.</Aviso>
+      </MoldeReal>
+    );
   }
   const lido = ehUuid(id)
     ? await supabase.from("extratos").select("id, numero, unidade_id, tipo, fonte, meios, arquivo, periodo_inicio, periodo_fim, linhas, importado_em").eq("id", id).maybeSingle()
@@ -87,7 +92,12 @@ export default async function ExtratoImportado({ params, searchParams }: {
   if (lido.error) throw new FalhaDoServico("extratos");
   const extrato = lido.data as Extrato | null;
   if (!extrato) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">{ERROS_DOS_EXTRATOS.nao_encontrado} <Link href="/pagamentos/extratos" className="font-semibold underline">Ver os extratos</Link></Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Extrato" />
+        <Aviso tom="aviso">{ERROS_DOS_EXTRATOS.nao_encontrado} <Link href="/pagamentos/extratos" className="font-semibold underline">Ver os extratos</Link></Aviso>
+      </MoldeReal>
+    );
   }
 
   const ver = filtroDoExtrato(textoDoParametro(parametros.ver));

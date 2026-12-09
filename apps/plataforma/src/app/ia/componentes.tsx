@@ -37,11 +37,13 @@ export function CartaoDoOrcamento({ orcamento, retencaoDias }: { orcamento: Orca
   const dias = custoPorDiaDoMes(orcamento.porDia, agora());
   return (
     <Cartao id="orcamento" titulo="Orçamento da IA no mês" subtitulo="A Anthropic cobra em dólar; o consumo é estimado pela tabela de preços de cada chamada." icone={Gauge} className="scroll-mt-24">
+      {/* Base de 14rem: no celular, o aviso (ou o medidor) e a lista não cabem lado a lado, e a lista desce para usar o cartão
+          todo; antes, com 122 px, os valores saíam uma letra por linha (aceite de 09/12). */}
       <div className="flex flex-wrap items-center gap-4">
         {usado === null
-          ? <Aviso tom="aviso" className="min-w-0 flex-1">Sem orçamento definido: nenhum pedido vai à IA até o Dono definir o valor do mês em Ajustes.</Aviso>
+          ? <Aviso tom="aviso" className="min-w-0 flex-[1_1_14rem]">Sem orçamento definido: nenhum pedido vai à IA até o Dono definir o valor do mês em Ajustes.</Aviso>
           : <Medidor percentual={usado} rotulo="Orçamento do mês usado" detalhe="do mês" tom={usado >= 80 ? "aviso" : "marca"} />}
-        <ListaDados className="min-w-0 flex-1" itens={[
+        <ListaDados className="min-w-0 flex-[1_1_14rem]" itens={[
           ["Orçamento", orcamento.orcamentoCentavos === null ? "não definido" : dolaresDeCentavos(orcamento.orcamentoCentavos)],
           ["Consumido", dolares(orcamento.consumoNano)],
           ["Reservado agora", dolares(orcamento.reservadoNano)],

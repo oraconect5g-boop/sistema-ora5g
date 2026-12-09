@@ -5,7 +5,8 @@
 // rodadas em fila (a venda, os detalhes, os produtos, a regra de preço, as notas canceladas e os documentos); com um
 // aparelho, 7 (o IMEI); com os documentos da venda, 7 (os links). Também o nome de quem vendeu, como na lista de Vendas
 // (VND-a).
-import { isValidElement, type ReactElement } from "react";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const EU = "00000000-0000-4000-8000-0000000000aa";
@@ -21,6 +22,8 @@ const cenario = vi.hoisted(() => ({
   tabelas: {} as Record<string, Record<string, unknown>[]>,
   permissoes: new Set<string>(),
   relogio: { rodada: 0, aberta: false, pedidos: [] as { onde: string; rodada: number }[] },
+  /** Achado 18 (06/12): o que a nomes_da_equipe devolve; null: o mesmo que a perfis_ler daria (o próprio e, com usuarios.gerir, todos). */
+  equipe: null as Linha[] | null,
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
 vi.mock("next/navigation", () => ({
@@ -65,6 +68,12 @@ const supabase = {
   rpc: (nome: string, argumentos: Record<string, unknown> = {}) => {
     pedir(`rpc ${nome}`);
     if (nome === "tem_permissao") return depois({ data: cenario.permissoes.has(String(argumentos.p_permissao)), error: null });
+    if (nome === "nomes_da_equipe") {
+      // public.nomes_da_equipe: só id e nome. Sem cenario.equipe, como a perfis_ler: os testes de antes seguem nas reservas.
+      const pedidas = (argumentos.p_pessoas as string[] | undefined) ?? [];
+      const visiveis = cenario.equipe ?? (cenario.tabelas.perfis_usuario ?? []).filter((p) => p.id === EU || cenario.permissoes.has("usuarios.gerir"));
+      return depois({ data: visiveis.filter((p) => pedidas.includes(p.id as string)).map((p) => ({ id: p.id, nome: p.nome })), error: null });
+    }
     if (nome === "ranking_nomes") {
       // public.ranking_nomes: com ranking.ver, o nome de quem tem venda concluída; sem, nada.
       const pedidos = (argumentos.p_vendedores as string[] | undefined) ?? [];
@@ -125,6 +134,7 @@ beforeEach(() => {
   cenario.relogio.aberta = false;
   cenario.relogio.pedidos = [];
   cenario.permissoes = new Set(["venda.registrar"]);
+  cenario.equipe = null;
   cenario.tabelas = {
     vendas: [venda()],
     venda_itens: [daCapa],
@@ -224,6 +234,12 @@ describe("o comprovante em poucas rodadas (VEL-i)", () => {
     expect(rodadas()).toBe(3);
     expect(cenario.relogio.pedidos.find((p) => p.onde === "links assinados")?.rodada).toBe(3);
   });
+
+  it("o título do comprovante é o único h1 da página (aceite de 07/12, axe page-has-heading-one; o molde não tem h1)", async () => {
+    const pagina = (await Venda({ params: Promise.resolve({ id: VENDA }), searchParams: Promise.resolve({}) } as never)) as ReactElement<{ children: ReactNode }>;
+    const titulos = [...renderToStaticMarkup(pagina.props.children).matchAll(/<h1\b[^>]*>(.*?)<\/h1>/g)].map((m) => m[1]);
+    expect(titulos).toEqual(["Venda nº 61"]);
+  });
 });
 
 describe("o nome de quem vendeu no comprovante", () => {
@@ -233,7 +249,7 @@ describe("o nome de quem vendeu no comprovante", () => {
     expect(await comprovante()).toContain("Vendedor: Bruno (fictício)");
   });
 
-  it("sem ranking.ver, o nome do colega não aparece", async () => {
+  it("sem ranking.ver e sem o colega na nomes_da_equipe (banco sem a função; com ela, o gerente da loja lê o nome), o nome não aparece", async () => {
     cenario.tabelas.vendas = [venda({ vendedor_id: COLEGA })];
     cenario.permissoes = new Set(["venda.ver_unidade"]);
     const tela = await comprovante();
@@ -245,5 +261,21 @@ describe("o nome de quem vendeu no comprovante", () => {
     cenario.permissoes = new Set(["venda.registrar", "ranking.ver"]);
     expect(await comprovante()).toContain("Vendedor: Ana (fictícia)");
     expect(cenario.relogio.pedidos.some((p) => p.onde === "rpc ranking_nomes")).toBe(false);
+  });
+
+  it("achado 18 (06/12): a gerência lê pela nomes_da_equipe o nome do colega na venda que ele ainda não concluiu, sem ler o perfil e sem rodada a mais", async () => {
+    // A venda espera a aprovação do desconto e o colega ainda não concluiu nenhuma: o ranking (aqui, os perfis do cenário) não
+    // o tem, e a perfis_ler não dá à gerência o perfil dele.
+    cenario.tabelas.vendas = [venda({ vendedor_id: COLEGA, situacao: "aguardando_aprovacao", concluida_em: null })];
+    cenario.tabelas.perfis_usuario = [{ id: EU, nome: "Ana (fictícia)" }];
+    cenario.permissoes = new Set(["venda.ver_unidade", "desconto.aprovar", "ranking.ver"]);
+    cenario.equipe = [{ id: COLEGA, nome: "Bruno (fictício)" }];
+    expect(await comprovante()).toContain("Vendedor: Bruno (fictício)");
+    expect(cenario.relogio.pedidos.filter((p) => p.onde === "perfis_usuario")).toEqual([]);
+    expect(cenario.relogio.pedidos.filter((p) => p.onde === "rpc nomes_da_equipe").map((p) => p.rodada)).toEqual([2]);
+    expect(rodadas()).toBe(2);
+    // Quem a função não devolve fica com o texto de sempre.
+    cenario.equipe = [];
+    expect(await comprovante()).toContain("Vendedor: —");
   });
 });

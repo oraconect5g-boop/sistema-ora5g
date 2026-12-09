@@ -3,6 +3,10 @@
 export const caminhoAtivo = (caminho: string, href: string) =>
   href === "/demo" || href === "/inicio" ? caminho === href : caminho === href || caminho.startsWith(`${href}/`);
 
+/** Num menu com pai e filho (Funil em /crm, Agenda em /crm/agenda), só o item mais específico acende (aceite de 09/12). */
+export const hrefAtivo = (caminho: string, hrefs: readonly string[]) =>
+  hrefs.filter((href) => caminhoAtivo(caminho, href)).sort((a, b) => b.length - a.length)[0];
+
 /** Contagem do que espera a pessoa (ex.: aprovações). O nome acessível diz "N pendentes". */
 export function Emblema({ valor, posicao, contorno = "ring-white" }: { valor?: number; posicao: "canto" | "linha"; contorno?: string }) {
   if (valor === undefined || valor <= 0) return null;

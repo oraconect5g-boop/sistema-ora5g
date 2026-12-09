@@ -37,7 +37,7 @@ export default async function Funil({ searchParams }: { searchParams: Promise<{ 
   const { supabase, usuario, situacao } = sessao;
   const atende = permite(sessao, "crm.atender");
   const buscaCliente = permite(sessao, "cliente.buscar");
-  if (!atende) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Seu papel não atende clientes nesta loja.</Aviso></MoldeReal>;
+  if (!atende) return <MoldeReal sessao={sessao}><TituloPagina titulo="Funil de oportunidades" /><Aviso tom="aviso">Seu papel não atende clientes nesta loja.</Aviso></MoldeReal>;
   const funil = await supabase.rpc("crm_funil");
   if (funil.error) throw new FalhaDoServico("crm_funil");
   const { gerencia, oportunidades } = funil.data as unknown as { gerencia: boolean; oportunidades: OportunidadeDoFunil[] };

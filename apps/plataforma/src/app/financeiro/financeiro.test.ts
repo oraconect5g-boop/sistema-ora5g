@@ -30,6 +30,9 @@ const cenario = vi.hoisted(() => ({
   site: null as unknown,
   erroDoSite: { code: "PGRST202" } as null | { code: string },
   chamadasDoSite: [] as Record<string, unknown>[],
+  /** Achado 18 (06/12): o que a nomes_da_equipe devolve quando difere dos perfis da tabela (null: os mesmos) e as tabelas lidas. */
+  equipe: null as Record<string, unknown>[] | null,
+  lidas: [] as string[],
 }));
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
@@ -38,7 +41,7 @@ vi.mock("next/navigation", () => ({ redirect: (destino: string) => { throw new E
 // Consulta que aceita os filtros do PostgREST usados nas telas e devolve as linhas da tabela simulada.
 class Consulta {
   linhas: Record<string, unknown>[];
-  constructor(nome: string) { this.linhas = [...(cenario.tabelas[nome] ?? [])]; }
+  constructor(nome: string) { cenario.lidas.push(nome); this.linhas = [...(cenario.tabelas[nome] ?? [])]; }
   select() { return this; }
   eq(coluna: string, valor: unknown) { if (!coluna.includes(".")) this.linhas = this.linhas.filter((l) => l[coluna] === undefined || l[coluna] === valor); return this; }
   in(coluna: string, valores: unknown[]) { this.linhas = this.linhas.filter((l) => l[coluna] === undefined || valores.includes(l[coluna])); return this; }
@@ -81,6 +84,11 @@ const sessaoFicticia = {
       if (nome === "financeiro_painel") {
         cenario.chamadas.push(argumentos);
         return cenario.erroDoPainel ? { data: null, error: cenario.erroDoPainel } : { data: cenario.painel, error: null };
+      }
+      // Achado 18 (06/12): o nome de quem vendeu vem da nomes_da_equipe (só id e nome), aqui dos perfis fictícios.
+      if (nome === "nomes_da_equipe") {
+        const pedidas = argumentos.p_pessoas as string[];
+        return { data: (cenario.equipe ?? cenario.tabelas.perfis_usuario ?? []).filter((p) => pedidas.includes(String(p.id))).map((p) => ({ id: p.id, nome: p.nome })), error: null };
       }
       return { data: null, error: null };
     },
@@ -136,6 +144,8 @@ beforeEach(() => {
   cenario.site = null;
   cenario.erroDoSite = { code: "PGRST202" };
   cenario.chamadasDoSite = [];
+  cenario.equipe = null;
+  cenario.lidas = [];
   cenario.tabelas = {
     vendas: [{ id: "v1", numero: 101, unidade_id: LOJA, vendedor_id: VENDEDOR, situacao: "concluida", total_centavos: 15_800, devolvido_centavos: 7_900, concluida_em: "2026-11-10T17:00:00Z" }],
     perfis_usuario: [{ id: VENDEDOR, nome: "Ana Teste" }],
@@ -219,6 +229,20 @@ describe("/financeiro/exportar", () => {
     cenario.permissoes = new Set(["venda.registrar"]);
     const resposta = await exportar(new Request("http://teste/financeiro/exportar"));
     expect(resposta.status).toBe(403);
+  });
+
+  it("achado 18 (06/12): o gerente lê pela nomes_da_equipe o nome de quem vendeu, na tela e na planilha, sem ler o perfil dos colegas", async () => {
+    const COLEGA = "00000000-0000-4000-8000-0000000000bb";
+    cenario.permissoes = new Set(["venda.ver_unidade"]);
+    // A venda é da colega; a perfis_ler dá ao gerente só o próprio perfil (o da tabela), a função dá o nome de quem é da loja.
+    cenario.tabelas.vendas = (cenario.tabelas.vendas ?? []).map((v) => ({ ...v, vendedor_id: COLEGA }));
+    cenario.equipe = [{ id: COLEGA, nome: "Bruno Teste" }];
+    const t = await tela();
+    expect(t).toContain("Bruno Teste");
+    expect(t).not.toContain("Pessoa de fora da sua equipe");
+    const resposta = await exportar(new Request("http://teste/financeiro/exportar?ver=vendas"));
+    expect(new TextDecoder().decode(new Uint8Array(await resposta.arrayBuffer()))).toContain(";Santa Cândida (teste);Bruno Teste;158,00;79,00;concluida");
+    expect(cenario.lidas).not.toContain("perfis_usuario");
   });
 });
 

@@ -38,7 +38,7 @@ export default async function AvisosNoCelularDaConta() {
     return (
       <main className="mx-auto max-w-lg px-4 py-10">
         <Marca tamanho="text-2xl" />
-        <Cartao {...cartao}><Aviso tom="aviso">Os avisos no celular ainda não estão disponíveis neste ambiente: chegam com a atualização do banco.</Aviso></Cartao>
+        <Cartao nivelDoTitulo={1} {...cartao}><Aviso tom="aviso">Os avisos no celular ainda não estão disponíveis neste ambiente: chegam com a atualização do banco.</Aviso></Cartao>
       </main>
     );
   }
@@ -54,7 +54,7 @@ export default async function AvisosNoCelularDaConta() {
   return (
     <main className="mx-auto max-w-lg px-4 py-10">
       <Marca tamanho="text-2xl" />
-      <Cartao {...cartao} acao={<Selo tom={minhas.celulares.length > 0 ? "sucesso" : "neutro"} ponto>{minhas.celulares.length > 0 ? "avisos ligados" : "avisos desligados"}</Selo>}>
+      <Cartao nivelDoTitulo={1} {...cartao} acao={<Selo tom={minhas.celulares.length > 0 ? "sucesso" : "neutro"} ponto>{minhas.celulares.length > 0 ? "avisos ligados" : "avisos desligados"}</Selo>}>
         {tipos.length > 0 ? (
           <p className="text-sm">O aviso chega no celular quando houver {tipos.join(", ").replace(/, ([^,]*)$/, " ou $1")} numa loja sua. Tocar no aviso abre a tela da aprovação.</p>
         ) : (

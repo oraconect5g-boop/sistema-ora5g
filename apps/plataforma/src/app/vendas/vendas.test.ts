@@ -11,6 +11,9 @@ const cenario = vi.hoisted(() => ({
   pendencias: { aprovacoes: 0, notas: 0 },
   idasAoBanco: 0,
   rankingFalha: false,
+  /** Achado 18 (06/12): o que a nomes_da_equipe devolve (null: o banco sem a função; o nome vem do perfil) e o que a tela leu. */
+  equipe: null as { id: string; nome: string }[] | null,
+  lidas: [] as string[],
 }));
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
@@ -21,6 +24,7 @@ class Consulta {
   cabeca = false;
   constructor(nome: string) {
     cenario.idasAoBanco += 1;
+    cenario.lidas.push(nome);
     this.linhas = [...(cenario.tabelas[nome] ?? [])];
     // O RLS de perfis_usuario (perfis_ler): o próprio perfil e, com usuarios.gerir, os de quem a pessoa gere. Antes do J2-b o
     // simulador devolvia todos, e a lista da gerência parecia mostrar o nome do colega (no banco, era "Outro vendedor").
@@ -61,8 +65,13 @@ const sessaoFicticia = {
   },
   supabase: {
     from: (nome: string) => new Consulta(nome),
-    rpc: async (nome: string, argumentos: { p_permissao?: string; p_vendedores?: string[] }) => {
+    rpc: async (nome: string, argumentos: { p_permissao?: string; p_vendedores?: string[]; p_pessoas?: string[] }) => {
       cenario.idasAoBanco += 1;
+      if (nome === "nomes_da_equipe") {
+        cenario.lidas.push(nome);
+        const pedidas = argumentos.p_pessoas ?? [];
+        return cenario.equipe ? { data: cenario.equipe.filter((p) => pedidas.includes(p.id)), error: null } : { data: null, error: { code: "PGRST202", message: "função ausente" } };
+      }
       if (nome === "ranking_nomes") {
         // public.ranking_nomes: com ranking.ver, o nome de quem tem venda concluída; sem, nada.
         if (cenario.rankingFalha) return { data: null, error: { code: "XX000", message: "falha simulada" } };
@@ -107,6 +116,18 @@ async function enderecosDaTela(q: Record<string, string> = {}): Promise<string[]
   colher(await Vendas({ searchParams: Promise.resolve(q) }));
   return achados;
 }
+/** Os rótulos de um filtro da tela, na ordem em que aparecem. */
+async function rotulosDoFiltro(nome: string): Promise<string[]> {
+  const achados: string[][] = [];
+  const procurar = (v: unknown): void => {
+    if (Array.isArray(v)) return v.forEach(procurar);
+    if (!isValidElement<Record<string, unknown>>(v)) return;
+    if (v.props.rotulo === nome && Array.isArray(v.props.opcoes)) achados.push((v.props.opcoes as { rotulo: string }[]).map((o) => o.rotulo));
+    Object.values(v.props).forEach(procurar);
+  };
+  procurar(await Vendas({ searchParams: Promise.resolve({}) }));
+  return achados.flat();
+}
 
 const venda = (numero: number, vendedor: string, situacao: string, total: number | null, devolvido = 0) => ({
   id: `00000000-0000-4000-8000-${String(numero).padStart(12, "0")}`, numero, situacao, vendedor_id: vendedor, unidade_id: LOJA,
@@ -122,6 +143,8 @@ beforeEach(() => {
   cenario.pendencias = { aprovacoes: 0, notas: 0 };
   cenario.idasAoBanco = 0;
   cenario.rankingFalha = false;
+  cenario.equipe = null;
+  cenario.lidas = [];
 });
 
 describe("lista real de vendas", () => {
@@ -150,7 +173,7 @@ describe("lista real de vendas", () => {
     expect(tela).toMatch(/Líquido R\$\s1\.499,00/);
   });
 
-  it("gerência sem ranking.ver: nenhum nome de colega, só \"Outro vendedor\"", async () => {
+  it("gerência sem ranking.ver, num banco sem a nomes_da_equipe: nenhum nome de colega, só \"Outro vendedor\"", async () => {
     cenario.permissoes = new Set(["venda.ver_unidade"]);
     const tela = await telaDeVendas();
     expect(tela).toContain("Outro vendedor");
@@ -191,9 +214,38 @@ describe("lista real de vendas", () => {
     expect(await telaDeVendas()).toContain("Bruno (fictício)");
   });
 
+  it("achado 18 (06/12): a gerência lê pela nomes_da_equipe o nome de quem ainda não concluiu venda, sem ler o perfil; o vendedor não pede nome", async () => {
+    const NOVA = "00000000-0000-4000-8000-0000000000dd";
+    // A primeira venda da vendedora nova espera a aprovação do desconto: o ranking só tem quem já concluiu uma venda, e a
+    // perfis_ler não dá à gerência o perfil dela (o simulador devolve só o próprio).
+    cenario.permissoes = new Set(["venda.registrar", "venda.ver_unidade", "desconto.aprovar", "ranking.ver"]);
+    cenario.tabelas.vendas = [...(cenario.tabelas.vendas ?? []), venda(5, NOVA, "aguardando_aprovacao", 50_000)];
+    cenario.tabelas.perfis_usuario = [...(cenario.tabelas.perfis_usuario ?? []), { id: NOVA, nome: "Carla (fictícia)" }];
+    cenario.equipe = [{ id: COLEGA, nome: "Bruno (fictício)" }, { id: NOVA, nome: "Carla (fictícia)" }];
+    const tela = await telaDeVendas();
+    expect(tela).toContain("Carla (fictícia)");
+    expect(tela).not.toContain("Outro vendedor");
+    expect(cenario.lidas.filter((x) => x === "nomes_da_equipe" || x === "perfis_usuario")).toEqual(["nomes_da_equipe"]);
+    // Sem a função no banco, a venda dela volta a "Outro vendedor".
+    cenario.equipe = null;
+    expect(await telaDeVendas()).toContain("Outro vendedor");
+    // O vendedor vê só as próprias vendas: não pede o nome de ninguém.
+    cenario.permissoes = new Set(["venda.registrar"]);
+    cenario.equipe = [{ id: COLEGA, nome: "Bruno (fictício)" }, { id: NOVA, nome: "Carla (fictícia)" }];
+    cenario.lidas = [];
+    const doVendedor = await telaDeVendas();
+    expect(doVendedor).not.toMatch(/Bruno|Carla/);
+    expect(cenario.lidas.filter((x) => x === "nomes_da_equipe" || x === "perfis_usuario")).toEqual([]);
+  });
+
   it("quem vende tem o botão de nova venda", async () => {
     cenario.permissoes = new Set(["venda.registrar"]);
     expect(await enderecosDaTela()).toContain("/vender");
+  });
+
+  it("aceite de 09/12: os períodos vêm na ordem Hoje, 7 dias, 30 dias (o Object.keys punha o 7 e o 30 antes)", async () => {
+    cenario.permissoes = new Set(["venda.ver_unidade"]);
+    expect(await rotulosDoFiltro("Período")).toEqual(["Hoje", "7 dias", "30 dias"]);
   });
 
   it("filtro de situação e busca pelo número", async () => {

@@ -159,7 +159,7 @@ export function Indicadores({ itens }: { itens: readonly ItemDoResumo[] }) {
   const emTres = itens.length % 3 === 0;
   const primeiroLargo = !emTres && itens.length % 4 === 3;
   return (
-    <section aria-label="Resumo do período" className={`${CARROSSEL} ${emTres ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
+    <section aria-label="Resumo do período" tabIndex={0} className={`${CARROSSEL} ${emTres ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
       {itens.map((i, indice) => (
         <Indicador key={i.rotulo} className={`${INDICADOR}${primeiroLargo && indice === 0 ? " sm:col-span-2" : ""}`} rotulo={i.rotulo} valor={i.valor} icone={i.icone} variacao={i.variacao} detalhe={i.detalhe} tom={i.tom} />
       ))}

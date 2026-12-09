@@ -5,8 +5,9 @@ import { BaixarPlanilha } from "../../componentes/BaixarPlanilha";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Cartao, EstadoVazio, FiltroSegmentado, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
+import { nomesDaEquipe } from "../../lib/acesso/nomes";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
-import { acaoDeAlerta, nomeDaAcao, PERIODOS_DA_AUDITORIA } from "../../lib/auditoria/regras";
+import { acaoDeAlerta, nomeDaAcao, nomeDaOrigem, nomeDoAlvo, ORDEM_DOS_PERIODOS_DA_AUDITORIA, PERIODOS_DA_AUDITORIA } from "../../lib/auditoria/regras";
 import { inicioDoPeriodo } from "../../lib/vendas/lista";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 
@@ -41,7 +42,8 @@ export default async function Auditoria({ searchParams }: { searchParams: Promis
   if (eventos.error) throw new FalhaDoServico("auditoria");
   const visiveis = soAlertas ? eventos.data.filter((e) => acaoDeAlerta(e.acao)) : eventos.data;
   const pessoaIds = [...new Set(visiveis.flatMap((e) => (e.usuario_id ? [e.usuario_id] : [])))];
-  const pessoas = pessoaIds.length ? await supabase.from("perfis_usuario").select("id, nome").in("id", pessoaIds) : { data: [], error: null };
+  // Achado 18 (06/12): o gerente lê o nome da equipe da loja pela nomes_da_equipe (só id e nome).
+  const pessoas = await nomesDaEquipe(supabase, pessoaIds);
   if (pessoas.error) throw new FalhaDoServico("auditoria_pessoas");
   const quem = (id: string | null) => (id ? pessoas.data.find((p) => p.id === id)?.nome ?? "Pessoa de fora da sua equipe" : "Sistema");
   const href = (mudanca: Record<string, string | undefined>, caminho = "/auditoria") => {
@@ -55,8 +57,9 @@ export default async function Auditoria({ searchParams }: { searchParams: Promis
   return (
     <MoldeReal sessao={sessao} largura="max-w-5xl">
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Auditoria" subtitulo="Quem fez o quê e quando, nesta loja e na rede. O registro não pode ser apagado nem alterado." />
-      <div className="flex flex-wrap items-center gap-3">
-        <FiltroSegmentado rotulo="Período" opcoes={(Object.keys(PERIODOS_DA_AUDITORIA) as (keyof typeof PERIODOS_DA_AUDITORIA)[]).map((p) => ({ href: href({ periodo: p === "hoje" ? undefined : p }), rotulo: PERIODOS_DA_AUDITORIA[p].rotulo, ativo: p === periodo }))} />
+      {/* Um grupo por linha, como em Relatórios e no Financeiro: lado a lado, "30 dias" e "Tudo" acesos pareciam uma barra só. */}
+      <div className="flex flex-col gap-3">
+        <FiltroSegmentado rotulo="Período" opcoes={ORDEM_DOS_PERIODOS_DA_AUDITORIA.map((p) => ({ href: href({ periodo: p === "hoje" ? undefined : p }), rotulo: PERIODOS_DA_AUDITORIA[p].rotulo, ativo: p === periodo }))} />
         <FiltroSegmentado rotulo="O que mostrar" opcoes={[{ href: href({ alertas: undefined }), rotulo: "Tudo", ativo: !soAlertas }, { href: href({ alertas: "1" }), rotulo: "Só alertas", ativo: soAlertas }]} />
       </div>
       {/* FIN-009d: a planilha do mesmo período e do mesmo filtro, com todas as linhas (não só as 200 da tela). */}
@@ -72,7 +75,7 @@ export default async function Auditoria({ searchParams }: { searchParams: Promis
                   <span className="font-semibold">{nomeDaAcao(e.acao)}</span>
                   {e.unidade_id === null && <Selo tom="info">rede</Selo>}
                 </p>
-                <p className="text-xs text-suave">{quando(e.ocorrido_em)} · {quem(e.usuario_id)}{e.alvo_tipo ? ` · ${e.alvo_tipo} ${e.alvo_id ? String(e.alvo_id).slice(0, 8) : ""}` : ""}{e.origem ? ` · ${e.origem}` : ""}</p>
+                <p className="text-xs text-suave">{quando(e.ocorrido_em)} · {quem(e.usuario_id)}{e.alvo_tipo ? ` · ${nomeDoAlvo(e.alvo_tipo)} ${e.alvo_id ? String(e.alvo_id).slice(0, 8) : ""}` : ""}{e.origem ? ` · ${nomeDaOrigem(e.origem)}` : ""}</p>
                 {e.motivo && <p className="text-xs">Motivo: {e.motivo}</p>}
               </li>
             ))}

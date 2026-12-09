@@ -1,5 +1,6 @@
 // Leituras da assistência (lote L12a): a lista das OS pela regra de leitura do banco (RLS), as contagens do topo e a
 // OS com a trilha e as fotos. Falha de leitura nunca vira zero nem lista vazia: cada leitura devolve o próprio estado.
+import { nomesDaEquipe } from "../acesso/nomes";
 import type { obterSessao } from "../acesso/sessao";
 import type { Leitura } from "../leitura-do-banco";
 import { ehLocal, ehServico, ehSituacao, type Local, type PecaDoOrcamento, type ServicoDaOs, type SituacaoDaOs } from "./regras";
@@ -168,7 +169,8 @@ export async function lerOrdem(supabase: Cliente, id: string): Promise<LeituraDa
   }
   const pessoas = [...new Set([linha.aberta_por, ...eventos.data.map((e) => e.usuario_id), ...(listaDeOrcamentos ?? []).flatMap((o) => [o.registrado_por, o.respondido_por]).filter((x): x is string => Boolean(x)),
     ...(listaDePecas ?? []).flatMap((p) => [p.registrado_por, p.devolvida_por]).filter((x): x is string => Boolean(x))])];
-  const perfis = await supabase.from("perfis_usuario").select("id, nome").in("id", pessoas);
+  // Achado 18 (06/12): o gerente lê o nome da equipe da loja pela nomes_da_equipe; quem ele não pode ver fica sem nome ("—").
+  const perfis = await nomesDaEquipe(supabase, pessoas);
   const nomes: Record<string, string> = {};
   for (const p of perfis.data ?? []) nomes[p.id] = p.nome;
   return {

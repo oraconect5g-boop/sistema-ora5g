@@ -10532,6 +10532,13 @@ export type Database = {
         }
         Returns: number
       }
+      nomes_da_equipe: {
+        Args: { p_pessoas: string[] }
+        Returns: {
+          id: string
+          nome: string
+        }[]
+      }
       nota_confirmar_destinatario: {
         Args: { p_motivo: string; p_pedido: string }
         Returns: boolean

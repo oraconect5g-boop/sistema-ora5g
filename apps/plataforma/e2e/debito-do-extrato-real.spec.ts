@@ -62,8 +62,8 @@ test.describe("o débito do extrato e o estorno da venda no site no ar, só lend
         let achou = false;
         for (const endereco of enderecos.filter((e) => e.startsWith("/vendas/"))) {
           await gerente.goto(endereco);
-          // O comprovante da venda: o título dela é o cartão "Venda nº N".
-          await expect(gerente.getByRole("heading", { level: 2, name: /^Venda nº \d+$/ })).toBeVisible();
+          // O comprovante da venda: o título dela (o h1 da página) é o do cartão "Venda nº N".
+          await expect(gerente.getByRole("heading", { level: 1, name: /^Venda nº \d+$/ })).toBeVisible();
           if (await gerente.getByRole("heading", { name: DOS_ESTORNOS, exact: true }).count() === 0) continue;
           achou = true;
           await expect(gerente.getByText(PELO_EXTRATO, { exact: false })).toBeVisible();
@@ -77,7 +77,9 @@ test.describe("o débito do extrato e o estorno da venda no site no ar, só lend
       await test.step("o vendedor lê o aviso, sem os extratos", async () => {
         await vendedor.goto("/pagamentos/extratos");
         await expect(vendedor.getByText("Conciliar pagamentos é da gerência da loja.")).toBeVisible();
-        await expect(vendedor.getByRole("heading", { level: 1, name: "Extratos", exact: true })).toHaveCount(0);
+        // Desde o aceite de 09/12 a tela recusada também tem o título; o que não pode aparecer é a lista dos importados.
+        await expect(vendedor.getByRole("heading", { level: 1, name: "Extratos", exact: true })).toBeVisible();
+        await expect(vendedor.getByRole("heading", { level: 2, name: "Importados", exact: true })).toHaveCount(0);
       });
 
       await test.step("as entregas do projeto (que são do dono) mostram o lote PAY-011a", async () => {

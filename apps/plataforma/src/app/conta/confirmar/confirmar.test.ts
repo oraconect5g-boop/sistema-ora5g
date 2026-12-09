@@ -2,6 +2,7 @@
 // credencial e nenhuma rede. E as ações sensíveis (equipe, caixa, aprovação de desconto e nota) levando à confirmação
 // quando o banco pede (OR033). Quem exige é o banco (packages/banco/src/confirmacao-recente.test.ts).
 import { isValidElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const LOJA = "00000000-0000-4000-8000-0000000000cc";
@@ -70,6 +71,8 @@ function texto(v: unknown): string {
   return "";
 }
 const tela = async (parametros: Record<string, string>) => (await Confirmar({ searchParams: Promise.resolve(parametros) })) as ReactElement;
+/** Os h1 da página desenhada (aceite de 07/12, axe page-has-heading-one: o título do cartão é o único). */
+const titulosH1 = (arvore: ReactElement) => [...renderToStaticMarkup(arvore).matchAll(/<h1\b[^>]*>(.*?)<\/h1>/g)].map((m) => m[1]);
 const formulario = (campos: Record<string, string>) => {
   const f = new FormData();
   for (const [k, v] of Object.entries(campos)) f.set(k, v);
@@ -104,11 +107,13 @@ describe("a tela de confirmação (ORG-006b)", () => {
     expect(elementos(arvore, (p) => p.name === "volta").map((p) => p.value)).toEqual(["/equipe"]);
     expect(elementos(arvore, (p) => p.classe !== undefined).length).toBe(1); // o campo da senha
     expect(elementos(arvore, (p) => p.name === "codigo")).toEqual([]);
+    expect(titulosH1(arvore)).toEqual(["Confirme que é você"]);
     cenario.fatores = [CELULAR];
     arvore = await tela({ volta: "https://outro.exemplo" });
     expect(elementos(arvore, (p) => p.name === "volta").map((p) => p.value)).toEqual(["/inicio"]);
     expect(elementos(arvore, (p) => p.name === "codigo")[0]).toMatchObject({ autoComplete: "one-time-code", inputMode: "numeric" });
     expect(elementos(arvore, (p) => p.name === "celular").map((p) => [p.type, p.value])).toEqual([["hidden", CELULAR.id]]);
+    expect(titulosH1(arvore)).toEqual(["Confirme que é você"]);
     expect(texto(await tela({ volta: "/caixa", erro: "credenciais" }))).toContain("Senha incorreta.");
   });
 

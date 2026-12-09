@@ -8,6 +8,7 @@ import { ExportarCsv } from "../../../componentes/ExportarCsv";
 import { MoldeReal } from "../../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, FiltroSegmentado, Indicador, Selo } from "../../../componentes/ui";
 import { permite } from "../../../lib/acesso/molde";
+import { nomesDaEquipe } from "../../../lib/acesso/nomes";
 import { FalhaDoServico, obterSessao } from "../../../lib/acesso/sessao";
 import {
   COLUNAS_DO_CSV, linhasDoCsv, nomeDaSituacao, nomeDoTipo, somasDoRelatorio, somasPor, totalConfirmadas, type OperacaoDoRelatorio, type Somas,
@@ -76,9 +77,10 @@ export default async function RelatorioDaConnect({ searchParams }: { searchParam
   const lojas = lojasLidas.data as { id: string; nome: string; tipo: string }[];
   const linhasDasSomas = somasLidas.estado === "ok" ? somasLidas.dados : null;
   const ids = [...new Set([...operacoes.map((o) => o.vendedor_id), ...(linhasDasSomas ?? []).map((l) => l.vendedor_id), ...(vendedor ? [vendedor] : [])])];
-  const pessoas = ids.length > 0 ? await supabase.from("perfis_usuario").select("id, nome").in("id", ids) : { data: [], error: null };
+  // Achado 18 (06/12): o nome pela nomes_da_equipe (o gerente lê o da equipe da loja do turno, sem o resto do perfil).
+  const pessoas = await nomesDaEquipe(supabase, ids);
   if (pessoas.error) throw new FalhaDoServico("perfis_usuario");
-  const nomeDoVendedor = (id: string) => (pessoas.data as { id: string; nome: string }[]).find((p) => p.id === id)?.nome ?? "Pessoa sem nome";
+  const nomeDoVendedor = (id: string) => pessoas.data.find((p) => p.id === id)?.nome ?? "Pessoa sem nome";
   const nomeDaLoja = (id: string) => lojas.find((l) => l.id === id)?.nome ?? "Loja";
 
   // Os totais: do banco, do período inteiro. Sem a soma do banco (falha ou o banco sem a função), os das operações lidas, e a
@@ -99,7 +101,7 @@ export default async function RelatorioDaConnect({ searchParams }: { searchParam
     return q ? `/connect/relatorio?${q}` : "/connect/relatorio";
   };
   const tabela = (titulo: string, linhas: ({ id: string; nome: string } & Somas)[]) => (
-    <div className="overflow-x-auto">
+    <div role="region" aria-label={titulo} tabIndex={0} className="overflow-x-auto">
       <table className="w-full text-sm" aria-label={titulo}>
         <thead className="text-left text-xs text-suave">
           <tr>
@@ -159,7 +161,7 @@ export default async function RelatorioDaConnect({ searchParams }: { searchParam
         <Indicador rotulo="Ativações confirmadas" valor={numero(somas.confirmadas.ativacao)} />
         <Indicador rotulo="Recargas confirmadas" valor={numero(somas.confirmadas.recarga)} />
         <Indicador rotulo="Portabilidades confirmadas" valor={numero(somas.confirmadas.portabilidade)} />
-        <Indicador rotulo="Recebido na loja" valor={brl(somas.recebido)} detalhe={`valor de face dos planos: ${brl(somas.valorDeFace)}`} />
+        <Indicador rotulo="Recebido na loja" valor={brl(somas.recebido)} detalhe={`só das confirmadas · valor de face dos planos: ${brl(somas.valorDeFace)}`} />
         <Indicador rotulo="Pendentes" valor={numero(somas.emAndamento + somas.semResultado)} tom={somas.semResultado > 0 ? "atencao" : "neutro"}
           detalhe={`${numero(somas.emAndamento)} em andamento · ${numero(somas.semResultado)} sem resultado`} />
         <Indicador rotulo="Não feitas" valor={numero(somas.naoFeitas)} detalhe="recusadas, negadas, não recebidas ou canceladas" />

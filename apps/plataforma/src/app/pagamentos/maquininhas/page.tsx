@@ -25,7 +25,7 @@ export default async function Maquininhas({ searchParams }: { searchParams: Prom
   const { supabase, situacao } = sessao;
   const unidade = situacao.unidade_id as string;
   const pode = permite(sessao, "terminal.gerir");
-  if (!pode) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Cadastrar maquininhas é da gerência da loja.</Aviso></MoldeReal>;
+  if (!pode) return <MoldeReal sessao={sessao}><TituloPagina titulo="Maquininhas" /><Aviso tom="aviso">Cadastrar maquininhas é da gerência da loja.</Aviso></MoldeReal>;
   const lista = await supabase.from("terminais").select("id, provedor, identificador, apelido, ativo, criado_em").eq("unidade_id", unidade).order("ativo", { ascending: false }).order("apelido");
   if (lista.error) throw new FalhaDoServico("terminais");
 

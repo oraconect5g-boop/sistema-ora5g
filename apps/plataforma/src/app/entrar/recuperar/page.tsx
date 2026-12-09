@@ -17,8 +17,8 @@ export default async function RecuperarSenha({ searchParams }: { searchParams: P
   const erroEmail = textoDoParametro(parametros.erro) === "email";
   return (
     <main className="mx-auto max-w-lg px-4 py-8">
-      <Link href="/entrar" aria-label="Voltar ao login" className="w-fit"><Marca tamanho="text-2xl" /></Link>
-      <Cartao titulo="Recuperar a senha" icone={MailCheck} className="mt-6">
+      <Link href="/entrar" aria-label="ora5G, voltar ao login" className="w-fit"><Marca tamanho="text-2xl" /></Link>
+      <Cartao nivelDoTitulo={1} titulo="Recuperar a senha" icone={MailCheck} className="mt-6">
         {!configuracaoSupabase() ? (
           <Aviso tom="aviso">O login ainda não está configurado neste ambiente.</Aviso>
         ) : enviado ? (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { inicioDoPeriodo, resumoDasVendas, situacaoDaVenda } from "./lista";
+import { inicioDoPeriodo, ORDEM_DOS_PERIODOS, PERIODOS, resumoDasVendas, situacaoDaVenda } from "./lista";
 
 describe("lista real de vendas", () => {
   it("o período começa à meia-noite de São Paulo: hoje, 7 e 30 dias contando hoje", () => {
@@ -29,5 +29,13 @@ describe("lista real de vendas", () => {
   it("situação desconhecida aparece com o próprio código, em tom neutro", () => {
     expect(situacaoDaVenda("concluida")).toEqual({ nome: "concluída", tom: "sucesso" });
     expect(situacaoDaVenda("outra")).toEqual({ nome: "outra", tom: "neutro" });
+  });
+});
+
+// Aceite de 09/12: Object.keys punha "7 dias" e "30 dias" antes de "Hoje" nos botões da tela de vendas.
+describe("ORDEM_DOS_PERIODOS", () => {
+  it("mostra Hoje, 7 dias e 30 dias, nesta ordem, sem esquecer nenhum período", () => {
+    expect(ORDEM_DOS_PERIODOS.map((p) => PERIODOS[p].rotulo)).toEqual(["Hoje", "7 dias", "30 dias"]);
+    expect([...ORDEM_DOS_PERIODOS].sort()).toEqual(Object.keys(PERIODOS).sort());
   });
 });

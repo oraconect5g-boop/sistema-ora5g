@@ -12,7 +12,7 @@ import { Sparkline } from "./graficos";
 // Visual de 10/11/2026 (prints de referência, azul): cartões bem arredondados, ícones em círculo,
 // pílulas para filtros, variações e ações, botão redondo de busca.
 
-export function Cartao({ titulo, subtitulo, acao, icone: IconeCartao, children, className = "", id, corpo }: {
+export function Cartao({ titulo, subtitulo, acao, icone: IconeCartao, children, className = "", id, corpo, nivelDoTitulo = 2 }: {
   titulo?: ReactNode;
   subtitulo?: ReactNode;
   acao?: ReactNode;
@@ -22,8 +22,11 @@ export function Cartao({ titulo, subtitulo, acao, icone: IconeCartao, children, 
   id?: string;
   /** Classes do corpo; por padrão, espaçamento interno do cartão. */
   corpo?: string;
+  /** 1 quando o cartão é a página inteira (Minha conta, Sem permissão, o comprovante): o título vira o h1 dela. */
+  nivelDoTitulo?: 1 | 2;
 }) {
   const espaco = corpo ?? (titulo || acao ? "px-4 pb-4 pt-3 sm:px-6 sm:pb-6" : "p-4 sm:p-6");
+  const Titulo = nivelDoTitulo === 1 ? "h1" : "h2";
   return (
     <section id={id} className={`min-w-0 rounded-cartao border border-borda/80 bg-superficie shadow-cartao ${className}`}>
       {(titulo || acao) && (
@@ -37,11 +40,11 @@ export function Cartao({ titulo, subtitulo, acao, icone: IconeCartao, children, 
               </span>
             )}
             <div className="min-w-0">
-              {titulo && <h2 className="text-base font-bold leading-6 tracking-tight">{titulo}</h2>}
+              {titulo && <Titulo className="text-base font-bold leading-6 tracking-tight">{titulo}</Titulo>}
               {subtitulo && <p className="text-sm text-suave">{subtitulo}</p>}
             </div>
           </div>
-          {acao && <div className="shrink-0">{acao}</div>}
+          {acao && <div className="max-w-full shrink-0">{acao}</div>}
         </header>
       )}
       <div className={espaco}>{children}</div>
@@ -69,11 +72,12 @@ const PONTOS = {
 
 export type Tom = keyof typeof TONS;
 
-export function Selo({ tom = "neutro", children, ponto = false, className = "" }: { tom?: Tom; children: ReactNode; ponto?: boolean; className?: string }) {
+// quebra: o texto longo vai para a linha de baixo em vez de virar "…" (o selo das Entregas, aceite de 09/12).
+export function Selo({ tom = "neutro", children, ponto = false, quebra = false, className = "" }: { tom?: Tom; children: ReactNode; ponto?: boolean; quebra?: boolean; className?: string }) {
   return (
-    <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${TONS[tom]} ${className}`}>
+    <span className={`inline-flex max-w-full items-center gap-1.5 px-2.5 text-xs font-semibold ring-1 ring-inset ${quebra ? "rounded-xl py-1" : "rounded-full py-0.5"} ${TONS[tom]} ${className}`}>
       {ponto && <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${PONTOS[tom]}`} />}
-      <span className="min-w-0 truncate">{children}</span>
+      <span className={`min-w-0 ${quebra ? "break-words" : "truncate"}`}>{children}</span>
     </span>
   );
 }
@@ -263,6 +267,14 @@ export function Progresso({ valor, rotulo, tom = "meta", grossura = "h-2" }: {
   );
 }
 
+/**
+ * Aviso do celular de que a tabela continua à direita. Toda tabela do sistema tem no mínimo 30rem, mais que a tela de um
+ * celular em pé: sem o aviso, as colunas de fora (o valor da venda, a margem) ficavam escondidas sem sinal (aceite de 09/12).
+ */
+export function DicaDeRolagem() {
+  return <p aria-hidden className="pb-2 text-xs text-suave sm:hidden">Deslize a tabela para o lado para ver todas as colunas →</p>;
+}
+
 export function Tabela({ colunas, children, legenda, minimo = "min-w-[34rem]", alinharDireita = [] }: {
   colunas: string[];
   children: ReactNode;
@@ -271,18 +283,21 @@ export function Tabela({ colunas, children, legenda, minimo = "min-w-[34rem]", a
   alinharDireita?: number[];
 }) {
   return (
-    <div className="-mx-4 overflow-x-auto sm:-mx-5">
-      <table className={`w-full text-left text-sm ${minimo}`}>
-        <caption className="sr-only">{legenda}</caption>
-        <thead>
-          <tr className="border-y border-borda bg-fundo/60 text-xs font-semibold text-suave">
-            {colunas.map((c, i) => (
-              <th key={c} scope="col" className={`px-4 py-2.5 font-semibold sm:px-5 ${alinharDireita.includes(i) ? "text-right" : ""}`}>{c}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-borda">{children}</tbody>
-      </table>
+    <div>
+      <DicaDeRolagem />
+      <div role="region" aria-label={legenda} tabIndex={0} className="-mx-4 overflow-x-auto sm:-mx-5">
+        <table className={`w-full text-left text-sm ${minimo}`}>
+          <caption className="sr-only">{legenda}</caption>
+          <thead>
+            <tr className="border-y border-borda bg-fundo/60 text-xs font-semibold text-suave">
+              {colunas.map((c, i) => (
+                <th key={c} scope="col" className={`px-4 py-2.5 font-semibold sm:px-5 ${alinharDireita.includes(i) ? "text-right" : ""}`}>{c}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-borda">{children}</tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -291,13 +306,18 @@ export function Celula({ children, className = "" }: { children?: ReactNode; cla
   return <td className={`px-4 py-3.5 align-middle sm:px-5 ${className}`}>{children}</td>;
 }
 
-export function EstadoVazio({ titulo, children, icone: IconeVazio = Info, acao }: { titulo: string; children?: ReactNode; icone?: LucideIcon; acao?: ReactNode }) {
+export function EstadoVazio({ titulo, children, icone: IconeVazio = Info, acao, nivelDoTitulo }: {
+  titulo: string; children?: ReactNode; icone?: LucideIcon; acao?: ReactNode;
+  /** 1 quando o aviso é a página inteira (a loja online fora do ar): o título vira o h1 dela. */
+  nivelDoTitulo?: 1;
+}) {
+  const Titulo = nivelDoTitulo === 1 ? "h1" : "p";
   return (
     <div className="rounded-cartao border border-dashed border-borda-forte bg-white/60 px-6 py-10 text-center">
       <span className="mx-auto grid size-11 place-items-center rounded-full bg-slate-100 text-suave">
         <IconeVazio aria-hidden className="size-5" />
       </span>
-      <p className="mt-3 font-semibold">{titulo}</p>
+      <Titulo className="mt-3 font-semibold">{titulo}</Titulo>
       {children && <div className="mx-auto mt-1 max-w-md text-sm text-suave">{children}</div>}
       {acao && <div className="mt-4 flex justify-center">{acao}</div>}
     </div>
@@ -339,14 +359,19 @@ export function Etapas({ etapas, atual, rotulo }: { etapas: readonly string[]; a
   );
 }
 
-/** Lista de pares rótulo/valor (resumos e comprovantes). */
+/**
+ * Lista de pares rótulo/valor (resumos e comprovantes). Rótulo e valor dividem a largura por igual, cada um até caber numa
+ * linha: um valor comprido quebra sem espremer os rótulos (antes, o cliente com o WhatsApp, na OS, empurrava os rótulos para
+ * baixo dele) e não toma a vez deles (aceite de 09/12). O rótulo nunca fica mais estreito que a sua maior palavra (no
+ * celular, até 12rem, por causa dos nomes digitados sem espaço).
+ */
 export function ListaDados({ itens, className = "" }: { itens: readonly (readonly [ReactNode, ReactNode])[]; className?: string }) {
   return (
-    <dl className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 text-sm ${className}`}>
+    <dl className={`grid grid-cols-[auto_auto] gap-x-4 gap-y-2 text-sm ${className}`}>
       {itens.map(([rotulo, valor], i) => (
         <div key={i} className="contents">
-          <dt className="text-suave">{rotulo}</dt>
-          <dd className="numeros text-right font-medium">{valor}</dd>
+          <dt className="break-words text-suave max-sm:max-w-48">{rotulo}</dt>
+          <dd className="numeros text-right font-medium wrap-anywhere">{valor}</dd>
         </div>
       ))}
     </dl>
@@ -356,10 +381,12 @@ export function ListaDados({ itens, className = "" }: { itens: readonly (readonl
 /** Filtro em botões (links): funciona sem JavaScript e o endereço pode ser compartilhado. */
 // Os filtros abrem a mesma tela com outro recorte: carregam no toque, sem pré-carga (VEL-h). Antes, cada opção à vista
 // pré-carregava a tela (a rede, com o filtro de 14 lojas, pré-carregava 14 vezes a mesma tela a cada abertura).
+// As opções quebram em linhas em qualquer tela. No celular, era uma faixa que rolava sem barra, e a opção que não cabia
+// sumia sem sinal: as OS "Encerradas", os registros de "Caixas", o mês escolhido no fechamento (aceite de 09/12).
 export function FiltroSegmentado({ opcoes, rotulo }: { opcoes: readonly { href: string; rotulo: string; ativo: boolean; contagem?: number }[]; rotulo: string }) {
   return (
-    <nav aria-label={rotulo} className="sem-barra -mx-1 overflow-x-auto px-1 pb-1">
-      <ul className="flex w-max gap-2 lg:w-fit lg:max-w-full lg:flex-wrap">
+    <nav aria-label={rotulo}>
+      <ul className="flex flex-wrap gap-2">
         {opcoes.map((o) => (
           <li key={o.href}>
             <Link

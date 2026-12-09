@@ -208,7 +208,9 @@ export function criarGlobo(
   grupo.add(terra, luzes);
   cena.add(grupo);
   // sem imagem para esperar: fica pronto quando os shaders compilam (o globo parado sai só então)
-  renderer.compileAsync(cena, camera).then(() => { if (!descartado) aoFicarPronto(); }, () => {});
+  // Sem a extensão KHR_parallel_shader_compile, o compileAsync do Three avisa no console: aí compila direto (aceite de 08/12).
+  const compilado: Promise<unknown> = renderer.extensions.has("KHR_parallel_shader_compile") ? renderer.compileAsync(cena, camera) : Promise.resolve(renderer.compile(cena, camera));
+  compilado.then(() => { if (!descartado) aoFicarPronto(); }, () => {});
 
   let W = 1;
   let H = 1;

@@ -35,7 +35,7 @@ export default async function PedidosDeCompra({ searchParams }: { searchParams: 
   const { supabase, situacao } = sessao;
   const unidade = situacao.unidade_id as string;
   const pode = permite(sessao, "estoque.receber");
-  if (!pode) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">{ERROS_DOS_PEDIDOS.permissao}</Aviso></MoldeReal>;
+  if (!pode) return <MoldeReal sessao={sessao}><TituloPagina titulo="Pedidos de compra" /><Aviso tom="aviso">{ERROS_DOS_PEDIDOS.permissao}</Aviso></MoldeReal>;
 
   const [lista, detalhe, fornecedores] = await Promise.all([
     lerPedidos(supabase, unidade, filtro),

@@ -20,7 +20,7 @@ export default async function Recebiveis({ searchParams }: { searchParams: Promi
   const sessao = await obterSessao({ exigirLoja: true });
   const { supabase } = sessao;
   const pode = permite(sessao, "pagamento.conciliar");
-  if (!pode) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Os recebíveis são de quem concilia os pagamentos da loja (dono e gerente).</Aviso></MoldeReal>;
+  if (!pode) return <MoldeReal sessao={sessao}><TituloPagina titulo="Recebíveis" /><Aviso tom="aviso">Os recebíveis são de quem concilia os pagamentos da loja (dono e gerente).</Aviso></MoldeReal>;
   const leitura = await consultarRecebiveis(supabase, filtro);
 
   return (

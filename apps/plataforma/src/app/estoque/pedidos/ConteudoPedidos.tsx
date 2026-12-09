@@ -86,7 +86,7 @@ export function DetalheDoPedido({ pedido }: { pedido: PedidoDeCompra }) {
           </li>
         ))}
       </ul>
-      <div className="mt-3 hidden overflow-x-auto sm:block">
+      <div role="region" aria-label="Itens do pedido" tabIndex={0} className="mt-3 hidden overflow-x-auto sm:block">
         <table className="w-full min-w-[34rem] text-sm">
           <thead className="text-left text-xs text-suave">
             <tr><th className="py-2 pr-2 font-medium">Item</th><th className="px-2 text-right font-medium">Pedido</th><th className="px-2 text-right font-medium">Recebido</th>

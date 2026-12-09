@@ -21,7 +21,7 @@ export default async function ProdutoDaLoja({ params }: { params: Promise<{ prod
   const organizacao = organizacaoDaLoja();
   const supabase = organizacao ? await clienteSupabaseServidor() : null;
   if (!organizacao || !supabase) {
-    return <EstadoVazio titulo="A loja online ainda não está no ar" icone={Store}>Enquanto isso, procure uma das lojas da Ora 5G.</EstadoVazio>;
+    return <EstadoVazio titulo="A loja online ainda não está no ar" icone={Store} nivelDoTitulo={1}>Enquanto isso, procure uma das lojas da Ora 5G.</EstadoVazio>;
   }
   const { data, error } = await supabase.rpc("loja_produto", { p_organizacao: organizacao, p_produto: produto });
   // Fora do site, o banco devolve vazio, sem erro (ONLINE-c). O P0002 era o jeito antigo de dizer o mesmo e continua
@@ -29,7 +29,7 @@ export default async function ProdutoDaLoja({ params }: { params: Promise<{ prod
   if (error?.code === "P0002") notFound();
   if (error) {
     console.error("loja: falha ao ler o produto", { codigo: error.code });
-    return <EstadoVazio titulo="A loja online está fora do ar agora" icone={Store}>Tente de novo em instantes.</EstadoVazio>;
+    return <EstadoVazio titulo="A loja online está fora do ar agora" icone={Store} nivelDoTitulo={1}>Tente de novo em instantes.</EstadoVazio>;
   }
   if (!data) notFound();
   const p = data as unknown as DetalheDoProduto;

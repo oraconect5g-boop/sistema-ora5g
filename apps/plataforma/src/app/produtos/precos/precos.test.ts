@@ -1,7 +1,8 @@
 // Preços da variação (L3b) montados com a sessão e o Supabase SIMULADOS: nenhuma credencial, nenhuma
 // rede. Confere permissão, o que vale em cada loja, agendados, histórico e o que as ações mandam ao
 // banco. As regras do banco estão provadas em packages/banco/src/precos.test.ts.
-import { isValidElement, type ReactElement } from "react";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const LOJA = "00000000-0000-4000-8000-0000000000cc";
@@ -77,6 +78,11 @@ function texto(v: unknown): string {
 }
 const tela = async (parametros: Record<string, string> = {}) =>
   texto(await PrecosDaVariante({ searchParams: Promise.resolve(parametros) }) as ReactElement).replace(/\s+/g, " ");
+/** Os h1 do que vai dentro do molde, desenhado (o molde não tem h1; aceite de 07/12, axe page-has-heading-one). */
+const titulosH1 = async (parametros: Record<string, string>) => {
+  const pagina = (await PrecosDaVariante({ searchParams: Promise.resolve(parametros) })) as ReactElement<{ children: ReactNode }>;
+  return [...renderToStaticMarkup(pagina.props.children).matchAll(/<h1\b[^>]*>(.*?)<\/h1>/g)].map((m) => m[1]);
+};
 const destinoDe = async (acao: Promise<unknown>) => {
   try { await acao; } catch (e) { return (e as Error).message.replace("redirecionou para ", ""); }
   throw new Error("a ação não redirecionou");
@@ -107,12 +113,14 @@ describe("/produtos/precos", () => {
   it("sem catalogo.gerir nem preco.alterar: sem permissão e sem consultar preços", async () => {
     cenario.permissoes = new Set(["venda.registrar"]);
     expect(await tela({ variante: VARIANTE })).toContain("Sem permissão");
+    expect(await titulosH1({ variante: VARIANTE })).toEqual(["Sem permissão"]);
     expect(cenario.chamadas).toEqual([]);
   });
 
   it("sem variação válida no endereço: pede para escolher pelo cadastro", async () => {
     cenario.permissoes = new Set(["catalogo.gerir"]);
     expect(await tela({ variante: "x" })).toContain("Escolha uma variação");
+    expect(await titulosH1({ variante: "x" })).toEqual(["Escolha uma variação"]);
   });
 
   it("administrador (só catálogo): vê o que vale em cada loja e o histórico, sem formulários de preço", async () => {
@@ -124,6 +132,7 @@ describe("/produtos/precos", () => {
     expect(t).toContain("Só quem altera preços");
     expect(t).not.toContain("Gravar preço");
     expect(t).not.toContain("Encerrar a campanha agora");
+    expect(await titulosH1({ variante: VARIANTE })).toEqual(["Preços · Galaxy Teste 128 GB"]);
   });
 
   it("dono (altera preço): formulários e o que ainda dá para desfazer", async () => {

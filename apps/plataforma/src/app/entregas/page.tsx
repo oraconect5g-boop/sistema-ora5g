@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { MoldeReal } from "../../componentes/MoldeReal";
-import { Aviso } from "../../componentes/ui";
+import { Aviso, TituloPagina } from "../../componentes/ui";
 import { obterSessao } from "../../lib/acesso/sessao";
 import { ENTREGAS } from "../../lib/entregas/entregas";
 import { VERSAO } from "../../lib/versao";
@@ -16,7 +16,12 @@ export const dynamic = "force-dynamic";
 export default async function Entregas() {
   const sessao = await obterSessao({ exigirLoja: true });
   if (!sessao.molde.permissoes.has("venda.ver_todas")) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">As entregas do projeto são do dono.</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Entregas do projeto" />
+        <Aviso tom="aviso">As entregas do projeto são do dono.</Aviso>
+      </MoldeReal>
+    );
   }
   return (
     <MoldeReal sessao={sessao} largura="max-w-5xl">

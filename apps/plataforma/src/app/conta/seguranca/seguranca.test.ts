@@ -2,6 +2,7 @@
 // verificação, os celulares que vão para a lista (só os do aplicativo, já confirmados) e o cadastro (o primeiro liga a
 // verificação). O cadastro e a retirada rodam no navegador, pela API do Supabase Auth (Celulares.tsx).
 import { isValidElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const cenario = vi.hoisted(() => ({
@@ -19,6 +20,8 @@ vi.mock("../../../lib/acesso/sessao", () => ({
     supabase: { auth: { mfa: { listFactors: async () => (cenario.comErro ? { data: null, error: { code: "unexpected_failure" } } : { data: { all: cenario.fatores }, error: null }) } } },
   }),
 }));
+// O roteador do Next só existe no navegador: para desenhar os celulares (que o usam ao terminar), um de mentira.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 vi.mock("../../../lib/supabase/configuracao", () => ({
   configuracaoSupabase: () => (cenario.configurado ? { url: "https://exemplo.supabase.invalid", chavePublica: "chave-publica-de-teste" } : null),
 }));
@@ -40,6 +43,10 @@ function elementos(v: unknown, criterio: (tipo: unknown, props: Record<string, u
   } else if (v && typeof v === "object") for (const item of Object.values(v)) elementos(item, criterio, achados);
   return achados;
 }
+/** Os títulos da página desenhada, com o nível (aceite de 07/12, axe page-has-heading-one e heading-order: o do cartão é
+ * o único h1, e os dos celulares vêm logo abaixo, em h2). */
+const titulos = (arvore: ReactElement) =>
+  [...renderToStaticMarkup(arvore).matchAll(/<h([1-6])\b[^>]*>(.*?)<\/h\1>/g)].map((m) => `h${m[1]} ${m[2]?.replace(/<[^>]+>/g, "")}`);
 const componentes = (arvore: unknown) =>
   elementos(arvore, (tipo) => typeof tipo === "function" && ["CadastrarCelular", "ListaDeCelulares"].includes(tipo.name)).map((e) => e.tipo);
 
@@ -55,6 +62,7 @@ describe("Segurança da conta (ORG-007a)", () => {
     const arvore = (await Seguranca()) as ReactElement;
     expect(texto(arvore)).toContain("verificação desligada");
     expect(componentes(arvore)).toEqual(["CadastrarCelular"]);
+    expect(titulos(arvore)).toEqual(["h1 Segurança da conta", "h2 Ligar a verificação em duas etapas"]);
     expect(elementos(arvore, (tipo) => typeof tipo === "function" && tipo.name === "CadastrarCelular")[0]?.props).toMatchObject({ primeiro: true, supabaseUrl: "https://exemplo.supabase.invalid" });
   });
 
@@ -67,6 +75,7 @@ describe("Segurança da conta (ORG-007a)", () => {
     const arvore = (await Seguranca()) as ReactElement;
     expect(texto(arvore)).toContain("verificação ligada");
     expect(componentes(arvore)).toEqual(["ListaDeCelulares", "CadastrarCelular"]);
+    expect(titulos(arvore)).toEqual(["h1 Segurança da conta", "h2 Celulares cadastrados", "h2 Cadastrar outro celular"]);
     const lista = elementos(arvore, (tipo) => typeof tipo === "function" && tipo.name === "ListaDeCelulares")[0]?.props.celulares as { id: string; nome: string }[];
     expect(lista.map((c) => [c.id, c.nome])).toEqual([["f1", "Meu celular"], ["f2", "Reserva"]]);
     expect(elementos(arvore, (tipo) => typeof tipo === "function" && tipo.name === "CadastrarCelular")[0]?.props).toMatchObject({ primeiro: false });
@@ -77,6 +86,7 @@ describe("Segurança da conta (ORG-007a)", () => {
     let arvore = (await Seguranca()) as ReactElement;
     expect(texto(arvore)).toContain("ainda não está disponível neste ambiente");
     expect(componentes(arvore)).toEqual([]);
+    expect(titulos(arvore)).toEqual(["h1 Segurança da conta"]);
     // Banco sem a migration do segundo fator: ligar não protegeria nada, então não se oferece; quem já tem celular o vê e pode tirar.
     cenario.configurado = true;
     cenario.bancoComSegundoFator = false;

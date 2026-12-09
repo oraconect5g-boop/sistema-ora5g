@@ -28,7 +28,7 @@ export default async function Duplicados({ searchParams }: { searchParams: Promi
   const sessao = await obterSessao({ exigirLoja: true });
   const { supabase } = sessao;
   const pode = permite(sessao, "cliente.mesclar");
-  if (!pode) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Mesclar cadastros é do dono.</Aviso></MoldeReal>;
+  if (!pode) return <MoldeReal sessao={sessao}><TituloPagina titulo="Cadastros duplicados" /><Aviso tom="aviso">Mesclar cadastros é do dono.</Aviso></MoldeReal>;
   const lista = await supabase.rpc("clientes_duplicados");
   if (lista.error) throw new FalhaDoServico("clientes_duplicados");
   const pares = lista.data as unknown as Par[];

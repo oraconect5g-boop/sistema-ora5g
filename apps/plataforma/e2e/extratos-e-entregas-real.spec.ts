@@ -19,10 +19,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { arquivoDasContas, noAr } from "./contas-de-teste";
 import { comPessoas, DONO, GERENTE_A, LOJA_A, VENDEDOR } from "./telas-reais";
 
-/** Abre a tela e confere o título dela: a tela que cai no erro do serviço não mostra o título. */
-async function abrir(pagina: Page, caminho: string, titulo: string) {
+/**
+ * Abre a tela e confere o título dela: a tela que cai no erro do serviço não mostra o título. Desde 09/12 o título não
+ * basta para provar que a tela NORMAL abriu (a recusada também o tem): passe o cartão ou confira depois outra marca dela.
+ */
+async function abrir(pagina: Page, caminho: string, titulo: string, cartao?: string) {
   await pagina.goto(caminho);
   await expect(pagina.getByRole("heading", { level: 1, name: titulo, exact: true })).toBeVisible();
+  if (cartao) await expect(pagina.getByRole("heading", { level: 2, name: cartao, exact: true })).toBeVisible();
 }
 
 test.describe("as telas do lote AUD-c no site no ar, só lendo", () => {
@@ -53,7 +57,7 @@ test.describe("as telas do lote AUD-c no site no ar, só lendo", () => {
 
       await test.step("a importação da planilha e a carga do estoque abrem", async () => {
         await abrir(dono, "/produtos/importar", "Importar planilha");
-        await abrir(dono, "/estoque/carga", "Carga do estoque por loja");
+        await abrir(dono, "/estoque/carga", "Carga do estoque por loja", "As cargas");
       });
 
       await test.step("as entregas do projeto mostram o AUD-c e os lotes que faltavam", async () => {
@@ -69,10 +73,12 @@ test.describe("as telas do lote AUD-c no site no ar, só lendo", () => {
       });
 
       await test.step("o gerente abre os extratos da loja; o vendedor lê o aviso, sem os dados", async () => {
-        await abrir(gerente, "/pagamentos/extratos", "Extratos");
+        await abrir(gerente, "/pagamentos/extratos", "Extratos", "Importados");
         await vendedor.goto("/pagamentos/extratos");
         await expect(vendedor.getByText("Conciliar pagamentos é da gerência da loja.")).toBeVisible();
-        await expect(vendedor.getByRole("heading", { level: 1, name: "Extratos", exact: true })).toHaveCount(0);
+        // Desde o aceite de 09/12 a tela recusada também tem o título; o que não pode aparecer é a lista dos importados.
+        await expect(vendedor.getByRole("heading", { level: 1, name: "Extratos", exact: true })).toBeVisible();
+        await expect(vendedor.getByRole("heading", { level: 2, name: "Importados", exact: true })).toHaveCount(0);
         await vendedor.goto("/relatorios/marketplaces/repasses");
         await expect(vendedor.getByText("Só quem vê o resultado e concilia pela rede (o dono) casa o repasse com o extrato.")).toBeVisible();
       });

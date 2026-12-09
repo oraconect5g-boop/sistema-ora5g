@@ -130,7 +130,7 @@ export default async function Importar({ searchParams }: {
   if (!executar && !aprovar) {
     return (
       <MoldeReal sessao={sessao}>
-        <Cartao titulo="Sem permissão" icone={ShieldAlert}>
+        <Cartao nivelDoTitulo={1} titulo="Sem permissão" icone={ShieldAlert}>
           <p className="text-sm text-suave">A importação é do administrador (envia a planilha) e do dono (aprova). O banco também recusa, mesmo que alguém digite o endereço.</p>
         </Cartao>
       </MoldeReal>

@@ -3,12 +3,23 @@
 // de rede. Passa pelas bibliotecas reais (@supabase/ssr, supabase-js e PostgREST), pelo cookie de
 // sessão e pela página; só next/headers e next/navigation são substituídos.
 import { createServerClient } from "@supabase/ssr";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Conta from "./page";
 
 const cookiesDaRequisicao = vi.hoisted(() => [] as { name: string; value: string }[]);
+// O next/link é trocado por um que guarda as propriedades de cada link, como em app/erro.test.ts.
+const links = vi.hoisted(() => [] as { href: string; prefetch?: boolean | null }[]);
+vi.mock("next/link", () => ({
+  default: (props: { href: string; prefetch?: boolean | null; className?: string; children?: unknown }) => {
+    links.push({ href: props.href, prefetch: props.prefetch });
+    return createElement("a", { href: props.href, className: props.className }, props.children as never);
+  },
+}));
+/** O link de volta ao início, sem pré-carga (VEL-h): o /inicio monta a sessão no banco. */
+const preCargaDoInicio = () => links.filter((l) => l.href === "/inicio").map((l) => l.prefetch);
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({ getAll: () => cookiesDaRequisicao, set: () => undefined }),
@@ -75,6 +86,7 @@ async function cookiesDeSessaoFicticia() {
 }
 
 async function abrirConta(cenario: Cenario) {
+  links.length = 0;
   const servico = servicoSimulado(cenario);
   vi.stubGlobal("fetch", servico.fetchSimulado);
   const sessao = await cookiesDeSessaoFicticia();
@@ -92,6 +104,8 @@ async function abrirConta(cenario: Cenario) {
 }
 
 const MENSAGEM_SEGURA = "Não foi possível carregar seus dados agora";
+// Aceite de 07/12 (axe page-has-heading-one): o título da tela é o único h1 da página, com a conta e na falha.
+const titulosH1 = (html: string) => [...html.matchAll(/<h1\b[^>]*>(.*?)<\/h1>/g)].map((m) => m[1]);
 
 function conferirSemVazamento(resultado: Awaited<ReturnType<typeof abrirConta>>) {
   const tudo = resultado.html + JSON.stringify(resultado.registros);
@@ -130,6 +144,9 @@ describe("REV-014 — /conta com falha na consulta (serviço simulado)", () => {
       unidades: { status: 403, corpo: erroDoPostgrest("42501") },
     });
     expect(r.html).toContain(MENSAGEM_SEGURA);
+    expect(titulosH1(r.html)).toEqual(["Minha conta"]);
+    expect(r.html).toContain('href="/inicio"');
+    expect(preCargaDoInicio()).toEqual([false]);
     expect(r.html).not.toContain("Vendedora Teste");
     expect(r.registros).toEqual([["error", "conta: falha ao consultar o banco", { perfil: null, unidades: "42501" }]]);
     conferirSemVazamento(r);
@@ -155,11 +172,21 @@ describe("REV-014 — /conta com falha na consulta (serviço simulado)", () => {
   it("controle: com perfil e loja, a conta aparece normalmente", async () => {
     const r = await abrirConta({
       perfis_usuario: { status: 200, corpo: [{ nome: "Vendedora Teste", email: USUARIO.email, status: "ativo" }] },
-      unidades: { status: 200, corpo: [{ id: "u1", nome: "Loja Santa Cândida", tipo: "loja" }] },
+      unidades: { status: 200, corpo: [{ id: "u1", nome: "Loja Santa Cândida", tipo: "loja_fisica" }, { id: "u2", nome: "Laboratório", tipo: "tipo_novo" }] },
     });
     expect(r.html).not.toContain(MENSAGEM_SEGURA);
+    expect(titulosH1(r.html)).toEqual(["Minha conta"]);
     expect(r.html).toContain("Vendedora Teste");
     expect(r.html).toContain("Loja Santa Cândida");
+    // Aceite de 09/12: o tipo da loja aparece pelo nome, não pelo código; um tipo que a tela não conhece aparece como veio.
+    expect(r.html).toContain("Loja física");
+    expect(r.html).not.toContain("loja_fisica");
+    expect(r.html).toContain("tipo_novo");
+    // E a tela, que não tem o menu do sistema, tem o caminho de volta: sem pré-carga e antes do "Sair", longe dele.
+    expect(r.html).toContain('href="/inicio"');
+    expect(r.html).toContain("Voltar para o início");
+    expect(preCargaDoInicio()).toEqual([false]);
+    expect(r.html.indexOf("Voltar para o início")).toBeLessThan(r.html.indexOf(">Sair<"));
     expect(r.registros).toEqual([]);
   });
 });

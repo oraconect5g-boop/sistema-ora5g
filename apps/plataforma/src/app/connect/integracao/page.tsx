@@ -5,7 +5,7 @@ import Link from "next/link";
 import { NOMES_DAS_OPERACOES, TIPOS_OPERACAO } from "@ora5g/dominio/nogle";
 
 import { MoldeReal } from "../../../componentes/MoldeReal";
-import { Aviso, Botao, Cartao, Selo } from "../../../componentes/ui";
+import { Aviso, Botao, Cartao, DicaDeRolagem, Selo } from "../../../componentes/ui";
 import { FalhaDoServico, obterSessao } from "../../../lib/acesso/sessao";
 import { ERROS_DO_CONNECT } from "../../../lib/connect/regras";
 import { FUNCOES_NOGLE } from "../../../integracoes/nogle/catalogo";
@@ -79,7 +79,8 @@ export default async function Integracao({ searchParams }: { searchParams: Promi
         )}
       </div>
       <Cartao className="mt-4" titulo="Todas as funções da Nogle e onde aparecem na Ora" subtitulo={`As ${FUNCOES_NOGLE.length} funções da coleção oficial (docs.nogle.tech), cada uma na sua aba`} corpo="p-0">
-        <div className="overflow-x-auto">
+        <DicaDeRolagem />
+        <div role="region" aria-label="Funções da Nogle" tabIndex={0} className="overflow-x-auto">
           <table className="w-full min-w-[40rem] text-left text-sm">
             <thead className="bg-fundo text-xs text-suave"><tr><th className="px-4 py-2">Função</th><th className="px-4 py-2">Rota</th><th className="px-4 py-2">Na Ora</th><th className="px-4 py-2">Quem</th></tr></thead>
             <tbody className="divide-y divide-borda">

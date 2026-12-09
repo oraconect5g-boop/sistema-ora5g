@@ -33,7 +33,12 @@ export default async function ContasBancarias({ searchParams }: { searchParams: 
   const parametros = await searchParams;
   const sessao = await obterSessao({ exigirLoja: true });
   if (!sessao.molde.permissoes.has("pagamento.conciliar")) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">As contas bancárias são de quem concilia os pagamentos.</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Contas bancárias" />
+        <Aviso tom="aviso">As contas bancárias são de quem concilia os pagamentos.</Aviso>
+      </MoldeReal>
+    );
   }
   const erro = chaveDoCatalogo(ERROS_DAS_CONTAS, parametros.erro);
   const ok = chaveDoCatalogo(OK_DAS_CONTAS, parametros.ok);

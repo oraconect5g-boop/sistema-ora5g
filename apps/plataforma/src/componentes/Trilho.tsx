@@ -7,7 +7,7 @@ import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 import { iniciais } from "../lib/formato";
 import { Icone } from "./Icone";
-import { caminhoAtivo, Emblema } from "./LinkNavegacao";
+import { Emblema, hrefAtivo } from "./LinkNavegacao";
 import { SeloMarca } from "./Marca";
 import type { ItemNavegacao } from "./NavegacaoCelular";
 
@@ -60,6 +60,7 @@ export function Trilho({ inicio, grupos, pessoa, papel, acoes, versao, preCarreg
   versao: string;
 }) {
   const caminho = usePathname();
+  const ativoNoMenu = hrefAtivo(caminho, grupos.flatMap((g) => g.itens.map((i) => i.href)));
   const fixo = useSyncExternalStore(assinar, lerFixo, () => false);
 
   useEffect(() => {
@@ -101,7 +102,7 @@ export function Trilho({ inicio, grupos, pessoa, papel, acoes, versao, preCarreg
             {indice > 0 && <div aria-hidden className="mx-auto my-2 h-px w-7 bg-white/15 transition-[width] trilho-aberto:w-[216px]" />}
             <ul className="space-y-1 px-4">
               {g.itens.map((item) => {
-                const ativo = caminhoAtivo(caminho, item.href);
+                const ativo = item.href === ativoNoMenu;
                 return (
                   <li key={item.href}>
                     <Link

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { MoldeReal } from "../../componentes/MoldeReal";
-import { Aviso } from "../../componentes/ui";
+import { Aviso, TituloPagina } from "../../componentes/ui";
 import { obterSessao } from "../../lib/acesso/sessao";
 import { podeVerFinanceiro } from "../../lib/acesso/menu";
 import { hojeEmSaoPaulo } from "../../lib/contas-a-pagar/regras";
@@ -29,7 +29,12 @@ export default async function SaudeDaOperacao() {
   const { supabase } = sessao;
   const { permissoes } = sessao.molde;
   if (!podeVerFinanceiro(permissoes)) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">A saúde da operação é do dono e da gerência.</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Saúde da operação" />
+        <Aviso tom="aviso">A saúde da operação é do dono e da gerência.</Aviso>
+      </MoldeReal>
+    );
   }
   const hoje = hojeEmSaoPaulo();
   const instante = agora().getTime();

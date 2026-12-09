@@ -24,12 +24,12 @@ export default async function Loja({ searchParams }: { searchParams: Promise<{ b
   const organizacao = organizacaoDaLoja();
   const supabase = organizacao ? await clienteSupabaseServidor() : null;
   if (!organizacao || !supabase) {
-    return <EstadoVazio titulo="A loja online ainda não está no ar" icone={Store}>Enquanto isso, procure uma das lojas da Ora 5G.</EstadoVazio>;
+    return <EstadoVazio titulo="A loja online ainda não está no ar" icone={Store} nivelDoTitulo={1}>Enquanto isso, procure uma das lojas da Ora 5G.</EstadoVazio>;
   }
   const { data, error } = await supabase.rpc("loja_vitrine", { p_organizacao: organizacao, p_busca: busca ?? undefined, p_categoria: categoria ?? undefined, p_pagina: pagina });
   if (error || !data) {
     console.error("loja: falha ao ler a vitrine", { codigo: error?.code });
-    return <EstadoVazio titulo="A loja online está fora do ar agora" icone={Store}>Tente de novo em instantes.</EstadoVazio>;
+    return <EstadoVazio titulo="A loja online está fora do ar agora" icone={Store} nivelDoTitulo={1}>Tente de novo em instantes.</EstadoVazio>;
   }
   const vitrine = data as unknown as Vitrine;
   const fotos = await linksDasFotos(supabase, vitrine.produtos.map((p) => p.foto));

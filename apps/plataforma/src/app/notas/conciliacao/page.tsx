@@ -40,7 +40,12 @@ export default async function ConciliacaoDasNotas({ searchParams }: {
     sessao.supabase.from("fiscal_politicas").select("alerta_minutos").maybeSingle(),
   ]);
   if (leitura.estado === "sem_permissao") {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">A conciliação das notas é do dono e do gerente (das lojas onde aprovam nota).</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Conciliação das notas" />
+        <Aviso tom="aviso">A conciliação das notas é do dono e do gerente (das lojas onde aprovam nota).</Aviso>
+      </MoldeReal>
+    );
   }
   if (politica.error) throw new FalhaDoServico("notas_politica");
 

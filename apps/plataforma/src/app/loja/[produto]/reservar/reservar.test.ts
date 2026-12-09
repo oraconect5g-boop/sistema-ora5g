@@ -1,6 +1,7 @@
 // A tela de reservar e a ação da reserva do site (lote ONLINE-b: ORA-ONLINE-006), com o Supabase SIMULADO (dados
 // fictícios). Quem decide é o banco: packages/banco/src/loja-online-reserva.test.ts.
 import { isValidElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORGANIZACAO = "00000000-0000-4000-8000-000000000001";
@@ -57,6 +58,8 @@ function elementos(y: unknown, criterio: (p: Record<string, unknown>) => boolean
 }
 const tela = async (parametros: Record<string, string>) =>
   (await Reservar({ params: Promise.resolve({ produto: PRODUTO }), searchParams: Promise.resolve(parametros) })) as ReactElement;
+/** Os h1 da página desenhada (aceite de 08/12, axe page-has-heading-one: um só em cada estado). */
+const titulosH1 = (arvore: ReactElement) => [...renderToStaticMarkup(arvore).matchAll(/<h1\b[^>]*>(.*?)<\/h1>/g)].map((m) => m[1]);
 const formulario = (campos: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(campos)) f.set(k, v); return f; };
 const BOM = { variante: VARIANTE, loja: LOJA, chave: CHAVE, nome: "  Maria   Cliente ", whatsapp: "(41) 98765-0001", aceite: "sim" };
 const reservar = (campos: Record<string, string> = BOM) => reservarNoSite({ situacao: "vazio" }, formulario(campos));
@@ -90,6 +93,7 @@ describe("a tela de reservar (ONLINE-b)", () => {
     expect(formularios[0]).toMatchObject({ variante: VARIANTE, loja: LOJA });
     expect(String(formularios[0]?.chave)).toMatch(/^[0-9a-f-]{36}$/);
     expect(texto(await tela({ variante: VARIANTE, loja: SEM_ESTOQUE }))).toContain("Esta loja não tem este produto agora");
+    expect(titulosH1(await tela({ variante: VARIANTE, loja: SEM_ESTOQUE }))).toEqual(["Esta loja não tem este produto agora"]);
     expect(elementos(await tela({ variante: VARIANTE, loja: SEM_ESTOQUE }), (p) => typeof p.chave === "string")).toEqual([]);
     await expect(tela({ variante: "x", loja: LOJA })).rejects.toThrow("não encontrada");
     // Produto fora do site: o banco devolve vazio, SEM erro (ONLINE-c); o P0002 de antes dá no mesmo. Outro erro não é "não encontrada".
@@ -99,6 +103,9 @@ describe("a tela de reservar (ONLINE-b)", () => {
     await expect(tela({ variante: VARIANTE, loja: LOJA })).rejects.toThrow("não encontrada");
     cenario.respostas.loja_produto = { data: null, error: { code: "57014" } };
     expect(texto(await tela({ variante: VARIANTE, loja: LOJA }))).toContain("A loja online está fora do ar agora");
+    expect(titulosH1(await tela({ variante: VARIANTE, loja: LOJA }))).toEqual(["A loja online está fora do ar agora"]);
+    vi.stubEnv("LOJA_ONLINE_ORGANIZACAO", "");
+    expect(titulosH1(await tela({ variante: VARIANTE, loja: LOJA }))).toEqual(["A loja online ainda não está no ar"]);
   });
 });
 

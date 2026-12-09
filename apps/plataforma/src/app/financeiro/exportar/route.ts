@@ -4,6 +4,7 @@
 // (RLS). Lê lote a lote (o limite da API) até o fim ou até o limite de segurança, e avisa na última linha quando
 // parou antes.
 import { podeVerFinanceiro } from "../../../lib/acesso/menu";
+import { nomesDaEquipe } from "../../../lib/acesso/nomes";
 import { FalhaDoServico, obterSessao } from "../../../lib/acesso/sessao";
 import { formatoPedido } from "../../../lib/csv";
 import { escolherEscopo, type LojaDoFiltro } from "../../../lib/financeiro/escopo";
@@ -38,7 +39,7 @@ export async function GET(pedido: Request) {
   const { registros, cortado } = await todosOsRegistros(supabase, visao, atual, escopo.unidade, filtro);
   const { pessoas, lojas: idsLojas } = idsDosRegistros(registros);
   const [rPessoas, rLojas] = await Promise.all([
-    pessoas.length ? supabase.from("perfis_usuario").select("id, nome").in("id", pessoas) : Promise.resolve({ data: [], error: null }),
+    nomesDaEquipe(supabase, pessoas), // achado 18 (06/12): o gerente lê o nome da equipe da loja (só id e nome)
     idsLojas.length ? supabase.from("unidades").select("id, nome").in("id", idsLojas) : Promise.resolve({ data: [], error: null }),
   ]);
   if (rPessoas.error || rLojas.error) throw new FalhaDoServico("financeiro_exportar_nomes");

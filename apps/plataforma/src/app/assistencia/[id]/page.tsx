@@ -59,7 +59,12 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
   const leitura = await lerOrdem(supabase, id);
   if (leitura.estado === "nao_encontrada") notFound();
   if (leitura.estado !== "ok") {
-    return <MoldeReal sessao={sessao}><Cartao className="mt-6" titulo="Ordem de serviço"><EstadoDoPainel estado={leitura.estado} fonte="assistencia" tentarDeNovo={`/assistencia/${id}`} /></Cartao></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Ordem de serviço" />
+        <Cartao><EstadoDoPainel estado={leitura.estado} fonte="assistencia" tentarDeNovo={`/assistencia/${id}`} /></Cartao>
+      </MoldeReal>
+    );
   }
   const { os, eventos, fotos, nomes, servico, orcamentos, cobranca, pecas } = leitura;
   const daLoja = os.unidade_id === unidade;

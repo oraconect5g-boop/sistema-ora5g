@@ -1,6 +1,7 @@
 // A vitrine da loja online (lote ONLINE-a: ORA-ONLINE-001; ADR-009), com o Supabase SIMULADO (dados fictícios, sem rede).
 // Quem decide o que aparece é o banco: packages/banco/src/loja-online-vitrine.test.ts.
 import { isValidElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORGANIZACAO = "00000000-0000-4000-8000-000000000001";
@@ -25,6 +26,7 @@ vi.mock("../../lib/supabase/servidor", () => ({
 import { buscaDaVitrine, linksDasFotos, organizacaoDaLoja } from "../../lib/loja/vitrine";
 import ProdutoDaLoja from "./[produto]/page";
 import Loja from "./page";
+import MeuPedido from "./pedido/page";
 
 // Os dois componentes de desenho da loja não usam estado: o teste os abre para ler o que desenham.
 const abrir = (x: ReactElement<Record<string, unknown>>) =>
@@ -53,6 +55,8 @@ function elementos(v: unknown, criterio: (p: Record<string, unknown>) => boolean
   return achados;
 }
 const vitrine = async (parametros: Record<string, string> = {}) => (await Loja({ searchParams: Promise.resolve(parametros) })) as ReactElement;
+/** Os h1 da página desenhada (aceite de 07/12, axe page-has-heading-one: a loja fora do ar também tem o dela). */
+const titulosH1 = (arvore: ReactElement) => [...renderToStaticMarkup(arvore).matchAll(/<h1\b[^>]*>(.*?)<\/h1>/g)].map((m) => m[1]);
 const produto = async (id = PRODUTO) => (await ProdutoDaLoja({ params: Promise.resolve({ produto: id }) })) as ReactElement;
 
 const VITRINE = {
@@ -113,6 +117,7 @@ describe("a página da vitrine (ONLINE-a)", () => {
     vi.stubEnv("LOJA_ONLINE_ORGANIZACAO", "");
     cenario.chamadas = [];
     expect(texto(await vitrine())).toContain("A loja online ainda não está no ar");
+    expect(titulosH1(await vitrine())).toEqual(["A loja online ainda não está no ar"]);
     expect(cenario.chamadas).toEqual([]);
     vi.stubEnv("LOJA_ONLINE_ORGANIZACAO", ORGANIZACAO);
     cenario.respostas.loja_vitrine = { data: { categorias: [], produtos: [] }, error: null };
@@ -120,6 +125,7 @@ describe("a página da vitrine (ONLINE-a)", () => {
     expect(texto(await vitrine({ busca: "iphone" }))).toContain("Nenhum produto com \"iphone\"");
     cenario.respostas.loja_vitrine = { data: null, error: { code: "PGRST202" } };
     expect(texto(await vitrine())).toContain("A loja online está fora do ar agora");
+    expect(titulosH1(await vitrine())).toEqual(["A loja online está fora do ar agora"]);
   });
 });
 
@@ -191,6 +197,16 @@ describe("a página do produto (ONLINE-a)", () => {
     await expect(produto("não-é-uuid")).rejects.toThrow("não encontrada");
     cenario.respostas.loja_produto = { data: null, error: { code: "57014" } };
     expect(texto(await produto())).toContain("A loja online está fora do ar agora");
+    expect(titulosH1(await produto())).toEqual(["A loja online está fora do ar agora"]);
+    vi.stubEnv("LOJA_ONLINE_ORGANIZACAO", "");
+    expect(titulosH1(await produto())).toEqual(["A loja online ainda não está no ar"]);
+  });
+
+  it("o acompanhamento do pedido tem um h1 nos dois estados: a loja fora do ar e \"Meu pedido\" (aceite de 08/12)", async () => {
+    const pedido = async () => (await MeuPedido({ searchParams: Promise.resolve({}) })) as ReactElement;
+    expect(titulosH1(await pedido())).toEqual(["Meu pedido"]);
+    vi.stubEnv("LOJA_ONLINE_ORGANIZACAO", "");
+    expect(titulosH1(await pedido())).toEqual(["A loja online ainda não está no ar"]);
   });
 
   it("ONLINE-e: um caminho só para comprar, o carrinho, só nas lojas com estoque, sem o link de reservar um item; sem foto, um espaço baixo", async () => {

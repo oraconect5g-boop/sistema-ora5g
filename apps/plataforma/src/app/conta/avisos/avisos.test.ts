@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 
 import { isValidElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const cenario = vi.hoisted(() => ({
@@ -42,6 +43,9 @@ function componentes(v: unknown, achados: { nome: string; props: Record<string, 
   return achados;
 }
 const tela = async () => (await AvisosNoCelularDaConta()) as ReactElement;
+/** Os títulos da página desenhada, com o nível (aceite de 07/12, axe page-has-heading-one: o do cartão é o único h1). */
+const titulos = (arvore: ReactElement) =>
+  [...renderToStaticMarkup(arvore).matchAll(/<h([1-6])\b[^>]*>(.*?)<\/h\1>/g)].map((m) => `h${m[1]} ${m[2]?.replace(/<[^>]+>/g, "")}`);
 const CHAVE_PUBLICA = Buffer.alloc(65, 4).toString("base64url");
 const MINHAS = {
   celulares: [{ dispositivo: "Android · Chrome", criada_em: "2026-11-17T18:00:00Z", ultimo_aviso_em: null }],
@@ -66,6 +70,7 @@ describe("a tela Avisos no celular (PWA-b)", () => {
       expect(t, trecho).toContain(trecho);
     }
     expect(componentes(arvore).find((c) => c.nome === "AvisosNoCelular")?.props).toEqual({ chavePublica: CHAVE_PUBLICA });
+    expect(titulos(arvore)).toEqual(["h1 Avisos no celular", "h2 Celulares que recebem os seus avisos"]);
   });
 
   it("sem permissão de aprovar, avisa que só o teste chega; sem a chave no ambiente, não oferece ligar", async () => {
@@ -80,6 +85,7 @@ describe("a tela Avisos no celular (PWA-b)", () => {
   it("banco sem a migration: avisa com calma; falha ou resposta fora da forma: página de falha, nunca lista vazia", async () => {
     cenario.respostas.aviso_minhas_inscricoes = { data: null, error: { code: "PGRST202" } };
     expect(texto(await tela())).toContain("ainda não estão disponíveis neste ambiente");
+    expect(titulos(await tela())).toEqual(["h1 Avisos no celular"]);
     cenario.respostas.aviso_minhas_inscricoes = { data: null, error: { code: "57014" } };
     await expect(tela()).rejects.toThrow();
     cenario.respostas.aviso_minhas_inscricoes = { data: { celulares: "x" }, error: null };

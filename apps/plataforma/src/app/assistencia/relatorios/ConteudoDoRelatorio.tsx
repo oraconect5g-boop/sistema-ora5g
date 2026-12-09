@@ -94,7 +94,7 @@ export function ConteudoDoRelatorio({ r }: { r: RelatorioDaAssistencia }) {
           {r.porLoja.length === 0 ? (
             <p className="text-sm text-suave">Nenhuma OS nas lojas do recorte.</p>
           ) : (
-            <div className="-mx-1 overflow-x-auto px-1">
+            <div role="region" aria-label="Peças × serviços por loja" tabIndex={0} className="-mx-1 overflow-x-auto px-1">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-suave">
                   <tr><th className="py-1 pr-3 font-medium">Loja</th><th className="py-1 pr-3 text-right font-medium">Consertos cobrados</th>

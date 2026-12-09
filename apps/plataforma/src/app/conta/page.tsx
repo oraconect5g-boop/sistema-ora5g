@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { Marca } from "../../componentes/Marca";
 import { Aviso, Avatar, Botao, Cartao } from "../../componentes/ui";
+import { ehTipoDeLoja, TIPOS_DE_LOJA } from "../../lib/lojas/regras";
 import { clienteSupabaseServidor } from "../../lib/supabase/servidor";
 import { sair } from "../entrar/acoes";
 
@@ -12,6 +13,8 @@ export const metadata: Metadata = { title: "Minha conta" };
 export const dynamic = "force-dynamic";
 
 // Primeira tela real ligada ao banco: perfil e lojas vêm do Supabase, filtrados pelo RLS.
+// Ela não tem o menu do sistema: o "Voltar para o início" é o caminho de volta (no app instalado não há o voltar do navegador).
+// Sem pré-carga (VEL-h): o /inicio monta a sessão no banco, e na falha o banco pode estar lento.
 export default async function Conta() {
   const supabase = await clienteSupabaseServidor();
   if (!supabase) redirect("/entrar?erro=configuracao");
@@ -32,8 +35,9 @@ export default async function Conta() {
     return (
       <main className="mx-auto max-w-lg px-4 py-10">
         <Marca tamanho="text-2xl" />
-        <Cartao titulo="Minha conta" className="mt-6">
+        <Cartao nivelDoTitulo={1} titulo="Minha conta" className="mt-6">
           <Aviso tom="perigo" titulo="Não foi possível carregar seus dados agora">Tente de novo em alguns instantes. Se continuar, avise o administrador.</Aviso>
+          <p className="mt-4 text-sm"><Link href="/inicio" prefetch={false} className="font-semibold text-acao hover:underline">Voltar para o início</Link></p>
         </Cartao>
       </main>
     );
@@ -44,7 +48,7 @@ export default async function Conta() {
   return (
     <main className="mx-auto max-w-lg px-4 py-10">
       <Marca tamanho="text-2xl" />
-      <Cartao titulo="Minha conta" subtitulo={usuario.user.email} className="mt-6">
+      <Cartao nivelDoTitulo={1} titulo="Minha conta" subtitulo={usuario.user.email} className="mt-6">
         {perfil ? (
           <p className="flex items-center gap-3 text-sm"><Avatar nome={perfil.nome} /> <span><strong>{perfil.nome}</strong><span className="block text-suave">Situação: {perfil.status}</span></span></p>
         ) : (
@@ -52,7 +56,7 @@ export default async function Conta() {
         )}
         <h2 className="mt-4 text-sm font-semibold">Lojas em que você pode entrar</h2>
         <ul className="mt-2 space-y-1 text-sm">
-          {(unidades ?? []).map((u) => <li key={u.id}>{u.nome} <span className="text-suave">· {u.tipo}</span></li>)}
+          {(unidades ?? []).map((u) => <li key={u.id}>{u.nome} <span className="text-suave">· {ehTipoDeLoja(u.tipo) ? TIPOS_DE_LOJA[u.tipo] : u.tipo}</span></li>)}
           {(unidades ?? []).length === 0 && <li className="text-suave">Nenhuma loja vinculada.</li>}
         </ul>
         <Link href="/conta/seguranca" className="mt-5 flex items-center gap-2 rounded-botao border border-borda px-3 py-2.5 text-sm font-semibold text-acao hover:bg-acao-clara/40">
@@ -61,6 +65,8 @@ export default async function Conta() {
         <Link href="/conta/avisos" className="mt-2 flex items-center gap-2 rounded-botao border border-borda px-3 py-2.5 text-sm font-semibold text-acao hover:bg-acao-clara/40">
           <BellRing aria-hidden className="size-4" />Avisos no celular: aprovações num toque
         </Link>
+        {/* Antes do "Sair", que tira a pessoa do sistema na hora: longe dele, o toque não erra de botão. */}
+        <p className="mt-4 text-sm"><Link href="/inicio" prefetch={false} className="font-semibold text-acao hover:underline">Voltar para o início</Link></p>
         <form action={sair} className="mt-6"><Botao type="submit" variante="secundario">Sair</Botao></form>
       </Cartao>
     </main>

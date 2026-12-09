@@ -135,10 +135,14 @@ describe("quem abre a tela da IA", () => {
   });
 
   it("banco sem a IA (função ausente): o aviso; 42501: sem permissão; outra falha ou forma estranha: erro da tela", async () => {
+    // O título de cada aviso é o h1 da página (aceite de 08/12, axe page-has-heading-one): o Cartao com nivelDoTitulo 1.
+    const titulosDaPagina = async () => elementos(await arvore(), (e) => (e.props as { nivelDoTitulo?: number }).nivelDoTitulo === 1).map((e) => (e.props as { titulo?: string }).titulo);
     cenario.respostas.ia_painel = { data: null, error: { code: "PGRST202" } };
     expect(await tela()).toContain("A IA ainda não está neste banco");
+    expect(await titulosDaPagina()).toEqual(["A IA ainda não está neste banco"]);
     cenario.respostas.ia_painel = { data: null, error: { code: "42501" } };
     expect(await tela()).toContain("Sem permissão");
+    expect(await titulosDaPagina()).toEqual(["Sem permissão"]);
     cenario.respostas.ia_painel = { data: null, error: { code: "57014" } };
     await expect(tela()).rejects.toThrow(/\(ia\)/);
     cenario.respostas.ia_painel = { data: { pode: {} }, error: null };

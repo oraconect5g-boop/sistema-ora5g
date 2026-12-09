@@ -37,7 +37,7 @@ export default async function ContasAPagar({ searchParams }: { searchParams: Pro
   const { supabase, situacao } = sessao;
   const lojaDoTurno = { id: situacao.unidade_id as string, nome: situacao.unidade_nome ?? "Loja do turno" };
   const pode = permite(sessao, "conta_pagar.gerir");
-  if (!pode) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">As contas a pagar são do dono e da gerência da loja.</Aviso></MoldeReal>;
+  if (!pode) return <MoldeReal sessao={sessao}><TituloPagina titulo="Contas a pagar" /><Aviso tom="aviso">As contas a pagar são do dono e da gerência da loja.</Aviso></MoldeReal>;
 
   // O filtro do endereço vale se o banco aceitar (a loja está no escopo de quem pede); senão, tudo o que a pessoa lê.
   let filtro: FiltroDasContas = filtroDasContas(textoDoParametro(parametros.loja));

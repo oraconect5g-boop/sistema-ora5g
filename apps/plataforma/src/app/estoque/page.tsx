@@ -60,7 +60,12 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
   const confere = permite(sessao, "estoque.conferir");
   const recebe = permite(sessao, "estoque.receber");
   if (!consulta) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Seu papel não consulta estoque nesta loja.</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Estoque" />
+        <Aviso tom="aviso">Seu papel não consulta estoque nesta loja.</Aviso>
+      </MoldeReal>
+    );
   }
 
   const abas = (

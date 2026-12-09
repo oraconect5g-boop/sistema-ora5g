@@ -30,7 +30,12 @@ export default async function Inventarios({ searchParams }: { searchParams: Prom
   const confere = permite(sessao, "estoque.conferir");
   const ajusta = permite(sessao, "estoque.ajustar");
   if (!confere && !ajusta) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Seu papel não faz inventário nesta loja.</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Inventário" />
+        <Aviso tom="aviso">Seu papel não faz inventário nesta loja.</Aviso>
+      </MoldeReal>
+    );
   }
   const lista = await supabase.from("inventarios").select("id, numero, descricao, situacao, criado_em, enviado_em, decidido_em").eq("unidade_id", unidade).order("criado_em", { ascending: false }).limit(30);
   if (lista.error) throw new FalhaDoServico("inventarios");

@@ -11,6 +11,9 @@ const cenario = vi.hoisted(() => ({
   tabelas: {} as Record<string, Record<string, unknown>[]>,
   rpc: [] as { nome: string; argumentos: Record<string, unknown> }[],
   erroDaRpc: null as null | { code: string },
+  /** Achado 18 (06/12): o que a nomes_da_equipe devolve quando difere dos perfis da tabela (null: os mesmos) e as tabelas lidas. */
+  equipe: null as Linha[] | null,
+  lidas: [] as string[],
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
 vi.mock("next/navigation", () => ({
@@ -59,9 +62,17 @@ const sessaoFicticia = {
   get molde() { return { permissoes: cenario.permissoes, nome: "Pessoa (fictícia)", vinculos: cenario.vinculos, pendencias: { aprovacoes: 0, notas: 0 } }; },
   supabase: {
     // O RLS: quem não gere a Ora Connect vê só as próprias operações.
-    from: (tabela: string) => new Consulta((cenario.tabelas[tabela] ?? []).filter((l) => tabela !== "connect_operacoes" || cenario.permissoes.has("connect.gerir") || l.vendedor_id === "eu")),
+    from: (tabela: string) => {
+      cenario.lidas.push(tabela);
+      return new Consulta((cenario.tabelas[tabela] ?? []).filter((l) => tabela !== "connect_operacoes" || cenario.permissoes.has("connect.gerir") || l.vendedor_id === "eu"));
+    },
     rpc: async (nome: string, argumentos: Record<string, unknown>) => {
       cenario.rpc.push({ nome, argumentos });
+      // Achado 18 (06/12): o nome de quem vendeu vem da nomes_da_equipe (só id e nome), aqui dos perfis fictícios.
+      if (nome === "nomes_da_equipe") {
+        const pedidas = argumentos.p_pessoas as string[];
+        return { data: (cenario.equipe ?? cenario.tabelas.perfis_usuario ?? []).filter((p) => pedidas.includes(String(p.id))).map((p) => ({ id: p.id, nome: p.nome })), error: null };
+      }
       return nome === "connect_somas_por" ? { data: somasFalsas(argumentos), error: null } : { data: null, error: cenario.erroDaRpc };
     },
   },
@@ -148,6 +159,8 @@ beforeEach(() => {
   };
   cenario.rpc = [];
   cenario.erroDaRpc = null;
+  cenario.equipe = null;
+  cenario.lidas = [];
 });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -212,6 +225,18 @@ describe("a aba Carteira e relatórios (CONNECT-o)", () => {
     expect(t).not.toContain("Vendedora (fictícia)");
     cenario.permissoes = new Set(["venda.registrar"]);
     expect(await abrir()).toContain("A carteira e os relatórios da Ora Connect são de quem opera ou gere a Ora Connect.");
+  });
+
+  it("achado 18 (06/12): o gerente da loja lê pela nomes_da_equipe o nome de quem vendeu, sem ler o perfil dos colegas", async () => {
+    // A perfis_ler dá ao gerente só o próprio perfil; a função dá o nome de quem é da loja.
+    cenario.vinculos = [{ papel: "gerente", escopo: "unidade", unidade_id: "loja" }];
+    cenario.tabelas.perfis_usuario = [{ id: "eu", nome: "Gerente (fictícia)" }];
+    cenario.equipe = [{ id: "v1", nome: "Vendedora (fictícia)" }, { id: "eu", nome: "Gerente (fictícia)" }];
+    const t = await abrir();
+    emOrdem(t, "Ativações e recargas por vendedor", "Vendedora (fictícia)", "Gerente (fictícia)");
+    expect(t).not.toContain("Pessoa sem nome");
+    expect(cenario.lidas).not.toContain("perfis_usuario");
+    expect(cenario.rpc.filter((r) => r.nome === "nomes_da_equipe").map((r) => [...(r.argumentos.p_pessoas as string[])].sort())).toEqual([["eu", "v1"]]);
   });
 
   it("os avisos de erro da consulta voltam nesta aba", async () => {

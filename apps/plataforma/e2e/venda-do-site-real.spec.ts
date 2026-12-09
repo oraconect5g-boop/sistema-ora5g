@@ -32,7 +32,7 @@ async function abrirAsVendas(pagina: Page, quantas: number): Promise<{ abertas: 
   for (const numero of numeros) {
     await pagina.goto("/vendas?periodo=30");
     await pagina.getByRole("link", { name: new RegExp(`^Nº ${numero}\\b`) }).first().click();
-    await expect(pagina.getByRole("heading", { level: 2, name: `Venda nº ${numero}`, exact: true })).toBeVisible();
+    await expect(pagina.getByRole("heading", { level: 1, name: `Venda nº ${numero}`, exact: true })).toBeVisible();
     await expect(pagina.getByText(FALHA, { exact: true }), `a origem da venda nº ${numero} foi lida`).toHaveCount(0);
     // A venda que atendeu um pedido do site traz o selo e a frase juntos; a venda comum, nenhum dos dois.
     const selo = await pagina.getByText("veio do site", { exact: true }).count();

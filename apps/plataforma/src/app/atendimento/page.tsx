@@ -59,12 +59,12 @@ export default async function Atendimento({ searchParams }: { searchParams: Prom
   const doCliente = ehUuid(clienteId) ? clienteId : null;
   const sessao = await obterSessao({ exigirLoja: true });
   const { supabase, situacao } = sessao;
-  if (!permite(sessao, "crm.atender")) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Seu papel não atende clientes nesta loja.</Aviso></MoldeReal>;
+  if (!permite(sessao, "crm.atender")) return <MoldeReal sessao={sessao}><TituloPagina titulo="Conversas do WhatsApp" /><Aviso tom="aviso">Seu papel não atende clientes nesta loja.</Aviso></MoldeReal>;
   const lida = await supabase.rpc("atendimento_caixa", { p_filtro: doCliente ? "cliente" : filtro === "padrao" ? (null as unknown as string) : filtro, p_cliente: doCliente as string });
   if (lida.error?.code === "PGRST202") {
     return <MoldeReal sessao={sessao}><TituloPagina sobretitulo={situacao.unidade_nome} titulo="Conversas do WhatsApp" /><Aviso tom="aviso" className="mt-4">{ERROS_DO_ATENDIMENTO.desligada}</Aviso></MoldeReal>;
   }
-  if (lida.error?.code === "42501") return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Seu papel não atende clientes nesta loja.</Aviso></MoldeReal>;
+  if (lida.error?.code === "42501") return <MoldeReal sessao={sessao}><TituloPagina titulo="Conversas do WhatsApp" /><Aviso tom="aviso">Seu papel não atende clientes nesta loja.</Aviso></MoldeReal>;
   if (lida.error) throw new FalhaDoServico("atendimento_caixa");
   const caixa = lida.data as unknown as Caixa;
   const instante = agora().getTime();

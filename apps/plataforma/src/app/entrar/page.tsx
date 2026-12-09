@@ -35,7 +35,7 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
     <main className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <EsquecerLembrancas />
       <section className="flex flex-col px-5 py-8 sm:px-10 lg:px-16">
-        <Link href="/" aria-label="Página inicial da Ora 5G" className="w-fit"><Marca tamanho="text-2xl" /></Link>
+        <Link href="/" aria-label="ora5G, página inicial" className="w-fit"><Marca tamanho="text-2xl" /></Link>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
           <h1 className="text-3xl font-bold tracking-tight">Bem-vindo à Ora</h1>
           <p className="mt-1 text-suave">Acesse a plataforma de gestão integrada.</p>

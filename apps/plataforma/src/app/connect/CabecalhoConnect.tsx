@@ -5,7 +5,6 @@ import { BotaoLink, FiltroSegmentado, TituloPagina } from "../../componentes/ui"
 import type { AbaConnect } from "../../integracoes/nogle/catalogo";
 import { permite } from "../../lib/acesso/molde";
 import type { obterSessao } from "../../lib/acesso/sessao";
-import { AbaAtualAVista } from "./AbaAtualAVista";
 
 // Lote CONNECT-m (25/11/2026; o pedido do proprietário: "as telas do ora connect da demo, que estavam muito boas"): o
 // cabeçalho comum da Ora Connect, como na demonstração: o título, o "Vender chip" e as funções em abas no topo. Cada aba é
@@ -68,7 +67,6 @@ export function CabecalhoConnect({ sessao, aba, acao, titulo, subtitulo }: {
       {abas.length > 1 && (
         <div className="nao-imprimir">
           <FiltroSegmentado rotulo={ROTULO_DAS_ABAS} opcoes={abas.map((a) => ({ href: ABAS_DA_CONNECT[a].href, rotulo: ABAS_DA_CONNECT[a].rotulo, ativo: a === aba }))} />
-          <AbaAtualAVista rotulo={ROTULO_DAS_ABAS} />
         </div>
       )}
       {titulo && (

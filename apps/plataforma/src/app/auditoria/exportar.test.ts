@@ -16,6 +16,8 @@ const cenario = vi.hoisted(() => ({
   tabelas: {} as Record<string, Linha[]>,
   falhaNaPagina: null as string | null,
   pedidos: [] as { tabela: string; de: number; ate: number }[],
+  /** Achado 18 (06/12): o que a nomes_da_equipe devolve (só id e nome); null = banco sem a função (o nome vem do perfil). */
+  equipe: null as { id: string; nome: string }[] | null,
 }));
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
@@ -59,6 +61,7 @@ const supabase = {
   from: (tabela: string) => new Consulta(tabela),
   rpc: async (nome: string, argumentos: Record<string, unknown> = {}) => {
     if (nome === "tem_permissao") return { data: argumentos.p_permissao === "auditoria.ver" && argumentos.p_unidade === LOJA && cenario.permissao, error: null };
+    if (nome === "nomes_da_equipe" && cenario.equipe) return { data: cenario.equipe.filter((p) => (argumentos.p_pessoas as string[]).includes(p.id)), error: null };
     return { data: null, error: { code: "PGRST202" } };
   },
 };
@@ -90,7 +93,7 @@ async function folha(consulta = "") {
 
 beforeEach(() => {
   Object.assign(cenario, {
-    permissao: true, falhaNaPagina: null, pedidos: [],
+    permissao: true, falhaNaPagina: null, pedidos: [], equipe: null,
     tabelas: {
       auditoria: [
         evento(1),
@@ -129,6 +132,29 @@ describe("planilha da auditoria pela rota (FIN-009d)", () => {
     expect(JSON.stringify(linhas)).not.toContain("fictício");
   });
 
+  it("achado 18 (06/12): o nome de quem fez vem da nomes_da_equipe (o gerente lê o da equipe da loja, sem o perfil inteiro)", async () => {
+    // A perfis_ler não dá ao gerente o perfil da colega; a função dá o nome. Quem ela não devolve continua de fora da equipe.
+    cenario.tabelas.perfis_usuario = [];
+    cenario.equipe = [{ id: ANA, nome: "Ana (teste)" }];
+    const { linhas } = await folha("periodo=7");
+    expect(linhas.slice(5).map((l) => l[4])).toEqual(["Pessoa de fora da sua equipe", "Sistema", "Ana (teste)"]);
+    expect(cenario.pedidos.filter((p) => p.tabela === "perfis_usuario")).toEqual([]);
+  });
+
+  it("achado 18 (06/12): a tela também lê pela nomes_da_equipe o nome de quem fez, sem ler o perfil dos colegas", async () => {
+    const BIA = "00000000-0000-4000-8000-0000000000b9";
+    // A perfis_ler dá ao gerente só o próprio perfil (o da Ana, na tabela); a função dá também o nome da colega da loja. O cenário
+    // só prova de onde vem o nome: na regra real, a função não devolveria a Bia deste evento (sem vínculo com a loja).
+    cenario.equipe = [{ id: ANA, nome: "Ana (teste)" }, { id: BIA, nome: "Bia (teste)" }];
+    const textoDe = (v: unknown): string => (Array.isArray(v) ? v.map(textoDe).join(" ")
+      : typeof v === "string" || typeof v === "number" ? String(v) : isValidElement<Linha>(v) ? textoDe(v.props.children) : "");
+    const t = textoDe(await Auditoria({ searchParams: Promise.resolve({ periodo: "7" }) })).replace(/\s+/g, " ");
+    expect(t).toContain("Bia (teste)");
+    expect(t).toContain("Ana (teste)");
+    expect(t).not.toContain("Pessoa de fora da sua equipe");
+    expect(cenario.pedidos.filter((p) => p.tabela === "perfis_usuario")).toEqual([]);
+  });
+
   it("todas as linhas do período (a tela mostra 200), em páginas abaixo do teto da API", async () => {
     cenario.tabelas.auditoria = Array.from({ length: 1_500 }, (_, n) => evento(n + 1));
     const { linhas } = await folha("periodo=7");
@@ -144,6 +170,19 @@ describe("planilha da auditoria pela rota (FIN-009d)", () => {
     expect(csv).toContain("1 registro (só alertas)");
     expect(csv).toContain(";Tentou entrar numa loja sem acesso;sessao.unidade_negada;Sim;Pessoa de fora da sua equipe;");
     expect(csv).not.toContain("Venda: criado");
+  });
+
+  it("aceite de 09/12: os períodos da tela vêm na ordem Hoje, 7 dias, 30 dias (o Object.keys punha o 7 e o 30 antes)", async () => {
+    const filtros: string[][] = [];
+    const procurar = (v: unknown): void => {
+      if (Array.isArray(v)) v.forEach(procurar);
+      else if (isValidElement<Linha>(v)) {
+        if (v.props.rotulo === "Período" && Array.isArray(v.props.opcoes)) filtros.push((v.props.opcoes as { rotulo: string }[]).map((o) => o.rotulo));
+        Object.values(v.props).forEach(procurar);
+      }
+    };
+    procurar(await Auditoria({ searchParams: Promise.resolve({}) }));
+    expect(filtros).toEqual([["Hoje", "7 dias", "30 dias"]]);
   });
 
   it("a tela oferece a planilha do mesmo período e do mesmo filtro", async () => {

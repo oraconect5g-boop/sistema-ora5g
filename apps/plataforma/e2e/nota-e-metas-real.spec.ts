@@ -51,7 +51,7 @@ test.describe("o pedido de nota sem emitir e as metas do mês na loja de teste (
         await porNoCarrinho(v, CAPA);
         await pagar(v, [{ nome: "Dinheiro", valor: "79,00" }]);
         const caminho = await concluir(v);
-        const titulo = await v.getByRole("heading", { level: 2, name: /^Venda nº \d+$/ }).innerText();
+        const titulo = await v.getByRole("heading", { level: 1, name: /^Venda nº \d+$/ }).innerText();
         return { endereco: caminho, numero: (/\d+/.exec(titulo) as RegExpExecArray)[0] };
       });
 

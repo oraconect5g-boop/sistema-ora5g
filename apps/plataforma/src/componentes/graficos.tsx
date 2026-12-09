@@ -31,10 +31,11 @@ const FUNDO_SUAVE: Record<SerieCor, string> = {
 const TRACO: Record<CorDaLinha, string> = {
   1: "stroke-serie-1", 2: "stroke-serie-2", 3: "stroke-serie-3", 4: "stroke-serie-4", 5: "stroke-serie-5", 6: "stroke-serie-6", comparacao: "stroke-serie-comparacao", meta: "stroke-texto/70",
 };
-// Texto dentro de um bloco colorido: branco, ou quase preto nos tons claros (amarelo, rosa e o cinza
-// neutro, em que o branco só chega a 3:1).
+// Texto dentro de um bloco colorido (aceite de 08/12, axe color-contrast nas legendas de 11 px da BarraSegmentada): branco só
+// na série 1 (5,7:1) e na meta; quase preto onde o branco não chegava a 4,5:1 (séries 2, 3, 5, 6 e a comparação: 3,3 / 3,2 /
+// 2,2 / 2,7 / 3,1). Na 4 (violeta), preto puro: branco 4,2:1, quase preto 4,27:1, preto 4,96:1.
 const TEXTO_SOBRE: Record<CorDaLinha, string> = {
-  1: "text-white", 2: "text-white", 3: "text-white", 4: "text-white", 5: "text-texto", 6: "text-texto", comparacao: "text-texto", meta: "text-white",
+  1: "text-white", 2: "text-texto", 3: "text-texto", 4: "text-black", 5: "text-texto", 6: "text-texto", comparacao: "text-texto", meta: "text-white",
 };
 
 const pct = (valor: number, topo: number) => (topo > 0 ? Math.max(0, Math.min(100, (valor / topo) * 100)) : 0);
@@ -170,6 +171,7 @@ export function Colunas({ dados, formatar, formatarEixo = formatar, nomeSerie, a
             {dados.map((d) => (
               <div
                 key={d.rotulo}
+                role="img"
                 tabIndex={0}
                 data-dica={`${d.rotulo}\n${nomeSerie}|${formatar(d.valor)}`}
                 aria-label={`${d.rotulo}: ${formatar(d.valor)}`}
@@ -355,6 +357,7 @@ export function Linhas({ series, rotulosX, formatar, formatarEixo = formatar, fo
             return (
               <div
                 key={rotulo}
+                role="img"
                 tabIndex={0}
                 data-dica={dica}
                 aria-label={`${rotulo}: ${series.map((s) => `${s.nome} ${texto(s.valores[i])}`).join(", ")}`}
@@ -533,6 +536,7 @@ export function ColunasDivergentes({ dados, formatar, formatarEixo = formatar, n
             {dados.map((d) => (
               <div
                 key={d.rotulo}
+                role="img"
                 tabIndex={0}
                 data-dica={`${d.rotulo}\n${nomes[0]}|${formatar(d.entrada)}\n${nomes[1]}|${formatar(d.saida)}\n${rotuloSaldo}|${d.entrada - d.saida < 0 ? "−" : ""}${formatar(Math.abs(d.entrada - d.saida))}`}
                 aria-label={`${d.rotulo}: ${nomes[0]} ${formatar(d.entrada)}, ${nomes[1]} ${formatar(d.saida)}`}
@@ -656,6 +660,7 @@ export function ColunasComSinal({ dados, formatar, formatarEixo = formatar, nome
               return (
                 <div
                   key={d.rotulo}
+                  role="img"
                   tabIndex={0}
                   data-dica={`${d.rotulo}\n${nomeSerie}|${formatar(d.valor)}`}
                   aria-label={`${d.rotulo}: ${formatar(d.valor)}`}

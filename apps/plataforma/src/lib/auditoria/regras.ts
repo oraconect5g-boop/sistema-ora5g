@@ -12,6 +12,24 @@ const ASSUNTOS: Record<string, string> = {
   organizacoes: "Rede", empresas: "Empresa", unidades: "Loja", perfis_usuario: "Pessoa", vinculos: "Acesso", convites: "Convite",
   papeis: "Papel", permissoes: "Permissão", papel_permissoes: "Permissões do papel", fiscal_politicas: "Política fiscal",
   entradas_estoque: "Entrada de mercadoria", fornecedores: "Fornecedor",
+  // Desde o aceite de 09/12, todas as tabelas com o gatilho de auditoria (o teste confere nas migrations).
+  anuncios_importacoes: "Importação de anúncios", assinatura_cobrancas: "Cobrança da assinatura", assinaturas: "Assinatura",
+  atividades: "Atividade do CRM", oportunidades: "Oportunidade do CRM", bonus_contestacoes: "Contestação do bônus",
+  bonus_fechamento_linhas: "Linha do fechamento do bônus", bonus_fechamentos: "Fechamento do bônus", bonus_regras: "Regra do bônus",
+  caixa_cartao: "Cartão no caixa", caixa_pix: "Pix no caixa", caixa_saidas: "Saída de dinheiro do caixa",
+  cliente_consentimentos: "Consentimento do cliente", cliente_nao_duplicados: "Clientes marcados como diferentes",
+  cobrancas_de_repasse: "Cobrança de repasse", connect_acoes: "Ação na Nogle", connect_conciliacoes: "Conciliação da Ora Connect",
+  connect_transferencias_chips: "Transferência de chips", conta_pagar_anexos: "Anexo da conta a pagar", contas_a_pagar: "Conta a pagar",
+  contas_a_receber: "Conta a receber", contas_bancarias: "Conta bancária", contas_pagar_categorias: "Categoria das contas a pagar",
+  estoque_cargas: "Carga do estoque", extrato_linhas: "Linha do extrato", extratos: "Extrato bancário", importacoes: "Importação",
+  inventarios: "Inventário", loja_devolucoes: "Devolução da loja online", loja_devolucao_unidades: "Item da devolução da loja online",
+  maquininha_depositos: "Depósito da maquininha", marketplace_importacoes: "Importação do marketplace",
+  marketplace_repasses: "Repasse do marketplace", metas: "Meta", notas_divergencias_conferidas: "Divergência da nota conferida",
+  notas_documentos: "Documento da nota", ordens_servico: "Ordem de serviço", os_orcamentos: "Orçamento da OS", os_pecas: "Peça da OS",
+  pedidos_compra: "Pedido de compra", prazos_de_repasse: "Prazo de repasse", regioes: "Região", terminais: "Maquininha",
+  transferencia_remessas: "Remessa da transferência", transferencia_resolucoes: "Resolução da transferência",
+  unidade_configuracoes: "Configuração da loja", variante_codigos_externos: "Código externo da variação",
+  venda_anexos: "Documento da venda", venda_retornos: "Retorno da venda", whatsapp_envios: "Envio pelo WhatsApp",
 };
 const OPERACOES: Record<string, string> = {
   criado: "criado", alterado: "alterado", removido: "removido", encerrado: "encerrado", bloqueado: "bloqueado", desbloqueado: "desbloqueado",
@@ -24,6 +42,47 @@ const ESPECIAIS: Record<string, string> = {
   "estoque.item_conferido": "Conferiu um aparelho ou chip",
   "estoque.item_reentrada": "Aparelho ou chip voltou ao estoque por reentrada",
   "estoque.reserva_de_outro_liberada": "Liberou a reserva de outra pessoa",
+  // Desde o aceite de 09/12, todas as ações gravadas à mão pelas funções do banco (o teste confere nas migrations).
+  "cliente.criado": "Cadastrou um cliente",
+  "cliente.alterado": "Alterou o cadastro de um cliente",
+  "cliente.busca": "Buscou um cliente",
+  "cliente.busca_barrada": "Busca de cliente barrada pelo limite",
+  "cliente.ficha": "Abriu a ficha de um cliente",
+  "cliente.revelado": "Mostrou um dado protegido de um cliente",
+  "cliente.relatorio_do_titular": "Gerou o relatório do titular (LGPD)",
+  "cliente.mesclado": "Juntou dois cadastros de cliente",
+  "cliente.recebeu_mesclagem": "Recebeu os dados de um cadastro juntado",
+  "cliente.documento_na_nota": "Usou o documento do cliente na nota",
+  "nota.dados_para_emitir": "Abriu os dados para emitir a nota",
+  "notas_pedidos.destinatario_conferido": "Confirmou o destinatário da nota",
+  "os.contato_whatsapp": "Abriu o WhatsApp do cliente da OS",
+  "loja_reserva.contato_revelado": "Mostrou o contato de uma reserva do site",
+  "ia.ajustes": "Mudou os ajustes da IA",
+  "ia.avaliacao_pedida": "Pediu uma análise à IA",
+  "ia.base_versao": "Nova versão da base de conhecimento da IA",
+  "ia.rascunho_aprovado": "Aprovou um rascunho da IA",
+  "integracoes.chave_gravada": "Gravou uma chave de integração",
+  "integracoes.chave_trocada": "Trocou uma chave de integração",
+  "marketplace_contas.conectada": "Ligou uma conta de marketplace",
+  "marketplace_autorizacoes.iniciada": "Começou a autorizar um marketplace",
+  "marketplace_autorizacoes.recebida": "Recebeu a autorização do marketplace",
+  "marketplace_anuncios.salvo": "Salvou um anúncio no marketplace",
+  "marketplace_anuncios.encerrado": "Encerrou um anúncio no marketplace",
+  "storage.fotos_sem_registro_limpeza_pedida": "Pediu a limpeza das fotos sem registro",
+  "storage.fotos_sem_registro_limpas": "Limpou fotos sem registro",
+  "storage.fotos_sem_registro_removidas": "Removeu fotos sem registro",
+};
+// O alvo gravado à mão (singular ou outro nome) e as tabelas que não estão em ASSUNTOS.
+const ALVOS: Record<string, string> = {
+  cliente: "Cliente", unidade: "Loja", nota: "Nota", ordem_servico: "Ordem de serviço", sessao: "Sessão", "storage.objects": "Foto",
+  ia_ajustes: "Ajustes da IA", ia_base_versoes: "Base de conhecimento da IA", ia_pedidos: "Pedido à IA", ia_rascunhos: "Rascunho da IA",
+  integracoes_chaves: "Chave de integração", loja_reservas: "Reserva do site", marketplace_anuncios: "Anúncio no marketplace",
+  marketplace_autorizacoes: "Autorização do marketplace", marketplace_contas: "Conta do marketplace",
+};
+// Quem gravou: o gatilho diz "aplicacao" (uma pessoa no sistema), "api:<papel>" ou "banco:<usuário do banco>"; as funções, o nome dela.
+const ORIGENS: Record<string, string> = {
+  aplicacao: "pelo sistema", worker: "pela rotina do servidor", selecionar_unidade: "ao escolher a loja",
+  conferir_item: "na conferência do estoque", liberar_reserva: "ao liberar a reserva",
 };
 
 /** "vendas.criado" vira "Venda criado(a)"; o que não se conhece aparece com o próprio código. */
@@ -34,7 +93,22 @@ export function nomeDaAcao(acao: string): string {
   return acao;
 }
 
+/** O assunto do registro ("unidades" vira "Loja"); o que não se conhece aparece como veio. */
+export function nomeDoAlvo(alvo: string): string {
+  if (Object.hasOwn(ALVOS, alvo)) return ALVOS[alvo] as string;
+  return Object.hasOwn(ASSUNTOS, alvo) ? ASSUNTOS[alvo] as string : alvo;
+}
+
+/** De onde veio o registro ("aplicacao" vira "pelo sistema"); o que não se conhece aparece como veio. */
+export function nomeDaOrigem(origem: string): string {
+  if (Object.hasOwn(ORIGENS, origem)) return ORIGENS[origem] as string;
+  if (origem.startsWith("api:")) return "pela API";
+  return origem.startsWith("banco:") ? "direto no banco" : origem;
+}
+
 /** Tentativas negadas e bloqueios aparecem destacados. */
 export const acaoDeAlerta = (acao: string) => /^sessao\.(unidade_negada|fora_do_turno|de_outro_usuario)$|\.bloqueado$|^vinculos\.encerrado$/.test(acao);
 
 export const PERIODOS_DA_AUDITORIA = { hoje: { rotulo: "Hoje", dias: 0 }, "7": { rotulo: "7 dias", dias: 6 }, "30": { rotulo: "30 dias", dias: 29 } } as const;
+// A ordem na tela: Object.keys poria "7" e "30" antes de "hoje" (chaves que parecem número vêm primeiro).
+export const ORDEM_DOS_PERIODOS_DA_AUDITORIA: readonly (keyof typeof PERIODOS_DA_AUDITORIA)[] = ["hoje", "7", "30"];

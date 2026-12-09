@@ -21,14 +21,15 @@ export default async function Segmentos() {
   const sessao = await obterSessao({ exigirLoja: true });
   const { supabase } = sessao;
   const pode = permite(sessao, "cliente.exportar");
-  if (!pode) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Os segmentos da rede são do dono.</Aviso></MoldeReal>;
+  if (!pode) return <MoldeReal sessao={sessao}><TituloPagina titulo="Segmentos de clientes" /><Aviso tom="aviso">Os segmentos da rede são do dono.</Aviso></MoldeReal>;
   const resposta = await supabase.rpc("clientes_segmentos");
   if (resposta.error) throw new FalhaDoServico("clientes_segmentos");
   const { corte_alto_valor: corte, segmentos } = resposta.data as unknown as { corte_alto_valor: number | null; segmentos: Linha[] };
   const total = segmentos.reduce((s, l) => s + l.clientes, 0);
 
+  // A tabela tem 8 colunas (46rem): na coluna padrão ela passava da borda do cartão no computador (aceite de 09/12).
   return (
-    <MoldeReal sessao={sessao}>
+    <MoldeReal sessao={sessao} largura="max-w-5xl">
       <Link href="/clientes" className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-acao"><ArrowLeft aria-hidden className="size-4" /> Clientes</Link>
       <TituloPagina titulo="Segmentos de clientes" subtitulo={`${total} cliente(s) ativo(s). ${corte === null ? "Alto valor: ainda não há gasto líquido positivo para calcular o corte." : `Alto valor: gasto líquido em 12 meses a partir de ${brl(corte)}.`}`} />
       <Cartao className="mt-4" titulo="Clientes por segmento" icone={PieChart}>

@@ -89,7 +89,7 @@ async function vendasDaLista(pagina: Page): Promise<string[]> {
 /** O comprovante abriu (a venda chegou do banco) ou a tela disse que ela não existe para quem pede. */
 async function comprovanteAbre(pagina: Page, endereco: string): Promise<boolean> {
   await pagina.goto(endereco);
-  const venda = pagina.getByRole("heading", { level: 2, name: /^Venda nº \d+$/ });
+  const venda = pagina.getByRole("heading", { level: 1, name: /^Venda nº \d+$/ });
   const naoEncontrada = pagina.getByRole("heading", { level: 1, name: "Página não encontrada" });
   await expect(venda.or(naoEncontrada).first()).toBeVisible();
   return venda.isVisible();

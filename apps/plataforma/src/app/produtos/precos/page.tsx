@@ -82,7 +82,7 @@ export default async function PrecosDaVariante({ searchParams }: {
   if (!gerir && !alterar) {
     return (
       <MoldeReal sessao={sessao}>
-        <Cartao titulo="Sem permissão" icone={ShieldAlert}>
+        <Cartao nivelDoTitulo={1} titulo="Sem permissão" icone={ShieldAlert}>
           <p className="text-sm text-suave">Os preços são definidos por quem altera preços. Para ver o preço de um produto na venda, use <Link href="/vender" className="font-semibold text-acao">Vender</Link>.</p>
         </Cartao>
       </MoldeReal>
@@ -95,7 +95,7 @@ export default async function PrecosDaVariante({ searchParams }: {
   if (!variante || !dadosDaVariante.data) {
     return (
       <MoldeReal sessao={sessao}>
-        <Cartao titulo="Escolha uma variação" icone={Tag}>
+        <Cartao nivelDoTitulo={1} titulo="Escolha uma variação" icone={Tag}>
           <p className="text-sm text-suave">Abra os preços pelo <Link href="/produtos" className="font-semibold text-acao">Cadastro de produtos</Link>, no botão Preços de cada variação.</p>
         </Cartao>
       </MoldeReal>

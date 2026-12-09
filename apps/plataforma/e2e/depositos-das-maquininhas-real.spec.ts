@@ -41,6 +41,8 @@ test.describe("os depósitos das maquininhas no site no ar, só lendo (FIN-006a)
         await expect(dono.getByRole("heading", { level: 1, name: "Extratos", exact: true })).toBeVisible();
         await dono.getByRole("link", { name: "Depósitos das maquininhas" }).click();
         await expect(dono.getByRole("heading", { level: 1, name: "Depósitos das maquininhas", exact: true })).toBeVisible();
+        // Desde o aceite de 09/12 a tela recusada também tem o título; a prova de que a tela normal abriu é o resumo dos depósitos.
+        await expect(dono.getByRole("region", { name: "Resumo dos depósitos", exact: true })).toBeVisible();
       });
 
       await test.step("de 01/11 a 24/11/2026: o depósito da PicPay de 21/11, sem linha no extrato do banco", async () => {
@@ -58,7 +60,9 @@ test.describe("os depósitos das maquininhas no site no ar, só lendo (FIN-006a)
         for (const pessoa of [gerente, vendedor]) {
           await pessoa.goto("/pagamentos/depositos");
           await expect(pessoa.getByText(AVISO)).toBeVisible();
-          await expect(pessoa.getByRole("heading", { level: 1, name: "Depósitos das maquininhas", exact: true })).toHaveCount(0);
+          // Desde o aceite de 09/12 a tela recusada também tem o título; o que não pode aparecer é o resumo dos depósitos.
+          await expect(pessoa.getByRole("heading", { level: 1, name: "Depósitos das maquininhas", exact: true })).toBeVisible();
+          await expect(pessoa.getByRole("region", { name: "Resumo dos depósitos" })).toHaveCount(0);
         }
       });
 

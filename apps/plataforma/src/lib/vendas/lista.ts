@@ -6,6 +6,8 @@ import { inicioDoDiaEmSaoPaulo } from "../estoque/regras";
 
 export const PERIODOS = { hoje: { rotulo: "Hoje", dias: 0 }, "7": { rotulo: "7 dias", dias: 6 }, "30": { rotulo: "30 dias", dias: 29 } } as const;
 export type Periodo = keyof typeof PERIODOS;
+// A ordem na tela: Object.keys poria "7" e "30" antes de "hoje" (chaves que parecem número vêm primeiro).
+export const ORDEM_DOS_PERIODOS: readonly Periodo[] = ["hoje", "7", "30"];
 
 /** Meia-noite (São Paulo) do primeiro dia do período, em ISO. */
 export function inicioDoPeriodo(periodo: Periodo, agora: Date = new Date()): string {

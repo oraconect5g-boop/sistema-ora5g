@@ -24,7 +24,7 @@ export default async function Seguranca() {
     return (
       <main className="mx-auto max-w-lg px-4 py-10">
         <Marca tamanho="text-2xl" />
-        <Cartao titulo="Segurança da conta" subtitulo={usuario.email} icone={ShieldCheck} className="mt-6">
+        <Cartao nivelDoTitulo={1} titulo="Segurança da conta" subtitulo={usuario.email} icone={ShieldCheck} className="mt-6">
           <Aviso tom="aviso">A verificação em duas etapas foi pausada no Ora. Os autenticadores já cadastrados foram mantidos.</Aviso>
           <p className="mt-4 text-sm"><Link href="/conta" className="font-semibold text-acao hover:underline">Voltar para Minha conta</Link></p>
         </Cartao>
@@ -40,7 +40,7 @@ export default async function Seguranca() {
   return (
     <main className="mx-auto max-w-lg px-4 py-10">
       <Marca tamanho="text-2xl" />
-      <Cartao titulo="Segurança da conta" subtitulo={usuario.email} icone={ShieldCheck} className="mt-6"
+      <Cartao nivelDoTitulo={1} titulo="Segurança da conta" subtitulo={usuario.email} icone={ShieldCheck} className="mt-6"
         acao={<Selo tom={ligada ? "sucesso" : "neutro"} ponto>{ligada ? "verificação ligada" : "verificação desligada"}</Selo>}>
         <p className="text-sm">Com a <strong>verificação em duas etapas</strong>, depois da senha o sistema pede o código de 6 algarismos do aplicativo autenticador do seu celular. Quem descobrir a sua senha não entra sem o seu celular.</p>
         <p className="mt-2 text-sm text-suave">Recomendada para o dono, o administrador e quem mexe no caixa e no estoque.</p>

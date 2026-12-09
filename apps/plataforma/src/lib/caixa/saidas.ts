@@ -5,6 +5,7 @@
 // caixa funciona como antes e os quadros das saídas dizem que a função não está disponível.
 import { lerReais } from "@ora5g/dominio";
 
+import { nomesDaEquipe } from "../acesso/nomes";
 import { ehUuid } from "../acesso/regras";
 import type { obterSessao } from "../acesso/sessao";
 import { centavosDoBanco } from "../dinheiro";
@@ -62,10 +63,9 @@ export async function lerSaidas(supabase: Cliente, filtro: { caixa: string } | {
   }
 }
 
-/** Nome de quem pediu (o RLS dá o nome das pessoas que quem lê gere). null: não deu para ler agora. */
+/** Nome de quem pediu a saída ou abriu e fechou o caixa (nomes_da_equipe: o gerente lê a equipe da loja do turno). null: não deu para ler agora. */
 export async function lerNomes(supabase: Cliente, ids: readonly string[]): Promise<Map<string, string> | null> {
-  if (ids.length === 0) return new Map();
-  const r = await supabase.from("perfis_usuario").select("id, nome").in("id", [...new Set(ids)]);
+  const r = await nomesDaEquipe(supabase, ids);
   if (r.error) {
     console.error("caixa: falha ao ler os nomes de quem pediu saída", { codigo: r.error.code || null });
     return null;

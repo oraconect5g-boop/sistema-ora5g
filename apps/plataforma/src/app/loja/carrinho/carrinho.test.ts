@@ -1,6 +1,7 @@
 // O carrinho e o pedido do site (lote ONLINE-d: ORA-ONLINE-002; ADR-023), com o Supabase SIMULADO (dados fictícios). Quem
 // decide é o banco: packages/banco/src/loja-online-pedido.test.ts.
 import { isValidElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORGANIZACAO = "00000000-0000-4000-8000-000000000001";
@@ -57,6 +58,8 @@ function chaveDoFormulario(v: unknown): string | null | undefined {
 }
 const pagina = (parametros: Record<string, string> = {}) => Carrinho({ searchParams: Promise.resolve(parametros) });
 const tela = async (parametros: Record<string, string> = {}) => limpar(await pagina(parametros));
+/** Os h1 da página desenhada (aceite de 07/12, axe page-has-heading-one: um só, vazio, com itens e com a loja fora do ar). */
+const titulosH1 = async () => [...renderToStaticMarkup(await pagina()).matchAll(/<h1\b[^>]*>(.*?)<\/h1>/g)].map((m) => m[1]);
 const PEDIDO = {
   codigo: "PED234", situacao: "reservado", expira_em: "2026-11-19T03:00:00Z", total_centavos: 15_800, unidades: 2,
   itens: [{ produto: "Capa", variacao: "Azul", preco_centavos: 7_900 }, { produto: "Capa", variacao: "Azul", preco_centavos: 7_900 }],
@@ -166,6 +169,7 @@ describe("a tela do carrinho", () => {
   it("vazio: o aviso e o caminho de volta; com itens: o produto, o preço do balcão, o total e o formulário do pedido", async () => {
     expect(await tela()).toContain("O carrinho está vazio");
     expect(chaveDoFormulario(await pagina())).toBe("pedido");
+    expect(await titulosH1()).toEqual(["Carrinho"]);
     cenario.cookies.set(COOKIE_DO_CARRINHO, escreverCarrinho({ loja: LOJA, itens: [{ produto: PRODUTO, variante: CAPA }, { produto: PRODUTO, variante: CAPA }] }));
     cenario.respostas.loja_produto = { data: { id: PRODUTO, nome: "Capa de silicone", modelo: null, descricao: null, marca: null, categoria: "Acessórios", fotos: [],
       variantes: [{ id: CAPA, nome: "Azul", cor: null, capacidade: null, lojas: [{ id: LOJA, nome: "Santa Cândida", cidade: "Curitiba", endereco: null, preco_centavos: 7_900, disponibilidade: "disponivel" }] }] }, error: null };
@@ -175,6 +179,7 @@ describe("a tela do carrinho", () => {
     }
     expect(cenario.chamadas.filter((c) => c.nome === "loja_produto")).toHaveLength(1);
     expect(chaveDoFormulario(await pagina())).toBe("pedido");
+    expect(await titulosH1()).toEqual(["Carrinho"]);
     // PAY-014a: com o pagamento pelo site ligado, o formulário diz que dá para pagar com Pix depois de reservar.
     cenario.respostas.loja_pagamento_disponivel = { data: true, error: null };
     expect(await tela()).toContain("[formulário do pedido, com o Pix depois]");
@@ -185,5 +190,16 @@ describe("a tela do carrinho", () => {
     expect(await tela()).toContain("[formulário do pedido]");
     cenario.respostas.loja_picpay_disponivel = { data: true, error: null };
     expect(await tela()).toContain("[formulário do pedido, com o Pix depois]");
+  });
+
+  it("com a loja fora do ar, o aviso é o h1 da página (o único)", async () => {
+    vi.stubEnv("LOJA_ONLINE_ORGANIZACAO", "");
+    expect(await titulosH1()).toEqual(["A loja online ainda não está no ar"]);
+  });
+
+  it("com falha na leitura do carrinho, o aviso de fora do ar é o h1 da página (o único; aceite de 08/12)", async () => {
+    cenario.cookies.set(COOKIE_DO_CARRINHO, escreverCarrinho({ loja: LOJA, itens: [{ produto: PRODUTO, variante: CAPA }] }));
+    cenario.respostas.loja_produto = { data: null, error: { code: "57014" } };
+    expect(await titulosH1()).toEqual(["A loja online está fora do ar agora"]);
   });
 });

@@ -182,7 +182,9 @@ describe("o site e o balcão disputando o mesmo aparelho no PostgreSQL 17 (ONLIN
     ]);
 
     // Todas as unidades foram reservadas, cada uma por um lado só; as recusas foram "acabou" (site) e "indisponível" (balcão).
-    const itensDoSite = await Promise.all(noSite.map(itemDoCodigo));
+    // Um código de cada vez: várias consultas ao mesmo tempo na mesma conexão (o admin) dão o aviso de depreciação do pg.
+    const itensDoSite: (string | undefined)[] = [];
+    for (const c of noSite) itensDoSite.push(await itemDoCodigo(c));
     expect(new Set(itensDoSite).size).toBe(itensDoSite.length);
     expect(itensDoSite.filter((i) => noBalcao.includes(i as string))).toEqual([]);
     expect([...itensDoSite, ...noBalcao].sort()).toEqual([...disputados].sort());

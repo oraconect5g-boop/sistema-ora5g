@@ -29,7 +29,7 @@ export default async function FotosEmLotePagina({ searchParams }: { searchParams
     return (
       <MoldeReal sessao={sessao}>
         {voltar}
-        <Cartao className="mt-2" titulo="Sem permissão" icone={ShieldAlert}>
+        <Cartao nivelDoTitulo={1} className="mt-2" titulo="Sem permissão" icone={ShieldAlert}>
           <p className="text-sm text-suave">Só quem gere o catálogo envia fotos.</p>
         </Cartao>
       </MoldeReal>

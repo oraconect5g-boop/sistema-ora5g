@@ -71,7 +71,12 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   const { permissoes } = sessao.molde;
 
   if (!permissoes.has("venda.registrar")) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Seu papel não registra vendas nesta loja.</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Vender" />
+        <Aviso tom="aviso">Seu papel não registra vendas nesta loja.</Aviso>
+      </MoldeReal>
+    );
   }
 
   // Busca igual à do catálogo e do estoque (lib/catalogo/busca.ts): pelo nome do produto, nome da

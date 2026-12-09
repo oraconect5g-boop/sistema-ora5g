@@ -7,6 +7,7 @@ import Link from "next/link";
 import { AtualizarEnquantoEspera } from "../../../componentes/AtualizarEnquantoEspera";
 import { MoldeReal } from "../../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Celula, EstadoVazio, FiltroSegmentado, Indicador, Selo, Tabela } from "../../../componentes/ui";
+import { nomesDaEquipe } from "../../../lib/acesso/nomes";
 import { FalhaDoServico, obterSessao } from "../../../lib/acesso/sessao";
 import {
   algumaEsperando, CONSULTAS_DA_CARTEIRA, estadoDa, extratoUnico, lerExtrato, lerPortabilidades, lerProgramadas, lerSaldo, lerTamanhoDaLista, ultimaDe,
@@ -99,9 +100,10 @@ export default async function CarteiraDaConnect({ searchParams }: { searchParams
   if (conciliacoes.error) throw new FalhaDoServico("connect_conciliacoes");
   const linhasDasSomas = somasLidas.estado === "ok" ? somasLidas.dados : [];
   const vendedores = [...new Set(linhasDasSomas.map((l) => l.vendedor_id))];
-  const pessoas = vendedores.length > 0 ? await supabase.from("perfis_usuario").select("id, nome").in("id", vendedores) : { data: [], error: null };
+  // Achado 18 (06/12): o nome pela nomes_da_equipe (o gerente lê o da equipe da loja do turno, sem o resto do perfil).
+  const pessoas = await nomesDaEquipe(supabase, vendedores);
   if (pessoas.error) throw new FalhaDoServico("perfis_usuario");
-  const nomeDe = (id: string) => (pessoas.data as { id: string; nome: string }[]).find((p) => p.id === id)?.nome ?? "Pessoa sem nome";
+  const nomeDe = (id: string) => pessoas.data.find((p) => p.id === id)?.nome ?? "Pessoa sem nome";
   const porVendedor = somasDasLinhas(linhasDasSomas, "vendedor_id", nomeDe);
   const VENDEDORES_NA_TABELA = 20;
 

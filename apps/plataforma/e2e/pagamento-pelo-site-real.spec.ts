@@ -64,6 +64,9 @@ test.describe("o pagamento pelo site, desligado, no site no ar (PAY-014a)", () =
       const gerente = p[GERENTE_A] as Page;
       await gerente.goto("/reservas-do-site");
       await expect(gerente.getByRole("heading", { level: 1, name: "Reservas do site", exact: true })).toBeVisible();
+      // Desde o aceite de 09/12 a tela recusada (quem não vende na loja) também tem o título; a prova de que a lista abriu é o
+      // "Voltar ao PDV", que a tela normal sempre desenha (a recusada e a do banco sem as reservas, não).
+      await expect(gerente.getByRole("link", { name: "Voltar ao PDV", exact: true })).toBeVisible();
       await expect(gerente.getByText("Não deu para concluir agora")).toHaveCount(0);
 
       const dono = p[DONO] as Page;

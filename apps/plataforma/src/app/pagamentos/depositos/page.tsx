@@ -43,14 +43,24 @@ export default async function DepositosDasMaquininhas({ searchParams }: {
   const parametros = await searchParams;
   const sessao = await obterSessao({ exigirLoja: true });
   if (!sessao.molde.permissoes.has("pagamento.conciliar")) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">{ERROS_DOS_DEPOSITOS.permissao}</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Depósitos das maquininhas" />
+        <Aviso tom="aviso">{ERROS_DOS_DEPOSITOS.permissao}</Aviso>
+      </MoldeReal>
+    );
   }
   const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const { inicio, fim } = periodoDosMarketplaces(textoDoParametro(parametros.inicio), textoDoParametro(parametros.fim), hoje);
   const lido = await sessao.supabase.rpc("maquininha_depositos_painel", { p_inicio: inicio, p_fim: fim });
   // A gerência da loja concilia na loja, mas o extrato do banco e os depósitos são da rede inteira: o banco recusa.
   if (lido.error?.code === "42501") {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">{ERROS_DOS_DEPOSITOS.permissao}</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Depósitos das maquininhas" />
+        <Aviso tom="aviso">{ERROS_DOS_DEPOSITOS.permissao}</Aviso>
+      </MoldeReal>
+    );
   }
   if (lido.error) throw new FalhaDoServico("maquininha_depositos_painel");
   let painel: PainelDosDepositos;

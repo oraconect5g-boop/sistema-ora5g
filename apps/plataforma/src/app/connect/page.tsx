@@ -12,6 +12,7 @@ import { plural } from "../../componentes/paineis-de-vendas";
 import { IndicadoresDoConnect, OperacoesPorTipo } from "../../componentes/paineis-do-connect";
 import { Aviso, Botao, Cartao, EstadoVazio, FiltroSegmentado, Selo } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
+import { nomesDaEquipe } from "../../lib/acesso/nomes";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { consultarProducao } from "../../lib/connect/consulta-producao";
 import { linhaFormatada } from "../../lib/connect/consultas";
@@ -98,14 +99,14 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
   // AUD-f: o material de instalação do eSIM, lido à parte e só das ativações que a pessoa pode ver (podeVerMaterialDoEsim).
   const comMaterial = lista.filter((o) => podeVerMaterialDoEsim(o, usuario.id, gere)).map((o) => o.id);
   // Débito da carteira é custo (#56): só para quem tem custo.ver, lido da tabela própria (o RLS também barra). Os nomes de
-  // quem fez cada operação, só para quem gere (quem opera vê só as suas).
+  // quem fez cada operação, só para quem gere (quem opera vê só as suas), pela nomes_da_equipe (achado 18 de 06/12).
   const linhasDasSomas = somasLidas?.estado === "ok" ? somasLidas.dados : [];
   const vendedores = [...new Set([...operacoes.map((o) => o.vendedor_id), ...linhasDasSomas.map((l) => l.vendedor_id)])];
   const [custos, pessoas, materiais] = await Promise.all([
     veCusto && operacoes.length
       ? supabase.from("connect_operacoes_custos").select("operacao_id, valor_debitado_centavos").in("operacao_id", operacoes.map((o) => o.id))
       : Promise.resolve({ data: [], error: null }),
-    gere && vendedores.length ? supabase.from("perfis_usuario").select("id, nome").in("id", vendedores) : Promise.resolve({ data: [], error: null }),
+    gere ? nomesDaEquipe(supabase, vendedores) : Promise.resolve({ data: [], error: null }),
     comMaterial.length ? supabase.from("connect_operacoes").select("id, link_esim, esim_codigo").in("id", comMaterial) : Promise.resolve({ data: [], error: null }),
   ]);
   if (custos.error) throw new FalhaDoServico("connect_custos");
@@ -205,9 +206,10 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
                         <span className="min-w-0 text-sm">
                           <span className="flex min-w-0 items-center gap-1 font-medium">
                             <Icone aria-hidden className="size-4 shrink-0 text-acao" />
-                            <span className="truncate">{NOMES_DAS_OPERACOES[o.tipo as TipoOperacao] ?? o.tipo}{o.linha ? ` · ${linhaFormatada(o.linha)}` : o.esim ? " · eSIM" : ""}</span>
+                            {/* Quebra em vez de cortar: a 390 px a linha virava "Ativação de …" e "vendedor.a…" (aceite de 09/12). */}
+                            <span className="min-w-0 break-words">{NOMES_DAS_OPERACOES[o.tipo as TipoOperacao] ?? o.tipo}{o.linha ? ` · ${linhaFormatada(o.linha)}` : o.esim ? " · eSIM" : ""}</span>
                           </span>
-                          <span className="numeros block truncate text-xs text-suave">{resumo}</span>
+                          <span className="numeros block break-words text-xs text-suave">{resumo}</span>
                         </span>
                         <Selo tom={TOM_DA_SITUACAO[s]} ponto className="max-w-[9.5rem] sm:max-w-none">{SITUACOES_OPERACAO[s].nome}</Selo>
                       </summary>

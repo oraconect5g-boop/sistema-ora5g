@@ -5,12 +5,13 @@ import Link from "next/link";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, BotaoLink, Cartao, EstadoVazio, FiltroSegmentado, FormBusca, Indicador, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
+import { nomesDaEquipe } from "../../lib/acesso/nomes";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { centavosDoBanco } from "../../lib/dinheiro";
 import { brl, numero } from "../../lib/formato";
 import { nomesDoRanking } from "../../lib/inicio/consulta";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
-import { FILTROS_DA_LISTA, inicioDoPeriodo, NOMES_DA_NOTA, PERIODOS, resumoDasVendas, situacaoDaVenda, type FiltroDaLista, type Periodo } from "../../lib/vendas/lista";
+import { FILTROS_DA_LISTA, inicioDoPeriodo, NOMES_DA_NOTA, ORDEM_DOS_PERIODOS, PERIODOS, resumoDasVendas, situacaoDaVenda, type FiltroDaLista, type Periodo } from "../../lib/vendas/lista";
 import { Pendencias } from "./Pendencias";
 
 export const metadata: Metadata = { title: "Vendas" };
@@ -58,14 +59,15 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
 
   const vendaIds = lista.data.map((v) => v.id);
   const vendedorIds = [...new Set(lista.data.map((v) => v.vendedor_id))].filter((id) => id !== usuario.id);
-  // O nome de quem vendeu (J2-b, 19/11): o perfil de outra pessoa só se lê com usuarios.gerir (o dono e o administrador),
-  // e a gerência via "Outro vendedor" em todas as vendas. Com ranking.ver, os nomes vêm de public.ranking_nomes, como no
-  // Início (só de quem tem venda concluída nas lojas em que a pessoa vê o ranking). Na mesma rodada das outras leituras; a
-  // falha dela não derruba a lista (fica "Outro vendedor").
+  // O nome de quem vendeu (J2-b, 19/11): pela nomes_da_equipe (achado 18 de 06/12), que dá à gerência só o id e o nome da
+  // equipe da loja do turno; o perfil inteiro dos outros continua só para quem gere usuários. Com ranking.ver, a reserva é a
+  // public.ranking_nomes, como no Início (só de quem tem venda concluída nas lojas em que a pessoa vê o ranking): sozinha, ela
+  // deixava "Outro vendedor" na venda em aberto de quem ainda não concluiu nenhuma. Na mesma rodada das outras leituras; a
+  // falha da reserva não derruba a lista (fica "Outro vendedor").
   const comRanking = daLoja && vendedorIds.length > 0 && permite(sessao, "ranking.ver");
   const [notas, pessoas, doRanking] = await Promise.all([
     vendaIds.length ? supabase.from("notas_pedidos").select("venda_id, situacao").in("venda_id", vendaIds).neq("situacao", "cancelada") : Promise.resolve({ data: [], error: null }),
-    vendedorIds.length ? supabase.from("perfis_usuario").select("id, nome").in("id", vendedorIds) : Promise.resolve({ data: [], error: null }),
+    nomesDaEquipe(supabase, vendedorIds),
     comRanking ? nomesDoRanking(supabase, vendedorIds) : Promise.resolve(null),
   ]);
   if (notas.error || pessoas.error) throw new FalhaDoServico("vendas_detalhes");
@@ -90,7 +92,7 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
         acao={permite(sessao, "venda.registrar") ? <BotaoLink href="/vender" tamanho="sm">Nova venda</BotaoLink> : undefined}
       />
       <Pendencias sessao={sessao} unidade={unidade} />
-      <FiltroSegmentado rotulo="Período" opcoes={(Object.keys(PERIODOS) as Periodo[]).map((p) => ({ href: href({ periodo: p === "hoje" ? undefined : p }), rotulo: PERIODOS[p].rotulo, ativo: p === periodo }))} />
+      <FiltroSegmentado rotulo="Período" opcoes={ORDEM_DOS_PERIODOS.map((p) => ({ href: href({ periodo: p === "hoje" ? undefined : p }), rotulo: PERIODOS[p].rotulo, ativo: p === periodo }))} />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Indicador rotulo="Vendido (concluídas)" valor={brl(resumo.vendido)} icone={Coins} />
         <Indicador rotulo="Vendas concluídas" valor={numero(resumo.concluidas)} icone={ShoppingBag} />

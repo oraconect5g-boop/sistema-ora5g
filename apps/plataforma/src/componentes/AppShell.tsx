@@ -80,7 +80,7 @@ export function AppShell({ contexto, avisos, pendencias, children }: {
 
       <header className="nao-imprimir relative z-30">
         <div className="mx-auto flex min-h-16 max-w-[1400px] items-center gap-2 px-4 pt-2 sm:gap-3 sm:px-6 lg:px-8 lg:pt-4">
-          <Link href="/demo" aria-label="Início" className="mr-auto shrink-0 lg:hidden"><Marca tamanho="text-[22px]" /></Link>
+          <Link href="/demo" aria-label="ora5G, início" className="mr-auto shrink-0 lg:hidden"><Marca tamanho="text-[22px]" /></Link>
           <div className="hidden lg:block"><SeletorLoja atual={atual} opcoes={opcoes} /></div>
           <div className="min-w-0 lg:hidden"><SeletorLoja atual={atual} opcoes={opcoes} compacto /></div>
           <div className="hidden flex-1 lg:block" />

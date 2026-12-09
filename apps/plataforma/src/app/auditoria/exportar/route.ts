@@ -4,11 +4,12 @@
 // abaixo do teto da API, do mais recente ao mais antigo, até o limite, com aviso no fim; uma página que falha ou um
 // nome que não se leu derruba o arquivo (nada pela metade).
 import { permite } from "../../../lib/acesso/molde";
+import { nomesDaEquipe } from "../../../lib/acesso/nomes";
 import { FalhaDoServico, obterSessao } from "../../../lib/acesso/sessao";
 import { LIMITE_DA_PLANILHA_DA_AUDITORIA as LIMITE, planilhaDaAuditoria } from "../../../lib/auditoria/planilha";
 import { PERIODOS_DA_AUDITORIA } from "../../../lib/auditoria/regras";
 import { formatoPedido, geradoEm, parteDoNome } from "../../../lib/csv";
-import { lerEmPaginas, lerPorIds } from "../../../lib/leitura-completa";
+import { lerEmPaginas } from "../../../lib/leitura-completa";
 import { chaveDoCatalogo } from "../../../lib/parametros";
 import { inicioDoPeriodo } from "../../../lib/vendas/lista";
 import { respostaDaPlanilha } from "../../../lib/xlsx-servidor";
@@ -33,11 +34,10 @@ export async function GET(pedido: Request) {
   const eventos = lidos.linhas.map((e) => ({
     id: e.id, ocorridoEm: e.ocorrido_em, usuarioId: e.usuario_id, unidadeId: e.unidade_id, acao: e.acao, alvoTipo: e.alvo_tipo, alvoId: e.alvo_id, motivo: e.motivo, origem: e.origem,
   }));
-  // Os nomes de quem fez, pelo RLS dos perfis: quem não está na equipe de quem exporta aparece como na tela.
-  const pessoas = await lerPorIds(eventos.flatMap((e) => (e.usuarioId ? [e.usuarioId] : [])), (lote, de, ate) => supabase.from("perfis_usuario")
-    .select("id, nome").in("id", lote).order("id").range(de, ate));
-  if (!pessoas.ok || pessoas.mais) throw new FalhaDoServico("auditoria_exportar_pessoas");
-  const nome = new Map(pessoas.linhas.map((p) => [p.id, p.nome] as const));
+  // Os nomes de quem fez, pela nomes_da_equipe (achado 18 de 06/12): quem não está na equipe de quem exporta aparece como na tela.
+  const pessoas = await nomesDaEquipe(supabase, eventos.flatMap((e) => (e.usuarioId ? [e.usuarioId] : [])));
+  if (pessoas.error) throw new FalhaDoServico("auditoria_exportar_pessoas");
+  const nome = new Map(pessoas.data.map((p) => [p.id, p.nome] as const));
   const loja = situacao.unidade_nome ?? "Loja do turno";
   const secoes = planilhaDaAuditoria({
     eventos, periodo, soAlertas, loja, gerado: geradoEm(), cortada: lidos.mais ? LIMITE : null,

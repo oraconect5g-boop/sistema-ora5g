@@ -264,6 +264,21 @@ describe("/caixa: o gerente ou o dono autoriza (L7c)", () => {
     expect(cenario.filtros.filter((f) => f.startsWith("caixas "))).toEqual([`caixas operador_id=${ANA}`, `caixas unidade_id=${LOJA}`, "caixas situacao=aberto"]);
   });
 
+  it("achado 18 (06/12): o nome da equipe vem da nomes_da_equipe (só id e nome), sem ler o perfil dos colegas; falha dela não inventa nome", async () => {
+    // A perfis_ler dá ao gerente só o próprio perfil; a função dá o nome de quem é da loja.
+    cenario.tabelas.perfis_usuario = [{ id: GERENTE, nome: "Gerente Teste" }];
+    cenario.respostas.nomes_da_equipe = { data: [{ id: ANA, nome: "Ana Teste" }, { id: GERENTE, nome: "Gerente Teste" }], error: null };
+    const t = visivel(await pagina());
+    expect(t).toContain("R$ 30,00 Ana Teste · 13/11, 14:05 Pagar o motoboy");
+    expect(t).toContain("Ana Teste · aberto em 13/11, 09:00");
+    expect(t).not.toContain("nome indisponível");
+    expect(cenario.chamadas.filter((c) => c.nome === "nomes_da_equipe").map((c) => [...(c.argumentos.p_pessoas as string[])].sort())).toEqual([[ANA, GERENTE].sort()]);
+    expect(cenario.filtros.filter((f) => f.startsWith("perfis_usuario"))).toEqual([]);
+    cenario.respostas.nomes_da_equipe = { data: null, error: { code: "57014" } };
+    expect(visivel(await pagina())).toContain("R$ 30,00 nome indisponível · 13/11, 14:05");
+    expect(vi.mocked(console.error).mock.calls).toContainEqual(["caixa: falha ao ler os nomes de quem pediu saída", { codigo: "57014" }]);
+  });
+
   it("nome de quem pediu não lido: o pedido aparece sem nome inventado", async () => {
     cenario.errosDasTabelas.perfis_usuario = { code: "57014" };
     const t = visivel(await pagina());

@@ -12,6 +12,7 @@ import { QrCode } from "../../../componentes/QrCode";
 import { Aviso, Botao, BotaoLink, Cartao, ListaDados, Selo, TituloPagina } from "../../../componentes/ui";
 import { ehUuid } from "../../../lib/acesso/regras";
 import { permite } from "../../../lib/acesso/molde";
+import { nomesDaEquipe } from "../../../lib/acesso/nomes";
 import { FalhaDoServico, obterSessao } from "../../../lib/acesso/sessao";
 import { SERVICOS, SITUACOES as SITUACOES_DA_OS, ehServico } from "../../../lib/assistencia/regras";
 import { CICLOS, diaDe, lerAssinaturasDoCliente, SITUACOES_DA_ASSINATURA, SITUACOES_DA_COBRANCA, type AssinaturasDoCliente } from "../../../lib/clientes/assinaturas";
@@ -73,7 +74,7 @@ export default async function FichaDoCliente({ params, searchParams }: { params:
   const atende = permite(sessao, "crm.atender");
   // QUAL-011a: o relatório dos dados do titular é do dono (cliente.exportar).
   const exporta = permite(sessao, "cliente.exportar");
-  if (!busca) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Seu papel não consulta clientes.</Aviso></MoldeReal>;
+  if (!busca) return <MoldeReal sessao={sessao}><TituloPagina titulo="Cliente" /><Aviso tom="aviso">Seu papel não consulta clientes.</Aviso></MoldeReal>;
 
   const ficha = await supabase.rpc("cliente_ficha", { p_cliente: id });
   if (ficha.error?.code === "P0002") notFound();
@@ -93,8 +94,10 @@ export default async function FichaDoCliente({ params, searchParams }: { params:
   // CRM-009a: junto, as compras que nasceram de um pedido ou de uma reserva do site (a venda é do balcão; a origem, do site).
   const [historico, doSite] = await Promise.all([lerHistoricoDoCliente(supabase, id, compras.data.map((c) => c.id)), lerVendasDoSite(supabase, compras.data.map((c) => c.id))]);
   const origemNoSite = new Map((doSite.estado === "ok" ? doSite.itens : []).map((x) => [x.vendaId, x]));
+  // Quem consultou ou mudou o cadastro: o nome pela nomes_da_equipe (achado 18 de 06/12: a gerência lê só o id e o nome da
+  // equipe da loja do turno); quem ela não devolve, ou a falha da leitura, fica "—".
   const pessoas = acessos?.data?.length
-    ? await supabase.from("perfis_usuario").select("id, nome").in("id", [...new Set(acessos.data.map((a) => a.usuario_id).filter((x): x is string => Boolean(x)))])
+    ? await nomesDaEquipe(supabase, [...new Set(acessos.data.map((a) => a.usuario_id).filter((x): x is string => Boolean(x)))])
     : null;
   const nomeDe = (usuario: string | null) => pessoas?.data?.find((p) => p.id === usuario)?.nome ?? "—";
   const visiveis = compras.data.filter((c) => c.situacao === "concluida").length;

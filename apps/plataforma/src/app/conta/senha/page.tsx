@@ -1,5 +1,6 @@
 import { KeyRound } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { Marca } from "../../../componentes/Marca";
@@ -24,11 +25,14 @@ export default async function DefinirSenha({ searchParams }: { searchParams: Pro
   // Sem a resposta do banco, a página segue: a ação manda ao código se o Supabase pedir.
   const situacao = await supabase.rpc("situacao_da_sessao").maybeSingle();
   if (!situacao.error && situacao.data?.segundo_fator_pendente === true) redirect("/entrar/codigo?depois=senha");
+  // Quem veio pelo "Trocar minha senha" do menu já está numa loja nesta sessão e pode desistir (aceite de 09/12: a tela não
+  // tem menu). Quem chega pelo convite ou pela recuperação, numa sessão nova, precisa gravar a senha.
+  const podeVoltar = !situacao.error && Boolean(situacao.data?.unidade_id);
   const erro = chaveDoCatalogo(ERROS_DE_SENHA, (await searchParams).erro);
   return (
     <main className="mx-auto max-w-lg px-4 py-8">
       <Marca tamanho="text-2xl" />
-      <Cartao titulo="Defina sua senha" subtitulo={data.user.email} icone={KeyRound} className="mt-6">
+      <Cartao nivelDoTitulo={1} titulo="Defina sua senha" subtitulo={data.user.email} icone={KeyRound} className="mt-6">
         {erro && <Aviso tom="perigo" className="mb-3">{ERROS_DE_SENHA[erro]}</Aviso>}
         <form action={definirSenha} className="space-y-4">
           <div><label htmlFor="senha" className="text-sm font-semibold">Senha nova</label><CampoSenha classe={classeCampo} nome="senha" autoComplete="new-password" /></div>
@@ -36,6 +40,7 @@ export default async function DefinirSenha({ searchParams }: { searchParams: Pro
           <p className="text-xs text-suave">Pelo menos 10 caracteres, com letras e números. Não use a mesma senha de outros sites.</p>
           <Botao type="submit" tamanho="lg" className="w-full">Gravar a senha</Botao>
         </form>
+        {podeVoltar && <p className="mt-4 text-sm"><Link href="/inicio" prefetch={false} className="font-semibold text-acao hover:underline">Voltar sem trocar a senha</Link></p>}
       </Cartao>
     </main>
   );

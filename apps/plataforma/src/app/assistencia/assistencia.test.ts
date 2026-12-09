@@ -198,6 +198,21 @@ describe("a OS: passos de cada papel, fotos, aviso e trilha (L12a)", () => {
     expect(await tela()).toContain("Cancelar (aberta por engano)");
   });
 
+  it("achado 18 (06/12): a gerência lê pela nomes_da_equipe o nome de quem abriu a OS e de quem fez o passo; quem a função não devolve fica com —", async () => {
+    const COLEGA = "00000000-0000-4000-8000-0000000000ab";
+    cenario.permissoes = new Set(["os.abrir", "os.gerir"]);
+    cenario.tabelas.ordens_servico = [os({ aberta_por: COLEGA })];
+    cenario.tabelas.os_eventos = [evento("aberta", { local_para: "loja", usuario_id: COLEGA })];
+    // A perfis_ler não dá o perfil da colega (ela nem está nos perfis lidos); a função dá só id e nome.
+    cenario.respostas.nomes_da_equipe = { data: [{ id: COLEGA, nome: "Colega Teste" }], error: null };
+    expect(await tela()).toMatch(/aberta em [^·]{1,30} por Colega Teste .* · Colega Teste/);
+    expect(cenario.chamadas.filter((c) => c.nome === "nomes_da_equipe")).toEqual([{ nome: "nomes_da_equipe", argumentos: { p_pessoas: [COLEGA] } }]);
+    cenario.respostas.nomes_da_equipe = { data: [], error: null };
+    const semNome = await tela();
+    expect(semNome).toMatch(/aberta em [^·]{1,30} por —/);
+    expect(semNome).not.toContain("Colega Teste");
+  });
+
   it("com o técnico: o técnico registra o dele; a gerência registra em nome dele, dizendo como ele confirmou; o vendedor espera", async () => {
     cenario.tabelas.ordens_servico = [os({ local: "a_caminho_do_tecnico", assistencia_id: ASSISTENCIA })];
     expect(await tela()).toContain("Nenhum passo seu agora: aguarde o técnico.");

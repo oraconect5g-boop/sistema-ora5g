@@ -9,24 +9,26 @@ const COLECAO = "docs/integracoes/nogle/colecao-postman-2026-11-07.json";
 const DESTINO = "apps/plataforma/src/integracoes/nogle/catalogo.ts";
 const BASE = "https://api.conteltelecom.com.br";
 
-// PROPOSTA da Ora (não vem da documentação): em que aba da tela cada função aparece, quem usa e o efeito.
+// PROPOSTA da Ora (não vem da documentação): em que aba da tela cada função aparece, quem usa e o efeito. As que a Ora já
+// chama ficam na aba que as oferece: as ações avulsas (o cliente, o apelido, a recarga automática e a programada, o SMS da
+// portabilidade, a compra de chip e os PDVs) estão em "Bloqueio e atendimento" (aceite de 09/12).
 const USO = {
   "/auth/token": ["integracao", "sistema", "sessao"],
   "/ddds": ["ativar", "loja", "leitura"], "/planos": ["ativar", "loja", "leitura"], "/planosCampanhas": ["recarga", "loja", "leitura"],
   "/estados": ["ativar", "loja", "leitura"], "/cidades/UF": ["ativar", "loja", "leitura"], "/logistica": ["chips", "loja", "leitura"],
-  "/cliente/criar": ["ativar", "loja", "escrita"], "/cliente/atualizar": ["ativar", "loja", "escrita"], "/cliente/buscar": ["ativar", "loja", "leitura"],
+  "/cliente/criar": ["atendimento", "gestao", "escrita"], "/cliente/atualizar": ["atendimento", "gestao", "escrita"], "/cliente/buscar": ["ativar", "loja", "leitura"],
   "/cliente/linhas": ["linha", "loja", "leitura"], "/cliente/listar": ["carteira", "gestao", "leitura"],
   "/linhas/detalhes": ["linha", "loja", "leitura"], "/linhas/saldo": ["linha", "loja", "leitura"], "/linhas/historico": ["linha", "loja", "leitura"],
   "/linhas/verificaExistencia": ["linha", "loja", "leitura"], "/linhas/numeroPeloIccid": ["linha", "loja", "leitura"], "/linhas/validaTitularidade": ["linha", "loja", "leitura"],
   "/linhas/listar": ["carteira", "gestao", "leitura"], "/linhas/estoque": ["chips", "loja", "leitura"], "/linhas/cobrancasGeradas": ["linha", "loja", "leitura"],
-  "/linhas/atualizar": ["linha", "loja", "escrita"],
+  "/linhas/atualizar": ["atendimento", "gestao", "escrita"],
   "/linhas/consumo/dados": ["linha", "loja", "leitura"], "/linhas/consumo/voz": ["linha", "loja", "leitura"], "/linhas/consumo/sms": ["linha", "loja", "leitura"],
   "/ativacao/solicitar": ["ativar", "loja", "escrita"], "/ativacao/detalhar": ["ativar", "loja", "leitura"], "/ativacao/verificaPlanoPago": ["ativar", "loja", "leitura"],
   "/ativacao/validaIccid": ["ativar", "loja", "leitura"],
-  "/recarga/solicitar": ["recarga", "loja", "escrita"], "/recarga/alterarStatusRecargaAutomatica": ["recarga", "gestao", "escrita"], "/recarga/saldo/adicionar": ["recarga", "gestao", "escrita"],
+  "/recarga/solicitar": ["recarga", "loja", "escrita"], "/recarga/alterarStatusRecargaAutomatica": ["atendimento", "gestao", "escrita"], "/recarga/saldo/adicionar": ["atendimento", "gestao", "escrita"],
   "/portabilidade/solicitar": ["portabilidade", "loja", "escrita"], "/portabilidade/status": ["portabilidade", "loja", "leitura"],
-  "/portabilidade/operadorasDisponiveis": ["portabilidade", "loja", "leitura"], "/portabilidade/reenviarsms": ["portabilidade", "loja", "escrita"],
-  "/compra/solicitar": ["chips", "loja", "escrita"], "/compra/rastrear": ["chips", "loja", "leitura"],
+  "/portabilidade/operadorasDisponiveis": ["portabilidade", "loja", "leitura"], "/portabilidade/reenviarsms": ["atendimento", "gestao", "escrita"],
+  "/compra/solicitar": ["atendimento", "gestao", "escrita"], "/compra/rastrear": ["atendimento", "gestao", "leitura"],
   "/atendimento/bloqueio": ["atendimento", "gestao", "escrita"], "/atendimento/desbloqueio": ["atendimento", "gestao", "escrita"],
   "/portabilidade/listar": ["carteira", "gestao", "leitura"], "/relatorios/ativacoes": ["carteira", "gestao", "leitura"],
   "/relatorios/recargas": ["carteira", "gestao", "leitura"], "/relatorios/transacoes": ["carteira", "gestao", "leitura"],
@@ -34,9 +36,9 @@ const USO = {
   "/validar/cep": ["ativar", "loja", "leitura"], "/validar/cpf": ["ativar", "loja", "leitura"], "/validar/cnpj": ["ativar", "loja", "leitura"],
   "/pagamento": ["recarga", "loja", "leitura"],
   "/saldo/saldo": ["carteira", "gestao", "leitura"], "/saldo/extrato": ["carteira", "gestao", "leitura"], "/saldo/programado": ["carteira", "gestao", "leitura"],
-  "/pdv/cadastrar": ["integracao", "administracao", "escrita"], "/pdv/usuario": ["integracao", "administracao", "escrita"],
-  "/pdv/inativar": ["integracao", "administracao", "escrita"], "/pdv/atualizar": ["integracao", "administracao", "escrita"],
-  "/pdv/estoque": ["chips", "loja", "leitura"], "/pdv/listar": ["integracao", "administracao", "leitura"],
+  "/pdv/cadastrar": ["atendimento", "gestao", "escrita"], "/pdv/usuario": ["atendimento", "gestao", "escrita"],
+  "/pdv/inativar": ["atendimento", "gestao", "escrita"], "/pdv/atualizar": ["atendimento", "gestao", "escrita"],
+  "/pdv/estoque": ["chips", "loja", "leitura"], "/pdv/listar": ["atendimento", "gestao", "leitura"],
   "/pdv/transferir-chip-fisico-unidade": ["chips", "gestao", "escrita"], "/pdv/transferir-chip-fisico-lote": ["chips", "gestao", "escrita"],
   "/pdv/transferir-chip-esim": ["chips", "gestao", "escrita"],
 };

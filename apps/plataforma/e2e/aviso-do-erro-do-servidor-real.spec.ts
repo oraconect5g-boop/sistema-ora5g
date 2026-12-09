@@ -58,6 +58,8 @@ test.describe("o aviso no celular do erro do servidor no site no ar, só lendo (
       await test.step("o gerente não vê o cartão dos erros (são da rede inteira)", async () => {
         await gerente.goto("/operacao");
         await expect(gerente.getByRole("heading", { level: 1, name: "Saúde da operação", exact: true })).toBeVisible();
+        // Desde o aceite de 09/12 a tela recusada também tem o título; a prova de que a tela normal abriu é o cartão "O que está parado".
+        await expect(gerente.getByRole("heading", { level: 2, name: "O que está parado", exact: true })).toBeVisible();
         await expect(gerente.getByText("Erros do servidor", { exact: true })).toHaveCount(0);
         await expect(gerente.getByText(/Aviso no celular/)).toHaveCount(0);
       });

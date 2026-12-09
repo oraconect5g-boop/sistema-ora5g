@@ -73,7 +73,7 @@ export default async function Produtos({ searchParams }: {
   if (!gerir) {
     return (
       <MoldeReal sessao={sessao}>
-        <Cartao titulo="Sem permissão" icone={ShieldAlert}>
+        <Cartao nivelDoTitulo={1} titulo="Sem permissão" icone={ShieldAlert}>
           <p className="text-sm text-suave">Só o dono e o administrador cadastram produtos. Para ver o catálogo e as fotos, use <Link href="/catalogo" className="font-semibold text-acao">Catálogo e fotos</Link>.</p>
         </Cartao>
       </MoldeReal>

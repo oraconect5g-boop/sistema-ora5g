@@ -47,7 +47,12 @@ export default async function Notas({ searchParams }: { searchParams: Promise<{ 
   ]);
   if (politica.error || abertos.error || emitidos.error) throw new FalhaDoServico("notas");
   if (!aprova) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">A fila de notas é do dono e do gerente da loja.</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Notas fiscais" />
+        <Aviso tom="aviso">A fila de notas é do dono e do gerente da loja.</Aviso>
+      </MoldeReal>
+    );
   }
   const agora = new Date();
   const organizacoesB2 = [...new Set(abertos.data

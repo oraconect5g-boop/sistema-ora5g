@@ -30,7 +30,12 @@ export default async function RelatoriosDaAssistencia({ searchParams }: { search
   const sessao = await obterSessao({ exigirLoja: true });
   const leitura = await lerRelatorio(sessao.supabase, inicio, fim, unidade);
   if (leitura.estado === "sem_permissao") {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Os relatórios da assistência são da gerência e do dono (das lojas onde gerem).</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Relatórios da assistência" />
+        <Aviso tom="aviso">Os relatórios da assistência são da gerência e do dono (das lojas onde gerem).</Aviso>
+      </MoldeReal>
+    );
   }
   const endereco = (p: Periodo) => `/assistencia/relatorios?periodo=${p}${unidade ? `&loja=${unidade}` : ""}`;
 

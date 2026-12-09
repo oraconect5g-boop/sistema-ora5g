@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { Icone } from "./Icone";
-import { caminhoAtivo, Emblema } from "./LinkNavegacao";
+import { Emblema, hrefAtivo } from "./LinkNavegacao";
 
 // Barra do celular (visual de 10/11/2026): pílula escura flutuante com até 4 atalhos + "Mais"; o
 // atalho ativo ganha o círculo azul. "Mais" abre por baixo uma grade de blocos com todas as telas.
@@ -37,7 +37,9 @@ export function NavegacaoCelular({ atalhos, grupos, preCarregarMais = true, pess
     if (dialogo.current?.open) dialogo.current.close();
   }, [caminho]);
 
-  const maisAtivo = grupos.some((g) => g.itens.some((i) => caminhoAtivo(caminho, i.href)));
+  // Um item aceso só, escolhido entre os atalhos e o "Mais" juntos: com o pai num lado e o filho no outro, os dois acenderiam.
+  const itemAtivo = hrefAtivo(caminho, [...atalhos, ...grupos.flatMap((g) => g.itens)].map((i) => i.href));
+  const maisAtivo = grupos.some((g) => g.itens.some((i) => i.href === itemAtivo));
   const pendentesNoMais = grupos.flatMap((g) => g.itens).reduce((s, i) => s + (i.emblema ?? 0), 0);
 
   return (
@@ -47,7 +49,7 @@ export function NavegacaoCelular({ atalhos, grupos, preCarregarMais = true, pess
         className="nao-imprimir fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 flex h-[68px] items-center rounded-[34px] bg-navegacao px-1.5 shadow-flutuante lg:hidden"
       >
         {atalhos.map((a) => {
-          const ativo = caminhoAtivo(caminho, a.href);
+          const ativo = a.href === itemAtivo;
           return (
             <Link
               key={a.href}
@@ -107,7 +109,7 @@ export function NavegacaoCelular({ atalhos, grupos, preCarregarMais = true, pess
               <p className="px-1 pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-suave">{g.grupo}</p>
               <ul className="grid grid-cols-3 gap-2">
                 {g.itens.map((i) => {
-                  const ativo = caminhoAtivo(caminho, i.href);
+                  const ativo = i.href === itemAtivo;
                   return (
                     <li key={i.href}>
                       <Link

@@ -110,7 +110,7 @@ export function CadastrarCelular({ supabaseUrl, chavePublica, primeiro }: Config
 
   return (
     <div className="mt-4 border-t border-borda pt-4">
-      <h3 className="flex items-center gap-2 text-sm font-bold"><Smartphone aria-hidden className="size-4" />{primeiro ? "Ligar a verificação em duas etapas" : "Cadastrar outro celular"}</h3>
+      <h2 className="flex items-center gap-2 text-sm font-bold"><Smartphone aria-hidden className="size-4" />{primeiro ? "Ligar a verificação em duas etapas" : "Cadastrar outro celular"}</h2>
       {erro && <Aviso tom="perigo" className="mt-2">{ERROS_DO_CADASTRO[erro]}</Aviso>}
       {passo.tipo === "pronto" && <Aviso tom="sucesso" className="mt-2">{`Pronto: o celular "${passo.nome}" está cadastrado. Da próxima vez que entrar, o sistema vai pedir o código dele.`}</Aviso>}
       {passo.tipo === "qr" ? (
@@ -155,7 +155,7 @@ export function ListaDeCelulares({ supabaseUrl, chavePublica, celulares }: Confi
 
   return (
     <div className="mt-4">
-      <h3 className="text-sm font-bold">Celulares cadastrados</h3>
+      <h2 className="text-sm font-bold">Celulares cadastrados</h2>
       {erro && <Aviso tom="perigo" className="mt-2">{ERROS_DO_CADASTRO[erro]}</Aviso>}
       <ul className="mt-2 divide-y divide-borda text-sm">
         {celulares.map((c) => (

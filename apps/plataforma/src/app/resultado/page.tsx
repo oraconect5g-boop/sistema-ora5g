@@ -37,7 +37,8 @@ export default async function Resultado({ searchParams }: { searchParams: Promis
   if (leitura.estado === "recusado") {
     return (
       <MoldeReal sessao={sessao}>
-        <Aviso tom="aviso" className="mt-6" titulo="O resultado do mês é só do dono">
+        <TituloPagina titulo="Resultado do mês" />
+        <Aviso tom="aviso" titulo="O resultado do mês é só do dono">
           Decisão do proprietário: o resultado junta vendas, custo e despesas de todas as lojas.
         </Aviso>
       </MoldeReal>

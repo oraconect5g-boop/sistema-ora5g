@@ -41,7 +41,12 @@ export default async function ContasDosMarketplaces({ searchParams }: { searchPa
   const parametros = await searchParams;
   const sessao = await obterSessao({ exigirLoja: true });
   if (!sessao.molde.permissoes.has("resultado.ver")) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">{ERROS_DAS_CONTAS.permissao}</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Contas dos marketplaces" />
+        <Aviso tom="aviso">{ERROS_DAS_CONTAS.permissao}</Aviso>
+      </MoldeReal>
+    );
   }
   const [lido, lojas] = await Promise.all([
     sessao.supabase.rpc("marketplace_contas_painel"),

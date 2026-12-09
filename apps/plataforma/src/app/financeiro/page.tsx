@@ -4,6 +4,7 @@ import { BaixarPlanilha } from "../../componentes/BaixarPlanilha";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, FiltroSegmentado, TituloPagina } from "../../componentes/ui";
 import { podeVerFinanceiro } from "../../lib/acesso/menu";
+import { nomesDaEquipe } from "../../lib/acesso/nomes";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { consultarConferencia, consultarDesfeito } from "../../lib/financeiro/conferencia";
 import { consultarPainel } from "../../lib/financeiro/consulta";
@@ -145,7 +146,8 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
 async function nomesDosRegistros(supabase: Sessao["supabase"], registros: Registros): Promise<Nomes> {
   const { pessoas, lojas } = idsDosRegistros(registros);
   const [rPessoas, rLojas] = await Promise.all([
-    pessoas.length ? supabase.from("perfis_usuario").select("id, nome").in("id", pessoas) : Promise.resolve({ data: [], error: null }),
+    // Achado 18 (06/12): o gerente lê o nome da equipe da loja pela nomes_da_equipe (só id e nome).
+    nomesDaEquipe(supabase, pessoas),
     lojas.length ? supabase.from("unidades").select("id, nome").in("id", lojas) : Promise.resolve({ data: [], error: null }),
   ]);
   if (rPessoas.error || rLojas.error) throw new FalhaDoServico("financeiro_nomes");

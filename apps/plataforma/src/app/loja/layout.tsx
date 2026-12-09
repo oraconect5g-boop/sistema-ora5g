@@ -67,7 +67,7 @@ export default async function LayoutDaLoja({ children }: { children: ReactNode }
           <p>Os preços são os do balcão de cada loja hoje e podem mudar. A retirada é feita na loja.</p>
           <p>Imagens ilustrativas. Ora 5G.</p>
         </div>
-        <p className="loja-v6__palavra" aria-hidden="true">Ora 5G</p>
+        <p className="loja-v6__palavra" aria-hidden="true" />
       </footer>
     </div>
   );

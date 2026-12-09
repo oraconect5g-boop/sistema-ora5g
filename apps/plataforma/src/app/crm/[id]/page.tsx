@@ -71,7 +71,9 @@ export default async function Oportunidade({ params, searchParams }: { params: P
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DO_CRM[erro]}</Aviso>}
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      {/* items-start: o Andamento tem a altura do que mostra; esticado até a coluna das ações, ficava com um vão branco de uns
+          375 px no computador (aceite de 09/12). */}
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <Cartao titulo="Andamento" icone={Route}>
           <ListaDados itens={[
             ["Origem", `${ORIGENS[o.origem] ?? o.origem}${o.campanha ? ` · ${o.campanha}` : ""}`],
@@ -89,14 +91,15 @@ export default async function Oportunidade({ params, searchParams }: { params: P
             <>
               <details className={caixa} open>
                 <summary className={resumo}>Mudar etapa ou próximo passo</summary>
-                <form action={moverOportunidade} className="mt-2 grid gap-2 sm:grid-cols-2">
+                {/* Uma coluna só: na metade da tela do computador, duas colunas deixavam o "Quando" com 158 px e a hora sumia (aceite de 09/12). */}
+                <form action={moverOportunidade} className="mt-2 grid gap-2">
                   <input type="hidden" name="oportunidade" value={o.id} />
-                  <label className="text-sm font-medium sm:col-span-2">Etapa<select name="etapa" defaultValue={o.etapa} className={campo}>
+                  <label className="text-sm font-medium">Etapa<select name="etapa" defaultValue={o.etapa} className={campo}>
                     {ETAPAS_ABERTAS.map((e) => <option key={e} value={e}>{ETAPAS[e].nome}</option>)}</select></label>
                   <label className="text-sm font-medium">Próximo passo<input name="proximo_passo" maxLength={200} defaultValue={o.proximo_passo ?? ""} className={campo} /></label>
                   <label className="text-sm font-medium">Quando<input name="proximo_passo_em" type="datetime-local" defaultValue={paraCampoLocal(o.proximo_passo_em)} className={campo} /></label>
-                  <p className="text-xs text-suave sm:col-span-2">Para tirar o próximo passo, deixe os dois em branco.</p>
-                  <Botao type="submit" tamanho="sm" className="sm:col-span-2 sm:justify-self-start">Gravar</Botao>
+                  <p className="text-xs text-suave">Para tirar o próximo passo, deixe os dois em branco.</p>
+                  <Botao type="submit" tamanho="sm" className="sm:justify-self-start">Gravar</Botao>
                 </form>
               </details>
               <details className={caixa}>

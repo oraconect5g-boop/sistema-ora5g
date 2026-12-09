@@ -15,6 +15,7 @@ import { Aviso, Botao, BotaoLink, Cartao, Selo } from "../../../componentes/ui";
 import { ehUuid } from "../../../lib/acesso/regras";
 import { permite } from "../../../lib/acesso/molde";
 import { PAGINAS_REAIS } from "../../../lib/acesso/menu";
+import { nomesDaEquipe } from "../../../lib/acesso/nomes";
 import { FalhaDoServico, obterSessao } from "../../../lib/acesso/sessao";
 import { centavosDoBanco } from "../../../lib/dinheiro";
 import { brl } from "../../../lib/formato";
@@ -90,8 +91,8 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
   if (itens.error || pagamentos.error || nota.error || devolucoes.error || notasDeDevolucao.error || estornos.error || retornos.error) throw new FalhaDoServico("comprovante");
   const notaEmitida = nota.data?.situacao === "emitida" ? nota.data : null;
   const fechada = venda.data.situacao === "concluida" || venda.data.situacao === "cancelada";
-  // O nome de quem vendeu (como na lista de Vendas, VND-a): o perfil de outra pessoa só se lê com usuarios.gerir; com
-  // ranking.ver, o nome vem de public.ranking_nomes. Sem nenhum dos dois, "—".
+  // O nome de quem vendeu (como na lista de Vendas, VND-a): pela nomes_da_equipe (achado 18 de 06/12: a gerência lê só o id e
+  // o nome da equipe da loja do turno); com ranking.ver, a reserva é public.ranking_nomes. Sem nenhum dos dois, "—".
   const comRanking = venda.data.vendedor_id !== usuario.id && permite(sessao, "ranking.ver");
   // CRM-009a: a venda que atendeu um pedido ou uma reserva do site diz de onde veio. Lido à parte, ao mesmo tempo que o
   // resto (a promessa começa aqui e é esperada depois do bloco): a falha desta leitura não derruba o comprovante.
@@ -103,7 +104,7 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
   const [loja, vendedor, nomesDoVendedor, podeCancelar, podePedirNota, aprovaNota, variantes, serializados, documentosDaNota, protocoloDaNota, origemDaNota,
     enviosDaNota, cartasDaNota, daOs, canceladasDoBanco, anexosLidos, regras, fichaDoCliente] = await Promise.all([
     supabase.from("unidades").select("nome, cnpj").eq("id", venda.data.unidade_id).maybeSingle(),
-    supabase.from("perfis_usuario").select("nome").eq("id", venda.data.vendedor_id).maybeSingle(),
+    nomesDaEquipe(supabase, [venda.data.vendedor_id]),
     comRanking ? nomesDoRanking(supabase, [venda.data.vendedor_id]) : Promise.resolve(null),
     supabase.rpc("tem_permissao", { p_permissao: "venda.cancelar", p_unidade: venda.data.unidade_id }),
     supabase.rpc("tem_permissao", { p_permissao: "nota.solicitar", p_unidade: venda.data.unidade_id }),
@@ -147,7 +148,7 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
   const debitoDoEstorno = new Map(debitosLidos.estado === "ok" ? debitosLidos.itens.map((d) => [d.estornoId, d] as const) : []);
   if (loja.error || vendedor.error || podeCancelar.error || podePedirNota.error || aprovaNota.error) throw new FalhaDoServico("comprovante");
   if (variantes.error || serializados.error) throw new FalhaDoServico("comprovante_itens");
-  const nomeDoVendedor = vendedor.data?.nome ?? (nomesDoVendedor?.estado === "ok" ? nomesDoVendedor.dados.get(venda.data.vendedor_id) : undefined);
+  const nomeDoVendedor = vendedor.data[0]?.nome ?? (nomesDoVendedor?.estado === "ok" ? nomesDoVendedor.dados.get(venda.data.vendedor_id) : undefined);
   const documentosLidos = documentosDaNota && !documentosDaNota.error ? documentosDaNota.data : null;
   const protocolo = protocoloDaNota && !protocoloDaNota.error ? (protocoloDaNota.data as { protocolo?: string | null } | null)?.protocolo ?? null : null;
   // Sem a coluna (banco sem a migration do INTEG-c) ou falha de leitura, vale a regra do INTEG-a; quem decide é o banco.
@@ -245,7 +246,7 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
       {textoDoParametro(parametros.nota) === "chave_corrigida" && <Aviso tom="sucesso">Chave da nota corrigida; a anterior ficou no histórico da nota.</Aviso>}
       {textoDoParametro(parametros.nota) === "carta_registrada" && <Aviso tom="sucesso">Carta de correção registrada no bloco “Nota fiscal”: a mais recente substitui as anteriores.</Aviso>}
       {textoDoParametro(parametros.nota) === "carta_repetida" && <Aviso tom="info">Nada mudou: esta carta de correção já estava registrada.</Aviso>}
-      <Cartao titulo={`Venda nº ${v.numero}`} subtitulo={`${loja.data?.nome ?? situacao.unidade_nome}${quando ? ` · ${quando}` : ""}`} icone={Receipt}>
+      <Cartao nivelDoTitulo={1} titulo={`Venda nº ${v.numero}`} subtitulo={`${loja.data?.nome ?? situacao.unidade_nome}${quando ? ` · ${quando}` : ""}`} icone={Receipt}>
         <p className="text-sm">Vendedor: {nomeDoVendedor ?? "—"}{v.cliente_nome ? ` · Cliente: ${v.cliente_nome}` : ""}
           {v.cliente_id && buscaCliente && <> · <Link href={`/clientes/${v.cliente_id}`} className="font-semibold text-acao">ficha do cliente</Link></>}</p>
         <p className="mt-1">{v.situacao === "concluida" ? <Selo tom="sucesso" ponto>concluída</Selo> : v.situacao === "cancelada" ? <Selo tom="perigo" ponto>cancelada</Selo> : <Selo tom="aviso" ponto>em aberto</Selo>}</p>

@@ -68,7 +68,7 @@ export default async function ReservasDoSite({ searchParams }: { searchParams: P
   const { supabase, situacao } = sessao;
   const unidade = situacao.unidade_id as string;
   const pode = permite(sessao, "venda.registrar");
-  if (!pode) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Só quem vende nesta loja atende as reservas do site.</Aviso></MoldeReal>;
+  if (!pode) return <MoldeReal sessao={sessao}><TituloPagina titulo="Reservas do site" /><Aviso tom="aviso">Só quem vende nesta loja atende as reservas do site.</Aviso></MoldeReal>;
   // As vencidas desta loja saem de vez do estoque reservado (continuam na lista, como "Vencida").
   await soltarReservasDoSiteVencidas(supabase);
   const instante = agoraDoServidor().getTime();

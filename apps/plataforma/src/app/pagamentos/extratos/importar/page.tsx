@@ -26,7 +26,12 @@ export default async function ImportarExtrato({ searchParams }: {
   const sessao = await obterSessao({ exigirLoja: true });
   const { situacao, molde } = sessao;
   if (!molde.permissoes.has("pagamento.conciliar")) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Conciliar pagamentos é da gerência da loja.</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Importar extrato" />
+        <Aviso tom="aviso">Conciliar pagamentos é da gerência da loja.</Aviso>
+      </MoldeReal>
+    );
   }
   const erro = chaveDoCatalogo(ERROS_DOS_EXTRATOS, parametros.erro);
   const problema = erro === "linha" ? textoDoProblema(textoDoParametro(parametros.linha), textoDoParametro(parametros.campo), textoDoParametro(parametros.texto)) : null;

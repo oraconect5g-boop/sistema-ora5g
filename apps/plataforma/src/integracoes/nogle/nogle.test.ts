@@ -33,6 +33,13 @@ describe("catálogo gerado da documentação oficial", () => {
     expect(FUNCOES_NOGLE.filter((f) => f.corpoEmGet).length).toBe(25);
   });
 
+  it("as ações avulsas aparecem na aba que as oferece, Bloqueio e atendimento (aceite de 09/12)", () => {
+    // As rotas de pedidoDaAcao (pacote dominio, cujo teste confere que cada ação vai à sua).
+    for (const caminho of ["/atendimento/bloqueio", "/atendimento/desbloqueio", "/recarga/alterarStatusRecargaAutomatica", "/linhas/atualizar",
+      "/portabilidade/reenviarsms", "/recarga/saldo/adicionar", "/compra/solicitar", "/cliente/criar", "/cliente/atualizar", "/pdv/cadastrar",
+      "/pdv/atualizar", "/pdv/inativar", "/pdv/usuario"]) expect(FUNCOES_NOGLE.find((f) => f.caminho === caminho)?.aba, caminho).toBe("atendimento");
+  });
+
   it("bloqueio e desbloqueio de linha ficam com a gestão; consulta de linha fica na loja", () => {
     expect(FUNCOES_NOGLE.find((f) => f.caminho === "/atendimento/bloqueio")?.quem).toBe("gestao");
     expect(FUNCOES_NOGLE.find((f) => f.caminho === "/linhas/detalhes")?.quem).toBe("loja");

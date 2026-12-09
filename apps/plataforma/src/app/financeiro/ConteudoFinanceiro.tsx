@@ -70,7 +70,7 @@ export function ConteudoFinanceiro({ resumo: r, anterior: ra, series, porHora, p
 
   return (
     <>
-    <section aria-label="Resumo do período" className="sem-barra -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-3">
+    <section aria-label="Resumo do período" tabIndex={0} className="sem-barra -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-3">
       <Indicador className="w-[78%] shrink-0 snap-start sm:w-auto" rotulo="Vendas concluídas" valor={brlCompacto(r.vendido)} icone={ShoppingBag} variacao={variacao(r.vendido, ra.vendido)} detalhe={`${numero(r.vendas)} venda${r.vendas === 1 ? "" : "s"}${semHistorico ? ` · ${semHistorico}` : ""}`} />
       <Indicador className="w-[78%] shrink-0 snap-start sm:w-auto" rotulo="Devoluções e cancelamentos" valor={brl(r.devolvido + r.cancelado)} icone={Undo2} detalhe={`${numero(r.devolucoes)} devoluç${r.devolucoes === 1 ? "ão" : "ões"} · ${numero(r.cancelamentos)} cancelamento${r.cancelamentos === 1 ? "" : "s"}`} />
       <Indicador className="w-[78%] shrink-0 snap-start sm:w-auto" rotulo="Vendido líquido" valor={brlCompacto(r.liquido)} icone={BadgeDollarSign} variacao={variacao(r.liquido, ra.liquido)} detalhe="Vendas menos devoluções e cancelamentos, cada um na sua data" />

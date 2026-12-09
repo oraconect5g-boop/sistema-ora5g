@@ -78,11 +78,17 @@ export default async function ConversaDoWhatsApp({ params, searchParams }: {
   const erro = chaveDoCatalogo(ERROS_DO_ATENDIMENTO, parametros.erro);
   const sessao = await obterSessao({ exigirLoja: true });
   const voltarParaACaixa = <BotaoLink href="/atendimento" tamanho="sm" variante="secundario"><ArrowLeft aria-hidden className="size-4" /> Conversas</BotaoLink>;
-  if (!ehUuid(id)) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">{ERROS_DO_ATENDIMENTO.nao_encontrada}</Aviso><div className="mt-4">{voltarParaACaixa}</div></MoldeReal>;
+  if (!ehUuid(id)) return <MoldeReal sessao={sessao}><TituloPagina titulo="Conversa do WhatsApp" /><Aviso tom="aviso">{ERROS_DO_ATENDIMENTO.nao_encontrada}</Aviso><div className="mt-4">{voltarParaACaixa}</div></MoldeReal>;
   const lida = await sessao.supabase.rpc("atendimento_conversa", { p_conversa: id });
   if (lida.error && ["42501", "P0002", "PGRST202"].includes(lida.error.code)) {
     const motivo = lida.error.code === "PGRST202" ? ERROS_DO_ATENDIMENTO.desligada : ERROS_DO_ATENDIMENTO.nao_encontrada;
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">{motivo}</Aviso><div className="mt-4">{voltarParaACaixa}</div></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Conversa do WhatsApp" />
+        <Aviso tom="aviso">{motivo}</Aviso>
+        <div className="mt-4">{voltarParaACaixa}</div>
+      </MoldeReal>
+    );
   }
   if (lida.error) throw new FalhaDoServico("atendimento_conversa");
   const c = lida.data as unknown as Conversa;

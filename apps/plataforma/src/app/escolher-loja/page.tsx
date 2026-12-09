@@ -32,7 +32,7 @@ export default async function EscolherLoja({ searchParams }: { searchParams: Pro
   return (
     <main className="mx-auto max-w-lg px-4 py-8">
       <Marca tamanho="text-2xl" />
-      <Cartao titulo="Em qual loja você está?" subtitulo={fim ? `Seu turno vai até ${fim}. Depois disso, entre de novo.` : undefined} icone={Store} className="mt-6">
+      <Cartao nivelDoTitulo={1} titulo="Em qual loja você está?" subtitulo={fim ? `Seu turno vai até ${fim}. Depois disso, entre de novo.` : undefined} icone={Store} className="mt-6">
         {erro && <Aviso tom="perigo" className="mb-3">{ERROS[erro]}</Aviso>}
         {unidades.length === 0 ? (
           <Aviso tom="aviso">Você ainda não tem loja liberada. Peça ao dono ou ao administrador para incluir você na equipe.</Aviso>

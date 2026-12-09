@@ -23,7 +23,12 @@ export default async function Clientes() {
   const lista = permite(sessao, "cliente.exportar");
   const mescla = permite(sessao, "cliente.mesclar");
   if (!busca) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Seu papel não consulta clientes.</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Clientes" />
+        <Aviso tom="aviso">Seu papel não consulta clientes.</Aviso>
+      </MoldeReal>
+    );
   }
   // Só o dono (cliente.exportar) lê a tabela; para os demais o banco devolve vazio (ADR-002, T11).
   const recentes = lista

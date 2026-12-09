@@ -123,6 +123,9 @@ html:has(.loja-v6) {
   white-space: nowrap;
   user-select: none;
 }
+.loja-v6__palavra::before {
+  content: "Ora 5G";
+}
 @media (min-width: 640px) {
   .loja-v6__colunas {
     grid-template-columns: repeat(3, minmax(0, 1fr));

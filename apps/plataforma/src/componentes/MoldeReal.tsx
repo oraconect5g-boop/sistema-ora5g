@@ -102,7 +102,7 @@ export function MoldeReal({ sessao, children, largura = "max-w-3xl" }: {
 
       <header className="nao-imprimir sticky top-0 z-30 bg-fundo/90 backdrop-blur">
         <div className="mx-auto flex min-h-16 max-w-[1400px] items-center gap-2 px-4 py-2 sm:gap-3 sm:px-6 lg:px-8 lg:py-3">
-          <Link href="/inicio" prefetch={false} aria-label="Início" className="mr-auto shrink-0 lg:hidden"><Marca tamanho="text-[22px]" /></Link>
+          <Link href="/inicio" prefetch={false} aria-label="ora5G, início" className="mr-auto shrink-0 lg:hidden"><Marca tamanho="text-[22px]" /></Link>
           {/* min-w-0 (VEL-h): sem ele, o botão não encolhia abaixo do nome da loja; com um nome longo ("Santa Cândida (teste)"), o
               topo passava de 360 px, o celular alargava a página (406 px) e a barra de baixo saía da vista em todas as telas. */}
           <Link href="/escolher-loja" prefetch={false} title="Trocar de loja" className="flex min-h-11 min-w-0 max-w-[14rem] items-center gap-2 rounded-full border border-borda bg-white px-3.5 py-1 hover:border-borda-forte">

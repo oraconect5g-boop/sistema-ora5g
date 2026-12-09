@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function MeuPedido({ searchParams }: { searchParams: Promise<{ codigo?: ValorDeParametro }> }) {
   const codigo = codigoDoPedido(textoDoParametro((await searchParams).codigo));
   if (!organizacaoDaLoja()) {
-    return <EstadoVazio titulo="A loja online ainda não está no ar" icone={Store}>Enquanto isso, procure uma das lojas da Ora 5G.</EstadoVazio>;
+    return <EstadoVazio titulo="A loja online ainda não está no ar" icone={Store} nivelDoTitulo={1}>Enquanto isso, procure uma das lojas da Ora 5G.</EstadoVazio>;
   }
   return (
     <div className="mx-auto max-w-md space-y-4">

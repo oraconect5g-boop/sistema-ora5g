@@ -36,7 +36,7 @@ export function ConteudoDasEntregas({ dados, versao }: { dados: DadosDasEntregas
               <li key={l.lote} className="space-y-1 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold">{l.lote}</span>
-                  <Selo tom={s.tom}>{s.rotulo}</Selo>
+                  <Selo tom={s.tom} quebra>{s.rotulo}</Selo>
                 </div>
                 <p className="text-xs text-suave">{l.entrega}</p>
                 <p className="text-xs text-suave">{[

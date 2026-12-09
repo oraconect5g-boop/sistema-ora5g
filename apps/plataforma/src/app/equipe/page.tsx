@@ -56,7 +56,7 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
   if (!permitido) {
     return (
       <MoldeReal sessao={sessao}>
-        <Cartao titulo="Sem permissão" icone={ShieldAlert}>
+        <Cartao nivelDoTitulo={1} titulo="Sem permissão" icone={ShieldAlert}>
           <p className="text-sm text-suave">Só o dono e o administrador cuidam da equipe e dos acessos. O banco também recusa, mesmo que alguém digite o endereço.</p>
         </Cartao>
       </MoldeReal>

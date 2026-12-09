@@ -33,7 +33,8 @@ export default async function Previsao({ searchParams }: { searchParams: Promise
   if (leitura.estado === "recusado") {
     return (
       <MoldeReal sessao={sessao}>
-        <Aviso tom="aviso" className="mt-6" titulo="A previsão de caixa é só do dono">
+        <TituloPagina titulo="Previsão de caixa" />
+        <Aviso tom="aviso" titulo="A previsão de caixa é só do dono">
           Decisão do proprietário: a previsão junta as contas a pagar e as vendas de todas as lojas.
         </Aviso>
       </MoldeReal>

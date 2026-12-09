@@ -22,7 +22,7 @@ export default async function DadosDoTitular({ params }: { params: Promise<{ id:
   const { supabase } = sessao;
   const exporta = permite(sessao, "cliente.exportar");
   const voltar = <Link href={`/clientes/${id}`} className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-acao"><ArrowLeft aria-hidden className="size-4" /> Ficha do cliente</Link>;
-  if (!exporta) return <MoldeReal sessao={sessao}>{voltar}<Aviso tom="aviso" className="mt-6">Só o dono gera o relatório dos dados do titular.</Aviso></MoldeReal>;
+  if (!exporta) return <MoldeReal sessao={sessao}>{voltar}<TituloPagina titulo="Dados do titular" /><Aviso tom="aviso">Só o dono gera o relatório dos dados do titular.</Aviso></MoldeReal>;
   const ficha = await supabase.rpc("cliente_ficha", { p_cliente: id });
   if (ficha.error?.code === "P0002") notFound();
   if (ficha.error) throw new FalhaDoServico("cliente_ficha");

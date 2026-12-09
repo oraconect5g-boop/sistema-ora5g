@@ -34,7 +34,12 @@ export default async function Anuncios({ searchParams }: {
   const parametros = await searchParams;
   const sessao = await obterSessao({ exigirLoja: true });
   if (!sessao.molde.permissoes.has("resultado.ver")) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">{ERROS_DOS_ANUNCIOS.permissao}</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Anúncios (Meta)" />
+        <Aviso tom="aviso">{ERROS_DOS_ANUNCIOS.permissao}</Aviso>
+      </MoldeReal>
+    );
   }
   const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const { inicio, fim } = periodoDosAnuncios(textoDoParametro(parametros.inicio), textoDoParametro(parametros.fim), hoje);

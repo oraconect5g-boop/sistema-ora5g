@@ -40,7 +40,7 @@ export default async function CentralDeIntegracoes({ searchParams }: {
     const dono = sessao.molde.vinculos.some((v) => v.papel === "dono");
     return (
       <MoldeReal sessao={sessao} largura="max-w-5xl">
-        <Cartao titulo="Sem permissão" icone={ShieldAlert}>
+        <Cartao nivelDoTitulo={1} titulo="Sem permissão" icone={ShieldAlert}>
           <p className="text-sm text-suave">Só o Dono cola e troca as chaves das integrações. O banco também recusa, mesmo que alguém digite o endereço.</p>
           {dono && <p className="mt-2 text-sm text-suave">O banco desta instalação ainda não tem a central de integrações: as chaves continuam no servidor, como antes.</p>}
         </Cartao>

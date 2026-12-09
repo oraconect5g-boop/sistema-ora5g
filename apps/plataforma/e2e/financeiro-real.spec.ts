@@ -130,7 +130,7 @@ test.describe("o financeiro da loja de teste (J3-f)", () => {
         await entrada.getByLabel(/^Valor/).fill("200,00");
         await entrada.getByLabel("É a entrada da PayJoy ou da Aiva").check();
         const endereco = await concluir(v);
-        const titulo = await v.getByRole("heading", { level: 2, name: /^Venda nº \d+$/ }).innerText();
+        const titulo = await v.getByRole("heading", { level: 1, name: /^Venda nº \d+$/ }).innerText();
         return { endereco, numero: (/\d+/.exec(titulo) as RegExpExecArray)[0] };
       });
 

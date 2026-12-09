@@ -52,13 +52,15 @@ export default async function Carrinho({ searchParams }: { searchParams: Promise
   );
   const organizacao = organizacaoDaLoja();
   if (!organizacao) {
-    return <EstadoVazio titulo="A loja online ainda não está no ar" icone={Store}>Enquanto isso, procure uma das lojas da Ora 5G.</EstadoVazio>;
+    return <EstadoVazio titulo="A loja online ainda não está no ar" icone={Store} nivelDoTitulo={1}>Enquanto isso, procure uma das lojas da Ora 5G.</EstadoVazio>;
   }
   if (carrinho.itens.length === 0) {
     // ONLINE-k: o pedido feito esvazia o carrinho e a página volta por aqui. O formulário, com a mesma chave do carrinho com
-    // itens, continua montado e mostra o pedido reservado (com o código); sem pedido feito, ele mostra o carrinho vazio.
+    // itens, continua montado e mostra o pedido reservado (com o código); sem pedido feito, ele mostra o carrinho vazio. O h1
+    // é o mesmo do carrinho com itens, nos dois casos (aceite de 07/12: a página vazia ficava sem h1).
     return (
       <div className="mx-auto max-w-2xl space-y-4">
+        <h1 className="text-2xl font-bold tracking-tight">Carrinho</h1>
         <FormularioDoPedido key="pedido" chave={randomUUID()} vazio={(
           <>
             {avisos}
@@ -70,7 +72,7 @@ export default async function Carrinho({ searchParams }: { searchParams: Promise
   }
   const supabase = await clienteSupabaseServidor();
   if (!supabase) {
-    return <EstadoVazio titulo="A loja online ainda não está no ar" icone={Store}>Enquanto isso, procure uma das lojas da Ora 5G.</EstadoVazio>;
+    return <EstadoVazio titulo="A loja online ainda não está no ar" icone={Store} nivelDoTitulo={1}>Enquanto isso, procure uma das lojas da Ora 5G.</EstadoVazio>;
   }
   const produtos = [...new Set(carrinho.itens.map((i) => i.produto))];
   // PAY-014a: se o pagamento pelo site está ligado (sem a função no banco, ou com falha, conta como desligado). PicPay
@@ -83,7 +85,7 @@ export default async function Carrinho({ searchParams }: { searchParams: Promise
   const pagamentoPeloSite = (!pagamento.error && pagamento.data === true) || (!picpay.error && picpay.data === true);
   if (lidos.some((l) => l.error && l.error.code !== "P0002")) {
     console.error("loja: falha ao ler o carrinho", { codigos: lidos.map((l) => l.error?.code ?? null) });
-    return <EstadoVazio titulo="A loja online está fora do ar agora" icone={Store}>Tente de novo em instantes.</EstadoVazio>;
+    return <EstadoVazio titulo="A loja online está fora do ar agora" icone={Store} nivelDoTitulo={1}>Tente de novo em instantes.</EstadoVazio>;
   }
   const detalhes = new Map(produtos.flatMap((p, i) => (lidos[i]?.data ? [[p, lidos[i]?.data as unknown as DetalheDoProduto] as const] : [])));
   const { linhas, fora, loja } = linhasDoCarrinho(carrinho, detalhes);

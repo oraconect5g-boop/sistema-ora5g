@@ -30,7 +30,12 @@ export default async function Extratos({ searchParams }: { searchParams: Promise
   const parametros = await searchParams;
   const sessao = await obterSessao({ exigirLoja: true });
   if (!sessao.molde.permissoes.has("pagamento.conciliar")) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Conciliar pagamentos é da gerência da loja.</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Extratos" />
+        <Aviso tom="aviso">Conciliar pagamentos é da gerência da loja.</Aviso>
+      </MoldeReal>
+    );
   }
   const erro = chaveDoCatalogo(ERROS_DOS_EXTRATOS, parametros.erro);
   const resposta = await sessao.supabase.rpc("extratos_recentes", { p_limite: 50 });

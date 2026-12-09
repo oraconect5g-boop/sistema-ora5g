@@ -47,15 +47,15 @@ export default async function UmaCarga({ params, searchParams }: {
   const sessao = await obterSessao({ exigirLoja: true });
   const { supabase, usuario } = sessao;
   const voltar = <Link href="/estoque/carga" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-acao"><ArrowLeft className="size-4" aria-hidden />As cargas</Link>;
-  if (!ehUuid(id)) return <MoldeReal sessao={sessao}>{voltar}<Aviso tom="aviso" className="mt-4">Carga não encontrada.</Aviso></MoldeReal>;
+  if (!ehUuid(id)) return <MoldeReal sessao={sessao}>{voltar}<TituloPagina titulo="Carga do estoque" /><Aviso tom="aviso">Carga não encontrada.</Aviso></MoldeReal>;
   const executar = permite(sessao, "importacao.executar");
   const aprovar = permite(sessao, "importacao.aprovar");
   const lida = await supabase.from("estoque_cargas").select("id, numero, arquivo_nome, corte, situacao, totais, mapeamento, criado_por, criado_em, aplicado_em, encerrado_em, motivo, unidades(nome)")
     .eq("id", id).maybeSingle();
   if (lida.error) throw new FalhaDoServico("estoque_cargas");
-  if (!executar && !aprovar) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">{ERROS_DA_CARGA.permissao}</Aviso></MoldeReal>;
+  if (!executar && !aprovar) return <MoldeReal sessao={sessao}><TituloPagina titulo="Carga do estoque" /><Aviso tom="aviso">{ERROS_DA_CARGA.permissao}</Aviso></MoldeReal>;
   const carga = lida.data as unknown as Carga | null;
-  if (!carga) return <MoldeReal sessao={sessao}>{voltar}<Aviso tom="aviso" className="mt-4">Carga não encontrada.</Aviso></MoldeReal>;
+  if (!carga) return <MoldeReal sessao={sessao}>{voltar}<TituloPagina titulo="Carga do estoque" /><Aviso tom="aviso">Carga não encontrada.</Aviso></MoldeReal>;
 
   const t = totaisDaCarga(carga.totais);
   const contagens = quantos(t);

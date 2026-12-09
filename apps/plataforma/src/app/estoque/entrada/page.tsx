@@ -330,7 +330,8 @@ export default async function EntradaDeMercadoria({ searchParams }: { searchPara
   if (!permitido) {
     return (
       <MoldeReal sessao={sessao}>
-        <Aviso tom="aviso" className="mt-6">Receber mercadoria é da gerência da loja (dono e gerente). O banco também recusa, mesmo que alguém digite o endereço.</Aviso>
+        <TituloPagina titulo="Entrada de mercadoria" />
+        <Aviso tom="aviso">Receber mercadoria é da gerência da loja (dono e gerente). O banco também recusa, mesmo que alguém digite o endereço.</Aviso>
       </MoldeReal>
     );
   }

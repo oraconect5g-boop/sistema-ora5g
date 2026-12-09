@@ -34,7 +34,12 @@ export default async function CargaDoEstoque({ searchParams }: { searchParams: P
   const executar = permite(sessao, "importacao.executar");
   const aprovar = permite(sessao, "importacao.aprovar");
   if (!executar && !aprovar) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">{ERROS_DA_CARGA.permissao}</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Carga do estoque por loja" />
+        <Aviso tom="aviso">{ERROS_DA_CARGA.permissao}</Aviso>
+      </MoldeReal>
+    );
   }
   const [lista, lojas] = await Promise.all([
     supabase.from("estoque_cargas").select("id, numero, unidade_id, arquivo_nome, corte, situacao, totais, criado_em, unidades(nome)")

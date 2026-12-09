@@ -16,7 +16,7 @@ export function telaDaConfirmacao(email: string | undefined, volta: string, celu
   return (
     <main className="mx-auto max-w-lg px-4 py-8">
       <Marca tamanho="text-2xl" />
-      <Cartao titulo="Confirme que é você" subtitulo={email} icone={KeyRound} className="mt-6">
+      <Cartao nivelDoTitulo={1} titulo="Confirme que é você" subtitulo={email} icone={KeyRound} className="mt-6">
         <p className="text-sm text-suave">Aprovar desconto, aprovar nota, conferir o caixa, decidir a saída de dinheiro e mexer na equipe pedem a senha digitada nos últimos 30 minutos. Isso protege o celular ou o computador deixado aberto.</p>
         {erro && <Aviso tom="perigo" className="mt-3">{ERROS_DA_CONFIRMACAO[erro]}</Aviso>}
         {celulares.length > 0 ? (

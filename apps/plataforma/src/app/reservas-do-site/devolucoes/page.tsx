@@ -34,7 +34,12 @@ export default async function DevolucoesDoSite({ searchParams }: { searchParams:
   const erro = chaveDoCatalogo(ERROS_DA_DEVOLUCAO_DO_SITE, parametros.erro);
   const sessao = await obterSessao({ exigirLoja: true });
   if (!permite(sessao, "venda.registrar")) {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Só quem vende nesta loja vê as devoluções do site.</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Devoluções do site" />
+        <Aviso tom="aviso">Só quem vende nesta loja vê as devoluções do site.</Aviso>
+      </MoldeReal>
+    );
   }
   const titulo = (
     <TituloPagina titulo="Devoluções do site"

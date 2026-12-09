@@ -30,7 +30,7 @@ export default async function NovaOrdem({ searchParams }: { searchParams: Promis
   const sessao = await obterSessao({ exigirLoja: true });
   const { supabase, situacao } = sessao;
   const pode = permite(sessao, "os.abrir");
-  if (!pode) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Abrir ordem de serviço é de quem recebe aparelhos na loja.</Aviso></MoldeReal>;
+  if (!pode) return <MoldeReal sessao={sessao}><TituloPagina titulo="Nova ordem de serviço" /><Aviso tom="aviso">Abrir ordem de serviço é de quem recebe aparelhos na loja.</Aviso></MoldeReal>;
   if (!ehUuid(clienteId)) {
     return (
       <MoldeReal sessao={sessao}>
@@ -45,7 +45,12 @@ export default async function NovaOrdem({ searchParams }: { searchParams: Promis
   if (ficha.error && ficha.error.code !== "P0002") throw new FalhaDoServico("cliente_ficha");
   const f = ficha.data as unknown as Ficha | null;
   if (!f || f.situacao !== "ativo") {
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Cliente não encontrado (ou não está ativo). Busque de novo em <Link href="/clientes" className="font-semibold underline">Clientes</Link>.</Aviso></MoldeReal>;
+    return (
+      <MoldeReal sessao={sessao}>
+        <TituloPagina titulo="Nova ordem de serviço" />
+        <Aviso tom="aviso">Cliente não encontrado (ou não está ativo). Busque de novo em <Link href="/clientes" className="font-semibold underline">Clientes</Link>.</Aviso>
+      </MoldeReal>
+    );
   }
 
   return (

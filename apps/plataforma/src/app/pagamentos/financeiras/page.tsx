@@ -39,7 +39,7 @@ export default async function Financeiras({ searchParams }: { searchParams: Prom
   const sessao = await obterSessao({ exigirLoja: true });
   const { supabase, situacao } = sessao;
   const pode = permite(sessao, "pagamento.conciliar");
-  if (!pode) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Os valores a receber das financeiras são da gerência da loja.</Aviso></MoldeReal>;
+  if (!pode) return <MoldeReal sessao={sessao}><TituloPagina titulo="A receber das financeiras" /><Aviso tom="aviso">Os valores a receber das financeiras são da gerência da loja.</Aviso></MoldeReal>;
   // FIN-007a: junto com as contas, o que está atrasado na loja do turno (o prazo, o vencimento e as cobranças).
   const [leitura, atrasados] = await Promise.all([consultarFinanceiras(supabase), consultarRepassesAtrasados(supabase, situacao.unidade_id as string)]);
   // Quem define o prazo concilia pela rede inteira: vê também o resumo de todas as lojas.

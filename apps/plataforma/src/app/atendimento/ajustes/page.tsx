@@ -42,8 +42,8 @@ export default async function AjustesDoWhatsApp({ searchParams }: { searchParams
   const sessao = await obterSessao({ exigirLoja: true });
   const voltar = <BotaoLink href="/atendimento" tamanho="sm" variante="secundario"><ArrowLeft aria-hidden className="size-4" /> Conversas</BotaoLink>;
   const lida = await sessao.supabase.rpc("atendimento_ajustes");
-  if (lida.error?.code === "42501") return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Os ajustes do WhatsApp são da gerência.</Aviso><div className="mt-4">{voltar}</div></MoldeReal>;
-  if (lida.error?.code === "PGRST202") return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">{ERROS_DO_ATENDIMENTO.desligada}</Aviso><div className="mt-4">{voltar}</div></MoldeReal>;
+  if (lida.error?.code === "42501") return <MoldeReal sessao={sessao}><TituloPagina titulo="Ajustes do WhatsApp" /><Aviso tom="aviso">Os ajustes do WhatsApp são da gerência.</Aviso><div className="mt-4">{voltar}</div></MoldeReal>;
+  if (lida.error?.code === "PGRST202") return <MoldeReal sessao={sessao}><TituloPagina titulo="Ajustes do WhatsApp" /><Aviso tom="aviso">{ERROS_DO_ATENDIMENTO.desligada}</Aviso><div className="mt-4">{voltar}</div></MoldeReal>;
   if (lida.error) throw new FalhaDoServico("atendimento_ajustes");
   const a = lida.data as unknown as Ajustes;
   const taxa = a.pos_venda.enviados ? Math.round((a.pos_venda.responderam / a.pos_venda.enviados) * 100) : 0;

@@ -15,6 +15,11 @@ const cenario = vi.hoisted(() => ({
   // AUD-f: a soma do banco (connect_somas_por): os filtros que a tela mandou e se ela falha.
   somas: [] as Record<string, unknown>[],
   somaFalha: false,
+  /** Achado 18 (06/12): o que a nomes_da_equipe devolve (null: o banco sem a função; o nome vem do perfil), os perfis que a
+   * tabela dá e as tabelas lidas. */
+  equipe: null as { id: string; nome: string }[] | null,
+  perfis: [] as Record<string, unknown>[],
+  lidas: [] as string[],
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
 vi.mock("next/navigation", () => ({ redirect: (d: string) => { throw new Error(`redirecionou para ${d}`); }, useRouter: () => ({ refresh: () => undefined }) }));
@@ -59,15 +64,16 @@ function somasFalsas(argumentos: Record<string, unknown>) {
 const TABELAS: Record<string, () => Record<string, unknown>[]> = {
   connect_operacoes: () => cenario.operacoes,
   unidades: () => [{ id: LOJA_A, nome: "Água Verde", tipo: "loja_fisica" }, { id: LOJA_B, nome: "Butiatuvinha", tipo: "loja_fisica" }],
-  perfis_usuario: () => [{ id: ANA, nome: "Ana (fictícia)" }, { id: BIA, nome: "Bia (fictícia)" }],
+  perfis_usuario: () => cenario.perfis,
 };
 const sessaoFicticia = {
   usuario: { id: ANA },
   situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: LOJA_A, unidade_nome: "Água Verde", turno_termina_em: "2026-11-26T03:00:00Z" },
   get molde() { return { permissoes: cenario.permissoes, nome: "Pessoa (fictícia)", vinculos: [], pendencias: { aprovacoes: 0, notas: 0 } }; },
   supabase: {
-    from: (tabela: string) => new Consulta(tabela, TABELAS[tabela]?.() ?? []),
+    from: (tabela: string) => { cenario.lidas.push(tabela); return new Consulta(tabela, TABELAS[tabela]?.() ?? []); },
     rpc: async (nome: string, argumentos: Record<string, unknown>) => {
+      if (nome === "nomes_da_equipe" && cenario.equipe) return { data: cenario.equipe.filter((p) => (argumentos.p_pessoas as string[]).includes(p.id)), error: null };
       if (nome !== "connect_somas_por") return { data: null, error: { code: "PGRST202" } };
       cenario.somas.push(argumentos);
       return cenario.somaFalha ? { data: null, error: { code: "57014" } } : { data: somasFalsas(argumentos), error: null };
@@ -105,6 +111,9 @@ beforeEach(() => {
   cenario.filtros = [];
   cenario.somas = [];
   cenario.somaFalha = false;
+  cenario.equipe = null;
+  cenario.perfis = [{ id: ANA, nome: "Ana (fictícia)" }, { id: BIA, nome: "Bia (fictícia)" }];
+  cenario.lidas = [];
   cenario.operacoes = [
     op({ numero: 1, tipo: "ativacao", valor_face_centavos: 4990, recebido_na_loja_centavos: 4990 }),
     op({ numero: 2 }),
@@ -121,6 +130,16 @@ describe("o relatório do vendedor e da loja (CONNECT-k)", () => {
     emOrdem(t, "Ativações confirmadas", "1", "Recargas confirmadas", "1", "Recebido na loja", "R$ 104,80", "Pendentes", "1");
     emOrdem(t, "Por vendedor", "Ana (fictícia)", "Bia (fictícia)");
     emOrdem(t, "Operações", "3 no período", "Exportar CSV", "Imprimir ou salvar em PDF", "Nº 3 · Recarga", "Aceita pela Nogle");
+  });
+
+  it("achado 18 (06/12): quem gere lê pela nomes_da_equipe o nome da equipe, sem ler o perfil dos colegas", async () => {
+    // A perfis_ler dá ao gerente só o próprio perfil; a função dá o nome de quem é da loja.
+    cenario.perfis = [{ id: ANA, nome: "Ana (fictícia)" }];
+    cenario.equipe = [{ id: ANA, nome: "Ana (fictícia)" }, { id: BIA, nome: "Bia (fictícia)" }];
+    const t = await abrir();
+    emOrdem(t, "Por vendedor", "Ana (fictícia)", "Bia (fictícia)");
+    expect(t).not.toContain("Pessoa sem nome");
+    expect(cenario.lidas).not.toContain("perfis_usuario");
   });
 
   it("quem gere escolhe a rede (com a tabela por loja) ou um vendedor (o relatório individual dele)", async () => {

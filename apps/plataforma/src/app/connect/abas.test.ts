@@ -12,6 +12,9 @@ const cenario = vi.hoisted(() => ({
   painel: null as unknown,
   rpc: [] as { nome: string; argumentos: Record<string, unknown> }[],
   erroDaRpc: null as null | { code: string },
+  /** Achado 18 (06/12): o que a nomes_da_equipe devolve quando difere dos perfis da tabela (null: os mesmos) e as tabelas lidas. */
+  equipe: null as Linha[] | null,
+  lidas: [] as string[],
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
 vi.mock("next/navigation", () => ({
@@ -78,16 +81,23 @@ function somasFalsas(argumentos: Record<string, unknown>) {
   }
   return [...grupos.values()];
 }
+const nomesFalsos = (argumentos: Record<string, unknown>) => (cenario.equipe ?? cenario.tabelas.perfis_usuario ?? [])
+  .filter((p) => (argumentos.p_pessoas as string[]).includes(String(p.id))).map((p) => ({ id: p.id, nome: p.nome }));
 const sessaoFicticia = {
   usuario: { id: "eu" },
   situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: "loja", unidade_nome: "Santa Cândida (fictícia)", turno_termina_em: "2026-11-26T03:00:00Z" },
   get molde() { return { permissoes: cenario.permissoes, nome: "Pessoa (fictícia)", vinculos: cenario.vinculos, pendencias: { aprovacoes: 0, notas: 0 } }; },
   supabase: {
     // O RLS de connect_operacoes: quem não gere a Ora Connect vê só as próprias.
-    from: (tabela: string) => new Consulta((cenario.tabelas[tabela] ?? []).filter((l) => tabela !== "connect_operacoes" || cenario.permissoes.has("connect.gerir") || l.vendedor_id === "eu")),
+    from: (tabela: string) => {
+      cenario.lidas.push(tabela);
+      return new Consulta((cenario.tabelas[tabela] ?? []).filter((l) => tabela !== "connect_operacoes" || cenario.permissoes.has("connect.gerir") || l.vendedor_id === "eu"));
+    },
     rpc: async (nome: string, argumentos: Record<string, unknown>) => {
       cenario.rpc.push({ nome, argumentos });
       if (nome === "connect_somas_por") return { data: somasFalsas(argumentos), error: null };
+      // Achado 18 (06/12): o nome de quem fez cada operação vem da nomes_da_equipe (só id e nome), aqui dos perfis fictícios.
+      if (nome === "nomes_da_equipe") return { data: nomesFalsos(argumentos), error: null };
       return nome === "connect_painel" ? { data: cenario.painel, error: null } : { data: null, error: cenario.erroDaRpc };
     },
   },
@@ -182,6 +192,8 @@ beforeEach(() => {
   cenario.painel = { totais: TOTAIS, periodos: [] };
   cenario.rpc = [];
   cenario.erroDaRpc = null;
+  cenario.equipe = null;
+  cenario.lidas = [];
 });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -248,6 +260,18 @@ describe("a aba Operações do dia", () => {
     emOrdem(t, "Operações por tipo", "Chips vendidos e operações confirmadas (hoje)", "Confirmadas pela operadora", "Débito registrado na carteira", "R$ 19,00");
     emOrdem(t, "Produção por vendedor", "Vendedora (fictícia)", "Ver o relatório completo");
     expect(cenario.rpc.find((r) => r.nome === "connect_painel")?.argumentos).toEqual({ p_inicio: "2026-11-25T03:00:00.000Z", p_fim: AGORA.toISOString(), p_unidade: "loja" });
+  });
+
+  it("achado 18 (06/12): quem gere lê pela nomes_da_equipe o nome de quem fez cada operação, sem ler o perfil dos colegas", async () => {
+    // A perfis_ler dá ao gerente só o próprio perfil; a função dá o nome de quem é da loja.
+    cenario.tabelas.perfis_usuario = [{ id: "eu", nome: "Gerente (fictícia)" }];
+    cenario.equipe = [{ id: "eu", nome: "Gerente (fictícia)" }, { id: "v1", nome: "Vendedora (fictícia)" }];
+    const t = await pagina(Connect);
+    emOrdem(t, "Nº 1 · Vendedora (fictícia)", "Nº 5 · Vendedora (fictícia)", "Nº 2 · Gerente (fictícia)", "Nº 3 · Vendedora (fictícia)");
+    emOrdem(t, "Produção por vendedor", "Vendedora (fictícia)");
+    expect(t).not.toContain("Pessoa sem nome");
+    expect(cenario.lidas).not.toContain("perfis_usuario");
+    expect(cenario.rpc.filter((r) => r.nome === "nomes_da_equipe").map((r) => [...(r.argumentos.p_pessoas as string[])].sort())).toEqual([["eu", "v1"]]);
   });
 
   it("os filtros e o período mudam a lista e os endereços", async () => {

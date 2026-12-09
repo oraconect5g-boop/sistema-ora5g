@@ -38,7 +38,7 @@ export default async function Conciliacao({ searchParams }: { searchParams: Prom
   const sessao = await obterSessao({ exigirLoja: true });
   const { supabase, situacao } = sessao;
   const pode = permite(sessao, "pagamento.conciliar");
-  if (!pode) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Conciliar pagamentos é da gerência da loja.</Aviso></MoldeReal>;
+  if (!pode) return <MoldeReal sessao={sessao}><TituloPagina titulo="Conciliação de pagamentos" /><Aviso tom="aviso">Conciliar pagamentos é da gerência da loja.</Aviso></MoldeReal>;
   const resposta = await supabase.rpc("pagamentos_do_periodo", { p_inicio: inicio, p_fim: fim });
   if (resposta.error) throw new FalhaDoServico("pagamentos_do_periodo");
   const { totais, pagamentos } = resposta.data as unknown as { totais: Partial<Record<SituacaoDoDinheiro, { quantidade: number; valor: number; liquido: number | null }>>; pagamentos: Linha[] };

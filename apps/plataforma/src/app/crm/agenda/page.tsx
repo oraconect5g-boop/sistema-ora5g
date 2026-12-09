@@ -32,7 +32,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
   const sessao = await obterSessao({ exigirLoja: true });
   const { supabase, situacao } = sessao;
   const atende = permite(sessao, "crm.atender");
-  if (!atende) return <MoldeReal sessao={sessao}><Aviso tom="aviso" className="mt-6">Seu papel não atende clientes nesta loja.</Aviso></MoldeReal>;
+  if (!atende) return <MoldeReal sessao={sessao}><TituloPagina titulo="Agenda" /><Aviso tom="aviso">Seu papel não atende clientes nesta loja.</Aviso></MoldeReal>;
   const agenda = await supabase.rpc("crm_agenda");
   if (agenda.error) throw new FalhaDoServico("crm_agenda");
   const { gerencia, atividades } = agenda.data as unknown as { gerencia: boolean; atividades: Atividade[] };
