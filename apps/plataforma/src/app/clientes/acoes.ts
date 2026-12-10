@@ -145,7 +145,7 @@ export async function pedirAssinatura(dados: FormData) {
   if (!pedido || typeof chave !== "string" || chave.length < 8 || chave.length > 120) redirect(`/clientes/${cliente}?erro=assinatura_dados`);
   const { supabase } = await obterSessao({ exigirLoja: true });
   const { error } = await supabase.rpc("assinatura_pedir", {
-    p_cliente: cliente, p_descricao: pedido.descricao, p_valor_centavos: pedido.valor_centavos, p_ciclo: pedido.ciclo, p_linha: pedido.linha ?? undefined, p_chave: chave,
+    p_cliente: cliente, p_descricao: pedido.descricao, p_valor_centavos: pedido.valor_centavos, p_ciclo: pedido.ciclo, p_linha: pedido.linha, p_chave: chave,
   });
   if (error?.code === "OR058") redirect(`/clientes/${cliente}?erro=assinatura_desligada`);
   if (error?.code === "22023") redirect(`/clientes/${cliente}?erro=assinatura_dados`);

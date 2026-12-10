@@ -470,6 +470,8 @@ describe("PAY-015c: o cartão e a recorrência na ficha do cliente", () => {
     cenario.respostas.assinatura_pedir = { data: null, error: { code: "OR058" } };
     expect(await destinoDe(pedirAssinatura(formulario({ cliente: CLIENTE, descricao: "Plano 10 GB", valor: "54,90", ciclo: "MONTHLY", chave: "chave-da-assinatura-2" }))))
       .toBe(`/clientes/${CLIENTE}?erro=assinatura_desligada`);
+    // Sem linha, o p_linha vai como null: ele não tem valor padrão no SQL, e sem ele o PostgREST não acha a função (09/12).
+    expect(cenario.chamadas.at(-1)?.argumentos).toHaveProperty("p_linha", null);
     expect(await destinoDe(cancelarAssinatura(formulario({ cliente: CLIENTE, assinatura: ASSINATURA, motivo: "x" })))).toBe(`/clientes/${CLIENTE}?erro=motivo`);
     cenario.respostas.assinatura_cancelar = { data: null, error: { code: "P0002" } };
     expect(await destinoDe(cancelarAssinatura(formulario({ cliente: CLIENTE, assinatura: ASSINATURA, motivo: "Cliente pediu" }))))

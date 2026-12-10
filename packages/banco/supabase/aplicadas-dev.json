@@ -1,7 +1,7 @@
 {
   "projeto": "ora5g-dev (qgnbeuugklzzcevdzrvg)",
   "regra": "REV-018 / #17: o nome do arquivo usa a versão que o Supabase gravou no histórico (supabase_migrations.schema_migrations). Migration aplicada não muda mais: o teste src/migrations.test.ts compara o md5 do arquivo com o registrado aqui. Correção = migration nova.",
-  "conferido_em": "2026-12-03",
+  "conferido_em": "2026-12-09",
   "migrations": [
     { "versao": "20261107140352", "nome": "fundacao_acesso", "md5": "a8f160b848c860269fed9b3dced6aae5", "aplicada_em": "2026-11-07" },
     { "versao": "20261107140448", "nome": "indices_chaves_estrangeiras", "md5": "04fa57c5f31bc5cb8beb99ebfac7297e", "aplicada_em": "2026-11-07" },
@@ -174,6 +174,7 @@
     { "versao": "20261203204217", "nome": "marketplaces_pela_api", "md5": "f13101aa63030696e584abf2b72d33dd", "aplicada_em": "2026-12-04" },
     { "versao": "20261204074350", "nome": "ia_pela_api_da_claude", "md5": "ed5a373480045faf4b144faa47046bea", "aplicada_em": "2026-12-04" },
     { "versao": "20261204075007", "nome": "devolucao_do_site", "md5": "28ee167a3f089b3dc1616f503e6c7262", "aplicada_em": "2026-12-04" },
-    { "versao": "20261204170000", "nome": "lojas_cadastro_comercial", "md5": "b092fa600c6851689906ae203b2704b9", "aplicada_em": "2026-12-04" }
+    { "versao": "20261204170000", "nome": "lojas_cadastro_comercial", "md5": "b092fa600c6851689906ae203b2704b9", "aplicada_em": "2026-12-04" },
+    { "versao": "20261208120000", "nome": "nomes_da_equipe_para_o_gerente", "md5": "5afccef51b480697973d187834e76cd5", "aplicada_em": "2026-12-09" }
   ]
 }
