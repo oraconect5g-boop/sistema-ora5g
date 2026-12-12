@@ -1577,6 +1577,85 @@ export type Database = {
           },
         ]
       }
+      conta_a_receber_cliente: {
+        Row: {
+          atualizado_em: string
+          criado_em: string
+          cliente_id: string
+          id: string
+          organizacao_id: string
+          situacao: string
+          unidade_id: string
+          valor_centavos: number
+          vencimento: string
+          venda_id: string
+          venda_pagamento_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          cliente_id: string
+          criado_em?: string
+          id?: string
+          organizacao_id: string
+          situacao?: string
+          unidade_id: string
+          valor_centavos: number
+          vencimento: string
+          venda_id: string
+          venda_pagamento_id: string
+        }
+        Update: {
+          atualizado_em?: string
+          cliente_id?: string
+          criado_em?: string
+          id?: string
+          organizacao_id?: string
+          situacao?: string
+          unidade_id?: string
+          valor_centavos?: number
+          vencimento?: string
+          venda_id?: string
+          venda_pagamento_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conta_a_receber_cliente_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "pessoas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conta_a_receber_cliente_organizacao_id_fkey"
+            columns: ["organizacao_id"]
+            isOneToOne: false
+            referencedRelation: "organizacoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conta_a_receber_cliente_unidade_id_fkey"
+            columns: ["unidade_id"]
+            isOneToOne: false
+            referencedRelation: "unidades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conta_a_receber_cliente_venda_id_fkey"
+            columns: ["venda_id"]
+            isOneToOne: false
+            referencedRelation: "vendas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conta_a_receber_cliente_venda_pagamento_id_fkey"
+            columns: ["venda_pagamento_id"]
+            isOneToOne: false
+            referencedRelation: "venda_pagamentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cobrancas_de_repasse: {
         Row: {
           canal: string
@@ -1642,6 +1721,44 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "unidades"
             referencedColumns: ["id", "organizacao_id"]
+          },
+        ]
+      }
+      cobrancas_acoes: {
+        Row: {
+          conta_id: string
+          criado_em: string
+          id: string
+          registrado_em: string
+          registrado_por: string
+          resumo: string
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          conta_id: string
+          criado_em?: string
+          id?: string
+          registrado_em?: string
+          registrado_por: string
+          resumo: string
+          tipo: string
+        }
+        Update: never
+        Relationships: [
+          {
+            foreignKeyName: "cobrancas_acoes_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "contas_a_receber"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cobrancas_acoes_registrado_por_fkey"
+            columns: ["registrado_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -10197,6 +10314,7 @@ export type Database = {
         Args: { p_custo_nano: number; p_pedido: string }
         Returns: boolean
       }
+      inadimplencia_da_loja: { Args: { p_unidade?: string }; Returns: Json }
       identidade_bloqueios_a_aplicar: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -11135,6 +11253,14 @@ export type Database = {
           p_variante: string
         }
         Returns: string
+      }
+      registrar_acao_cobranca: {
+        Args: {
+          p_conta_id: string
+          p_resumo: string
+          p_tipo: string
+        }
+        Returns: Json
       }
       remover_item: { Args: { p_item: string }; Returns: boolean }
       repasses_atrasados: { Args: { p_unidade?: string }; Returns: Json }

@@ -1,0 +1,6 @@
+-- Reversão de 20261208120002_dre_no_painel_financeiro.sql
+-- Volta para a versão anterior do financeiro_painel (sem a DRE).
+-- Nota: a versão anterior é a migration 20261126223000_repasses_parciais_das_financeiras.sql.
+-- Para reverter, rode essa migration primeiro (ela não existe como reversão automática).
+-- A coluna 'dre' é opcional no JSONB: o leitor do lado do cliente (PainelDoBanco)
+-- simplesmente não vê a chave quando o banco ainda não tem a migration.

@@ -55,7 +55,7 @@ export function semOItem(c: Carrinho, indice: number): Carrinho {
 }
 
 export type PedidoDoSite = {
-  codigo: string; situacao: "reservado" | "vencido" | "atendido" | "cancelado"; expira_em: string; total_centavos: number; unidades: number;
+  codigo: string; situacao: "reservado" | "vencido" | "atendido" | "cancelado" | "em_preparacao" | "saiu_para_entrega" | "entregue"; expira_em: string; total_centavos: number; unidades: number;
   itens: { produto: string; variacao: string; preco_centavos: number }[];
   loja: { nome: string; endereco: string | null; cidade: string | null };
   pagamento: PagamentoDoPedido;
@@ -120,7 +120,7 @@ export function formasDePagarPeloSite(pedido: PedidoDoSite, agora: number): Prov
 }
 /** Dá para pedir o Pix agora, por alguma das formas ligadas. */
 export const podePagarPeloSite = (pedido: PedidoDoSite, agora: number) => formasDePagarPeloSite(pedido, agora).length > 0;
-const SITUACOES_DO_PEDIDO = ["reservado", "vencido", "atendido", "cancelado"] as const;
+const SITUACOES_DO_PEDIDO = ["reservado", "vencido", "atendido", "cancelado", "em_preparacao", "saiu_para_entrega", "entregue"] as const;
 /** A resposta do banco (loja_pedir, loja_pedido_consultar) com rigor: forma estranha é nula. */
 export function lerPedidoDoSite(v: unknown): PedidoDoSite | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;

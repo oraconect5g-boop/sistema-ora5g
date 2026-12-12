@@ -1,4 +1,4 @@
-// Funil de oportunidades e agenda (lote L5b: ORA-CRM-004, ORA-CRM-005). Catálogos, leitura dos formulários
+// Funil de oportunidades e agenda (lote L5b: ORA-CRM-004, ORA-CRM-005, ORA-CRM-007). Catálogos, leitura dos formulários
 // e mensagens. O banco decide tudo de novo; aqui só se evita ir até ele com o que já se sabe errado.
 
 export const ETAPAS = {
@@ -43,6 +43,8 @@ export const ERROS_DO_CRM = {
   nao_encontrada: "Não encontrada (ou não é sua).",
   chave: "Este formulário já foi usado com outros dados. Recarregue a tela.",
   falha: "Não deu para gravar agora. Tente de novo em instantes.",
+  // CRM-007 (LGPD): o consentimento do cliente para marketing e contato.
+  consentimento: "Marque a opção para registrar o consentimento do cliente.",
 } as const;
 export type ErroDoCrm = keyof typeof ERROS_DO_CRM;
 
@@ -57,6 +59,7 @@ export function erroDoCrm(erro: { code?: string; message?: string } | null | und
     ["atividade já encerrada", "atividade_encerrada"], ["origem", "origem"], ["interesse", "interesse"], ["valor estimado", "valor"], ["próximo passo", "proximo_passo"], ["motivo da perda", "motivo_perda"],
     ["outro", "motivo_perda"], ["venda", "venda"], ["encerrada", "encerrada"], ["informe o motivo", "motivo"], ["responsável", "responsavel"],
     ["anotação", "nota"], ["resultado", "resultado"], ["atividade", "atividade"], ["vencimento", "atividade"], ["tipo", "atividade"],
+    ["consentimento", "consentimento"],
   ];
   return regras.find(([t]) => m.includes(t))?.[1] ?? "dados";
 }
@@ -103,7 +106,7 @@ export function lerProximoPasso(dados: Formulario): { ok: true; passo: ProximoPa
   return { ok: true, passo: passo ? { proximo_passo: passo, proximo_passo_em: quando as string } : {} };
 }
 
-export type DadosDaOportunidade = { origem: string; campanha?: string; interesse: string; valor_estimado?: number } & ProximoPasso;
+export type DadosDaOportunidade = { origem: string; campanha?: string; interesse: string; valor_estimado?: number; consentimento?: boolean } & ProximoPasso;
 export function lerOportunidade(dados: Formulario): { ok: true; dados: DadosDaOportunidade } | { ok: false; erro: ErroDoCrm } {
   const origem = texto(dados.get("origem"));
   if (!Object.hasOwn(ORIGENS, origem)) return { ok: false, erro: "origem" };
@@ -113,16 +116,27 @@ export function lerOportunidade(dados: Formulario): { ok: true; dados: DadosDaOp
   if (campanha && (campanha.length < 2 || campanha.length > 120)) return { ok: false, erro: "dados" };
   const valor = centavosDigitados(dados.get("valor_estimado"));
   if (valor === undefined || (valor !== null && valor > 100_000_000)) return { ok: false, erro: "valor" };
+  // CRM-007 (LGPD): o consentimento para contato e marketing é opcional no formulário; se presente, precisa ser true/false.
+  const consentimento = (() => {
+    const v = dados.get("consentimento");
+    if (v === undefined) return false;
+    return v === "true" || v === true || v === "on" || v === "1";
+  })();
   const passo = lerProximoPasso(dados);
   if (!passo.ok) return passo;
-  return { ok: true, dados: { origem, interesse, ...(campanha ? { campanha } : {}), ...(valor !== null ? { valor_estimado: valor } : {}), ...passo.passo } };
+  return { ok: true, dados: { origem, interesse, ...(campanha ? { campanha } : {}), ...(valor !== null ? { valor_estimado: valor } : {}), consentimento, ...passo.passo } };
 }
 
-export type DadosDaAtividade = { tipo: string; descricao: string; vence_em: string };
+export type DadosDaAtividade = { tipo: string; descricao: string; vence_em: string; consentimento?: boolean };
 export function lerAtividade(dados: Formulario): { ok: true; dados: DadosDaAtividade } | { ok: false; erro: ErroDoCrm } {
   const tipo = texto(dados.get("tipo"));
   const descricao = texto(dados.get("descricao"));
   const vence = dataLocalParaIso(dados.get("vence_em"));
   if (!Object.hasOwn(TIPOS_DE_ATIVIDADE, tipo) || descricao.length < 3 || descricao.length > 200 || !vence) return { ok: false, erro: "atividade" };
-  return { ok: true, dados: { tipo, descricao, vence_em: vence } };
+  const consentimento = (() => {
+    const v = dados.get("consentimento");
+    if (v === undefined) return false;
+    return v === "true" || v === true || v === "on" || v === "1";
+  })();
+  return { ok: true, dados: { tipo, descricao, vence_em: vence, consentimento } };
 }

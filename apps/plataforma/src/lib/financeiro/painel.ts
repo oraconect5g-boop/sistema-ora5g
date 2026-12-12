@@ -76,6 +76,8 @@ export type PainelDoBanco = {
   aReceber: { devedor: string; situacao: string; quantidade: number; valor: number }[];
   movimentos: { periodo: string; tipo: string; meio: string; quantidade: number; valor: number }[];
   caixas: { abertosAgora: number; fechados: number; conferidos: number; comDiferenca: number; diferenca: number; diferencaAbsoluta: number };
+  /** FIN-002 (DRE): demonstração do resultado do exercício; null quando o banco ainda não tem a migration FIN-002. */
+  dre: { receitaLiquida: number; cmv: number; despesasOperacionais: number; lucroLiquido: number } | null;
 };
 
 /** Quantos pagamentos do grupo já foram conciliados com o extrato, o valor deles e o líquido que caiu na conta. */
@@ -113,6 +115,12 @@ export function lerPainel(dado: unknown): PainelDoBanco {
       abertosAgora: n(c, "abertos_agora"), fechados: n(c, "fechados"), conferidos: n(c, "conferidos"), comDiferenca: n(c, "com_diferenca"),
       diferenca: n(c, "diferenca"), diferencaAbsoluta: n(c, "diferenca_absoluta"),
     },
+    dre: (() => {
+      const d = (dado as Linha | null)?.dre;
+      if (!d || typeof d !== "object" || d === null) return null;
+      const obj = d as Linha;
+      return { receitaLiquida: n(obj, "receita_liquida"), cmv: n(obj, "cmv"), despesasOperacionais: n(obj, "despesas_operacionais"), lucroLiquido: n(obj, "lucro_liquido") };
+    })(),
   };
 }
 
@@ -132,7 +140,7 @@ export const NOMES_DOS_MOVIMENTOS: Record<string, string> = {
 export type MeioRecebido = { meio: string; nome: string; valor: number; quantidade: number; entradas: number };
 
 /** Os meios que se conciliam com o extrato: os mesmos de privado.meio_liquidavel (lote L7a), que pagamento_conciliar confere. */
-export const MEIOS_CONCILIAVEIS: ReadonlySet<string> = new Set(["pix_direto", "pix_picpay", "cartao_picpay", "cartao_pagseguro"]);
+export const MEIOS_CONCILIAVEIS: ReadonlySet<string> = new Set(["pix_direto", "pix_picpay", "pix_mercado_pago", "cartao_picpay", "cartao_pagseguro", "cartao_mercado_pago"]);
 type Conciliacao = { quantidade: number; valor: number; conciliados: number; conciliado: number; liquido: number };
 export type MeioConciliado = Conciliacao & { meio: string; nome: string; aConciliar: number; pagamentosAConciliar: number; diferenca: number };
 const completar = <T extends Conciliacao>(c: T) => ({ ...c, aConciliar: c.valor - c.conciliado, pagamentosAConciliar: c.quantidade - c.conciliados, diferenca: c.conciliado - c.liquido });
@@ -219,12 +227,29 @@ export function resumoDoPainel(p: PainelDoBanco) {
     saldoDaGaveta: somar(movimentosPorTipo, (m) => m.valor),
     caixas: p.caixas,
     conciliacao: conciliacaoDoPainel(p),
+    dre: p.dre,
   };
 }
 export type ResumoFinanceiro = ReturnType<typeof resumoDoPainel>;
 
 /** Variação contra o período anterior; sem nada antes, não há base de comparação (nada de "+∞%"). */
 export const variacaoFinanceira = (atual: number, anterior: number): number | null => (anterior > 0 ? (atual - anterior) / anterior : null);
+
+// FIN-002 (lote FIN-002, 12/12/2026): demonstração do resultado do exercício (DRE) computada no lado
+// do cliente a partir dos dados do painel financeiro + margem. Quando o banco já retornar a DRE
+// (migration 20261208120002), este valor é ignorado (o banco tem mais precisão no CMV).
+export type Dre = {
+  receitaLiquida: number;
+  cmv: number;
+  despesasOperacionais: number;
+  lucroLiquido: number;
+};
+export function calcularDre(resumo: ResumoFinanceiro, cmvDoBanco: number | null): Dre {
+  const receitaLiquida = resumo.liquido;
+  const cmv = cmvDoBanco ?? 0;
+  const despesas = resumo.gaveta.find((m) => m.tipo === "saida_autorizada")?.valor ?? 0;
+  return { receitaLiquida, cmv, despesasOperacionais: despesas, lucroLiquido: receitaLiquida - cmv - despesas };
+}
 
 // ---------------------------------------------------------------------------------------------
 // Séries dos gráficos: todos os dias (ou horas) da janela, com zero onde não houve fato

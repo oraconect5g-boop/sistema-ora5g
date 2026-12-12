@@ -3,7 +3,7 @@
 // três vendas, devolução parcial em dinheiro, pagamento misto, PayJoy com entrada e um Pix cancelado.
 import { describe, expect, it } from "vitest";
 
-import { chavesDaJanela, conciliacaoDoPainel, janelasDoPeriodo, lerPainel, MEIOS_CONCILIAVEIS, RespostaInesperada, resumoDoPainel, seriesDoPainel, variacaoFinanceira } from "./painel";
+import { chavesDaJanela, conciliacaoDoPainel, janelasDoPeriodo, lerPainel, MEIOS_CONCILIAVEIS, RespostaInesperada, calcularDre, resumoDoPainel, seriesDoPainel, variacaoFinanceira } from "./painel";
 
 const RESPOSTA = {
   periodos: [
@@ -188,6 +188,42 @@ describe("conciliação de cartão e Pix (G2b, P5)", () => {
   });
 
   it("os meios que se conciliam são os mesmos do banco (privado.meio_liquidavel)", () => {
-    expect([...MEIOS_CONCILIAVEIS].sort()).toEqual(["cartao_pagseguro", "cartao_picpay", "pix_direto", "pix_picpay"]);
+    expect([...MEIOS_CONCILIAVEIS].sort()).toEqual(["cartao_mercado_pago", "cartao_pagseguro", "cartao_picpay", "pix_direto", "pix_mercado_pago", "pix_picpay"]);
+  });
+});
+
+describe("calcularDre (FIN-002)", () => {
+  const comSaidaAutorizada = {
+    periodos: [{ periodo: "2026-11-10", vendas: 3, vendido: 200_000, cancelamentos: 0, cancelado: 0, devolucoes: 0, devolvido: 0 }],
+    pagamentos: [], reembolsos: [], estornos: [], a_receber: [],
+    movimentos: [
+      { periodo: "2026-11-10", tipo: "saida_autorizada", meio: "dinheiro", quantidade: 1, valor: 15_000 },
+    ],
+    caixas: { abertos_agora: 0, fechados: 0, conferidos: 0, com_diferenca: 0, diferenca: 0, diferenca_absoluta: 0 },
+  };
+
+  it("receita líquida = vendido − cancelado − devolvido; CMV e despesas vêm dos dados", () => {
+    const r = resumoDoPainel(lerPainel(comSaidaAutorizada));
+    const dre = calcularDre(r, 80_000);
+    expect(dre).toEqual({ receitaLiquida: 200_000, cmv: 80_000, despesasOperacionais: 15_000, lucroLiquido: 105_000 });
+  });
+
+  it("sem CMV do banco, usa zero; sem saída autorizada, despesas = 0", () => {
+    const semMov = { ...comSaidaAutorizada, movimentos: [] };
+    const r = resumoDoPainel(lerPainel(semMov));
+    const dre = calcularDre(r, null);
+    expect(dre).toEqual({ receitaLiquida: 200_000, cmv: 0, despesasOperacionais: 0, lucroLiquido: 200_000 });
+  });
+
+  it("cancelamento abate a receita líquida", () => {
+    const comCancel = {
+      periodos: [{ periodo: "2026-11-10", vendas: 2, vendido: 100_000, cancelamentos: 1, cancelado: 30_000, devolucoes: 0, devolvido: 0 }],
+      pagamentos: [], reembolsos: [], estornos: [], a_receber: [],
+      movimentos: [], caixas: { abertos_agora: 0, fechados: 0, conferidos: 0, com_diferenca: 0, diferenca: 0, diferenca_absoluta: 0 },
+    };
+    const r = resumoDoPainel(lerPainel(comCancel));
+    const dre = calcularDre(r, 50_000);
+    expect(dre.receitaLiquida).toBe(70_000);
+    expect(dre.lucroLiquido).toBe(70_000 - 50_000);
   });
 });

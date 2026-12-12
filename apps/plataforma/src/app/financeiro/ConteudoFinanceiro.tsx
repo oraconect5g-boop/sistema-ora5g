@@ -4,7 +4,7 @@ import Link from "next/link";
 import { BarraSegmentada, BarrasHorizontais, ColunasDivergentes, TabelaDoGrafico } from "../../componentes/graficos";
 import { plural } from "../../componentes/paineis-de-vendas";
 import { Aviso, BotaoLink, Cartao, Celula, EstadoVazio, FiltroSegmentado, Indicador, ListaDados, Selo, Tabela, type Tom } from "../../componentes/ui";
-import { PERIODOS_FINANCEIROS, variacaoFinanceira, type ConciliacaoDoPeriodo, type PeriodoFinanceiro, type ResumoFinanceiro, type seriesDoPainel } from "../../lib/financeiro/painel";
+import { PERIODOS_FINANCEIROS, variacaoFinanceira, type ConciliacaoDoPeriodo, type Dre, type PeriodoFinanceiro, type ResumoFinanceiro, type seriesDoPainel } from "../../lib/financeiro/painel";
 import { nomeDoMeio, ORDEM_DAS_VISOES, POR_PAGINA, VISOES, type Registros, type Visao } from "../../lib/financeiro/registros";
 import type { Conferencia, Desfeito } from "../../lib/financeiro/conferencia";
 import type { RecebidoPeloSite } from "../../lib/financeiro/pagamentos-do-site";
@@ -34,7 +34,7 @@ const diaDaData = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
 export type Nomes = { pessoa: (id: string) => string; loja: (id: string) => string };
 export type Ligacao = (mudanca: Partial<Record<"periodo" | "loja" | "ver" | "situacao" | "pagina", string | undefined>>) => string;
 
-export function ConteudoFinanceiro({ resumo: r, anterior: ra, series, porHora, periodo, conferenteDeCaixa, podeConciliar, visao, filtroSituacao, pagina, lista, nomes, daRede, href, maquininhas = null, conferencia = null, desfeito = null, site = null, nomeDaLoja }: {
+export function ConteudoFinanceiro({ resumo: r, anterior: ra, series, porHora, periodo, conferenteDeCaixa, podeConciliar, visao, filtroSituacao, pagina, lista, nomes, daRede, href, maquininhas = null, conferencia = null, desfeito = null, site = null, nomeDaLoja, dre, dreAnterior }: {
   resumo: ResumoFinanceiro;
   anterior: ResumoFinanceiro;
   series: ReturnType<typeof seriesDoPainel>;
@@ -59,6 +59,9 @@ export function ConteudoFinanceiro({ resumo: r, anterior: ra, series, porHora, p
   /** PicPay (03/12/2026): o recebido pelo site, cada provedor à parte (nulo: o banco ainda não tem a função; o cartão não aparece). */
   site?: Leitura<RecebidoPeloSite[]> | null;
   nomeDaLoja?: (id: string) => string;
+  /** FIN-002: DRE do período atual e anterior para exibição. */
+  dre?: Dre;
+  dreAnterior?: Dre;
 }) {
   const comparacao = PERIODOS_FINANCEIROS[periodo].comparacao;
   const variacao = (agora: number, antes: number, bomQuandoSobe = true) => {
@@ -78,6 +81,41 @@ export function ConteudoFinanceiro({ resumo: r, anterior: ra, series, porHora, p
       <Indicador className="w-[78%] shrink-0 snap-start sm:w-auto" rotulo="A receber das financeiras" valor={brl(r.aReceberAberto)} icone={Landmark} detalhe="PayJoy e Aiva, registrado no período; prazo e taxa ainda sem contrato" />
       <Indicador className="w-[78%] shrink-0 snap-start sm:w-auto" rotulo="Estornos externos pendentes" valor={brl(r.estornoPendente.valor)} icone={RotateCcw} tom={r.estornoPendente.quantidade > 0 ? "atencao" : "neutro"} detalhe={r.estornoPendente.quantidade > 0 ? `${r.estornoPendente.quantidade} aguardando o comprovante` : "Nenhum aguardando comprovante"} />
     </section>
+
+    {/* FIN-002: DRE — demonstração do resultado do exercício */}
+    {dre && (
+      <Cartao titulo="Demonstração do resultado (DRE)" subtitulo={`${porHora ? "Por hora" : "Por dia"} · receita menos custo e despesas`} className="mt-4">
+        <Tabela legenda="DRE do período" colunas={["Item", "Atual", "Anterior"]} alinharDireita={[1, 2]}>
+          <tbody>
+            <tr>
+              <td>Receita líquida</td>
+              <td className="text-right">{brlCompacto(dre.receitaLiquida)}</td>
+              <td className="text-right">{brlCompacto(dreAnterior?.receitaLiquida ?? 0)}</td>
+            </tr>
+            <tr>
+              <td>CMV (custo das mercadorias vendidas)</td>
+              <td className="text-right">{brlCompacto(dre.cmv)}</td>
+              <td className="text-right">{brlCompacto(dreAnterior?.cmv ?? 0)}</td>
+            </tr>
+            <tr className="font-semibold">
+              <td>Lucro bruto</td>
+              <td className="text-right">{brlCompacto(dre.receitaLiquida - dre.cmv)}</td>
+              <td className="text-right">{brlCompacto((dreAnterior?.receitaLiquida ?? 0) - (dreAnterior?.cmv ?? 0))}</td>
+            </tr>
+            <tr>
+              <td>Despesas operacionais</td>
+              <td className="text-right">{brlCompacto(dre.despesasOperacionais)}</td>
+              <td className="text-right">{brlCompacto(dreAnterior?.despesasOperacionais ?? 0)}</td>
+            </tr>
+            <tr className="border-t-2 font-bold">
+              <td>Lucro líquido</td>
+              <td className="text-right">{brlCompacto(dre.lucroLiquido)}</td>
+              <td className="text-right">{brlCompacto(dreAnterior?.lucroLiquido ?? 0)}</td>
+            </tr>
+          </tbody>
+        </Tabela>
+      </Cartao>
+    )}
 
     {/* FIN-001a: a conta do período, logo depois do resumo: se as vendas fecham com os pagamentos, o caixa e o estoque. */}
     {conferencia && <div className="mb-4"><ContaDoPeriodo leitura={conferencia} desfeito={desfeito} /></div>}

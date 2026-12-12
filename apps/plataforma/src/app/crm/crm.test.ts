@@ -164,7 +164,7 @@ describe("ações do funil e da agenda", () => {
     cenario.respostas.oportunidade_registrar = { data: { id: OP, numero: 9, repetida: false }, error: null };
     expect(await destinoDe(registrarOportunidade(formulario({ cliente_id: CLIENTE, origem: "whatsapp", interesse: "Galaxy A15", valor_estimado: "1.499,00",
       chave: "form:00000000-0000-4000-8000-000000000009" })))).toBe(`/crm/${OP}?ok=registrada`);
-    expect(cenario.chamadas[0]).toEqual({ nome: "oportunidade_registrar", argumentos: { p_cliente: CLIENTE, p_dados: { origem: "whatsapp", interesse: "Galaxy A15", valor_estimado: 149_900 },
+    expect(cenario.chamadas[0]).toEqual({ nome: "oportunidade_registrar", argumentos: { p_cliente: CLIENTE, p_dados: { origem: "whatsapp", interesse: "Galaxy A15", valor_estimado: 149_900, consentimento: false },
       p_chave: "form:00000000-0000-4000-8000-000000000009" } });
   });
 
@@ -194,7 +194,7 @@ describe("ações do funil e da agenda", () => {
     expect(await destinoDe(encerrarAtividade(formulario({ atividade: ATIV, voltar: "agenda", decisao: "feita", resultado: "ok" })))).toBe("/crm/agenda?erro=resultado");
     expect(await destinoDe(encerrarAtividade(formulario({ atividade: ATIV, voltar: "agenda", decisao: "cancelada", resultado: "Cliente desmarcou" })))).toBe("/crm/agenda?ok=cancelada");
     expect(cenario.chamadas.map((c) => c.nome)).toEqual(["oportunidade_atribuir", "oportunidade_anotar", "atividade_criar", "atividade_encerrar"]);
-    expect(cenario.chamadas[2]?.argumentos.p_dados).toEqual({ tipo: "ligacao", descricao: "Ligar", vence_em: "2026-11-12T09:00:00-03:00", oportunidade: OP, responsavel: COLEGA });
+    expect(cenario.chamadas[2]?.argumentos.p_dados).toEqual({ tipo: "ligacao", descricao: "Ligar", vence_em: "2026-11-12T09:00:00-03:00", oportunidade: OP, responsavel: COLEGA, consentimento: false });
     expect(cenario.chamadas[3]?.argumentos).toEqual({ p_atividade: ATIV, p_feita: false, p_resultado: "Cliente desmarcou" });
   });
 });

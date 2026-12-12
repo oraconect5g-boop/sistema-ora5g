@@ -18,7 +18,7 @@ const ASSUNTOS: Record<string, string> = {
   bonus_fechamento_linhas: "Linha do fechamento do bônus", bonus_fechamentos: "Fechamento do bônus", bonus_regras: "Regra do bônus",
   caixa_cartao: "Cartão no caixa", caixa_pix: "Pix no caixa", caixa_saidas: "Saída de dinheiro do caixa",
   cliente_consentimentos: "Consentimento do cliente", cliente_nao_duplicados: "Clientes marcados como diferentes",
-  cobrancas_de_repasse: "Cobrança de repasse", connect_acoes: "Ação na Nogle", connect_conciliacoes: "Conciliação da Ora Connect",
+  cobrancas_de_repasse: "Cobrança de repasse", cobrancas_acoes: "Ação de cobrança", connect_acoes: "Ação na Nogle", connect_conciliacoes: "Conciliação da Ora Connect",
   connect_transferencias_chips: "Transferência de chips", conta_pagar_anexos: "Anexo da conta a pagar", contas_a_pagar: "Conta a pagar",
   contas_a_receber: "Conta a receber", contas_bancarias: "Conta bancária", contas_pagar_categorias: "Categoria das contas a pagar",
   estoque_cargas: "Carga do estoque", extrato_linhas: "Linha do extrato", extratos: "Extrato bancário", importacoes: "Importação",

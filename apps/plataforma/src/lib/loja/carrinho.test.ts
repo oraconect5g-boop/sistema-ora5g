@@ -47,6 +47,9 @@ describe("o pedido do site", () => {
     for (const ruim of [null, [], { ...pedido, codigo: "abc" }, { ...pedido, situacao: "pago" }, { ...pedido, itens: [{ produto: 1 }] }, { ...pedido, loja: null }]) {
       expect(lerPedidoDoSite(ruim), JSON.stringify(ruim)?.slice(0, 60)).toBeNull();
     }
+    for (const s of ["em_preparacao", "saiu_para_entrega", "entregue"] as const) {
+      expect(lerPedidoDoSite({ ...pedido, situacao: s })).toMatchObject({ situacao: s });
+    }
     expect([codigoDoPedido(" abc234 "), codigoDoPedido("ABC10I"), codigoDoPedido(7)]).toEqual(["ABC234", null, null]);
     // O item no pedido: o produto e a variação, sem repetir o nome quando a variação só repete o produto.
     expect([nomeDoItem("Capa de silicone", "Azul"), nomeDoItem("Capa de proteção", "Capa de proteção"), nomeDoItem("Cabo", "")]).toEqual(["Capa de silicone · Azul", "Capa de proteção", "Cabo"]);

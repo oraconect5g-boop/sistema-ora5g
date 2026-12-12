@@ -165,6 +165,7 @@ describe("financeiro_painel: soma o período inteiro sem contar nada duas vezes"
     expect(p).toEqual({
       periodos: [], pagamentos: [], reembolsos: [], estornos: [], a_receber: [], movimentos: [],
       caixas: { abertos_agora: 0, fechados: 0, conferidos: 0, com_diferenca: 0, diferenca: 0, diferenca_absoluta: 0 },
+      dre: { receita_liquida: 0, cmv: 0, despesas_operacionais: 0 },
     });
   });
 

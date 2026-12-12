@@ -13,7 +13,10 @@ import { ComOPix } from "./PagamentoDoPedido";
 
 const campo = "mt-1 min-h-12 w-full rounded-botao border border-borda bg-white px-3.5 text-[15px] outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
 const dataHora = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
-const SITUACOES: Record<PedidoDoSite["situacao"], string> = { reservado: "Reservado", vencido: "Vencido", atendido: "Retirado na loja", cancelado: "Cancelado" };
+const SITUACOES: Record<PedidoDoSite["situacao"], string> = {
+  reservado: "Reservado", vencido: "Vencido", atendido: "Retirado na loja", cancelado: "Cancelado",
+  em_preparacao: "Em preparação", saiu_para_entrega: "Saiu para entrega", entregue: "Entregue",
+};
 
 /** O pedido: o código grande para mostrar no balcão, os itens, o total, a loja e até quando vale. */
 export function PedidoDoSiteNaTela({ pedido: inicial, feito, whatsapp }: { pedido: PedidoDoSite; feito: boolean; whatsapp: string | null }) {

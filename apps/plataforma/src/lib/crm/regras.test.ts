@@ -27,7 +27,7 @@ describe("formulários", () => {
   it("oportunidade: origem do catálogo, interesse e próximo passo com data (os dois ou nenhum)", () => {
     expect(lerOportunidade(form({ origem: "whatsapp", interesse: " Galaxy  A15 ", campanha: "Black Friday", valor_estimado: "1.499,00",
       proximo_passo: "Ligar", proximo_passo_em: "2026-11-12T10:00" }))).toEqual({ ok: true, dados: {
-      origem: "whatsapp", interesse: "Galaxy A15", campanha: "Black Friday", valor_estimado: 149_900, proximo_passo: "Ligar", proximo_passo_em: "2026-11-12T10:00:00-03:00" } });
+      origem: "whatsapp", interesse: "Galaxy A15", campanha: "Black Friday", valor_estimado: 149_900, proximo_passo: "Ligar", proximo_passo_em: "2026-11-12T10:00:00-03:00", consentimento: false } });
     expect(lerOportunidade(form({ origem: "pombo", interesse: "Galaxy" }))).toEqual({ ok: false, erro: "origem" });
     expect(lerOportunidade(form({ origem: "loja", interesse: "ok" }))).toEqual({ ok: false, erro: "interesse" });
     expect(lerOportunidade(form({ origem: "loja", interesse: "Galaxy", valor_estimado: "abc" }))).toEqual({ ok: false, erro: "valor" });
@@ -37,9 +37,16 @@ describe("formulários", () => {
 
   it("atividade: tipo, descrição e vencimento", () => {
     expect(lerAtividade(form({ tipo: "ligacao", descricao: "Ligar", vence_em: "2026-11-12T09:00" })))
-      .toEqual({ ok: true, dados: { tipo: "ligacao", descricao: "Ligar", vence_em: "2026-11-12T09:00:00-03:00" } });
+      .toEqual({ ok: true, dados: { tipo: "ligacao", descricao: "Ligar", vence_em: "2026-11-12T09:00:00-03:00", consentimento: false } });
     expect(lerAtividade(form({ tipo: "ligacao", descricao: "Ligar", vence_em: "" }))).toEqual({ ok: false, erro: "atividade" });
     expect(lerAtividade(form({ tipo: "voar", descricao: "Ligar", vence_em: "2026-11-12T09:00" }))).toEqual({ ok: false, erro: "atividade" });
+  });
+
+  it("oportunidade: consentimento LGPD", () => {
+    expect(lerOportunidade(form({ origem: "loja", interesse: "Galaxy", consentimento: "true" }))).toEqual(
+      { ok: true, dados: { origem: "loja", interesse: "Galaxy", consentimento: true } });
+    expect(lerOportunidade(form({ origem: "loja", interesse: "Galaxy" }))).toEqual(
+      { ok: true, dados: { origem: "loja", interesse: "Galaxy", consentimento: false } });
   });
 
   it("erros do banco viram chaves do catálogo", () => {
