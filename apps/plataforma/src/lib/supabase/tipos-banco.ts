@@ -4318,6 +4318,7 @@ export type Database = {
           caminho: string
           criado_em: string
           criado_por: string | null
+          foto_principal: boolean
           id: string
           ilustracao: boolean
           largura: number
@@ -4334,6 +4335,7 @@ export type Database = {
           caminho: string
           criado_em?: string
           criado_por?: string | null
+          foto_principal?: boolean
           id?: string
           ilustracao?: boolean
           largura: number
@@ -4349,6 +4351,7 @@ export type Database = {
           caminho?: string
           criado_em?: string
           criado_por?: string | null
+          foto_principal?: boolean
           id?: string
           ilustracao?: boolean
           largura?: number
@@ -11254,6 +11257,7 @@ export type Database = {
         }
         Returns: string
       }
+      marcar_foto_principal: { Args: { p_foto: string }; Returns: null }
       registrar_acao_cobranca: {
         Args: {
           p_conta_id: string

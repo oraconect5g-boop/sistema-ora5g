@@ -117,3 +117,20 @@ export async function limparFotosSemRegistro(): Promise<void> {
   if (removidos === 0) volta("limpeza=falha");
   volta(`apagados=${removidos}&de=${liberados.length}`);
 }
+
+/**
+ * CAT-011b: marca uma foto como principal do produto/variante.
+ * Apenas quem tem catalogo.fotos pode chamar.
+ */
+export async function marcarFotoPrincipal(_anterior: { ok: boolean; erro?: string }, dados: FormData): Promise<{ ok: boolean; erro?: string }> {
+  const foto = typeof dados.get("foto") === "string" ? dados.get("foto")!.slice(0, 36) : "";
+  if (!ehUuid(foto)) return { ok: false, erro: "dados" };
+  const sessao = await obterSessao({ exigirLoja: true });
+  const { supabase } = sessao;
+  const pode = permite(sessao, "catalogo.fotos");
+  if (!pode) return { ok: false, erro: "permissao" };
+  const { error } = await supabase.rpc("marcar_foto_principal", { p_foto: foto });
+  if (error) return { ok: false, erro: error.code === "42501" ? "permissao" : "falha" };
+  revalidatePath("/catalogo");
+  return { ok: true };
+}

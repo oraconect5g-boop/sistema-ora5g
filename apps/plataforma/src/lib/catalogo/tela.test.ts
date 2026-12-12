@@ -11,7 +11,7 @@ const RESPOSTA = {
   produtos: [{ id: "p2", nome: "Capa", tipo: "acessorio", organizacao_id: "o" }, { id: "p1", nome: "Água", tipo: "acessorio", organizacao_id: "o" }],
   mais: false,
   variantes: [{ id: "v2", produto_id: "p2", sku: "SKU-2", nome: "Capa azul", cor: "azul" }, { id: "v1", produto_id: "p1", sku: "SKU-1", nome: "Água", cor: null }],
-  fotos: [{ id: "f1", produto_id: "p1", variante_id: null, caminho: "o/p1/produto/1.webp", ilustracao: false }],
+  fotos: [{ id: "f1", produto_id: "p1", variante_id: null, caminho: "o/p1/produto/1.webp", ilustracao: false, foto_principal: true }],
   saldos: [{ variante_id: "v1", quantidade: 4, reservado: 1 }],
 };
 

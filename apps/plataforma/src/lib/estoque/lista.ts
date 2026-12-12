@@ -35,7 +35,7 @@ export function lerListaDoEstoque(dado: unknown): ListaDoEstoque {
       quantidade: inteiro(l, "quantidade"), reservado: inteiro(l, "reservado"),
     })),
     fotos: lista(dado, "fotos").map((l) => ({
-      id: texto(l, "id"), produto_id: texto(l, "produto_id"), variante_id: textoOuNulo(l, "variante_id"), caminho: texto(l, "caminho"), ilustracao: booleano(l, "ilustracao"),
+      id: texto(l, "id"), produto_id: texto(l, "produto_id"), variante_id: textoOuNulo(l, "variante_id"), caminho: texto(l, "caminho"), ilustracao: booleano(l, "ilustracao"), foto_principal: booleano(l, "foto_principal"),
     })),
   };
 }

@@ -15,6 +15,7 @@ import { textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 import { configuracaoSupabase } from "../../lib/supabase/configuracao";
 import { EnviarFoto } from "./EnviarFoto";
 import { FotoAmpliavel } from "./FotoAmpliavel";
+import { MarcarComoPrincipal } from "./MarcarComoPrincipal";
 
 export const metadata: Metadata = { title: "Catálogo e fotos" };
 export const dynamic = "force-dynamic";
@@ -122,6 +123,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
                     </ul>
                   </div>
                   {configuracao && <EnviarFoto supabaseUrl={configuracao.url} chavePublica={configuracao.chavePublica} organizacao={p.organizacao_id} produto={p.id} variante={null} rotulo={rotulo} />}
+                  {configuracao && foto && <MarcarComoPrincipal fotoId={foto.id} principal={foto.foto_principal} />}
                 </div>
                 {porCor && (
                   <ul className="grid gap-2 sm:grid-cols-2">
@@ -132,6 +134,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
                           <FotoAmpliavel url={daCor ? (urlDe.get(daCor.caminho) ?? null) : null} rotulo={`${v.nome} (${v.sku})`} ilustracao={daCor?.ilustracao ?? false} />
                           <span className="min-w-0 flex-1"><strong>{v.cor}</strong><span className="numeros block text-suave">{v.sku}</span>{!daCor && <span className="block text-aviso">cor sem foto própria</span>}</span>
                           {configuracao && <EnviarFoto supabaseUrl={configuracao.url} chavePublica={configuracao.chavePublica} organizacao={p.organizacao_id} produto={p.id} variante={v.id} rotulo={`${v.nome} (${v.sku})`} />}
+                          {configuracao && daCor && <MarcarComoPrincipal fotoId={daCor.id} principal={daCor.foto_principal} />}
                         </li>
                       );
                     })}

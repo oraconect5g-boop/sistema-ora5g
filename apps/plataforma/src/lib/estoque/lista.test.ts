@@ -9,7 +9,7 @@ import { consultarListaDoEstoque, lerListaDoEstoque } from "./lista";
 const RESPOSTA = {
   total: 3, pagina: 2,
   linhas: [{ id: "v3", nome: "Capa 3", sku: "CAP-3", estoque_minimo: 1, produto_id: "p3", quantidade: 2, reservado: 0 }],
-  fotos: [{ id: "f3", produto_id: "p3", variante_id: "v3", caminho: "o/p3/v3/1.webp", ilustracao: false }],
+  fotos: [{ id: "f3", produto_id: "p3", variante_id: "v3", caminho: "o/p3/v3/1.webp", ilustracao: false, foto_principal: true }],
 };
 
 describe("a leitura da resposta", () => {

@@ -14,7 +14,7 @@ const FUNCAO_AUSENTE = new Set(["PGRST202", "42883"]);
 
 export type ProdutoDaTela = { id: string; nome: string; tipo: string; organizacao_id: string };
 export type VarianteDaTela = { id: string; produto_id: string; sku: string; nome: string; cor: string | null };
-export type FotoDaTela = { id: string; produto_id: string; variante_id: string | null; caminho: string; ilustracao: boolean };
+export type FotoDaTela = { id: string; produto_id: string; variante_id: string | null; caminho: string; ilustracao: boolean; foto_principal: boolean };
 export type SaldoDaTela = { variante_id: string; quantidade: number; reservado: number };
 export type PendenciaDeFoto = { produto_id: string; variante_id: string | null; sku: string | null; nome: string; motivo: string };
 export type TelaDoCatalogo = {
@@ -35,7 +35,7 @@ const porSku = (a: VarianteDaTela, b: VarianteDaTela) => a.sku.localeCompare(b.s
 export function lerTelaDoCatalogo(dado: unknown): TelaDoCatalogo {
   if (!ehObjeto(dado)) throw new RespostaInesperada("catalogo_tela");
   const foto = (l: Linha): FotoDaTela => ({
-    id: texto(l, "id"), produto_id: texto(l, "produto_id"), variante_id: textoOuNulo(l, "variante_id"), caminho: texto(l, "caminho"), ilustracao: booleano(l, "ilustracao"),
+    id: texto(l, "id"), produto_id: texto(l, "produto_id"), variante_id: textoOuNulo(l, "variante_id"), caminho: texto(l, "caminho"), ilustracao: booleano(l, "ilustracao"), foto_principal: booleano(l, "foto_principal"),
   });
   return {
     pendencias: lista(dado, "pendencias").map((l) => ({
@@ -87,7 +87,7 @@ async function leiturasDeAntes(
   const produtoIds = produtos.map((p) => p.id);
   const [variantes, fotos] = await Promise.all([
     lerPorIds(produtoIds, (lote, de, ate) => supabase.from("variantes").select("id, produto_id, sku, nome, cor").eq("ativa", true).in("produto_id", lote).order("sku").order("id").range(de, ate)),
-    lerPorIds(produtoIds, (lote, de, ate) => supabase.from("fotos_produto").select("id, produto_id, variante_id, caminho, ilustracao").in("produto_id", lote).is("substituida_em", null).order("id").range(de, ate)),
+    lerPorIds(produtoIds, (lote, de, ate) => supabase.from("fotos_produto").select("id, produto_id, variante_id, caminho, ilustracao, foto_principal").in("produto_id", lote).is("substituida_em", null).order("id").range(de, ate)),
   ]);
   if (!variantes.ok || variantes.mais || !fotos.ok || fotos.mais) throw new FalhaDoServico("catalogo");
   const saldos = await lerPorIds(variantes.linhas.map((v) => v.id), (lote, de, ate) => supabase.from("estoque_saldos").select("variante_id, quantidade, reservado")
