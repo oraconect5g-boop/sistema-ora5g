@@ -7,7 +7,9 @@ import type { obterSessao } from "../acesso/sessao";
 import { ValorForaDoLimite } from "../dinheiro";
 import { RespostaInesperada } from "../financeiro/painel";
 import type { Leitura } from "../leitura-do-banco";
+import { lerRegioesDoPainel } from "../lojas/regioes";
 import { lerEquipe, lerMetas, lerMetasDasLojas, type MetasDasLojas, type MetasDoBanco, type PessoaDasMetas } from "./painel";
+import { montarMetasPorRegiao } from "./regiao";
 
 type Cliente = Awaited<ReturnType<typeof obterSessao>>["supabase"];
 const FUNCAO_AUSENTE = new Set(["PGRST202", "42883"]);
@@ -39,3 +41,18 @@ export const consultarEquipe = (supabase: Cliente, mes: string, unidade: string)
 /** A meta da loja inteira e o realizado de cada loja no mês (G4c): uma loja, ou todas as que a pessoa acompanha (`unidade` nula). */
 export const consultarMetasDasLojas = (supabase: Cliente, mes: string, unidade: string | null): Promise<Leitura<MetasDasLojas>> =>
   ler("metas_lojas", supabase.rpc("metas_lojas", { p_mes: mes, ...(unidade ? { p_unidade: unidade } : {}) }), lerMetasDasLojas);
+
+/** Metas e realizado agregados por região (PERF-009): reutiliza a regra de contagem 1 do metas_lojas. */
+export const consultarMetasPorRegiao = (supabase: Cliente, mes: string, unidade: string | null): Promise<Leitura<ReturnType<typeof montarMetasPorRegiao>>> => {
+  // Reusa consultarMetasDasLojas + regioes do painel para evitar RPC extra.
+  return consultarMetasDasLojas(supabase, mes, unidade).then(async (leitura) => {
+    if (leitura.estado !== "ok") return { estado: leitura.estado } as never;
+    try {
+      const regioes = await lerRegioesDoPainel(supabase);
+      if (regioes === null || regioes === "falha") return { estado: regioes } as never;
+      return { estado: "ok" as const, dados: montarMetasPorRegiao(leitura.dados, regioes.regioes) };
+    } catch {
+      return { estado: "falha" } as never;
+    }
+  });
+};

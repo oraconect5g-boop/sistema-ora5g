@@ -9,7 +9,7 @@ import { consultarBonus, consultarFechamento } from "../../lib/bonus/consulta";
 import type { LojaDoFiltro } from "../../lib/financeiro/escopo";
 import { consultarVendas, lojasQueVendem } from "../../lib/inicio/consulta";
 import { endereco } from "../../lib/inicio/painel";
-import { consultarEquipe, consultarMetas } from "../../lib/metas/consulta";
+import { consultarEquipe, consultarMetas, consultarMetasPorRegiao } from "../../lib/metas/consulta";
 import {
   ehMedida, ERROS_DAS_METAS, faseDoMes, janelaDoMes, mesDeHoje, mesDoEndereco, nomeDoMes, OK_DAS_METAS, ORDEM_DAS_MEDIDAS, somarMeses, type Medida,
 } from "../../lib/metas/painel";
@@ -72,13 +72,14 @@ export default async function Metas({ searchParams }: { searchParams: Promise<Pa
   const aqui = enderecoDe({});
 
   const janela = gestao ? null : janelaDoMes(mes, agora);
-  const [metas, equipe, ondeVendi, bonus, fechamento] = await Promise.all([
+  const [metas, equipe, ondeVendi, bonus, fechamento, porRegiao] = await Promise.all([
     consultarMetas(supabase, mes, loja.id),
     gestao ? consultarEquipe(supabase, mes, loja.id) : Promise.resolve(null),
     janela ? consultarVendas(supabase, janela, { unidade: null, vendedor: usuario.id }, false) : Promise.resolve(null),
     consultarBonus(supabase, mes, loja.id),
     // O fechamento (L9b) só existe para o mês que terminou: a gestão lê o da loja; o vendedor, a própria linha.
     fase === "passado" ? consultarFechamento(supabase, mes, loja.id, gestao ? undefined : usuario.id) : Promise.resolve(null),
+    gestao ? consultarMetasPorRegiao(supabase, mes, loja.id) : Promise.resolve(null),
   ]);
   // O extrato do vendedor (L9a): o mês e a loja escolhidos vão junto; o próprio vendedor não precisa dizer quem é.
   const enderecoDoExtrato = (vendedor: string | null) => endereco("/metas/extrato", { mes: mesNoEndereco, loja: lojaNoEndereco, vendedor });
@@ -126,6 +127,7 @@ export default async function Metas({ searchParams }: { searchParams: Promise<Pa
           metas={metas} equipe={equipe} mes={mes} fase={fase} loja={loja} aqui={aqui} medida={medida}
           enderecoDaMedida={Object.fromEntries(ORDEM_DAS_MEDIDAS.map((m) => [m, `${enderecoDe({ medida: m })}#por-vendedor`])) as Record<Medida, string>}
           podeDefinir={permissoes.has("metas.gerir")} lojaNoEndereco={lojaNoEndereco} alvoEmFoco={erro ? alvo : null}
+          porRegiao={porRegiao}
           bonus={(
             <BonusDaEquipe
               bonus={bonus} pessoas={equipe.estado === "ok" ? equipe.dados : []} mes={mes} fase={fase} aqui={aqui}

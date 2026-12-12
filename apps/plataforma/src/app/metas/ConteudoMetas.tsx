@@ -15,6 +15,7 @@ import {
 } from "../../lib/metas/painel";
 import { definirMetas } from "./acoes";
 import { ComoOBonusConta } from "./ConteudoBonus";
+import { PainelDasMetasPorRegiao } from "./MetasPorRegiao";
 
 // Metas mensais (lote G4b). Só apresentação: os números chegam lidos por lib/metas/consulta, com o
 // estado da leitura (falha nunca vira zero). A gestão vê a loja e cada vendedor e, com metas.gerir,
@@ -51,7 +52,7 @@ type Comum = {
 // ---------------------------------------------------------------------------------------------
 // Gestão: a loja, cada vendedor e o formulário
 // ---------------------------------------------------------------------------------------------
-export function MetasDaGestao({ metas, equipe, mes, fase, loja, aqui, medida, enderecoDaMedida, podeDefinir, lojaNoEndereco, alvoEmFoco, bonus }: Comum & {
+export function MetasDaGestao({ metas, equipe, mes, fase, loja, aqui, medida, enderecoDaMedida, podeDefinir, lojaNoEndereco, alvoEmFoco, bonus, porRegiao }: Comum & {
   equipe: Leitura<PessoaDasMetas[]>;
   /** O cartão do bônus da equipe (L9a), depois da tabela da equipe. */
   bonus?: ReactNode;
@@ -62,6 +63,8 @@ export function MetasDaGestao({ metas, equipe, mes, fase, loja, aqui, medida, en
   lojaNoEndereco: string | null;
   /** O alvo do formulário que voltou com erro: abre aberto. */
   alvoEmFoco: string | null;
+  /** Metas agregadas por região (PERF-009). */
+  porRegiao: Awaited<ReturnType<typeof import("../../lib/metas/consulta")["consultarMetasPorRegiao"]>> | null;
 }) {
   if (metas.estado !== "ok") {
     return <Cartao titulo={`Metas de ${nomeDoMes(mes)}`}><EstadoDoPainel estado={metas.estado} fonte="metas" tentarDeNovo={aqui} /></Cartao>;
@@ -71,6 +74,9 @@ export function MetasDaGestao({ metas, equipe, mes, fase, loja, aqui, medida, en
   return (
     <>
       <ResumoDaLoja dados={dados} fase={fase} />
+      {porRegiao?.estado === "ok" && (
+        <PainelDasMetasPorRegiao dados={porRegiao.dados} medido={mes} />
+      )}
       {linhas === null ? (
         <Cartao className="mt-4" titulo="Equipe no mês"><EstadoDoPainel estado={equipe.estado as "indisponivel" | "falha"} fonte="metas" tentarDeNovo={aqui} /></Cartao>
       ) : (
