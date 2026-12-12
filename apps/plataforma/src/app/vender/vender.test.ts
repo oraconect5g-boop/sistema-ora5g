@@ -335,6 +335,7 @@ describe("as idas ao banco para abrir o PDV (VEL-a)", () => {
       ["tabela:variantes"], // o catálogo: as variações do produto achado pelo nome
       ["tabela:variantes"], // a tela: os oito primeiros resultados, com o tipo do produto
       ["funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto", "tabela:itens_serializados"],
+      ["funcao:saldo_alocado", "funcao:saldo_alocado"],
       ["fotos:assinar"],
     ]);
   });
@@ -347,6 +348,7 @@ describe("as idas ao banco para abrir o PDV (VEL-a)", () => {
       ["tabela:variantes"],
       ["tabela:variantes"],
       ["funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto", "tabela:itens_serializados"],
+      ["funcao:saldo_alocado"],
     ]);
   });
 
@@ -359,6 +361,7 @@ describe("as idas ao banco para abrir o PDV (VEL-a)", () => {
       ["tabela:variantes"],
       ["tabela:variantes"],
       ["funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto", "tabela:itens_serializados"],
+      ["funcao:saldo_alocado"],
     ]);
   });
 
@@ -368,6 +371,7 @@ describe("as idas ao banco para abrir o PDV (VEL-a)", () => {
       PRIMEIRA_IDA,
       ["tabela:itens_serializados"],
       ["funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto"],
+      ["funcao:saldo_alocado"],
     ]);
   });
 

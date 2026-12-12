@@ -3539,6 +3539,47 @@ export type Database = {
           },
         ]
       }
+      estoque_alocacoes: {
+        Row: {
+          consumido_em: string | null
+          criado_em: string
+          id: string
+          motivo: string | null
+          organizacao_id: string
+          origem_id: string
+          quantidade: number
+          situacao: string
+          tipo: string
+          usuario_id: string | null
+          variante_id: string
+        }
+        Insert: {
+          consumido_em?: string | null
+          criado_em?: string
+          id?: string
+          motivo?: string | null
+          organizacao_id: string
+          origem_id: string
+          quantidade: number
+          situacao?: string
+          tipo: string
+          usuario_id?: string | null
+          variante_id: string
+        }
+        Update: {
+          consumido_em?: string | null
+          criado_em?: string
+          id?: string
+          motivo?: string | null
+          organizacao_id?: string
+          origem_id?: string
+          quantidade?: number
+          situacao?: string
+          tipo?: string
+          usuario_id?: string | null
+          variante_id?: string
+        }
+      }
       estoque_carga_linhas: {
         Row: {
           acao: string
@@ -9162,6 +9203,10 @@ export type Database = {
         }
         Returns: string
       }
+      alocar_estoque: {
+        Args: { p_origem: string; p_variante: string; p_tipo: string; p_quantidade: number; p_motivo?: string }
+        Returns: string
+      }
       alterar_situacao_pessoa: {
         Args: { p_motivo: string; p_situacao: string; p_usuario: string }
         Returns: boolean
@@ -9428,6 +9473,7 @@ export type Database = {
         Args: { p_convite: string; p_motivo: string }
         Returns: boolean
       }
+      cancelar_alocacao: { Args: { p_alocacao: string }; Returns: null }
       cancelar_venda: {
         Args: { p_motivo: string; p_venda: string }
         Returns: boolean
@@ -9589,6 +9635,7 @@ export type Database = {
         }
         Returns: Json
       }
+      consumir_alocacao: { Args: { p_alocacao: string; p_quantidade?: number }; Returns: null }
       conferir_caixa: {
         Args: { p_caixa: string; p_observacao: string }
         Returns: boolean
@@ -11300,6 +11347,7 @@ export type Database = {
           ultima_ok: string
         }[]
       }
+      saldo_alocado: { Args: { p_variante: string; p_origem: string; p_tipo: string }; Returns: number }
       saude_do_banco: { Args: { p_migracao?: string }; Returns: Json }
       selecionar_unidade: { Args: { p_unidade: string }; Returns: boolean }
       situacao_da_sessao: {

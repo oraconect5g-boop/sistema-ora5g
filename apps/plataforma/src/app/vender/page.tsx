@@ -138,9 +138,11 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   ]);
   if (saldos.error || disponiveis.error) throw new FalhaDoServico("vender_detalhes");
   if (fotos.error) throw new FalhaDoServico("fotos");
-  // Sem os preços, a página de erro: "sem preço nesta loja" para todos seria falso.
   if (precosLidos.error) throw new FalhaDoServico("precos");
   const precos = new Map<string, number | null>((precosLidos.data ?? []).map((p) => [p.variante_id, centavosDoBanco(p.preco_centavos)]));
+  const alocados = resultados.length
+    ? Object.fromEntries(await Promise.all(resultados.map((id) => supabase.rpc("saldo_alocado", { p_variante: id, p_origem: unidade, p_tipo: "cd" }).then((r) => [id, Number(r.data) || 0]))))
+    : {};
   // 4ª ida, só com foto: o endereço assinado de cada foto (o depósito das fotos é fechado).
   const assinadas = fotos.data.length ? await supabase.storage.from("produtos").createSignedUrls(fotos.data.map((f) => f.caminho), 3600) : { data: [], error: null };
   const urlDe = new Map((assinadas.data ?? []).map((a) => [a.path, a.error ? null : a.signedUrl]));
@@ -154,7 +156,9 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   const tipoDe = (id: string) => (variante(id)?.produtos as { tipo?: string } | null)?.tipo ?? "";
   const livre = (id: string) => {
     const s = (saldos.data ?? []).find((x) => x.variante_id === id);
-    return s ? centavosDoBanco(s.quantidade) - centavosDoBanco(s.reservado) : 0;
+    const fisico = s ? centavosDoBanco(s.quantidade) - centavosDoBanco(s.reservado) : 0;
+    if (fisico <= 0) return 0;
+    return Math.max(0, fisico - (Number(alocados[id]) || 0));
   };
   // O carrinho veio inteiro da leitura única, com os valores já conferidos (lib/vendas/pdv-tela.ts).
   const subtotal = itens.reduce((t, i) => t + i.preco_unitario_centavos * i.quantidade, 0);

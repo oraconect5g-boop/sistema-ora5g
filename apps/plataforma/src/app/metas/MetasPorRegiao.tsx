@@ -5,7 +5,6 @@ import { Cartao, Celula, Tabela } from "../../componentes/ui";
 import { MEDIDAS, ORDEM_DAS_MEDIDAS, formatarMedida, nomeDoMes } from "../../lib/metas/painel";
 import { type MetasPorRegiao } from "../../lib/metas/regiao";
 
-type Item = MetasPorRegiao["porRegiao"][number];
 
 export function PainelDasMetasPorRegiao({ dados, medido }: { dados: MetasPorRegiao; medido: string }) {
   const colunas = [
