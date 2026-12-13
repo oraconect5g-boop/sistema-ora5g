@@ -25,7 +25,7 @@ import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../
 import { ERROS_DA_TRANSFERENCIA } from "../../lib/transferencias/regras";
 import { FotoAmpliavel } from "../catalogo/FotoAmpliavel";
 import { solicitarTransferencia } from "../transferencias/acoes";
-import { conferirItem, conferirPorIdentificador } from "./acoes";
+import { conferirItem, conferirPorIdentificador, consumirItem } from "./acoes";
 import { CartaoDasPlanilhas } from "./CartaoDasPlanilhas";
 import { CartaoDoValorDoEstoque } from "./CartaoDoValorDoEstoque";
 import { LinksDaPlanilha } from "./LinksDaPlanilha";
@@ -59,6 +59,7 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
   const consulta = permite(sessao, "estoque.consultar");
   const confere = permite(sessao, "estoque.conferir");
   const recebe = permite(sessao, "estoque.receber");
+  const consome = permite(sessao, "estoque.consumir");
   if (!consulta) {
     return (
       <MoldeReal sessao={sessao}>
@@ -144,6 +145,7 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
         {abas}
         {erro && <Aviso tom="perigo">{ERROS_DO_ESTOQUE[erro]}</Aviso>}
         {textoDoParametro(parametros.ok) === "conferido" && <Aviso tom="sucesso"><CheckCircle2 aria-hidden className="inline size-4" /> Item conferido (gravado na auditoria).</Aviso>}
+        {textoDoParametro(parametros.ok) === "consumo" && <Aviso tom="sucesso"><CheckCircle2 aria-hidden className="inline size-4" /> Consumo registrado.</Aviso>}
         {!numeros && <Aviso tom="aviso">Não deu para contar os aparelhos e chips agora: os números não aparecem, para a conferência não parecer terminada sem estar. Tente de novo em instantes.</Aviso>}
         <Cartao titulo="Conferência física de hoje" subtitulo={numeros ? `${numeros.conferidos} de ${numeros.total} aparelhos e chips conferidos` : "Não deu para contar agora"} icone={ClipboardCheck}
           acao={<LinksDaPlanilha parte="itens" rotulo="Aparelhos e chips" />}>
@@ -338,10 +340,20 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
                 </ul>
               </>
             )}
+            {consome && item.data.em_estoque && (
+              <form action={consumirItem} className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
+                <input type="hidden" name="variante" value={varianteDoItem.data!.id} />
+                <input type="hidden" name="item" value={item.data.id} />
+                <label className="text-xs font-medium">Qtd<input name="quantidade" type="number" inputMode="numeric" defaultValue="-1" required className={campo} /></label>
+                <label className="text-xs font-medium sm:col-span-2">Motivo<input name="motivo" minLength={3} maxLength={500} className={campo} /></label>
+                <div className="self-end"><Botao type="submit" tamanho="sm" variante="secundario">Consumir</Botao></div>
+              </form>
+            )}
           </Cartao>
         ) : <Aviso tom="aviso">Nenhum IMEI/ICCID com esse número nas lojas que você consulta.</Aviso>
       )}
 
+      {erro && <Aviso tom="perigo">{ERROS_DO_ESTOQUE[erro]}</Aviso>}
       {erroTransferencia && <Aviso tom="perigo">{ERROS_DA_TRANSFERENCIA[erroTransferencia]}</Aviso>}
       {nomeNaRede && ehUuid(varianteNaRede) && (
         <Cartao id="onde-tem" titulo={`Onde tem: ${nomeNaRede}`} subtitulo="Disponível para vender = físico − reservado (venda e transferência). Sem IMEI de outra loja. Pedir já reserva na origem: sai do disponível de lá na hora; o envio é um passo depois, na tela Transferências." icone={ArrowRightLeft}

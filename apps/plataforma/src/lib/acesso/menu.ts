@@ -20,7 +20,7 @@ export const PERMISSOES_DA_REDE: ReadonlySet<PermissaoDoMenu> = new Set(["usuari
 export type PaginaReal =
   | "inicio" | "vender" | "vendas" | "reservas_site" | "clientes" | "funil" | "agenda" | "conversas" | "ia" | "caixa" | "connect"
   | "estoque" | "transferencias" | "catalogo" | "produtos"
-  | "financeiro" | "relatorios" | "metas" | "contas_pagar" | "resultado" | "previsao" | "conciliacao" | "recebiveis" | "financeiras" | "assistencia" | "maquininhas" | "aprovacoes" | "notas" | "operacao" | "entregas" | "auditoria"
+  | "financeiro" | "gestao" | "relatorios" | "metas" | "contas_pagar" | "resultado" | "previsao" | "conciliacao" | "recebiveis" | "financeiras" | "assistencia" | "maquininhas" | "aprovacoes" | "notas" | "operacao" | "entregas" | "auditoria"
   | "equipe" | "lojas" | "integracoes";
 export type GrupoReal = "Operação" | "Clientes" | "Estoque e catálogo" | "Gestão" | "Administração";
 export const GRUPOS_REAIS: readonly GrupoReal[] = ["Operação", "Clientes", "Estoque e catálogo", "Gestão", "Administração"];
@@ -69,7 +69,6 @@ export const PAGINAS_REAIS: Record<PaginaReal, { titulo: string; curto: string; 
   // Relatórios reais (G2a): os mesmos números do financeiro vistos em 7, 14 ou 30 dias, com a margem
   // bruta para quem vê o custo (a tela pergunta essa permissão à parte; o menu não a carrega).
   relatorios: { titulo: "Relatórios", curto: "Relatórios", caminho: "/relatorios", icone: "tendencias", grupo: "Gestão", liberada: (p) => podeVerFinanceiro(p) },
-  // Metas mensais (G4b): dono e gerente veem a loja e cada vendedor e definem; o vendedor vê as próprias.
   metas: { titulo: "Metas e desempenho", curto: "Metas", caminho: "/metas", icone: "metas", grupo: "Gestão", liberada: (p) => podeVerMetas(p) },
   // Contas a pagar (L8a): o dono na rede e em todas as lojas; o gerente, na loja dele (conta_pagar.gerir).
   contas_pagar: { titulo: "Contas a pagar", curto: "A pagar", caminho: "/contas-a-pagar", icone: "contas", grupo: "Gestão", liberada: (p) => p.has("conta_pagar.gerir") },
@@ -91,6 +90,9 @@ export const PAGINAS_REAIS: Record<PaginaReal, { titulo: string; curto: string; 
   // Entregas do projeto (ENTREGAS-a; aceite A18 do Codex): os lotes, os aceites e o placar dos 179; o dono (e o administrador).
   entregas: { titulo: "Entregas do projeto", curto: "Entregas", caminho: "/entregas", icone: "entregas", grupo: "Gestão", liberada: (p) => p.has("venda.ver_todas") },
   auditoria: { titulo: "Auditoria", curto: "Auditoria", caminho: "/auditoria", icone: "auditoria", grupo: "Gestão", liberada: (p) => p.has("auditoria.ver") },
+  // Painel de gestão (REPORT-001/002): diretoria (rede) ou gerente (loja), consolidando vendas,
+  // recebimentos, metas e aprovações no mesmo lugar.
+  gestao: { titulo: "Gestão", curto: "Gestão", caminho: "/gestao", icone: "gestao", grupo: "Gestão", liberada: (p) => p.has("venda.ver_todas") || p.has("venda.ver_unidade") },
   equipe: { titulo: "Equipe e acessos", curto: "Equipe", caminho: "/equipe", icone: "equipe", grupo: "Administração", liberada: (p) => p.has("usuarios.gerir") },
   // Lojas da rede (L2): cadastro, situação e configuração com vigência; dono e administrador.
   lojas: { titulo: "Lojas da rede", curto: "Lojas", caminho: "/lojas", icone: "lojas", grupo: "Administração", liberada: (p) => p.has("unidades.gerir") },
@@ -100,7 +102,7 @@ export const PAGINAS_REAIS: Record<PaginaReal, { titulo: string; curto: string; 
 
 // Barra inferior do celular: até 4 atalhos, na ordem de uso no balcão; o resto fica em "Mais".
 const PRIORIDADE_NO_CELULAR: readonly PaginaReal[] = [
-  "inicio", "vender", "aprovacoes", "vendas", "financeiro", "estoque", "reservas_site", "metas", "clientes", "agenda", "funil", "conversas", "ia", "caixa", "connect", "assistencia", "catalogo", "produtos", "relatorios", "notas", "contas_pagar", "resultado", "previsao", "conciliacao", "recebiveis", "financeiras", "maquininhas", "equipe", "lojas", "operacao", "auditoria", "transferencias", "entregas", "integracoes",
+  "inicio", "vender", "aprovacoes", "vendas", "financeiro", "estoque", "reservas_site", "metas", "clientes", "agenda", "funil", "conversas", "ia", "caixa", "connect", "assistencia", "catalogo", "produtos", "relatorios", "notas", "contas_pagar", "resultado", "previsao", "conciliacao", "recebiveis", "financeiras", "maquininhas", "equipe", "lojas", "operacao", "auditoria", "transferencias", "entregas", "gestao", "integracoes",
 ];
 
 export function montarMenu(permissoes: Permissoes) {

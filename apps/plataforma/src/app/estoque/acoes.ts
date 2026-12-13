@@ -31,3 +31,21 @@ export async function conferirPorIdentificador(dados: FormData) {
   const conferido = await supabase.rpc("conferir_item", { p_item: data.id });
   voltar(conferido.error);
 }
+
+// ORA-CAT-005: consumo interno de estoque (peça usada em OS, assistência etc.).
+export async function consumirItem(dados: FormData) {
+  const variante = dados.get("variante");
+  const quantidade = dados.get("quantidade");
+  const motivo = typeof dados.get("motivo") === "string" ? dados.get("motivo") : null;
+  const item = typeof dados.get("item") === "string" ? dados.get("item") : null;
+  if (!ehUuid(variante) || typeof quantidade !== "string") redirect("/estoque?erro=dados");
+  const q = parseInt(quantidade, 10);
+  if (!Number.isInteger(q) || q >= 0) redirect("/estoque?erro=dados");
+  const { supabase, situacao } = await obterSessao({ exigirLoja: true });
+  const unidade = situacao.unidade_id as string;
+  const { error } = await supabase.rpc("consumir_estoque", {
+    p_unidade: unidade, p_variante: variante, p_quantidade: q, p_motivo: motivo, p_item: item,
+  });
+  if (error) redirect(`/estoque?erro=${error.code === "P0002" ? "sem_saldo" : "falha"}`);
+  redirect("/estoque?ok=consumo");
+}

@@ -3580,6 +3580,32 @@ export type Database = {
           variante_id?: string
         }
       }
+      locais: {
+        Row: {
+          ativo: boolean
+          criado_em: string
+          id: string
+          nome: string
+          organizacao_id: string
+          unidade_id: string
+        }
+        Insert: {
+          ativo?: boolean
+          criado_em?: string
+          id?: string
+          nome: string
+          organizacao_id: string
+          unidade_id: string
+        }
+        Update: {
+          ativo?: boolean
+          criado_em?: string
+          id?: string
+          nome?: string
+          organizacao_id?: string
+          unidade_id?: string
+        }
+      }
       estoque_carga_linhas: {
         Row: {
           acao: string
@@ -7341,6 +7367,7 @@ export type Database = {
           criado_em: string
           descricao: string | null
           id: string
+          local_id: string | null
           marca_id: string | null
           modelo: string | null
           nome: string
@@ -7357,6 +7384,7 @@ export type Database = {
           criado_em?: string
           descricao?: string | null
           id?: string
+          local_id?: string | null
           marca_id?: string | null
           modelo?: string | null
           nome: string
@@ -7372,6 +7400,7 @@ export type Database = {
           criado_em?: string
           descricao?: string | null
           id?: string
+          local_id?: string | null
           marca_id?: string | null
           modelo?: string | null
           nome?: string
@@ -9636,6 +9665,7 @@ export type Database = {
         Returns: Json
       }
       consumir_alocacao: { Args: { p_alocacao: string; p_quantidade?: number }; Returns: null }
+      consumir_estoque: { Args: { p_unidade: string; p_variante: string; p_quantidade: number; p_motivo?: string; p_item?: string }; Returns: number }
       conferir_caixa: {
         Args: { p_caixa: string; p_observacao: string }
         Returns: boolean
