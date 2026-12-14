@@ -139,3 +139,22 @@ grant usage on schema vault to service_role;
 grant select, delete on vault.secrets to service_role;
 grant select on vault.decrypted_secrets to service_role;
 grant execute on function vault.create_secret(text, text, text, uuid), vault.update_secret(uuid, text, text, text, uuid) to service_role;
+
+-- =============================================================================
+-- Trigger: previne UPDATE/DELETE em tabelas que usam bloquear_alteracao()
+-- Referenciado por: cobrancas_acoes (FIN-007b)
+-- =============================================================================
+create schema if not exists privado;
+
+create or replace function privado.bloquear_alteracao()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  raise exception 'Registro não pode ser alterado ou removido.' using errcode = '42501';
+end;
+$$;
+
+revoke all on function privado.bloquear_alteracao() from public, anon, authenticated;
