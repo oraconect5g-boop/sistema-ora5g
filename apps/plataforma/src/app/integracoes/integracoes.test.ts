@@ -144,12 +144,12 @@ describe("o que a central mostra", () => {
     expect(t).toContain("por Dono de teste");
     expect(t).toContain("NOGLE_ACCESS_KEY (trocar)");
     const formularios = elementos(raiz, (e) => e.type === "form");
-    // Um formulário por integração da central (12 desde a IA pela API da Claude, 04/12; ADR-031); a Asaas tem três desde o
-    // PR #148: a chave de API, o ambiente e o e-mail dos avisos.
-    expect(formularios.length).toBe(14);
+    // Um formulário por integração da central (12 desde a IA pela API da Claude, 04/12; ADR-031); a Asaas tem dois enquanto
+    // falta o e-mail dos avisos (14/12: o ambiente sai da chave, sem campo): a chave de API e o e-mail.
+    expect(formularios.length).toBe(13);
     expect(formularios.every((f) => f.props.action === gravarChave)).toBe(true);
     const campos = elementos(raiz, (e) => e.type === "input" && e.props.name === "valor");
-    // Toda chave vai num campo de senha; o e-mail dos avisos da Asaas não é segredo (o ambiente é uma lista: teste abaixo).
+    // Toda chave vai num campo de senha; o e-mail dos avisos da Asaas não é segredo.
     expect(campos.map((c) => c.props.type).sort()).toEqual(["email", ...Array<string>(12).fill("password")]);
     expect(campos.every((c) => c.props.autoComplete === "off" && c.props.defaultValue === undefined && c.props.value === undefined)).toBe(true);
   });
@@ -162,7 +162,7 @@ describe("o que a central mostra", () => {
           relatado_em: "2026-12-03T21:00:00Z",
           integracoes: [
             { id: "nogle", ligada: true, presentes: ["NOGLE_API_BASE_URL", "NOGLE_AUTH_KEY_TYPE", "NOGLE_ACCESS_KEY"], erro: null },
-            { id: "pagamento_online", ligada: false, presentes: ["ASAAS_AMBIENTE", "ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"], erro: "formato" },
+            { id: "pagamento_online", ligada: false, presentes: ["ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"], erro: "formato" },
           ],
         },
       },
@@ -190,39 +190,63 @@ describe("o que a central mostra", () => {
     expect(await tela({ erro: "linha", nome: "ASAAS_API_KEY" })).toContain("quebra de linha");
   });
 
-  it("o cartão da Asaas (PR #148): a chave de API num campo de senha; o ambiente e o e-mail dos avisos à parte, como configuração", async () => {
+  it("o cartão da Asaas (14/12): só a chave de API num campo de senha (o ambiente sai da chave); o e-mail dos avisos só enquanto falta", async () => {
     const cartaoDaAsaas = async (parametros: Record<string, string> = {}) =>
       elementos(await arvore(parametros), (e) => e.type === "li" && e.props.id === "integracao-pagamento_online")[0];
     const valorDo = (f: unknown, nome: string) => elementos(f, (e) => e.type === "input" && e.props.name === nome)[0]?.props.value;
+    const formulariosDo = (cartao: unknown) =>
+      elementos(cartao, (e) => e.type === "form").map((f) => [f.props.action === gravarChave, valorDo(f, "integracao"), valorDo(f, "nome")]);
+    const rotulos = (cartao: unknown) => elementos(cartao, (e) => e.type === "code").map((e) => e.props.children);
+    const gravada = (nome: string) => ({ nome, final: "9876", gravada_em: "2026-12-03T20:33:49Z", gravada_por: "Dono de teste" });
 
-    const semChave = await cartaoDaAsaas();
-    expect(elementos(semChave, (e) => e.type === "code").map((e) => e.props.children)).toEqual(["Ambiente", "Chave de API", "E-mail de avisos"]);
-    expect(texto(semChave)).toContain("Ambiente, Chave de API, E-mail de avisos");
-    expect(texto(semChave)).toContain("Cadastrar chave de API do Asaas");
-    expect(texto(semChave)).not.toContain("Colar ou trocar uma chave");
-    const formularios = elementos(semChave, (e) => e.type === "form");
-    expect(formularios.map((f) => [f.props.action === gravarChave, valorDo(f, "integracao"), valorDo(f, "nome")])).toEqual([
-      [true, "pagamento_online", "ASAAS_API_KEY"], [true, "pagamento_online", "ASAAS_AMBIENTE"], [true, "pagamento_online", "ASAAS_EMAIL_DOS_AVISOS"],
-    ]);
-    const [chave, ambiente, email] = formularios.map((f) => elementos(f, (e) => e.props.name === "valor")[0]);
-    if (!chave || !ambiente || !email) throw new Error("faltou um campo no cartão da Asaas");
+    const semNada = await cartaoDaAsaas();
+    expect(rotulos(semNada)).toEqual(["Chave de API", "E-mail de avisos"]);
+    expect(texto(semNada)).toContain("Chave de API, E-mail de avisos");
+    expect(texto(semNada)).toContain("Cadastrar chave de API do Asaas");
+    expect(texto(semNada)).toContain("Cadastrar e-mail de avisos");
+    expect(texto(semNada)).not.toContain("Ambiente");
+    expect(texto(semNada)).not.toContain("Colar ou trocar uma chave");
+    expect(elementos(semNada, (e) => e.type === "select")).toEqual([]);
+    expect(formulariosDo(semNada)).toEqual([[true, "pagamento_online", "ASAAS_API_KEY"], [true, "pagamento_online", "ASAAS_EMAIL_DOS_AVISOS"]]);
+    const [chave, email] = elementos(semNada, (e) => e.type === "form").map((f) => elementos(f, (e) => e.props.name === "valor")[0]);
+    if (!chave || !email) throw new Error("faltou um campo no cartão da Asaas");
     expect([chave.type, chave.props.type, chave.props.defaultValue]).toEqual(["input", "password", undefined]);
     expect([email.type, email.props.type, email.props.defaultValue]).toEqual(["input", "email", undefined]);
-    // O ambiente só nos dois valores que o worker aceita (ehAmbienteDaAsaas, apps/worker/src/pagamentos/asaas.ts); nada vem escolhido.
-    expect([ambiente.type, ambiente.props.defaultValue, ambiente.props.required]).toEqual(["select", "", true]);
-    expect(elementos(ambiente, (e) => e.type === "option").map((o) => [o.props.value, o.props.disabled === true])).toEqual([
-      ["", true], ["sandbox", false], ["producao", false],
-    ]);
 
+    // O e-mail gravado, no cofre ou só no servidor (o relato do worker): o cartão fica só com a chave de API.
+    cenario.respostas.integracoes_central = { data: { chaves: [gravada("ASAAS_EMAIL_DOS_AVISOS")], relato: null }, error: null };
+    const comEmail = await cartaoDaAsaas();
+    expect(rotulos(comEmail)).toEqual(["Chave de API"]);
+    expect(formulariosDo(comEmail)).toEqual([[true, "pagamento_online", "ASAAS_API_KEY"]]);
+    expect(texto(comEmail)).not.toContain("E-mail de avisos");
+    expect(texto(comEmail)).toContain("0 de 1");
     cenario.respostas.integracoes_central = {
-      data: { chaves: [{ nome: "ASAAS_API_KEY", final: "9876", gravada_em: "2026-12-03T20:33:49Z", gravada_por: "Dono de teste" }], relato: null }, error: null,
+      data: { chaves: [], relato: { relatado_em: "2026-12-03T21:00:00Z", integracoes: [{ id: "pagamento_online", ligada: false, presentes: ["ASAAS_EMAIL_DOS_AVISOS"], erro: null }] } },
+      error: null,
     };
-    const comChave = await cartaoDaAsaas({ ok: "gravada", nome: "ASAAS_AMBIENTE" });
+    expect(formulariosDo(await cartaoDaAsaas())).toEqual([[true, "pagamento_online", "ASAAS_API_KEY"]]);
+
+    // A chave e o e-mail gravados: trocar a chave; a volta da gravação abre só o formulário em foco; um Ambiente antigo no
+    // cofre não aparece.
+    cenario.respostas.integracoes_central = {
+      data: { chaves: [gravada("ASAAS_API_KEY"), gravada("ASAAS_EMAIL_DOS_AVISOS"), gravada("ASAAS_AMBIENTE")], relato: null }, error: null,
+    };
+    const comChave = await cartaoDaAsaas({ ok: "gravada", nome: "ASAAS_API_KEY" });
     expect(texto(comChave)).toContain("Trocar chave de API do Asaas");
     expect(texto(comChave)).toContain("••••9876");
+    expect(texto(comChave)).toContain("1 de 1");
+    expect(texto(comChave)).not.toContain("Ambiente");
+    expect(rotulos(comChave)).toEqual(["Chave de API"]);
+    expect(formulariosDo(comChave)).toEqual([[true, "pagamento_online", "ASAAS_API_KEY"]]);
     const abertos = elementos(comChave, (e) => e.type === "details" && e.props.open === true);
     expect(abertos.length).toBe(1);
-    expect(texto(abertos)).toContain("Ambiente e e-mail de avisos");
+    expect(texto(abertos)).toContain("Chave de API");
+
+    // O e-mail recusado volta com o campo dele aberto (ele ainda falta).
+    cenario.respostas.integracoes_central = CENTRAL_VAZIA;
+    const abertosNoEmail = elementos(await cartaoDaAsaas({ erro: "email", nome: "ASAAS_EMAIL_DOS_AVISOS" }), (e) => e.type === "details" && e.props.open === true);
+    expect(abertosNoEmail.length).toBe(1);
+    expect(texto(abertosNoEmail)).toContain("Cadastrar e-mail de avisos");
     // Os outros cartões seguem com o formulário de antes.
     expect(await tela()).toContain("Colar ou trocar uma chave");
   });
@@ -246,6 +270,18 @@ describe("a ação de colar a chave", () => {
     expect(await gravar({ integracao: "inventada", nome: "ASAAS_API_KEY", valor: "   " })).toBe("/integracoes?erro=vazia&nome=ASAAS_API_KEY");
     expect(await gravar({ integracao: "pagamento_online", nome: "ASAAS_API_KEY", valor: "a\nb" })).toBe("/integracoes?erro=linha&nome=ASAAS_API_KEY#integracao-pagamento_online");
     expect(cenario.chamadas).toEqual([]);
+  });
+
+  it("Asaas (14/12): a chave sem $aact_prod_ ou $aact_hmlg_ no começo e o e-mail fora do formato voltam com o erro, sem ir ao banco", async () => {
+    expect(await gravar({ integracao: "pagamento_online", nome: "ASAAS_API_KEY", valor: COLADA })).toBe("/integracoes?erro=prefixo&nome=ASAAS_API_KEY#integracao-pagamento_online");
+    expect(await gravar({ integracao: "pagamento_online", nome: "ASAAS_EMAIL_DOS_AVISOS", valor: "avisos@exemplocom" }))
+      .toBe("/integracoes?erro=email&nome=ASAAS_EMAIL_DOS_AVISOS#integracao-pagamento_online");
+    expect(cenario.chamadas).toEqual([]);
+    const producao = `$aact_prod_${"0".repeat(24)}`;
+    cenario.respostas.integracoes_gravar_chave = { data: { nome: "ASAAS_API_KEY", final: "0000", gravada_em: "2026-12-14T20:00:00Z", trocada: false }, error: null };
+    expect(await gravar({ integracao: "pagamento_online", nome: "ASAAS_API_KEY", valor: ` ${producao} ` })).toBe("/integracoes?ok=gravada&nome=ASAAS_API_KEY#integracao-pagamento_online");
+    expect(cenario.chamadas).toEqual([{ nome: "integracoes_gravar_chave", argumentos: { p_nome: "ASAAS_API_KEY", p_valor: producao } }]);
+    expect(await tela({ erro: "prefixo", nome: "ASAAS_API_KEY" })).toContain("$aact_prod_ (produção) ou $aact_hmlg_ (sandbox)");
   });
 
   it("quem não é o Dono nem manda o valor ao banco", async () => {

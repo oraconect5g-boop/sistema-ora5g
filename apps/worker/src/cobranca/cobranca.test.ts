@@ -25,7 +25,7 @@ describe("o link de pagamento", () => {
     const tudo = ambiente(Object.fromEntries(["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SECRET_KEY", "PAGBANK_ENVIRONMENT", "PAGBANK_API_TOKEN"].map((n) => [n, "x"])));
     expect(oQueFaltaParaACobranca("pagbank", tudo)).toEqual(["o adaptador oficial do provedor (espera a escolha do provedor, o contrato e o formato do aviso confirmado)"]);
     // A Asaas: o adaptador existe (pagamentos/asaas.ts); faltam só as variáveis, até a chave ser gravada.
-    const DA_ASAAS = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SECRET_KEY", "ASAAS_AMBIENTE", "ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"];
+    const DA_ASAAS = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SECRET_KEY", "ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"];
     expect(oQueFaltaParaACobranca("asaas", ambiente({}))).toEqual(DA_ASAAS);
     expect(oQueFaltaParaACobranca("asaas", ambiente(Object.fromEntries(DA_ASAAS.map((n) => [n, "x"]))))).toEqual([]);
   });

@@ -24,7 +24,7 @@ export const ADAPTADOR_PRONTO: Readonly<Record<ProvedorDeCobranca, boolean>> = {
 const VARIAVEIS: Readonly<Record<ProvedorDeCobranca, readonly string[]>> = {
   picpay: ["PICPAY_AMBIENTE", "PICPAY_CLIENT_ID", "PICPAY_CLIENT_SECRET", "PICPAY_WEBHOOK_SECRET"],
   pagbank: ["PAGBANK_ENVIRONMENT", "PAGBANK_API_TOKEN"],
-  asaas: ["ASAAS_AMBIENTE", "ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"],
+  asaas: ["ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"],
 };
 
 /** O que falta para ligar o provedor, na ordem em que se resolve; vazio = pode ligar. Só nomes: valores nunca aparecem. */

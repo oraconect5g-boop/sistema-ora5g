@@ -52,6 +52,21 @@ describe("a chave colada, antes de ir ao banco", () => {
     for (const ruim of ["linha\num", "com\ttab", "com\u0000nulo", "com\u0085"]) expect(validarChave("ASAAS_API_KEY", ruim).ok, JSON.stringify(ruim)).toBe(false);
   });
 
+  it("Asaas (14/12): a chave só com $aact_prod_ ou $aact_hmlg_ no começo; o e-mail dos avisos no formato do worker", () => {
+    for (const boa of [`$aact_prod_${"0".repeat(24)}`, ` $aact_hmlg_${"0".repeat(24)} `]) {
+      expect(validarChave("ASAAS_API_KEY", boa)).toEqual({ ok: true, nome: "ASAAS_API_KEY", valor: boa.trim() });
+    }
+    for (const ruim of [`aact_prod_${"0".repeat(24)}`, `$aact_teste_${"0".repeat(24)}`, "$aact_prod_curta", `$aact_hmlg_${"0".repeat(12)} ${"0".repeat(12)}`]) {
+      expect(validarChave("ASAAS_API_KEY", ruim), ruim).toEqual({ ok: false, erro: "prefixo", nome: "ASAAS_API_KEY" });
+    }
+    expect(validarChave("ASAAS_EMAIL_DOS_AVISOS", " avisos@exemplo.com.br ")).toEqual({ ok: true, nome: "ASAAS_EMAIL_DOS_AVISOS", valor: "avisos@exemplo.com.br" });
+    for (const ruim of ["avisos@exemplocom", "sem-arroba", "a@b.c", "dois@@exemplo.com"]) {
+      expect(validarChave("ASAAS_EMAIL_DOS_AVISOS", ruim), ruim).toEqual({ ok: false, erro: "email", nome: "ASAAS_EMAIL_DOS_AVISOS" });
+    }
+    // As outras integrações não passam por essas regras.
+    expect(validarChave("NOGLE_ACCESS_KEY", "chave-sem-o-comeco-da-asaas").ok).toBe(true);
+  });
+
   it("o erro do banco vira a mensagem: sem permissão, valor recusado ou falha", () => {
     expect([erroAoGravar({ code: "42501" }), erroAoGravar({ code: "22023" }), erroAoGravar({ code: "57014" }), erroAoGravar(null)]).toEqual(["permissao", "valor", "falha", "falha"]);
     expect(ERROS_DA_CENTRAL.permissao).toBe("Só o Dono cola e troca as chaves das integrações.");

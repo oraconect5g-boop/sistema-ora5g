@@ -5,7 +5,7 @@
 // banco e as mensagens da tela. O valor colado vai ao banco uma vez, pela função que grava no cofre (Supabase Vault), e
 // não volta: a resposta só traz o nome, os 4 últimos caracteres e quando. O site não tem a chave secreta (ADR-002 §2.5).
 import {
-  ehNomeDaCentral, juntarCentral, nomesDaCentral, type ChaveGravada, type Descricao, type ItemDaCentral, type RelatoDaIntegracao,
+  ambienteDaChaveDaAsaas, ehEmailDosAvisosDaAsaas, ehNomeDaCentral, juntarCentral, nomesDaCentral, type ChaveGravada, type Descricao, type ItemDaCentral, type RelatoDaIntegracao,
   type RelatoDoWorker, type Situacao,
 } from "@ora5g/dominio/integracoes";
 
@@ -88,6 +88,10 @@ export function validarChave(nome: unknown, valor: unknown): ChaveColada {
   if (v === "") return { ok: false, erro: "vazia", nome };
   if (v.length > TAMANHO_MAXIMO) return { ok: false, erro: "longa", nome };
   if (temControle(v)) return { ok: false, erro: "linha", nome };
+  // Asaas (14/12/2026): o ambiente sai do começo da chave e o e-mail dos avisos some da tela depois de gravado; os dois
+  // passam aqui pela regra do worker, para nada fora do formato chegar ao cofre.
+  if (nome === "ASAAS_API_KEY" && !ambienteDaChaveDaAsaas(v)) return { ok: false, erro: "prefixo", nome };
+  if (nome === "ASAAS_EMAIL_DOS_AVISOS" && !ehEmailDosAvisosDaAsaas(v)) return { ok: false, erro: "email", nome };
   return { ok: true, nome, valor: v };
 }
 
@@ -106,6 +110,8 @@ export const ERROS_DA_CENTRAL = {
   vazia: "Cole a chave antes de gravar.",
   longa: "A chave passa de 8.192 caracteres: confira se colou só ela.",
   linha: "A chave tem quebra de linha ou tabulação: cole só a chave, numa linha.",
+  prefixo: "A chave da Asaas começa com $aact_prod_ (produção) ou $aact_hmlg_ (sandbox), sem espaços: confira se copiou a chave inteira, com o $ do começo.",
+  email: "Confira o e-mail de avisos: ele precisa do @ e do domínio completo, como nome@empresa.com.br.",
   permissao: "Só o Dono cola e troca as chaves das integrações.",
   valor: "O banco recusou a chave: confira o que foi colado.",
   falha: "Não deu para gravar agora. Confira a situação da chave abaixo e tente de novo.",

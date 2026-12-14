@@ -39,7 +39,7 @@ describe("sem credencial, os executáveis que leem o cofre dizem o que falta e t
   it("os pagamentos (leem as chaves da Asaas pelo cofre)", () => {
     const r = rodar("src/executar-pagamentos.ts");
     expect([r.status, r.stderr]).toEqual([0, ""]);
-    expect(r.stdout).toMatch(/worker dos pagamentos desligado: falta NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY, NEXT_PUBLIC_APP_URL, ASAAS_AMBIENTE/);
+    expect(r.stdout).toMatch(/worker dos pagamentos desligado: falta NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY, NEXT_PUBLIC_APP_URL, ASAAS_API_KEY, ASAAS_EMAIL_DOS_AVISOS\n$/);
   });
 });
 
@@ -57,8 +57,8 @@ describe("com o cofre fora do ar, os workers em uso seguem com as chaves do ambi
     expect(r.stdout + r.stderr).not.toContain(CHAVE_FICTICIA);
   });
 
-  it("os pagamentos: avisam e leem do ambiente (o endereço do site e o ambiente da Asaas vêm de lá)", () => {
-    const r = rodar("src/executar-pagamentos.ts", { ...COFRE_FORA_DO_AR, NEXT_PUBLIC_APP_URL: "https://site.exemplo.invalid", ASAAS_AMBIENTE: "sandbox" });
+  it("os pagamentos: avisam e leem do ambiente (o endereço do site vem de lá; o ambiente da Asaas sai da chave)", () => {
+    const r = rodar("src/executar-pagamentos.ts", { ...COFRE_FORA_DO_AR, NEXT_PUBLIC_APP_URL: "https://site.exemplo.invalid" });
     expect(r.status).toBe(0);
     expect(r.stderr).toMatch(new RegExp(`worker dos pagamentos: ${AVISO_DO_COFRE.source}`));
     expect(r.stdout).toMatch(/worker dos pagamentos desligado: falta ASAAS_API_KEY, ASAAS_EMAIL_DOS_AVISOS\n$/);

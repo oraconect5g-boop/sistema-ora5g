@@ -10,10 +10,7 @@ import type { RespostaHttp, Transporte } from "../connect/transporte.ts";
 
 export const ENDERECOS_DA_ASAAS = { sandbox: "https://api-sandbox.asaas.com/v3", producao: "https://api.asaas.com/v3" } as const;
 export type AmbienteDaAsaas = keyof typeof ENDERECOS_DA_ASAAS;
-export const ehAmbienteDaAsaas = (v: string): v is AmbienteDaAsaas => v === "sandbox" || v === "producao";
-/** A documentação: a chave de produção começa com $aact_prod_ e a do sandbox com $aact_hmlg_. */
-export const chaveDoAmbiente = (chave: string, ambiente: AmbienteDaAsaas) =>
-  chave.startsWith(ambiente === "producao" ? "$aact_prod_" : "$aact_hmlg_") && chave.length >= 30 && !/\s/.test(chave);
+// O ambiente sai do começo da chave ($aact_prod_ ou $aact_hmlg_): ambienteDaChaveDaAsaas, em @ora5g/dominio/integracoes.
 
 const AGENTE = "Ora5G-Plataforma/1.0";
 const ID = /^[A-Za-z0-9_-]{1,80}$/;

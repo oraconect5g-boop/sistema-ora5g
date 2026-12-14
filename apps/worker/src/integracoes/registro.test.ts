@@ -32,10 +32,13 @@ describe("as regras da Nogle e da Asaas (as mesmas dos executáveis delas)", () 
     expect(conferir("nogle", { NOGLE_AUTH_KEY_TYPE: "marca" })).toMatchObject({ ligada: false, erro: null });
   });
 
-  it("Asaas: o ambiente, a chave do mesmo ambiente e o e-mail dos avisos; a infraestrutura não entra na conta", () => {
-    const asaas = { ASAAS_AMBIENTE: "sandbox", ASAAS_API_KEY: CHAVE_DE_TESTE, ASAAS_EMAIL_DOS_AVISOS: "avisos@exemplo.invalid" };
+  it("Asaas: a chave (o ambiente sai do começo dela, 14/12) e o e-mail dos avisos; a infraestrutura não entra na conta", () => {
+    const asaas = { ASAAS_API_KEY: CHAVE_DE_TESTE, ASAAS_EMAIL_DOS_AVISOS: "avisos@exemplo.invalid" };
     expect(conferir("pagamento_online", asaas)).toMatchObject({ ligada: true, erro: null });
-    expect(conferir("pagamento_online", { ...asaas, ASAAS_AMBIENTE: "producao" })).toMatchObject({ ligada: false, erro: "formato" });
+    expect(conferir("pagamento_online", { ...asaas, ASAAS_API_KEY: `$aact_prod_${"0".repeat(24)}` })).toMatchObject({ ligada: true, erro: null });
+    expect(conferir("pagamento_online", { ...asaas, ASAAS_API_KEY: `chave-sem-o-comeco-${"0".repeat(24)}` })).toMatchObject({ ligada: false, erro: "formato" });
+    // Um ASAAS_AMBIENTE antigo no servidor não conta mais (nem entra nos presentes): a chave decide.
+    expect(conferir("pagamento_online", { ...asaas, ASAAS_AMBIENTE: "producao" })).toMatchObject({ ligada: true, erro: null, presentes: ["ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"] });
     expect(conferir("pagamento_online", { ...asaas, ASAAS_EMAIL_DOS_AVISOS: "sem-arroba" })).toMatchObject({ ligada: false, erro: "formato" });
   });
 
@@ -65,10 +68,10 @@ describe("os descricao.ts entram na junção", () => {
   it("a devolução pelo site (lote 4) não tem cartão: lê as chaves do cartão da Asaas e liga junto com ele", () => {
     const asaas = INTEGRACOES_DA_MATRIZ.find((i) => i.id === "pagamento_online");
     expect(devolucao.variaveis.filter((n) => !asaas?.variaveis.includes(n))).toEqual([]);
-    const chaves = { ASAAS_AMBIENTE: "sandbox", ASAAS_API_KEY: CHAVE_DE_TESTE, ASAAS_EMAIL_DOS_AVISOS: "avisos@exemplo.invalid" };
+    const chaves = { ASAAS_API_KEY: CHAVE_DE_TESTE, ASAAS_EMAIL_DOS_AVISOS: "avisos@exemplo.invalid" };
     expect(conferir("pagamento_online", chaves)).toMatchObject({ ligada: true, erro: null });
     expect(devolucaoLigada(leitor(chaves))).toBe(true);
-    expect(devolucaoLigada(leitor({ ...chaves, ASAAS_AMBIENTE: "producao" }))).toBe(false);
+    expect(devolucaoLigada(leitor({ ...chaves, ASAAS_API_KEY: `chave-sem-o-comeco-${"0".repeat(24)}` }))).toBe(false);
     expect(integracoesDoWorker().map((i) => i.item.id)).not.toContain(devolucao.id);
   });
 

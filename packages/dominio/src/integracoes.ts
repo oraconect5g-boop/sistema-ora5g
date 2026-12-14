@@ -51,7 +51,7 @@ export const INTEGRACOES_DA_MATRIZ: readonly ItemDaCentral[] = [
   },
   {
     id: "pagamento_online", nome: "Asaas (Pix, cartão e link de pagamento)", origem: "matriz",
-    variaveis: ["ASAAS_AMBIENTE", "ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"], opcionais: [],
+    variaveis: ["ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"], opcionais: [],
     documentacao: "https://docs.asaas.com/", quemFornece: "O proprietário",
   },
   {
@@ -128,6 +128,21 @@ export function juntarCentral(descricoes: readonly Descricao[], matriz: readonly
 
 /** Os nomes que o worker pede ao cofre: os de todas as integrações, sem repetir. */
 export const nomesDaCentral = (itens: readonly ItemDaCentral[]) => [...new Set(itens.flatMap((i) => i.variaveis))];
+
+/**
+ * A Asaas (https://docs.asaas.com/docs/autentica%C3%A7%C3%A3o-1, lida em 14/12/2026): a chave de produção começa com
+ * $aact_prod_ e a do sandbox com $aact_hmlg_; o ambiente sai daí (não há variável para ele). Outro começo, chave curta
+ * (menos de 30 caracteres) ou com espaço: nulo, e a integração não liga. Nunca se supõe produção. A regra só responde:
+ * o valor não sai daqui.
+ */
+export function ambienteDaChaveDaAsaas(chave: string): "producao" | "sandbox" | null {
+  if (chave.length < 30 || /\s/.test(chave)) return null;
+  if (chave.startsWith("$aact_prod_")) return "producao";
+  return chave.startsWith("$aact_hmlg_") ? "sandbox" : null;
+}
+
+/** O e-mail que a Asaas exige ao registrar o aviso (o webhook), no formato que o worker aceita; a central confere antes de gravar. */
+export const ehEmailDosAvisosDaAsaas = (valor: string) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,20}$/.test(valor);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // A conferência do worker e a situação na tela

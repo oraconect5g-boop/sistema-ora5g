@@ -4,10 +4,11 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { ambienteDaChaveDaAsaas } from "@ora5g/dominio/integracoes";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { transporteHttp } from "../connect/transporte.ts";
-import { centavosDe, chaveDoAmbiente, ClienteAsaas, EVENTOS_DO_AVISO, lerPagamentoDaAsaas, situacaoDaAsaas } from "./asaas.ts";
+import { centavosDe, ClienteAsaas, EVENTOS_DO_AVISO, lerPagamentoDaAsaas, situacaoDaAsaas } from "./asaas.ts";
 
 const CHAVE = "$aact_hmlg_000000000000ChaveFicticiaDoTeste";
 type Pedido = { metodo: string; caminho: string; cabecalhos: IncomingMessage["headers"]; corpo: unknown };
@@ -72,11 +73,10 @@ describe("o formato da Asaas (PAY-014a)", () => {
     expect([1.234, -1, "79.90", Number.NaN, null].map(centavosDe)).toEqual([null, null, null, null, null]);
   });
 
-  it("a chave confere com o ambiente (a de teste começa com $aact_hmlg_, a de produção com $aact_prod_)", () => {
-    expect(chaveDoAmbiente(CHAVE, "sandbox")).toBe(true);
-    expect(chaveDoAmbiente(CHAVE, "producao")).toBe(false);
-    expect(chaveDoAmbiente("$aact_prod_000000000000ChaveFicticiaDoTeste", "producao")).toBe(true);
-    expect(chaveDoAmbiente("$aact_hmlg_curta", "sandbox")).toBe(false);
+  it("o ambiente sai do começo da chave (a de teste começa com $aact_hmlg_, a de produção com $aact_prod_; 14/12: @ora5g/dominio/integracoes)", () => {
+    expect(ambienteDaChaveDaAsaas(CHAVE)).toBe("sandbox");
+    expect(ambienteDaChaveDaAsaas("$aact_prod_000000000000ChaveFicticiaDoTeste")).toBe("producao");
+    expect(ambienteDaChaveDaAsaas("$aact_hmlg_curta")).toBeNull();
   });
 });
 

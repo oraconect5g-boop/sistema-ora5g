@@ -14,12 +14,12 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { INTEGRACOES_DA_MATRIZ } from "@ora5g/dominio/integracoes";
+import { ambienteDaChaveDaAsaas, INTEGRACOES_DA_MATRIZ } from "@ora5g/dominio/integracoes";
 
 import { transporteHttp } from "./connect/transporte.ts";
 import { mensagemSegura } from "./identidade.ts";
 import { leitorOuAmbiente } from "./integracoes/leitor.ts";
-import { ClienteAsaas, ENDERECOS_DA_ASAAS, type AmbienteDaAsaas } from "./pagamentos/asaas.ts";
+import { ClienteAsaas, ENDERECOS_DA_ASAAS } from "./pagamentos/asaas.ts";
 import { oQueFaltaParaOsPagamentos } from "./pagamentos/configuracao.ts";
 import { rodadaDoCaixa, RESUMO_DO_CAIXA_VAZIO, situacaoDoPix, type ResumoDoCaixa } from "./pagamentos/caixa.ts";
 import { rodadaDoCartao, RESUMO_DO_CARTAO_VAZIO, situacaoDoCartao, type ResumoDoCartao } from "./pagamentos/cartao.ts";
@@ -43,7 +43,9 @@ const ler = await leitorOuAmbiente(doAmbiente, INTEGRACOES_DA_MATRIZ.find((i) =>
   (linha) => console.error(`${agora()} worker dos pagamentos: ${linha}`));
 
 const faltando = oQueFaltaParaOsPagamentos(ler);
-if (faltando.length > 0) {
+// O ambiente sai do começo da chave (14/12/2026); sem ambiente, a chave já está em "faltando" e o worker não liga.
+const ambiente = ambienteDaChaveDaAsaas(ler("ASAAS_API_KEY"));
+if (faltando.length > 0 || ambiente === null) {
   console.log(`${agora()} worker dos pagamentos desligado: falta ${faltando.join(", ")}`);
   process.exit(0);
 }
@@ -53,7 +55,6 @@ const INTERVALO_MS = 3_000;
 const esperar = (ms: number) => new Promise((pronto) => setTimeout(pronto, ms));
 
 try {
-  const ambiente = ler("ASAAS_AMBIENTE") as AmbienteDaAsaas;
   const site = ler("NEXT_PUBLIC_APP_URL").replace(/\/+$/, "");
   const banco = bancoDosPagamentos(clienteAdministrativo(ler("NEXT_PUBLIC_SUPABASE_URL"), ler("SUPABASE_SECRET_KEY")));
   const asaas = new ClienteAsaas(transporteHttp(ENDERECOS_DA_ASAAS[ambiente], 20_000, "Asaas"), ler("ASAAS_API_KEY"));

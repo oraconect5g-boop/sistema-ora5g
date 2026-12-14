@@ -106,11 +106,13 @@ export default async function CentralDeIntegracoes({ searchParams }: {
 }
 
 function CartaoDaIntegracao({ cartao, emFoco }: { cartao: CartaoDaCentral; emFoco: string | null }) {
-  const { item, situacao, faltando, variaveis, erro, conferidaEm, aConferir } = cartao;
+  const { item, situacao, faltando, erro, conferidaEm, aConferir } = cartao;
   const selo = SITUACOES[situacao];
+  const ehAsaas = item.id === "pagamento_online";
+  // Asaas (14/12/2026): o ambiente sai da chave e o e-mail dos avisos só aparece enquanto falta; gravado, fica só a chave de API.
+  const variaveis = ehAsaas ? cartao.variaveis.filter((v) => v.nome !== "ASAAS_EMAIL_DOS_AVISOS" || !(v.noCofre || v.noServidor)) : cartao.variaveis;
   const obrigatorias = variaveis.filter((v) => !v.opcional);
   const presentes = obrigatorias.filter((v) => v.noCofre || v.noServidor).length;
-  const ehAsaas = item.id === "pagamento_online";
   const focoAqui = emFoco !== null && item.variaveis.includes(emFoco);
   const primeira = focoAqui ? emFoco : (faltando[0] ?? item.variaveis[0]);
   return (
@@ -176,7 +178,6 @@ function CartaoDaIntegracao({ cartao, emFoco }: { cartao: CartaoDaCentral; emFoc
 function rotuloAsaas(nome: string) {
   switch (nome) {
     case "ASAAS_API_KEY": return "Chave de API";
-    case "ASAAS_AMBIENTE": return "Ambiente";
     case "ASAAS_EMAIL_DOS_AVISOS": return "E-mail de avisos";
     default: return nome;
   }
@@ -184,6 +185,7 @@ function rotuloAsaas(nome: string) {
 
 function ConfigurarAsaas({ variaveis, emFoco }: { variaveis: readonly VariavelNoCartao[]; emFoco: string | null }) {
   const temChave = variaveis.some((v) => v.nome === "ASAAS_API_KEY" && (v.noCofre || v.noServidor));
+  const pedeEmail = variaveis.some((v) => v.nome === "ASAAS_EMAIL_DOS_AVISOS");
   return (
     <>
       <details className="group mt-3 rounded-xl border border-borda/70" open={emFoco === "ASAAS_API_KEY"}>
@@ -198,39 +200,27 @@ function ConfigurarAsaas({ variaveis, emFoco }: { variaveis: readonly VariavelNo
               autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Cole aqui" className={campo} />
           </label>
           <p className="text-xs text-suave">
-            Cadastre uma única chave para as funções do Asaas neste ambiente. Sandbox e produção usam chaves diferentes.
-            A chave não volta à tela e a gravação exige senha recente.
+            Uma chave só, para todas as funções do Asaas. O ambiente sai da própria chave: a de produção começa com $aact_prod_ e a
+            do sandbox com $aact_hmlg_. A chave não volta à tela e a gravação exige senha recente.
           </p>
           <Botao type="submit" enquanto="Gravando…"><KeyRound aria-hidden className="size-4" /> Gravar chave no cofre</Botao>
         </form>
       </details>
-      <details className="mt-3 rounded-xl border border-borda/70" open={emFoco === "ASAAS_AMBIENTE" || emFoco === "ASAAS_EMAIL_DOS_AVISOS"}>
-        <summary className="min-h-11 cursor-pointer px-3 py-3 text-sm font-semibold text-acao">Ambiente e e-mail de avisos</summary>
-        <div className="grid gap-4 px-3 pb-3">
-          <p className="text-xs text-suave">Essas são configurações separadas, não outras chaves. Alterar uma não substitui as demais.</p>
-          <form action={gravarChave} className="grid gap-2">
-            <input type="hidden" name="integracao" value="pagamento_online" />
-            <input type="hidden" name="nome" value="ASAAS_AMBIENTE" />
-            <label className={rotulo}>Ambiente
-              <select name="valor" required defaultValue="" className={campo}>
-                <option value="" disabled>Escolha apenas se for alterar</option>
-                <option value="sandbox">Sandbox (testes)</option>
-                <option value="producao">Produção (operações reais)</option>
-              </select>
-            </label>
-            <Botao type="submit" enquanto="Gravando…">Salvar ambiente</Botao>
-          </form>
-          <form action={gravarChave} className="grid gap-2">
+      {pedeEmail && (
+        <details className="mt-3 rounded-xl border border-borda/70" open={emFoco === "ASAAS_EMAIL_DOS_AVISOS"}>
+          <summary className="min-h-11 cursor-pointer px-3 py-3 text-sm font-semibold text-acao">Cadastrar e-mail de avisos</summary>
+          <form action={gravarChave} className="grid gap-2 px-3 pb-3">
             <input type="hidden" name="integracao" value="pagamento_online" />
             <input type="hidden" name="nome" value="ASAAS_EMAIL_DOS_AVISOS" />
             <label className={rotulo}>E-mail de avisos
               <input name="valor" type="email" required maxLength={TAMANHO_MAXIMO} autoComplete="off"
                 autoCapitalize="none" spellCheck={false} className={campo} />
             </label>
+            <p className="text-xs text-suave">A Asaas exige este e-mail para avisar se a entrega dos avisos de pagamento parar. Pedido uma vez: gravado, sai da tela.</p>
             <Botao type="submit" enquanto="Gravando…">Salvar e-mail de avisos</Botao>
           </form>
-        </div>
-      </details>
+        </details>
+      )}
     </>
   );
 }

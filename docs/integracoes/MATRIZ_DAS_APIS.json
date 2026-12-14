@@ -157,7 +157,6 @@
       "falta_acesso": "A conta de teste da Asaas com uma chave Pix aleatória, a chave de API de teste e o e-mail dos avisos, gravados pelo comando da lista única (o sim para o teste veio em 25/11)",
       "quem_fornece": "O proprietário",
       "variaveis": [
-        "ASAAS_AMBIENTE",
         "ASAAS_API_KEY",
         "ASAAS_EMAIL_DOS_AVISOS"
       ],

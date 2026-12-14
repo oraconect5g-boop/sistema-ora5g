@@ -23,14 +23,17 @@ const CHAVE = "$aact_hmlg_000000000000ChaveFicticiaDoTeste";
 const leitor = (valores: Record<string, string>) => (nome: string) => valores[nome] ?? "";
 
 describe("as credenciais do estorno (as do pagamento pelo site)", () => {
-  it("sem as chaves: aguardando chave, só com os nomes; a chave de um ambiente não vale no outro", () => {
-    expect(lerCredenciaisDaDevolucao(leitor({}))).toEqual({ estado: "aguardando chave", faltam: ["ASAAS_AMBIENTE", "ASAAS_API_KEY"] });
-    expect(oQueFaltaParaADevolucao(leitor({ ASAAS_AMBIENTE: "producao", ASAAS_API_KEY: CHAVE }))).toEqual(["ASAAS_API_KEY"]);
-    expect(oQueFaltaParaADevolucao(leitor({ ASAAS_AMBIENTE: "homologacao", ASAAS_API_KEY: CHAVE }))).toEqual(["ASAAS_AMBIENTE", "ASAAS_API_KEY"]);
-    expect(lerCredenciaisDaDevolucao(leitor({ ASAAS_AMBIENTE: " sandbox ", ASAAS_API_KEY: CHAVE }))).toEqual({ estado: "pronta", ambiente: "sandbox", chave: CHAVE });
+  it("sem a chave: aguardando chave, só com o nome; o ambiente sai do começo da chave (14/12) e a chave sem começo conhecido não liga", () => {
+    expect(lerCredenciaisDaDevolucao(leitor({}))).toEqual({ estado: "aguardando chave", faltam: ["ASAAS_API_KEY"] });
+    expect(lerCredenciaisDaDevolucao(leitor({ ASAAS_API_KEY: ` ${CHAVE} ` }))).toEqual({ estado: "pronta", ambiente: "sandbox", chave: CHAVE });
+    const producao = "$aact_prod_000000000000ChaveFicticiaDoTeste";
+    expect(lerCredenciaisDaDevolucao(leitor({ ASAAS_API_KEY: producao }))).toEqual({ estado: "pronta", ambiente: "producao", chave: producao });
+    expect(oQueFaltaParaADevolucao(leitor({ ASAAS_API_KEY: "chave-ficticia-sem-o-comeco-da-asaas-000" }))).toEqual(["ASAAS_API_KEY"]);
+    // Um ASAAS_AMBIENTE antigo que ainda esteja no servidor não conta mais: a chave decide.
+    expect(lerCredenciaisDaDevolucao(leitor({ ASAAS_AMBIENTE: "producao", ASAAS_API_KEY: CHAVE }))).toEqual({ estado: "pronta", ambiente: "sandbox", chave: CHAVE });
     expect(estaLigada(leitor({}))).toBe(false);
-    expect(estaLigada(leitor({ ASAAS_AMBIENTE: "sandbox", ASAAS_API_KEY: CHAVE }))).toBe(true);
-    expect(descricao).toEqual({ id: "devolucao_do_site", nome: expect.stringContaining("Asaas"), variaveis: ["ASAAS_AMBIENTE", "ASAAS_API_KEY"],
+    expect(estaLigada(leitor({ ASAAS_API_KEY: CHAVE }))).toBe(true);
+    expect(descricao).toEqual({ id: "devolucao_do_site", nome: expect.stringContaining("Asaas"), variaveis: ["ASAAS_API_KEY"],
       documentacao: "https://docs.asaas.com/reference/estornar-cobranca" });
   });
 });
@@ -190,7 +193,7 @@ describe("o executável", () => {
       const raiz = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
       const r = spawnSync(process.execPath, ["src/executar-devolucoes.ts"], {
         cwd: raiz, encoding: "utf8", timeout: 60_000,
-        env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ORA_PASTA_AMBIENTE: pastaVazia, ASAAS_AMBIENTE: "sandbox" },
+        env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ORA_PASTA_AMBIENTE: pastaVazia },
       });
       expect([r.status, r.stderr]).toEqual([0, ""]);
       expect(r.stdout).toMatch(/devolução pelo site: aguardando chave \(ASAAS_API_KEY\)\n$/);

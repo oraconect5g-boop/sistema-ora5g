@@ -79,3 +79,14 @@ A decisão do proprietário (a D-062): "espaço para cadastrar os cartões, caso
 3. **O acompanhamento:** a assinatura e as cobranças a cada 30 minutos; ativa, pausada (INACTIVE) e encerrada (EXPIRED) vêm da Asaas; a removida no painel da Asaas fica cancelada aqui, com o motivo.
 4. **O cancelamento:** quem criou, ou quem cancela vendas na loja dela, com o motivo; o worker remove a assinatura na Asaas (ou desativa o link, se ninguém cadastrou o cartão). A assinatura achada depois do cancelamento também é removida.
 5. **A recarga automática** da linha quando a cobrança é paga não entra: é a D-063 (o crédito na carteira da Nogle ou a loja pagando o Pix da Nogle).
+
+## Adendo de 14/12/2026: o ambiente sai da chave
+
+O pedido do proprietário (14/12): o cartão da Asaas na central de integrações com um campo só, a chave de API. A documentação
+oficial (https://docs.asaas.com/docs/autentica%C3%A7%C3%A3o-1, lida em 14/12/2026) diz que a chave de produção começa com
+`$aact_prod_` e a do sandbox com `$aact_hmlg_`.
+
+1. **Sem `ASAAS_AMBIENTE`:** o worker tira o ambiente do começo da chave (`ambienteDaChaveDaAsaas`, em `@ora5g/dominio/integracoes`), nos pagamentos e no estorno. Chave com outro começo, curta ou com espaço deixa os dois desligados ("falta ASAAS_API_KEY"): nunca se supõe produção. Um `ASAAS_AMBIENTE` que ainda esteja no cofre ou no servidor fica sem uso.
+2. **O e-mail dos avisos continua obrigatório:** a Asaas exige o campo `email` ao registrar o aviso (`POST /v3/webhooks`, https://docs.asaas.com/reference/criar-novo-webhook). Na central, o campo aparece só enquanto falta; gravado, o cartão fica só com a chave.
+3. **A central confere antes de gravar:** a chave sem `$aact_prod_` ou `$aact_hmlg_` e o e-mail fora do formato do worker voltam com a mensagem, sem ir ao banco (o e-mail some da tela depois de gravado: torto, ele ficaria sem conserto). A função `public.integracoes_gravar_chave` e o banco não mudam.
+4. **Reverter:** voltar o commit; o `ASAAS_AMBIENTE` volta a ser pedido e precisa ser gravado de novo, na central ou no servidor, antes de os workers ligarem.

@@ -69,13 +69,13 @@ describe("o que o Dono cola, o worker lê; o site nunca", () => {
 
   it("a conferência relata ao banco só nomes e códigos; a central do Dono mostra a situação, sem valor nenhum", async () => {
     const r = await conferirAsIntegracoes(bancoDoCofre(clienteDaChaveSecreta(db)), ids.organizacao,
-      ambiente({ ASAAS_AMBIENTE: "sandbox", ASAAS_API_KEY: "curta-demais", ASAAS_EMAIL_DOS_AVISOS: "avisos@exemplo.invalid" }));
+      ambiente({ ASAAS_API_KEY: "curta-demais", ASAAS_EMAIL_DOS_AVISOS: "avisos@exemplo.invalid" }));
     expect(r).toEqual({ situacao: "relatado", ligadas: 1, comErro: 1, aguardando: INTEGRACOES_DA_MATRIZ.length - 2, doCofre: 3 });
     const central = await comoUsuario(db, dono, async () => (await db.query<{ v: { relato: { integracoes: { id: string; ligada: boolean; presentes: string[]; erro: string | null }[] } } }>(
       "select public.integracoes_central() as v")).rows[0]?.v, { criarSessao: false });
     const porId = new Map(central?.relato.integracoes.map((i) => [i.id, i]));
     expect(porId.get("nogle")).toEqual({ id: "nogle", ligada: true, presentes: ["NOGLE_API_BASE_URL", "NOGLE_AUTH_KEY_TYPE", "NOGLE_ACCESS_KEY"], erro: null });
-    expect(porId.get("pagamento_online")).toEqual({ id: "pagamento_online", ligada: false, presentes: ["ASAAS_AMBIENTE", "ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"], erro: "formato" });
+    expect(porId.get("pagamento_online")).toEqual({ id: "pagamento_online", ligada: false, presentes: ["ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"], erro: "formato" });
     expect(porId.get("whatsapp")).toEqual({ id: "whatsapp", ligada: false, presentes: [], erro: null });
     const texto = JSON.stringify(central);
     for (const valor of [COLADA, "nogle.exemplo.invalid", "curta-demais", "avisos@exemplo.invalid"]) expect(texto).not.toContain(valor);
