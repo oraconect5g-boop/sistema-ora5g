@@ -54,11 +54,13 @@ export const ERROS_DAS_NOTAS = {
   // NFE55-b: o cadastro rápido e o completar para a nota na tela da venda, desligados por padrão (ORA_NOTA_NA_VENDA).
   na_venda_desligada: "Cadastrar ou completar o cliente na tela da venda está desligado neste ambiente: use a ficha do cliente.",
   falha: "Não foi possível concluir agora. Tente de novo em instantes.",
+  // FISC-006 (ORA-FISC-006): reprocessar com a mesma chave não avança.
+  dados: "Reprocessar com a mesma chave não avança.",
 } as const;
 export type ErroDasNotas = keyof typeof ERROS_DAS_NOTAS;
 
 const DO_BANCO: Record<string, ErroDasNotas> = {
-  OR004: "chave", OR014: "ja_pedida", OR015: "nota_emitida", OR037: "whatsapp_identidade", OR072: "whatsapp_consentimento", "42501": "sem_permissao", P0002: "nao_encontrado", "22023": "dados",
+  OR004: "chave", OR014: "ja_pedida", OR015: "nota_emitida", OR037: "whatsapp_identidade", OR072: "whatsapp_consentimento", OR006: "dados", "42501": "sem_permissao", P0002: "nao_encontrado", "22023": "dados",
 };
 export function erroDasNotas(erro: { code?: string; message?: string } | null | undefined): ErroDasNotas {
   const codigo = erro?.code;

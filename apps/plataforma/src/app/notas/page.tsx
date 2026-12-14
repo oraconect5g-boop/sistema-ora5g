@@ -12,7 +12,7 @@ import { centavosDoBanco } from "../../lib/dinheiro";
 import { brl } from "../../lib/formato";
 import { ERROS_DAS_NOTAS, haQuanto } from "../../lib/notas/regras";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../lib/parametros";
-import { cancelarPedidoDeNota, decidirNota, definirPrazo, registrarEmissao } from "./acoes";
+import { cancelarPedidoDeNota, decidirNota, definirPrazo, marcarContingencia, marcarFalha, registrarEmissao, reprocessar } from "./acoes";
 
 export const metadata: Metadata = { title: "Notas fiscais" };
 export const dynamic = "force-dynamic";
@@ -24,6 +24,9 @@ const OK = {
   emitida: "Emissão registrada com a chave de acesso.",
   cancelada: "Pedido de nota cancelado.",
   prazo: "Prazo da fila registrado (com a fonte na auditoria).",
+  falha_marcada: "Pedido marcado como falha de emissão.",
+  contingencia_marcada: "Pedido marcado como contingência.",
+  reprocessada: "Nota reprocessada com sucesso.",
 } as const;
 const ehSituacao = (s: string): s is SituacaoDaNota => Object.hasOwn(SITUACOES_DA_NOTA, s);
 
@@ -40,8 +43,8 @@ export default async function Notas({ searchParams }: { searchParams: Promise<{ 
   const gereLojas = permite(sessao, "unidades.gerir");
   const [politica, abertos, emitidos] = await Promise.all([
     supabase.from("fiscal_politicas").select("alerta_minutos, fonte").maybeSingle(),
-    supabase.from("notas_pedidos").select("id, numero, venda_id, tipo, situacao, venda_concluida_em, destinatario_nome, destinatario_mascarado, observacao, organizacao_id, complemento_atomico")
-      .eq("unidade_id", unidade).in("situacao", ["aguardando_aprovacao", "correcao_solicitada", "aprovada"]).order("venda_concluida_em").limit(50),
+    supabase.from("notas_pedidos").select("id, numero, venda_id, tipo, situacao, venda_concluida_em, destinatario_nome, destinatario_mascarado, observacao, organizacao_id, complemento_atomico, falha_em, falha_motivo, contingencia_em, contingencia_motivo")
+      .eq("unidade_id", unidade).in("situacao", ["aguardando_aprovacao", "correcao_solicitada", "aprovada", "falha", "contingencia"]).order("venda_concluida_em").limit(50),
     supabase.from("notas_pedidos").select("id, numero, venda_id, chave_acesso, modelo, serie, numero_documento, emitida_em")
       .eq("unidade_id", unidade).eq("situacao", "emitida").order("emitida_em", { ascending: false }).limit(20),
   ]);
@@ -117,11 +120,47 @@ export default async function Notas({ searchParams }: { searchParams: Promise<{ 
                   </form>
                 )}
                 {(!p.complemento_atomico || orgsDoDono.has(p.organizacao_id)) && (
-                  <form action={registrarEmissao} className="grid gap-2 sm:grid-cols-3">
-                    <input type="hidden" name="pedido" value={p.id} />
-                    <label className="text-xs font-medium sm:col-span-2">Chave de acesso (44 dígitos)<input name="chave_acesso" required inputMode="numeric" autoComplete="off" className={campo} /></label>
-                    <div className="self-end"><Botao type="submit" tamanho="sm" variante="secundario"><FileCheck2 aria-hidden className="size-4" /> Registrar emissão</Botao></div>
-                  </form>
+                  <>
+                    <form action={registrarEmissao} className="grid gap-2 sm:grid-cols-3">
+                      <input type="hidden" name="pedido" value={p.id} />
+                      <label className="text-xs font-medium sm:col-span-2">Chave de acesso (44 dígitos)<input name="chave_acesso" required inputMode="numeric" autoComplete="off" className={campo} /></label>
+                      <div className="self-end"><Botao type="submit" tamanho="sm" variante="secundario"><FileCheck2 aria-hidden className="size-4" /> Registrar emissão</Botao></div>
+                    </form>
+                    {/* FISC-006: marcar falha ou contingência para notas aprovadas */}
+                    {p.situacao === "aprovada" && (
+                      <div className="flex flex-wrap gap-2 border-t border-borda pt-2 mt-2">
+                        <details className="text-xs">
+                          <summary className="cursor-pointer font-medium text-perigo">Marcar falha de emissão</summary>
+                          <form action={marcarFalha} className="mt-1 flex flex-wrap items-end gap-2">
+                            <input type="hidden" name="pedido" value={p.id} />
+                            <label className="text-xs font-medium">Motivo (5–300 letras)<input name="motivo" required minLength={5} maxLength={300} className={campo} /></label>
+                            <Botao type="submit" tamanho="sm" variante="perigo">Marcar falha</Botao>
+                          </form>
+                        </details>
+                        <details className="text-xs">
+                          <summary className="cursor-pointer font-medium text-aviso">Marcar contingência</summary>
+                          <form action={marcarContingencia} className="mt-1 flex flex-wrap items-end gap-2">
+                            <input type="hidden" name="pedido" value={p.id} />
+                            <label className="text-xs font-medium">Motivo (5–300 letras)<input name="motivo" required minLength={5} maxLength={300} className={campo} /></label>
+                            <Botao type="submit" tamanho="sm" variante="secundario">Contingência</Botao>
+                          </form>
+                        </details>
+                      </div>
+                    )}
+                    {/* FISC-006: reprocessar nota em falha ou contingência */}
+                    {(p.situacao === "falha" || p.situacao === "contingencia") && (
+                      <form action={reprocessar} className="grid gap-2 sm:grid-cols-3 border-t border-borda pt-2 mt-2">
+                        <input type="hidden" name="pedido" value={p.id} />
+                        <div className="text-xs">
+                          {p.falha_motivo && <p className="text-perigo"><strong>Falha:</strong> {p.falha_motivo}</p>}
+                          {p.contingencia_motivo && <p className="text-aviso"><strong>Contingência:</strong> {p.contingencia_motivo}</p>}
+                        </div>
+                        <label className="text-xs font-medium sm:col-span-2">Chave de acesso (44 dígitos)<input name="chave_acesso" required inputMode="numeric" autoComplete="off" className={campo} /></label>
+                        <label className="text-xs font-medium sm:col-span-2">Observação (opcional)<input name="observacao" className={campo} /></label>
+                        <div className="self-end"><Botao type="submit" tamanho="sm" variante="secundario"><FileCheck2 aria-hidden className="size-4" /> Reprocessar</Botao></div>
+                      </form>
+                    )}
+                  </>
                 )}
                 <details className="text-xs"><summary className="cursor-pointer text-suave">Cancelar pedido</summary>
                   <form action={cancelarPedidoDeNota} className="mt-1 flex flex-wrap items-end gap-2">

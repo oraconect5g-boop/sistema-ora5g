@@ -130,8 +130,40 @@ export async function definirPrazo(dados: FormData) {
   voltarParaFila(error, "prazo");
 }
 
-// L10c (ORA-FISC-009): o cancelamento da nota feito no portal do fisco, registrado com o protocolo do evento e a
-// justificativa. Depois dele a venda pode ser cancelada ou pedir outra nota; o banco confere quem e a nota.
+// FISC-006 (ORA-FISC-006): marcar pedido de nota como falha de emissão (timeout, erro do emissor,
+// rejeição do fisco). O banco confere a permissão e guarda quem e quando; depois pode ser reprocessado.
+export async function marcarFalha(dados: FormData) {
+  const pedido = dados.get("pedido");
+  const motivo = texto(dados, "motivo");
+  if (!ehUuid(pedido)) redirect("/notas?erro=dados");
+  if (motivo.length < 5) redirect("/notas?erro=motivo");
+  const { supabase } = await obterSessao({ exigirLoja: true });
+  const { error } = await supabase.rpc("notas_marcar_falha", { p_pedido: pedido as string, p_motivo: motivo });
+  voltarParaFila(error, "falha_marcada");
+}
+
+// FISC-006 (ORA-FISC-006): marcar pedido em modo contingência (emissor offline). Aprovado pelo
+// proprietário para emissão off-line; o banco registra quem, quando e por quê.
+export async function marcarContingencia(dados: FormData) {
+  const pedido = dados.get("pedido");
+  const motivo = texto(dados, "motivo");
+  if (!ehUuid(pedido)) redirect("/notas?erro=dados");
+  if (motivo.length < 5) redirect("/notas?erro=motivo");
+  const { supabase } = await obterSessao({ exigirLoja: true });
+  const { error } = await supabase.rpc("notas_marcar_contingencia", { p_pedido: pedido as string, p_motivo: motivo });
+  voltarParaFila(error, "contingencia_marcada");
+}
+
+// FISC-006 (ORA-FISC-006): reprocessar pedido em falha ou contingência — tenta emitir novamente com
+// a nova chave de acesso. Requer permissão nota.reprocessar (gerente/dono). O banco valida tudo de novo.
+export async function reprocessar(dados: FormData) {
+  const pedido = dados.get("pedido");
+  const chaveAcesso = texto(dados, "chave_acesso", 80).replace(/\D/g, "");
+  if (!ehUuid(pedido) || chaveAcesso.length !== 44) redirect("/notas?erro=dados");
+  const { supabase } = await obterSessao({ exigirLoja: true });
+  const { data, error } = await supabase.rpc("notas_reprocessar", { p_pedido: pedido as string, p_chave_acesso: chaveAcesso, p_observacao: texto(dados, "observacao") });
+  voltarParaFila(error, data as string === "emitida" ? "reprocessada" : "reprocessada");
+}
 export async function registrarCancelamentoNoFisco(dados: FormData) {
   const pedido = dados.get("pedido");
   const venda = dados.get("venda");

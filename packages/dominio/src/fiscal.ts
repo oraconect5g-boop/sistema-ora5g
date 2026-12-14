@@ -44,6 +44,8 @@ export const SITUACOES_DA_NOTA = {
   correcao_solicitada: "Correção pedida",
   aprovada: "Aprovada: emitir",
   emitida: "Emitida",
+  falha: "Falha de emissão",
+  contingencia: "Em contingência",
   cancelada: "Cancelada",
 } as const;
 export type SituacaoDaNota = keyof typeof SITUACOES_DA_NOTA;
