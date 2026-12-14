@@ -10979,6 +10979,14 @@ export type Database = {
         Args: { p_aprovar: boolean; p_observacao: string; p_pedido: string }
         Returns: string
       }
+      notas_marcar_contingencia: {
+        Args: { p_motivo: string; p_pedido: string }
+        Returns: boolean
+      }
+      notas_marcar_falha: {
+        Args: { p_motivo: string; p_pedido: string }
+        Returns: boolean
+      }
       notas_registrar_cancelamento: {
         Args: { p_justificativa: string; p_pedido: string; p_protocolo: string }
         Returns: boolean
@@ -10993,6 +11001,10 @@ export type Database = {
         Returns: boolean
       }
       notas_registrar_emissao: {
+        Args: { p_chave_acesso: string; p_observacao: string; p_pedido: string }
+        Returns: string
+      }
+      notas_reprocessar: {
         Args: { p_chave_acesso: string; p_observacao: string; p_pedido: string }
         Returns: string
       }
