@@ -5,11 +5,13 @@
 // banco e as mensagens da tela. O valor colado vai ao banco uma vez, pela função que grava no cofre (Supabase Vault), e
 // não volta: a resposta só traz o nome, os 4 últimos caracteres e quando. O site não tem a chave secreta (ADR-002 §2.5).
 import {
-  ambienteDaChaveDaAsaas, ehEmailDosAvisosDaAsaas, ehNomeDaCentral, juntarCentral, nomesDaCentral, type ChaveGravada, type Descricao, type ItemDaCentral, type RelatoDaIntegracao,
-  type RelatoDoWorker, type Situacao,
+  ambienteDaChaveDaAsaas, ehEmailDosAvisosDaAsaas, ehNomeDaCentral, ehTipoDaChaveDaNogle, juntarCentral, nomesDaCentral, type ChaveGravada, type Descricao, type ItemDaCentral,
+  type RelatoDaIntegracao, type RelatoDoWorker, type Situacao,
 } from "@ora5g/dominio/integracoes";
 
+import { proximaLeitura, situacaoDaLeitura } from "../connect/chips";
 import { RespostaInesperada } from "../financeiro/painel";
+import { dataCurta, diaMes, numero } from "../formato";
 import { booleano, ehObjeto, lista, texto, textoOuNulo, type Linha } from "../leitura-do-banco";
 
 /**
@@ -92,6 +94,8 @@ export function validarChave(nome: unknown, valor: unknown): ChaveColada {
   // passam aqui pela regra do worker, para nada fora do formato chegar ao cofre.
   if (nome === "ASAAS_API_KEY" && !ambienteDaChaveDaAsaas(v)) return { ok: false, erro: "prefixo", nome };
   if (nome === "ASAAS_EMAIL_DOS_AVISOS" && !ehEmailDosAvisosDaAsaas(v)) return { ok: false, erro: "email", nome };
+  // Nogle (15/12/2026): o tipo da chave só marca, franquia ou pdv, exatos (a regra do worker; sem trocar maiúsculas).
+  if (nome === "NOGLE_AUTH_KEY_TYPE" && !ehTipoDaChaveDaNogle(v)) return { ok: false, erro: "tipo", nome };
   return { ok: true, nome, valor: v };
 }
 
@@ -112,6 +116,7 @@ export const ERROS_DA_CENTRAL = {
   linha: "A chave tem quebra de linha ou tabulação: cole só a chave, numa linha.",
   prefixo: "A chave da Asaas começa com $aact_prod_ (produção) ou $aact_hmlg_ (sandbox), sem espaços: confira se copiou a chave inteira, com o $ do começo.",
   email: "Confira o e-mail de avisos: ele precisa do @ e do domínio completo, como nome@empresa.com.br.",
+  tipo: "O tipo da chave da Nogle é marca, franquia ou pdv. Escolha na lista: o da Ora é marca.",
   permissao: "Só o Dono cola e troca as chaves das integrações.",
   valor: "O banco recusou a chave: confira o que foi colado.",
   falha: "Não deu para gravar agora. Confira a situação da chave abaixo e tente de novo.",
@@ -129,7 +134,12 @@ export const OK_DA_CENTRAL = {
   gravada: "Chave gravada no cofre. Ela não volta à tela: daqui em diante, só o final e a data.",
   trocada: "Chave trocada no cofre. Os workers leem a nova na próxima vez que rodarem.",
   confirmada: "Senha confirmada. Cole a chave de novo: ela não fica guardada enquanto você confirma.",
+  // O tipo da chave da Nogle não se cola: é a escolha fechada, que volta em marca depois da confirmação.
+  confirmada_tipo: "Senha confirmada. Confira o tipo e toque em “Gravar o tipo” de novo: a escolha não fica guardada enquanto você confirma.",
   email: "E-mail de avisos gravado. Ele sai do cartão e só volta se faltar ou se o servidor apontar erro.",
+  tipo: "Tipo gravado; a Ora Connect usa na próxima rodada, em até 1 minuto. O cartão diz se a Nogle responde depois da próxima leitura do estoque (de 30 em 30 minutos, das 7h às 22h).",
+  tipo_secundaria:
+    "Tipo gravado. Franquia e pdv só funcionam com a chave secundária (NOGLE_SECONDARY_KEY, em “Colar ou trocar uma chave”): sem ela, a Ora Connect para na próxima rodada.",
 } as const;
 
 export const SITUACOES: Readonly<Record<Situacao, { texto: string; tom: "aviso" | "sucesso" | "perigo" }>> = {
@@ -151,3 +161,76 @@ export const erroDoWorker = (codigo: string | null) => (codigo && Object.hasOwn(
 /** "03/12/2026 20:33", no fuso de São Paulo. */
 export const momento = (iso: string) =>
   new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "");
+
+// ---------------------------------------------------------------------------------------------------------------------
+// A Nogle funcionando (15/12/2026): a última leitura do estoque que o servidor gravou, sem segredo
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** A última leitura do estoque da Nogle (public.connect_leituras_nogle, a mesma da /connect/chips); sem hora: nenhuma ainda. */
+export type LeituraDaNogle = { lida_em: string | null; falhas: number };
+
+/**
+ * A resposta da consulta da última leitura (a linha mais nova). Erro ou forma inesperada voltam nulo, "não deu para ler":
+ * a central abre do mesmo jeito, porque é nela que se conserta a chave.
+ */
+export function ultimaLeituraDaNogle(resposta: { data: unknown; error: unknown }): LeituraDaNogle | null {
+  if (resposta.error || !Array.isArray(resposta.data)) return null;
+  const linha: unknown = resposta.data[0];
+  if (linha === undefined) return { lida_em: null, falhas: 0 };
+  if (!ehObjeto(linha)) return null;
+  const lidaEm = linha["lida_em"];
+  const falhas = linha["falhas"];
+  if (typeof lidaEm !== "string" || Number.isNaN(Date.parse(lidaEm))) return null;
+  if (typeof falhas !== "number" || !Number.isSafeInteger(falhas) || falhas < 0) return null;
+  return { lida_em: lidaEm, falhas };
+}
+
+export type SituacaoDaNogle = { tom: "sucesso" | "aviso" | "info" | "neutro"; titulo: string; texto: string };
+
+/** "às 17:00" (hoje) ou "em 14/12 às 22:00", no fuso de São Paulo. */
+function quando(instante: string | Date, agora: Date) {
+  const d = new Date(instante);
+  const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+  return dataCurta(d) === dataCurta(agora) ? `às ${hora}` : `em ${diaMes(d)} às ${hora}`;
+}
+
+/** As variáveis do cartão da Nogle (o endereço, o tipo, a chave de acesso e a secundária): trocar qualquer uma muda o login. */
+const VARIAVEIS_DA_NOGLE: readonly string[] = CENTRAL.find((i) => i.id === "nogle")?.variaveis ?? [];
+/** A folga depois da hora de cada leitura, a mesma de situacaoDaLeitura (15 minutos). */
+const FOLGA_DA_LEITURA = 15 * 60_000;
+
+/**
+ * A situação da Nogle no cartão dela, pela regra da /connect/chips (situacaoDaLeitura). O texto diz "leitura do estoque"
+ * porque é isso que ela prova (o login e a lista dos PDVs), não as ativações nem as recargas. `chaves` são as do cofre
+ * (integracoes_central): uma da Nogle gravada depois da última leitura só se prova na leitura seguinte.
+ */
+export function situacaoDaNogle(leitura: LeituraDaNogle | null, agora: Date, chaves: readonly ChaveGravada[]): SituacaoDaNogle {
+  if (leitura === null) return { tom: "neutro", titulo: "Situação da Nogle", texto: "Não deu para ler a situação da Nogle agora." };
+  if (leitura.lida_em === null) return { tom: "aviso", titulo: "Sem leitura do estoque", texto: "O servidor ainda não fez a leitura do estoque da Nogle." };
+  const lida = quando(leitura.lida_em, agora);
+  const falhas = leitura.falhas > 0
+    ? ` Na última leitura, ${numero(leitura.falhas)} ${leitura.falhas === 1 ? "parte não respondeu" : "partes não responderam"}.`
+    : "";
+  const atrasada: SituacaoDaNogle = {
+    tom: "aviso", titulo: "Leitura do estoque atrasada",
+    texto: `A última leitura do estoque da Nogle foi ${lida}; depois disso o servidor não conseguiu ler. Confira o tipo e a chave de acesso.${falhas}`,
+  };
+  // Revisão de 15/12/2026: a chave (ou o tipo) gravada depois da última leitura. Até a leitura seguinte, com a folga, o cartão
+  // espera: nem "respondendo" (a última leitura foi com o valor antigo) nem "confira o tipo" (logo depois de gravar o certo).
+  // Passada a leitura seguinte sem linha nova, a chave nova também não leu: atrasada.
+  const colada = chaves.filter((c) => VARIAVEIS_DA_NOGLE.includes(c.nome))
+    .reduce<ChaveGravada | null>((maisNova, c) => (maisNova === null || Date.parse(c.gravada_em) > Date.parse(maisNova.gravada_em) ? c : maisNova), null);
+  if (colada && Date.parse(colada.gravada_em) > Date.parse(leitura.lida_em)) {
+    const proxima = proximaLeitura(new Date(colada.gravada_em));
+    if (agora.getTime() > proxima.getTime() + FOLGA_DA_LEITURA) return atrasada;
+    const oQue = colada.nome === "NOGLE_AUTH_KEY_TYPE" ? "O tipo da chave foi gravado" : `A chave ${colada.nome} foi gravada`;
+    return {
+      tom: "info", titulo: "Esperando a próxima leitura",
+      texto: `${oQue} ${quando(colada.gravada_em, agora)}, depois da última leitura do estoque (${lida}). A próxima leitura, ${quando(proxima, agora)}, diz se a Nogle responde.`,
+    };
+  }
+  if (situacaoDaLeitura(leitura.lida_em, agora) === "em_dia") {
+    return { tom: "sucesso", titulo: "Nogle respondendo", texto: `Última leitura do estoque ${lida}.${falhas}` };
+  }
+  return atrasada;
+}

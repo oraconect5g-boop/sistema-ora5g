@@ -21,7 +21,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { INTEGRACOES_DA_MATRIZ } from "@ora5g/dominio/integracoes";
+import { INTEGRACOES_DA_MATRIZ, TIPOS_DA_CHAVE_DA_NOGLE } from "@ora5g/dominio/integracoes";
 import { ehTipoOperacao, type TipoOperacao } from "@ora5g/dominio/nogle";
 
 import { ClienteNogle, ehTipoDeChave } from "./connect/cliente-nogle.ts";
@@ -58,14 +58,17 @@ const argumento = (nome: string) => { const i = process.argv.indexOf(nome); retu
 const diaEmBrasilia = (dias: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + dias * 86_400_000));
 const tipos = ler("NOGLE_OPERACOES_HABILITADAS").split(",").map((t) => t.trim()).filter(ehTipoOperacao) as TipoOperacao[];
 const tipoDaChave = ler("NOGLE_AUTH_KEY_TYPE");
+// 15/12/2026: o tipo preenchido fora da lista aparece como tal no log (sem o valor, que pode ser uma chave colada no campo
+// errado), e não como "falta"; a chave secundária só é pedida para franquia ou pdv (com marca ela não é usada).
+const tipoForaDaLista = tipoDaChave !== "" && !ehTipoDeChave(tipoDaChave);
 const faltando = [
   !ler("NEXT_PUBLIC_SUPABASE_URL") && "NEXT_PUBLIC_SUPABASE_URL",
   !ler("SUPABASE_SECRET_KEY") && "SUPABASE_SECRET_KEY",
   !/^[0-9a-f-]{36}$/.test(ler("ORA_ORGANIZACAO_ID")) && "ORA_ORGANIZACAO_ID",
   !ler("NOGLE_API_BASE_URL") && "NOGLE_API_BASE_URL",
-  !ehTipoDeChave(tipoDaChave) && "NOGLE_AUTH_KEY_TYPE",
+  tipoDaChave === "" && "NOGLE_AUTH_KEY_TYPE",
   !ler("NOGLE_ACCESS_KEY") && "NOGLE_ACCESS_KEY",
-  tipoDaChave !== "marca" && !ler("NOGLE_SECONDARY_KEY") && "NOGLE_SECONDARY_KEY",
+  ehTipoDeChave(tipoDaChave) && tipoDaChave !== "marca" && !ler("NOGLE_SECONDARY_KEY") && "NOGLE_SECONDARY_KEY",
   !listas && !conciliar && !estoque && !transferencias && !consultas && !acoes && tipos.length === 0 && "NOGLE_OPERACOES_HABILITADAS",
 ].filter(Boolean);
 
@@ -77,8 +80,12 @@ if (transferencias && ler("NOGLE_TRANSFERENCIAS") !== "habilitada") {
   console.log(`${agora} transferências de chips desligadas (NOGLE_TRANSFERENCIAS)`);
   process.exit(0);
 }
-if (faltando.length > 0) {
-  console.log(`${agora} worker da Ora Connect desligado: falta ${faltando.join(", ")}`);
+if (faltando.length > 0 || tipoForaDaLista) {
+  const motivos = [
+    faltando.length > 0 && `falta ${faltando.join(", ")}`,
+    tipoForaDaLista && `NOGLE_AUTH_KEY_TYPE fora da lista (${TIPOS_DA_CHAVE_DA_NOGLE.join(", ")})`,
+  ].filter(Boolean);
+  console.log(`${agora} worker da Ora Connect desligado: ${motivos.join("; ")}`);
   process.exit(0);
 }
 if (!ler("NEXT_PUBLIC_SUPABASE_URL").startsWith("https://")) {
