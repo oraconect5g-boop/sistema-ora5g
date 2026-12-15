@@ -88,7 +88,7 @@ export function validarChave(nome: unknown, valor: unknown): ChaveColada {
   if (v === "") return { ok: false, erro: "vazia", nome };
   if (v.length > TAMANHO_MAXIMO) return { ok: false, erro: "longa", nome };
   if (temControle(v)) return { ok: false, erro: "linha", nome };
-  // Asaas (14/12/2026): o ambiente sai do começo da chave e o e-mail dos avisos some da tela depois de gravado; os dois
+  // Asaas (14/12/2026): o ambiente sai do começo da chave e o e-mail dos avisos sai do cartão depois de gravado; os dois
   // passam aqui pela regra do worker, para nada fora do formato chegar ao cofre.
   if (nome === "ASAAS_API_KEY" && !ambienteDaChaveDaAsaas(v)) return { ok: false, erro: "prefixo", nome };
   if (nome === "ASAAS_EMAIL_DOS_AVISOS" && !ehEmailDosAvisosDaAsaas(v)) return { ok: false, erro: "email", nome };
@@ -129,6 +129,7 @@ export const OK_DA_CENTRAL = {
   gravada: "Chave gravada no cofre. Ela não volta à tela: daqui em diante, só o final e a data.",
   trocada: "Chave trocada no cofre. Os workers leem a nova na próxima vez que rodarem.",
   confirmada: "Senha confirmada. Cole a chave de novo: ela não fica guardada enquanto você confirma.",
+  email: "E-mail de avisos gravado. Ele sai do cartão e só volta se faltar ou se o servidor apontar erro.",
 } as const;
 
 export const SITUACOES: Readonly<Record<Situacao, { texto: string; tom: "aviso" | "sucesso" | "perigo" }>> = {

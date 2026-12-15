@@ -109,8 +109,10 @@ function CartaoDaIntegracao({ cartao, emFoco }: { cartao: CartaoDaCentral; emFoc
   const { item, situacao, faltando, erro, conferidaEm, aConferir } = cartao;
   const selo = SITUACOES[situacao];
   const ehAsaas = item.id === "pagamento_online";
-  // Asaas (14/12/2026): o ambiente sai da chave e o e-mail dos avisos só aparece enquanto falta; gravado, fica só a chave de API.
-  const variaveis = ehAsaas ? cartao.variaveis.filter((v) => v.nome !== "ASAAS_EMAIL_DOS_AVISOS" || !(v.noCofre || v.noServidor)) : cartao.variaveis;
+  // Asaas (14/12/2026): o ambiente sai da chave e o e-mail dos avisos só aparece enquanto falta ou com o cartão em erro (um
+  // e-mail torto, gravado antes ou posto no servidor, precisa de onde ser trocado); gravado e sem erro, fica só a chave de API.
+  const escondeEmail = ehAsaas && situacao !== "com_erro";
+  const variaveis = escondeEmail ? cartao.variaveis.filter((v) => v.nome !== "ASAAS_EMAIL_DOS_AVISOS" || !(v.noCofre || v.noServidor)) : cartao.variaveis;
   const obrigatorias = variaveis.filter((v) => !v.opcional);
   const presentes = obrigatorias.filter((v) => v.noCofre || v.noServidor).length;
   const focoAqui = emFoco !== null && item.variaveis.includes(emFoco);
@@ -185,7 +187,7 @@ function rotuloAsaas(nome: string) {
 
 function ConfigurarAsaas({ variaveis, emFoco }: { variaveis: readonly VariavelNoCartao[]; emFoco: string | null }) {
   const temChave = variaveis.some((v) => v.nome === "ASAAS_API_KEY" && (v.noCofre || v.noServidor));
-  const pedeEmail = variaveis.some((v) => v.nome === "ASAAS_EMAIL_DOS_AVISOS");
+  const email = variaveis.find((v) => v.nome === "ASAAS_EMAIL_DOS_AVISOS");
   return (
     <>
       <details className="group mt-3 rounded-xl border border-borda/70" open={emFoco === "ASAAS_API_KEY"}>
@@ -206,9 +208,9 @@ function ConfigurarAsaas({ variaveis, emFoco }: { variaveis: readonly VariavelNo
           <Botao type="submit" enquanto="Gravando…"><KeyRound aria-hidden className="size-4" /> Gravar chave no cofre</Botao>
         </form>
       </details>
-      {pedeEmail && (
+      {email && (
         <details className="mt-3 rounded-xl border border-borda/70" open={emFoco === "ASAAS_EMAIL_DOS_AVISOS"}>
-          <summary className="min-h-11 cursor-pointer px-3 py-3 text-sm font-semibold text-acao">Cadastrar e-mail de avisos</summary>
+          <summary className="min-h-11 cursor-pointer px-3 py-3 text-sm font-semibold text-acao">{email.noCofre || email.noServidor ? "Trocar e-mail de avisos" : "Cadastrar e-mail de avisos"}</summary>
           <form action={gravarChave} className="grid gap-2 px-3 pb-3">
             <input type="hidden" name="integracao" value="pagamento_online" />
             <input type="hidden" name="nome" value="ASAAS_EMAIL_DOS_AVISOS" />
@@ -216,7 +218,7 @@ function ConfigurarAsaas({ variaveis, emFoco }: { variaveis: readonly VariavelNo
               <input name="valor" type="email" required maxLength={TAMANHO_MAXIMO} autoComplete="off"
                 autoCapitalize="none" spellCheck={false} className={campo} />
             </label>
-            <p className="text-xs text-suave">A Asaas exige este e-mail para avisar se a entrega dos avisos de pagamento parar. Pedido uma vez: gravado, sai da tela.</p>
+            <p className="text-xs text-suave">A Asaas exige este e-mail para avisar se a entrega dos avisos de pagamento parar. Gravado, ele sai do cartão; volta só se faltar ou se o servidor apontar erro.</p>
             <Botao type="submit" enquanto="Gravando…">Salvar e-mail de avisos</Botao>
           </form>
         </details>

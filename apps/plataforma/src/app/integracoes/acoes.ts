@@ -26,5 +26,7 @@ export async function gravarChave(dados: FormData) {
   if (precisaConfirmar(error)) redirect(enderecoDaConfirmacao(`/integracoes?ok=confirmada&nome=${colada.nome}${ancora}`));
   if (error) redirect(`/integracoes?erro=${erroAoGravar(error)}&nome=${colada.nome}${ancora}`);
   const trocada = ehObjeto(data) && data["trocada"] === true;
-  redirect(`/integracoes?ok=${trocada ? "trocada" : "gravada"}&nome=${colada.nome}${ancora}`);
+  // O e-mail dos avisos da Asaas sai do cartão depois de gravado (14/12/2026): o aviso diz isso, e não "o final e a data".
+  const ok = colada.nome === "ASAAS_EMAIL_DOS_AVISOS" ? "email" : trocada ? "trocada" : "gravada";
+  redirect(`/integracoes?ok=${ok}&nome=${colada.nome}${ancora}`);
 }

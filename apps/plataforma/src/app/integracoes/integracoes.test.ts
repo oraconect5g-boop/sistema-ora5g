@@ -190,7 +190,7 @@ describe("o que a central mostra", () => {
     expect(await tela({ erro: "linha", nome: "ASAAS_API_KEY" })).toContain("quebra de linha");
   });
 
-  it("o cartão da Asaas (14/12): só a chave de API num campo de senha (o ambiente sai da chave); o e-mail dos avisos só enquanto falta", async () => {
+  it("o cartão da Asaas (14/12): só a chave de API num campo de senha (o ambiente sai da chave); o e-mail dos avisos só enquanto falta ou com o cartão em erro", async () => {
     const cartaoDaAsaas = async (parametros: Record<string, string> = {}) =>
       elementos(await arvore(parametros), (e) => e.type === "li" && e.props.id === "integracao-pagamento_online")[0];
     const valorDo = (f: unknown, nome: string) => elementos(f, (e) => e.type === "input" && e.props.name === nome)[0]?.props.value;
@@ -225,6 +225,20 @@ describe("o que a central mostra", () => {
       error: null,
     };
     expect(formulariosDo(await cartaoDaAsaas())).toEqual([[true, "pagamento_online", "ASAAS_API_KEY"]]);
+
+    // Com erro relatado pelo worker (um e-mail antigo fora do formato, por exemplo), o e-mail volta ao cartão para ser trocado.
+    cenario.respostas.integracoes_central = {
+      data: {
+        chaves: [gravada("ASAAS_API_KEY"), gravada("ASAAS_EMAIL_DOS_AVISOS")],
+        relato: { relatado_em: "2026-12-03T21:00:00Z", integracoes: [{ id: "pagamento_online", ligada: false, presentes: ["ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"], erro: "formato" }] },
+      },
+      error: null,
+    };
+    const comErro = await cartaoDaAsaas();
+    expect(texto(comErro)).toContain("Com erro");
+    expect(rotulos(comErro)).toEqual(["Chave de API", "E-mail de avisos"]);
+    expect(formulariosDo(comErro)).toEqual([[true, "pagamento_online", "ASAAS_API_KEY"], [true, "pagamento_online", "ASAAS_EMAIL_DOS_AVISOS"]]);
+    expect(texto(comErro)).toContain("Trocar e-mail de avisos");
 
     // A chave e o e-mail gravados: trocar a chave; a volta da gravação abre só o formulário em foco; um Ambiente antigo no
     // cofre não aparece.
@@ -282,6 +296,11 @@ describe("a ação de colar a chave", () => {
     expect(await gravar({ integracao: "pagamento_online", nome: "ASAAS_API_KEY", valor: ` ${producao} ` })).toBe("/integracoes?ok=gravada&nome=ASAAS_API_KEY#integracao-pagamento_online");
     expect(cenario.chamadas).toEqual([{ nome: "integracoes_gravar_chave", argumentos: { p_nome: "ASAAS_API_KEY", p_valor: producao } }]);
     expect(await tela({ erro: "prefixo", nome: "ASAAS_API_KEY" })).toContain("$aact_prod_ (produção) ou $aact_hmlg_ (sandbox)");
+    // O e-mail gravado (ou trocado) tem o aviso dele: ele sai do cartão, e não mostra o final nem a data.
+    cenario.respostas.integracoes_gravar_chave = { data: { nome: "ASAAS_EMAIL_DOS_AVISOS", final: ".com", gravada_em: "2026-12-14T20:01:00Z", trocada: true }, error: null };
+    expect(await gravar({ integracao: "pagamento_online", nome: "ASAAS_EMAIL_DOS_AVISOS", valor: "avisos@exemplo.com" }))
+      .toBe("/integracoes?ok=email&nome=ASAAS_EMAIL_DOS_AVISOS#integracao-pagamento_online");
+    expect(await tela({ ok: "email", nome: "ASAAS_EMAIL_DOS_AVISOS" })).toContain("E-mail de avisos gravado. Ele sai do cartão");
   });
 
   it("quem não é o Dono nem manda o valor ao banco", async () => {

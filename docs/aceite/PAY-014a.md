@@ -21,7 +21,7 @@
 
 ## Os passos do ensaio (depois da chave de teste e do seu "sim")
 
-1. Na Asaas, crie a conta de teste (sandbox) e gere a chave de teste (ela começa com `$aact_hmlg_`). Grave no servidor com o comando da lista única (`docs/PENDENCIAS_DO_PROPRIETARIO.md`, seção 4): `ASAAS_AMBIENTE` = sandbox, `ASAAS_API_KEY` e `ASAAS_EMAIL_DOS_AVISOS` (o e-mail que a Asaas avisa se a fila de avisos parar). Nunca mande a chave pela conversa.
+1. Na Asaas, crie a conta de teste (sandbox) e gere a chave de teste (ela começa com `$aact_hmlg_`). Grave no servidor com o comando da lista única (`docs/PENDENCIAS_DO_PROPRIETARIO.md`, seção 4): `ASAAS_API_KEY` e `ASAAS_EMAIL_DOS_AVISOS` (o e-mail que a Asaas avisa se a fila de avisos parar), ou cole os dois na central de integrações. Desde 14/12/2026 não há `ASAAS_AMBIENTE`: o ambiente sai do começo da chave, e a de teste liga o sandbox (adendo do ADR-025). Nunca mande a chave pela conversa.
 2. Diga "sim" para o worker dos pagamentos rodar. Na primeira rodada ele registra o aviso na Asaas, com um token que ele mesmo cria: ninguém vê o token, e o banco guarda só a impressão digital dele.
 3. Com o Claude Code, numa das lojas de teste: um pedido de teste, o "Pagar agora com Pix", o pagamento confirmado no painel do sandbox (dinheiro de mentira) e, de volta ao site, **"Pago pelo site"** em "Meu pedido" e em **Reservas do site**.
 
