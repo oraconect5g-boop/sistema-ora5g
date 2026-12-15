@@ -1,0 +1,220 @@
+// Lote LOC-a (14/12/2026; a locação de aparelhos com MDM, fase 1): os planos, a proposta, a entrega (o aparelho sai do
+// estoque como "locado" e as parcelas nascem), a baixa das parcelas, a carteira a receber, a devolução e o cancelamento.
+// Clientes, contratos e pagamentos FICTÍCIOS; nada aqui cobra, manda mensagem ou trava aparelho; cada teste numa transação
+// desfeita.
+import type { PGlite } from "@electric-sql/pglite";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { ids, montarCenario } from "./cenario";
+import { cat, itens, montarCatalogo } from "./cenario-catalogo";
+
+let db: PGlite;
+beforeAll(async () => {
+  db = await criarBanco();
+  await montarCenario(db);
+  await montarCatalogo(db);
+});
+beforeEach(async () => { await db.exec("begin"); });
+afterEach(async () => { await db.exec("rollback"); });
+afterAll(async () => { await db.close(); });
+
+let sessoes = 0;
+let chaves = 0;
+const chave = (p: string) => `${p}:locacao:${String(++chaves).padStart(5, "0")}`;
+async function erroDe(acao: () => Promise<unknown>): Promise<string | null> {
+  await db.exec("savepoint tentativa");
+  try {
+    await acao();
+    await db.exec("release savepoint tentativa");
+    return null;
+  } catch (e) {
+    await db.exec("rollback to savepoint tentativa");
+    await db.exec("release savepoint tentativa");
+    return (e as { code?: string }).code ?? "sem-codigo";
+  }
+}
+async function naLoja(usuario: string, unidade: string): Promise<Sessao> {
+  const s = { usuario, sessao: `4e710000-0000-4000-8000-${String(++sessoes).padStart(12, "0")}` };
+  await comoUsuario(db, s, () => db.query("select public.selecionar_unidade($1)", [unidade]));
+  return s;
+}
+const comoLoja = <T>(s: Sessao, sql: string, params: unknown[] = []) =>
+  comoUsuario(db, s, async () => (await db.query<{ v: T }>(sql, params)).rows[0]?.v as T, { criarSessao: false });
+const linhas = <T>(s: Sessao, sql: string, params: unknown[] = []) =>
+  comoUsuario(db, s, async () => (await db.query<T>(sql, params)).rows, { criarSessao: false });
+const recusa = (s: Sessao, sql: string, params: unknown[] = []) => comoUsuario(db, s, () => erroDe(() => db.query(sql, params)), { criarSessao: false });
+const um = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0] as T;
+
+const PLANO = { nome: "Galaxy A15 em 12 meses", variante_id: cat.aparelho, valor_mensal_centavos: 9_990, prazo_meses: 12, caucao_centavos: 20_000,
+  multa_bp: 200, juros_mes_bp: 100, versao_contrato: "v1" };
+const SALVAR = "select public.locacao_plano_salvar($1, $2::jsonb, $3) as v";
+const CRIAR = "select public.locacao_contrato_criar($1, $2, $3, $4, $5) as v";
+const ENTREGAR = "select public.locacao_contrato_entregar($1, $2, $3::jsonb) as v";
+const PAGO = JSON.stringify({ meio: "pix", referencia: "E2E-ficticio-0001" });
+type Contrato = { id: string; numero: number; situacao: string; repetida?: boolean; inicio?: string; proximo_vencimento?: string };
+
+let telefones = 0;
+async function clienteDaRede(s: Sessao, nome = "Cliente Fictício da Locação") {
+  return (await comoLoja<{ id: string }>(s, "select public.cliente_salvar(null, $1::jsonb, null, $2) as v",
+    [JSON.stringify({ tipo: "pessoa_fisica", nome, telefone: `4198765${String(++telefones).padStart(4, "0")}` }), chave("cliente")])).id;
+}
+async function planoDoDono(mudar: Record<string, unknown> = {}) {
+  const dono = await naLoja(ids.dono, ids.lojaA);
+  return comoLoja<string>(dono, SALVAR, [null, JSON.stringify({ ...PLANO, ...mudar }), "Plano de teste da locação"]);
+}
+/** Um contrato entregue na loja A, com o aparelho a1. */
+async function contratoAtivo(dia = 10) {
+  const plano = await planoDoDono();
+  const ana = await naLoja(ids.vendedorA, ids.lojaA);
+  const cliente = await clienteDaRede(ana);
+  const c = await comoLoja<Contrato>(ana, CRIAR, [cliente, plano, itens.a1, dia, chave("proposta")]);
+  await comoLoja<Contrato>(ana, ENTREGAR, [c.id, "assinatura-ficticia-0001", PAGO]);
+  return { plano, ana, cliente, contrato: c.id };
+}
+const parcelas = (contrato: string) => db.query<{ id: string; tipo: string; numero: number; vencimento: string; situacao: string; valor_centavos: number }>(
+  "select id, tipo, numero, vencimento::text, situacao, valor_centavos::int from public.locacao_parcelas where contrato_id = $1 order by tipo, numero", [contrato]).then((r) => r.rows);
+const item = (id: string) => um<{ situacao: string; em_estoque: boolean; unidade_id: string; condicao: string }>(
+  "select situacao, em_estoque, unidade_id, condicao from public.itens_serializados where id = $1", [id]);
+
+describe("a locação de aparelhos, fase 1 (LOC-a)", () => {
+  it("o vencimento: a 1ª na entrega; a 2ª no dia escolhido, pelo menos 20 dias depois; as outras de mês em mês", async () => {
+    const venc = async (inicio: string, dia: number, n: number) =>
+      (await um<{ v: string }>("select privado.locacao_vencimento($1::date, $2, $3)::text as v", [inicio, dia, n])).v;
+    expect(await venc("2026-12-14", 5, 1)).toBe("2026-12-14");
+    expect(await venc("2026-12-14", 5, 2)).toBe("2027-01-05");
+    expect(await venc("2026-12-14", 28, 2)).toBe("2027-01-28");
+    expect(await venc("2026-12-01", 28, 2)).toBe("2026-12-28");
+    expect(await venc("2026-12-14", 10, 3)).toBe("2027-02-10");
+    expect(await venc("2026-12-14", 10, 12)).toBe("2027-11-10");
+    // A multa uma vez e os juros por dia: R$ 99,90 com 15 dias de atraso, 2% e 1% ao mês.
+    expect((await um<{ v: number }>("select privado.locacao_valor_atualizado(9990, 200, 100, 15)::int as v")).v).toBe(9_990 + 200 + 50);
+    expect((await um<{ v: number }>("select privado.locacao_valor_atualizado(9990, 200, 100, 0)::int as v")).v).toBe(9_990);
+  });
+
+  it("só o dono cadastra planos; os limites da multa e dos juros; o vendedor vê os planos ativos", async () => {
+    const plano = await planoDoDono();
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    expect(await recusa(ana, SALVAR, [null, JSON.stringify({ ...PLANO, nome: "Outro" }), "Tentativa"])).toBe("42501");
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    for (const ruim of [{ multa_bp: 300 }, { juros_mes_bp: 150 }, { prazo_meses: 48 }, { valor_mensal_centavos: 50 }, { versao_contrato: "<v1>" }, { nome: "ab" }]) {
+      expect(await recusa(dono, SALVAR, [null, JSON.stringify({ ...PLANO, nome: "Plano ruim", ...ruim }), "Teste"]), JSON.stringify(ruim)).toBe("22023");
+    }
+    expect(await recusa(dono, SALVAR, [null, JSON.stringify({ ...PLANO, variante_id: cat.capa, nome: "Capa" }), "Teste"])).toBe("P0002");
+    expect(await recusa(dono, SALVAR, [null, JSON.stringify(PLANO), "Teste"])).toBe("23505");
+    const vistos = await linhas<{ id: string; nome: string; valor_mensal_centavos: number }>(ana, "select * from public.locacao_planos()");
+    expect(vistos.map((p) => p.id)).toEqual([plano]);
+    await comoLoja(dono, SALVAR, [plano, JSON.stringify({ ...PLANO, ativo: false }), "Plano saiu de linha"]);
+    expect(await linhas(ana, "select * from public.locacao_planos()")).toEqual([]);
+    // Outra rede não vê nem altera o plano.
+    const outro = await naLoja(ids.donoOutraOrg, ids.lojaOutraOrg);
+    expect(await linhas(outro, "select * from public.locacao_planos(false)")).toEqual([]);
+    expect(await recusa(outro, SALVAR, [plano, JSON.stringify(PLANO), "Tentativa"])).toBe("P0002");
+  });
+
+  it("a proposta: o aparelho livre da loja e do modelo do plano; a mesma chave devolve a mesma; o aparelho não aceita duas", async () => {
+    const plano = await planoDoDono();
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    const cliente = await clienteDaRede(ana);
+    const k = chave("proposta");
+    const c = await comoLoja<Contrato>(ana, CRIAR, [cliente, plano, itens.a1, 10, k]);
+    expect(c).toMatchObject({ situacao: "proposta" });
+    expect(await comoLoja<Contrato>(ana, CRIAR, [cliente, plano, itens.a1, 10, k])).toMatchObject({ id: c.id, repetida: true });
+    expect(await recusa(ana, CRIAR, [cliente, plano, itens.a1, 15, k])).toBe("OR004");
+    expect(await recusa(ana, CRIAR, [cliente, plano, itens.a1, 10, chave("proposta")])).toBe("OR002");
+    expect(await recusa(ana, CRIAR, [cliente, plano, itens.b1, 10, chave("proposta")])).toBe("P0002");
+    expect(await recusa(ana, CRIAR, [cliente, plano, itens.a2, 29, chave("proposta")])).toBe("22023");
+    expect(await recusa(ana, CRIAR, [cliente, plano, itens.chipA, 10, chave("proposta")])).toBe("22023");
+    expect(await recusa(await naLoja(ids.tecnico, ids.assistencia), CRIAR, [cliente, plano, itens.a2, 10, chave("proposta")])).toBe("42501");
+    // A proposta não mexe no estoque.
+    expect(await item(itens.a1)).toMatchObject({ situacao: "disponivel", em_estoque: true });
+  });
+
+  it("a entrega: o aparelho sai do estoque como locado, a caução e a 1ª mensalidade ficam pagas e as outras abertas", async () => {
+    const { ana, contrato } = await contratoAtivo(10);
+    expect(await item(itens.a1)).toMatchObject({ situacao: "locado", em_estoque: false, unidade_id: ids.lojaA });
+    const mov = await um<{ tipo: string; quantidade: number; referencia_tipo: string }>(
+      "select tipo, quantidade, referencia_tipo from public.estoque_movimentos where item_serializado_id = $1 order by id desc limit 1", [itens.a1]);
+    expect(mov).toEqual({ tipo: "locacao_saida", quantidade: -1, referencia_tipo: "locacao" });
+    const ps = await parcelas(contrato);
+    expect(ps).toHaveLength(13);
+    expect(ps.filter((p) => p.situacao === "paga").map((p) => `${p.tipo}${p.numero}`)).toEqual(["caucao0", "mensalidade1"]);
+    expect(ps.find((p) => p.tipo === "mensalidade" && p.numero === 2)?.vencimento.endsWith("-10")).toBe(true);
+    // Repetir a entrega devolve o mesmo; o contrato entregue não se cancela.
+    expect(await comoLoja<Contrato>(ana, ENTREGAR, [contrato, "assinatura-ficticia-0001", PAGO])).toMatchObject({ repetida: true });
+    expect(await recusa(ana, "select public.locacao_contrato_cancelar($1, 'Desistiu')", [contrato])).toBe("OR092");
+    // O aparelho locado não é vendido nem entra em outra proposta.
+    const plano2 = await planoDoDono({ nome: "Outro plano" });
+    expect(await recusa(ana, CRIAR, [await clienteDaRede(ana, "Outro Cliente Fictício"), plano2, itens.a1, 10, chave("proposta")])).toBe("OR002");
+  });
+
+  it("a entrega pede o comprovante do contrato assinado e o pagamento da entrada", async () => {
+    const plano = await planoDoDono();
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    const c = await comoLoja<Contrato>(ana, CRIAR, [await clienteDaRede(ana), plano, itens.a2, 5, chave("proposta")]);
+    expect(await recusa(ana, ENTREGAR, [c.id, "", PAGO])).toBe("22023");
+    expect(await recusa(ana, ENTREGAR, [c.id, "assinatura-ficticia", JSON.stringify({ meio: "cheque", referencia: "abc" })])).toBe("22023");
+    expect(await recusa(ana, ENTREGAR, [c.id, "assinatura-ficticia", JSON.stringify({ meio: "pix" })])).toBe("22023");
+    expect(await item(itens.a2)).toMatchObject({ situacao: "disponivel", em_estoque: true });
+    // Outra loja não acha o contrato.
+    expect(await recusa(await naLoja(ids.vendedorAB, ids.lojaB), ENTREGAR, [c.id, "assinatura-ficticia", PAGO])).toBe("P0002");
+  });
+
+  it("a baixa e o desfazer são da gerência; a carteira separa o vencido por faixa e o recebido no mês", async () => {
+    const { ana, contrato } = await contratoAtivo(10);
+    const ps = await parcelas(contrato);
+    const p2 = ps.find((p) => p.numero === 2 && p.tipo === "mensalidade")!;
+    const p3 = ps.find((p) => p.numero === 3 && p.tipo === "mensalidade")!;
+    const hoje = (await um<{ v: string }>("select privado.locacao_hoje()::text as v")).v;
+    const BAIXAR = `select public.locacao_parcela_baixar($1, $2, $3, $4, '${hoje}'::date) as v`;
+    expect(await recusa(ana, BAIXAR, [p2.id, "pix", "E2E-ficticio-0002", 9_990])).toBe("P0002");
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    expect(await recusa(dono, BAIXAR, [p2.id, "pix", "E2E-ficticio-0002", 500])).toBe("22023");
+    expect(await comoLoja(dono, BAIXAR, [p2.id, "pix", "E2E-ficticio-0002", 9_990])).toBe("paga");
+    expect(await comoLoja(dono, BAIXAR, [p2.id, "pix", "E2E-ficticio-0002", 9_990])).toBe("paga");
+    expect(await recusa(dono, BAIXAR, [p2.id, "dinheiro", "outra-ref", 9_990])).toBe("OR092");
+    expect(await comoLoja(dono, "select public.locacao_parcela_desfazer($1, 'Pix devolvido pelo banco') as v", [p2.id])).toBe("aberta");
+    // A 3ª vence 20 dias atrás (ajuste só do teste), e aparece no vencido de 16 a 30 dias, com o valor atualizado no contrato.
+    await db.query("update public.locacao_parcelas set vencimento = privado.locacao_hoje() - 20 where id = $1", [p3.id]);
+    const carteira = await linhas<{ unidade_id: string; grupo: string; quantidade: number; valor_centavos: number }>(dono, "select * from public.locacao_carteira()");
+    expect(carteira.find((g) => g.grupo === "vencido_16_a_30_dias")).toMatchObject({ unidade_id: ids.lojaA, quantidade: 1, valor_centavos: 9_990 });
+    expect(carteira.find((g) => g.grupo === "recebido_no_mes")).toMatchObject({ quantidade: 2, valor_centavos: 29_990 });
+    const ficha = await comoLoja<{ parcelas: { numero: number; tipo: string; dias_atraso: number; valor_atualizado_centavos: number | null }[] }>(
+      ana, "select public.locacao_contrato($1) as v", [contrato]);
+    expect(ficha.parcelas.find((p) => p.tipo === "mensalidade" && p.numero === 3)).toMatchObject({ dias_atraso: 20, valor_atualizado_centavos: 9_990 + 200 + 67 });
+    const lista = await linhas<{ id: string; parcelas_em_atraso: number }>(ana, "select * from public.locacao_contratos('ativo')");
+    expect(lista).toEqual([expect.objectContaining({ id: contrato, parcelas_em_atraso: 1 })]);
+    // O vendedor não vê a carteira; a gerência da loja B vê só a dela (vazia).
+    expect(await recusa(ana, "select * from public.locacao_carteira()")).toBe("42501");
+    expect(await linhas(await naLoja(ids.gerenteB, ids.lojaB), "select * from public.locacao_carteira()")).toEqual([]);
+  });
+
+  it("a devolução em outra loja: o aparelho volta conferido, as parcelas futuras caem e a vencida continua a receber", async () => {
+    const { ana, contrato } = await contratoAtivo(10);
+    const p3 = (await parcelas(contrato)).find((p) => p.numero === 3 && p.tipo === "mensalidade")!;
+    await db.query("update public.locacao_parcelas set vencimento = privado.locacao_hoje() - 3 where id = $1", [p3.id]);
+    const DEVOLVER = "select public.locacao_contrato_devolver($1, $2, $3) as v";
+    expect(await recusa(ana, DEVOLVER, [contrato, "seminovo", "Cliente devolveu"])).toBe("P0002");
+    const gerenteB = await naLoja(ids.gerenteB, ids.lojaB);
+    expect(await recusa(gerenteB, DEVOLVER, [contrato, "novo", "Cliente devolveu"])).toBe("22023");
+    const r = await comoLoja<{ situacao: string; parcelas_canceladas: number; em_aberto_centavos: number }>(gerenteB, DEVOLVER, [contrato, "seminovo", "Cliente devolveu"]);
+    expect(r).toMatchObject({ situacao: "encerrado", parcelas_canceladas: 10, em_aberto_centavos: 9_990 });
+    expect(await item(itens.a1)).toMatchObject({ situacao: "disponivel", em_estoque: true, unidade_id: ids.lojaB, condicao: "seminovo" });
+    expect(await comoLoja(gerenteB, DEVOLVER, [contrato, "seminovo", "Cliente devolveu"])).toMatchObject({ repetida: true });
+    const ps = await parcelas(contrato);
+    expect(ps.filter((p) => p.situacao === "aberta").map((p) => p.numero)).toEqual([3]);
+  });
+
+  it("cancelar a proposta: quem fez ou a gerência, com o motivo", async () => {
+    const plano = await planoDoDono();
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    const c = await comoLoja<Contrato>(ana, CRIAR, [await clienteDaRede(ana), plano, itens.a2, 5, chave("proposta")]);
+    const CANCELAR = "select public.locacao_contrato_cancelar($1, $2) as v";
+    expect(await recusa(await naLoja(ids.vendedorAB, ids.lojaA), CANCELAR, [c.id, "Tentativa"])).toBe("P0002");
+    expect(await recusa(ana, CANCELAR, [c.id, ""])).not.toBeNull();
+    expect(await comoLoja(ana, CANCELAR, [c.id, "Cliente desistiu"])).toBe("cancelado");
+    expect(await comoLoja(ana, CANCELAR, [c.id, "Cliente desistiu"])).toBe("cancelado");
+    // O aparelho fica livre para outra proposta.
+    expect(await comoLoja<Contrato>(ana, CRIAR, [await clienteDaRede(ana, "Outro Cliente Fictício"), plano, itens.a2, 5, chave("proposta")])).toMatchObject({ situacao: "proposta" });
+  });
+});
