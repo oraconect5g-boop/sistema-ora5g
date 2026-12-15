@@ -131,13 +131,16 @@ const supabase = {
     // VEL-b: o preço de todos os resultados num pedido só; perguntar um a um quebra o teste.
     if (nome === "preco_vigente") throw new Error("a busca do PDV perguntou o preço de um resultado por vez");
     if (nome === "precos_vigentes") {
-      // O preço é o da loja do turno: pedido para outra loja, não há preço. Só volta a variação que tem preço.
       const variantes = [...new Set((argumentos.p_variantes as string[] | undefined) ?? [])];
       if (variantes.some((v) => cenario.precos[v] === "falha")) return responder({ data: null, error: { code: "57014" } });
       const linhas = argumentos.p_unidade === LOJA
         ? variantes.flatMap((v) => { const preco = cenario.precos[v]; return typeof preco === "number" ? [{ variante_id: v, preco_centavos: preco }] : []; })
         : [];
       return responder({ data: linhas, error: null });
+    }
+    if (nome === "saldo_alocado_lote") {
+      const variantes = argumentos.p_variantes as string[] | undefined;
+      return responder({ data: variantes?.map((v) => ({ variante_id: v, alocado: 0 })) ?? [], error: null });
     }
     return responder({ data: null, error: { code: "PGRST202" } });
   },
@@ -335,7 +338,7 @@ describe("as idas ao banco para abrir o PDV (VEL-a)", () => {
       ["tabela:variantes"], // o catálogo: as variações do produto achado pelo nome
       ["tabela:variantes"], // a tela: os oito primeiros resultados, com o tipo do produto
       ["funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto", "tabela:itens_serializados"],
-      ["funcao:saldo_alocado", "funcao:saldo_alocado"],
+      ["funcao:saldo_alocado_lote"],
       ["fotos:assinar"],
     ]);
   });
@@ -348,7 +351,7 @@ describe("as idas ao banco para abrir o PDV (VEL-a)", () => {
       ["tabela:variantes"],
       ["tabela:variantes"],
       ["funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto", "tabela:itens_serializados"],
-      ["funcao:saldo_alocado"],
+      ["funcao:saldo_alocado_lote"],
     ]);
   });
 
@@ -361,7 +364,7 @@ describe("as idas ao banco para abrir o PDV (VEL-a)", () => {
       ["tabela:variantes"],
       ["tabela:variantes"],
       ["funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto", "tabela:itens_serializados"],
-      ["funcao:saldo_alocado"],
+      ["funcao:saldo_alocado_lote"],
     ]);
   });
 
@@ -371,7 +374,7 @@ describe("as idas ao banco para abrir o PDV (VEL-a)", () => {
       PRIMEIRA_IDA,
       ["tabela:itens_serializados"],
       ["funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto"],
-      ["funcao:saldo_alocado"],
+      ["funcao:saldo_alocado_lote"],
     ]);
   });
 

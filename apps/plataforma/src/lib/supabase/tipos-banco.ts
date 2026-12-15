@@ -11390,6 +11390,10 @@ export type Database = {
         }[]
       }
       saldo_alocado: { Args: { p_variante: string; p_origem: string; p_tipo: string }; Returns: number }
+      saldo_alocado_lote: {
+        Args: { p_variantes: string[]; p_origem: string; p_tipo: string }
+        Returns: { variante_id: string; alocado: number }[]
+      }
       saude_do_banco: { Args: { p_migracao?: string }; Returns: Json }
       selecionar_unidade: { Args: { p_unidade: string }; Returns: boolean }
       situacao_da_sessao: {

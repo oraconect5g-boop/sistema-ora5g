@@ -141,7 +141,10 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   if (precosLidos.error) throw new FalhaDoServico("precos");
   const precos = new Map<string, number | null>((precosLidos.data ?? []).map((p) => [p.variante_id, centavosDoBanco(p.preco_centavos)]));
   const alocados = resultados.length
-    ? Object.fromEntries(await Promise.all(resultados.map((id) => supabase.rpc("saldo_alocado", { p_variante: id, p_origem: unidade, p_tipo: "cd" }).then((r) => [id, Number(r.data) || 0]))))
+    ? Object.fromEntries(
+        (await supabase.rpc("saldo_alocado_lote", { p_variantes: resultados, p_origem: unidade, p_tipo: "cd" }))
+          .data?.map((r: { variante_id: string; alocado: number }) => [r.variante_id, r.alocado]) ?? []
+      )
     : {};
   // 4ª ida, só com foto: o endereço assinado de cada foto (o depósito das fotos é fechado).
   const assinadas = fotos.data.length ? await supabase.storage.from("produtos").createSignedUrls(fotos.data.map((f) => f.caminho), 3600) : { data: [], error: null };
