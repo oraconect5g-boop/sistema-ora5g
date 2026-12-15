@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  abaixoDoMinimo, buscaDeIccid, chipsQueChegaram, erroDaTransferencia, erroDosChips, iccidEmBlocos, lerPedidoDeTransferencia, separarPdvs,
-  situacaoDaLeitura, somar, type PdvDaTela,
+  abaixoDoMinimo, buscaDeIccid, chipsQueChegaram, erroDaTransferencia, erroDosChips, iccidEmBlocos, lerPedidoDeTransferencia, proximaLeitura,
+  separarPdvs, situacaoDaLeitura, somar, type PdvDaTela,
 } from "./chips";
 
 const pdv = (campos: Partial<PdvDaTela>): PdvDaTela => ({
@@ -16,7 +16,7 @@ describe("o estoque de chips da Nogle na tela (CONNECT-d)", () => {
       .toEqual(["ja_ligada", "so_loja_fisica", "sem_permissao", "falha", "falha"]);
   });
 
-  it("a última leitura: em dia até 45 minutos no horário da leitura; fora dele, a da noite vale até 10 horas", () => {
+  it("a última leitura: em dia até 45 minutos no horário da leitura; fora dele, só a das 22:00 (com 15 minutos de folga)", () => {
     // 15:00 em Brasília (18:00 UTC): no horário.
     const tarde = new Date("2026-11-24T18:00:00Z");
     expect(situacaoDaLeitura("2026-11-24T17:30:00Z", tarde)).toBe("em_dia");
@@ -25,6 +25,8 @@ describe("o estoque de chips da Nogle na tela (CONNECT-d)", () => {
     const cedo = new Date("2026-11-25T09:30:00Z");
     expect(situacaoDaLeitura("2026-11-25T01:00:00Z", cedo)).toBe("em_dia");
     expect(situacaoDaLeitura("2026-11-24T21:00:00Z", cedo)).toBe("atrasada");
+    // A das 21:30 da véspera (00:30 UTC), com 9 horas: atrasada (até 15/12, qualquer uma de até 10 horas contava como em dia).
+    expect(situacaoDaLeitura("2026-11-25T00:30:00Z", cedo)).toBe("atrasada");
     expect(situacaoDaLeitura(null, tarde)).toBe("sem_leitura");
   });
 
@@ -44,6 +46,21 @@ describe("o estoque de chips da Nogle na tela (CONNECT-d)", () => {
     expect(situacaoDaLeitura("2026-12-16T00:30:00Z", new Date("2026-12-16T10:14:00Z"))).toBe("atrasada");
     expect(situacaoDaLeitura("2026-12-16T01:00:00Z", new Date("2026-12-16T10:15:00Z"))).toBe("atrasada");
     expect(situacaoDaLeitura("2026-12-16T10:00:00Z", new Date("2026-12-16T10:15:00Z"))).toBe("em_dia");
+  });
+
+  it("a próxima leitura depois de um instante: de 30 em 30 minutos, das 7:00 às 22:00 (Brasília); depois das 22:00, às 7:00", () => {
+    // Os instantes em UTC; Brasília é 3 horas antes.
+    const casos: [string, string][] = [
+      ["2026-12-15T13:05:00Z", "2026-12-15T13:30:00.000Z"], // 10:05 → 10:30
+      ["2026-12-15T13:29:59Z", "2026-12-15T13:30:00.000Z"], // 10:29:59 → 10:30
+      ["2026-12-15T13:30:00Z", "2026-12-15T14:00:00.000Z"], // 10:30 em ponto → 11:00 (a das 10:30 pode já ter saído)
+      ["2026-12-16T00:45:00Z", "2026-12-16T01:00:00.000Z"], // 21:45 → 22:00
+      ["2026-12-16T01:00:00Z", "2026-12-16T10:00:00.000Z"], // 22:00 em ponto → 7:00 do dia seguinte
+      ["2026-12-16T02:00:00Z", "2026-12-16T10:00:00.000Z"], // 23:00 → 7:00 do dia seguinte
+      ["2026-12-16T03:10:00Z", "2026-12-16T10:00:00.000Z"], // 0:10 → 7:00 do mesmo dia
+      ["2026-12-16T09:59:30Z", "2026-12-16T10:00:00.000Z"], // 6:59:30 → 7:00
+    ];
+    for (const [depoisDe, proxima] of casos) expect(proximaLeitura(new Date(depoisDe)).toISOString(), depoisDe).toBe(proxima);
   });
 
   it("o ICCID em blocos de 4 e a busca pelo fim do número", () => {

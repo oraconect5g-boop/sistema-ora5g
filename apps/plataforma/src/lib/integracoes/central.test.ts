@@ -136,22 +136,57 @@ describe("a Nogle funcionando (15/12): a última leitura do estoque, sem segredo
   });
 
   it("em dia, atrasada (às 22:47, a das 17:00 já não conta), sem leitura e sem resposta do banco", () => {
-    expect(situacaoDaNogle({ lida_em: "2026-12-16T01:00:00Z", falhas: 0 }, NOITE))
+    expect(situacaoDaNogle({ lida_em: "2026-12-16T01:00:00Z", falhas: 0 }, NOITE, []))
       .toEqual({ tom: "sucesso", titulo: "Nogle respondendo", texto: "Última leitura do estoque às 22:00." });
-    expect(situacaoDaNogle({ lida_em: "2026-12-15T20:00:00Z", falhas: 0 }, NOITE)).toEqual({
+    expect(situacaoDaNogle({ lida_em: "2026-12-15T20:00:00Z", falhas: 0 }, NOITE, [])).toEqual({
       tom: "aviso", titulo: "Leitura do estoque atrasada",
       texto: "A última leitura do estoque da Nogle foi às 17:00; depois disso o servidor não conseguiu ler. Confira o tipo e a chave de acesso.",
     });
-    expect(situacaoDaNogle({ lida_em: null, falhas: 0 }, NOITE)).toEqual({ tom: "aviso", titulo: "Sem leitura do estoque", texto: "O servidor ainda não fez a leitura do estoque da Nogle." });
-    expect(situacaoDaNogle(null, NOITE)).toEqual({ tom: "neutro", titulo: "Situação da Nogle", texto: "Não deu para ler a situação da Nogle agora." });
+    expect(situacaoDaNogle({ lida_em: null, falhas: 0 }, NOITE, [])).toEqual({ tom: "aviso", titulo: "Sem leitura do estoque", texto: "O servidor ainda não fez a leitura do estoque da Nogle." });
+    expect(situacaoDaNogle(null, NOITE, [])).toEqual({ tom: "neutro", titulo: "Situação da Nogle", texto: "Não deu para ler a situação da Nogle agora." });
   });
 
   it("a leitura de outro dia leva a data; as partes que não responderam entram no texto", () => {
     // 06:30 do dia 16: a das 22:00 do dia 15 ainda vale (a última da noite).
     const cedo = new Date("2026-12-16T09:30:00Z");
-    expect(situacaoDaNogle({ lida_em: "2026-12-16T01:00:00Z", falhas: 2 }, cedo))
+    expect(situacaoDaNogle({ lida_em: "2026-12-16T01:00:00Z", falhas: 2 }, cedo, []))
       .toEqual({ tom: "sucesso", titulo: "Nogle respondendo", texto: "Última leitura do estoque em 15/12 às 22:00. Na última leitura, 2 partes não responderam." });
-    expect(situacaoDaNogle({ lida_em: "2026-12-14T20:00:00Z", falhas: 1 }, cedo).texto)
+    expect(situacaoDaNogle({ lida_em: "2026-12-14T20:00:00Z", falhas: 1 }, cedo, []).texto)
       .toBe("A última leitura do estoque da Nogle foi em 14/12 às 17:00; depois disso o servidor não conseguiu ler. Confira o tipo e a chave de acesso. Na última leitura, 1 parte não respondeu.");
+  });
+
+  it("revisão (15/12): a chave gravada depois da última leitura espera a leitura seguinte, sem \"respondendo\" nem \"confira o tipo\"", () => {
+    const gravada = (nome: string, gravadaEm: string) => ({ nome, final: null, gravada_em: gravadaEm, gravada_por: "Dono de teste" });
+    // A colagem errada: a última leitura às 22:01 e a chave de acesso colada às 23:00. Às 23:05, a leitura das 22:01 ainda
+    // estaria em dia pela regra da noite, mas foi feita com a chave de antes.
+    const dasDez = { lida_em: "2026-12-16T01:01:00Z", falhas: 0 };
+    const acesso = [gravada("NOGLE_ACCESS_KEY", "2026-12-16T02:00:00Z")];
+    expect(situacaoDaNogle(dasDez, new Date("2026-12-16T02:05:00Z"), [])).toMatchObject({ titulo: "Nogle respondendo" });
+    expect(situacaoDaNogle(dasDez, new Date("2026-12-16T02:05:00Z"), acesso)).toEqual({
+      tom: "info", titulo: "Esperando a próxima leitura",
+      texto: "A chave NOGLE_ACCESS_KEY foi gravada às 23:00, depois da última leitura do estoque (às 22:01). A próxima leitura, em 16/12 às 07:00, diz se a Nogle responde.",
+    });
+    // Às 7:14 a das 7:00 ainda pode chegar (a folga de 15 minutos); às 7:16 sem leitura nova, a chave nova também não leu.
+    expect(situacaoDaNogle(dasDez, new Date("2026-12-16T10:14:00Z"), acesso)).toMatchObject({ titulo: "Esperando a próxima leitura" });
+    expect(situacaoDaNogle(dasDez, new Date("2026-12-16T10:16:00Z"), acesso)).toMatchObject({ titulo: "Leitura do estoque atrasada" });
+
+    // O conserto: a última leitura às 17:00 e o tipo gravado às 22:30; às 22:31 o cartão espera a das 7:00, sem mandar
+    // conferir o tipo (a chave de acesso, gravada antes, não conta; as partes da leitura antiga também não).
+    const dasCinco = { lida_em: "2026-12-15T20:00:00Z", falhas: 1 };
+    const tipo = [gravada("NOGLE_ACCESS_KEY", "2026-12-03T20:33:49Z"), gravada("NOGLE_AUTH_KEY_TYPE", "2026-12-16T01:30:00Z")];
+    expect(situacaoDaNogle(dasCinco, new Date("2026-12-16T01:31:00Z"), tipo)).toEqual({
+      tom: "info", titulo: "Esperando a próxima leitura",
+      texto: "O tipo da chave foi gravado às 22:30, depois da última leitura do estoque (às 17:00). A próxima leitura, em 16/12 às 07:00, diz se a Nogle responde.",
+    });
+    // De dia: o tipo gravado às 10:05, com a última leitura na véspera; espera a das 10:30 até as 10:45.
+    const deDia = [gravada("NOGLE_AUTH_KEY_TYPE", "2026-12-16T13:05:00Z")];
+    expect(situacaoDaNogle(dasCinco, new Date("2026-12-16T13:06:00Z"), deDia).texto)
+      .toBe("O tipo da chave foi gravado às 10:05, depois da última leitura do estoque (em 15/12 às 17:00). A próxima leitura, às 10:30, diz se a Nogle responde.");
+    expect(situacaoDaNogle(dasCinco, new Date("2026-12-16T13:45:00Z"), deDia)).toMatchObject({ titulo: "Esperando a próxima leitura" });
+    expect(situacaoDaNogle(dasCinco, new Date("2026-12-16T13:46:00Z"), deDia)).toMatchObject({ titulo: "Leitura do estoque atrasada" });
+    // A leitura feita depois da chave volta às regras de sempre; a chave de outra integração não conta.
+    expect(situacaoDaNogle({ lida_em: "2026-12-16T13:30:00Z", falhas: 0 }, new Date("2026-12-16T13:46:00Z"), deDia)).toMatchObject({ titulo: "Nogle respondendo" });
+    expect(situacaoDaNogle(dasCinco, new Date("2026-12-16T01:31:00Z"), [gravada("ASAAS_API_KEY", "2026-12-16T01:30:00Z")]))
+      .toMatchObject({ titulo: "Leitura do estoque atrasada" });
   });
 });

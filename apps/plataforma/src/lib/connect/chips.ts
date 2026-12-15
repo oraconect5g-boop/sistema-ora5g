@@ -71,6 +71,18 @@ export function situacaoDaLeitura(lidaEm: string | null | undefined, agora: Date
   return idade <= limite ? "em_dia" : "atrasada";
 }
 
+/**
+ * A primeira leitura do estoque depois deste instante, pela mesma agenda: de 30 em 30 minutos, das 7h às 22h (Brasília).
+ * Antes das 7h, a das 7h; das 22h em diante, a das 7h do dia seguinte. A central de integrações usa para dizer quando a chave
+ * gravada depois da última leitura vai ser provada (revisão de 15/12/2026).
+ */
+export function proximaLeitura(depoisDe: Date): Date {
+  const hora = 3_600_000;
+  const noDia = minutosDoDia(depoisDe) * 60_000 + (depoisDe.getTime() % 60_000);
+  const alvo = noDia < 7 * hora ? 7 * hora : noDia >= 22 * hora ? 31 * hora : (Math.floor(noDia / (hora / 2)) + 1) * (hora / 2);
+  return new Date(depoisDe.getTime() + alvo - noDia);
+}
+
 /** "8955 1701 1033 5507 792": o ICCID em blocos de 4, para conferir no chip. */
 export const iccidEmBlocos = (iccid: string) => iccid.replace(/(\d{4})(?=\d)/g, "$1 ");
 

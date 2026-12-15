@@ -24,6 +24,24 @@ export const dynamic = "force-dynamic";
 const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
 const rotulo = "block text-sm font-medium";
 
+type Sessao = Awaited<ReturnType<typeof obterSessao>>;
+
+/**
+ * A Nogle funcionando (15/12/2026): a última leitura do estoque que o servidor gravou, a mesma da /connect/chips, só da rede
+ * da loja do turno, que é a da central (a RLS deixa quem é dono de duas redes ler as duas). Qualquer falha volta como erro,
+ * "não deu para ler": a central abre do mesmo jeito, porque é nela que se conserta a chave.
+ */
+async function ultimaLeituraDaRede({ supabase, situacao }: Sessao): Promise<{ data: unknown; error: unknown }> {
+  try {
+    const loja = await supabase.from("unidades").select("organizacao_id").eq("id", situacao.unidade_id).maybeSingle();
+    if (loja.error || !loja.data) return { data: null, error: loja.error ?? "sem loja" };
+    return await supabase.from("connect_leituras_nogle").select("lida_em, falhas").eq("organizacao_id", loja.data.organizacao_id)
+      .order("lida_em", { ascending: false }).limit(1);
+  } catch {
+    return { data: null, error: "falha" };
+  }
+}
+
 /** O nome de quem cuida de cada parte que fica fora da central (as razões vêm de @ora5g/dominio/integracoes). */
 const NOMES_FORA_DA_CENTRAL: Readonly<Record<string, string>> = {
   supabase: "Banco (Supabase)", web_push: "Avisos no celular (Web Push)", email: "E-mail (SMTP)", monitoramento: "Monitoramento de erros",
@@ -53,17 +71,11 @@ export default async function CentralDeIntegracoes({ searchParams }: {
     );
   }
 
-  const [resposta, leituras] = await Promise.all([
-    sessao.supabase.rpc("integracoes_central"),
-    // A Nogle funcionando (15/12/2026): a última leitura do estoque que o servidor gravou, a mesma da /connect/chips (o Dono
-    // lê pela RLS). Se ela falhar, a central abre do mesmo jeito: é aqui que se conserta a chave.
-    sessao.supabase.from("connect_leituras_nogle").select("lida_em, falhas").order("lida_em", { ascending: false }).limit(1)
-      .then((r) => r, () => ({ data: null, error: "falha" })),
-  ]);
+  const [resposta, leituras] = await Promise.all([sessao.supabase.rpc("integracoes_central"), ultimaLeituraDaRede(sessao)]);
   if (resposta.error) throw new FalhaDoServico("integracoes");
   const { chaves, relato } = lerCentral(resposta.data);
   const cartoes = montarCentral(CENTRAL, chaves, relato);
-  const nogle = situacaoDaNogle(ultimaLeituraDaNogle(leituras), agora());
+  const nogle = situacaoDaNogle(ultimaLeituraDaNogle(leituras), agora(), chaves);
 
   const ok = chaveDoCatalogo(OK_DA_CENTRAL, parametros.ok);
   const erro = chaveDoCatalogo(ERROS_DA_CENTRAL, parametros.erro);
@@ -78,7 +90,7 @@ export default async function CentralDeIntegracoes({ searchParams }: {
         titulo="Central de integrações"
         subtitulo="As chaves de cada integração num lugar só. A chave colada vai direto para o cofre do banco e não volta à tela: daqui em diante, só o final e a data."
       />
-      {ok && <Aviso tom="sucesso" className="mb-4" titulo={emFoco ?? undefined}>{OK_DA_CENTRAL[ok]}</Aviso>}
+      {ok && <Aviso tom={ok === "tipo_secundaria" ? "aviso" : "sucesso"} className="mb-4" titulo={emFoco ?? undefined}>{OK_DA_CENTRAL[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mb-4" titulo={emFoco ?? undefined}>{ERROS_DA_CENTRAL[erro]}</Aviso>}
       {relato === null ? (
         <Aviso tom="info" className="mb-4" titulo="O servidor ainda não conferiu as integrações">

@@ -21,13 +21,16 @@ export async function gravarChave(dados: FormData) {
   // Quem não é o Dono nem manda o valor ao banco (que recusaria do mesmo jeito).
   if (!permite(sessao, "integracoes.chaves")) redirect("/integracoes?erro=permissao");
   const { data, error } = await sessao.supabase.rpc("integracoes_gravar_chave", { p_nome: colada.nome, p_valor: colada.valor });
+  const ehTipo = colada.nome === "NOGLE_AUTH_KEY_TYPE";
   // Colar uma chave pede a senha digitada há pouco; confirmada, a pessoa volta ao cartão e cola de novo (o valor não fica
-  // guardado em lugar nenhum enquanto ela confirma).
-  if (precisaConfirmar(error)) redirect(enderecoDaConfirmacao(`/integracoes?ok=confirmada&nome=${colada.nome}${ancora}`));
+  // guardado em lugar nenhum enquanto ela confirma). O tipo da chave da Nogle não se cola: a volta pede para gravar o tipo.
+  if (precisaConfirmar(error)) redirect(enderecoDaConfirmacao(`/integracoes?ok=${ehTipo ? "confirmada_tipo" : "confirmada"}&nome=${colada.nome}${ancora}`));
   if (error) redirect(`/integracoes?erro=${erroAoGravar(error)}&nome=${colada.nome}${ancora}`);
   const trocada = ehObjeto(data) && data["trocada"] === true;
   // O e-mail dos avisos da Asaas sai do cartão depois de gravado (14/12/2026): o aviso diz isso, e não "o final e a data".
-  // O tipo da chave da Nogle (15/12/2026) é curto demais para mostrar o final: o aviso diz quando a Ora Connect o usa.
-  const ok = colada.nome === "ASAAS_EMAIL_DOS_AVISOS" ? "email" : colada.nome === "NOGLE_AUTH_KEY_TYPE" ? "tipo" : trocada ? "trocada" : "gravada";
+  // O tipo da chave da Nogle (15/12/2026) é curto demais para mostrar o final: o aviso diz quando a Ora Connect o usa e,
+  // com franquia ou pdv, que sem a chave secundária ela para.
+  const tipo = colada.valor === "marca" ? "tipo" : "tipo_secundaria";
+  const ok = colada.nome === "ASAAS_EMAIL_DOS_AVISOS" ? "email" : ehTipo ? tipo : trocada ? "trocada" : "gravada";
   redirect(`/integracoes?ok=${ok}&nome=${colada.nome}${ancora}`);
 }
