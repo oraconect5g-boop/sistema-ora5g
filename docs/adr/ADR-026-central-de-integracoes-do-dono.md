@@ -54,3 +54,15 @@ O ADR-002 dá as regras que não mudam: a chave secreta do Supabase só no worke
 
 - Os papéis não têm `update` em `vault.secrets`: a troca é sempre por `vault.update_secret`, dentro da função.
 - O nome do segredo é único no cofre inteiro: por isso o prefixo `ora.integracoes.<organização>.`.
+
+## Adendo de 15/12/2026: o tipo da chave da Nogle numa escolha fechada (ORA-CONNECT-004)
+
+O pedido do proprietário (15/12): um valor errado colado no campo do tipo da chave da Nogle (`NOGLE_AUTH_KEY_TYPE`) parou o
+worker da Ora Connect, porque o cofre vale mais que o ambiente do worker. O cartão da Nogle troca o campo livre por uma escolha
+fechada e passa a mostrar, sem segredo, se a Nogle está funcionando.
+
+1. **A escolha fechada:** marca (a da Ora, já marcada), franquia e pdv, num formulário próprio do cartão ("Escolher o tipo da chave", ou "Trocar" quando já há um); o formulário de colar fica com as outras três variáveis. Franquia e pdv ficam sempre na lista, com o aviso de que pedem a chave secundária. O tipo gravado não volta à tela (curto demais para mostrar o final): a escolha abre sempre em marca.
+2. **A central confere antes de gravar:** fora de `marca`, `franquia` e `pdv`, exatos e em minúsculas, volta com a mensagem e não vai ao banco. A regra (`ehTipoDaChaveDaNogle`, em `@ora5g/dominio/integracoes`) é a mesma do worker. A função `public.integracoes_gravar_chave` e o banco não mudam: quem chamar a função direto (só o Dono, com senha recente) ainda grava texto livre.
+3. **A Nogle funcionando:** o cartão lê a última linha de `public.connect_leituras_nogle` (a leitura do estoque, a cada 30 minutos, das 7h às 22h) com a sessão do Dono, pela RLS, e diz "Nogle respondendo", "Leitura do estoque atrasada" ou "Sem leitura do estoque", com o link para a /connect/chips. A leitura prova o login e a lista dos PDVs, não as ativações nem as recargas. Se a consulta falhar, a central abre do mesmo jeito. Fora do horário, a regra (`situacaoDaLeitura`, a mesma da /connect/chips) só aceita a leitura das 22h; antes valia qualquer uma de até 10 horas.
+4. **O log do worker:** o tipo preenchido fora da lista aparece como "NOGLE_AUTH_KEY_TYPE fora da lista (marca, franquia, pdv)", sem o valor, e a chave secundária só é pedida para franquia ou pdv. O worker continua desligado nesse caso, saindo sem erro.
+5. **O que o código não conserta:** o valor errado que já está no cofre. Publicada a mudança, o Dono grava "marca" uma vez no cartão, e a Ora Connect usa na rodada seguinte. **Reverter:** voltar o commit; nada muda no banco.

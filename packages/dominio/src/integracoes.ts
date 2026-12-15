@@ -144,6 +144,17 @@ export function ambienteDaChaveDaAsaas(chave: string): "producao" | "sandbox" | 
 /** O e-mail que a Asaas exige ao registrar o aviso (o webhook), no formato que o worker aceita; a central confere antes de gravar. */
 export const ehEmailDosAvisosDaAsaas = (valor: string) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,20}$/.test(valor);
 
+/**
+ * O tipo da chave da Nogle (o login POST /auth/token, https://docs.nogle.tech/): marca, franquia ou pdv, exatos e em
+ * minúsculas. Com marca (a da Ora, desde 24/11/2026) o login vai só com a chave de acesso; franquia e pdv pedem também a
+ * chave secundária. A mesma regra no worker e na central, que confere antes de gravar (15/12/2026: um valor fora da lista,
+ * colado na central, parou a Ora Connect).
+ */
+export const TIPOS_DA_CHAVE_DA_NOGLE = ["marca", "franquia", "pdv"] as const;
+export type TipoDaChaveDaNogle = (typeof TIPOS_DA_CHAVE_DA_NOGLE)[number];
+export const ehTipoDaChaveDaNogle = (v: unknown): v is TipoDaChaveDaNogle =>
+  typeof v === "string" && (TIPOS_DA_CHAVE_DA_NOGLE as readonly string[]).includes(v);
+
 // ---------------------------------------------------------------------------------------------------------------------
 // A conferência do worker e a situação na tela
 // ---------------------------------------------------------------------------------------------------------------------

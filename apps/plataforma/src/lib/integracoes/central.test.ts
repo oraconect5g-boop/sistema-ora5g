@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { RespostaInesperada } from "../financeiro/painel";
 import {
   CENTRAL, DESCRICOES_DA_JUNCAO, ERROS_DA_CENTRAL, NOMES_DA_CENTRAL, TAMANHO_MAXIMO, erroAoGravar, erroDoWorker, idDaCentral, lerCentral, momento,
-  outrasQueUsam, validarChave,
+  outrasQueUsam, situacaoDaNogle, ultimaLeituraDaNogle, validarChave,
 } from "./central";
 
 const CHAVE = { nome: "NOGLE_ACCESS_KEY", final: "9876", gravada_em: "2026-12-03T20:33:49.123+00:00", gravada_por: "Dono de teste" };
@@ -67,6 +67,18 @@ describe("a chave colada, antes de ir ao banco", () => {
     expect(validarChave("NOGLE_ACCESS_KEY", "chave-sem-o-comeco-da-asaas").ok).toBe(true);
   });
 
+  it("Nogle (15/12): o tipo da chave só marca, franquia ou pdv, exatos; o resto volta com o erro do tipo, sem ir ao banco", () => {
+    for (const bom of ["marca", "franquia", "pdv", " marca "]) {
+      expect(validarChave("NOGLE_AUTH_KEY_TYPE", bom), bom).toEqual({ ok: true, nome: "NOGLE_AUTH_KEY_TYPE", valor: bom.trim() });
+    }
+    for (const ruim of ["Marca", "MARCA", "marca/MVNO", "mvno", "PDV", `chave-colada-no-campo-errado-${"0".repeat(24)}`]) {
+      expect(validarChave("NOGLE_AUTH_KEY_TYPE", ruim), ruim).toEqual({ ok: false, erro: "tipo", nome: "NOGLE_AUTH_KEY_TYPE" });
+    }
+    expect(ERROS_DA_CENTRAL.tipo).toBe("O tipo da chave da Nogle é marca, franquia ou pdv. Escolha na lista: o da Ora é marca.");
+    // A chave de acesso e a secundária seguem livres (só as regras de sempre).
+    expect(validarChave("NOGLE_SECONDARY_KEY", "Marca").ok).toBe(true);
+  });
+
   it("o erro do banco vira a mensagem: sem permissão, valor recusado ou falha", () => {
     expect([erroAoGravar({ code: "42501" }), erroAoGravar({ code: "22023" }), erroAoGravar({ code: "57014" }), erroAoGravar(null)]).toEqual(["permissao", "valor", "falha", "falha"]);
     expect(ERROS_DA_CENTRAL.permissao).toBe("Só o Dono cola e troca as chaves das integrações.");
@@ -105,5 +117,41 @@ describe("as mensagens", () => {
 
   it("a data no fuso de São Paulo", () => {
     expect(momento("2026-12-03T20:33:49Z")).toBe("03/12/2026 17:33");
+  });
+});
+
+describe("a Nogle funcionando (15/12): a última leitura do estoque, sem segredo", () => {
+  // 22:47 em Brasília (01:47 UTC do dia 16): a hora do último "desligado" lido no log de 15/12.
+  const NOITE = new Date("2026-12-16T01:47:00Z");
+
+  it("a resposta da consulta: a linha mais nova, nenhuma ainda, ou nulo (erro ou forma inesperada não derrubam a central)", () => {
+    expect(ultimaLeituraDaNogle({ data: [{ lida_em: "2026-12-15T20:00:00+00:00", falhas: 0 }], error: null })).toEqual({ lida_em: "2026-12-15T20:00:00+00:00", falhas: 0 });
+    expect(ultimaLeituraDaNogle({ data: [], error: null })).toEqual({ lida_em: null, falhas: 0 });
+    const ruins = [
+      { data: null, error: { code: "57014" } }, { data: null, error: "falha" }, { data: {}, error: null }, { data: ["texto"], error: null },
+      { data: [{ lida_em: "ontem", falhas: 0 }], error: null }, { data: [{ lida_em: "2026-12-15T20:00:00Z", falhas: "2" }], error: null },
+      { data: [{ lida_em: "2026-12-15T20:00:00Z", falhas: -1 }], error: null }, { data: [{ lida_em: null, falhas: 0 }], error: null },
+    ];
+    for (const ruim of ruins) expect(ultimaLeituraDaNogle(ruim), JSON.stringify(ruim)).toBeNull();
+  });
+
+  it("em dia, atrasada (às 22:47, a das 17:00 já não conta), sem leitura e sem resposta do banco", () => {
+    expect(situacaoDaNogle({ lida_em: "2026-12-16T01:00:00Z", falhas: 0 }, NOITE))
+      .toEqual({ tom: "sucesso", titulo: "Nogle respondendo", texto: "Última leitura do estoque às 22:00." });
+    expect(situacaoDaNogle({ lida_em: "2026-12-15T20:00:00Z", falhas: 0 }, NOITE)).toEqual({
+      tom: "aviso", titulo: "Leitura do estoque atrasada",
+      texto: "A última leitura do estoque da Nogle foi às 17:00; depois disso o servidor não conseguiu ler. Confira o tipo e a chave de acesso.",
+    });
+    expect(situacaoDaNogle({ lida_em: null, falhas: 0 }, NOITE)).toEqual({ tom: "aviso", titulo: "Sem leitura do estoque", texto: "O servidor ainda não fez a leitura do estoque da Nogle." });
+    expect(situacaoDaNogle(null, NOITE)).toEqual({ tom: "neutro", titulo: "Situação da Nogle", texto: "Não deu para ler a situação da Nogle agora." });
+  });
+
+  it("a leitura de outro dia leva a data; as partes que não responderam entram no texto", () => {
+    // 06:30 do dia 16: a das 22:00 do dia 15 ainda vale (a última da noite).
+    const cedo = new Date("2026-12-16T09:30:00Z");
+    expect(situacaoDaNogle({ lida_em: "2026-12-16T01:00:00Z", falhas: 2 }, cedo))
+      .toEqual({ tom: "sucesso", titulo: "Nogle respondendo", texto: "Última leitura do estoque em 15/12 às 22:00. Na última leitura, 2 partes não responderam." });
+    expect(situacaoDaNogle({ lida_em: "2026-12-14T20:00:00Z", falhas: 1 }, cedo).texto)
+      .toBe("A última leitura do estoque da Nogle foi em 14/12 às 17:00; depois disso o servidor não conseguiu ler. Confira o tipo e a chave de acesso. Na última leitura, 1 parte não respondeu.");
   });
 });

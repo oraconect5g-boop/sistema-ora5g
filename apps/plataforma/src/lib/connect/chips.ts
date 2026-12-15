@@ -58,14 +58,17 @@ const minutosDoDia = (d: Date) => {
 
 /**
  * A última leitura está em dia? Das 7h15 às 22h15 (Brasília), a leitura de 30 em 30 minutos deixa no máximo 45 minutos de
- * idade; fora desse horário, vale a última da noite (até 10 horas).
+ * idade. Fora desse horário só vale a das 22h (a de hoje, depois das 22h15; a da véspera, antes das 7h15), com a mesma
+ * folga de 15 minutos. Até 15/12/2026 valia qualquer uma de até 10 horas, e às 22h47 a das 17h ainda contava como em dia,
+ * com o worker parado desde as 17h15.
  */
 export function situacaoDaLeitura(lidaEm: string | null | undefined, agora: Date): "sem_leitura" | "em_dia" | "atrasada" {
   if (!lidaEm) return "sem_leitura";
   const idade = (agora.getTime() - new Date(lidaEm).getTime()) / 60_000;
   const m = minutosDoDia(agora);
-  const noHorario = m >= 7 * 60 + 15 && m <= 22 * 60 + 15;
-  return idade <= (noHorario ? 45 : 10 * 60) ? "em_dia" : "atrasada";
+  const dasDez = 22 * 60;
+  const limite = m < 7 * 60 + 15 ? m + 24 * 60 - dasDez + 15 : m > dasDez + 15 ? m - dasDez + 15 : 45;
+  return idade <= limite ? "em_dia" : "atrasada";
 }
 
 /** "8955 1701 1033 5507 792": o ICCID em blocos de 4, para conferir no chip. */

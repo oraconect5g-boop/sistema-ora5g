@@ -28,6 +28,24 @@ describe("o estoque de chips da Nogle na tela (CONNECT-d)", () => {
     expect(situacaoDaLeitura(null, tarde)).toBe("sem_leitura");
   });
 
+  it("à noite só vale a leitura das 22:00 (15/12: às 22:47, a das 17:00 contava como em dia, com o worker parado)", () => {
+    // 22:47 em Brasília (01:47 UTC do dia seguinte).
+    const noite = new Date("2026-12-16T01:47:00Z");
+    expect(situacaoDaLeitura("2026-12-15T20:00:00Z", noite)).toBe("atrasada");
+    expect(situacaoDaLeitura("2026-12-16T00:30:00Z", noite)).toBe("atrasada");
+    expect(situacaoDaLeitura("2026-12-16T01:00:00Z", noite)).toBe("em_dia");
+    // Na virada das 22:15: até ela, os 45 minutos do horário; depois, só a das 22:00 (com 15 minutos de folga).
+    expect(situacaoDaLeitura("2026-12-16T00:30:00Z", new Date("2026-12-16T01:15:00Z"))).toBe("em_dia");
+    expect(situacaoDaLeitura("2026-12-16T00:30:00Z", new Date("2026-12-16T01:16:00Z"))).toBe("atrasada");
+    expect(situacaoDaLeitura("2026-12-16T01:00:00Z", new Date("2026-12-16T01:16:00Z"))).toBe("em_dia");
+    // Depois da meia-noite e até as 7:14, a das 22:00 da véspera; às 7:15, já a das 7:00.
+    expect(situacaoDaLeitura("2026-12-16T01:00:00Z", new Date("2026-12-16T05:00:00Z"))).toBe("em_dia");
+    expect(situacaoDaLeitura("2026-12-16T01:00:00Z", new Date("2026-12-16T10:14:00Z"))).toBe("em_dia");
+    expect(situacaoDaLeitura("2026-12-16T00:30:00Z", new Date("2026-12-16T10:14:00Z"))).toBe("atrasada");
+    expect(situacaoDaLeitura("2026-12-16T01:00:00Z", new Date("2026-12-16T10:15:00Z"))).toBe("atrasada");
+    expect(situacaoDaLeitura("2026-12-16T10:00:00Z", new Date("2026-12-16T10:15:00Z"))).toBe("em_dia");
+  });
+
   it("o ICCID em blocos de 4 e a busca pelo fim do número", () => {
     expect(iccidEmBlocos("8955170110335507792")).toBe("8955 1701 1033 5507 792");
     expect(buscaDeIccid("5507 792")).toBe("5507792");

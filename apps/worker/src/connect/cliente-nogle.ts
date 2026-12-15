@@ -1,12 +1,14 @@
 // Cliente da API NOGLE no worker (ADR-005). Token temporário de POST /auth/token, guardado só em
 // memória e pedido de novo uma vez quando a Nogle responde 401 (validade não documentada). As
 // credenciais vêm do ambiente do worker e nunca aparecem em log, evento ou resposta.
+import { ehTipoDaChaveDaNogle, type TipoDaChaveDaNogle } from "@ora5g/dominio/integracoes";
 import { normalizarResposta, type PedidoNogle } from "@ora5g/dominio/nogle";
 
 import type { Transporte } from "./transporte.ts";
 
-export type TipoDeChave = "franquia" | "marca" | "pdv";
-export const ehTipoDeChave = (v: unknown): v is TipoDeChave => v === "franquia" || v === "marca" || v === "pdv";
+/** O tipo da chave (marca, franquia ou pdv): a regra é a da central (@ora5g/dominio/integracoes), com os nomes de sempre. */
+export type TipoDeChave = TipoDaChaveDaNogle;
+export const ehTipoDeChave = ehTipoDaChaveDaNogle;
 export type Credenciais = { tipo: TipoDeChave; chaveAcesso: string; chaveSecundaria?: string };
 
 export type ResultadoChamada =

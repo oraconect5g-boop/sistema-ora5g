@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
-  ambienteDaChaveDaAsaas, conferirIntegracao, CONTROLES_FORA_DA_CENTRAL, ehEmailDosAvisosDaAsaas, ehNomeDaCentral, FORA_DA_CENTRAL, INTEGRACOES_DA_MATRIZ,
-  juntarCentral, montarCentral, nomesDaCentral, type ChaveGravada, type ItemDaCentral, type RelatoDaIntegracao, type RelatoDoWorker,
+  ambienteDaChaveDaAsaas, conferirIntegracao, CONTROLES_FORA_DA_CENTRAL, ehEmailDosAvisosDaAsaas, ehNomeDaCentral, ehTipoDaChaveDaNogle, FORA_DA_CENTRAL,
+  INTEGRACOES_DA_MATRIZ, juntarCentral, montarCentral, nomesDaCentral, TIPOS_DA_CHAVE_DA_NOGLE, type ChaveGravada, type ItemDaCentral, type RelatoDaIntegracao,
+  type RelatoDoWorker,
 } from "./integracoes";
 
 type Api = { id: string; variaveis: string[]; quem_fornece: string };
@@ -123,6 +124,13 @@ describe("a situação de cada cartão", () => {
     const [c] = montarCentral([NOGLE], [chave("NOGLE_API_BASE_URL"), chave("NOGLE_AUTH_KEY_TYPE"), chave("NOGLE_ACCESS_KEY")], null);
     expect(c).toMatchObject({ situacao: "ligada", faltando: [] });
     expect(c?.variaveis.find((v) => v.nome === "NOGLE_SECONDARY_KEY")).toMatchObject({ opcional: true, noCofre: null });
+  });
+
+  it("o tipo da chave da Nogle (15/12/2026): só marca, franquia ou pdv, exatos e em minúsculas; a escolha começa pelo da Ora", () => {
+    expect(TIPOS_DA_CHAVE_DA_NOGLE).toEqual(["marca", "franquia", "pdv"]);
+    for (const bom of TIPOS_DA_CHAVE_DA_NOGLE) expect(ehTipoDaChaveDaNogle(bom), bom).toBe(true);
+    const ruins: unknown[] = ["Marca", "MARCA", " marca", "marca ", "marca/MVNO", "mvno", "PDV", "", `chave-colada-no-campo-errado-${"0".repeat(24)}`, null, undefined, 1];
+    for (const ruim of ruins) expect(ehTipoDaChaveDaNogle(ruim), JSON.stringify(ruim)).toBe(false);
   });
 });
 

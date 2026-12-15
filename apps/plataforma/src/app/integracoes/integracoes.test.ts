@@ -3,7 +3,7 @@
 // documentação, o final da chave e nunca o valor) e o que a ação manda ao banco. As regras do banco (o cofre, a
 // auditoria sem o valor, os papéis) estão provadas em packages/banco/src/central-de-integracoes.test.ts.
 import { isValidElement, type ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const LOJA = "00000000-0000-4000-8000-0000000000cc";
 const DONO = "00000000-0000-4000-8000-0000000000aa";
@@ -14,11 +14,15 @@ const cenario = vi.hoisted(() => ({
   vinculos: [] as { papel: string; escopo: string; unidade_id: string | null }[],
   chamadas: [] as { nome: string; argumentos: Record<string, unknown> }[],
   respostas: {} as Record<string, { data: unknown; error: null | { code: string; message?: string } }>,
+  /** As tabelas lidas pela sessão (15/12: a última leitura do estoque da Nogle) e a resposta delas; "lanca": a consulta lança. */
+  consultas: [] as string[],
+  leituras: { data: [], error: null } as { data: unknown; error: unknown } | "lanca",
 }));
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
 vi.mock("next/navigation", () => ({ redirect: (destino: string) => { throw new Error(`redirecionou para ${destino}`); } }));
 
+type Consulta = { select: () => Consulta; order: () => Consulta; limit: () => Promise<unknown> };
 const sessaoFicticia = {
   get molde() { return { permissoes: { has: (p: string) => cenario.permissoes.has(p) }, nome: "Dono de teste", vinculos: cenario.vinculos, pendencias: { aprovacoes: 0, notas: 0 } }; },
   usuario: { id: DONO },
@@ -27,6 +31,15 @@ const sessaoFicticia = {
     rpc: async (nome: string, argumentos: Record<string, unknown> = {}) => {
       cenario.chamadas.push({ nome, argumentos });
       return cenario.respostas[nome] ?? { data: null, error: null };
+    },
+    from: (tabela: string) => {
+      cenario.consultas.push(tabela);
+      const { leituras } = cenario;
+      const consulta: Consulta = {
+        select: () => consulta, order: () => consulta,
+        limit: () => (leituras === "lanca" ? Promise.reject(new Error("rede fora do ar")) : Promise.resolve(leituras)),
+      };
+      return consulta;
     },
   },
 };
@@ -39,12 +52,14 @@ import { RespostaInesperada } from "../../lib/financeiro/painel";
 import { gravarChave } from "./acoes";
 import CentralDeIntegracoes from "./page";
 
+/** Os componentes da própria tela, que os ajudantes abaixo chamam para ver o que eles mostram. */
+const DA_TELA = ["CartaoDaIntegracao", "LinhaDaVariavel", "ConfigurarAsaas", "ConfigurarTipoDaNogle"];
 /** O texto da árvore; os componentes da própria tela são chamados para ver o que eles mostram. */
 function texto(v: unknown): string {
   if (Array.isArray(v)) return v.map(texto).join(" ");
   if (typeof v === "string" || typeof v === "number") return String(v);
   if (isValidElement<Record<string, unknown>>(v)) {
-    if (typeof v.type === "function" && ["CartaoDaIntegracao", "LinhaDaVariavel", "ConfigurarAsaas"].includes(v.type.name)) return texto((v.type as (p: unknown) => unknown)(v.props));
+    if (typeof v.type === "function" && DA_TELA.includes(v.type.name)) return texto((v.type as (p: unknown) => unknown)(v.props));
     return Object.values(v.props).map(texto).join(" ");
   }
   if (v && typeof v === "object") return Object.values(v).map(texto).join(" ");
@@ -54,7 +69,7 @@ function texto(v: unknown): string {
 function elementos(v: unknown, filtro: (e: ReactElement<Record<string, unknown>>) => boolean): ReactElement<Record<string, unknown>>[] {
   if (Array.isArray(v)) return v.flatMap((x) => elementos(x, filtro));
   if (!isValidElement<Record<string, unknown>>(v)) return [];
-  if (typeof v.type === "function" && ["CartaoDaIntegracao", "LinhaDaVariavel", "ConfigurarAsaas"].includes(v.type.name)) return elementos((v.type as (p: unknown) => unknown)(v.props), filtro);
+  if (typeof v.type === "function" && DA_TELA.includes(v.type.name)) return elementos((v.type as (p: unknown) => unknown)(v.props), filtro);
   return [...(filtro(v) ? [v] : []), ...Object.values(v.props).flatMap((p) => elementos(p, filtro))];
 }
 const arvore = async (parametros: Record<string, string> = {}) => await CentralDeIntegracoes({ searchParams: Promise.resolve(parametros) }) as ReactElement;
@@ -80,7 +95,10 @@ beforeEach(() => {
   cenario.vinculos = [{ papel: "gerente", escopo: "unidade", unidade_id: LOJA }];
   cenario.chamadas = [];
   cenario.respostas = { integracoes_central: CENTRAL_VAZIA };
+  cenario.consultas = [];
+  cenario.leituras = { data: [], error: null };
 });
+afterEach(() => { vi.useRealTimers(); });
 
 describe("quem abre a central", () => {
   it("gerente (e qualquer papel sem a permissão): o aviso, sem perguntar nada ao banco", async () => {
@@ -89,6 +107,7 @@ describe("quem abre a central", () => {
     expect(t).toContain("Só o Dono cola e troca as chaves das integrações.");
     expect(t).not.toContain("O banco desta instalação");
     expect(cenario.chamadas).toEqual([]);
+    expect(cenario.consultas).toEqual([]);
   });
 
   it("o Dono num banco ainda sem a central (sem a permissão): o aviso diz que as chaves continuam no servidor", async () => {
@@ -97,12 +116,14 @@ describe("quem abre a central", () => {
     expect(t).toContain("Sem permissão");
     expect(t).toContain("O banco desta instalação ainda não tem a central de integrações");
     expect(cenario.chamadas).toEqual([]);
+    expect(cenario.consultas).toEqual([]);
   });
 
   it("o Dono: a central, um cartão por integração da matriz", async () => {
     comoDono();
     const t = await tela();
     expect(cenario.chamadas).toEqual([{ nome: "integracoes_central", argumentos: {} }]);
+    expect(cenario.consultas).toEqual(["connect_leituras_nogle"]);
     for (const nome of ["Nogle (Ora Connect)", "Asaas (Pix, cartão e link de pagamento)", "WhatsApp Business Platform (Cloud API)", "Mercado Livre", "Emissor fiscal (NFC-e, NF-e, NFS-e)"]) {
       expect(t).toContain(nome);
     }
@@ -145,13 +166,17 @@ describe("o que a central mostra", () => {
     expect(t).toContain("NOGLE_ACCESS_KEY (trocar)");
     const formularios = elementos(raiz, (e) => e.type === "form");
     // Um formulário por integração da central (12 desde a IA pela API da Claude, 04/12; ADR-031); a Asaas tem dois enquanto
-    // falta o e-mail dos avisos (14/12: o ambiente sai da chave, sem campo): a chave de API e o e-mail.
-    expect(formularios.length).toBe(13);
+    // falta o e-mail dos avisos (14/12: o ambiente sai da chave, sem campo): a chave de API e o e-mail; a Nogle tem dois desde
+    // 15/12: o tipo da chave (a escolha fechada) e as outras chaves.
+    expect(formularios.length).toBe(14);
     expect(formularios.every((f) => f.props.action === gravarChave)).toBe(true);
     const campos = elementos(raiz, (e) => e.type === "input" && e.props.name === "valor");
-    // Toda chave vai num campo de senha; o e-mail dos avisos da Asaas não é segredo.
-    expect(campos.map((c) => c.props.type).sort()).toEqual(["email", ...Array<string>(12).fill("password")]);
-    expect(campos.every((c) => c.props.autoComplete === "off" && c.props.defaultValue === undefined && c.props.value === undefined)).toBe(true);
+    // Toda chave vai num campo de senha; o e-mail dos avisos da Asaas não é segredo, nem o tipo da chave da Nogle (três rádios
+    // com o valor fixo da lista).
+    expect(campos.map((c) => c.props.type).sort()).toEqual(["email", ...Array<string>(12).fill("password"), "radio", "radio", "radio"]);
+    const digitados = campos.filter((c) => c.props.type !== "radio");
+    expect(digitados.every((c) => c.props.autoComplete === "off" && c.props.defaultValue === undefined && c.props.value === undefined)).toBe(true);
+    expect(campos.filter((c) => c.props.type === "radio").map((c) => c.props.value)).toEqual(["marca", "franquia", "pdv"]);
   });
 
   it("com a conferência do servidor: ligada, com erro e o que já está no servidor", async () => {
@@ -279,6 +304,85 @@ describe("o que a central mostra", () => {
     // Os outros cartões seguem com o formulário de antes.
     expect(await tela()).toContain("Colar ou trocar uma chave");
   });
+
+  it("o cartão da Nogle (15/12): o tipo da chave numa escolha fechada, com marca marcado; o formulário de colar fica sem ele", async () => {
+    const cartaoDaNogle = async (parametros: Record<string, string> = {}) =>
+      elementos(await arvore(parametros), (e) => e.type === "li" && e.props.id === "integracao-nogle")[0];
+    const valorDo = (f: unknown, nome: string) => elementos(f, (e) => e.type === "input" && e.props.name === nome)[0]?.props.value;
+    const abertos = (cartao: unknown) => elementos(cartao, (e) => e.type === "details" && e.props.open === true);
+
+    const semNada = await cartaoDaNogle();
+    const [doTipo, deColar, ...outros] = elementos(semNada, (e) => e.type === "form");
+    if (!doTipo || !deColar) throw new Error("faltou um formulário no cartão da Nogle");
+    expect(outros).toEqual([]);
+    expect([doTipo.props.action, valorDo(doTipo, "integracao"), valorDo(doTipo, "nome")]).toEqual([gravarChave, "nogle", "NOGLE_AUTH_KEY_TYPE"]);
+    const radios = elementos(doTipo, (e) => e.type === "input" && e.props.name === "valor");
+    expect(radios.map((r) => [r.props.type, r.props.value, r.props.defaultChecked])).toEqual([["radio", "marca", true], ["radio", "franquia", false], ["radio", "pdv", false]]);
+    expect(texto(doTipo)).toContain("o da Ora, sem chave secundária");
+    expect(texto(doTipo)).toContain("Franquia e pdv pedem a chave secundária");
+    expect(texto(semNada)).toContain("Escolher o tipo da chave");
+    // O formulário de colar: as outras três, sem o tipo; abre na primeira que falta.
+    const select = elementos(deColar, (e) => e.type === "select")[0];
+    expect(elementos(select, (e) => e.type === "option").map((o) => o.props.value)).toEqual(["NOGLE_API_BASE_URL", "NOGLE_ACCESS_KEY", "NOGLE_SECONDARY_KEY"]);
+    expect(select?.props.defaultValue).toBe("NOGLE_API_BASE_URL");
+    expect(abertos(semNada)).toEqual([]);
+    // A lista do cartão segue mostrando o tipo (falta, na central ou no servidor).
+    expect(elementos(semNada, (e) => e.type === "code").map((e) => e.props.children)).toContain("NOGLE_AUTH_KEY_TYPE");
+
+    // O tipo recusado volta com a escolha aberta e a mensagem; a chave secundária volta no formulário de colar.
+    const recusado = await arvore({ erro: "tipo", nome: "NOGLE_AUTH_KEY_TYPE" });
+    expect(texto(recusado)).toContain("O tipo da chave da Nogle é marca, franquia ou pdv. Escolha na lista: o da Ora é marca.");
+    const doRecusado = elementos(recusado, (e) => e.type === "li" && e.props.id === "integracao-nogle")[0];
+    expect(abertos(doRecusado).length).toBe(1);
+    expect(texto(abertos(doRecusado))).toContain("Tipo da chave");
+    const naSecundaria = await cartaoDaNogle({ ok: "gravada", nome: "NOGLE_SECONDARY_KEY" });
+    expect(abertos(naSecundaria).length).toBe(1);
+    expect(elementos(abertos(naSecundaria), (e) => e.type === "select")[0]?.props.defaultValue).toBe("NOGLE_SECONDARY_KEY");
+    // Gravado (no cofre ou só no servidor), o tipo se troca; o valor não volta à tela e a escolha abre de novo em marca.
+    cenario.respostas.integracoes_central = {
+      data: { chaves: [{ nome: "NOGLE_AUTH_KEY_TYPE", final: null, gravada_em: "2026-12-15T20:15:00Z", gravada_por: "Dono de teste" }], relato: null }, error: null,
+    };
+    const gravado = await cartaoDaNogle({ ok: "tipo", nome: "NOGLE_AUTH_KEY_TYPE" });
+    expect(texto(gravado)).toContain("Trocar o tipo da chave");
+    expect(elementos(gravado, (e) => e.type === "input" && e.props.type === "radio" && e.props.defaultChecked === true).map((r) => r.props.value)).toEqual(["marca"]);
+    expect(await tela({ ok: "tipo", nome: "NOGLE_AUTH_KEY_TYPE" })).toContain("Tipo gravado; a Ora Connect usa na próxima rodada, em até 1 minuto.");
+  });
+
+  it("o cartão da Nogle (15/12): se a Nogle funciona, pela última leitura do estoque; a leitura que falha não derruba a central", async () => {
+    // 22:47 em Brasília, como no log de 15/12 (o worker parado desde as 17:15).
+    vi.useFakeTimers({ now: new Date("2026-12-16T01:47:00Z"), toFake: ["Date"] });
+    const cartao = async () => elementos(await arvore(), (e) => e.type === "li" && e.props.id === "integracao-nogle")[0];
+    const linkDosChips = (c: unknown) => elementos(c, (e) => e.props.href === "/connect/chips").length;
+
+    cenario.leituras = { data: [{ lida_em: "2026-12-16T01:00:00+00:00", falhas: 0 }], error: null };
+    const emDia = await cartao();
+    expect(texto(emDia)).toContain("Nogle respondendo");
+    expect(texto(emDia)).toContain("Última leitura do estoque às 22:00.");
+    expect(linkDosChips(emDia)).toBe(1);
+
+    cenario.leituras = { data: [{ lida_em: "2026-12-15T20:00:00+00:00", falhas: 2 }], error: null };
+    const atrasada = texto(await cartao());
+    expect(atrasada).toContain("Leitura do estoque atrasada");
+    expect(atrasada).toContain("A última leitura do estoque da Nogle foi às 17:00; depois disso o servidor não conseguiu ler. Confira o tipo e a chave de acesso.");
+    expect(atrasada).toContain("Na última leitura, 2 partes não responderam.");
+
+    cenario.leituras = { data: [], error: null };
+    expect(texto(await cartao())).toContain("O servidor ainda não fez a leitura do estoque da Nogle.");
+
+    // A leitura com erro do banco, ou que lança: a central abre do mesmo jeito, com o aviso no cartão da Nogle.
+    for (const falha of [{ data: null, error: { code: "42501" } }, "lanca"] as const) {
+      cenario.leituras = falha;
+      const t = await tela();
+      expect(t).toContain("Não deu para ler a situação da Nogle agora.");
+      expect(t).toContain("Asaas (Pix, cartão e link de pagamento)");
+    }
+
+    // Só o cartão da Nogle tem a linha.
+    cenario.leituras = { data: [{ lida_em: "2026-12-16T01:00:00+00:00", falhas: 0 }], error: null };
+    const asaas = elementos(await arvore(), (e) => e.type === "li" && e.props.id === "integracao-pagamento_online")[0];
+    expect(texto(asaas)).not.toContain("leitura do estoque");
+    expect(linkDosChips(asaas)).toBe(0);
+  });
 });
 
 describe("a ação de colar a chave", () => {
@@ -318,6 +422,18 @@ describe("a ação de colar a chave", () => {
         .toBe("/integracoes?ok=email&nome=ASAAS_EMAIL_DOS_AVISOS#integracao-pagamento_online");
     }
     expect(await tela({ ok: "email", nome: "ASAAS_EMAIL_DOS_AVISOS" })).toContain("E-mail de avisos gravado. Ele sai do cartão");
+  });
+
+  it("Nogle (15/12): o tipo da chave só da lista; marca vai ao banco como marca e volta com o aviso do tipo", async () => {
+    for (const ruim of ["Marca", "mvno", COLADA]) {
+      expect(await gravar({ integracao: "nogle", nome: "NOGLE_AUTH_KEY_TYPE", valor: ruim }), ruim).toBe("/integracoes?erro=tipo&nome=NOGLE_AUTH_KEY_TYPE#integracao-nogle");
+    }
+    expect(cenario.chamadas).toEqual([]);
+    for (const trocada of [false, true]) {
+      cenario.respostas.integracoes_gravar_chave = { data: { nome: "NOGLE_AUTH_KEY_TYPE", final: null, gravada_em: "2026-12-15T20:15:00Z", trocada }, error: null };
+      expect(await gravar({ integracao: "nogle", nome: "NOGLE_AUTH_KEY_TYPE", valor: "marca" })).toBe("/integracoes?ok=tipo&nome=NOGLE_AUTH_KEY_TYPE#integracao-nogle");
+    }
+    expect(cenario.chamadas).toEqual(Array(2).fill({ nome: "integracoes_gravar_chave", argumentos: { p_nome: "NOGLE_AUTH_KEY_TYPE", p_valor: "marca" } }));
   });
 
   it("quem não é o Dono nem manda o valor ao banco", async () => {

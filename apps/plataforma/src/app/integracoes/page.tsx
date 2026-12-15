@@ -1,14 +1,19 @@
 import { BookOpen, KeyRound, OctagonAlert, PlugZap, ServerCog, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
-import { CONTROLES_FORA_DA_CENTRAL, FORA_DA_CENTRAL, montarCentral, type CartaoDaCentral, type VariavelNoCartao } from "@ora5g/dominio/integracoes";
+import {
+  CONTROLES_FORA_DA_CENTRAL, FORA_DA_CENTRAL, montarCentral, TIPOS_DA_CHAVE_DA_NOGLE, type CartaoDaCentral, type TipoDaChaveDaNogle, type VariavelNoCartao,
+} from "@ora5g/dominio/integracoes";
 
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Indicador, ListaDados, Progresso, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
+import { agora } from "../../lib/formato";
 import {
   CENTRAL, ERRO_DA_ASAAS, ERROS_DA_CENTRAL, NOMES_DA_CENTRAL, OK_DA_CENTRAL, SITUACOES, TAMANHO_MAXIMO, erroDoWorker, lerCentral, momento, outrasQueUsam,
+  situacaoDaNogle, ultimaLeituraDaNogle, type SituacaoDaNogle,
 } from "../../lib/integracoes/central";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 import { gravarChave } from "./acoes";
@@ -48,10 +53,17 @@ export default async function CentralDeIntegracoes({ searchParams }: {
     );
   }
 
-  const resposta = await sessao.supabase.rpc("integracoes_central");
+  const [resposta, leituras] = await Promise.all([
+    sessao.supabase.rpc("integracoes_central"),
+    // A Nogle funcionando (15/12/2026): a última leitura do estoque que o servidor gravou, a mesma da /connect/chips (o Dono
+    // lê pela RLS). Se ela falhar, a central abre do mesmo jeito: é aqui que se conserta a chave.
+    sessao.supabase.from("connect_leituras_nogle").select("lida_em, falhas").order("lida_em", { ascending: false }).limit(1)
+      .then((r) => r, () => ({ data: null, error: "falha" })),
+  ]);
   if (resposta.error) throw new FalhaDoServico("integracoes");
   const { chaves, relato } = lerCentral(resposta.data);
   const cartoes = montarCentral(CENTRAL, chaves, relato);
+  const nogle = situacaoDaNogle(ultimaLeituraDaNogle(leituras), agora());
 
   const ok = chaveDoCatalogo(OK_DA_CENTRAL, parametros.ok);
   const erro = chaveDoCatalogo(ERROS_DA_CENTRAL, parametros.erro);
@@ -87,7 +99,7 @@ export default async function CentralDeIntegracoes({ searchParams }: {
       <ul className="mt-4 grid gap-4 lg:grid-cols-2">
         {cartoes.map((cartao) => (
           <li key={cartao.item.id} id={`integracao-${cartao.item.id}`} className="min-w-0 scroll-mt-24">
-            <CartaoDaIntegracao cartao={cartao} emFoco={emFoco} />
+            <CartaoDaIntegracao cartao={cartao} emFoco={emFoco} nogle={cartao.item.id === "nogle" ? nogle : undefined} />
           </li>
         ))}
       </ul>
@@ -105,10 +117,11 @@ export default async function CentralDeIntegracoes({ searchParams }: {
   );
 }
 
-function CartaoDaIntegracao({ cartao, emFoco }: { cartao: CartaoDaCentral; emFoco: string | null }) {
+function CartaoDaIntegracao({ cartao, emFoco, nogle }: { cartao: CartaoDaCentral; emFoco: string | null; nogle?: SituacaoDaNogle }) {
   const { item, situacao, faltando, erro, conferidaEm, aConferir } = cartao;
   const selo = SITUACOES[situacao];
   const ehAsaas = item.id === "pagamento_online";
+  const ehNogle = item.id === "nogle";
   // Asaas (14/12/2026): o ambiente sai da chave e o e-mail dos avisos só aparece enquanto falta ou com o cartão em erro (um
   // e-mail torto, gravado antes ou posto no servidor, precisa de onde ser trocado); gravado e sem erro, fica só a chave de API.
   const escondeEmail = ehAsaas && situacao !== "com_erro";
@@ -116,7 +129,11 @@ function CartaoDaIntegracao({ cartao, emFoco }: { cartao: CartaoDaCentral; emFoc
   const obrigatorias = variaveis.filter((v) => !v.opcional);
   const presentes = obrigatorias.filter((v) => v.noCofre || v.noServidor).length;
   const focoAqui = emFoco !== null && item.variaveis.includes(emFoco);
-  const primeira = focoAqui ? emFoco : (faltando[0] ?? item.variaveis[0]);
+  // Nogle (15/12/2026): o tipo da chave tem a escolha fechada dele; o formulário de colar fica com as outras variáveis.
+  const colaveis = ehNogle ? variaveis.filter((v) => v.nome !== "NOGLE_AUTH_KEY_TYPE") : variaveis;
+  const naColagem = (nome: string) => colaveis.some((v) => v.nome === nome);
+  const focoNaColagem = emFoco !== null && naColagem(emFoco);
+  const primeira = focoNaColagem ? emFoco : (faltando.find(naColagem) ?? colaveis[0]?.nome);
   return (
     <Cartao
       titulo={<span className="flex flex-wrap items-center gap-2">{item.nome}<Selo tom={selo.tom} ponto>{selo.texto}</Selo></span>}
@@ -136,6 +153,12 @@ function CartaoDaIntegracao({ cartao, emFoco }: { cartao: CartaoDaCentral; emFoc
         {conferidaEm ? `Conferida pelo servidor em ${momento(conferidaEm)}.` : "Ainda não conferida pelo servidor."}
         {aConferir && conferidaEm && " Há chave colada depois: a próxima conferência diz se ela liga."}
       </p>
+      {nogle && (
+        <Aviso tom={nogle.tom} titulo={nogle.titulo} className="mt-3">
+          {nogle.texto}{" "}
+          <Link href="/connect/chips" className="font-semibold underline underline-offset-2">Ver os chips na Nogle</Link>
+        </Aviso>
+      )}
       <p className="mt-3 text-sm">
         {item.documentacao ? (
           <a href={item.documentacao} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-acao underline-offset-2 hover:underline">
@@ -151,7 +174,9 @@ function CartaoDaIntegracao({ cartao, emFoco }: { cartao: CartaoDaCentral; emFoc
       </ul>
 
       {ehAsaas ? <ConfigurarAsaas variaveis={variaveis} emFoco={emFoco} /> : (
-      <details className="group mt-3 rounded-xl border border-borda/70" open={focoAqui}>
+      <>
+      {ehNogle && <ConfigurarTipoDaNogle variavel={variaveis.find((v) => v.nome === "NOGLE_AUTH_KEY_TYPE")} aberto={emFoco === "NOGLE_AUTH_KEY_TYPE"} />}
+      <details className="group mt-3 rounded-xl border border-borda/70" open={focoNaColagem}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-acao">
           <KeyRound aria-hidden className="size-4" /> Colar ou trocar uma chave
         </summary>
@@ -159,7 +184,7 @@ function CartaoDaIntegracao({ cartao, emFoco }: { cartao: CartaoDaCentral; emFoc
           <input type="hidden" name="integracao" value={item.id} />
           <label className={rotulo}>Variável
             <select name="nome" required defaultValue={primeira} className={campo}>
-              {variaveis.map((v) => <option key={v.nome} value={v.nome}>{v.noCofre ? `${v.nome} (trocar)` : v.nome}</option>)}
+              {colaveis.map((v) => <option key={v.nome} value={v.nome}>{v.noCofre ? `${v.nome} (trocar)` : v.nome}</option>)}
             </select>
           </label>
           <label className={rotulo}>Chave
@@ -172,8 +197,48 @@ function CartaoDaIntegracao({ cartao, emFoco }: { cartao: CartaoDaCentral; emFoc
           <Botao type="submit" enquanto="Gravando…"><KeyRound aria-hidden className="size-4" /> Gravar no cofre</Botao>
         </form>
       </details>
+      </>
       )}
     </Cartao>
+  );
+}
+
+/** O que cada tipo da chave da Nogle quer dizer (os valores e a ordem são os da regra do worker, em @ora5g/dominio/integracoes). */
+const NOTAS_DOS_TIPOS_DA_NOGLE = {
+  marca: "o da Ora, sem chave secundária",
+  franquia: "pede a chave secundária",
+  pdv: "pede a chave secundária",
+} satisfies Record<TipoDaChaveDaNogle, string>;
+
+// Nogle (15/12/2026): o tipo da chave é uma escolha fechada, com o da Ora (marca) já marcado, no lugar do campo livre (um
+// valor fora da lista parou a Ora Connect); o servidor confere de novo antes de gravar. O tipo gravado não volta à tela
+// (curto demais para mostrar o final), então a escolha abre sempre em marca.
+function ConfigurarTipoDaNogle({ variavel, aberto }: { variavel: VariavelNoCartao | undefined; aberto: boolean }) {
+  const temTipo = variavel !== undefined && (variavel.noCofre !== null || variavel.noServidor);
+  return (
+    <details className="group mt-3 rounded-xl border border-borda/70" open={aberto}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-acao">
+        <KeyRound aria-hidden className="size-4" /> {temTipo ? "Trocar o tipo da chave" : "Escolher o tipo da chave"}
+      </summary>
+      <form action={gravarChave} className="grid gap-3 px-3 pb-3">
+        <input type="hidden" name="integracao" value="nogle" />
+        <input type="hidden" name="nome" value="NOGLE_AUTH_KEY_TYPE" />
+        <fieldset className="space-y-2">
+          <legend className={rotulo}>Tipo da chave</legend>
+          {TIPOS_DA_CHAVE_DA_NOGLE.map((tipo) => (
+            <label key={tipo} className="flex min-h-11 items-center gap-3 rounded-botao border border-borda px-3 py-2 text-sm has-[:checked]:border-acao has-[:checked]:bg-acao/5">
+              <input type="radio" name="valor" value={tipo} defaultChecked={tipo === "marca"} required className="size-4 shrink-0 accent-acao" />
+              <span className="min-w-0"><span className="font-semibold">{tipo}</span>{`: ${NOTAS_DOS_TIPOS_DA_NOGLE[tipo]}`}</span>
+            </label>
+          ))}
+        </fieldset>
+        <p className="text-xs text-suave">
+          Franquia e pdv pedem a chave secundária (NOGLE_SECONDARY_KEY, em “Colar ou trocar uma chave”): sem ela, a Ora Connect
+          para. Gravar pede a senha digitada nos últimos 30 minutos.
+        </p>
+        <Botao type="submit" enquanto="Gravando…"><KeyRound aria-hidden className="size-4" /> Gravar o tipo</Botao>
+      </form>
+    </details>
   );
 }
 
