@@ -47,7 +47,7 @@ Migration `20261109134507_devolucao_e_troca` (aplicada no `ora5g-dev`, md5 confe
 2. **Valor devolvido** de cada item = preço × quantidade menos a parte do desconto, acumulada (devolver aos poucos não deixa sobra de centavo). O reembolso soma exatamente esse valor.
 3. **Reembolso** só nos meios que a venda usou e até o que cada um pagou (menos o já devolvido): dinheiro sai do caixa de quem devolve; cartão e Pix ficam como estorno a fazer na maquininha ou no banco; ou o valor vira **vale-troca** (crédito na rede, sem dinheiro).
 4. **Troca:** o vale-troca é um meio de pagamento novo (`vale_troca`), informado pelo número do vale no campo do comprovante; paga a nova venda até o saldo, com a diferença em qualquer outro meio; não dá troco; o cancelamento da nova venda devolve o saldo ao vale.
-5. **Estoque:** aparelho, chip e acessório voltam pelo livro (`devolucao`), com a condição informada (novo, seminovo, avariado).
+5. **Estoque:** aparelho, chip e acessório voltam pelo livro (`devolucao`), com a condição informada (novo, seminovo, avariado). Desde 15/12, o avariado fica reservado para o DEFEITOS (ver o adendo de 15/12/2026).
 6. **Proteções:** venda financiada (PayJoy/Aiva) não tem devolução parcial (OR016, use o cancelamento total); venda com devolução não é cancelada inteira (OR017, devolvem-se os itens que restam); serviço com operação da Ora Connect viva não se devolve (OR013); vale inexistente ou sem saldo é recusado (OR018); a mesma chave devolve o mesmo resultado (OR004 com outro conteúdo).
 7. **Fiscal (ADR-006):** venda com nota emitida abre um pedido de **nota de devolução** na fila; nota ainda não emitida recebe o aviso de emitir só o que ficou.
 8. **Pendente (D-026):** a política comercial de troca e devolução (prazo, estado aceito, quem decide). O sistema registra e controla; não decide quem tem direito.
@@ -63,7 +63,7 @@ Migration `20261109190240_integridade_vendas_lote2`, aplicada no `ora5g-dev` com
 5. **Estoque no cancelamento (#51):** nada volta sozinho. Cada aparelho, chip e acessório fica em **retorno a conferir** (`venda_retornos`). A gerência confere em `conferir_retorno`: se o item voltou, informa o IMEI/ICCID (precisa ser o do item vendido) e a condição, e o item volta ao estoque pelo livro; se não voltou, explica e o item fica fora do estoque. Chip com ativação viva na Ora Connect impede o cancelamento (OR013): chip usado não volta como virgem. A devolução parcial também passou a exigir o IMEI/ICCID conferido.
 6. **Ordem das travas (#53):** `decidir_aprovacao` trava a venda antes da aprovação, a mesma ordem das demais funções.
 7. **Valor ilegível (#52):** fundo de troco e desconto vazios ou ilegíveis voltam com erro, sem chamar o banco. Zero se digita (0,00).
-8. **Fica para o #60:** item devolvido como avariado volta à loja com a condição registrada. A passagem para o local DEFEITOS, fora do estoque vendável, vem com as transferências.
+8. **Fica para o #60:** item devolvido como avariado volta à loja com a condição registrada. A passagem para o local DEFEITOS, fora do estoque vendável, vem com as transferências. Feita em 15/12/2026 para a devolução do balcão (ver o adendo de 15/12/2026); o cancelamento com retorno ainda devolve o avariado ao disponível.
 
 ## Adendo de 18/11/2026 — As formas de pagamento como o proprietário descreveu (lote PDV-c; D-050)
 
@@ -136,3 +136,14 @@ Migration `20261124103408_taxa_das_financeiras_no_resultado` (aplicada no `ora5g
 4. **A venda cancelada sai,** como no cartão e no Pix: o pagamento dela não está mais "confirmado", e o acerto com a financeira fica no estorno da venda.
 5. **As "taxas" do resultado são a soma das duas partes** (cartão e Pix; financeiras), e a conta das linhas não mudou: a tela de antes continuou fechando entre a migration e a publicação, e a nova separa as duas linhas.
 6. **Fica de fora:** o imposto sobre a venda calculado (o contador e o emissor fiscal) e a comissão (D-014).
+
+## Adendo de 15/12/2026 — O avariado devolvido vai para o DEFEITOS (ORA-INV-010)
+
+Migration `20261215100100_avariado_vai_para_defeitos` (com reversão; vai ao banco só com o sim do proprietário). Testes: `packages/banco/src/devolucao.test.ts`, `apps/plataforma/src/lib/vendas/regras.test.ts` e `apps/plataforma/src/app/vendas/comprovante-rodadas.test.ts`.
+
+1. **A devolução do balcão (`devolver_itens`) com a condição "avariado"** abre, na mesma transação, a transferência da loja da venda para o DEFEITOS da rede (ADR-007): `transferencia_solicitar` reserva a quantidade na loja e, no aparelho e no chip, `transferencia_separar` troca essa reserva pela do IMEI/ICCID devolvido. O item fica na loja, reservado, até a loja enviar em Transferências; a venda não o leva (OR001 na quantidade, OR002 no IMEI).
+2. **O novo e o seminovo** continuam voltando ao disponível da loja, com a condição registrada.
+3. **A rede precisa de um só DEFEITOS ativo** (a unidade do tipo `excecao`). Sem ele, ou com mais de um, a devolução avariada é recusada (OR080) e nada fica gravado; a tela pede para acertar o cadastro em Gestão → Lojas.
+4. **Quem devolve** continua sendo a gerência (`venda.cancelar`: dono e gerente), que tem `estoque.transferir` para abrir e separar a transferência. Na auditoria, a transferência leva o motivo da devolução.
+5. **Fica para depois, com o sim do proprietário:** o cancelamento com retorno (`conferir_retorno`), a devolução do site (`loja_devolucao_aprovar`) e a locação (`locacao_contrato_devolver`) ainda devolvem o avariado ao disponível. Cancelar a transferência em Transferências também devolve o item ao disponível da loja.
+6. **Reverter:** a reversão volta o texto anterior de `devolver_itens` e apaga a função nova; as transferências já abertas ficam (a loja envia ou a gerência cancela).

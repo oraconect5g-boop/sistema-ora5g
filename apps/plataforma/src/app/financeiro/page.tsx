@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { BaixarPlanilha } from "../../componentes/BaixarPlanilha";
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, FiltroSegmentado, TituloPagina } from "../../componentes/ui";
 import { podeVerFinanceiro } from "../../lib/acesso/menu";
@@ -85,6 +86,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
         subtitulo="Vendas, pagamentos registrados e movimentação dos caixas, somados no banco. Pagamento registrado não é dinheiro liquidado: só o conciliado com o extrato foi visto cair na conta."
         acao={<BaixarPlanilha endereco={href({ pagina: undefined }, "/financeiro/exportar")} rotulo={`Exportar ${VISOES[visao].rotulo.toLowerCase()}`} />}
       />
+      <Guias tela="financeiro" ativa="/financeiro" sessao={sessao} loja={escopo.chave === turno.id ? null : escopo.chave} />
       <div className="mb-4 flex flex-col gap-3">
         <FiltroSegmentado rotulo="Período" opcoes={ORDEM_DOS_PERIODOS.map((p: PeriodoFinanceiro) => ({ href: href({ periodo: p === "hoje" ? undefined : p, pagina: undefined }), rotulo: PERIODOS_FINANCEIROS[p].rotulo, ativo: p === periodo }))} />
         {daRede && (

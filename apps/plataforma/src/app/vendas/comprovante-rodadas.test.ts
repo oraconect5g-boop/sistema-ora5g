@@ -279,3 +279,16 @@ describe("o nome de quem vendeu no comprovante", () => {
     expect(await comprovante()).toContain("Vendedor: —");
   });
 });
+
+// ORA-INV-010 (15/12): o item devolvido avariado vai para o DEFEITOS da rede (o banco abre a transferência).
+describe("a devolução do avariado no comprovante", () => {
+  it("o formulário da devolução diz que o avariado vai para o DEFEITOS; a recusa sem um só DEFEITOS vira a mensagem do catálogo", async () => {
+    cenario.permissoes = new Set(["venda.registrar", "venda.cancelar"]);
+    expect(await comprovante()).toContain("O item devolvido como avariado não volta para a venda: fica reservado nesta loja numa transferência para o DEFEITOS, que segue em Transferências");
+    const recusada = texto(await Venda({ params: Promise.resolve({ id: VENDA }), searchParams: Promise.resolve({ erro: "defeitos" }) } as never) as ReactElement);
+    expect(recusada).toContain("O item avariado vai para o DEFEITOS, e a rede precisa ter um só local DEFEITOS ativo.");
+    // Sem a devolução (quem não é da gerência), a frase não aparece.
+    cenario.permissoes = new Set(["venda.registrar"]);
+    expect(await comprovante()).not.toContain("DEFEITOS");
+  });
+});

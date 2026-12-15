@@ -4,7 +4,8 @@
 //
 // GRAVA de verdade, só na Santa Cândida (teste):
 // - a nota: o Vendedor (teste) vende uma capa (R$ 79,00 em dinheiro) e pede a nota no comprovante, sem nome nem CPF; o
-//   Gerente (teste) aprova na fila de Notas fiscais e depois cancela o pedido, com o motivo. Nenhuma nota é emitida: o
+//   Dono (teste) aprova na fila de Notas fiscais e depois cancela o pedido, com o motivo (desde 15/12, ORA-FISC-002, só o
+//   dono aprova nota, pela regra do dono de 28/11; o Gerente (teste) só vê o aviso da fila). Nenhuma nota é emitida: o
 //   sistema não fala com o fisco (a emissão é registrada à mão, com a chave de acesso, e a prova não registra nenhuma);
 // - as metas: o gerente define a meta de novembro da loja (R$ 5.000,00 de vendido líquido) e a do vendedor (R$ 2.000,00),
 //   com o motivo; o vendedor vê a meta no painel de Metas e as vendas, os cancelamentos e as devoluções do mês no extrato.
@@ -16,7 +17,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { arquivoDasContas, noAr } from "./contas-de-teste";
 import { cancelarVendaAberta, CAPA, cartao, concluir, horaDeBrasilia, novaVenda, pagar, pdvComCaixaAberto, porNoCarrinho } from "./pdv-real";
-import { comPessoas, GERENTE_A, LOJA_A, VENDEDOR } from "./telas-reais";
+import { comPessoas, DONO, GERENTE_A, LOJA_A, VENDEDOR } from "./telas-reais";
 
 const MARCA = "teste automático da nota e das metas";
 
@@ -36,13 +37,14 @@ async function definirVendidoLiquido(g: Page, alvo: string | RegExp, valor: stri
 test.describe("o pedido de nota sem emitir e as metas do mês na loja de teste (J3-e)", () => {
   test.skip(!arquivoDasContas || !noAr, "só no servidor, contra o site no ar (ORA_E2E_URL e ORA_E2E_CONTAS)");
 
-  test("o vendedor pede a nota, o gerente aprova e cancela o pedido; o gerente define as metas e o vendedor confere", async ({ browser }) => {
+  test("o vendedor pede a nota, o dono aprova e cancela o pedido; o gerente define as metas e o vendedor confere", async ({ browser }) => {
     test.skip(test.info().project.name !== "celular-360", "basta uma vez, no celular");
     test.setTimeout(300_000);
     const vez = horaDeBrasilia();
-    await comPessoas(browser, [[VENDEDOR], [GERENTE_A]], async (pessoas) => {
+    await comPessoas(browser, [[VENDEDOR], [GERENTE_A], [DONO, LOJA_A]], async (pessoas) => {
       const v = pessoas[VENDEDOR] as Page;
       const g = pessoas[GERENTE_A] as Page;
+      const d = pessoas[DONO] as Page;
 
       const { endereco, numero } = await test.step("o vendedor vende uma capa em dinheiro", async () => {
         await pdvComCaixaAberto(v);
@@ -58,21 +60,26 @@ test.describe("o pedido de nota sem emitir e as metas do mês na loja de teste (
       await test.step("o vendedor pede a nota no comprovante, sem nome nem CPF", async () => {
         await v.goto(endereco);
         await cartao(v, "Nota fiscal").getByRole("button", { name: "Pedir nota fiscal" }).click();
-        await expect(v.getByText("Nota pedida: aparece na fila do dono e do gerente.")).toBeVisible();
+        await expect(v.getByText("Nota pedida: aparece na fila do dono.")).toBeVisible();
       });
 
-      await test.step("o gerente aprova na fila de Notas fiscais, sem emitir, e cancela o pedido", async () => {
+      await test.step("o gerente não tem a fila de Notas fiscais: só o dono aprova (ORA-FISC-002)", async () => {
         await g.goto("/notas");
-        const pedido = () => cartao(g, "Fila").getByRole("listitem").filter({ has: g.getByRole("link", { name: new RegExp(`^Venda nº ${numero} · `) }) });
+        await expect(g.getByText("A fila de notas é do dono.")).toBeVisible();
+      });
+
+      await test.step("o dono aprova na fila de Notas fiscais, sem emitir, e cancela o pedido", async () => {
+        await d.goto("/notas");
+        const pedido = () => cartao(d, "Fila").getByRole("listitem").filter({ has: d.getByRole("link", { name: new RegExp(`^Venda nº ${numero} · `) }) });
         await expect(pedido()).toHaveCount(1);
         await pedido().getByRole("button", { name: "Aprovar" }).click();
-        await expect(g.getByText("Nota aprovada. Emita no portal e registre a chave de acesso aqui.")).toBeVisible();
+        await expect(d.getByText("Nota aprovada. Emita no portal e registre a chave de acesso aqui.")).toBeVisible();
         await expect(pedido().getByRole("button", { name: "Aprovar" })).toHaveCount(0);
         const cancelar = pedido().locator("details").filter({ hasText: "Cancelar pedido" });
         await cancelar.locator("summary").click();
         await cancelar.getByLabel("Motivo").fill(`${MARCA}: a prova não emite nota (${vez})`);
         await cancelar.getByRole("button", { name: "Cancelar" }).click();
-        await expect(g.getByText("Pedido de nota cancelado.")).toBeVisible();
+        await expect(d.getByText("Pedido de nota cancelado.")).toBeVisible();
         await expect(pedido()).toHaveCount(0);
       });
 

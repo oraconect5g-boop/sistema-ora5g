@@ -1,4 +1,4 @@
-import { RadioTower, ShieldCheck } from "lucide-react";
+import { RadioTower, ShieldCheck, Tag } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -6,8 +6,13 @@ import { NOMES_DAS_OPERACOES, TIPOS_OPERACAO } from "@ora5g/dominio/nogle";
 
 import { MoldeReal } from "../../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, DicaDeRolagem, Selo } from "../../../componentes/ui";
+import { permite } from "../../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../../lib/acesso/sessao";
+import { lerPrecosDaOra } from "../../../lib/connect/preco-da-ora";
+import { lerReferenciasDaNogle } from "../../../lib/connect/referencias";
 import { ERROS_DO_CONNECT } from "../../../lib/connect/regras";
+import { centavosDoBanco } from "../../../lib/dinheiro";
+import { brl } from "../../../lib/formato";
 import { FUNCOES_NOGLE } from "../../../integracoes/nogle/catalogo";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../../lib/parametros";
 import { habilitarOperacao } from "../acoes";
@@ -22,7 +27,8 @@ const QUEM = { loja: "Loja", gestao: "Dono e gerentes", administracao: "Administ
 
 // Lote CONNECT-m (25/11/2026): a aba "Integração Nogle" da demonstração, com os dados reais: a liberação de cada operação
 // (com a evidência na auditoria), as listas oficiais carregadas, a conciliação e todas as funções da coleção oficial da
-// Nogle (62) com a aba da Ora em que cada uma aparece.
+// Nogle (62) com a aba da Ora em que cada uma aparece. T3f (ORA-CAT-004, 15/12): o preço de venda da Ora na ativação de cada
+// plano nesta loja, ao lado do valor da Nogle, com o caminho para mudar (a tela de preços, só para quem altera preço).
 export default async function Integracao({ searchParams }: { searchParams: Promise<{ erro?: ValorDeParametro; ok?: ValorDeParametro }> }) {
   const parametros = await searchParams;
   const erro = chaveDoCatalogo(ERROS_DO_CONNECT, parametros.erro);
@@ -32,11 +38,14 @@ export default async function Integracao({ searchParams }: { searchParams: Promi
   if (!gere && !integra) {
     return <MoldeReal sessao={sessao} largura={LARGURA_DA_CONNECT}><CabecalhoConnect sessao={sessao} aba="integracao" /><Aviso tom="aviso" className="mt-4">A integração com a Nogle é do dono, dos gerentes e de quem cuida das integrações.</Aviso></MoldeReal>;
   }
-  const [habilitacoes, referencias] = await Promise.all([
+  const [habilitacoes, referencias, planos, precosDaOra] = await Promise.all([
     sessao.supabase.from("connect_habilitacoes").select("tipo, habilitada, evidencia, alterado_em"),
     sessao.supabase.from("connect_referencias").select("tipo").eq("ativo", true).limit(5000),
+    lerReferenciasDaNogle(sessao.supabase, ["plano"]),
+    lerPrecosDaOra(sessao.supabase, sessao.situacao.unidade_id as string),
   ]);
-  if (habilitacoes.error || referencias.error) throw new FalhaDoServico("connect_integracao");
+  if (habilitacoes.error || referencias.error || !planos || !precosDaOra) throw new FalhaDoServico("connect_integracao");
+  const alteraPreco = permite(sessao, "preco.alterar");
   const habilitada = new Map(habilitacoes.data.map((h) => [h.tipo, h]));
   const contar = (tipo: string) => referencias.data.filter((r) => r.tipo === tipo).length;
   return (
@@ -77,6 +86,34 @@ export default async function Integracao({ searchParams }: { searchParams: Promi
             </form>
           </Cartao>
         )}
+        <Cartao titulo="Preço de venda da Ora (ativação)" icone={Tag} className="xl:self-start"
+          subtitulo={`O que ${sessao.situacao.unidade_nome ?? "esta loja"} cobra no Vender pela ativação de cada plano`}>
+          {planos.plano.length === 0 ? (
+            <p className="text-sm text-suave">Os planos da Nogle ainda não foram carregados pelo servidor.</p>
+          ) : (
+            <ul className="divide-y divide-borda text-sm">
+              {planos.plano.map((p) => {
+                const ora = precosDaOra.get(p.codigo);
+                return (
+                  <li key={p.codigo} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+                    <span className="min-w-0 font-medium">{p.nome}</span>
+                    <span className="numeros flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="text-xs text-suave">{`Nogle ${brl(centavosDoBanco(p.valor_centavos ?? 0))}`}</span>
+                      <span className="font-semibold">{typeof ora?.preco_centavos === "number" ? `Ora ${brl(centavosDoBanco(ora.preco_centavos))}` : "Ora: sem preço no caixa"}</span>
+                      {alteraPreco && ora && (
+                        <Link href={`/produtos/precos?variante=${ora.variante}`} className="inline-flex min-h-9 items-center font-semibold text-acao"
+                          aria-label={`Alterar o preço da Ora do plano ${p.nome}`}>Alterar</Link>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="mt-3 text-xs text-suave">
+            O preço da Ora é o do serviço de ativação no caixa{alteraPreco ? ": em Alterar, escolha a rede inteira ou uma loja só" : "; quem muda é quem altera preços"}. O valor da Nogle vem da lista dela e não muda aqui; no Pix da Nogle pago direto pelo cliente, vale o da Nogle.
+          </p>
+        </Cartao>
       </div>
       <Cartao className="mt-4" titulo="Todas as funções da Nogle e onde aparecem na Ora" subtitulo={`As ${FUNCOES_NOGLE.length} funções da coleção oficial (docs.nogle.tech), cada uma na sua aba`} corpo="p-0">
         <DicaDeRolagem />

@@ -133,7 +133,7 @@ describe("conciliação das notas (L10b)", () => {
 
   it("sem permissão: o aviso; sem a função no banco: indisponível; resposta que não fecha: falha, sem número", async () => {
     cenario.respostas.notas_conciliacao = { data: null, error: { code: "42501" } };
-    expect(await tela()).toContain("A conciliação das notas é do dono e do gerente");
+    expect(await tela()).toContain("A conciliação das notas é do dono.");
     cenario.respostas.notas_conciliacao = { data: null, error: { code: "PGRST202" } };
     let t = await tela();
     expect(t).toContain("a conciliação das notas (migration conciliacao_fiscal)");

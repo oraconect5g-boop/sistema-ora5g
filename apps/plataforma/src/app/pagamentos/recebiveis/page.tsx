@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { Guias } from "../../../componentes/Guias";
 import { MoldeReal } from "../../../componentes/MoldeReal";
 import { Aviso, TituloPagina } from "../../../componentes/ui";
 import { permite } from "../../../lib/acesso/molde";
@@ -30,6 +31,7 @@ export default async function Recebiveis({ searchParams }: { searchParams: Promi
         titulo="Recebíveis"
         subtitulo="O que as maquininhas, o Pix direto na conta e as financeiras ainda devem a cada loja e o que já caiu na conta. Sem contrato verificado das maquininhas e das financeiras, a idade é contada desde a venda e a diferença é a que o extrato mostrou, não a taxa contratada."
       />
+      <Guias tela="financeiro" ativa="/pagamentos/recebiveis" sessao={sessao} loja={filtro.loja} />
       <ConteudoRecebiveis leitura={leitura} filtro={filtro} />
     </MoldeReal>
   );

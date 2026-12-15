@@ -6,8 +6,8 @@
 // formulário o que veio da busca anterior e ninguém mexeu (o que a pessoa digitou ou editou fica), para a revisão não levar os
 // dados de um cliente com o documento de outro. Mudar só a formatação (os pontos, o traço) não apaga nada.
 import {
-  cidadeDeReferencia, documentoParaBuscar, ERROS_DO_CADASTRO, listaDosCampos, planoDePreenchimento, type CampoDoCadastro, type CampoNaTela,
-  type CamposDoFormulario, type ErroDoCadastro, type EstadoDoCadastro,
+  cidadeDeReferencia, documentoParaBuscar, ERROS_DO_CADASTRO, listaDosCampos, ORIGEM_CONFERENCIA_DO_CPF, planoDePreenchimento, type CampoDoCadastro,
+  type CampoNaTela, type CamposDoFormulario, type ErroDoCadastro, type EstadoDoCadastro,
 } from "./cadastro-da-nogle";
 
 export type AvisoDaBusca = { tom: "info" | "sucesso" | "aviso" | "perigo"; linhas: string[] };
@@ -31,6 +31,10 @@ export const SEM_RESPOSTA = "A Nogle não respondeu a tempo: tente de novo ou pr
 export const DADOS_DO_ANTERIOR_APAGADOS = (campos: string) =>
   `O documento mudou: saiu o que veio da Nogle para o documento anterior (${campos}). O que você digitou ou editou ficou.`;
 export const DADOS_DO_ANTERIOR_EDITADOS = "O documento mudou: os dados que vieram da Nogle para o documento anterior já tinham sido editados e ficaram. Confira com o cliente.";
+// T3d (ORA-CONNECT-007, 15/12): sem cadastro na Nogle e com CPF, o nome e o nascimento vêm da conferência do CPF na Nogle.
+export const SEM_CADASTRO_PELA_CONFERENCIA = "A Nogle não tem cadastro com este CPF.";
+export const PREENCHIDO_PELA_CONFERENCIA = (campos: string) =>
+  `Preenchido pela conferência do CPF na Nogle: ${campos}. Confira com o cliente e corrija se precisar.`;
 const soDigitos = (texto: string) => texto.replace(/\D/g, "");
 
 export function criarBuscaDoCadastro(modo: ModoDaBusca, campos: CamposDoFormulario, deps: DependenciasDaBusca, opcoes = { intervaloMs: 1_500, tentativas: 40 }) {
@@ -61,7 +65,9 @@ export function criarBuscaDoCadastro(modo: ModoDaBusca, campos: CamposDoFormular
   function concluir(estado: Exclude<EstadoDoCadastro, { estado: "esperando" }>, documento: string) {
     if (estado.estado === "descartada") return deps.mostrar({ tom: "aviso", linhas: [DESCARTADA_NO_BANCO] });
     if (estado.estado === "falhou") return deps.mostrar({ tom: "perigo", linhas: [estado.mensagem] });
-    if (estado.estado === "nao_encontrado") {
+    // T3d: o que veio da conferência do CPF não é cadastro: no cadastro novo, pode cadastrar.
+    const daConferencia = estado.estado === "achado" && estado.origem === ORIGEM_CONFERENCIA_DO_CPF;
+    if (estado.estado === "nao_encontrado" || (daConferencia && modo === "avisar")) {
       return deps.mostrar(modo === "avisar"
         ? { tom: "sucesso", linhas: ["Não há cadastro na Nogle com este documento: pode cadastrar."] }
         : { tom: "info", linhas: ["A Nogle não tem cadastro com este documento: preencha os dados do cliente."] });
@@ -75,11 +81,17 @@ export function criarBuscaDoCadastro(modo: ModoDaBusca, campos: CamposDoFormular
       preenchidos = { documento, campos: [...(preenchidos?.documento === documento ? preenchidos.campos : []), ...plano.preencher] };
     }
     const linhas: string[] = [];
-    if (plano.preencher.length) linhas.push(`Preenchido com o cadastro da Nogle: ${listaDosCampos(plano.preencher.map((p) => p.campo))}. Confira com o cliente e corrija se precisar.`);
+    const preenchidosAgora = listaDosCampos(plano.preencher.map((p) => p.campo));
+    if (daConferencia) {
+      // Só o nome e o nascimento podem vir: o resto o vendedor preenche com o cliente.
+      linhas.push(SEM_CADASTRO_PELA_CONFERENCIA);
+      linhas.push(plano.preencher.length ? PREENCHIDO_PELA_CONFERENCIA(preenchidosAgora) : "A conferência do CPF na Nogle não trouxe nada novo para preencher.");
+    } else if (plano.preencher.length) linhas.push(`Preenchido com o cadastro da Nogle: ${preenchidosAgora}. Confira com o cliente e corrija se precisar.`);
     else linhas.push("A Nogle achou o cadastro, mas nada novo para preencher.");
     if (plano.mantidos.length) linhas.push(`Mantido o que já estava no formulário: ${listaDosCampos(plano.mantidos)}.`);
     if (plano.naoCouberam.length) linhas.push(`Não coube no campo (confira à mão): ${listaDosCampos(plano.naoCouberam)}.`);
-    if (plano.naoVieram.length) linhas.push(`A Nogle não mandou: ${listaDosCampos(plano.naoVieram)}.`);
+    if (daConferencia) linhas.push("Preencha o resto dos dados do cliente.");
+    else if (plano.naoVieram.length) linhas.push(`A Nogle não mandou: ${listaDosCampos(plano.naoVieram)}.`);
     const cidade = cidadeDeReferencia(estado.cadastro);
     if (cidade) linhas.push(`Cidade no cadastro da Nogle: ${cidade}. Escolha a cidade na lista.`);
     deps.mostrar({ tom: plano.preencher.length ? "sucesso" : "info", linhas });

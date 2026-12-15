@@ -9,7 +9,7 @@ import {
   centavosDeValorNogle, diaDoRelatorio, interpretarConsulta, interpretarConsultaPagamento, interpretarEnvio, lerChips, lerPdvs, lerReferencias, materialDoEsim, pixCopiaECola, lerRelatorio,
   montarConsulta, montarPedido, montarPedidoDoRelatorio, PEDIDO_DO_ESTOQUE_DA_MVNO, PEDIDO_DOS_PDVS, pedidoDoEstoqueDoPdv, tipoDeChip,
   conferirTransferencia, lerRespostaDaTransferencia, pedidoDaTransferencia,
-  documentoMascarado, lerCadastroParaPreencher, lerRespostaDaConsulta, pedidoDaConsulta, TIPOS_DE_CONSULTA,
+  documentoMascarado, lerCadastroParaPreencher, lerConferenciaDoCpfParaPreencher, lerRespostaDaConsulta, ORIGEM_CONFERENCIA_DO_CPF, pedidoDaConsulta, TIPOS_DE_CONSULTA,
   ehConsultaComposta, lerParteDoRelatorio, PARAMETRO_DA_CONSULTA, lerRespostaDaAcao, pedidoDaAcao, TIPOS_DE_ACAO, type AcaoParaEnviar, pedidoDaPortabilidade, pedidoDasLinhasDoCliente, pedidoDasTransacoesDaLinha, pedidoDoCliente,
   type ChipDaNogle, type OperacaoParaConsultar, type OperacaoParaEnviar, type ParametroDaConsulta, type TransferenciaParaEnviar,
 } from "./nogle";
@@ -881,5 +881,46 @@ describe("o cadastro do cliente na Nogle para preencher (AUD-f)", () => {
   it("a resposta parcial: só o que veio", () => {
     const r = lerCadastroParaPreencher("00000000000", 200, { retorno: true, mensagem: "", cliente: { cpf: "00000000000", nome: "Fulano da Silva" } }, HOJE);
     expect(r).toEqual({ situacao: "respondida", mensagem: "", resposta: { nome: "Fulano da Silva" } });
+  });
+});
+
+// T3d (ORA-CONNECT-007): sem cadastro, o nome e o nascimento pela conferência do CPF, com o exemplo oficial da /validar/cpf.
+describe("o nome e o nascimento pela conferência do CPF, sem cadastro (T3d)", () => {
+  const HOJE = new Date("2026-12-15T12:00:00Z");
+  const oficial = exemplo("/validar/cpf") as { valido: boolean; data: Record<string, unknown> };
+  const com = (data: Record<string, unknown>, valido = true) => ({ valido, data: { ...oficial.data, ...data } });
+
+  it("o pedido é a POST /validar/cpf da coleção oficial, só com o CPF", () => {
+    expect(pedidoDaConsulta("validar_cpf", "000.000.000-00", HOJE)).toEqual({ metodo: "POST", caminho: "/validar/cpf", corpo: { cpf: "00000000000" } });
+    expect(rota("/validar/cpf").request.method).toBe("POST");
+  });
+
+  it("o exemplo oficial: só o nome (o titular) e o nascimento, com a origem; a idade fica de fora", () => {
+    expect(lerConferenciaDoCpfParaPreencher("00000000000", 200, oficial, HOJE)).toEqual({ situacao: "respondida", mensagem: "", resposta: {
+      nome: "Nome do Cliente", nascimento: "2002-01-01", origem: ORIGEM_CONFERENCIA_DO_CPF,
+    } });
+  });
+
+  it("a Nogle conferiu outro CPF: nada é preenchido", () => {
+    expect(lerConferenciaDoCpfParaPreencher("12345678909", 200, oficial, HOJE)).toEqual({ situacao: "falhou", mensagem: "A Nogle conferiu outro CPF: nada foi preenchido." });
+    expect(lerConferenciaDoCpfParaPreencher("00000000000", 200, com({ cpf: undefined }), HOJE)).toMatchObject({ situacao: "falhou" });
+  });
+
+  it("o CPF que a Nogle não valida, sem nada que sirva, a falha e o acesso recusado", () => {
+    expect(lerConferenciaDoCpfParaPreencher("00000000000", 200, com({}, false), HOJE)).toEqual({ situacao: "nao_encontrada", mensagem: "A Nogle não tem cadastro com este documento." });
+    expect(lerConferenciaDoCpfParaPreencher("00000000000", 200, com({ titular: "", nascimento: "0000-00-00" }), HOJE)).toMatchObject({ situacao: "nao_encontrada" });
+    expect(lerConferenciaDoCpfParaPreencher("00000000000", 422, { message: "CPF inválido", errors: { cpf: ["CPF inválido"] } }, HOJE))
+      .toEqual({ situacao: "nao_encontrada", mensagem: "CPF inválido" });
+    expect(lerConferenciaDoCpfParaPreencher("00000000000", 200, { valido: true }, HOJE)).toMatchObject({ situacao: "falhou" });
+    expect(lerConferenciaDoCpfParaPreencher("00000000000", 503, null, HOJE)).toMatchObject({ situacao: "falhou" });
+    expect(lerConferenciaDoCpfParaPreencher("00000000000", 401, { message: "Unauthenticated." }, HOJE)).toMatchObject({ situacao: "falhou" });
+  });
+
+  it("nada é deduzido: o nascimento impossível e o nome comprido ou com quebra de linha ficam de fora", () => {
+    expect(lerConferenciaDoCpfParaPreencher("00000000000", 200, com({ nascimento: "2030-01-01" }), HOJE).resposta)
+      .toEqual({ nome: "Nome do Cliente", origem: ORIGEM_CONFERENCIA_DO_CPF });
+    expect(lerConferenciaDoCpfParaPreencher("00000000000", 200, com({ titular: "N".repeat(121) }), HOJE).resposta)
+      .toEqual({ nascimento: "2002-01-01", origem: ORIGEM_CONFERENCIA_DO_CPF });
+    expect(lerConferenciaDoCpfParaPreencher("00000000000", 200, com({ titular: "Nome\ndo Cliente" }), HOJE).resposta?.nome).toBeUndefined();
   });
 });

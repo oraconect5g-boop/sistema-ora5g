@@ -622,6 +622,15 @@ const CASOS: Record<string, Caso> = {
   },
   "disponibilidade_na_rede(uuid)": { leitura: true, A: () => ["select * from public.disponibilidade_na_rede($1)", [cat.aparelho]] },
   "encerrar_vinculo(uuid,text)": { A: () => ["select public.encerrar_vinculo($1, 'Tentativa')", [alvo.vinculoAB]], semPermissao: true },
+  // T5e (ORA-ORG-002): mudar o vendedor de loja, do dono e do gerente (o gerente, só o vendedor da loja do turno), e a lista
+  // dos vendedores da loja para a tela do gerente. O vendedor da loja A é o "sem permissão"; o dono de outra rede não alcança.
+  "equipe_mover_vendedor(uuid,uuid,text)": {
+    A: () => ["select public.equipe_mover_vendedor($1, $2, 'Tentativa')", [alvo.vinculoAB, ids.lojaC]], semPermissao: true,
+  },
+  "equipe_vendedores_da_loja(uuid)": {
+    leitura: true, A: () => ["select * from public.equipe_vendedores_da_loja($1)", [ids.lojaA]],
+    B: () => ["select * from public.equipe_vendedores_da_loja($1)", [ids.lojaB]], semPermissao: true,
+  },
   // Entrada de mercadoria (L4a): estoque.receber na loja (dono e gerente; o gerente na loja do turno).
   "estoque_estornar_entrada(uuid,text)": {
     A: () => ["select public.estoque_estornar_entrada($1, 'Tentativa')", [alvo.entradaA]], B: () => ["select public.estoque_estornar_entrada($1, 'Tentativa')", [alvo.entradaB]],
@@ -1710,7 +1719,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(303);
+    expect(expostas).toHaveLength(305);
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

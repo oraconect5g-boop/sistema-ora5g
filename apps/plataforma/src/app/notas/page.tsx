@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { chaveEmGrupos, MODELOS_DE_NOTA, SITUACOES_DA_NOTA, tempoNaFila, type SituacaoDaNota } from "@ora5g/dominio/fiscal";
 
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, BotaoLink, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
@@ -27,7 +28,7 @@ const OK = {
 } as const;
 const ehSituacao = (s: string): s is SituacaoDaNota => Object.hasOwn(SITUACOES_DA_NOTA, s);
 
-// Fila de notas da loja do turno (ADR-006) para quem aprova (dono e gerente). Sem emissor contratado
+// Fila de notas da loja do turno (ADR-006) para quem aprova: só o dono (regra do dono de 28/11; ORA-FISC-002). Sem emissor contratado
 // (A4), a emissão é feita no portal de sempre e registrada aqui pela chave de acesso.
 export default async function Notas({ searchParams }: { searchParams: Promise<{ erro?: ValorDeParametro; ok?: ValorDeParametro }> }) {
   const parametros = await searchParams;
@@ -50,7 +51,7 @@ export default async function Notas({ searchParams }: { searchParams: Promise<{ 
     return (
       <MoldeReal sessao={sessao}>
         <TituloPagina titulo="Notas fiscais" />
-        <Aviso tom="aviso">A fila de notas é do dono e do gerente da loja.</Aviso>
+        <Aviso tom="aviso">A fila de notas é do dono.</Aviso>
       </MoldeReal>
     );
   }
@@ -78,6 +79,7 @@ export default async function Notas({ searchParams }: { searchParams: Promise<{ 
     <MoldeReal sessao={sessao}>
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Notas fiscais"
         acao={<BotaoLink href="/notas/conciliacao" variante="secundario"><Scale aria-hidden className="size-4" /> Conciliação</BotaoLink>} />
+      <Guias tela="aprovacoes" ativa="/notas" sessao={sessao} />
       {erro && <Aviso tom="perigo">{ERROS_DAS_NOTAS[erro]}</Aviso>}
       {ok && <Aviso tom="sucesso">{OK[ok]}</Aviso>}
       <Aviso tom="info">O sistema ainda não emite nota (emissor fiscal a contratar com o contador). Emita no portal de sempre e registre a chave de acesso aqui: a aprovação nunca segura a emissão.</Aviso>

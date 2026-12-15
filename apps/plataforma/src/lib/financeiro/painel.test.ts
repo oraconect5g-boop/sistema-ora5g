@@ -188,6 +188,6 @@ describe("conciliação de cartão e Pix (G2b, P5)", () => {
   });
 
   it("os meios que se conciliam são os mesmos do banco (privado.meio_liquidavel)", () => {
-    expect([...MEIOS_CONCILIAVEIS].sort()).toEqual(["cartao_pagseguro", "cartao_picpay", "pix_direto", "pix_picpay"]);
+    expect([...MEIOS_CONCILIAVEIS].sort()).toEqual(["cartao_mercado_pago", "cartao_pagseguro", "cartao_picpay", "pix_direto", "pix_mercado_pago", "pix_picpay"]);
   });
 });

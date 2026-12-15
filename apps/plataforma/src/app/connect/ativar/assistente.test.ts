@@ -10,8 +10,10 @@ import { completarComDigitoVerificador, cpfValido } from "@ora5g/dominio";
 vi.mock("../acoes", () => ({
   registrarOperacao: async () => undefined, pedirCadastroDaNogle: async () => ({ ok: false, erro: "falha" }),
   lerCadastroDaNogle: async () => ({ estado: "descartada" }), descartarCadastroDaNogle: async () => undefined,
+  pedirConferenciaDoCep: async () => ({ ok: false, erro: "falha" }), lerConferenciaDoCep: async () => ({ estado: "falhou", mensagem: "" }),
 }));
 
+import { PlanosEmCartoes } from "../campos";
 import { AssistenteDeAtivacao } from "./AssistenteDeAtivacao";
 import { documentoMascarado, ETAPAS, faltaNaEtapa, primeiraEtapaIncompleta, resumoDaAtivacao } from "./etapas";
 
@@ -94,6 +96,35 @@ describe("a conferência", () => {
     expect(resumoDaAtivacao(dados({ ...COMPLETO, metodo: "SALDO" }), LISTAS)).toContainEqual(["Pagamento à Nogle", "Crédito da carteira da Ora na Nogle"]);
     expect([documentoMascarado("12345678000190"), documentoMascarado("123")]).toEqual(["••.•••.•••/0001-90", ""]);
   });
+
+  it("T3f: com o preço da Ora no caixa, o plano mostra ele e, depois, o da Nogle", () => {
+    const plano = { codigo: "1718", nome: "10 GB", valor_centavos: 5_490 };
+    expect(resumoDaAtivacao(dados(COMPLETO), { ...LISTAS, planos: [{ ...plano, preco_da_ora_centavos: 4_990 }] }))
+      .toContainEqual(["Plano", expect.stringMatching(/^10 GB · R\$\s49,90 · Nogle R\$\s54,90$/)]);
+    // Sem preço da Ora no caixa (null), o da Nogle, como antes.
+    expect(resumoDaAtivacao(dados(COMPLETO), { ...LISTAS, planos: [{ ...plano, preco_da_ora_centavos: null }] }))
+      .toContainEqual(["Plano", expect.stringMatching(/^10 GB · R\$\s54,90$/)]);
+  });
+});
+
+describe("os cartões dos planos (T3f, ORA-CAT-004)", () => {
+  const cartoes = (planos: Parameters<typeof PlanosEmCartoes>[0]["planos"]) => renderToStaticMarkup(createElement(PlanosEmCartoes, { planos }))
+    .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+
+  it("na ativação, o preço da Ora grande e o da Nogle menor; sem preço da Ora, o da Nogle com o aviso", () => {
+    const texto = cartoes([
+      { codigo: "1718", nome: "10 GB", valor_centavos: 5_490, preco_da_ora_centavos: 4_990 },
+      { codigo: "1719", nome: "20 GB", valor_centavos: 6_490, preco_da_ora_centavos: null },
+    ]);
+    expect(texto).toBe("Plano (lista da Nogle) 10 GB R$ 49,90 Nogle R$ 54,90 20 GB R$ 64,90 Sem preço da Ora no caixa "
+      + "O preço grande é o da Ora, cobrado no Vender; o menor é o da Nogle. No Pix da Nogle pago direto pelo cliente, vale o da Nogle.");
+    const html = renderToStaticMarkup(createElement(PlanosEmCartoes, { planos: [{ codigo: "1718", nome: "10 GB", valor_centavos: 5_490, preco_da_ora_centavos: 4_990 }] }));
+    expect(html).toMatch(/<span class="numeros font-semibold text-acao">R\$\s49,90<\/span><span class="numeros text-xs text-suave">Nogle R\$\s54,90<\/span>/);
+  });
+
+  it("na recarga (sem o preço da Ora), como antes: só o valor da Nogle", () => {
+    expect(cartoes([{ codigo: "1718", nome: "10 GB", valor_centavos: 5_490 }])).toBe("Plano (lista da Nogle) 10 GB R$ 54,90");
+  });
 });
 
 describe("o desenho inicial", () => {
@@ -116,13 +147,16 @@ describe("o desenho inicial", () => {
     expect(blocos.length).toBeGreaterThanOrEqual(3);
     expect(html).toMatch(/<div class="space-y-4"><fieldset><legend class="sr-only">Tipo de chip<\/legend>/);
     for (const campo of ["nome", "documento", "cep", "id_cidade", "plano", "ddd", "metodo", "venda_item"]) expect(html).toContain(`name="${campo}"`);
-    // AUD-f: o passo do cliente começa pelo documento, com a busca do cadastro na Nogle logo abaixo.
-    expect(html).toMatch(/<div hidden="" class="grid gap-4 sm:grid-cols-2"><label class="block text-sm font-medium">CPF ou CNPJ<input [^>]*name="documento"/);
+    // AUD-f e T3d: o passo do cliente começa pelo documento, com o botão da busca do cadastro na Nogle ao lado (no celular, abaixo).
+    expect(html).toMatch(/<div hidden="" class="grid gap-4 sm:grid-cols-2"><div class="grid gap-2 sm:col-span-2 sm:grid-cols-\[minmax\(0,1fr\)_auto\] sm:items-end"><label class="block text-sm font-medium">CPF ou CNPJ<input [^>]*name="documento"/);
   });
 
   it("AUD-f: a busca do cadastro na Nogle é um botão comum (o toque e o Enter nele não registram) e só depois do documento vêm os outros campos", () => {
     const passo = html.slice(html.indexOf('name="documento"'), html.indexOf('name="nome"'));
-    expect(passo).toMatch(/<button type="button"[^>]*>.*Buscar o cadastro na Nogle<\/button>/);
+    // T3d (ORA-CONNECT-007): o botão é o azul, "Buscar pelo CPF", e o aviso da busca ocupa a linha inteira.
+    expect(passo).toMatch(/<button type="button" class="[^"]*bg-acao text-white[^"]*"[^>]*>.*Buscar pelo CPF<\/button>/);
+    expect(passo).not.toContain("Buscar o cadastro na Nogle");
+    expect(passo).toContain('<div aria-live="polite" class="col-span-full">');
     expect(passo).toContain("Comece pelo documento: a Nogle pode preencher o resto, e você confere com o cliente.");
     expect(passo).toContain('aria-live="polite"');
     expect(html).not.toContain('type="submit"');

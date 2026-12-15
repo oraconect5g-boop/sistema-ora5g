@@ -6,6 +6,7 @@ import {
   CONTROLES_FORA_DA_CENTRAL, FORA_DA_CENTRAL, montarCentral, TIPOS_DA_CHAVE_DA_NOGLE, type CartaoDaCentral, type TipoDaChaveDaNogle, type VariavelNoCartao,
 } from "@ora5g/dominio/integracoes";
 
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Indicador, ListaDados, Progresso, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
@@ -62,7 +63,7 @@ export default async function CentralDeIntegracoes({ searchParams }: {
     // O Dono sem a permissão: o banco desta instalação ainda não tem a central (a migration não foi aplicada).
     const dono = sessao.molde.vinculos.some((v) => v.papel === "dono");
     return (
-      <MoldeReal sessao={sessao} largura="max-w-5xl">
+      <MoldeReal sessao={sessao}>
         <Cartao nivelDoTitulo={1} titulo="Sem permissão" icone={ShieldAlert}>
           <p className="text-sm text-suave">Só o Dono cola e troca as chaves das integrações. O banco também recusa, mesmo que alguém digite o endereço.</p>
           {dono && <p className="mt-2 text-sm text-suave">O banco desta instalação ainda não tem a central de integrações: as chaves continuam no servidor, como antes.</p>}
@@ -84,12 +85,15 @@ export default async function CentralDeIntegracoes({ searchParams }: {
   const contar = (situacao: CartaoDaCentral["situacao"]) => cartoes.filter((c) => c.situacao === situacao).length;
   const noCofre = chaves.filter((c) => NOMES_DA_CENTRAL.has(c.nome)).length;
 
+  // T5h: a central é uma guia da tela "Equipe e lojas", com a mesma largura da Equipe e das Lojas (trocar de guia não mexe
+  // no topo); antes era max-w-5xl.
   return (
-    <MoldeReal sessao={sessao} largura="max-w-5xl">
+    <MoldeReal sessao={sessao}>
       <TituloPagina
         titulo="Central de integrações"
         subtitulo="As chaves de cada integração num lugar só. A chave colada vai direto para o cofre do banco e não volta à tela: daqui em diante, só o final e a data."
       />
+      <Guias tela="equipe" ativa="/integracoes" sessao={sessao} />
       {ok && <Aviso tom={ok === "tipo_secundaria" ? "aviso" : "sucesso"} className="mb-4" titulo={emFoco ?? undefined}>{OK_DA_CENTRAL[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mb-4" titulo={emFoco ?? undefined}>{ERROS_DA_CENTRAL[erro]}</Aviso>}
       {relato === null ? (

@@ -14,18 +14,22 @@ import { MoldeReal } from "../../componentes/MoldeReal";
 import { QrCode as QrCodeDoLink } from "../../componentes/QrCode";
 import { Aviso, Botao, BotaoLink, Cartao, classeBotao, Selo, TituloPagina } from "../../componentes/ui";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
+import { resumoDoCaixa } from "../../lib/caixa/resumo";
+import { horaDoPedido, lerSaidas } from "../../lib/caixa/saidas";
 import { centavosDoBanco } from "../../lib/dinheiro";
 import { brl } from "../../lib/formato";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 import { avisoDaReservaAtendida } from "../../lib/loja/reserva";
 import { soltarReservasDoSiteVencidas } from "../../lib/loja/reservas-vencidas";
 import { buscarNoCatalogo, filtroDoIdentificador, identificadorDigitado, termoDaBusca } from "../../lib/catalogo/busca";
+import { lerRestoDaRede } from "../../lib/estoque/rede";
 import { consultarTelaDoPdv } from "../../lib/vendas/pdv-tela";
 import { cartaoEspera, lerCartaoDaVenda, SITUACOES_DO_CARTAO, somasDoCartao } from "../../lib/vendas/cartao-asaas";
 import { horaDe, lerPixDaVenda, pixEspera, SITUACOES_DO_PIX, somasDoPix } from "../../lib/vendas/pix-asaas";
 import { ehProvedorManual, PROVEDORES_MANUAIS } from "../../lib/vendas/cartao-manual";
 import type { OpcaoDeMeio } from "../../lib/vendas/formas-de-pagamento";
 import { ERROS_DA_VENDA, MAXIMO_DE_PARCELAS, PROVEDOR_DO_MEIO, ehMeioDaEntrada } from "../../lib/vendas/regras";
+import { FormularioDoFechamento } from "../caixa/FechamentoDoCaixa";
 import { FotoAmpliavel } from "../catalogo/FotoAmpliavel";
 import { BuscaDeCliente } from "../clientes/BuscaDeCliente";
 import { abrirCaixa, adicionarItem, aplicarDesconto, cancelarCartaoAsaas, cancelarPixAsaas, cancelarVenda, concluirVenda, novaVenda, pedirAprovacao, pedirCartaoAsaas,
@@ -59,7 +63,7 @@ OPCOES_DE_PAGAMENTO.splice(2, 0,
 // VEL-a (ORA-QUAL-010, ORA-POS-002): a tela abre com duas idas ao banco: a sessão, que já traz as permissões
 // (public.molde_da_sessao), e a tela inteira (public.pdv_tela: caixa, venda, carrinho e maquininhas). Antes eram até
 // nove idas seguidas. Só a busca de produto faz mais idas, e só quando há venda aberta e algo digitado.
-export default async function Vender({ searchParams }: { searchParams: Promise<{ q?: ValorDeParametro; erro?: ValorDeParametro; desconto?: ValorDeParametro; cancelada?: ValorDeParametro; os?: ValorDeParametro; reserva?: ValorDeParametro; anunciado?: ValorDeParametro; atual?: ValorDeParametro; pedido?: ValorDeParametro; pago?: ValorDeParametro }> }) {
+export default async function Vender({ searchParams }: { searchParams: Promise<{ q?: ValorDeParametro; erro?: ValorDeParametro; desconto?: ValorDeParametro; cancelada?: ValorDeParametro; os?: ValorDeParametro; reserva?: ValorDeParametro; anunciado?: ValorDeParametro; atual?: ValorDeParametro; pedido?: ValorDeParametro; pago?: ValorDeParametro; fechar?: ValorDeParametro; caixa?: ValorDeParametro }> }) {
   const parametros = await searchParams;
   const erro = chaveDoCatalogo(ERROS_DA_VENDA, parametros.erro);
   const busca = termoDaBusca(textoDoParametro(parametros.q)).slice(0, 40);
@@ -101,6 +105,16 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
       : Promise.resolve({ data: [], error: null }),
   ]);
   const { caixa, venda, itens, terminais } = tela;
+  // T3c (ORA-PAY-006): fechar o caixa sem sair do Vender. Só com fechar=1 (o link "Fechar o caixa") e o caixa aberto, uma ida a
+  // mais, como no /caixa: os lançamentos do caixa (o dinheiro esperado na gaveta) e os pedidos de saída dele. Sem isso, as idas
+  // do Vender não mudam (VEL-a).
+  const caixaAFechar = textoDoParametro(parametros.fechar) === "1" ? caixa : null;
+  const [movimentosDoCaixa, saidasDoCaixa] = caixaAFechar
+    ? await Promise.all([supabase.from("caixa_movimentos").select("meio, valor_centavos").eq("caixa_id", caixaAFechar.id), lerSaidas(supabase, { caixa: caixaAFechar.id })])
+    : [null, null];
+  if (movimentosDoCaixa?.error) throw new FalhaDoServico("caixa_detalhes");
+  const naGaveta = movimentosDoCaixa ? resumoDoCaixa(movimentosDoCaixa.data ?? []).naGaveta : undefined;
+  const saidasPendentes = saidasDoCaixa?.estado === "ok" ? saidasDoCaixa.dados.filter((s) => s.situacao === "pendente").length : 0;
 
   // A busca só aparece dentro da venda aberta: sem venda, não há resultado a mostrar nem o que ler.
   const procurar = venda !== null && busca !== "";
@@ -127,14 +141,20 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   const variantes = [...variantesDoCatalogo, ...porNumero.data.flatMap((i) => (i.variantes ? [i.variantes] : []))];
   const resultados = [...variantesDoCatalogo.map((v) => v.id), ...porNumero.data.map((i) => i.variante_id)];
   const produtoIds = [...new Set(variantes.map((v) => v.produto_id))];
+  const variante = (id: string) => variantes.find((v) => v.id === id);
+  const tipoDe = (id: string) => (variante(id)?.produtos as { tipo?: string } | null)?.tipo ?? "";
+  const fisicos = [...new Set(resultados)].filter((id) => FISICOS.has(tipoDe(id)));
   // 3ª ida, só com resultado: o saldo livre, os aparelhos disponíveis, as fotos e o preço vigente, em paralelo. O preço de
   // todos os resultados vem num pedido só (VEL-b: public.precos_vigentes, a mesma regra de preco_vigente); a variação sem
-  // preço nesta loja não volta.
-  const [saldos, disponiveis, fotos, precosLidos] = await Promise.all([
+  // preço nesta loja não volta. T3a (ORA-INV-001): junto, o livre no resto da rede dos aparelhos, chips e acessórios achados,
+  // também num pedido só (lib/estoque/rede.ts: as lojas físicas e o depósito ativos, sem esta loja e sem o DEFEITOS). Se a
+  // rede não vier, a tela segue com o saldo desta loja.
+  const [saldos, disponiveis, fotos, precosLidos, restoDaRede] = await Promise.all([
     resultados.length ? supabase.from("estoque_saldos").select("variante_id, quantidade, reservado").eq("unidade_id", unidade).in("variante_id", resultados) : Promise.resolve({ data: [], error: null }),
     variantesDoCatalogo.length ? supabase.from("itens_serializados").select("id, variante_id, imei, iccid").eq("unidade_id", unidade).eq("situacao", "disponivel").eq("em_estoque", true).in("variante_id", variantesDoCatalogo.map((v) => v.id)).limit(40) : Promise.resolve({ data: [], error: null }),
     produtoIds.length ? supabase.from("fotos_produto").select("produto_id, variante_id, caminho, ilustracao").in("produto_id", produtoIds).is("substituida_em", null) : Promise.resolve({ data: [], error: null }),
     resultados.length ? supabase.rpc("precos_vigentes", { p_variantes: resultados, p_unidade: unidade }) : Promise.resolve({ data: [], error: null }),
+    fisicos.length ? lerRestoDaRede(supabase, fisicos, unidade) : Promise.resolve(null),
   ]);
   if (saldos.error || disponiveis.error) throw new FalhaDoServico("vender_detalhes");
   if (fotos.error) throw new FalhaDoServico("fotos");
@@ -145,13 +165,11 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   const assinadas = fotos.data.length ? await supabase.storage.from("produtos").createSignedUrls(fotos.data.map((f) => f.caminho), 3600) : { data: [], error: null };
   const urlDe = new Map((assinadas.data ?? []).map((a) => [a.path, a.error ? null : a.signedUrl]));
 
-  const variante = (id: string) => variantes.find((v) => v.id === id);
   const fotoDaVariante = (id: string) => {
     const v = variante(id);
     const f = fotos.data.find((x) => x.variante_id === id) ?? fotos.data.find((x) => x.produto_id === v?.produto_id && x.variante_id === null);
     return { url: f ? (urlDe.get(f.caminho) ?? null) : null, ilustracao: f?.ilustracao ?? false };
   };
-  const tipoDe = (id: string) => (variante(id)?.produtos as { tipo?: string } | null)?.tipo ?? "";
   const livre = (id: string) => {
     const s = (saldos.data ?? []).find((x) => x.variante_id === id);
     return s ? centavosDoBanco(s.quantidade) - centavosDoBanco(s.reservado) : 0;
@@ -189,7 +207,9 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
           <p className="pb-3 text-xs text-suave">Abre em outra aba. Para continuar a venda, volte a esta aba.</p>
         </details>
       )}
-      {erro && <Aviso tom="perigo">{ERROS_DA_VENDA[erro]}</Aviso>}
+      {/* T3c: com o cartão de fechar aberto, o erro do fechamento aparece dentro dele (a tela desce até o cartão). */}
+      {erro && !caixaAFechar && <Aviso tom="perigo">{ERROS_DA_VENDA[erro]}</Aviso>}
+      {textoDoParametro(parametros.caixa) === "fechado" && <Aviso tom="sucesso">Caixa fechado.</Aviso>}
       {textoDoParametro(parametros.desconto) === "pedir" && <Aviso tom="aviso">Esse desconto passa do limite: peça a aprovação do gerente ou do dono.</Aviso>}
       {textoDoParametro(parametros.cancelada) === "1" && <Aviso tom="info">Venda cancelada. Os itens voltaram para o estoque da loja.</Aviso>}
       {/* ONLINE-b: a reserva do site atendida abre a venda com a unidade reservada; a oferta anunciada obriga. */}
@@ -200,7 +220,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
       })()}
       {textoDoParametro(parametros.os) === "no_carrinho" && <Aviso tom="sucesso">O conserto da OS entrou no carrinho pelo valor do orçamento aprovado. Conclua a venda; depois registre a entrega na OS.</Aviso>}
 
-      {!caixa && (
+      {!caixa ? (
         <Cartao titulo="Abra o seu caixa" subtitulo="Sem caixa aberto, a venda não é concluída." icone={Wallet}>
           <form action={abrirCaixa} className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="chave" value={randomUUID()} />
@@ -208,6 +228,27 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
             <Botao type="submit" enquanto="Abrindo o caixa…">Abrir caixa</Botao>
           </form>
         </Cartao>
+      ) : caixaAFechar ? (
+        // T3c: o mesmo cartão "Fechar caixa" do /caixa, no alto da tela (a barra fixa do resumo sai enquanto ele está aberto). Cada
+        // pessoa fecha só o próprio caixa (o banco fecha o caixa aberto de quem pede). A venda aberta não impede: só avisa.
+        <Cartao id="fechar-caixa" titulo="Fechar caixa" subtitulo="Conte o dinheiro da gaveta; diferença precisa de explicação." icone={Wallet} className="scroll-mt-24">
+          {erro && <Aviso tom="perigo" className="mb-3">{ERROS_DA_VENDA[erro]}</Aviso>}
+          {venda && (
+            <Aviso tom="aviso" className="mb-3">
+              {`Há uma venda aberta (nº ${venda.numero})${pixPendente || cartaoPendente ? " com pagamento pela Asaas esperando" : ""}. Você pode fechar o caixa assim mesmo, mas a venda só se conclui com um caixa aberto.`}
+            </Aviso>
+          )}
+          <FormularioDoFechamento esperado={naGaveta} pendentes={saidasPendentes} voltar="/vender" />
+          <p className="mt-2 flex flex-wrap gap-x-4 text-sm">
+            <Link href="/vender" prefetch={false} className="inline-flex min-h-11 items-center font-semibold text-acao">Agora não</Link>
+            <Link href="/caixa" prefetch={false} className="inline-flex min-h-11 items-center font-semibold text-acao">Ver o caixa completo</Link>
+          </p>
+        </Cartao>
+      ) : (
+        <p className="numeros text-xs text-suave">
+          {`Caixa aberto em ${horaDoPedido(caixa.aberto_em)} · `}
+          <Link href="/vender?fechar=1#fechar-caixa" prefetch={false} className="inline-flex min-h-11 items-center font-semibold text-acao">Fechar o caixa</Link>
+        </p>
       )}
 
       {!venda ? (
@@ -235,12 +276,13 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                 const foto = fotoDaVariante(id);
                 const itensDoNumero = porNumero.data.filter((i) => i.variante_id === id);
                 const itensLivres = itensDoNumero.length ? itensDoNumero.filter((i) => i.situacao === "disponivel") : (disponiveis.data ?? []).filter((i) => i.variante_id === id).slice(0, 6);
+                const naRede = FISICOS.has(tipo) ? restoDaRede?.get(id) : undefined;
                 return (
                   <li key={id} className="flex gap-3 rounded-xl border border-borda p-3">
                     <FotoAmpliavel url={foto.url} rotulo={`${v.nome} (${v.sku})`} ilustracao={foto.ilustracao} />
                     <div className="min-w-0 flex-1 text-sm">
                       <p className="font-semibold">{v.nome}</p>
-                      <p className="numeros text-xs text-suave">{v.sku} · {preco === null || preco === undefined ? "sem preço nesta loja" : brl(preco)}{FISICOS.has(tipo) ? ` · ${livre(id)} livre(s) aqui` : ""}</p>
+                      <p className="numeros text-xs text-suave">{v.sku} · {preco === null || preco === undefined ? "sem preço nesta loja" : brl(preco)}{FISICOS.has(tipo) ? ` · ${livre(id)} livre(s) aqui` : ""}{naRede ? ` · ${naRede.total} no resto da rede` : ""}</p>
                       {preco !== null && preco !== undefined && (tipo === "aparelho" || tipo === "chip" ? (
                         itensLivres.length ? (
                           <div className="mt-2 flex flex-wrap gap-2">
@@ -261,6 +303,16 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                           <Botao type="submit" tamanho="sm" enquanto="Adicionando…">Adicionar</Botao>
                         </form>
                       ))}
+                      {/* T3a: as lojas da rede que têm livre e o atalho para o "Onde tem" do Estoque, que já faz o pedido de transferência. */}
+                      {naRede && naRede.total > 0 && (
+                        <details className="mt-1 text-xs">
+                          <summary className="min-h-11 cursor-pointer py-3 font-semibold text-acao">Ver por loja</summary>
+                          <ul className="numeros space-y-1 text-suave">
+                            {naRede.lojas.filter((l) => l.disponivel > 0).map((l) => <li key={l.unidadeId}>{`${l.unidade}: ${l.disponivel} livre(s)`}</li>)}
+                          </ul>
+                          <Link href={`/estoque?variante=${id}#onde-tem`} prefetch={false} className="inline-flex min-h-11 items-center font-semibold text-acao">Pedir transferência</Link>
+                        </details>
+                      )}
                     </div>
                   </li>
                 );
@@ -478,7 +530,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
             </form>
           </details>
           )}
-          {itens.length > 0 && (
+          {itens.length > 0 && !caixaAFechar && (
             <>
               <div aria-hidden="true" className="h-[calc(4rem+env(safe-area-inset-bottom))] lg:hidden" />
               {/* NavegacaoCelular ocupa 68 px + a folga de 12 px; este resumo fica acima dos dois. */}

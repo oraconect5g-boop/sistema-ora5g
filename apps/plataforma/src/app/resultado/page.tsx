@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { BaixarPlanilha } from "../../componentes/BaixarPlanilha";
 import { BotaoImprimir, CarimboDaImpressao } from "../../componentes/BotaoImprimir";
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, TituloPagina } from "../../componentes/ui";
 import { obterSessao } from "../../lib/acesso/sessao";
@@ -63,6 +64,7 @@ export default async function Resultado({ searchParams }: { searchParams: Promis
           </div>
         ) : undefined}
       />
+      <Guias tela="financeiro" ativa="/resultado" sessao={sessao} loja={filtro.tipo === "loja" ? filtro.id : null} />
       <CarimboDaImpressao texto={`Ora 5G · resultado do mês · ${onde} · impresso em ${geradoEm()}`} />
       <ConteudoResultado leitura={leitura} mes={mes} mesAtual={mesAtual} filtro={filtro} regioes={regioes} />
     </MoldeReal>

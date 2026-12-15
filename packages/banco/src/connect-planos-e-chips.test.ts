@@ -136,3 +136,72 @@ describe("a Ora Connect pronta para operar nas lojas (CONNECT-f)", () => {
     expect(await comoServico(() => erroDe(() => db.query("select public.connect_worker_chips_no_estoque($1)", [desconhecida])))).toBe("22023");
   });
 });
+
+// T3f (ORA-CAT-004, 15/12/2026): o preço de venda da Ora na ativação é o preço de rede do serviço ATV-<plano>, que o dono
+// define na tela de preços. O worker não o apaga mais: na ativação, só o preço que veio da Nogle (importacao) segue o valor de
+// face; a recarga (REC-) segue sempre o valor de face, como antes.
+describe("o preço de venda da Ora na ativação (T3f, ORA-CAT-004)", () => {
+  // Os planos entram uma vez, fora da transação de cada teste (por isto este bloco é o último do arquivo): o worker grava o preço
+  // com o relógio (clock_timestamp) e o preco_definir confere com o início da transação (now()); na mesma transação, o preço do
+  // worker pareceria uma mudança agendada (OR022).
+  beforeAll(async () => {
+    await planos([{ codigo: "11", nome: "7 GB", valor_centavos: 4490 }, { codigo: "12", nome: "15 GB", valor_centavos: 5990 }]);
+    expect(await noCaixa()).toEqual({ criadas: 4, precos: 4, desativadas: 1 });
+  });
+  const varianteDe = async (sku: string) => (await db.query<{ id: string }>(
+    "select id from public.variantes where organizacao_id = $1 and sku = $2", [ids.organizacao, sku])).rows[0]?.id ?? "";
+  const definir = (s: Sessao, variante: string, valor: number) => comoUsuario(db, s, async () => (await db.query<{ v: { repetida: boolean } }>(
+    "select public.preco_definir($1, null, 'loja', $2, null, 'Preço de venda da Ora (teste)') as v", [variante, valor])).rows[0]?.v);
+  const abertosDaRede = async (variante: string) => (await db.query<{ origem: string; valor: string }>(
+    `select origem, valor_centavos::text as valor from public.precos where variante_id = $1 and unidade_id is null and canal = 'loja'
+       and cancelado_em is null and (fim is null or fim > clock_timestamp()) order by inicio`, [variante])).rows;
+
+  it("o preço de rede que o dono põe na ativação fica; a recarga e a ativação sem preço do dono seguem o valor de face", async () => {
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    const [atv11, rec11] = [await varianteDe("ATV-11"), await varianteDe("REC-11")];
+    expect(await definir(dono, atv11, 4290)).toMatchObject({ repetida: false });
+    expect(await definir(dono, rec11, 4190)).toMatchObject({ repetida: false });
+    // O worker passa: o preço da Ora na ativação fica; na recarga, o valor de face volta (como antes).
+    expect(await noCaixa()).toEqual({ criadas: 0, precos: 1, desativadas: 0 });
+    expect(await servico("ATV-11")).toEqual({ ativa: true, nome: "7 GB", tipo: "ativacao", preco: "4290" });
+    expect(await servico("REC-11")).toMatchObject({ ativa: true, preco: "4490" });
+    expect(await abertosDaRede(atv11)).toEqual([{ origem: "manual", valor: "4290" }]);
+    // O vendedor da loja A vende a ativação pelo preço da Ora (o preço vigente do caixa).
+    const vendedor = await naLoja(ids.vendedorA, ids.lojaA);
+    const vigente = (variante: string) => comoUsuario(db, vendedor, async () => (await db.query<{ v: string }>(
+      "select public.preco_vigente($1, $2, 'loja', clock_timestamp())::text as v", [variante, ids.lojaA])).rows[0]?.v);
+    expect(await vigente(atv11)).toBe("4290");
+    expect(await vigente(rec11)).toBe("4490");
+
+    // A Nogle muda os valores: a recarga e a ativação com o preço que veio da Nogle seguem o valor de face; a do dono fica.
+    await planos([{ codigo: "11", nome: "7 GB", valor_centavos: 4990 }, { codigo: "12", nome: "15 GB", valor_centavos: 6490 }]);
+    expect(await noCaixa()).toEqual({ criadas: 0, precos: 3, desativadas: 0 });
+    expect(await servico("ATV-11")).toMatchObject({ preco: "4290" });
+    expect(await servico("REC-11")).toMatchObject({ preco: "4990" });
+    expect(await servico("ATV-12")).toMatchObject({ preco: "6490" });
+    expect(await servico("REC-12")).toMatchObject({ preco: "6490" });
+    expect(await abertosDaRede(atv11)).toEqual([{ origem: "manual", valor: "4290" }]);
+    expect(await abertosDaRede(await varianteDe("ATV-12"))).toEqual([{ origem: "importacao", valor: "6490" }]);
+    expect(await vigente(atv11)).toBe("4290");
+    // De novo, nada muda.
+    expect(await noCaixa()).toEqual({ criadas: 0, precos: 0, desativadas: 0 });
+  });
+
+  it("a campanha de rede na ativação fica (antes, a função caía); o plano que sai da lista é desativado, com os preços encerrados", async () => {
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    const atv12 = await varianteDe("ATV-12");
+    const fim = new Date(Date.now() + 7 * 86_400_000).toISOString();
+    await comoUsuario(db, dono, () => db.query("select public.preco_campanha($1, null, 'loja', 4990, null, $2, 'Campanha da ativação (teste)')", [atv12, fim]));
+    expect(await noCaixa()).toEqual({ criadas: 0, precos: 0, desativadas: 0 });
+    expect(await servico("ATV-12")).toMatchObject({ ativa: true, preco: "4990" });
+    expect(await abertosDaRede(atv12)).toEqual([{ origem: "importacao", valor: "5990" }, { origem: "campanha", valor: "4990" }]);
+
+    // O 15 GB sai da lista: a recarga e a ativação dele saem do caixa, e nenhum preço delas continua valendo (nem a campanha).
+    await planos([{ codigo: "11", nome: "7 GB", valor_centavos: 4490 }]);
+    expect(await noCaixa()).toEqual({ criadas: 0, precos: 0, desativadas: 2 });
+    expect(await servico("ATV-12")).toEqual({ ativa: false, nome: "15 GB", tipo: "ativacao", preco: null });
+    expect(await servico("REC-12")).toMatchObject({ ativa: false, preco: null });
+    expect(await abertosDaRede(atv12)).toEqual([]);
+    expect(await servico("ATV-11")).toMatchObject({ ativa: true, preco: "4490" });
+  });
+});

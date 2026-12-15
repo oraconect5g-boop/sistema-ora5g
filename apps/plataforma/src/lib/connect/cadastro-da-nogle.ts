@@ -5,10 +5,12 @@
 // cada campo. Nada é deduzido: só o campo que veio, só no campo vazio que a pessoa não mexeu, e só se couber (sem cortar).
 // A cidade da Nogle é só referência (a resposta não traz o código da cidade da lista oficial). CRM e Nogle não se misturam:
 // nada daqui vai para o cadastro de clientes do sistema.
+// T3d (ORA-CONNECT-007, 15/12): sem cadastro na Nogle e com CPF, o worker manda só o nome e o nascimento da conferência do CPF,
+// com a origem: a tela lê só esses dois campos e diz de onde vieram.
 import { cnpjValido, cpfValido } from "@ora5g/dominio";
-import { CAMPOS_DO_CADASTRO, type CadastroParaPreencher, type CampoDoCadastro } from "@ora5g/dominio/nogle";
+import { CAMPOS_DO_CADASTRO, ORIGEM_CONFERENCIA_DO_CPF, type CadastroParaPreencher, type CampoDoCadastro } from "@ora5g/dominio/nogle";
 
-export { CAMPOS_DO_CADASTRO, type CampoDoCadastro };
+export { CAMPOS_DO_CADASTRO, ORIGEM_CONFERENCIA_DO_CPF, type CampoDoCadastro };
 
 /** O documento para buscar: o CPF (11) ou o CNPJ (14) válido, só os dígitos; o resto, nada. */
 export function documentoParaBuscar(texto: unknown): string | null {
@@ -27,15 +29,20 @@ export function erroDoCadastro(erro: { code?: string } | null | undefined): Erro
   return erro?.code === "OR056" ? "limite" : erro?.code === "42501" ? "sem_permissao" : erro?.code === "22023" ? "documento" : "falha";
 }
 
-/** A resposta da busca na tela. "descartada": a busca já não vale (o documento, a loja ou a sessão mudou, ou passou da hora). */
+/**
+ * A resposta da busca na tela. "descartada": a busca já não vale (o documento, a loja ou a sessão mudou, ou passou da hora).
+ * No "achado", a origem diz que não há cadastro na Nogle e que o nome e o nascimento vieram da conferência do CPF (T3d).
+ */
 export type EstadoDoCadastro =
   | { estado: "esperando" }
-  | { estado: "achado"; cadastro: CadastroParaPreencher }
+  | { estado: "achado"; cadastro: CadastroParaPreencher; origem?: typeof ORIGEM_CONFERENCIA_DO_CPF }
   | { estado: "nao_encontrado"; mensagem: string }
   | { estado: "falhou"; mensagem: string }
   | { estado: "descartada" };
 
 const SO_CAMPOS = new Set<string>([...CAMPOS_DO_CADASTRO, "cidade_na_nogle", "uf_na_nogle"]);
+/** Da conferência do CPF, só o nome e o nascimento (o resto, se viesse, fica de fora). */
+const DA_CONFERENCIA = new Set<string>(["nome", "nascimento"]);
 /** A resposta do banco (connect_cadastro_da_nogle) como estado da tela; só os campos conhecidos e só texto. */
 export function lerRespostaDoCadastro(dados: unknown): EstadoDoCadastro {
   if (!dados || typeof dados !== "object") return { estado: "descartada" };
@@ -44,9 +51,11 @@ export function lerRespostaDoCadastro(dados: unknown): EstadoDoCadastro {
   if (d.situacao === "na_fila" || d.situacao === "consultando") return { estado: "esperando" };
   if (d.situacao === "nao_encontrada") return { estado: "nao_encontrado", mensagem: mensagem || "A Nogle não tem cadastro com este documento." };
   if (d.situacao === "respondida" && d.resposta && typeof d.resposta === "object") {
-    const cadastro = Object.fromEntries(Object.entries(d.resposta as Record<string, unknown>)
-      .filter(([k, v]) => SO_CAMPOS.has(k) && typeof v === "string" && v.trim() !== "")) as CadastroParaPreencher;
-    return { estado: "achado", cadastro };
+    const resposta = d.resposta as Record<string, unknown>;
+    const daConferencia = resposta.origem === ORIGEM_CONFERENCIA_DO_CPF;
+    const cadastro = Object.fromEntries(Object.entries(resposta)
+      .filter(([k, v]) => (daConferencia ? DA_CONFERENCIA : SO_CAMPOS).has(k) && typeof v === "string" && v.trim() !== "")) as CadastroParaPreencher;
+    return daConferencia ? { estado: "achado", cadastro, origem: ORIGEM_CONFERENCIA_DO_CPF } : { estado: "achado", cadastro };
   }
   return { estado: "falhou", mensagem: mensagem || ERROS_DO_CADASTRO.falha };
 }

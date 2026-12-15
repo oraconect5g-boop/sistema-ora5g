@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 
+import { LerCodigo } from "../../componentes/LerCodigo";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
@@ -95,6 +96,15 @@ export default async function Transferencias({ searchParams }: { searchParams: P
   const itensDasTransferencias = { data: tela.itens };
   const podeNaOrigem = (origem: string) => (local(origem)?.tipo === "excecao" ? ajusta : transfere);
   const final = (n: string | null) => (n ? `…${n.slice(-6)}` : "");
+  // T5d (ORA-INV-007): o IMEI/ICCID do que chegou (ou voltou) também entra pela câmera, como na remessa (LerCodigo): cada
+  // leitura vai para uma linha do campo, só IMEI ou ICCID (os outros códigos da caixa ficam de fora), e quem confere envia.
+  // Quem decide continua sendo o banco, no recebimento e na divergência.
+  const lidos = (id: string, rotulo: string, linhas: number, obrigatorio: boolean) => (
+    <>
+      <label className="text-xs font-medium">{rotulo}<textarea id={id} name="identificadores" rows={linhas} inputMode="numeric" required={obrigatorio} className={`${campo} py-2`} /></label>
+      <div><LerCodigo alvo={id} enviar={false} identificador /></div>
+    </>
+  );
 
   return (
     <MoldeReal sessao={sessao}>
@@ -156,7 +166,7 @@ export default async function Transferencias({ searchParams }: { searchParams: P
                       <input type="hidden" name="transferencia" value={t.id} /><input type="hidden" name="decisao" value="chegou_depois" />
                       <input type="hidden" name="serializado" value={serializado(t.variante_id) ? "sim" : "nao"} /><input type="hidden" name="chave" value={randomUUID()} />
                       {serializado(t.variante_id)
-                        ? <label className="text-xs font-medium">IMEI/ICCID lidos nos itens que chegaram (um por linha)<textarea name="identificadores" rows={2} inputMode="numeric" required className={`${campo} py-2`} /></label>
+                        ? lidos(`chegou-${t.id}`, "IMEI/ICCID lidos nos itens que chegaram (um por linha)", 2, true)
                         : <label className="text-xs font-medium">{`Quantas chegaram (até ${divergencia.pendentes})`}<input name="quantidade" inputMode="numeric" defaultValue={String(divergencia.pendentes)} required className={campo} /></label>}
                       <label className="text-xs font-medium">O que houve<input name="motivo" required minLength={MOTIVO_MINIMO_DA_DIVERGENCIA} maxLength={500} className={campo} /></label>
                       <div><Botao type="submit" tamanho="sm">Dar a entrada do que chegou</Botao></div>
@@ -169,7 +179,7 @@ export default async function Transferencias({ searchParams }: { searchParams: P
                       <input type="hidden" name="transferencia" value={t.id} /><input type="hidden" name="decisao" value="voltou_a_origem" />
                       <input type="hidden" name="serializado" value={serializado(t.variante_id) ? "sim" : "nao"} /><input type="hidden" name="chave" value={randomUUID()} />
                       {serializado(t.variante_id)
-                        ? <label className="text-xs font-medium">IMEI/ICCID lidos nos itens que estão aqui (um por linha)<textarea name="identificadores" rows={2} inputMode="numeric" required className={`${campo} py-2`} /></label>
+                        ? lidos(`voltou-${t.id}`, "IMEI/ICCID lidos nos itens que estão aqui (um por linha)", 2, true)
                         : <label className="text-xs font-medium">{`Quantas estão aqui (até ${divergencia.pendentes})`}<input name="quantidade" inputMode="numeric" defaultValue={String(divergencia.pendentes)} required className={campo} /></label>}
                       <label className="text-xs font-medium">O que houve<input name="motivo" required minLength={MOTIVO_MINIMO_DA_DIVERGENCIA} maxLength={500} className={campo} /></label>
                       <div><Botao type="submit" tamanho="sm">Dar a entrada de volta</Botao></div>
@@ -220,7 +230,7 @@ export default async function Transferencias({ searchParams }: { searchParams: P
               <form action={receberTransferencia} className="mt-3 grid gap-2">
                 <input type="hidden" name="transferencia" value={t.id} /><input type="hidden" name="serializado" value={serializado(t.variante_id) ? "sim" : "nao"} />
                 {serializado(t.variante_id)
-                  ? <label className="text-xs font-medium">IMEI/ICCID lidos nos itens que chegaram (um por linha)<textarea name="identificadores" rows={3} inputMode="numeric" className={`${campo} py-2`} /></label>
+                  ? lidos(`receber-${t.id}`, "IMEI/ICCID lidos nos itens que chegaram (um por linha)", 3, false)
                   : <label className="text-xs font-medium">Quantidade contada<input name="quantidade" inputMode="numeric" defaultValue={String(t.quantidade)} required className={campo} /></label>}
                 <label className="text-xs font-medium">Observação (obrigatória se faltar item)<input name="observacao" maxLength={500} className={campo} /></label>
                 <div><Botao type="submit" tamanho="sm">Receber e conferir</Botao></div>

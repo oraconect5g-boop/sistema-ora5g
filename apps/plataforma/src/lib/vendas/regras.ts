@@ -34,6 +34,8 @@ export const ERROS_DA_VENDA = {
   reembolso: "O reembolso precisa somar o valor devolvido, só nos meios que a venda usou e até o que cada um pagou.",
   sem_item: "Escolha a quantidade de pelo menos um item para devolver.",
   condicao: "Escolha a condição de cada item devolvido (novo, seminovo ou avariado): nada volta ao estoque como novo sem alguém decidir.",
+  // ORA-INV-010 (15/12): o avariado vai para o DEFEITOS da rede, que precisa ser um só e estar ativo.
+  defeitos: "O item avariado vai para o DEFEITOS, e a rede precisa ter um só local DEFEITOS ativo. Acerte o cadastro em Gestão → Lojas (dono ou administrador) e registre a devolução de novo: nada foi gravado.",
   bandeira: "Selecione a bandeira. Simp só passa no crédito Mercado Pago.",
   acrescimo: "Confira o total informado pela maquininha. No crédito comum, só informe acréscimo de 13x a 18x.",
   maquininha: "Escolha a maquininha usada (da loja e do mesmo provedor do pagamento).",
@@ -66,7 +68,7 @@ const DO_BANCO: Record<string, ErroDaVenda> = {
   OR008: "sem_caixa", OR009: "pagamento", OR010: "aprovacao", "42501": "sem_permissao", P0002: "nao_encontrado",
   "22023": "dados", "23505": "ja_aberto", "23514": "limite", OR013: "connect", OR015: "nota_emitida", OR016: "financiada", OR017: "com_devolucao", OR018: "vale",
   OR032: "os_cobrada", OR038: "loja_sem_cnpj", OR043: "deposito", OR048: "pago_pelo_site", OR058: "pix_desligado", OR059: "pix_esperando",
-  OR075: "desistencia_do_site",
+  OR075: "desistencia_do_site", OR080: "defeitos",
 };
 export function erroDaVenda(erro: { code?: string } | null | undefined): ErroDaVenda {
   const codigo = erro?.code;

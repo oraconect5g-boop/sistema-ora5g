@@ -53,6 +53,13 @@ function texto(v: unknown): string {
   return "";
 }
 const limpar = (v: unknown) => texto(v).replace(/\s+/g, " ");
+/** As propriedades de cada elemento de um componente (pelo nome) na tela. */
+const elementos = (v: unknown, nome: string): Record<string, unknown>[] => {
+  if (Array.isArray(v)) return v.flatMap((x) => elementos(x, nome));
+  if (!isValidElement<Record<string, unknown>>(v)) return [];
+  if (typeof v.type === "function" && v.type.name === nome) return [v.props];
+  return Object.values(v.props).flatMap((x) => elementos(x, nome));
+};
 const destinoDe = async (acao: Promise<unknown>) => {
   try { await acao; } catch (e) { return (e as Error).message.replace("redirecionou para ", ""); }
   throw new Error("a ação não redirecionou");
@@ -114,6 +121,15 @@ describe("telas e ações (L7a)", () => {
       expect(t).toContain(trecho);
     }
     expect(cenario.chamadas.find((c) => c.nome === "pagamentos_do_periodo")?.argumentos).toEqual({ p_inicio: "2026-11-05", p_fim: "2026-11-11" });
+    // T5g: o gráfico do cartão e do Pix, conferido com o extrato × a conferir, com os totais da lista (o dinheiro no caixa fora);
+    // as guias do Financeiro abaixo do título. Sem cartão nem Pix no período, sem gráfico.
+    const tela = await Conciliacao({ searchParams: Promise.resolve({ inicio: "2026-11-05", fim: "2026-11-11" }) }) as ReactElement;
+    expect(elementos(tela, "BarraSegmentada").map((g) => g.partes)).toEqual([[
+      { nome: "Conferido com o extrato", valor: 7_900, serie: 1 }, { nome: "A conferir", valor: 3_900, serie: 3 },
+    ]]);
+    expect(elementos(tela, "Guias").map((g) => [g.tela, g.ativa])).toEqual([["financeiro", "/pagamentos/conciliacao"]]);
+    cenario.respostas.pagamentos_do_periodo = { data: { totais: { no_caixa: { quantidade: 2, valor: 11_900, liquido: null } }, pagamentos: [] }, error: null };
+    expect(elementos(await Conciliacao({ searchParams: Promise.resolve({}) }) as ReactElement, "BarraSegmentada")).toEqual([]);
     cenario.permissoes = new Set();
     expect(limpar(await Conciliacao({ searchParams: Promise.resolve({}) }) as ReactElement)).toContain("Conciliar pagamentos é da gerência da loja");
   });

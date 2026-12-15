@@ -131,6 +131,19 @@ export function pagamentoNaNogle(o: {
   return link || pix ? { estado: "a_pagar", quemPaga, link, pix } : { estado: "sem_meio", quemPaga, idNaNogle: o.id_externo };
 }
 
+/** T3e: por quanto tempo, depois do registro, a tela espera o QR Code da ativação se atualizando sozinha. */
+export const MINUTOS_DE_ESPERA_DO_QR = 10;
+/**
+ * T3e (ORA-CONNECT-005, 15/12): a ativação pelo Pix da Nogle (LINK) que ainda espera o QR Code (registrada, enviando ou aceita
+ * sem link nem Pix copia e cola), como a recarga. O servidor envia em até 1 minuto e o QR chega na resposta do envio; a tela se
+ * atualiza sozinha só nos primeiros minutos depois do registro (a aceita sem meio não muda sozinha: manda conferir na Nogle).
+ */
+export function esperaOQrDaAtivacao(o: Parameters<typeof pagamentoNaNogle>[0] & { tipo: string; criado_em: string }, agora: Date): boolean {
+  if (o.tipo !== "ativacao" || o.metodo_pagamento !== "LINK") return false;
+  if (agora.getTime() - new Date(o.criado_em).getTime() > MINUTOS_DE_ESPERA_DO_QR * 60_000) return false;
+  return o.situacao === "registrada" || o.situacao === "enviando" || (o.situacao === "aguardando_operadora" && pagamentoNaNogle(o)?.estado === "sem_meio");
+}
+
 /**
  * AUD-f: o material de instalação do eSIM (o link do QR Code da Nogle e o código de ativação LPA) é só para quem registrou a
  * ativação e para quem gere a loja (o RLS das operações já é esse), e só enquanto a ativação está viva ou feita: some depois

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
@@ -81,6 +82,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
   return (
     <MoldeReal sessao={sessao}>
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Catálogo e fotos" />
+      <Guias tela="catalogo" ativa="/catalogo" sessao={sessao} />
       <p className="text-sm text-suave">Loja do turno: <strong>{situacao.unidade_nome}</strong>. Toque na foto para ampliar.</p>
 
       {/* next/form: a busca troca só o endereço, sem recarregar; a lista fica na tela até o resultado chegar. */}

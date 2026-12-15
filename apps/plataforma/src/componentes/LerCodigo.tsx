@@ -3,17 +3,22 @@
 import { Camera, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { identificadorDosCodigos } from "../lib/catalogo/termos";
+
 // Leitura de código de barras e QR pela câmera do celular (lote L6a: ORA-POS-016), sem biblioteca externa: usa o
 // BarcodeDetector do navegador (Chrome no Android). O que for lido vai para o campo indicado, como se tivesse sido
 // digitado, e o formulário é enviado: a regra da busca e do checkout não muda. Leitor USB ou Bluetooth funciona
 // como teclado e não precisa deste botão. Sem suporte (iPhone, por exemplo), avisa e a pessoa digita.
+// T5d (ORA-INV-007): com "identificador", só vale IMEI ou ICCID (a regra da busca, lib/catalogo/termos.ts). A caixa do
+// aparelho tem vários códigos (o EAN do produto, o número de série): a câmera passa pelos outros até achar o IMEI, e no campo
+// entra só o número. É o que a conferência do que chegou numa transferência usa.
 type Detector = { detect: (fonte: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
 type ConstrutorDeDetector = new (opcoes: { formats: string[] }) => Detector;
 const FORMATOS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"];
 const construtor = () => (globalThis as unknown as { BarcodeDetector?: ConstrutorDeDetector }).BarcodeDetector;
 const SEM_SUPORTE = "Este aparelho não lê código pela câmera no navegador. Digite o número ou use um leitor USB/Bluetooth.";
 
-export function LerCodigo({ alvo, enviar = true }: { alvo: string; enviar?: boolean }) {
+export function LerCodigo({ alvo, enviar = true, identificador = false }: { alvo: string; enviar?: boolean; identificador?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -37,7 +42,7 @@ export function LerCodigo({ alvo, enviar = true }: { alvo: string; enviar?: bool
         while (ativo && video.current) {
           const achados = await detector.detect(video.current).catch(() => []);
           if (!ativo) return;
-          const lido = achados[0]?.rawValue?.trim();
+          const lido = identificador ? identificadorDosCodigos(achados.map((a) => a.rawValue)) : achados[0]?.rawValue?.trim();
           if (lido) {
             const campo = document.getElementById(alvo) as HTMLInputElement | HTMLTextAreaElement | null;
             if (campo) {
@@ -55,7 +60,7 @@ export function LerCodigo({ alvo, enviar = true }: { alvo: string; enviar?: bool
       }
     })();
     return () => { ativo = false; fluxo?.getTracks().forEach((t) => t.stop()); };
-  }, [aberto, aviso, alvo, enviar]);
+  }, [aberto, aviso, alvo, enviar, identificador]);
 
   return (
     <>
@@ -67,7 +72,7 @@ export function LerCodigo({ alvo, enviar = true }: { alvo: string; enviar?: bool
         <div role="dialog" aria-modal="true" aria-label="Ler código pela câmera" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/80 p-4">
           {aviso ? <p className="max-w-sm rounded-xl bg-white p-4 text-sm">{aviso}</p>
             : <video ref={video} muted playsInline className="max-h-[60vh] w-full max-w-md rounded-xl bg-black" />}
-          <p className="text-sm text-white">{aviso ? "" : "Aponte para o código de barras ou o QR."}</p>
+          <p className="text-sm text-white">{aviso ? "" : identificador ? "Aponte para o código do IMEI (no chip, o do ICCID)." : "Aponte para o código de barras ou o QR."}</p>
           <button type="button" onClick={() => setAberto(false)} className="inline-flex min-h-11 items-center gap-1 rounded-botao bg-white px-4 text-sm font-semibold">
             <X aria-hidden className="size-4" /> Fechar
           </button>

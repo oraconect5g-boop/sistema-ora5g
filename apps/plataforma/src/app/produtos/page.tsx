@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
@@ -121,6 +122,7 @@ export default async function Produtos({ searchParams }: {
     <MoldeReal sessao={sessao}>
       <TituloPagina titulo="Cadastro de produtos" subtitulo="Categorias, marcas, produtos e variações (SKU). Toda mudança pede motivo e fica na auditoria; nada é apagado."
         acao={<Link href="/produtos/importar" className="inline-flex min-h-11 items-center gap-2 rounded-botao border border-borda bg-white px-4 text-sm font-semibold text-acao hover:bg-acao-clara"><FileUp aria-hidden className="size-4" /> Importar planilha</Link>} />
+      <Guias tela="catalogo" ativa="/produtos" sessao={sessao} />
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DO_CADASTRO[erro]}</Aviso>}
       {codigos === "falha" && <Aviso tom="perigo" className="mt-4">Não deu para ler os códigos de outros canais agora; o resto do cadastro está certo. Tente de novo em instantes.</Aviso>}

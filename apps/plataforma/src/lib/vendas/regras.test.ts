@@ -90,6 +90,8 @@ describe("vale-troca e devolução (adendo do ADR-004)", () => {
     expect(erroDaVenda({ code: "OR018" })).toBe("vale");
     expect(erroDaVenda({ code: "OR017" })).toBe("com_devolucao");
     expect(erroDaVenda({ code: "OR016" })).toBe("financiada");
+    // ORA-INV-010: a devolução avariada sem um só DEFEITOS ativo na rede.
+    expect(erroDaVenda({ code: "OR080" })).toBe("defeitos");
   });
 
   it("devolução: quantidade até o que resta, condição nos itens físicos, reembolso em até 3 meios (vale incluso)", () => {

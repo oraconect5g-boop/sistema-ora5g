@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, FiltroSegmentado, TituloPagina } from "../../componentes/ui";
 import { podeVerMetas } from "../../lib/acesso/menu";
@@ -98,6 +99,7 @@ export default async function Metas({ searchParams }: { searchParams: Promise<Pa
           ? `As metas de ${nomeDoMes(mes)} da loja e de cada vendedor, com o ritmo esperado do dia e o realizado somado no banco.`
           : `As suas metas de ${nomeDoMes(mes)} nesta loja, com o ritmo esperado do dia. Só você e a gerência veem os seus números.`}
       />
+      <Guias tela="financeiro" ativa="/metas" sessao={sessao} loja={lojaNoEndereco} />
       <div className="mb-4 flex flex-col gap-3">
         <Form action="/metas" prefetch={false} className="flex flex-wrap items-end gap-2">
           <label className="text-sm font-medium">

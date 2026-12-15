@@ -12,7 +12,8 @@ import { Emblema, hrefAtivo } from "./LinkNavegacao";
 // atalho ativo ganha o círculo azul. "Mais" abre por baixo uma grade de blocos com todas as telas.
 // A lista fecha ao trocar de tela (antes ficava aberta por cima da tela nova), com Esc ou tocando fora.
 
-export type ItemNavegacao = { href: string; titulo: string; curto: string; icone: string; emblema?: number };
+/** `tambem` (T5f): numa tela com guias, os endereços das outras guias, que também acendem o item. */
+export type ItemNavegacao = { href: string; titulo: string; curto: string; icone: string; emblema?: number; tambem?: readonly string[] };
 
 export function NavegacaoCelular({ atalhos, grupos, preCarregarMais = true, pessoa, papel, loja, rodape, versao }: {
   atalhos: readonly ItemNavegacao[];
@@ -38,7 +39,7 @@ export function NavegacaoCelular({ atalhos, grupos, preCarregarMais = true, pess
   }, [caminho]);
 
   // Um item aceso só, escolhido entre os atalhos e o "Mais" juntos: com o pai num lado e o filho no outro, os dois acenderiam.
-  const itemAtivo = hrefAtivo(caminho, [...atalhos, ...grupos.flatMap((g) => g.itens)].map((i) => i.href));
+  const itemAtivo = hrefAtivo(caminho, [...atalhos, ...grupos.flatMap((g) => g.itens)]);
   const maisAtivo = grupos.some((g) => g.itens.some((i) => i.href === itemAtivo));
   const pendentesNoMais = grupos.flatMap((g) => g.itens).reduce((s, i) => s + (i.emblema ?? 0), 0);
 

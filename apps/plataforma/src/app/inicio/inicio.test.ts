@@ -5,6 +5,9 @@
 // regras puras em src/lib/inicio/painel.test.ts. A jornada no navegador, com login, fica no lote J1.
 // Lote G2a: o indicador da margem bruta, pedido só para quem tem custo.ver e nunca na visão do
 // vendedor (a soma da margem está provada em packages/banco/src/margem-painel.test.ts).
+// T5a (15/12/2026): quem gere (a visão da rede ou da loja) tem o painel da gestão no lugar da grade "O que espera
+// você"; as filas seguem no sino, na mesma leitura (lib/inicio/pendencias.ts), conferida aqui por `filas()`. A soma dos
+// mais vendidos está provada em packages/banco/src/vendas-mais-vendidos.test.ts.
 import { isValidElement, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -54,6 +57,11 @@ const cenario = vi.hoisted(() => ({
   /** Painel do estoque (REPORT-001b): a resposta de estoque_painel; o padrão é a função ausente. */
   estoque: null as unknown,
   erroDoEstoque: null as null | { code: string },
+  /** T5a: os mais vendidos (vendas_mais_vendidos) e o a receber (recebiveis_painel; o padrão é a função ausente). */
+  maisVendidos: null as unknown,
+  erroDosMaisVendidos: null as null | { code: string },
+  recebiveis: null as unknown,
+  erroDosRecebiveis: null as null | { code: string },
   /** Argumentos de cada chamada de função do banco, por nome. */
   chamadas: {} as Record<string, Record<string, unknown>[]>,
   tabelas: {} as Record<string, Record<string, unknown>[]>,
@@ -91,6 +99,10 @@ class Consulta {
   }
   in(coluna: string, valores: unknown[]) {
     this.linhas = this.linhas.filter((l) => l[coluna] === undefined || valores.includes(l[coluna]));
+    return this;
+  }
+  is(coluna: string, valor: unknown) {
+    this.linhas = this.linhas.filter((l) => l[coluna] === undefined || l[coluna] === valor);
     return this;
   }
   neq(coluna: string, valor: unknown) {
@@ -139,6 +151,8 @@ const supabase = {
     if (nome === "metas_painel") return responder(cenario.erroDasMetas, cenario.minhaMeta);
     if (nome === "notas_conciliacao") return responder(cenario.erroDaConciliacao, cenario.conciliacao);
     if (nome === "estoque_painel") return responder(cenario.erroDoEstoque, cenario.estoque);
+    if (nome === "vendas_mais_vendidos") return responder(cenario.erroDosMaisVendidos, cenario.maisVendidos);
+    if (nome === "recebiveis_painel") return responder(cenario.erroDosRecebiveis, cenario.recebiveis);
     return responder({ code: "PGRST202" }, null);
   },
 };
@@ -158,6 +172,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
   },
 }));
 
+import { lerPendencias } from "../../lib/inicio/pendencias";
 import LayoutInicio from "./layout";
 import CarregandoInicio from "./loading";
 import Inicio from "./page";
@@ -169,7 +184,7 @@ import Inicio from "./page";
 // Linhas, BarrasHorizontais...) ficam como elementos, para o teste conferir as propriedades que recebem.
 const APRESENTACAO = new Set([
   "ConteudoInicio", "EstadoDoPainel", "Indicadores", "PainelDeVendas", "PainelDeRecebimentos", "PainelDoMix", "PainelDasLojas", "PainelDeVendedores",
-  "PainelDaMetaDoMes", "PainelDaMinhaMeta", "ResumoDaMeta", "MedidaPrincipal", "PorLoja", "PorRegiao", "BarrasDoRitmo",
+  "PainelDaMetaDoMes", "PainelDaMinhaMeta", "ResumoDaMeta", "MedidaPrincipal", "PorLoja", "PorRegiao", "BarrasDoRitmo", "PainelDaGestao",
 ]);
 type Elemento = { tipo: string; props: Linha };
 const nomeDoTipo = (tipo: unknown) => (typeof tipo === "string" ? tipo : typeof tipo === "function" ? tipo.name : "");
@@ -225,6 +240,15 @@ async function pagina(parametros: Record<string, string> = {}) {
       return [trechos.find((c) => typeof c === "string"), trechos.find((c) => typeof c === "number")];
     })),
   };
+}
+
+/**
+ * T5a: as filas do sino, a mesma leitura que a grade do Início mostrava (e ainda mostra ao vendedor e ao técnico). Quem
+ * gere não tem mais a grade: as filas dele são conferidas aqui, direto na leitura. Rótulo → quantidade, e os endereços.
+ */
+async function filas() {
+  const lidas = await lerPendencias(supabase as unknown as Parameters<typeof lerPendencias>[0], { usuario: cenario.usuario, unidade: LOJA, permissoes: cenario.permissoes });
+  return { pendencias: Object.fromEntries(lidas.map((p) => [p.rotulo, p.quantidade])), enderecos: lidas.map((p) => p.href) };
 }
 
 /** ROB-a (21/11): a falha das pendências não derruba mais a tela; nenhum cartão de pendência aparece (zero inventado não), só o aviso. */
@@ -352,7 +376,8 @@ const MARGEM_SEM_CUSTO = { totais: SO_SEM_CUSTO, periodos: [{ periodo: "2026-11-
 const PERFIS = {
   dono: ["venda.registrar", "venda.ver_propria", "venda.ver_unidade", "venda.ver_todas", "ranking.ver", "custo.ver", "desconto.aprovar", "nota.aprovar", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "cliente.buscar", "auditoria.ver", "usuarios.gerir", "unidades.gerir", "conta_pagar.gerir"],
   administrador: ["venda.ver_todas", "ranking.ver", "custo.ver", "estoque.consultar", "usuarios.gerir", "unidades.gerir", "auditoria.ver"],
-  gerente: ["venda.registrar", "venda.ver_unidade", "ranking.ver", "custo.ver", "desconto.aprovar", "nota.aprovar", "caixa.abrir", "caixa.conferir", "estoque.consultar", "cliente.buscar", "auditoria.ver", "conta_pagar.gerir"],
+  // Sem nota.aprovar desde 15/12 (ORA-FISC-002: só o dono aprova nota).
+  gerente: ["venda.registrar", "venda.ver_unidade", "ranking.ver", "custo.ver", "desconto.aprovar", "caixa.abrir", "caixa.conferir", "estoque.consultar", "cliente.buscar", "auditoria.ver", "conta_pagar.gerir"],
   vendedor: ["venda.registrar", "venda.ver_propria", "caixa.abrir", "estoque.consultar", "cliente.buscar"],
   tecnico: [],
 } as const;
@@ -360,7 +385,10 @@ function entrar(perfil: keyof typeof PERFIS, usuario = GESTOR) {
   cenario.permissoes = new Set<string>(PERFIS[perfil]);
   cenario.usuario = usuario;
 }
-const PAINEIS_DA_LOJA = ["Vendas", "Recebimentos por meio", "Mix de vendas", "Equipe", "Atalhos"];
+// T5a: o painel da gestão vem logo abaixo do resumo do período. Sem pagamento.conciliar não há "A receber"; sem as
+// permissões das metas, nem "Metas batidas" nem "Loja destaque do mês" (esta, só na rede inteira).
+const GESTAO_DA_LOJA = ["Aparelhos disponíveis", "Mais vendidos", "Vendedor destaque do dia"];
+const PAINEIS_DA_LOJA = [...GESTAO_DA_LOJA, "Vendas", "Recebimentos por meio", "Mix de vendas", "Equipe", "Atalhos"];
 const INDICADORES_DE_VENDAS = ["Vendas realizadas", "Ticket médio", "Descontos concedidos", "Devoluções e cancelamentos"];
 const INDICADORES_DO_FINANCEIRO = ["Recebido na loja (registro)", "Movimentação dos caixas (dinheiro)"];
 // Loja ou rede: os quatro de vendas, a margem bruta e os dois do financeiro, nesta ordem.
@@ -385,6 +413,13 @@ const METAS_DA_REDE = {
   ],
 };
 const MINHA_META = { mes: "2026-11-01", dias_no_mes: 30, dias_decorridos: 10, regra_contagem: 1, loja: null, vendedores: [{ vendedor_id: ANA, metas: { vendido_liquido: 800_000 }, realizado: R(300_000, 2, 0, 1) }] };
+// T5a: os mais vendidos do período, como a vendas_mais_vendidos devolve (já em ordem, só quantidade positiva).
+const PRODUTO_A = "00000000-0000-4000-9000-0000000000a1";
+const PRODUTO_B = "00000000-0000-4000-9000-0000000000b2";
+const MAIS_VENDIDOS = { produtos: [
+  { produto_id: PRODUTO_A, produto: "Galaxy A15 (teste)", tipo: "aparelho", quantidade: 3, valor: 449_700 },
+  { produto_id: PRODUTO_B, produto: "Capa (teste)", tipo: "acessorio", quantidade: 2, valor: 15_800 },
+] };
 const errosRegistrados = () => vi.mocked(console.error).mock.calls;
 
 beforeEach(() => {
@@ -397,6 +432,7 @@ beforeEach(() => {
     financeiro: FINANCEIRO, erroDoFinanceiro: null, margem: MARGEM, erroDaMargem: null, producao: PRODUCAO, erroDaProducao: null, nomes: NOMES, erroDosNomes: null,
     metasDasLojas: METAS_DA_LOJA, minhaMeta: MINHA_META, erroDasMetas: null, conciliacao: null, erroDaConciliacao: { code: "PGRST202" },
     estoque: null, erroDoEstoque: { code: "PGRST202" },
+    maisVendidos: MAIS_VENDIDOS, erroDosMaisVendidos: null, recebiveis: null, erroDosRecebiveis: { code: "PGRST202" },
     chamadas: {}, errosDasTabelas: {}, semContagem: [], semColunas: [], lidas: [], sessoes: [],
     tabelas: {
       unidades: [
@@ -504,6 +540,8 @@ describe("Início: o gerente acompanha a loja do turno", () => {
     expect(cenario.chamadas.vendas_painel).toStrictEqual([
       { p_inicio: "2026-11-04T03:00:00.000Z", p_fim: AGORA.toISOString(), p_por_hora: false, p_unidade: LOJA },
       { p_inicio: "2026-10-28T03:00:00.000Z", p_fim: "2026-11-03T18:30:00.000Z", p_por_hora: false, p_unidade: LOJA },
+      // T5a: as vendas de hoje, para o vendedor destaque do dia (o período escolhido não é hoje).
+      { p_inicio: HOJE_DESDE, p_fim: AGORA.toISOString(), p_por_hora: false, p_unidade: LOJA },
     ]);
     const vendas = p.cartao("Vendas");
     expect(vendas.texto).toContain("Por dia · vendas concluídas, pela data da conclusão");
@@ -621,42 +659,47 @@ describe("Início: o gerente acompanha a loja do turno", () => {
     expect(primeiro(equipe.doTipo("BarrasHorizontais")).dados).toMatchObject([{ rotulo: "Ana Teste" }, { rotulo: "Beto Teste (você)" }]);
   });
 
-  it("as pendências continuam no topo, contadas só na loja do turno e só para quem tem a permissão", async () => {
+  it("T5a: as pendências saem do Início do gerente e seguem no sino, contadas só na loja do turno e só para quem tem a permissão", async () => {
     const p = await pagina();
-    expect(p.pendencias).toEqual({ "Descontos para aprovar": 2, "Notas na fila": 0, "Saídas do caixa": 1, "Contas a pagar": 2, "Caixas para conferir": 1, "Transferências": 0, "Estornos a confirmar": 1, "Itens a conferir": 0 });
+    // O Início de quem gere não lê as filas: o painel da gestão está no lugar da grade.
+    expect(p.pendencias).toEqual({});
+    expect(p.texto).not.toContain("Não deu para ler agora o que espera você");
+    expect(cenario.lidas).not.toContain("aprovacoes_desconto");
+    expect(cenario.lidas).not.toContain("caixas");
+    expect((await filas()).pendencias).toEqual({ "Descontos para aprovar": 2, "Saídas do caixa": 1, "Contas a pagar": 2, "Caixas para conferir": 1, "Transferências": 0, "Estornos a confirmar": 1, "Itens a conferir": 0 });
     expect(cenario.lidas).not.toContain("connect_operacoes");
   });
 
   it("saídas do caixa (L7c): a pendência leva ao quadro de autorizar; banco ainda sem a tabela, ela some e o resto continua", async () => {
-    expect((await pagina()).enderecos).toContain("/caixa#saidas");
-    const semSaidas = { "Descontos para aprovar": 2, "Notas na fila": 0, "Contas a pagar": 2, "Caixas para conferir": 1, "Transferências": 0, "Estornos a confirmar": 1, "Itens a conferir": 0 };
+    expect((await filas()).enderecos).toContain("/caixa#saidas");
+    const semSaidas = { "Descontos para aprovar": 2, "Contas a pagar": 2, "Caixas para conferir": 1, "Transferências": 0, "Estornos a confirmar": 1, "Itens a conferir": 0 };
     cenario.errosDasTabelas.caixa_saidas = { code: "PGRST205" };
-    expect((await pagina()).pendencias).toEqual(semSaidas);
+    expect((await filas()).pendencias).toEqual(semSaidas);
     // Como chega de verdade: a contagem só de cabeçalho numa tabela ausente volta sem erro e sem número.
     // Sem número não é zero: a pendência some.
     cenario.errosDasTabelas = {};
     cenario.semContagem = ["caixa_saidas"];
-    expect((await pagina()).pendencias).toEqual(semSaidas);
+    expect((await filas()).pendencias).toEqual(semSaidas);
   });
 
   it("contas a pagar (L8a): as em aberto vencidas ou para hoje levam à tela; banco ainda sem a tabela, a pendência some", async () => {
-    const p = await pagina();
-    expect(p.pendencias["Contas a pagar"]).toBe(2);
-    expect(p.enderecos).toContain("/contas-a-pagar");
-    const semContas = { "Descontos para aprovar": 2, "Notas na fila": 0, "Saídas do caixa": 1, "Caixas para conferir": 1, "Transferências": 0, "Estornos a confirmar": 1, "Itens a conferir": 0 };
+    const f = await filas();
+    expect(f.pendencias["Contas a pagar"]).toBe(2);
+    expect(f.enderecos).toContain("/contas-a-pagar");
+    const semContas = { "Descontos para aprovar": 2, "Saídas do caixa": 1, "Caixas para conferir": 1, "Transferências": 0, "Estornos a confirmar": 1, "Itens a conferir": 0 };
     cenario.errosDasTabelas.contas_a_pagar = { code: "PGRST205" };
-    expect((await pagina()).pendencias).toEqual(semContas);
+    expect((await filas()).pendencias).toEqual(semContas);
     cenario.errosDasTabelas = {};
     cenario.semContagem = ["contas_a_pagar"];
-    expect((await pagina()).pendencias).toEqual(semContas);
-    // Erro de outra natureza (o banco lento, 57014): zero pendência inventado não. Desde o ROB-a (21/11), a tela continua de
-    // pé, sem nenhum cartão de pendência e com o aviso; antes ela caía inteira, numa página de erro sem o menu.
+    expect((await filas()).pendencias).toEqual(semContas);
+    // Erro de outra natureza (o banco lento, 57014): zero pendência inventado não. A leitura cai (o sino diz que não leu);
+    // o Início de quem gere nem depende dela e continua inteiro.
     cenario.semContagem = [];
     cenario.errosDasTabelas.contas_a_pagar = { code: "57014" };
+    await expect(filas()).rejects.toThrow();
     const comFalha = await pagina();
     expect(comFalha.pendencias).toEqual({});
-    expect(comFalha.texto).toContain("Não deu para ler agora o que espera você nesta loja");
-    expect(comFalha.cartoes).toContain("Atalhos");
+    expect(comFalha.cartoes).toEqual(PAINEIS_DA_LOJA);
   });
 });
 
@@ -666,19 +709,20 @@ describe("Início: fechamentos do bônus à espera do dono (L9b)", () => {
     entrar("dono");
     cenario.permissoes.add("bonus.aprovar");
     cenario.tabelas.bonus_fechamentos = [{ situacao: "enviado" }, { situacao: "enviado" }, { situacao: "aprovado" }];
-    let p = await pagina();
-    expect(p.pendencias["Bônus para aprovar"]).toBe(2);
-    expect(p.enderecos).toContain("/metas/fechamento");
+    // T5a: no sino (o Início do dono tem o painel da gestão no lugar da grade).
+    let f = await filas();
+    expect(f.pendencias["Bônus para aprovar"]).toBe(2);
+    expect(f.enderecos).toContain("/metas/fechamento");
     cenario.semContagem = ["bonus_fechamentos"];
-    expect((await pagina()).pendencias["Bônus para aprovar"]).toBeUndefined();
+    expect((await filas()).pendencias["Bônus para aprovar"]).toBeUndefined();
     cenario.semContagem = [];
     cenario.errosDasTabelas.bonus_fechamentos = { code: "PGRST205" };
-    expect((await pagina()).pendencias["Bônus para aprovar"]).toBeUndefined();
+    expect((await filas()).pendencias["Bônus para aprovar"]).toBeUndefined();
     entrar("gerente");
     cenario.lidas = [];
-    p = await pagina();
+    f = await filas();
     expect(cenario.lidas).not.toContain("bonus_fechamentos");
-    expect(p.pendencias["Bônus para aprovar"]).toBeUndefined();
+    expect(f.pendencias["Bônus para aprovar"]).toBeUndefined();
   });
 });
 
@@ -819,12 +863,16 @@ describe("Início: quem vê a rede começa pela rede inteira e pode escolher uma
       { href: `/inicio?loja=${SEM_VENDA}`, rotulo: "Loja 03 (teste)", ativo: false },
     ] });
     expect(p.texto).toContain("Rede inteira · Hoje");
-    expect(p.texto).not.toContain("DEFEITOS");
-    expect(p.cartoes).toEqual(["Vendas", "Recebimentos por meio", "Mix de vendas", "Desempenho das lojas", "Melhores vendedores", "Atalhos"]);
+    expect(p.texto).not.toContain("DEFEITOS (teste)");
+    expect(p.cartoes).toEqual([...GESTAO_DA_LOJA, "Vendas", "Recebimentos por meio", "Mix de vendas", "Desempenho das lojas", "Melhores vendedores", "Atalhos"]);
     expect(p.indicadores).toEqual(INDICADORES_DA_LOJA);
     expect(p.indicador("Vendas realizadas")).toMatchObject({ valor: "5", detalhe: "R$ 7.000,00 vendidos" });
     expect(p.enderecos).toEqual(expect.arrayContaining(["/financeiro?loja=rede", "/financeiro?loja=rede&ver=pagamentos"]));
-    expect(p.pendencias).toEqual({ "Descontos para aprovar": 2, "Notas na fila": 0, "Saídas do caixa": 1, "Contas a pagar": 2, "Caixas para conferir": 1, "Transferências": 0, "Ora Connect a decidir": 1, "Estornos a confirmar": 1, "Itens a conferir": 0 });
+    // T5a: o painel da gestão também vai sem loja; as filas da loja do turno ficam no sino.
+    expect(cenario.chamadas.vendas_mais_vendidos).toStrictEqual([{ p_inicio: HOJE_DESDE, p_fim: AGORA.toISOString(), p_limite: 5 }]);
+    expect(cenario.chamadas.estoque_painel).toStrictEqual([{}]);
+    expect(p.pendencias).toEqual({});
+    expect((await filas()).pendencias).toEqual({ "Descontos para aprovar": 2, "Notas na fila": 0, "Saídas do caixa": 1, "Contas a pagar": 2, "Caixas para conferir": 1, "Transferências": 0, "Ora Connect a decidir": 1, "Estornos a confirmar": 1, "Itens a conferir": 0 });
   });
 
   it("desempenho das lojas: a venda fica na loja em que foi feita, e loja sem venda aparece com zero", async () => {
@@ -872,16 +920,21 @@ describe("Início: quem vê a rede começa pela rede inteira e pode escolher uma
     expect(cenario.chamadas.vendas_painel).toStrictEqual([
       { p_inicio: "2026-11-04T03:00:00.000Z", p_fim: AGORA.toISOString(), p_por_hora: false, p_unidade: OUTRA },
       { p_inicio: "2026-10-28T03:00:00.000Z", p_fim: "2026-11-03T18:30:00.000Z", p_por_hora: false, p_unidade: OUTRA },
+      { p_inicio: HOJE_DESDE, p_fim: AGORA.toISOString(), p_por_hora: false, p_unidade: OUTRA },
     ]);
+    // T5a: o painel da gestão segue a loja escolhida.
+    expect(cenario.chamadas.vendas_mais_vendidos).toStrictEqual([{ p_inicio: "2026-11-04T03:00:00.000Z", p_fim: AGORA.toISOString(), p_limite: 5, p_unidade: OUTRA }]);
+    expect(cenario.chamadas.estoque_painel).toStrictEqual([{ p_unidade: OUTRA }]);
     expect(cenario.chamadas.financeiro_painel).toStrictEqual([{ p_inicio: "2026-11-04T03:00:00.000Z", p_fim: AGORA.toISOString(), p_por_hora: false, p_unidade: OUTRA }]);
     expect(cenario.chamadas.margem_painel).toStrictEqual([{ p_inicio: "2026-11-04T03:00:00.000Z", p_fim: AGORA.toISOString(), p_unidade: OUTRA }]);
     expect(p.texto).toContain("Loja 02 (teste) · 7 dias");
-    expect(p.cartoes).toEqual(["Vendas", "Recebimentos por meio", "Mix de vendas", "Equipe", "Atalhos"]);
+    expect(p.cartoes).toEqual(PAINEIS_DA_LOJA);
     expect((p.filtro("Loja")?.opcoes as { rotulo: string; ativo: boolean }[]).filter((o) => o.ativo).map((o) => o.rotulo)).toEqual(["Loja 02 (teste)"]);
     expect((p.filtro("Período")?.opcoes as { href: string }[]).map((o) => o.href)).toEqual([`/inicio?loja=${OUTRA}`, `/inicio?periodo=7&loja=${OUTRA}`, `/inicio?periodo=30&loja=${OUTRA}`]);
     expect(p.enderecos).toEqual(expect.arrayContaining([`/financeiro?periodo=7&loja=${OUTRA}`, `/financeiro?periodo=7&loja=${OUTRA}&ver=pagamentos`]));
-    // As pendências continuam sendo as da loja do turno, qualquer que seja a loja dos painéis.
-    expect(p.pendencias).toMatchObject({ "Descontos para aprovar": 2, "Caixas para conferir": 1 });
+    // As pendências continuam sendo as da loja do turno (no sino), qualquer que seja a loja dos painéis.
+    expect(p.pendencias).toEqual({});
+    expect((await filas()).pendencias).toMatchObject({ "Descontos para aprovar": 2, "Caixas para conferir": 1 });
   });
 
   it("a loja do turno escolhida no filtro confere no financeiro sem parâmetro (lá ela é o padrão)", async () => {
@@ -911,7 +964,8 @@ describe("Início: quem vê a rede começa pela rede inteira e pode escolher uma
     const gaveta = p.indicador("Movimentação dos caixas (dinheiro)");
     expect(gaveta).toMatchObject({ valor: "—", detalhe: "Só quem confere caixas acompanha a gaveta" });
     expect(gaveta.tom).toBeUndefined();
-    expect(p.pendencias).toEqual({ "Transferências": 0 });
+    expect(p.pendencias).toEqual({});
+    expect((await filas()).pendencias).toEqual({ "Transferências": 0 });
   });
 });
 
@@ -923,6 +977,7 @@ describe("Início: cada estado tem a sua mensagem, e falha nunca vira zero", () 
     cenario.vendas = SEM_VENDAS;
     cenario.financeiro = FINANCEIRO_VAZIO;
     cenario.margem = MARGEM_SEM_FATOS;
+    cenario.maisVendidos = { produtos: [] };
     const p = await pagina();
     expect(p.cartoes).toEqual(PAINEIS_DA_LOJA);
     expect(p.indicadores).toEqual(INDICADORES_DA_LOJA);
@@ -949,6 +1004,9 @@ describe("Início: cada estado tem a sua mensagem, e falha nunca vira zero", () 
     expect(p.doTipo("Linhas")).toEqual([]);
     expect(p.doTipo("BarraSegmentada")).toEqual([]);
     expect(p.doTipo("BarrasHorizontais")).toEqual([]);
+    // T5a: o painel da gestão também diz que a leitura funcionou, sem inventar produto nem vendedor.
+    expect(p.cartao("Mais vendidos").texto).toContain("Nenhum produto vendido no período. A leitura está funcionando.");
+    expect(p.cartao("Vendedor destaque do dia").texto).toContain("Ninguém concluiu venda hoje. A leitura está funcionando.");
   });
 
   it("devolução de venda antiga em período sem venda aparece, sem virar venda", async () => {
@@ -1017,7 +1075,9 @@ describe("Início: cada estado tem a sua mensagem, e falha nunca vira zero", () 
       expect(cartao.elementos.map((e) => e.props.href)).toContain("/inicio?periodo=7");
     }
     expect(cenario.chamadas.ranking_nomes).toBeUndefined();
-    expect(errosRegistrados()).toEqual([["inicio: falha ao consultar vendas_painel", { codigo: "57014" }]]);
+    // T5a: as vendas de hoje (o vendedor destaque do dia) também não vieram: a peça diz a falha, sem número.
+    expect(p.cartao("Vendedor destaque do dia").texto).toContain("Nenhum número é mostrado: falha de leitura não vira zero.");
+    expect(errosRegistrados()).toEqual([["inicio: falha ao consultar vendas_painel", { codigo: "57014" }], ["inicio: falha ao consultar vendas_painel", { codigo: "57014" }]]);
   });
 
   it("resposta do banco em forma inesperada é falha, não zero", async () => {
@@ -1181,8 +1241,12 @@ describe("Início: sem permissão não há número nem pergunta ao banco", () =>
     for (const rotulo of INDICADORES_DA_LOJA) expect(p.indicador(rotulo)).toMatchObject({ valor: "—", detalhe: "Não foi possível ler agora" });
     expect(p.cartao("Vendas").texto).toContain("falha de leitura não vira zero");
     expect(errosRegistrados()).toEqual([["inicio: falha ao consultar as lojas", { codigo: "57014" }]]);
-    // As pendências da loja do turno não dependem dos painéis.
-    expect(p.pendencias).toMatchObject({ "Descontos para aprovar": 2 });
+    // T5a: o painel da gestão também fica sem número, e nada dele é pedido.
+    expect(cenario.chamadas.vendas_mais_vendidos).toBeUndefined();
+    expect(cenario.chamadas.estoque_painel).toBeUndefined();
+    for (const titulo of GESTAO_DA_LOJA) expect(p.cartao(titulo).texto, titulo).toContain("falha de leitura não vira zero");
+    // As pendências da loja do turno não dependem dos painéis (e ficam no sino).
+    expect((await filas()).pendencias).toMatchObject({ "Descontos para aprovar": 2 });
   });
 });
 
@@ -1201,10 +1265,18 @@ describe("Início: o que para a página inteira", () => {
   });
 
   it("contagem de pendência com erro não vira zero pendências", async () => {
+    // T5a: a leitura das filas (a do sino) cai; o Início do gerente nem a faz.
     cenario.errosDasTabelas.caixas = { code: "57014" };
-    await semPendenciasComAviso();
+    await expect(filas()).rejects.toThrow();
     // Nas saídas do caixa também: só a tabela ausente (migration não aplicada) tira a pendência.
     cenario.errosDasTabelas = { caixa_saidas: { code: "57014" } };
+    await expect(filas()).rejects.toThrow();
+    const p = await pagina();
+    expect(p.pendencias).toEqual({});
+    expect(p.texto).not.toContain("Não deu para ler agora o que espera você");
+    // Na grade do vendedor, a falha continua virando o aviso, sem zero inventado (ROB-a).
+    entrar("vendedor", ANA);
+    cenario.errosDasTabelas = { transferencias: { code: "57014" } };
     await semPendenciasComAviso();
   });
 
@@ -1278,7 +1350,8 @@ describe("Início: a meta do mês (G4c)", () => {
     const p = await pagina({ periodo: "7" });
     expect(cenario.chamadas.metas_lojas).toStrictEqual([{ p_mes: "2026-11-01", p_unidade: LOJA }]);
     expect(cenario.chamadas.metas_painel).toBeUndefined();
-    expect(p.cartoes).toEqual(["Meta da loja em novembro de 2026", ...PAINEIS_DA_LOJA]);
+    // T5a: as metas batidas entram no painel da gestão, logo acima da meta do mês.
+    expect(p.cartoes).toEqual(["Aparelhos disponíveis", "Mais vendidos", "Metas batidas", "Vendedor destaque do dia", "Meta da loja em novembro de 2026", ...PAINEIS_DA_LOJA.slice(GESTAO_DA_LOJA.length)]);
     const c = p.cartao("Meta da loja em novembro de 2026");
     // R$ 12 mil de R$ 30 mil (40%) contra 33,3% esperados: no ritmo. 8 de 30 aparelhos (26,7%): abaixo.
     expect(c.doTipo("Medidor")[0]).toMatchObject({ percentual: 40, tom: "marca", rotulo: "Valor vendido líquido" });
@@ -1395,14 +1468,15 @@ describe("Início: alertas da assistência (L12f)", () => {
     cenario.permissoes.add("os.abrir");
     cenario.permissoes.add("os.gerir");
     cenario.tabelas.ordens_servico = OS_DO_CENARIO;
-    let p = await pagina();
-    expect(p.pendencias["OS atrasadas"]).toBe(1);
-    expect(p.pendencias["OS prontas"]).toBe(2);
-    expect(p.pendencias["OS para orçar ou consertar"]).toBeUndefined();
-    expect(p.enderecos).toContain("/assistencia?ver=prontas");
+    // T5a: as do gerente, no sino (o Início dele tem o painel da gestão); as do técnico, na grade do Início.
+    const f = await filas();
+    expect(f.pendencias["OS atrasadas"]).toBe(1);
+    expect(f.pendencias["OS prontas"]).toBe(2);
+    expect(f.pendencias["OS para orçar ou consertar"]).toBeUndefined();
+    expect(f.enderecos).toContain("/assistencia?ver=prontas");
     entrar("tecnico");
     cenario.permissoes.add("os.orcar");
-    p = await pagina();
+    const p = await pagina();
     expect(p.pendencias["OS para orçar ou consertar"]).toBe(1);
     expect(p.pendencias["OS atrasadas"]).toBeUndefined();
     expect(p.enderecos).toContain("/assistencia?ver=fora");
@@ -1448,7 +1522,8 @@ describe("Início: alertas da loja do turno (REPORT-007, L12f)", () => {
       { unidade_id: LOJA, tipo: "portabilidade", situacao: "erro_operadora", atualizado_em: "2026-10-01T12:00:00Z" },
       { unidade_id: LOJA, tipo: "ativacao", situacao: "resultado_desconhecido", atualizado_em: "2026-11-10T12:00:00Z" },
     ];
-    const p = await pagina();
+    // T5a: as filas de quem gere, no sino.
+    const p = await filas();
     expect(p.pendencias["Caixas com diferença"]).toBe(1);
     expect(p.pendencias["Notas paradas"]).toBe(1);
     expect(p.pendencias["Ativações com falha"]).toBe(1);
@@ -1458,13 +1533,14 @@ describe("Início: alertas da loja do turno (REPORT-007, L12f)", () => {
     cenario.tabelas.caixas = [];
     cenario.tabelas.notas_pedidos = [];
     cenario.tabelas.connect_operacoes = [];
-    const vazio = await pagina();
+    const vazio = await filas();
     for (const rotulo of ["Caixas com diferença", "Notas paradas", "Ativações com falha"]) expect(vazio.pendencias[rotulo], rotulo).toBeUndefined();
-    // O gerente (sem connect.gerir) não pergunta pelas ativações; o vendedor, por nenhum alerta.
+    // O gerente (sem connect.gerir e, desde 15/12, sem nota.aprovar: ORA-FISC-002) não pergunta pelas ativações nem pelas
+    // notas; o vendedor, por nenhum alerta.
     entrar("gerente");
     cenario.lidas = [];
-    await pagina();
-    expect(cenario.lidas.filter((nome) => nome === "connect_operacoes")).toEqual([]);
+    await filas();
+    expect(cenario.lidas.filter((nome) => ["notas_pedidos", "connect_operacoes"].includes(nome))).toEqual([]);
     entrar("vendedor");
     cenario.lidas = [];
     await pagina();
@@ -1474,18 +1550,19 @@ describe("Início: alertas da loja do turno (REPORT-007, L12f)", () => {
   it("notas com divergência (L10b): as não conferidas da loja do turno em 90 dias levam à conciliação; sem a função, somem; falha vira o aviso", async () => {
     entrar("dono");
     Object.assign(cenario, { erroDaConciliacao: null, conciliacao: { resumo: { divergencias_abertas: 2 } } });
-    const p = await pagina();
+    // T5a: no sino (o Início do dono tem o painel da gestão no lugar da grade).
+    const p = await filas();
     expect(p.pendencias["Notas com divergência"]).toBe(2);
     expect(p.enderecos).toContain(`/notas/conciliacao?periodo=noventa_dias&loja=${LOJA}`);
     expect(cenario.chamadas.notas_conciliacao).toEqual([{ p_inicio: "2026-08-13", p_fim: "2026-11-10", p_unidade: LOJA }]);
     // Nenhuma aberta: o alerta não aparece; banco sem a função (migration ainda não aplicada): também não.
     cenario.conciliacao = { resumo: { divergencias_abertas: 0 } };
-    expect((await pagina()).pendencias["Notas com divergência"]).toBeUndefined();
+    expect((await filas()).pendencias["Notas com divergência"]).toBeUndefined();
     cenario.erroDaConciliacao = { code: "PGRST202" };
-    expect((await pagina()).pendencias["Notas com divergência"]).toBeUndefined();
-    // Outra falha vira o aviso, como nas outras pendências (zero inventado não; ROB-a).
+    expect((await filas()).pendencias["Notas com divergência"]).toBeUndefined();
+    // Outra falha derruba a leitura, como nas outras pendências (zero inventado não; ROB-a): o sino diz que não leu.
     cenario.erroDaConciliacao = { code: "57014" };
-    await semPendenciasComAviso();
+    await expect(filas()).rejects.toThrow();
     // Quem não aprova nota nem pergunta.
     entrar("vendedor");
     Object.assign(cenario, { erroDaConciliacao: null, chamadas: {} });
@@ -1495,52 +1572,276 @@ describe("Início: alertas da loja do turno (REPORT-007, L12f)", () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// REPORT-001b: o estoque abaixo do mínimo, só no Início
+// REPORT-001b: o estoque abaixo do mínimo, só no Início (T5a: para quem gere, no painel da gestão)
 // ---------------------------------------------------------------------------------------------
-const ESTOQUE = (abaixo: number) => ({
-  totais: { fisico: 40, reservado: 2, disponivel: 38, abaixo_do_minimo: abaixo, parado: 0, chegando: 0, fora_da_venda: 0 },
-  locais: [], modelos: [], categorias: [],
+const DEPOSITO = "00000000-0000-4000-8000-0000000000de";
+const local = (unidade_id: string, nome: string, tipo: string) => ({
+  unidade_id, nome, tipo, vende: tipo === "loja_fisica" || tipo === "online", fisico: 0, reservado: 0, disponivel: 0, abaixo_do_minimo: 0, parado: 0, chegando: 0,
+  a_separar: 0, a_enviar: 0, a_receber: 0, inventarios_abertos: 0, retornos_a_conferir: 0, sem_conferencia_hoje: 0,
 });
-describe("Início: o estoque abaixo do mínimo (REPORT-001b)", () => {
-  it("na loja do turno: o aviso conta os produtos abaixo do mínimo e leva ao painel do estoque; zero não aparece", async () => {
+const modelo = (produto: string, tipo: string, disponivel: number) => ({
+  produto_id: `00000000-0000-4000-9000-${String(produto.length * 1000 + disponivel).padStart(12, "0")}`, produto, tipo, categoria: null, minimo: 0,
+  fisico: disponivel, reservado: 0, disponivel, abaixo_do_minimo: 0, parado: 0, chegando: 0,
+});
+// Nas lojas: seis modelos de aparelho com 7, 5, 4, 3, 2 e 1 disponíveis (22) e 20 capas, que não são aparelho.
+const MODELOS = [
+  modelo("Moto G (teste)", "aparelho", 7), modelo("Galaxy A15 (teste)", "aparelho", 5), modelo("Redmi 13 (teste)", "aparelho", 4),
+  modelo("iPhone 13 (teste)", "aparelho", 3), modelo("Galaxy A05 (teste)", "aparelho", 2), modelo("Moto E (teste)", "aparelho", 1),
+  modelo("Capa (teste)", "acessorio", 20), modelo("Galaxy S24 (teste)", "aparelho", 0),
+];
+const ESTOQUE = (abaixo: number, modelos: object[] = [], locais: object[] = []) => ({
+  totais: { fisico: 40, reservado: 2, disponivel: 38, abaixo_do_minimo: abaixo, parado: 0, chegando: 0, fora_da_venda: 0 },
+  locais, modelos, categorias: [],
+});
+// No depósito: 3 aparelhos disponíveis; o reservado, o que saiu do estoque e o chip não contam; o DEFEITOS fica fora.
+const ITENS_FORA_DAS_LOJAS = [
+  ...[1, 2, 3].map(() => ({ unidade_id: DEPOSITO, em_estoque: true, situacao: "disponivel", iccid: null })),
+  { unidade_id: DEPOSITO, em_estoque: true, situacao: "reservado", iccid: null },
+  { unidade_id: DEPOSITO, em_estoque: false, situacao: "vendido", iccid: null },
+  { unidade_id: DEPOSITO, em_estoque: true, situacao: "disponivel", iccid: "8955100000000000017" },
+  { unidade_id: DEFEITOS, em_estoque: true, situacao: "disponivel", iccid: null },
+];
+describe("Início: o estoque abaixo do mínimo (REPORT-001b) e os aparelhos disponíveis (T5a)", () => {
+  it("gerente: os aparelhos disponíveis da loja (só o tipo aparelho), os 5 modelos com mais e o abaixo do mínimo, no painel da gestão", async () => {
     entrar("gerente");
-    Object.assign(cenario, { estoque: ESTOQUE(3), erroDoEstoque: null });
+    Object.assign(cenario, { estoque: ESTOQUE(3, MODELOS), erroDoEstoque: null });
     let p = await pagina();
     expect(cenario.chamadas.estoque_painel).toEqual([{ p_unidade: LOJA }]);
-    expect(p.pendencias["Estoque abaixo do mínimo"]).toBe(3);
-    expect(p.enderecos).toContain("/estoque?aba=painel");
-    expect(p.texto).toContain("produtos nesta loja");
-    cenario.estoque = ESTOQUE(0);
+    expect(cenario.lidas).not.toContain("itens_serializados");
+    const c = p.cartao("Aparelhos disponíveis");
+    expect(c.texto).toContain("22");
+    expect(c.texto).toContain("Agora, nesta loja");
+    expect(primeiro(c.doTipo("BarrasHorizontais")).dados).toEqual([
+      { rotulo: "Moto G (teste)", valor: 7 }, { rotulo: "Galaxy A15 (teste)", valor: 5 }, { rotulo: "Redmi 13 (teste)", valor: 4 },
+      { rotulo: "iPhone 13 (teste)", valor: 3 }, { rotulo: "Galaxy A05 (teste)", valor: 2 },
+    ]);
+    expect(c.texto).toContain("Estoque abaixo do mínimo:");
+    expect(c.texto).toContain("3 produtos");
+    expect(c.elementos.map((e) => e.props.href)).toContain("/estoque?aba=painel");
+    // O gerente não tem mais a grade: o abaixo do mínimo não vira cartão de pendência.
+    expect(p.pendencias).toEqual({});
+    cenario.estoque = ESTOQUE(0, MODELOS);
     p = await pagina();
-    expect(p.pendencias["Estoque abaixo do mínimo"]).toBeUndefined();
+    expect(p.cartao("Aparelhos disponíveis").texto).not.toContain("Estoque abaixo do mínimo");
   });
 
-  it("na rede: as lojas que a pessoa consulta, com o painel da rede; o vendedor vê o da loja dele", async () => {
+  it("dono na rede inteira: as lojas e o depósito, sem o DEFEITOS; o vendedor continua com o aviso da loja dele", async () => {
     entrar("dono");
-    Object.assign(cenario, { estoque: ESTOQUE(7), erroDoEstoque: null, metasDasLojas: METAS_DA_REDE });
+    Object.assign(cenario, {
+      estoque: ESTOQUE(7, MODELOS, [local(LOJA, "Santa Cândida (teste)", "loja_fisica"), local(OUTRA, "Loja 02 (teste)", "loja_fisica"), local(DEPOSITO, "Depósito (teste)", "deposito"), local(DEFEITOS, "DEFEITOS (teste)", "excecao")]),
+      erroDoEstoque: null, metasDasLojas: METAS_DA_REDE,
+    });
+    cenario.tabelas.itens_serializados = ITENS_FORA_DAS_LOJAS;
     const p = await pagina();
     expect(cenario.chamadas.estoque_painel).toEqual([{}]);
-    expect(p.pendencias["Estoque abaixo do mínimo"]).toBe(7);
-    expect(p.enderecos).toContain("/estoque?aba=painel&loja=rede");
+    const c = p.cartao("Aparelhos disponíveis");
+    expect(c.texto).toContain("25");
+    expect(c.texto).toContain("22 aparelhos nas lojas e 3 no depósito");
+    expect(c.texto).toContain("Os modelos com mais aparelhos nas lojas");
+    expect(c.texto).toContain("7 produtos × lojas");
+    expect(c.elementos.map((e) => e.props.href)).toContain("/estoque?aba=painel&loja=rede");
+    // Escolhendo uma loja, o depósito não entra.
+    cenario.chamadas = {};
+    cenario.lidas = [];
+    const daLoja = await pagina({ loja: OUTRA });
+    expect(cenario.chamadas.estoque_painel).toEqual([{ p_unidade: OUTRA }]);
+    expect(cenario.lidas).not.toContain("itens_serializados");
+    expect(daLoja.cartao("Aparelhos disponíveis").elementos.map((e) => e.props.href)).toContain(`/estoque?aba=painel&loja=${OUTRA}`);
     cenario.chamadas = {};
     entrar("vendedor", ANA);
     const v = await pagina();
     expect(cenario.chamadas.estoque_painel).toEqual([{ p_unidade: LOJA }]);
     expect(v.pendencias["Estoque abaixo do mínimo"]).toBe(7);
+    expect(v.cartoes).not.toContain("Aparelhos disponíveis");
   });
 
-  it("sem consultar o estoque, nem pergunta; banco sem o painel, some; falha, o Início diz que não leu, sem número", async () => {
+  it("depósito que não se leu: só o número das lojas, dito como tal, e nunca um total menor do que é", async () => {
+    entrar("dono");
+    Object.assign(cenario, { estoque: ESTOQUE(0, MODELOS, [local(LOJA, "Santa Cândida (teste)", "loja_fisica"), local(DEPOSITO, "Depósito (teste)", "deposito")]), erroDoEstoque: null });
+    cenario.errosDasTabelas.itens_serializados = { code: "57014" };
+    const c = (await pagina()).cartao("Aparelhos disponíveis");
+    expect(c.texto).toContain("Só nas lojas: não deu para ler o depósito agora");
+    expect(c.texto).not.toContain("aparelhos nas lojas e");
+    expect(errosRegistrados()).toContainEqual(["inicio: falha ao contar os aparelhos do depósito", { codigo: "57014" }]);
+  });
+
+  it("sem consultar o estoque, nem pergunta; banco sem o painel, indisponível; falha, sem número", async () => {
     entrar("tecnico");
     await pagina();
     expect(cenario.chamadas.estoque_painel).toBeUndefined();
     entrar("gerente");
     let p = await pagina();
-    expect(p.pendencias["Estoque abaixo do mínimo"]).toBeUndefined();
-    expect(p.texto).not.toContain("Não deu para ler o estoque");
+    expect(p.cartao("Aparelhos disponíveis").doTipo("Aviso")).toMatchObject([{ titulo: "Indisponível neste ambiente" }]);
     Object.assign(cenario, { estoque: null, erroDoEstoque: { code: "57014" } });
+    p = await pagina();
+    expect(p.cartao("Aparelhos disponíveis").texto).toContain("falha de leitura não vira zero");
+    expect(p.cartao("Aparelhos disponíveis").texto).not.toContain("Estoque abaixo do mínimo");
+    expect(errosRegistrados()).toContainEqual(["estoque: falha ao consultar estoque_painel", { codigo: "57014" }]);
+    // O vendedor (a grade do Início): a falha vira o aviso de antes.
+    entrar("vendedor", ANA);
     p = await pagina();
     expect(p.pendencias["Estoque abaixo do mínimo"]).toBeUndefined();
     expect(p.texto).toContain("Não deu para ler o estoque abaixo do mínimo agora");
-    expect(errosRegistrados()).toContainEqual(["estoque: falha ao consultar estoque_painel", { codigo: "57014" }]);
+    // Sem consultar o estoque, a peça nem aparece.
+    entrar("gerente");
+    cenario.permissoes.delete("estoque.consultar");
+    cenario.chamadas = {};
+    p = await pagina();
+    expect(cenario.chamadas.estoque_painel).toBeUndefined();
+    expect(p.cartoes).not.toContain("Aparelhos disponíveis");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// T5a: o painel da gestão (as escolhas provisórias de 15/12/2026, que o dono pode trocar)
+// ---------------------------------------------------------------------------------------------
+const recebivel = (adquirente: string, quantidade: number, valor: number) => ({
+  unidade: LOJA, adquirente, a_receber: quantidade, valor_a_receber: valor, ate_7_dias: valor, de_8_a_30_dias: 0, mais_de_30_dias: 0, mais_antiga_dias: 3,
+  recebidos: 0, recebido_bruto: 0, recebido_liquido: 0, estornos_a_confirmar: 0, valor_estornos_a_confirmar: 0,
+});
+const SEM_PENDENCIA_DE_RECEBIVEL = { quantidade: 0, valor: 0 };
+const RECEBIVEIS = {
+  hoje: "2026-11-10", dias: 30, unidade: LOJA, lojas: [{ id: LOJA, nome: "Santa Cândida (teste)" }],
+  linhas: [recebivel("payjoy", 1, 120_000), recebivel("picpay", 2, 30_000)],
+  total_a_receber: { quantidade: 3, valor: 150_000 }, mais_antigos: [],
+  pendencias: { sem_maquininha: SEM_PENDENCIA_DE_RECEBIVEL, entradas_na_maquininha: SEM_PENDENCIA_DE_RECEBIVEL, financeira_de_venda_cancelada: SEM_PENDENCIA_DE_RECEBIVEL },
+};
+// Novembro na rede: a Loja 02 bateu a meta (R$ 20 mil de R$ 20 mil); a Santa Cândida não (R$ 12 mil de R$ 30 mil); a
+// Loja 03 não tem meta e fica fora da conta.
+const METAS_COM_UMA_BATIDA = {
+  ...METAS_DA_REDE,
+  lojas: METAS_DA_REDE.lojas.map((l) => (l.unidade_id === OUTRA ? { ...l, realizado: R(2_000_000, 3, 0, 1) } : l)),
+};
+
+describe("Início: o painel da gestão (T5a)", () => {
+  it("mais vendidos: por produto, em quantidade, no período e na loja do recorte; os 5 primeiros", async () => {
+    entrar("gerente");
+    const p = await pagina();
+    expect(cenario.chamadas.vendas_mais_vendidos).toStrictEqual([{ p_inicio: HOJE_DESDE, p_fim: AGORA.toISOString(), p_limite: 5, p_unidade: LOJA }]);
+    const c = p.cartao("Mais vendidos");
+    expect(c.texto).toContain("Por produto, em quantidade · Hoje");
+    expect(primeiro(c.doTipo("BarrasHorizontais")).dados).toEqual([
+      { rotulo: "Galaxy A15 (teste)", valor: 3, detalhe: "R$ 4.497,00" }, { rotulo: "Capa (teste)", valor: 2, detalhe: "R$ 158,00" },
+    ]);
+    // Nada vendido no período: a leitura funcionou e diz isso (aqui, sim, sem produto é o fato).
+    cenario.maisVendidos = { produtos: [] };
+    expect((await pagina()).cartao("Mais vendidos").texto).toContain("Nenhum produto vendido no período. A leitura está funcionando.");
+    // A vendedora não tem o painel da gestão: nada é pedido.
+    entrar("vendedor", ANA);
+    cenario.chamadas = {};
+    const v = await pagina();
+    expect(cenario.chamadas.vendas_mais_vendidos).toBeUndefined();
+    expect(cenario.chamadas.recebiveis_painel).toBeUndefined();
+    expect(v.cartoes).not.toContain("Mais vendidos");
+    expect(v.cartoes).not.toContain("Vendedor destaque do dia");
+  });
+
+  it("mais vendidos: banco sem a função é indisponível; falha e resposta estranha não viram lista vazia", async () => {
+    entrar("gerente");
+    cenario.erroDosMaisVendidos = { code: "PGRST202" };
+    let c = (await pagina()).cartao("Mais vendidos");
+    expect(c.doTipo("Aviso")).toMatchObject([{ titulo: "Indisponível neste ambiente" }]);
+    expect(c.texto).toContain("a leitura dos mais vendidos (migration vendas_mais_vendidos)");
+    cenario.erroDosMaisVendidos = { code: "57014" };
+    c = (await pagina()).cartao("Mais vendidos");
+    expect(c.texto).toContain("falha de leitura não vira zero");
+    expect(c.doTipo("BarrasHorizontais")).toEqual([]);
+    cenario.erroDosMaisVendidos = null;
+    cenario.maisVendidos = { produtos: [{ produto_id: PRODUTO_A, produto: "Galaxy A15 (teste)", tipo: "aparelho", quantidade: 0, valor: 0 }] };
+    c = (await pagina()).cartao("Mais vendidos");
+    expect(c.texto).toContain("falha de leitura não vira zero");
+    expect(errosRegistrados()).toEqual([["inicio: falha ao consultar vendas_mais_vendidos", { codigo: "57014" }], ["inicio: resposta inesperada de vendas_mais_vendidos"]]);
+  });
+
+  it("a receber: só com pagamento.conciliar; por quem deve, na cor de cada um; banco sem a leitura, indisponível", async () => {
+    entrar("gerente");
+    let p = await pagina();
+    expect(cenario.chamadas.recebiveis_painel).toBeUndefined();
+    expect(p.cartoes).not.toContain("A receber");
+    cenario.permissoes.add("pagamento.conciliar");
+    p = await pagina();
+    expect(cenario.chamadas.recebiveis_painel).toStrictEqual([{ p_unidade: LOJA, p_dias: 30 }]);
+    expect(p.cartoes).toEqual(["A receber", ...PAINEIS_DA_LOJA]);
+    expect(p.cartao("A receber").texto).toContain("Nenhum número é mostrado");
+    cenario.erroDosRecebiveis = null;
+    cenario.recebiveis = RECEBIVEIS;
+    const c = (await pagina()).cartao("A receber");
+    expect(c.texto).toContain("R$ 1.500,00");
+    expect(c.texto).toContain("3 itens a receber");
+    expect(primeiro(c.doTipo("BarraSegmentada")).partes).toEqual([{ nome: "PicPay", valor: 30_000, serie: 1 }, { nome: "PayJoy", valor: 120_000, serie: 5 }]);
+    expect(c.elementos.map((e) => e.props.href)).toContain(`/pagamentos/recebiveis?loja=${LOJA}`);
+    // Falha: sem número.
+    cenario.erroDosRecebiveis = { code: "57014" };
+    expect((await pagina()).cartao("A receber").texto).toContain("falha de leitura não vira zero");
+  });
+
+  it("metas batidas: as lojas com o realizado igual ou acima da meta do mês, e a loja destaque do mês na rede inteira", async () => {
+    entrar("dono");
+    for (const perm of ["metas.gerir", "metas.ver_unidade"]) cenario.permissoes.add(perm);
+    cenario.vendas = REDE;
+    cenario.metasDasLojas = METAS_COM_UMA_BATIDA;
+    const p = await pagina();
+    expect(cenario.chamadas.metas_lojas).toStrictEqual([{ p_mes: "2026-11-01" }]);
+    const metas = p.cartao("Metas batidas");
+    expect(primeiro(metas.doTipo("Medidor"))).toMatchObject({ percentual: 50, detalhe: "1 de 2" });
+    expect(metas.texto).toContain("novembro de 2026");
+    const loja = p.cartao("Loja destaque do mês");
+    expect(loja.texto).toContain("Loja 02 (teste)");
+    expect(loja.texto).toContain("R$ 20.000,00");
+    // Numa loja só, o destaque do mês seria ela mesma: a peça não aparece; as metas batidas seguem o recorte.
+    cenario.metasDasLojas = METAS_DA_LOJA;
+    const daLoja = await pagina({ loja: LOJA });
+    expect(daLoja.cartoes).not.toContain("Loja destaque do mês");
+    expect(primeiro(daLoja.cartao("Metas batidas").doTipo("Medidor"))).toMatchObject({ percentual: 0, detalhe: "0 de 1" });
+    // Sem as permissões das metas (o administrador), as duas peças somem, em vez de mostrar zero.
+    entrar("administrador");
+    const admin = await pagina();
+    expect(admin.cartoes).not.toContain("Metas batidas");
+    expect(admin.cartoes).not.toContain("Loja destaque do mês");
+    expect(admin.cartoes).not.toContain("A receber");
+  });
+
+  it("vendedor destaque do dia: o maior vendido líquido de hoje, com o nome do ranking; sem ranking.ver, sem número", async () => {
+    entrar("dono");
+    cenario.vendas = REDE;
+    // Ana: R$ 3.000,00 menos R$ 300,00 devolvidos = R$ 2.700,00; Caio: R$ 2.500,00; Beto: R$ 1.500,00.
+    let c = (await pagina()).cartao("Vendedor destaque do dia");
+    expect(c.texto).toContain("Ana Teste");
+    expect(c.texto).toContain("R$ 2.700,00");
+    expect(c.texto).toContain("2 vendas hoje");
+    // Sem o nome liberado, como no ranking.
+    cenario.nomes = [{ id: BETO, nome: "Beto Teste" }];
+    c = (await pagina()).cartao("Vendedor destaque do dia");
+    expect(c.texto).toContain("Vendedor não identificado");
+    // Em 7 dias, as vendas de hoje são lidas à parte, uma vez, e os nomes saem na mesma ida do ranking.
+    cenario.nomes = NOMES;
+    cenario.chamadas = {};
+    await pagina({ periodo: "7" });
+    expect(cenario.chamadas.vendas_painel?.filter((x) => x.p_inicio === HOJE_DESDE)).toStrictEqual([{ p_inicio: HOJE_DESDE, p_fim: AGORA.toISOString(), p_por_hora: false }]);
+    expect(cenario.chamadas.ranking_nomes).toHaveLength(1);
+    // Ninguém vendeu hoje: a leitura funcionou e diz isso.
+    cenario.vendas = SEM_VENDAS;
+    c = (await pagina()).cartao("Vendedor destaque do dia");
+    expect(c.texto).toContain("Ninguém concluiu venda hoje. A leitura está funcionando.");
+    // Sem ranking.ver, a permissão vem antes: nenhum número de vendedor, e os nomes nem são pedidos.
+    cenario.vendas = REDE;
+    cenario.permissoes.delete("ranking.ver");
+    cenario.chamadas = {};
+    c = (await pagina()).cartao("Vendedor destaque do dia");
+    expect(c.texto).toContain("Você não tem a permissão de ver o ranking de vendedores nesta loja.");
+    expect(c.texto).not.toContain("R$");
+    expect(cenario.chamadas.ranking_nomes).toBeUndefined();
+  });
+
+  it("a falha de uma fonte não zera as outras peças", async () => {
+    entrar("gerente");
+    cenario.permissoes.add("pagamento.conciliar");
+    Object.assign(cenario, { erroDosMaisVendidos: { code: "57014" }, erroDosRecebiveis: null, recebiveis: RECEBIVEIS, estoque: ESTOQUE(0, MODELOS), erroDoEstoque: null });
+    const p = await pagina();
+    expect(p.cartao("Mais vendidos").texto).toContain("falha de leitura não vira zero");
+    expect(p.cartao("A receber").texto).toContain("R$ 1.500,00");
+    expect(p.cartao("Aparelhos disponíveis").texto).toContain("22");
+    expect(p.cartao("Vendedor destaque do dia").texto).toContain("Ana Teste");
+    expect(p.indicador("Vendas realizadas")).toMatchObject({ valor: "3" });
   });
 });

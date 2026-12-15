@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { BotaoImprimir, CarimboDaImpressao } from "../../componentes/BotaoImprimir";
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, TituloPagina } from "../../componentes/ui";
 import { obterSessao } from "../../lib/acesso/sessao";
@@ -51,6 +52,7 @@ export default async function Previsao({ searchParams }: { searchParams: Promise
         subtitulo="O que vence e o que deve entrar nas próximas semanas. As contas são fatos; a entrada é uma estimativa, que você simula para mais ou para menos."
         acao={leitura.estado === "ok" ? <BotaoImprimir /> : undefined}
       />
+      <Guias tela="financeiro" ativa="/previsao" sessao={sessao} loja={filtro.tipo === "loja" ? filtro.id : null} />
       <CarimboDaImpressao texto={`Ora 5G · previsão de caixa · ${onde} · impressa em ${geradoEm()}`} />
       <ConteudoPrevisao leitura={leitura} semanas={semanas} filtro={filtro} />
     </MoldeReal>

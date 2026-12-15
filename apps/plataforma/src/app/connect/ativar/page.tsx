@@ -41,7 +41,7 @@ export default async function AtivarChip({ searchParams }: { searchParams: Promi
             <Aviso tom="aviso">Os planos da Nogle ainda não foram carregados pelo servidor.</Aviso>
           ) : (
             <AssistenteDeAtivacao chave={randomUUID()} chips={chips} pagos={f.pagosLivres}
-              planos={planos.map((p) => ({ codigo: p.codigo, nome: p.nome, valor_centavos: p.valor_centavos }))}
+              planos={planos.map((p) => ({ codigo: p.codigo, nome: p.nome, valor_centavos: p.valor_centavos, preco_da_ora_centavos: f.precoDaOra(p.codigo) }))}
               ddds={f.lista("ddd").map((d) => ({ codigo: d.codigo, uf: d.uf }))}
               cidades={f.lista("cidade").map((c) => ({ codigo: c.codigo, nome: c.nome, uf: c.uf }))} />
           )}

@@ -250,13 +250,16 @@ describe("/financeiro/exportar", () => {
 // Lote G2b: situação da conciliação de cartão e Pix (P5) e os registros que a explicam
 // ---------------------------------------------------------------------------------------------
 const SEM_CONCILIACAO = { conciliados: 0, conciliado: 0, liquido: 0 };
-// O Pix de R$ 158,00 já foi conciliado (caíram R$ 154,00); os dois cartões de R$ 79,00 estão a conciliar.
+// O Pix de R$ 158,00 já foi conciliado (caíram R$ 154,00); os dois cartões de R$ 79,00 estão a conciliar, e o Pix e o
+// cartão da maquininha Mercado Pago (R$ 158,00 cada; ORA-FIN-006) também.
 const COM_CONCILIACAO = {
   ...PAINEL,
   pagamentos: [
     { meio: "cartao_picpay", situacao: "confirmado", meio_entrada: null, quantidade: 2, valor: 15_800, entrada: 0, troco: 0, ...SEM_CONCILIACAO },
     { meio: "dinheiro", situacao: "confirmado", meio_entrada: null, quantidade: 1, valor: 10_000, entrada: 0, troco: 2_100, ...SEM_CONCILIACAO },
     { meio: "pix_picpay", situacao: "confirmado", meio_entrada: null, quantidade: 1, valor: 15_800, entrada: 0, troco: 0, conciliados: 1, conciliado: 15_800, liquido: 15_400 },
+    { meio: "pix_mercado_pago", situacao: "confirmado", meio_entrada: null, quantidade: 1, valor: 15_800, entrada: 0, troco: 0, ...SEM_CONCILIACAO },
+    { meio: "cartao_mercado_pago", situacao: "confirmado", meio_entrada: null, quantidade: 1, valor: 15_800, entrada: 0, troco: 0, ...SEM_CONCILIACAO },
   ],
 };
 const PAGAMENTOS = [
@@ -266,6 +269,10 @@ const PAGAMENTOS = [
     conciliado_em: null, liquidado_em: null, valor_liquido_centavos: null, referencia_conciliacao: null, vendas: { id: "v2", numero: 102, unidade_id: LOJA } },
   { id: "p3", meio: "dinheiro", situacao: "confirmado", valor_centavos: 10_000, entrada_centavos: 0, meio_entrada: null, criado_em: "2026-11-10T15:00:00Z",
     conciliado_em: null, liquidado_em: null, valor_liquido_centavos: null, referencia_conciliacao: null, vendas: { id: "v3", numero: 103, unidade_id: LOJA } },
+  { id: "p4", meio: "pix_mercado_pago", situacao: "confirmado", valor_centavos: 15_800, entrada_centavos: 0, meio_entrada: null, criado_em: "2026-11-10T14:00:00Z",
+    conciliado_em: null, liquidado_em: null, valor_liquido_centavos: null, referencia_conciliacao: null, vendas: { id: "v4", numero: 104, unidade_id: LOJA } },
+  { id: "p5", meio: "cartao_mercado_pago", situacao: "confirmado", valor_centavos: 15_800, entrada_centavos: 0, meio_entrada: null, criado_em: "2026-11-10T13:00:00Z",
+    conciliado_em: null, liquidado_em: null, valor_liquido_centavos: null, referencia_conciliacao: null, vendas: { id: "v5", numero: 105, unidade_id: LOJA } },
 ];
 
 describe("/financeiro: conciliação de cartão e Pix (G2b)", () => {
@@ -278,7 +285,7 @@ describe("/financeiro: conciliação de cartão e Pix (G2b)", () => {
     cenario.permissoes = new Set(["venda.ver_unidade", "pagamento.conciliar"]);
     let t = await tela();
     for (const trecho of [
-      "Conciliação de cartão e Pix", "A conciliar", "R$ 158,00", "2 pagamentos sem conferência com o extrato", "Conciliado", "1 pagamento · 50% do cartão e Pix",
+      "Conciliação de cartão e Pix", "A conciliar", "R$ 474,00", "4 pagamentos sem conferência com o extrato", "Conciliado", "1 pagamento · 25% do cartão e Pix",
       "Caiu na conta (líquido)", "R$ 154,00", "Diferença observada: R$ 4,00 (2,5% do conciliado)", "Conciliar pagamentos", "/pagamentos/conciliacao",
       "Ver os pagamentos a conciliar", "/financeiro?ver=pagamentos&situacao=a_conciliar#registros", "não a taxa do contrato",
     ]) expect(t).toContain(trecho);
@@ -310,7 +317,8 @@ describe("/financeiro: conciliação de cartão e Pix (G2b)", () => {
   it("os registros explicam o número: a conciliar e conciliados como filtro, e a situação de cada pagamento", async () => {
     cenario.permissoes = new Set(["venda.ver_unidade"]);
     let t = await tela({ ver: "pagamentos", situacao: "a_conciliar" });
-    expect(t).toMatch(/Venda\s+102/);
+    // O Pix e o cartão do Mercado Pago entram no filtro (ORA-FIN-006).
+    for (const venda of [102, 104, 105]) expect(t).toMatch(new RegExp(`Venda\\s+${venda}`));
     expect(t).not.toMatch(/Venda\s+101/);
     expect(t).not.toMatch(/Venda\s+103/);
     expect(t).toContain("a conciliar");
@@ -321,7 +329,7 @@ describe("/financeiro: conciliação de cartão e Pix (G2b)", () => {
     expect(t).toMatch(/R\$ 154,00\s+em\s+10\/11/);
 
     t = await tela({ ver: "pagamentos" });
-    for (const venda of [101, 102, 103]) expect(t).toMatch(new RegExp(`Venda\\s+${venda}`));
+    for (const venda of [101, 102, 103, 104, 105]) expect(t).toMatch(new RegExp(`Venda\\s+${venda}`));
   });
 
   it("a exportação dos pagamentos leva a conciliação de cada um", async () => {
@@ -332,9 +340,11 @@ describe("/financeiro: conciliação de cartão e Pix (G2b)", () => {
     expect(linhas[1]).toMatch(/^101;.*;Pix na maquininha PicPay;158,00;0,00;;confirmado;conciliado;10\/11\/2026;154,00;EXTRATO-1$/);
     expect(linhas[2]).toMatch(/^102;.*;Cartão na maquininha PicPay;79,00;0,00;;confirmado;a conciliar;;;$/);
     expect(linhas[3]).toMatch(/^103;.*;Dinheiro;100,00;0,00;;confirmado;;;;$/);
+    expect(linhas[4]).toMatch(/^104;.*;Pix na maquininha Mercado Pago;158,00;0,00;;confirmado;a conciliar;;;$/);
+    expect(linhas[5]).toMatch(/^105;.*;Cartão na maquininha Mercado Pago;158,00;0,00;;confirmado;a conciliar;;;$/);
     // Só os a conciliar, se pedido.
     const filtrado = await exportar(new Request("http://teste/financeiro/exportar?ver=pagamentos&situacao=a_conciliar"));
-    expect(new TextDecoder().decode(new Uint8Array(await filtrado.arrayBuffer())).split("\r\n").slice(1).map((l) => l.split(";")[0])).toEqual(["102"]);
+    expect(new TextDecoder().decode(new Uint8Array(await filtrado.arrayBuffer())).split("\r\n").slice(1).map((l) => l.split(";")[0])).toEqual(["102", "104", "105"]);
   });
 });
 

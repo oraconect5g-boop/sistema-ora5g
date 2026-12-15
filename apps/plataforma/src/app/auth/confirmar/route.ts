@@ -7,6 +7,8 @@ import { clienteSupabaseServidor } from "../../../lib/supabase/servidor";
 // Link do convite ou da recuperação de senha. Aceita o formato com token_hash (modelo de e-mail
 // recomendado para login no servidor, funciona em qualquer aparelho) e o código PKCE (mesmo
 // navegador que pediu). Sucesso: a pessoa define a senha. Link vencido ou usado: volta ao login.
+// TEC-link: com o modelo padrão do Supabase, a sessão vem no fragmento (#access_token=…), que não
+// chega aqui; o navegador o leva para /entrar?erro=link, e lá o LinkDoEmail termina a entrada.
 const TIPOS = new Set<EmailOtpType>(["invite", "recovery", "email", "magiclink", "signup"]);
 
 export async function GET(requisicao: NextRequest) {

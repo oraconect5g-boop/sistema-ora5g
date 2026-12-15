@@ -3,9 +3,17 @@
 export const caminhoAtivo = (caminho: string, href: string) =>
   href === "/demo" || href === "/inicio" ? caminho === href : caminho === href || caminho.startsWith(`${href}/`);
 
-/** Num menu com pai e filho (Funil em /crm, Agenda em /crm/agenda), só o item mais específico acende (aceite de 09/12). */
-export const hrefAtivo = (caminho: string, hrefs: readonly string[]) =>
-  hrefs.filter((href) => caminhoAtivo(caminho, href)).sort((a, b) => b.length - a.length)[0];
+/** Um item do menu: o endereço e, numa tela com guias (T5f), os endereços das outras guias, que também o acendem. */
+export type ItemQueAcende = { href: string; tambem?: readonly string[] };
+
+/**
+ * Num menu com pai e filho (Funil em /crm, Agenda em /crm/agenda), só o item mais específico acende (aceite de 09/12). Numa
+ * tela com guias (T5f), o item acende também nas telas das guias: o Catálogo (/catalogo) em /produtos e /produtos/importar.
+ */
+export const hrefAtivo = (caminho: string, itens: readonly ItemQueAcende[]) =>
+  itens
+    .flatMap((i) => [i.href, ...(i.tambem ?? [])].filter((c) => caminhoAtivo(caminho, c)).map((c) => ({ href: i.href, tamanho: c.length })))
+    .sort((a, b) => b.tamanho - a.tamanho)[0]?.href;
 
 /** Contagem do que espera a pessoa (ex.: aprovações). O nome acessível diz "N pendentes". */
 export function Emblema({ valor, posicao, contorno = "ring-white" }: { valor?: number; posicao: "canto" | "linha"; contorno?: string }) {

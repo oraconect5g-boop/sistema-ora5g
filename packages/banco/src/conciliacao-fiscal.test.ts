@@ -4,8 +4,8 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
-import { ids, montarCenario } from "./cenario";
+import { comoUsuario, criarBanco, reversao, type Sessao } from "./banco-de-teste";
+import { criarDefeitos, ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
 let db: PGlite;
@@ -152,9 +152,12 @@ describe("conciliação das vendas com as notas (L10b)", () => {
     expect(r.devolucoes_pendentes).toEqual([]);
     expect(r.divergencias).toEqual([]);
 
-    // Só uma loja; a gerência da loja B vê só a dela e não pede a da loja A.
+    // Só uma loja. Desde 15/12 a conciliação é só do dono (ORA-FISC-002: só ele aprova nota); a gerência é recusada.
     expect((await conciliar(dono, ids.lojaA)).resumo).toMatchObject({ vendas: 5, sem_pedido: 1 });
     const gerenteB = await naLoja(ids.gerenteB, ids.lojaB);
+    expect(await errou(gerenteB, CONCILIAR, [mes.inicio, mes.fim, null])).toBe("42501");
+    // Um papel de loja com a permissão (o gerente de antes de 15/12, pela reversão) vê só a loja dele e não pede a da loja A.
+    await db.exec(reversao("20261215100000_nota_aprovar_so_o_dono.sql"));
     const daGerencia = await conciliar(gerenteB);
     expect(daGerencia.resumo).toMatchObject({ vendas: 1, sem_pedido: 1, com_nota: 0 });
     expect(daGerencia.lojas.map((l) => l.nome)).toEqual(["Loja B"]);
@@ -211,6 +214,7 @@ describe("conciliação das vendas com as notas (L10b)", () => {
     const pedidoDevolvida = await pedirNota(ana, devolvida.venda);
     await emitir(dono, pedidoDevolvida, chaveDeAcesso(cnpjA, 840, mes.aamm));
     await valor(dono, "select public.abrir_caixa(50000, $1) as v", [chave("caixa")]);
+    await criarDefeitos(db); // ORA-INV-010: o item avariado vai para o DEFEITOS da rede.
     await valor(dono, "select public.devolver_itens($1, $2::jsonb, $3::jsonb, 'Defeito de fábrica', $4) as v",
       [devolvida.venda, JSON.stringify([{ item: devolvida.item, quantidade: 1, condicao: "avariado" }]), JSON.stringify([{ meio: "dinheiro", valor: 7900 }]), chave("dev")]);
     const pedidoDaDevolucao = (await db.query<{ id: string }>("select id from public.notas_pedidos where venda_id = $1 and tipo = 'devolucao'", [devolvida.venda])).rows[0]?.id as string;

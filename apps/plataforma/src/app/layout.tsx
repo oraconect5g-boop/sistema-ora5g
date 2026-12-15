@@ -1,12 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { RegistrarServiceWorker } from "../componentes/RegistrarServiceWorker";
 import "./global.css";
-
-// Fonte geométrica, como nos prints de referência (10/11/2026); baixada na build, sem chamada ao Google em uso.
-const fonte = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--fonte-principal", display: "swap" });
+import "./fontes.css";
 
 export const metadata: Metadata = {
   title: { default: "Ora 5G", template: "%s | Ora 5G" },
@@ -20,7 +17,7 @@ export const viewport: Viewport = { themeColor: "#10131a", width: "device-width"
 
 export default function LayoutRaiz({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR" className={fonte.variable}>
+    <html lang="pt-BR" className="fonte-principal">
       <body className="min-h-dvh">
         {children}
         <RegistrarServiceWorker />

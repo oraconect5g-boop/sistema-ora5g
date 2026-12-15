@@ -114,7 +114,6 @@ Em 24/11, com o seu sim, o sistema fez as primeiras consultas de verdade: a chav
 | # | Pergunta | Observação |
 |---|---|---|
 | P3 | No ranking, o vendedor vê o nome dos colegas ou só a própria posição? | Hoje vê os nomes |
-| P5 | O técnico da assistência terá login próprio ou a gerência registra em nome dele? | Hoje a gerência registra em nome dele (prova J3-e) |
 | P7 | Qual portal emite a nota hoje e de que tipo (NFC-e ou NF-e)? | E-mail 2.2 ao contador |
 | P10 | Loja online: com qual CNPJ sai a nota, de onde sai o estoque, qual transportadora | Para a entrega; a retirada na loja já funciona |
 | D-016 | Recarga e ativação pagas pela carteira da Ora só depois de o cliente pagar no caixa? | Já está assim (ADR-005), reversível; desde 25/11 (a D-062, lote CONNECT-l) o padrão da loja é o Pix da Nogle, e a carteira é a outra escolha |
@@ -124,7 +123,7 @@ Em 24/11, com o seu sim, o sistema fez as primeiras consultas de verdade: a chav
 | D-047 | As metas de tempo no celular | [Desempenho no celular](operacao/DESEMPENHO_NO_CELULAR.md); a frente de velocidade está parada a seu pedido (20/11) |
 | D-048 | LGPD com o jurídico: base legal, prazo de guarda, quem atende o titular | O relatório dos dados do titular já existe |
 
-**Respondidas (não são pedidas de novo):** a planilha da Rein no servidor (você a mandou em 23/11; lote REIN-d); a prova no site da transferência com falta, entre as duas lojas de teste ("Sim, provar", 23/11; lote TRF-e); as duas transferências de teste da Muffato Santa, regularizadas em 23/11 com o seu "Sim, registrar" (recebidas com zero lá e devolvidas à loja de teste; lote AUD-d); as 11 lojas e DEFEITOS (09/11); o cadastro rápido do cliente com nome e WhatsApp, e-mail opcional (12/11); a transferência reserva no pedido, D-049 (18/11); o celular financiado, o chip e a entrada separados, D-050 (18/11); a demonstração dispensada e desligada, D-051 (18/11); as funcionalidades antes da velocidade (20/11); as provas que gravam, só nas lojas de teste e uma a uma (21/11).
+**Respondidas (não são pedidas de novo):** a planilha da Rein no servidor (você a mandou em 23/11; lote REIN-d); a prova no site da transferência com falta, entre as duas lojas de teste ("Sim, provar", 23/11; lote TRF-e); as duas transferências de teste da Muffato Santa, regularizadas em 23/11 com o seu "Sim, registrar" (recebidas com zero lá e devolvidas à loja de teste; lote AUD-d); as 11 lojas e DEFEITOS (09/11); o cadastro rápido do cliente com nome e WhatsApp, e-mail opcional (12/11); a transferência reserva no pedido, D-049 (18/11); o celular financiado, o chip e a entrada separados, D-050 (18/11); a demonstração dispensada e desligada, D-051 (18/11); as funcionalidades antes da velocidade (20/11); as provas que gravam, só nas lojas de teste e uma a uma (21/11); o técnico da assistência com login próprio, P5 (o pedido do dono em 15/12: o técnico entra numa unidade de assistência, como manda a DEC-U47, e a tela **Equipe e acessos** avisa quando a loja escolhida não é de assistência; lote TEC-equipe).
 
 ## 4. Chaves e senhas: como gravar no servidor sem passar pelo chat
 

@@ -13,6 +13,7 @@ const id = (fim: string) => `00000000-0000-4000-8000-${fim.padStart(12, "0")}`;
 const EU = id("aa");
 const LOJA = id("cc");
 const OUTRA_LOJA = id("cd");
+const DEPOSITO = id("ce");
 const CAIXA = id("c001");
 const VENDA = id("d001");
 const ITEM_CAPA = id("a001");
@@ -55,6 +56,11 @@ const cenario = vi.hoisted(() => ({
   soltura: { data: 0, error: null } as { data: number | null; error: { code: string } | null },
   /** O preço vigente de cada variação nesta loja, em centavos; "falha": a leitura dos preços falha; ausente: sem preço. */
   precos: {} as Record<string, number | "falha">,
+  /** T3a: as lojas físicas e o depósito ativos da rede (public.disponibilidade_na_rede_em_lote) e a falha da leitura dela. */
+  lojasDaRede: [] as { id: string; nome: string }[],
+  erroDaRede: null as { code: string } | null,
+  /** As variações de cada pedido da rede. */
+  pedidosDaRede: [] as string[][],
   /** As fotos que a tela pediu para assinar. */
   assinaturas: [] as { deposito: string; caminhos: string[]; segundos: number }[],
   /** As idas ao banco, em rodadas: cada rodada é o que a tela pediu antes de chegar qualquer resposta. */
@@ -139,6 +145,16 @@ const supabase = {
         : [];
       return responder({ data: linhas, error: null });
     }
+    // T3a: cada loja da rede com o livre (quantidade − reservado) de cada variação pedida; 0 sem saldo, como no banco.
+    if (nome === "disponibilidade_na_rede_em_lote") {
+      cenario.pedidosDaRede.push(argumentos.p_variantes as string[]);
+      if (cenario.erroDaRede) return responder({ data: null, error: cenario.erroDaRede });
+      const variantes = [...new Set((argumentos.p_variantes as string[] | undefined) ?? [])];
+      return responder({ data: variantes.flatMap((v) => cenario.lojasDaRede.map((u) => {
+        const s = (cenario.tabelas.estoque_saldos ?? []).find((x) => x.variante_id === v && x.unidade_id === u.id);
+        return { variante_id: v, unidade_id: u.id, unidade: u.nome, disponivel: s ? Number(s.quantidade) - Number(s.reservado) : 0 };
+      })), error: null });
+    }
     return responder({ data: null, error: { code: "PGRST202" } });
   },
   storage: {
@@ -178,6 +194,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
 import { BotaoConfirmar } from "../../componentes/BotaoConfirmar";
 import { QrCode } from "../../componentes/QrCode";
 import { FotoAmpliavel } from "../catalogo/FotoAmpliavel";
+import { FormularioDoFechamento } from "../caixa/FechamentoDoCaixa";
 import { BuscaDeCliente } from "../clientes/BuscaDeCliente";
 import { abrirCaixa, adicionarItem, aplicarDesconto, cancelarCartaoAsaas, cancelarPixAsaas, cancelarVenda, concluirVenda, novaVenda, pedirAprovacao, pedirCartaoAsaas,
   pedirPixAsaas, removerItem } from "./acoes";
@@ -257,6 +274,9 @@ beforeEach(() => {
   cenario.pix = { data: { ligado: false, venda: null, pix: [] }, error: null };
   cenario.cartao = { data: { ligado: false, venda: null, cartoes: [] }, error: null };
   cenario.precos = { [V_AZUL]: 129_900, [V_CAPA]: 6_900, [V_CHIP]: 1_000 };
+  cenario.lojasDaRede = [{ id: DEPOSITO, nome: "Depósito (teste)" }, { id: OUTRA_LOJA, nome: "Loja Centro (teste)" }, { id: LOJA, nome: "Santa Cândida (teste)" }];
+  cenario.erroDaRede = null;
+  cenario.pedidosDaRede = [];
   cenario.assinaturas = [];
   cenario.idas = [];
   cenario.rodadaAberta = false;
@@ -328,13 +348,14 @@ describe("as idas ao banco para abrir o PDV (VEL-a)", () => {
     expect(cenario.assinaturas).toEqual([]);
   });
 
-  it("busca por nome: o catálogo sai junto com a tela; saldo, aparelhos, fotos e preços vão numa rodada só, depois da soltura", async () => {
+  // T3a: o livre no resto da rede vai na mesma rodada do saldo e do preço (public.disponibilidade_na_rede_em_lote, um pedido só).
+  it("busca por nome: o catálogo sai junto com a tela; saldo, aparelhos, fotos, preços e a rede vão numa rodada só, depois da soltura", async () => {
     await abrir({ q: "galaxy" });
     expect(rodadas()).toEqual([
       [...PRIMEIRA_IDA, ...CATALOGO],
       ["tabela:variantes"], // o catálogo: as variações do produto achado pelo nome
       ["tabela:variantes"], // a tela: os oito primeiros resultados, com o tipo do produto
-      ["funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto", "tabela:itens_serializados"],
+      ["funcao:disponibilidade_na_rede_em_lote", "funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto", "tabela:itens_serializados"],
       ["fotos:assinar"],
     ]);
   });
@@ -346,7 +367,7 @@ describe("as idas ao banco para abrir o PDV (VEL-a)", () => {
       ["tabela:produtos"],
       ["tabela:variantes"],
       ["tabela:variantes"],
-      ["funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto", "tabela:itens_serializados"],
+      ["funcao:disponibilidade_na_rede_em_lote", "funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto", "tabela:itens_serializados"],
     ]);
   });
 
@@ -358,7 +379,7 @@ describe("as idas ao banco para abrir o PDV (VEL-a)", () => {
     expect(depois).toEqual([
       ["tabela:variantes"],
       ["tabela:variantes"],
-      ["funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto", "tabela:itens_serializados"],
+      ["funcao:disponibilidade_na_rede_em_lote", "funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto", "tabela:itens_serializados"],
     ]);
   });
 
@@ -367,20 +388,22 @@ describe("as idas ao banco para abrir o PDV (VEL-a)", () => {
     expect(rodadas()).toEqual([
       PRIMEIRA_IDA,
       ["tabela:itens_serializados"],
-      ["funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto"],
+      ["funcao:disponibilidade_na_rede_em_lote", "funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto"],
     ]);
   });
 
-  it("busca sem venda aberta: nada de saldo, aparelho, preço nem foto (não há onde mostrar)", async () => {
+  it("busca sem venda aberta: nada de saldo, aparelho, preço, foto nem rede (não há onde mostrar)", async () => {
     cenario.pdv = tela({ venda: null });
     const t = texto(await abrir({ q: "galaxy" }));
     expect(t).toContain("Nova venda");
     expect(t).not.toContain("livre(s) aqui");
+    expect(t).not.toContain("no resto da rede");
     const pedidos = cenario.idas.flat();
     expect(pedidos).not.toContain("tabela:estoque_saldos");
     expect(pedidos).not.toContain("tabela:itens_serializados");
     expect(pedidos).not.toContain("tabela:fotos_produto");
     expect(pedidos).not.toContain("funcao:precos_vigentes");
+    expect(pedidos).not.toContain("funcao:disponibilidade_na_rede_em_lote");
     expect(pedidos).not.toContain("fotos:assinar");
   });
 
@@ -581,8 +604,8 @@ describe("a busca de produto dentro da venda", () => {
     const arvore = await abrir({ q: "galaxy" });
     const t = texto(arvore);
     // Em ordem de SKU. O aparelho tem 2 em estoque e 1 reservado nesta loja: 1 livre (o saldo da outra loja não entra).
-    expect(t).toContain("Capa Galaxy A15 transparente ACE-0001 · R$ 69,00 · 10 livre(s) aqui Qtd. Adicionar");
-    expect(t).toContain("128 GB Azul APA-0001 · R$ 1.299,00 · 1 livre(s) aqui IMEI •••• 700010");
+    expect(t).toContain("Capa Galaxy A15 transparente ACE-0001 · R$ 69,00 · 10 livre(s) aqui · 0 no resto da rede Qtd. Adicionar");
+    expect(t).toContain("128 GB Azul APA-0001 · R$ 1.299,00 · 1 livre(s) aqui · 9 no resto da rede IMEI •••• 700010");
     expect(t.indexOf("ACE-0001 · R$")).toBeLessThan(t.indexOf("APA-0001 · R$"));
     expect(t).not.toContain("700028"); // reservado
     expect(t).not.toContain("700036"); // de outra loja
@@ -602,10 +625,54 @@ describe("a busca de produto dentro da venda", () => {
     ]);
   });
 
+  // T3a (ORA-INV-001): ao lado do livre desta loja, o livre no resto da rede (as lojas físicas e o depósito, sem esta loja;
+  // o DEFEITOS nem vem do banco). "Ver por loja" lista as que têm e leva ao "Onde tem" do Estoque, que faz o pedido.
+  it("T3a: o resto da rede ao lado do livre aqui, sem a loja do turno; Ver por loja com as lojas que têm e o atalho do pedido", async () => {
+    (cenario.tabelas.estoque_saldos ??= []).push({ variante_id: V_AZUL, unidade_id: DEPOSITO, quantidade: 5, reservado: 2 });
+    const arvore = await abrir({ q: "galaxy" });
+    const t = texto(arvore);
+    expect(t).toContain("128 GB Azul APA-0001 · R$ 1.299,00 · 1 livre(s) aqui · 12 no resto da rede IMEI •••• 700010");
+    expect(t).toContain("ACE-0001 · R$ 69,00 · 10 livre(s) aqui · 0 no resto da rede");
+    // Só o aparelho tem livre fora daqui: a capa fica sem "Ver por loja".
+    const porLoja = elementos(arvore).filter((e) => e.type === "details" && texto(e).startsWith("Ver por loja"));
+    expect(porLoja.map((d) => texto(d))).toEqual(["Ver por loja Depósito (teste): 3 livre(s) Loja Centro (teste): 9 livre(s) Pedir transferência"]);
+    expect(elementos(porLoja[0]).filter((e) => typeof e.props.href === "string").map((e) => ({ href: e.props.href, prefetch: e.props.prefetch })))
+      .toEqual([{ href: `/estoque?variante=${V_AZUL}#onde-tem`, prefetch: false }]);
+    // A rede foi pedida uma vez só, com os dois resultados físicos.
+    expect(cenario.pedidosDaRede).toEqual([[V_CAPA, V_AZUL]]);
+  });
+
+  it("T3a: o serviço não tem estoque nem rede; sem resultado físico, a rede nem é pedida", async () => {
+    const P_SEGURO = id("1004");
+    const V_SEGURO = id("e005");
+    cenario.tabelas.produtos?.push({ id: P_SEGURO, nome: "Seguro do aparelho", ativo: true, marca_id: null });
+    cenario.tabelas.variantes?.push({ id: V_SEGURO, produto_id: P_SEGURO, sku: "SRV-0001", nome: "Seguro de 12 meses", ativa: true, codigo_barras: null, produtos: { nome: "Seguro do aparelho", tipo: "servico" } });
+    cenario.precos[V_SEGURO] = 9_900;
+    const t = texto(await abrir({ q: "seguro" }));
+    expect(t).toContain("Seguro de 12 meses SRV-0001 · R$ 99,00 Qtd.");
+    expect(t).not.toContain("no resto da rede");
+    expect(cenario.idas.flat()).not.toContain("funcao:disponibilidade_na_rede_em_lote");
+  });
+
+  it("T3a: a leitura da rede falha: a tela segue com o saldo desta loja, sem a parte da rede; a função ausente nem fica registrada", async () => {
+    cenario.erroDaRede = { code: "57014" };
+    let t = texto(await abrir({ q: "galaxy" }));
+    expect(t).toContain("128 GB Azul APA-0001 · R$ 1.299,00 · 1 livre(s) aqui IMEI •••• 700010");
+    expect(t).not.toContain("no resto da rede");
+    expect(t).not.toContain("Ver por loja");
+    expect(vi.mocked(console.error).mock.calls).toEqual([["estoque: falha ao ler o livre na rede", { codigo: "57014" }]]);
+    vi.mocked(console.error).mockClear();
+    cenario.erroDaRede = { code: "PGRST202" };
+    t = texto(await abrir({ q: "galaxy" }));
+    expect(t).toContain("1 livre(s) aqui IMEI •••• 700010");
+    expect(t).not.toContain("no resto da rede");
+    expect(vi.mocked(console.error)).not.toHaveBeenCalled();
+  });
+
   it("IMEI inteiro de aparelho livre desta loja: o botão desse aparelho", async () => {
     const arvore = await abrir({ q: "35 2099 0017 0001 0" });
     const t = texto(arvore);
-    expect(t).toContain("128 GB Azul APA-0001 · R$ 1.299,00 · 1 livre(s) aqui IMEI •••• 700010");
+    expect(t).toContain("128 GB Azul APA-0001 · R$ 1.299,00 · 1 livre(s) aqui · 9 no resto da rede IMEI •••• 700010");
     expect(formularios(arvore, adicionarItem).map((f) => ({ ...f.escondidos, chave: "" }))).toEqual([{ venda: VENDA, variante: V_AZUL, item: S_LIVRE, chave: "" }]);
     expect(cenario.assinaturas).toEqual([]);
   });
@@ -635,7 +702,7 @@ describe("a busca de produto dentro da venda", () => {
 
   it("ICCID inteiro de chip livre: o botão mostra o final do ICCID", async () => {
     const arvore = await abrir({ q: "8955100000000000013" });
-    expect(texto(arvore)).toContain("Chip pré-pago CHP-0001 · R$ 10,00 · 1 livre(s) aqui ICCID •••• 000013");
+    expect(texto(arvore)).toContain("Chip pré-pago CHP-0001 · R$ 10,00 · 1 livre(s) aqui · 0 no resto da rede ICCID •••• 000013");
     expect(formularios(arvore, adicionarItem).map((f) => f.escondidos.item)).toEqual([S_CHIP]);
   });
 
@@ -892,3 +959,104 @@ describe("PAY-015b: o cartão pela Asaas no caixa", () => {
   });
 });
 
+
+// T3c (ORA-PAY-006): fechar o caixa sem sair do Vender, com o mesmo cartão do /caixa (app/caixa/FechamentoDoCaixa.tsx). A ação e
+// o miolo do cartão são testados em src/app/caixa/caixa.test.ts; a regra (cada pessoa fecha o próprio caixa aberto) é do banco.
+describe("T3c: fechar o caixa de dentro do Vender", () => {
+  const OUTRO_CAIXA = id("c002");
+  const LINK = "/vender?fechar=1#fechar-caixa";
+  const saida = (fim: string, situacao: string, caixa = CAIXA) => ({ id: id(fim), caixa_id: caixa, unidade_id: LOJA, valor_centavos: 3_000, motivo: "Pagar o motoboy",
+    pedida_por: EU, pedida_em: "2026-11-16T15:00:00Z", situacao, motivo_decisao: null, decidida_em: null });
+  const cartaoDeFechar = (arvore: unknown) => elementos(arvore).find((e) => e.props.id === "fechar-caixa");
+  const formularioDe = (arvore: unknown) => elementos(cartaoDeFechar(arvore)).find((e) => e.type === FormularioDoFechamento)?.props;
+  beforeEach(() => {
+    cenario.tabelas.caixa_movimentos = [
+      { caixa_id: CAIXA, tipo: "fundo", meio: "dinheiro", valor_centavos: 10_000 },
+      { caixa_id: CAIXA, tipo: "recebimento", meio: "dinheiro", valor_centavos: 13_800 },
+      { caixa_id: CAIXA, tipo: "troco", meio: "dinheiro", valor_centavos: -800 },
+      { caixa_id: CAIXA, tipo: "recebimento", meio: "cartao_picpay", valor_centavos: 50_000 },
+      { caixa_id: OUTRO_CAIXA, tipo: "fundo", meio: "dinheiro", valor_centavos: 99_900 },
+    ];
+    cenario.tabelas.caixa_saidas = [saida("e101", "pendente"), saida("e102", "negada"), saida("e103", "pendente", OUTRO_CAIXA)];
+  });
+
+  it("caixa aberto: um link discreto para fechar, com a hora em que o caixa abriu, e nenhuma ida a mais", async () => {
+    cenario.pdv = tela({ venda: null });
+    const arvore = await abrir();
+    expect(texto(arvore)).toContain("Caixa aberto em 16/11, 09:00 · Fechar o caixa");
+    expect(elementos(arvore).filter((e) => e.props.href === LINK).map((e) => e.props.prefetch)).toEqual([false]);
+    expect(cartaoDeFechar(arvore)).toBeUndefined();
+    expect(rodadas()).toEqual([PRIMEIRA_IDA]);
+  });
+
+  it("sem caixa aberto: nem link nem cartão de fechar, mesmo com fechar=1; o cartão de abrir e nenhuma ida a mais", async () => {
+    cenario.pdv = tela({ caixa: null, venda: null });
+    const arvore = await abrir({ fechar: "1" });
+    expect(texto(arvore)).toContain("Abra o seu caixa");
+    expect(elementos(arvore).some((e) => e.props.href === LINK)).toBe(false);
+    expect(cartaoDeFechar(arvore)).toBeUndefined();
+    expect(rodadas()).toEqual([PRIMEIRA_IDA]);
+  });
+
+  it("fechar=1: o cartão do /caixa no alto, com o esperado na gaveta, os pedidos de saída que esperam e a volta ao Vender; uma ida a mais", async () => {
+    cenario.pdv = tela({ venda: null });
+    const arvore = await abrir({ fechar: "1" });
+    expect(rodadas()).toEqual([PRIMEIRA_IDA, ["tabela:caixa_movimentos", "tabela:caixa_saidas"]]);
+    const cartao = cartaoDeFechar(arvore);
+    expect(cartao?.props).toMatchObject({ titulo: "Fechar caixa", subtitulo: "Conte o dinheiro da gaveta; diferença precisa de explicação." });
+    expect(String(cartao?.props.className)).toContain("scroll-mt-24");
+    // Só o dinheiro deste caixa: 100 + 138 − 8 (o cartão e o caixa de outra pessoa ficam fora); um pedido de saída deste caixa espera.
+    expect(formularioDe(arvore)).toEqual({ esperado: 23_000, pendentes: 1, voltar: "/vender" });
+    expect(elementos(cartao).filter((e) => typeof e.props.href === "string").map((e) => [e.props.href, e.props.prefetch, texto(e)]))
+      .toEqual([["/vender", false, "Agora não"], ["/caixa", false, "Ver o caixa completo"]]);
+    // Sem venda aberta, nada a avisar; o link de fechar sai enquanto o cartão está aberto; o cartão vem antes da nova venda.
+    expect(texto(cartao)).not.toContain("venda aberta");
+    expect(elementos(arvore).some((e) => e.props.href === LINK)).toBe(false);
+    const todos = elementos(arvore);
+    expect(todos.indexOf(cartao as Elemento)).toBeLessThan(todos.findIndex((e) => e.type === "form" && e.props.action === novaVenda));
+  });
+
+  it("fechar=1 com venda aberta: avisa sem travar (com Pix ou cartão da Asaas esperando, diz também); a venda segue embaixo e a barra fixa sai", async () => {
+    cenario.pdv = tela({ itens: [item()] });
+    let arvore = await abrir({ fechar: "1" });
+    expect(texto(cartaoDeFechar(arvore))).toContain("Há uma venda aberta (nº 43). Você pode fechar o caixa assim mesmo, mas a venda só se conclui com um caixa aberto.");
+    expect(formularioDe(arvore)).toMatchObject({ voltar: "/vender" });
+    expect(texto(arvore)).toContain("Venda nº 43 Em andamento");
+    expect(elementos(arvore).some((e) => e.props["aria-label"] === "Resumo da venda")).toBe(false);
+    cenario.pix = { data: { ligado: true, venda: VENDA, pix: [{ id: id("9a01"), numero: 1, valor_centavos: 1_000, situacao: "criando", copia_e_cola: null, imagem: null,
+      expira_em: null, pago_em: null, ultima_falha: null, divergencia: null }] }, error: null };
+    arvore = await abrir({ fechar: "1" });
+    expect(texto(cartaoDeFechar(arvore))).toContain("Há uma venda aberta (nº 43) com pagamento pela Asaas esperando. Você pode fechar o caixa assim mesmo");
+    // Sem fechar=1, a barra fixa volta.
+    expect(elementos(await abrir()).some((e) => e.props["aria-label"] === "Resumo da venda")).toBe(true);
+  });
+
+  it("o erro do fechamento aparece dentro do cartão (a tela desce até ele), uma vez só", async () => {
+    cenario.pdv = tela({ venda: null });
+    const arvore = await abrir({ fechar: "1", erro: "dados" });
+    expect(texto(cartaoDeFechar(arvore))).toContain("Confira os dados digitados.");
+    expect(texto(arvore).split("Confira os dados digitados.").length - 1).toBe(1);
+  });
+
+  it("depois de fechar: o aviso e o cartão de abrir o caixa de novo; outro valor não mostra o aviso", async () => {
+    cenario.pdv = tela({ caixa: null, venda: null });
+    const t = texto(await abrir({ caixa: "fechado" }));
+    expect(t).toContain("Caixa fechado.");
+    expect(t).toContain("Abra o seu caixa");
+    expect(texto(await abrir({ caixa: "toString" }))).not.toContain("Caixa fechado.");
+  });
+
+  it("sem lançamento em dinheiro, o esperado fica indisponível (nunca zero inventado); sem a tabela das saídas, o fechamento segue", async () => {
+    cenario.pdv = tela({ venda: null });
+    cenario.tabelas.caixa_movimentos = [{ caixa_id: CAIXA, tipo: "recebimento", meio: "cartao_picpay", valor_centavos: 50_000 }];
+    cenario.erros.caixa_saidas = { code: "PGRST205" };
+    expect(formularioDe(await abrir({ fechar: "1" }))).toEqual({ esperado: undefined, pendentes: 0, voltar: "/vender" });
+    expect(vi.mocked(console.error)).not.toHaveBeenCalled();
+  });
+
+  it("a leitura dos lançamentos do caixa falha: a tela mostra o erro, nunca o cartão com um esperado errado", async () => {
+    cenario.pdv = tela({ venda: null });
+    cenario.erros.caixa_movimentos = { code: "57014" };
+    await expect(abrir({ fechar: "1" })).rejects.toThrow("caixa_detalhes");
+  });
+});

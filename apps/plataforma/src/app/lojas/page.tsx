@@ -2,6 +2,7 @@ import { Building2, CalendarClock, History, Pencil, Plus, Power, ShieldAlert, St
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, ListaDados, Selo, TituloPagina } from "../../componentes/ui";
 import { ehUuid } from "../../lib/acesso/regras";
@@ -111,6 +112,7 @@ export default async function Lojas({ searchParams }: {
   return (
     <MoldeReal sessao={sessao}>
       <TituloPagina titulo="Lojas da rede" subtitulo="Cadastro, situação e configuração de cada loja. Toda mudança pede motivo e fica na auditoria; nada é apagado." />
+      <Guias tela="equipe" ativa="/lojas" sessao={sessao} />
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && erro !== "pendencias" && <Aviso tom="perigo" className="mt-4">{ERROS_DE_LOJAS[erro]}</Aviso>}
       {erro === "pendencias" && (

@@ -1331,6 +1331,30 @@ export function lerCadastroParaPreencher(documento: string, statusHttp: number, 
   return { situacao: "respondida", mensagem: "", resposta: campos };
 }
 
+/** A marca da resposta que veio da conferência do CPF (não do cadastro), para a tela dizer de onde vieram os dados. */
+export const ORIGEM_CONFERENCIA_DO_CPF = "conferencia_do_cpf";
+
+/**
+ * T3d (ORA-CONNECT-007, 15/12; o pedido do dono: nome e nascimento mesmo sem cadastro): quando a /cliente/buscar não acha o
+ * cadastro de um CPF, o worker confere o CPF (POST /validar/cpf, como a coleção oficial: {valido, data: {cpf, titular,
+ * nascimento, idade}}) e esta leitura tira dela SÓ o nome (o titular) e o nascimento, e só se a Nogle conferiu o MESMO CPF
+ * pedido. A idade e o resto ficam de fora. A resposta leva a origem (a tela diz que veio da conferência do CPF). As mesmas
+ * regras de falha das consultas; o CPF que a Nogle não valida, ou sem nada que sirva, vira "não encontrada".
+ */
+export function lerConferenciaDoCpfParaPreencher(cpf: string, statusHttp: number, corpo: unknown, hoje: Date): RespostaDaConsulta {
+  if (statusHttp >= 500 || statusHttp === 0) return { situacao: "falhou", mensagem: "A Nogle não respondeu agora: tente de novo em instantes." };
+  if (statusHttp === 401 || statusHttp === 403) return { situacao: "falhou", mensagem: `A Nogle recusou o acesso (HTTP ${statusHttp}).` };
+  const n = normalizarResposta(statusHttp, corpo);
+  const o = objeto(corpo);
+  if (!n.ok || o?.valido !== true) return { situacao: "nao_encontrada", mensagem: n.mensagem.slice(0, 200) || "A Nogle não tem cadastro com este documento." };
+  const d = objeto(o.data);
+  if (!d) return { situacao: "falhou", mensagem: "A resposta da Nogle veio fora da forma documentada." };
+  if (digitosOuNada(d.cpf) !== cpf) return { situacao: "falhou", mensagem: "A Nogle conferiu outro CPF: nada foi preenchido." };
+  const campos = limpar({ nome: textoQueCabe(d.titular, 120), nascimento: nascimentoDeVerdade(d.nascimento, hoje) });
+  if (Object.keys(campos).length === 0) return { situacao: "nao_encontrada", mensagem: "A Nogle não tem cadastro com este documento." };
+  return { situacao: "respondida", mensagem: "", resposta: { ...campos, origem: ORIGEM_CONFERENCIA_DO_CPF } };
+}
+
 // -----------------------------------------------------------------------------
 // CONNECT-j — as funções que mudam algo na Nogle (a D-061: o dono e os gerentes). O banco confere e guarda o pedido; o worker
 // monta o pedido como a coleção oficial manda, envia UMA vez e lê a resposta.

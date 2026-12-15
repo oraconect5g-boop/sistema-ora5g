@@ -217,7 +217,7 @@ export const ERROS_DA_CONCILIACAO = {
   dados: "Não deu para entender o pedido: recarregue a conciliação.",
   observacao: "Escreva o que foi conferido e o que foi feito (de 10 a 500 letras): fica na auditoria.",
   mudou: "Esta divergência não existe mais neste pedido (ou já mudou): recarregue a conciliação.",
-  nao_encontrado: "Pedido não encontrado ou sem permissão: só quem aprova nota na loja do pedido confere (o gerente, na loja do turno).",
+  nao_encontrado: "Pedido não encontrado ou sem permissão: só quem aprova nota (o dono) confere.",
   falha: "Não foi possível concluir agora. Tente de novo em instantes.",
 } as const;
 export type ErroDaConciliacao = keyof typeof ERROS_DA_CONCILIACAO;

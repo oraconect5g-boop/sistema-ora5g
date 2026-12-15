@@ -262,23 +262,24 @@ describe("lista real de vendas", () => {
 describe("molde comum das telas reais", () => {
   const menu = async () => texto(MoldeReal({ sessao: sessaoFicticia as never, children: null }) as ReactElement);
 
-  it("vendedor não vê aprovações, notas, auditoria nem equipe; vê vender, vendas, caixa e estoque", async () => {
+  it("vendedor não vê aprovações, notas, auditoria nem equipe; vê vender, caixa e estoque; a lista de Vendas sai do menu dele (T5c)", async () => {
     cenario.permissoes = new Set(["venda.registrar", "caixa.abrir", "estoque.consultar", "connect.operar"]);
     const tela = await menu();
-    for (const item of ["Vender", "Vendas", "Caixa", "Estoque e conferência", "Ora Connect", "Catálogo e fotos"]) expect(tela).toContain(item);
-    for (const item of ["Aprovações de desconto", "Notas fiscais", "Auditoria", "Equipe e acessos"]) expect(tela).not.toContain(item);
+    for (const item of ["Vender", "Caixa", "Estoque e conferência", "Ora Connect", "Catálogo"]) expect(tela).toContain(item);
+    for (const item of ["Vendas", "Aprovações", "Notas fiscais", "Auditoria", "Equipe e lojas"]) expect(tela).not.toContain(item);
     expect(tela).toContain("Ana (fictícia)");
     expect(tela).toContain("Vendedor");
     expect(tela).toContain("Santa Cândida (teste)");
   });
 
-  it("gerente vê aprovações e auditoria; dono vê a equipe", async () => {
+  it("gerente vê aprovações (com as notas de guia, T5h) e auditoria; dono vê a equipe", async () => {
     cenario.permissoes = new Set(["venda.registrar", "venda.ver_unidade", "desconto.aprovar", "nota.aprovar", "auditoria.ver"]);
-    expect(await menu()).toContain("Aprovações de desconto");
+    expect(await menu()).toContain("Aprovações");
+    expect(await menu()).not.toContain("Notas fiscais");
     expect(await menu()).toContain("Auditoria");
-    expect(await menu()).not.toContain("Equipe e acessos");
+    expect(await menu()).not.toContain("Equipe e lojas");
     cenario.permissoes = new Set([...cenario.permissoes, "usuarios.gerir"]);
-    expect(await menu()).toContain("Equipe e acessos");
+    expect(await menu()).toContain("Equipe e lojas");
   });
 
   it("pré-carga só dos atalhos e o botão da loja que encolhe (VEL-h)", async () => {
@@ -320,9 +321,29 @@ describe("molde comum das telas reais", () => {
       Object.values(o).forEach(colher);
     };
     colher(molde);
-    expect(emblemas["/aprovacoes"]).toBe(3);
-    expect(emblemas["/notas"]).toBe(14);
+    // T5h: as notas são guia das Aprovações; o item soma os descontos e as notas que esperam.
+    expect(emblemas["/aprovacoes"]).toBe(17);
+    expect(emblemas["/notas"]).toBeUndefined();
     // As outras páginas não levam emblema.
-    expect(Object.entries(emblemas).filter(([, n]) => n !== undefined).map(([href]) => href).sort()).toEqual(["/aprovacoes", "/notas"]);
+    expect(Object.entries(emblemas).filter(([, n]) => n !== undefined).map(([href]) => href).sort()).toEqual(["/aprovacoes"]);
+  });
+
+  it("emblema das Aprovações (T5h): só os descontos para quem não aprova notas; só as notas, no item delas, para quem não aprova descontos", async () => {
+    cenario.pendencias = { aprovacoes: 3, notas: 14 };
+    const emblemas = (permissoes: string[]) => {
+      cenario.permissoes = new Set(permissoes);
+      const achados: Record<string, unknown> = {};
+      const colher = (v: unknown): void => {
+        if (Array.isArray(v)) return v.forEach(colher);
+        if (!v || typeof v !== "object") return;
+        const o = (isValidElement<Record<string, unknown>>(v) ? v.props : v) as Record<string, unknown>;
+        if (typeof o.href === "string" && "emblema" in o && o.emblema !== undefined) achados[o.href] = o.emblema;
+        Object.values(o).forEach(colher);
+      };
+      colher(MoldeReal({ sessao: sessaoFicticia as never, children: null }) as ReactElement);
+      return achados;
+    };
+    expect(emblemas(["venda.registrar", "venda.ver_unidade", "desconto.aprovar"])).toEqual({ "/aprovacoes": 3 });
+    expect(emblemas(["venda.registrar", "venda.ver_unidade", "nota.aprovar"])).toEqual({ "/notas": 14 });
   });
 });

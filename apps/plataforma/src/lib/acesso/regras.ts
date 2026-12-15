@@ -58,6 +58,7 @@ export const ERROS_DA_EQUIPE = {
   papel: "Escolha a função.",
   lojas: "Escolha ao menos uma loja.",
   sem_lojas: "Dono e administrador valem para a rede inteira, sem loja.",
+  tecnico_assistencia: "O técnico só entra numa unidade de assistência técnica. Escolha uma ou cadastre em Lojas da rede.",
   motivo: "Informe o motivo (fica na auditoria).",
   sem_permissao: "Você não tem permissão para esta mudança.",
   dados: "Confira os dados: algum campo não foi aceito.",
@@ -65,6 +66,9 @@ export const ERROS_DA_EQUIPE = {
   ja_na_equipe: "Esta pessoa já está na equipe: dê mais uma loja ou função a ela.",
   convite_aberto: "Já existe um convite em aberto para este e-mail.",
   ultimo_dono: "A organização precisa continuar com pelo menos um dono.",
+  // T5e: mudar o vendedor de loja.
+  ja_na_loja: "O vendedor já está nessa loja.",
+  caixa_aberto: "O caixa do vendedor está aberto na loja de agora. Ele fecha o caixa antes de mudar de loja.",
   falha: "Não foi possível concluir agora. Tente de novo em instantes.",
 } as const;
 export type ErroDaEquipe = keyof typeof ERROS_DA_EQUIPE;
@@ -89,13 +93,32 @@ export function validarConvite(campos: { organizacao: unknown; nome: unknown; em
   return { ok: true, dados: { organizacao: campos.organizacao, nome, email, papel: campos.papel, unidades, motivo } };
 }
 
-// Erro do banco → código da tela. Código desconhecido vira "falha" (nenhum detalhe vaza).
+// DEC-U47 (técnico central): o técnico só entra em unidade de assistência, e o banco recusa as outras (convidar_pessoa e o
+// gatilho validar_vinculo). Com o tipo das lojas escolhidas, lido antes, a tela diz o motivo sem chamar o banco. Loja que a
+// leitura não trouxe (inativa ou de outra rede) é "dados", como o banco diria.
+export function lojasDoTecnico(papel: Papel, unidades: readonly string[], tipos: ReadonlyMap<string, string>): ErroDaEquipe | null {
+  if (papel !== "tecnico") return null;
+  if (unidades.some((id) => !tipos.has(id))) return "dados";
+  return unidades.every((id) => tipos.get(id) === "assistencia") ? null : "tecnico_assistencia";
+}
+
+// Erro do banco → código da tela. Código desconhecido vira "falha" (nenhum detalhe vaza). O 23514 é o "último dono", que só
+// nasce ao encerrar um acesso ou bloquear a pessoa. A recusa do técnico fora da assistência chega com outro código em cada
+// função: 22023 no convite de técnico e 23514 no vínculo (o gatilho validar_vinculo); a ação diz qual é a dela.
 const DO_BANCO: Record<string, ErroDaEquipe> = {
   "42501": "sem_permissao", "22023": "dados", P0002: "nao_encontrado", OR006: "ja_na_equipe", "23505": "convite_aberto", "23514": "ultimo_dono",
 };
-export function erroDoBanco(erro: { code?: string } | null | undefined): ErroDaEquipe {
+const REGRA_DO_TECNICO = { convite_de_tecnico: "22023", vinculo: "23514" } as const;
+export function erroDoBanco(erro: { code?: string } | null | undefined, acao?: keyof typeof REGRA_DO_TECNICO): ErroDaEquipe {
   const codigo = erro?.code;
+  if (acao && codigo === REGRA_DO_TECNICO[acao]) return "tecnico_assistencia";
   return codigo && Object.hasOwn(DO_BANCO, codigo) ? (DO_BANCO[codigo] as ErroDaEquipe) : "falha";
+}
+// Mudar o vendedor de loja (T5e, equipe_mover_vendedor): os dois casos só dela; o resto, como as outras ações da equipe.
+const DA_MUDANCA_DE_LOJA: Record<string, ErroDaEquipe> = { "23505": "ja_na_loja", "55000": "caixa_aberto" };
+export function erroDaMudancaDeLoja(erro: { code?: string } | null | undefined): ErroDaEquipe {
+  const codigo = erro?.code;
+  return codigo && Object.hasOwn(DA_MUDANCA_DE_LOJA, codigo) ? (DA_MUDANCA_DE_LOJA[codigo] as ErroDaEquipe) : erroDoBanco(erro);
 }
 
 // Senha nova: mínimo de 10 caracteres com letras e números; sem espaço nas pontas.

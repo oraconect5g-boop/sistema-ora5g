@@ -13,10 +13,11 @@ import { IndicadoresDoConnect, OperacoesPorTipo } from "../../componentes/painei
 import { Aviso, Botao, Cartao, EstadoVazio, FiltroSegmentado, Selo } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
 import { nomesDaEquipe } from "../../lib/acesso/nomes";
+import { ehUuid } from "../../lib/acesso/regras";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { consultarProducao } from "../../lib/connect/consulta-producao";
 import { linhaFormatada } from "../../lib/connect/consultas";
-import { ERROS_DO_CONNECT, materialDoEsimNaTela, pagamentoNaNogle, podeVerMaterialDoEsim } from "../../lib/connect/regras";
+import { ERROS_DO_CONNECT, esperaOQrDaAtivacao, materialDoEsimNaTela, pagamentoNaNogle, podeVerMaterialDoEsim } from "../../lib/connect/regras";
 import { totalConfirmadas } from "../../lib/connect/relatorio";
 import { consultarSomas, somasDasLinhas } from "../../lib/connect/somas-do-banco";
 import { centavosDoBanco } from "../../lib/dinheiro";
@@ -37,6 +38,14 @@ const OK = {
   cancelada: "Operação cancelada antes do envio.",
   resolvida: "Decisão registrada na operação.",
 } as const;
+// T3e (ORA-CONNECT-005, 15/12): a ativação e a portabilidade recém-registradas voltam abertas na lista, com o aviso do que vem.
+const REGISTRADA = {
+  qr: "Operação registrada: o servidor envia à Nogle em até 1 minuto, e o QR Code aparece aqui.",
+  saldo: "Operação registrada: o servidor envia à Nogle em até 1 minuto, e a situação aparece aqui.",
+  portabilidade: "Portabilidade registrada: o servidor envia à Nogle em até 1 minuto. A Nogle não cobra a portabilidade: se a loja cobrar, a cobrança é feita no Vender.",
+} as const;
+const avisoDaRegistrada = (o: { tipo: string; metodo_pagamento: string | null }) =>
+  REGISTRADA[o.tipo === "portabilidade" ? "portabilidade" : o.metodo_pagamento === "LINK" ? "qr" : "saldo"];
 const ICONES: Record<TipoOperacao, typeof Zap> = { ativacao: Smartphone, recarga: Zap, portabilidade: ArrowLeftRight };
 const TITULOS: Record<PeriodoFinanceiro, string> = { hoje: "Operações de hoje", "7": "Operações dos últimos 7 dias", "30": "Operações dos últimos 30 dias" };
 const COLUNAS = "id, numero, tipo, situacao, vendedor_id, unidade_id, metodo_pagamento, iccid, esim, linha, linha_doadora, plano_nome, valor_face_centavos, recebido_na_loja_centavos, venda_item_id, cliente_nome, documento_mascarado, id_externo, link_pagamento, pix_copia_cola, pagamento_confirmado_em, numero_ativado, mensagem_operadora, evidencia, motivo_resolucao, criado_em";
@@ -52,7 +61,7 @@ const ehSituacao = (s: string): s is SituacaoOperacao => Object.hasOwn(SITUACOES
 // "Operações do dia" da demonstração, com os números reais: os 4 cartões da produção do período, as operações do período
 // (e as ainda abertas de antes, que esperam a Nogle ou a decisão da gerência) com os filtros, as operações por tipo, a
 // produção por vendedor e, para quem gere, o Pix da Nogle que a loja ainda paga. As outras funções ficam nas abas do topo.
-export default async function Connect({ searchParams }: { searchParams: Promise<{ erro?: ValorDeParametro; ok?: ValorDeParametro; periodo?: ValorDeParametro; filtro?: ValorDeParametro; pix?: ValorDeParametro }> }) {
+export default async function Connect({ searchParams }: { searchParams: Promise<{ erro?: ValorDeParametro; ok?: ValorDeParametro; periodo?: ValorDeParametro; filtro?: ValorDeParametro; pix?: ValorDeParametro; op?: ValorDeParametro }> }) {
   const parametros = await searchParams;
   const erro = chaveDoCatalogo(ERROS_DO_CONNECT, parametros.erro);
   const ok = chaveDoCatalogo(OK, parametros.ok);
@@ -96,6 +105,15 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
   const totalDoPix = pixAPagar?.count ?? 0;
   const filtradas = operacoes.filter((o) => naLista(filtro, o.situacao));
   const lista = filtradas.slice(0, LIMITE_DA_LISTA);
+  // T3e: a operação recém-registrada (op, só uuid; a ativação ou a portabilidade), se está na lista: aberta, com a âncora.
+  const op = textoDoParametro(parametros.op);
+  const registrada = ok === "registrada" && ehUuid(op) ? lista.find((o) => o.id === op && o.tipo !== "recarga") ?? null : null;
+  // O QR Code do Pix da Nogle chega na resposta do envio: enquanto a recarga (como antes) ou a ativação (T3e) espera, a tela se
+  // atualiza sozinha.
+  const esperaRecarga = lista.some((o) => o.tipo === "recarga" && o.metodo_pagamento === "LINK"
+    && (o.situacao === "registrada" || o.situacao === "enviando"
+      || (o.situacao === "aguardando_operadora" && pagamentoNaNogle(o)?.estado === "sem_meio")));
+  const esperaAtivacao = lista.some((o) => esperaOQrDaAtivacao(o, momento));
   // AUD-f: o material de instalação do eSIM, lido à parte e só das ativações que a pessoa pode ver (podeVerMaterialDoEsim).
   const comMaterial = lista.filter((o) => podeVerMaterialDoEsim(o, usuario.id, gere)).map((o) => o.id);
   // Débito da carteira é custo (#56): só para quem tem custo.ver, lido da tabela própria (o RLS também barra). Os nomes de
@@ -140,7 +158,7 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
             o.linha ? linhaFormatada(o.linha) : o.iccid ?? (o.esim ? "eSIM" : ""), o.plano_nome ?? "", ehSituacao(o.situacao) ? SITUACOES_OPERACAO[o.situacao].nome : o.situacao])} />
       } />
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DO_CONNECT[erro]}</Aviso>}
-      {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
+      {ok && <Aviso tom="sucesso" className="mt-4">{registrada ? avisoDaRegistrada(registrada) : OK[ok]}</Aviso>}
       {!opera && !gere && <Aviso tom="aviso" className="mt-4">Seu papel não registra operações da Ora Connect nesta loja.</Aviso>}
 
       <div className="mt-4 space-y-3">
@@ -181,10 +199,8 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
               href: enderecoDe({ filtro: x }), rotulo: FILTROS_DA_LISTA[x].rotulo, ativo: x === filtro, contagem: operacoes.filter((o) => naLista(x, o.situacao)).length,
             }))} />
           </div>
-          {lista.some((o) => o.tipo === "recarga" && o.metodo_pagamento === "LINK"
-            && (o.situacao === "registrada" || o.situacao === "enviando"
-              || (o.situacao === "aguardando_operadora" && pagamentoNaNogle(o)?.estado === "sem_meio"))) && (
-            <AtualizarEnquantoEspera aviso="Aguardando o QR Code da recarga…" />
+          {(esperaRecarga || esperaAtivacao) && (
+            <AtualizarEnquantoEspera aviso={`Aguardando o QR Code da ${esperaRecarga && esperaAtivacao ? "recarga e da ativação" : esperaRecarga ? "recarga" : "ativação"}…`} />
           )}
           {lista.length === 0 ? <div className="p-5"><EstadoVazio titulo="Nenhuma operação aqui" icone={Signal} /></div> : (
             <ul className="divide-y divide-borda">
@@ -199,8 +215,8 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
                 const resumo = [`Nº ${o.numero}`, ...(gere ? [nomeDe(o.vendedor_id)] : []), ...(o.plano_nome ? [o.plano_nome] : []),
                   ...(o.valor_face_centavos ? [brl(centavosDoBanco(o.valor_face_centavos))] : [])].join(" · ");
                 return (
-                  <li key={o.id} className="px-4 py-2.5 sm:px-5">
-                    <details>
+                  <li key={o.id} id={`op-${o.id}`} className="scroll-mt-24 px-4 py-2.5 sm:px-5">
+                    <details open={o.id === registrada?.id}>
                       <summary className="grid cursor-pointer list-none grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3">
                         <span className="numeros text-sm text-suave">{horaOuDia(o.criado_em, momento)}</span>
                         <span className="min-w-0 text-sm">
@@ -222,6 +238,9 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
                           {o.cliente_nome ? ` · ${o.cliente_nome} (${o.documento_mascarado ?? ""})` : ""}
                         </p>
                         <p className="text-xs">{SITUACOES_OPERACAO[s].explicacao}</p>
+                        {o.tipo === "ativacao" && o.metodo_pagamento === "LINK" && (s === "registrada" || s === "enviando") && (
+                          <p className="text-xs font-medium text-acao">O QR Code do Pix da Nogle aparece aqui assim que o servidor enviar a ativação, em até 1 minuto: não precisa cancelar.</p>
+                        )}
                         {o.tipo === "recarga" && (
                           <p className="numeros text-xs text-suave">Valor de face {brl(centavosDoBanco(o.valor_face_centavos ?? 0))}
                             {o.recebido_na_loja_centavos !== null ? ` · recebido na loja ${brl(centavosDoBanco(o.recebido_na_loja_centavos))}` : " · pago direto à Nogle"}

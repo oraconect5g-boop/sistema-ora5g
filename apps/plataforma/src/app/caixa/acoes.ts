@@ -26,14 +26,21 @@ export async function movimentarCaixa(dados: FormData) {
   voltar(error, tipo);
 }
 
+// T3c (ORA-PAY-006): o Vender fecha o caixa com o mesmo formulário (voltar=/vender); qualquer outro valor volta ao /caixa, como
+// sempre. No Vender, o erro reabre o cartão de fechar (fechar=1) e desce até ele; o sucesso volta com o aviso "Caixa fechado.".
 export async function fecharCaixa(dados: FormData) {
+  const doVender = dados.get("voltar") === "/vender";
+  const comErro = (erro: string) => (doVender ? `/vender?erro=${erro}&fechar=1#fechar-caixa` : `/caixa?erro=${erro}`);
   const contado = lerValor(dados.get("contado"));
-  if (contado === null || contado < 0) redirect("/caixa?erro=valor");
+  if (contado === null || contado < 0) redirect(comErro("valor"));
   const observacao = String(dados.get("observacao") ?? "").trim();
   const { supabase } = await obterSessao({ exigirLoja: true });
   // Sem observação vai null: o banco exige explicação quando há diferença.
   const { error } = await supabase.rpc("fechar_caixa", { p_contado: contado, p_observacao: (observacao || null) as string });
-  voltar(error, "fechado");
+  if (!doVender) voltar(error, "fechado");
+  // A confirmação da senha (OR033; hoje o banco não a pede para fechar) só volta para as telas da lista dela: do Vender, ela
+  // volta ao /caixa, que tem o mesmo cartão de fechar.
+  redirect(precisaConfirmar(error) ? enderecoDaConfirmacao("/caixa") : error ? comErro(erroDaVenda(error)) : "/vender?caixa=fechado");
 }
 
 export async function conferirCaixa(dados: FormData) {

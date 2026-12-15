@@ -1,6 +1,6 @@
-// ADR-006: fila fiscal interna. Pedido a partir da venda concluída, aprovação do dono/gerente que
-// nunca impede a emissão, registro da nota emitida no portal pela chave de acesso (dígito e CNPJ
-// conferidos), cancelamento ligado à venda. Dados FICTÍCIOS; nada é emitido.
+// ADR-006: fila fiscal interna. Pedido a partir da venda concluída, aprovação do dono (só o dono desde 15/12: a regra do
+// dono de 28/11, ORA-FISC-002) que nunca impede a emissão, registro da nota emitida no portal pela chave de acesso (dígito
+// e CNPJ conferidos), cancelamento ligado à venda. Dados FICTÍCIOS; nada é emitido.
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -124,6 +124,30 @@ describe("aprovação e registro da emissão", () => {
     expect(await documentoGuardado(id)).toBe(0);
     expect(await eventos(id)).toEqual(["pedida", "correcao_solicitada", "corrigida", "aprovada", "emitida"]);
     expect(await errou(dono, "select public.notas_cancelar($1, 'Desistência')", [id])).toBe("OR015");
+  });
+
+  it("só o dono aprova (ORA-FISC-002, a regra do dono de 28/11): o gerente da loja não aprova, não registra nem cancela; pede a nota das vendas dele", async () => {
+    // O gerente na loja A (o da loja B com um vínculo também na A, como no NFE55-b2).
+    await db.query("insert into public.vinculos (usuario_id, organizacao_id, papel, escopo, unidade_id, inicio) values ($1, $2, 'gerente', 'unidade', $3, now() - interval '1 day')",
+      [ids.gerenteB, ids.organizacao, ids.lojaA]);
+    const gerente = await naLoja(ids.gerenteB, ids.lojaA);
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    const id = await valor<string>(ana, SOLICITAR, [await vendaConcluida(ana), "{}", chave("nota")]);
+    expect(await errou(gerente, "select public.notas_decidir($1, true, null)", [id])).toBe("P0002");
+    expect(await errou(gerente, "select public.notas_decidir($1, false, 'CPF do cliente errado')", [id])).toBe("P0002");
+    expect(await errou(gerente, "select public.notas_registrar_emissao($1, $2, null)", [id, chaveDeAcesso(cnpjA, 700)])).toBe("P0002");
+    expect(await errou(gerente, "select public.notas_cancelar($1, 'Desistência do cliente')", [id])).toBe("P0002");
+    expect(await pedido(id)).toMatchObject({ situacao: "aguardando_aprovacao", aprovado_por: null });
+    // Pela venda de outra pessoa ele não pede mais (era pela permissão de aprovar); pela dele, pede, e o dono aprova.
+    expect(await errou(gerente, SOLICITAR, [await vendaConcluida(ana), "{}", chave("nota")])).toBe("P0002");
+    const daGerencia = await valor<string>(gerente, SOLICITAR, [await vendaConcluida(gerente), "{}", chave("nota")]);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    expect(await valor<string>(dono, "select public.notas_decidir($1, true, null) as v", [daGerencia])).toBe("aprovada");
+    expect(await valor<string>(dono, "select public.notas_decidir($1, true, null) as v", [id])).toBe("aprovada");
+    // Na matriz, só o dono aprova; a remoção ficou na auditoria com o motivo.
+    expect((await db.query("select papel from public.papel_permissoes where permissao = 'nota.aprovar' order by 1")).rows).toEqual([{ papel: "dono" }]);
+    expect((await db.query("select motivo from public.auditoria where acao = 'papel_permissoes.removido' and alvo_id = 'gerente:nota.aprovar'")).rows)
+      .toEqual([{ motivo: "Regra do dono de 28/11: só o dono aprova nota (ORA-FISC-002)" }]);
   });
 
   it("a aprovação não segura a emissão: registrar sem aprovação vale como aprovação, com evento; a mesma chave não serve a dois pedidos", async () => {

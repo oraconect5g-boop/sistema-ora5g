@@ -12,5 +12,15 @@ export function identificadorDigitado(texto: string): string | null {
   return /^\d{15}$|^\d{19,20}$/.test(digitos) && /^[\d .\-]+$/.test(texto.trim()) ? digitos : null;
 }
 
+/** T5d (ORA-INV-007): dos códigos que a câmera viu de uma vez (a caixa do aparelho tem vários: o EAN do produto, o número de
+ *  série, os IMEI), o primeiro que é IMEI ou ICCID, só os dígitos; nenhum, null (a câmera segue procurando). */
+export function identificadorDosCodigos(codigos: readonly string[]): string | null {
+  for (const codigo of codigos) {
+    const numero = identificadorDigitado(codigo);
+    if (numero) return numero;
+  }
+  return null;
+}
+
 /** Filtro do PostgREST que acha o aparelho pelo IMEI ou pelo segundo IMEI, ou o chip pelo ICCID. */
 export const filtroDoIdentificador = (numero: string) => `imei.eq.${numero},imei2.eq.${numero},iccid.eq.${numero}`;

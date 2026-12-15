@@ -9,7 +9,7 @@
 | Cadastrar venda e pagamento | Sim | Sim | Não por padrão | Não por padrão | Ajuste autorizado | Não | Não |
 | Aprovar desconto acima de alçada | Não | Sim até limite | Limite regional | Alçada superior | Não | Não | Não |
 | Solicitar nota fiscal | Sim | Sim | Consulta | Consulta | Não por padrão | Sim | Não |
-| Revisar solicitação fiscal internamente | Não | Conforme política | Escalada | Escalada | Não | Sim | Não |
+| Revisar solicitação fiscal internamente | Não | Não (só o dono, regra de 28/11/2026) | Escalada | Escalada | Não | Sim | Não |
 | Emitir/transmitir documento fiscal (backend/provedor) | Fluxo autorizado | Acompanhamento | Acompanhamento | Auditoria | Consulta | Operação fiscal | Não |
 | Ver resultado e meta pessoal | Próprio | Loja | Região | Rede | Comissão autorizada | Não | Não |
 | Ver margem detalhada e lucro | Restringir | Conforme política | Sim autorizado | Sim | Sim | Necessário | Agregados |
@@ -24,7 +24,7 @@
 - Cada aprovação tem `requester`, `approver`, `store`, `type`, `reason`, `policy_version`, `before/after`, `created/decided_at`, `audit_id`.
 - Um usuário não pode aprovar sua própria solicitação crítica quando a política exigir segregação de funções.
 - **Descontos:** alçada configurável por loja, vendedor, categoria, valor/percentual, promoção e orçamento (diário/mensal se confirmado). Acima de alçada → fila e notificação gerente mobile.
-- **Notas:** o desejo do usuário é aprovação de gerente, mas a obrigação fiscal e os prazos legais têm prioridade. Contador deve definir quando a revisão interna pode ocorrer sem descumprimento e quando emissão deve ser automática/obrigatória.
+- **Notas:** pela regra do dono de 28/11/2026, o vendedor pede a nota no caixa e **só o dono** aprova internamente, sem etapa de contador. O gerente saiu da aprovação de nota em 15/12/2026 (ORA-FISC-002: a permissão `nota.aprovar` ficou só com o dono, e com ela a fila de notas). A obrigação fiscal e os prazos legais continuam com prioridade: a aprovação interna não impede a emissão devida.
 - **Estoque e caixa:** ajuste, perda, divergência e cancelamento devem ter aprovação conforme risco e quantia.
 - **Meta/comissão:** alterações e pagamentos exigem aprovação e versionamento.
 - **IA:** nunca assume perfil privilegiado ou executa operação financeira/fiscal só por texto recebido em WhatsApp ou prompt.

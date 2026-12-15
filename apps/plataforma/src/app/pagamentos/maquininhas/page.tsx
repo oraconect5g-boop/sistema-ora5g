@@ -1,6 +1,7 @@
 import { CreditCard, Plus } from "lucide-react";
 import type { Metadata } from "next";
 
+import { Guias } from "../../../componentes/Guias";
 import { MoldeReal } from "../../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../../componentes/ui";
 import { permite } from "../../../lib/acesso/molde";
@@ -30,8 +31,9 @@ export default async function Maquininhas({ searchParams }: { searchParams: Prom
   if (lista.error) throw new FalhaDoServico("terminais");
 
   return (
-    <MoldeReal sessao={sessao}>
+    <MoldeReal sessao={sessao} largura="max-w-6xl">
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Maquininhas" subtitulo="Cada pagamento por maquininha guarda qual foi usada. Com maquininha ativa do provedor, o PDV pede para escolher." />
+      <Guias tela="financeiro" ativa="/pagamentos/maquininhas" sessao={sessao} />
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DOS_PAGAMENTOS[erro]}</Aviso>}
       <Cartao className="mt-4" titulo="Maquininhas desta loja" icone={CreditCard}>

@@ -32,6 +32,12 @@ describe("o menu lateral do computador", () => {
     expect(acesos(trilho("/crm/123"))).toEqual(["/crm"]);
     expect(acesos(trilho("/inicio"))).toEqual(["/inicio"]);
   });
+
+  it("T5f: numa guia (o Cadastro, em /produtos), acende o item da tela com guias (o Catálogo)", () => {
+    rota.atual = "/produtos/importar";
+    const grupos = [{ grupo: "Estoque e catálogo", itens: [item("/inicio"), { ...item("/catalogo"), tambem: ["/produtos"] }] }];
+    expect(acesos(renderToStaticMarkup(createElement(Trilho, { inicio: "/inicio", grupos, pessoa: "Ana", papel: "Dono", versao: "v0" })))).toEqual(["/catalogo"]);
+  });
 });
 
 describe("a barra do celular", () => {
@@ -46,6 +52,21 @@ describe("a barra do celular", () => {
     const html = barra("/crm/agenda", ["/inicio", "/vender", "/vendas"], ["/crm", "/crm/agenda"]);
     expect(acesos(html)).toEqual(["/crm/agenda"]);
     expect(maisAceso(html)).toBe(true);
+  });
+
+  it("T5f: numa guia, acende o item da tela com guias, nos atalhos ou no \"Mais\"", () => {
+    rota.atual = "/produtos";
+    const catalogo = { ...item("/catalogo"), tambem: ["/produtos"] };
+    const noMais = renderToStaticMarkup(createElement(NavegacaoCelular, {
+      atalhos: [item("/inicio"), item("/vender")], grupos: [{ grupo: "Estoque e catálogo", itens: [catalogo] }], pessoa: "Ana", papel: "Dono", loja: "Loja",
+    }));
+    expect(acesos(noMais)).toEqual(["/catalogo"]);
+    expect(maisAceso(noMais)).toBe(true);
+    const nosAtalhos = renderToStaticMarkup(createElement(NavegacaoCelular, {
+      atalhos: [item("/inicio"), catalogo], grupos: [{ grupo: "Operação", itens: [item("/vendas")] }], pessoa: "Ana", papel: "Dono", loja: "Loja",
+    }));
+    expect(acesos(nosAtalhos)).toEqual(["/catalogo"]);
+    expect(maisAceso(nosAtalhos)).toBe(false);
   });
 
   it("com a Agenda nos atalhos e o Funil no \"Mais\", acende só o atalho; numa oportunidade, só o Funil e o \"Mais\"", () => {

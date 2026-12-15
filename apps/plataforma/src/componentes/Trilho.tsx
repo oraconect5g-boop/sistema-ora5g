@@ -60,7 +60,7 @@ export function Trilho({ inicio, grupos, pessoa, papel, acoes, versao, preCarreg
   versao: string;
 }) {
   const caminho = usePathname();
-  const ativoNoMenu = hrefAtivo(caminho, grupos.flatMap((g) => g.itens.map((i) => i.href)));
+  const ativoNoMenu = hrefAtivo(caminho, grupos.flatMap((g) => g.itens));
   const fixo = useSyncExternalStore(assinar, lerFixo, () => false);
 
   useEffect(() => {

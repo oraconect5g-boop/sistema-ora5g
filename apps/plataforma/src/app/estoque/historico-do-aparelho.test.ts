@@ -7,11 +7,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const LOJA = "00000000-0000-4000-8000-0000000000cc";
 const IMEI = "352099001761481";
 const IMEI2 = "352099001761499";
+// Um identificador de verdade (T5d: a leitura da rede só pede variação com identificador válido).
+const VARIANTE = "00000000-0000-4000-9000-0000000000b1";
 type Linha = Record<string, unknown>;
 const cenario = vi.hoisted(() => ({
   tabelas: {} as Record<string, Record<string, unknown>[]>,
   erros: {} as Record<string, { code: string }>,
   pedidos: [] as { tabela: string; filtros: unknown[] }[],
+  /** As funções do banco que a tela chamou (T5d: a do livre na rede não vai na busca por IMEI). */
+  funcoes: [] as string[],
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
 vi.mock("next/navigation", () => ({ redirect: (destino: string) => { throw new Error(`redirecionou para ${destino}`); } }));
@@ -42,6 +46,7 @@ class Consulta {
 const supabase = {
   from: (tabela: string) => new Consulta(tabela),
   rpc: async (nome: string, argumentos: Record<string, unknown> = {}) => {
+    cenario.funcoes.push(nome);
     if (nome === "tem_permissao") return { data: argumentos.p_permissao === "estoque.consultar", error: null };
     return { data: null, error: { code: "PGRST202" } };
   },
@@ -73,11 +78,12 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   cenario.erros = {};
   cenario.pedidos = [];
+  cenario.funcoes = [];
   cenario.tabelas = {
-    itens_serializados: [{ id: "item-1", variante_id: "variante-1", unidade_id: LOJA, imei: IMEI, imei2: IMEI2, iccid: null, situacao: "disponivel", em_estoque: true, condicao: "seminovo", conferido_em: null }],
+    itens_serializados: [{ id: "item-1", variante_id: VARIANTE, unidade_id: LOJA, imei: IMEI, imei2: IMEI2, iccid: null, situacao: "disponivel", em_estoque: true, condicao: "seminovo", conferido_em: null }],
     estoque_movimentos: [{ id: 1, tipo: "devolucao", quantidade: 1, motivo: "Cliente desistiu", ocorrido_em: "2026-11-10T13:00:00Z", unidade_id: LOJA, item_serializado_id: "item-1" }],
     unidades: [{ id: LOJA, nome: "Santa Cândida (teste)" }],
-    variantes: [{ id: "variante-1", nome: "Galaxy A15 128 GB", sku: "APA-0001", produto_id: "produto-1", estoque_minimo: 0, estoque_saldos: [{ quantidade: 1, reservado: 0 }] }],
+    variantes: [{ id: VARIANTE, nome: "Galaxy A15 128 GB", sku: "APA-0001", produto_id: "produto-1", estoque_minimo: 0, estoque_saldos: [{ quantidade: 1, reservado: 0 }] }],
     ordens_servico: [
       { id: "00000000-0000-4000-9000-0000000000a1", numero: 12, situacao: "aberta", servico: "aguardando_orcamento", defeito: "Tela não liga", aberta_em: "2026-11-12T13:00:00Z", imei: IMEI },
       { id: "00000000-0000-4000-9000-0000000000a2", numero: 7, situacao: "entregue", servico: "concluido", defeito: "Conector de carga", aberta_em: "2026-10-02T13:00:00Z", imei: IMEI2 },
@@ -94,6 +100,9 @@ describe("histórico do aparelho no estoque (L5e)", () => {
       expect(t, trecho).toContain(trecho);
     }
     expect(cenario.pedidos.find((p) => p.tabela === "ordens_servico")?.filtros).toEqual([["in", "imei", [IMEI, IMEI2]]]);
+    // T5d: na busca por IMEI a lista do saldo não aparece, e o livre no resto da rede nem é pedido.
+    expect(t).not.toContain("Saldo da loja");
+    expect(cenario.funcoes).not.toContain("disponibilidade_na_rede_em_lote");
   });
 
   it("aceita o IMEI secundário na busca exata e preserva o vínculo com o histórico", async () => {

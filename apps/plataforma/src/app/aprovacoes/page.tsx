@@ -1,6 +1,7 @@
 import { BadgePercent } from "lucide-react";
 import type { Metadata } from "next";
 
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
@@ -34,6 +35,7 @@ export default async function Aprovacoes({ searchParams }: { searchParams: Promi
   return (
     <MoldeReal sessao={sessao}>
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Aprovações de desconto" />
+      <Guias tela="aprovacoes" ativa="/aprovacoes" sessao={sessao} />
       {erro && <Aviso tom="perigo">{ERROS_DA_VENDA[erro]}</Aviso>}
       {ok && <Aviso tom={ok === "vencido" ? "aviso" : "sucesso"}>{OK[ok]}</Aviso>}
       {!pode ? <Aviso tom="aviso">Só o gerente ou o dono da loja aprovam desconto.</Aviso> : (

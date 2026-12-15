@@ -7,6 +7,8 @@
 // financeira_registrar_repasse.p_tarifa.
 // As 3 tabelas e as 11 funções locacao_* (migration 20261214200000_locacao_base) entraram à mão a
 // partir do esquema local, antes de a migration ser aplicada: gere de novo depois de aplicar.
+// As 2 funções equipe_mover_vendedor e equipe_vendedores_da_loja (migration 20261215140000_equipe_mover_vendedor,
+// T5e) também entraram à mão, antes de a migration ser aplicada: gere de novo depois de aplicar.
 export type Json =
   | string
   | number
@@ -10238,11 +10240,33 @@ export type Database = {
           unidade_id: string
         }[]
       }
+      disponibilidade_na_rede_em_lote: {
+        Args: { p_variantes: string[] }
+        Returns: {
+          disponivel: number
+          unidade: string
+          unidade_id: string
+          variante_id: string
+        }[]
+      }
       encerrar_vinculo: {
         Args: { p_motivo: string; p_vinculo: string }
         Returns: boolean
       }
+      equipe_mover_vendedor: {
+        Args: { p_motivo: string; p_unidade_destino: string; p_vinculo: string }
+        Returns: string
+      }
       equipe_por_papel: { Args: { p_organizacao: string }; Returns: Json }
+      equipe_vendedores_da_loja: {
+        Args: { p_unidade: string }
+        Returns: {
+          desde: string
+          nome: string
+          usuario_id: string
+          vinculo_id: string
+        }[]
+      }
       erros_do_servidor_relatar: {
         Args: { p_relato: Json; p_segredo: string }
         Returns: Json
@@ -11753,6 +11777,15 @@ export type Database = {
       venda_vincular_cliente: {
         Args: { p_cliente: string; p_motivo: string; p_venda: string }
         Returns: boolean
+      }
+      vendas_mais_vendidos: {
+        Args: {
+          p_fim: string
+          p_inicio: string
+          p_limite?: number
+          p_unidade?: string
+        }
+        Returns: Json
       }
       vendas_painel: {
         Args: {

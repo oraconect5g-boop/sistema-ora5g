@@ -38,11 +38,13 @@ async function erroDe(s: Sessao, sql: string, params: unknown[] = []): Promise<s
   });
 }
 const QUALQUER = "00000000-0000-4000-9000-0000000000ee";
-/** As dez ações sensíveis, cada uma com argumentos que não existem (a recusa de depois da confirmação não importa aqui). */
+/** As onze ações sensíveis, cada uma com argumentos que não existem (a recusa de depois da confirmação não importa aqui). */
 const SENSIVEIS: [string, string, unknown[]][] = [
   ["convidar_pessoa", "select public.convidar_pessoa($1, 'Pessoa Teste', 'pessoa@teste.invalid', 'vendedor', array[$2]::uuid[], 'motivo de teste')", [ids.organizacao, ids.lojaA]],
   ["vincular_pessoa", "select public.vincular_pessoa($1, $2, 'vendedor', $3, 'motivo de teste')", [ids.semVinculo, ids.organizacao, ids.lojaA]],
   ["encerrar_vinculo", "select public.encerrar_vinculo($1, 'motivo de teste')", [QUALQUER]],
+  // T5e (ORA-ORG-002, 15/12): mudar o vendedor de loja também é mexer na equipe.
+  ["equipe_mover_vendedor", "select public.equipe_mover_vendedor($1, $2, 'motivo de teste')", [QUALQUER, ids.lojaC]],
   ["alterar_situacao_pessoa", "select public.alterar_situacao_pessoa($1, 'bloqueado', 'motivo de teste')", [ids.vendedorA]],
   ["cancelar_convite", "select public.cancelar_convite($1, 'motivo de teste')", [QUALQUER]],
   ["repetir_convite", "select public.repetir_convite($1)", [QUALQUER]],

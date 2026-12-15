@@ -65,6 +65,20 @@ const formularios = (v: unknown): Linha[] => {
   andar(v);
   return achados;
 };
+/** As propriedades de cada elemento de um componente (pelo nome) na tela, abrindo os componentes dela como `visivel`. */
+const elementos = (v: unknown, nome: string): Linha[] => {
+  const achados: Linha[] = [];
+  const andar = (x: unknown): void => {
+    if (Array.isArray(x)) x.forEach(andar);
+    else if (isValidElement<Linha>(x)) {
+      if (typeof x.type === "function" && x.type.name === nome) achados.push(x.props);
+      else if (typeof x.type === "function" && COMPONENTES.has(x.type.name)) andar((x.type as (p: unknown) => unknown)(x.props));
+      else andar(Object.values(x.props));
+    }
+  };
+  andar(v);
+  return achados;
+};
 const pagina = async (parametros: Record<string, string> = {}) => (await Financeiras({ searchParams: Promise.resolve(parametros) })) as ReactElement;
 const LISTA = {
   por_devedor: [
@@ -107,6 +121,16 @@ describe("/pagamentos/financeiras (L7b)", () => {
     const forms = formularios(tela);
     expect(forms.map((f) => (f.action as { name: string }).name)).toEqual(["receberDaFinanceira", "corrigirRecebimento", "desfazerRecebimento"]);
     expect(t).not.toContain("venda cancelada"); // banco sem a correção #83: não diz, e a tela não inventa
+  });
+
+  it("T5g: o gráfico do que cada financeira deve, com os números dos cartões; sem nada em aberto, sem gráfico; as guias do Financeiro", async () => {
+    const tela = await pagina();
+    expect(elementos(tela, "BarrasHorizontais").map((g) => ({ nomeSerie: g.nomeSerie, dados: g.dados }))).toEqual([
+      { nomeSerie: "Em aberto", dados: [{ rotulo: "Aiva", valor: 129_900 }, { rotulo: "PayJoy", valor: 0 }] },
+    ]);
+    expect(elementos(tela, "Guias").map((g) => ({ tela: g.tela, ativa: g.ativa }))).toEqual([{ tela: "financeiro", ativa: "/pagamentos/financeiras" }]);
+    cenario.respostas.financeiras_a_receber = { error: null, data: { ...LISTA, por_devedor: LISTA.por_devedor.map((d) => ({ ...d, abertas: 0, valor_aberto: 0 })) } };
+    expect(elementos(await pagina(), "BarrasHorizontais")).toEqual([]);
   });
 
   it("parcial deixa o saldo em aberto, tarifa final é explícita e a tela anterior não oferece baixa", async () => {

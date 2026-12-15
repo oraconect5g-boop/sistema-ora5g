@@ -6,7 +6,8 @@
 // - log só com contagens: nada de CPF, nome, linha, token ou chave.
 import {
   PEDIDO_DO_ESTOQUE_DA_MVNO, PEDIDO_DOS_PDVS, RELATORIOS_DA_CONCILIACAO, conferirTransferencia, ehTipoDeConsulta, iccidNoFormatoNogle, interpretarConsulta,
-  interpretarConsultaPagamento, lerCadastroParaPreencher, lerParteDoRelatorio, lerRespostaDaConsulta, linhaValida, pedidoDaConsulta, pedidoDaPortabilidade, pedidoDasLinhasDoCliente,
+  interpretarConsultaPagamento, lerCadastroParaPreencher, lerConferenciaDoCpfParaPreencher, lerParteDoRelatorio, lerRespostaDaConsulta, linhaValida, pedidoDaConsulta,
+  pedidoDaPortabilidade, pedidoDasLinhasDoCliente,
   pedidoDasTransacoesDaLinha, pedidoDoCliente, type ParteDoRelatorio, type RespostaDaConsulta, type TipoDeConsulta,
   lerRespostaDaAcao, pedidoDaAcao, type AcaoParaEnviar, type ResultadoDaAcao,
   interpretarEnvio, lerChips, lerPdvs, lerReferencias, lerRelatorio, lerRespostaDaTransferencia, montarConsulta, montarPedido, montarPedidoDoRelatorio,
@@ -164,7 +165,8 @@ export async function sincronizarReferencias(banco: BancoConnect, nogle: Nogle, 
     resumo.listas++;
     if (tipo === "plano") planos = true;
   }
-  // CONNECT-f: com a lista dos planos em dia, o caixa vende cada plano (a recarga e a ativação) pelo valor de face.
+  // CONNECT-f: com a lista dos planos em dia, o caixa vende cada plano (a recarga e a ativação) pelo valor de face. T3f
+  // (ORA-CAT-004): a ativação com o preço de venda da Ora (posto pelo dono, ou de campanha) fica com ele.
   if (planos) resumo.caixa = await banco.planosNoCaixa();
   return resumo;
 }
@@ -405,6 +407,12 @@ export async function responderConsultas(banco: BancoConnect, nogle: Nogle, opco
       } else if (c.tipo === "cliente_cadastro") {
         // AUD-f: só a /cliente/buscar, para preencher; a leitura confere que o cadastro é do mesmo documento.
         resposta = /^(\d{11}|\d{14})$/.test(p) ? await chamarConsulta(nogle, pedidoDoCliente(p), (s, corpo) => lerCadastroParaPreencher(p, s, corpo, agora())) : FORA_DA_FORMA;
+        // T3d (ORA-CONNECT-007): sem cadastro e com CPF, o nome e o nascimento pela conferência do CPF (a /validar/cpf), na MESMA
+        // resposta (só quem pediu lê, na mesma sessão, por 15 minutos). Só vale a conferência do mesmo CPF; senão, fica o "não tem".
+        if (resposta.situacao === "nao_encontrada" && /^\d{11}$/.test(p)) {
+          const conferido = await chamarConsulta(nogle, pedidoDaConsulta("validar_cpf", p, agora()), (s, corpo) => lerConferenciaDoCpfParaPreencher(p, s, corpo, agora()));
+          if (conferido.situacao === "respondida") resposta = conferido;
+        }
       } else {
         resposta = await consultaSimples(nogle, c.tipo, c.parametro, agora());
       }

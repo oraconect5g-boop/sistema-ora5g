@@ -6,11 +6,20 @@
 // desta rede (sem eles, para com o motivo, antes de qualquer passo); o Enter num campo é o "Continuar". Esta prova NÃO passa
 // pela busca do cadastro na Nogle (o preenchimento pelo CPF): os campos são digitados à mão; o preenchimento e a troca do
 // documento são provados em apps/plataforma/src/lib/connect/busca-do-cadastro.test.ts, com duas identidades sintéticas.
+// T3d (ORA-CONNECT-007, 15/12): o CEP completo faria a tela pedir a conferência do CEP na Nogle (uma ação do servidor que grava a
+// consulta para o worker): a prova CORTA toda ação do servidor chamada desta tela (o POST com o cabeçalho next-action), então
+// nada é gravado nem perguntado à Nogle; a tela mostra que não conferiu e a cidade é escolhida na lista inteira, à mão. A
+// conferência (a cidade marcada, as listas pela UF) é provada em apps/plataforma/src/lib/connect/cep.test.ts.
+// T3f (ORA-CAT-004, 15/12): o cartão do plano mostra o preço da Ora (o do Vender) e, menor, o da Nogle; o resumo também. A prova
+// confere o plano pelo valor da Nogle (R$ 54,90), com qualquer preço da Ora (o dono pode mudar) ou sem ele.
 // Só no servidor: ORA_E2E_URL e ORA_E2E_CONTAS (e2e/contas-de-teste.ts); no CI, fica pulado.
 import { expect, test, type Page } from "@playwright/test";
 
 import { arquivoDasContas, noAr } from "./contas-de-teste";
 import { comPessoas, VENDEDOR } from "./telas-reais";
+
+/** O plano da prova: 10 GB de R$ 54,90 na Nogle, com o preço da Ora antes (T3f) ou sem ele (com o aviso de sem preço no caixa). */
+const PLANO_DA_PROVA = /^10 GB\s*(R\$\s[\d.]+,\d{2}\s*Nogle\s*)?R\$\s54,90(\s*Sem preço da Ora no caixa)?$/;
 
 test.describe("o assistente de ativação, no site no ar (CONNECT-n)", () => {
   test.skip(!arquivoDasContas || !noAr, "só no servidor, contra o site no ar (ORA_E2E_URL e ORA_E2E_CONTAS)");
@@ -20,11 +29,14 @@ test.describe("o assistente de ativação, no site no ar (CONNECT-n)", () => {
     test.setTimeout(120_000);
     await comPessoas(browser, [[VENDEDOR]], async (pessoas) => {
       const v = pessoas[VENDEDOR] as Page;
+      // T3d: nenhuma ação do servidor desta tela passa (a conferência do CEP e a busca do cadastro gravariam uma consulta).
+      await v.route((url) => url.pathname === "/connect/ativar", (rota) =>
+        (rota.request().method() === "POST" && rota.request().headers()["next-action"] ? rota.abort() : rota.fallback()));
       const continuar = v.getByRole("button", { name: "Continuar" });
       const passo = (texto: string) => expect(v.getByText(texto, { exact: true })).toBeVisible();
       await v.goto("/connect/ativar");
       // Antes de qualquer passo: o plano e o DDD da prova estão na lista da Nogle (os passos escondidos ficam no formulário).
-      expect(await v.getByRole("radio", { name: /^10 GB\s*R\$\s54,90$/, includeHidden: true }).count(),
+      expect(await v.getByRole("radio", { name: PLANO_DA_PROVA, includeHidden: true }).count(),
         "o plano 10 GB de R$ 54,90 não está na lista da Nogle desta rede: a prova não segue (troque o plano da prova)").toBe(1);
       expect(await v.locator('select[name="ddd"] option[value="41"]').count(), "o DDD 41 não está na lista da Nogle desta rede: a prova não segue").toBe(1);
       await passo("Etapa 1 de 5: Chip");
@@ -55,7 +67,7 @@ test.describe("o assistente de ativação, no site no ar (CONNECT-n)", () => {
       await v.getByLabel("Bairro").press("Enter");
 
       await passo("Etapa 3 de 5: Plano e DDD");
-      await v.getByRole("group", { name: "Plano (lista da Nogle)" }).getByRole("radio", { name: /^10 GB\s*R\$\s54,90$/ }).check({ force: true });
+      await v.getByRole("group", { name: "Plano (lista da Nogle)" }).getByRole("radio", { name: PLANO_DA_PROVA }).check({ force: true });
       await v.getByLabel("DDD da linha nova").selectOption("41");
       await continuar.click();
 
@@ -71,7 +83,7 @@ test.describe("o assistente de ativação, no site no ar (CONNECT-n)", () => {
         ["Pagamento à Nogle", "Pix da Nogle: o cliente paga direto, na hora"], ["Serviço pago no caixa", "Nenhum"]] as const) {
         await expect(v.getByRole("definition").filter({ hasText: valor }), nome).toBeVisible();
       }
-      await expect(v.getByRole("definition").filter({ hasText: /^10 GB · R\$\s54,90$/ })).toBeVisible();
+      await expect(v.getByRole("definition").filter({ hasText: /^10 GB · (R\$\s[\d.]+,\d{2} · Nogle )?R\$\s54,90$/ })).toBeVisible();
       // O botão existe, mas a prova PARA aqui: nada é registrado nem enviado à Nogle.
       await expect(v.getByRole("button", { name: "Registrar ativação" })).toBeVisible();
       await v.getByRole("button", { name: "Voltar" }).click();

@@ -57,6 +57,8 @@ const LOJA = [
   "connect.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "cliente.buscar", "crm.atender", "pagamento.conciliar",
   "terminal.gerir", "metas.gerir", "metas.ver_unidade", "metas.ver_propria", "conta_pagar.gerir", "resultado.ver", "previsao.ver",
   "bonus.definir", "bonus.conferir", "bonus.aprovar", "os.abrir", "os.gerir", "os.orcar",
+  // T5e (15/12): mudar o vendedor de loja, do dono e do gerente (o gerente, na loja do turno).
+  "equipe.mover_vendedor",
 ];
 
 type Situacao = {
@@ -108,12 +110,17 @@ describe("molde_da_sessao: a sessão, as permissões, o nome, os vínculos e as 
     }
     // Fatos da matriz de papéis, para a comparação acima não passar com as duas pontas vazias.
     expect(achado["vendedor na loja A"]).toEqual(expect.arrayContaining(["venda.registrar", "caixa.abrir", "cliente.buscar"]));
-    for (const p of ["usuarios.gerir", "unidades.gerir", "catalogo.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver"]) {
+    for (const p of ["usuarios.gerir", "unidades.gerir", "catalogo.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "equipe.mover_vendedor"]) {
       expect(achado["vendedor na loja A"], p).not.toContain(p);
     }
     expect(achado["dono na loja A"]).toEqual(expect.arrayContaining([...REDE, "desconto.aprovar", "nota.aprovar", "venda.ver_todas"]));
     expect(achado["gerente na loja B"]).toContain("desconto.aprovar");
+    // Só o dono aprova nota desde 15/12 (ORA-FISC-002, a regra do dono de 28/11).
+    expect(achado["gerente na loja B"]).not.toContain("nota.aprovar");
     expect(achado["gerente na loja B"]).not.toContain("usuarios.gerir");
+    expect(achado["gerente na loja B"]).toContain("equipe.mover_vendedor");
+    expect(achado["dono na loja A"]).toContain("equipe.mover_vendedor");
+    expect(achado["administrador na loja B"]).not.toContain("equipe.mover_vendedor");
     expect(achado["técnico na assistência"]).toContain("os.orcar");
     expect(achado["técnico na assistência"]).not.toContain("venda.registrar");
     expect(achado["pessoa sem vínculo"]).toEqual([]);

@@ -19,33 +19,40 @@ import {
 } from "./telas-reais";
 
 // As telas do menu de cada papel, sem o Início (lib/acesso/menu.ts, com as permissões de cada papel no banco em 19/11/2026;
-// o Assistente de IA desde a migration da IA, 04/12, ADR-031: ia.sugerir do vendedor e da gerência, nada ao administrador).
+// o Assistente de IA desde a migration da IA, 04/12, ADR-031: ia.sugerir do vendedor e da gerência, nada ao administrador;
+// as Notas fiscais só com o dono desde a migration de 15/12, ORA-FISC-002: a regra do dono de 28/11;
+// a Equipe e acessos do gerente desde o T5e, 15/12, migration 20261215140000: ele muda de loja os vendedores da loja dele;
+// o Funil de oportunidades fora do menu de todos desde o T5i, 15/12; T5c, 15/12: a lista de Vendas é da gerência e da rede, e
+// o vendedor chega às próprias vendas pelo Início; T5f, 15/12: o "Catálogo" é um item só, com o cadastro de guia; T5h, 15/12:
+// "Aprovações" com as notas de guia e "Equipe e lojas" com as lojas e a central de guias; T5g, 15/12: o "Financeiro" é um item
+// só, com as telas da gestão financeira de guia, e o vendedor, que não vê o Financeiro, continua com as metas dele no menu).
 const MENU_DO_VENDEDOR = [
-  "Vender", "Vendas", "Reservas do site", "Clientes", "Funil de oportunidades", "Agenda", "Conversas do WhatsApp", "Assistente de IA", "Caixa", "Ora Connect", "Assistência",
-  "Estoque e conferência", "Transferências entre lojas", "Catálogo e fotos", "Metas e desempenho",
+  "Vender", "Reservas do site", "Clientes", "Agenda", "Conversas do WhatsApp", "Assistente de IA", "Caixa", "Ora Connect", "Assistência",
+  "Estoque e conferência", "Transferências entre lojas", "Catálogo", "Metas e desempenho",
 ];
 const MENU_DO_GERENTE = [
-  ...MENU_DO_VENDEDOR, "Financeiro", "Relatórios", "Contas a pagar", "Conciliação de pagamentos", "Recebíveis", "A receber das financeiras",
-  "Maquininhas", "Aprovações de desconto", "Notas fiscais", "Saúde da operação", "Auditoria",
+  ...MENU_DO_VENDEDOR.filter((t) => t !== "Metas e desempenho"), "Vendas", "Financeiro", "Aprovações", "Auditoria", "Equipe e lojas",
 ];
 const MENU_DO_ADMINISTRADOR = [
-  "Vendas", "Estoque e conferência", "Transferências entre lojas", "Catálogo e fotos", "Cadastro de produtos", "Financeiro", "Relatórios",
-  "Saúde da operação", "Entregas do projeto", "Auditoria", "Equipe e acessos", "Lojas da rede",
+  "Vendas", "Estoque e conferência", "Transferências entre lojas", "Catálogo", "Financeiro", "Entregas do projeto", "Auditoria", "Equipe e lojas",
 ];
 
-// O aviso de cada tela a quem não tem a permissão (o texto da própria tela) e o título dela no menu.
+// O aviso de cada tela a quem não tem a permissão (o texto da própria tela) e o título do item que leva a ela no menu (numa
+// tela com guias, o item da tela; o da Central e o das guias do Financeiro que o administrador não abre ficam os delas, porque
+// ele vê a "Equipe e lojas" e o "Financeiro" sem abrir essas telas).
 const AVISOS: Record<string, { aviso: string; titulo: string }> = {
   "/financeiro": { aviso: "O financeiro é da gerência e da diretoria.", titulo: "Financeiro" },
-  "/relatorios": { aviso: "Os relatórios são da gerência e da diretoria.", titulo: "Relatórios" },
-  "/equipe": { aviso: "Só o dono e o administrador cuidam da equipe e dos acessos.", titulo: "Equipe e acessos" },
-  "/lojas": { aviso: "Só o dono e o administrador cuidam do cadastro das lojas.", titulo: "Lojas da rede" },
+  "/relatorios": { aviso: "Os relatórios são da gerência e da diretoria.", titulo: "Financeiro" },
+  "/equipe": { aviso: "Só o dono e o administrador cuidam da equipe e dos acessos.", titulo: "Equipe e lojas" },
+  "/lojas": { aviso: "Só o dono e o administrador cuidam do cadastro das lojas.", titulo: "Equipe e lojas" },
   "/auditoria": { aviso: "A auditoria é do dono, do gerente e do administrador.", titulo: "Auditoria" },
   "/produtos": { aviso: "Só o dono e o administrador cadastram produtos.", titulo: "Cadastro de produtos" },
   "/entregas": { aviso: "As entregas do projeto são do dono.", titulo: "Entregas do projeto" },
   "/contas-a-pagar": { aviso: "As contas a pagar são do dono e da gerência da loja.", titulo: "Contas a pagar" },
   "/pagamentos/conciliacao": { aviso: "Conciliar pagamentos é da gerência da loja.", titulo: "Conciliação de pagamentos" },
   "/pagamentos/maquininhas": { aviso: "Cadastrar maquininhas é da gerência da loja.", titulo: "Maquininhas" },
-  "/operacao": { aviso: "A saúde da operação é do dono e da gerência.", titulo: "Saúde da operação" },
+  "/operacao": { aviso: "A saúde da operação é do dono e da gerência.", titulo: "Financeiro" },
+  "/notas": { aviso: "A fila de notas é do dono.", titulo: "Notas fiscais" },
   "/vender": { aviso: "Seu papel não registra vendas nesta loja.", titulo: "Vender" },
   "/reservas-do-site": { aviso: "Só quem vende nesta loja atende as reservas do site.", titulo: "Reservas do site" },
   "/metas": { aviso: "As metas são do dono, da gerência e de cada vendedor (as próprias).", titulo: "Metas e desempenho" },
@@ -55,7 +62,7 @@ const AVISOS: Record<string, { aviso: string; titulo: string }> = {
 const PROIBIDAS: Record<string, readonly string[]> = {
   [VENDEDOR]: ["/financeiro", "/relatorios", "/equipe", "/lojas", "/auditoria", "/produtos", "/entregas", "/contas-a-pagar", "/pagamentos/conciliacao",
     "/pagamentos/maquininhas", "/operacao", "/integracoes"],
-  [GERENTE_A]: ["/equipe", "/lojas", "/produtos", "/entregas", "/integracoes"],
+  [GERENTE_A]: ["/lojas", "/produtos", "/entregas", "/integracoes", "/notas"],
   [ADMINISTRADOR]: ["/vender", "/reservas-do-site", "/contas-a-pagar", "/pagamentos/conciliacao", "/pagamentos/maquininhas", "/metas", "/integracoes", "/ia"],
 };
 

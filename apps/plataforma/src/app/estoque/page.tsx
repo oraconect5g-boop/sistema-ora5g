@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 
+import { LerCodigo } from "../../componentes/LerCodigo";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, BotaoLink, Cartao, FiltroSegmentado, Selo, TituloPagina } from "../../componentes/ui";
 import { ehUuid } from "../../lib/acesso/regras";
@@ -16,6 +17,7 @@ import { buscarNoCatalogo, filtroDoIdentificador, identificadorDigitado, termoDa
 import type { FotoDaTela } from "../../lib/catalogo/tela";
 import { consultarEstoque } from "../../lib/estoque/consulta-painel";
 import { consultarListaDoEstoque } from "../../lib/estoque/lista";
+import { lerRestoDaRede } from "../../lib/estoque/rede";
 import { lerValorDoEstoque } from "../../lib/estoque/valor";
 import { filtroDosPendentes, numerosDaConferencia, paginaDoEndereco, paginasDaConferencia, POR_PAGINA_DA_CONFERENCIA, resumoDosPendentes } from "../../lib/estoque/conferencia";
 import { lerPorIds } from "../../lib/leitura-completa";
@@ -279,7 +281,13 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
     : { ok: true as const, mais: false, linhas: [] };
   if (!lidas.ok || lidas.mais) throw new FalhaDoServico("estoque_fotos");
   const fotos = { data: [...(fotosDaLista ?? []), ...lidas.linhas] };
-  const assinadas = fotos.data.length ? await supabase.storage.from("produtos").createSignedUrls(fotos.data.map((f) => f.caminho), 3600) : { data: [], error: null };
+  // T5d (ORA-INV-007): ao lado do livre desta loja, o livre no resto da rede, com o critério do Vender (T3a, lib/estoque/rede.ts:
+  // as lojas físicas e o depósito ativos, sem esta loja e sem o DEFEITOS), de todas as linhas da página numa leitura, ao mesmo
+  // tempo que as fotos são assinadas. Se a rede não vier, a lista segue como antes, com o link "na rede".
+  const [assinadas, restoDaRede] = await Promise.all([
+    fotos.data.length ? supabase.storage.from("produtos").createSignedUrls(fotos.data.map((f) => f.caminho), 3600) : Promise.resolve({ data: [], error: null }),
+    !identificador && linhas.length ? lerRestoDaRede(supabase, linhas.map((l) => l.id), unidade) : Promise.resolve(null),
+  ]);
   const urlDe = new Map((assinadas.data ?? []).map((a) => [a.path, a.error ? null : a.signedUrl]));
   const fotoDe = (variante: { id: string; produto_id: string }) => {
     const f = fotos.data.find((x) => x.variante_id === variante.id) ?? fotos.data.find((x) => x.produto_id === variante.produto_id && x.variante_id === null);
@@ -299,9 +307,12 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Estoque"
         acao={permite(sessao, "venda.registrar") && <BotaoLink href="/reservas-do-site" prefetch={false} tamanho="sm" variante="secundario">Reservas do site</BotaoLink>} />
       {abas}
-      {/* next/form: a busca troca só o endereço, sem recarregar; a tela fica até o resultado chegar. */}
+      {/* next/form: a busca troca só o endereço, sem recarregar; a tela fica até o resultado chegar. T5d: a câmera ao lado do
+          botão, como no Vender (o código lido vai para o campo e a busca é enviada); o campo parte de 14rem (basis-56): no
+          celular ele fica com a linha inteira e Câmera e Buscar descem. */}
       <Form action="/estoque" prefetch={false} className="flex flex-wrap items-end gap-2" role="search">
-        <label className="min-w-0 flex-1 text-sm font-medium">Produto, marca, SKU, código de barras, IMEI ou ICCID<input key={busca} name="q" defaultValue={busca} autoComplete="off" placeholder="IMEI inteiro, ou o final dele (4 dígitos ou mais)" className={campo} /></label>
+        <label className="min-w-0 grow basis-56 text-sm font-medium">Produto, marca, SKU, código de barras, IMEI ou ICCID<input key={busca} id="busca-estoque" name="q" defaultValue={busca} autoComplete="off" placeholder="IMEI inteiro, ou o final dele (4 dígitos ou mais)" className={campo} /></label>
+        <LerCodigo alvo="busca-estoque" />
         <Botao type="submit" enquanto="Buscando…"><Search aria-hidden className="size-4" /> Buscar</Botao>
       </Form>
 
@@ -392,14 +403,17 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
             <ul className="divide-y divide-borda text-sm">
               {linhas.map((l) => {
                 const disponivel = l.quantidade - l.reservado;
+                const naRede = restoDaRede?.get(l.id);
                 return (
                   <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     {/* F24-02: o reservado soma a venda e a transferência; F24-03: o nome abre "onde tem", com a busca e a página. */}
                     <span className="flex items-center gap-3"><FotoAmpliavel {...fotoDe(l)} rotulo={`${l.nome} (${l.sku})`} /><Link href={enderecoNaRede(l.id)} prefetch={false} className="min-h-11 py-1 hover:text-acao">{l.nome}<span className="numeros block text-xs text-suave">{l.sku}{l.reservado > 0 ? ` · ${l.reservado} reservado${l.reservado === 1 ? "" : "s"}` : ""}</span></Link></span>
-                    <span className="flex items-center gap-2">
+                    {/* T5d: o livre aqui e, ao lado, o livre no resto da rede, que abre o "Onde tem" (cada loja e o pedido de transferência). */}
+                    <span className="flex flex-wrap items-center justify-end gap-x-2">
                       {disponivel < l.estoque_minimo && <Selo tom="aviso">abaixo do mínimo</Selo>}
-                      <span className="numeros text-base font-bold">{disponivel}</span>
-                      <Link href={enderecoNaRede(l.id)} prefetch={false} className="inline-flex min-h-11 items-center px-1 text-xs font-semibold text-acao">na rede</Link>
+                      <span className="numeros"><span className="text-base font-bold">{disponivel}</span> <span className="text-xs text-suave">aqui</span></span>
+                      <span aria-hidden="true" className="text-xs text-suave">·</span>
+                      <Link href={enderecoNaRede(l.id)} prefetch={false} className="numeros inline-flex min-h-11 items-center px-1 text-xs font-semibold text-acao">{naRede ? `${naRede.total} no resto da rede` : "na rede"}</Link>
                     </span>
                   </li>
                 );

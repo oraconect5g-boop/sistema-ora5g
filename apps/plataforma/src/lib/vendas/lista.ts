@@ -30,7 +30,7 @@ export const NOMES_DA_SITUACAO: Record<string, { nome: string; tom: "sucesso" | 
 };
 export const situacaoDaVenda = (codigo: string) => NOMES_DA_SITUACAO[codigo] ?? { nome: codigo, tom: "neutro" as const };
 
-// Pedido de nota da venda, como a fila do gerente (ADR-006). Cancelado não aparece.
+// Pedido de nota da venda, como a fila de notas (ADR-006). Cancelado não aparece.
 export const NOMES_DA_NOTA: Record<string, string> = {
   aguardando_aprovacao: "nota pedida", correcao_solicitada: "nota: corrigir dados", aprovada: "nota aprovada", emitida: "nota emitida",
 };

@@ -1,9 +1,7 @@
-import { Archivo } from "next/font/google";
 import { Fragment, type CSSProperties } from "react";
 
-// A fonte da vitrine V6: Archivo variável com o eixo de largura (a V6 usa 104% a 125%). Baixada na build, como a do
-// sistema; a variável --fonte-vitrine entra no CSS da vitrine (--fonte).
-export const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--fonte-vitrine", display: "swap" });
+// Mesma Archivo variavel da vitrine V6, distribuida localmente em app/fontes.css.
+export const archivo = { variable: "fonte-vitrine" } as const;
 
 // O atendimento oficial (WhatsApp da Supercell): boleto, análise de crédito, ativação e portabilidade começam por ele.
 // O site não ativa serviço, não coleta CPF e não garante aprovação.

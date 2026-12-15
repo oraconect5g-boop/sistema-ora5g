@@ -4,12 +4,12 @@ import { describe, expect, it } from "vitest";
 
 import { faltaNaEtapa, resumoDaAtivacao } from "../../app/connect/ativar/etapas";
 import {
-  criarBuscaDoCadastro, DADOS_DO_ANTERIOR_APAGADOS, DADOS_DO_ANTERIOR_EDITADOS, DESCARTADA_NO_BANCO, DESCARTADA_PELO_DOCUMENTO, SEM_RESPOSTA, type AvisoDaBusca,
-  type DependenciasDaBusca,
+  criarBuscaDoCadastro, DADOS_DO_ANTERIOR_APAGADOS, DADOS_DO_ANTERIOR_EDITADOS, DESCARTADA_NO_BANCO, DESCARTADA_PELO_DOCUMENTO, PREENCHIDO_PELA_CONFERENCIA,
+  SEM_CADASTRO_PELA_CONFERENCIA, SEM_RESPOSTA, type AvisoDaBusca, type DependenciasDaBusca,
 } from "./busca-do-cadastro";
 import {
-  CAMPOS_DA_ATIVACAO, CAMPOS_DAS_ACOES, documentoParaBuscar, erroDoCadastro, lerRespostaDoCadastro, planoDePreenchimento, type CampoNaTela,
-  type EstadoDoCadastro,
+  CAMPOS_DA_ATIVACAO, CAMPOS_DAS_ACOES, documentoParaBuscar, erroDoCadastro, lerRespostaDoCadastro, ORIGEM_CONFERENCIA_DO_CPF, planoDePreenchimento,
+  type CampoNaTela, type EstadoDoCadastro,
 } from "./cadastro-da-nogle";
 
 const CPF = "123.456.789-09";
@@ -290,5 +290,54 @@ describe("o documento muda depois da busca concluída (AUD-f)", () => {
     await andamento;
     expect(Object.values(tela).every((c) => c.valor === "")).toBe(true);
     expect(registro.descartadas).toEqual(["c1", "c2"]);
+  });
+});
+
+// T3d (ORA-CONNECT-007, 15/12): sem cadastro na Nogle e com CPF, o worker manda o nome e o nascimento da conferência do CPF, com
+// a origem (packages/dominio, lerConferenciaDoCpfParaPreencher). Respostas de mentira, com o CPF de exemplo e um nome FICTÍCIO.
+describe("o nome e o nascimento pela conferência do CPF, sem cadastro na Nogle (T3d)", () => {
+  const CONFERIDO = { nome: "Cliente Fictício", nascimento: "2002-01-01" };
+  const DA_CONFERENCIA: EstadoDoCadastro = { estado: "achado", cadastro: CONFERIDO, origem: ORIGEM_CONFERENCIA_DO_CPF };
+
+  it("a resposta do banco com a origem: só o nome e o nascimento, com a origem; sem ela, o cadastro como antes", () => {
+    expect(lerRespostaDoCadastro({ situacao: "respondida", mensagem: null, resposta: { ...CONFERIDO, origem: "conferencia_do_cpf", email: "x@exemplo.invalid", cep: "90000000" } }))
+      .toEqual(DA_CONFERENCIA);
+    expect(lerRespostaDoCadastro({ situacao: "respondida", mensagem: null, resposta: { ...CONFERIDO, origem: "outra", email: "x@exemplo.invalid" } }))
+      .toEqual({ estado: "achado", cadastro: { ...CONFERIDO, email: "x@exemplo.invalid" } });
+  });
+
+  it("preenche o nome e o nascimento, diz que vieram da conferência do CPF e pede para conferir com o cliente", async () => {
+    const { tela, registro, busca } = montar({ respostas: [{ estado: "esperando" }, DA_CONFERENCIA] });
+    await busca.buscar(CPF);
+    expect(tela).toMatchObject({ nome: { valor: "Cliente Fictício" }, data_nascimento: { valor: "2002-01-01" }, cep: { valor: "" }, rua: { valor: "" } });
+    expect(ultimo(registro)).toEqual({ tom: "sucesso", linhas: [
+      SEM_CADASTRO_PELA_CONFERENCIA, PREENCHIDO_PELA_CONFERENCIA("nome e nascimento"), "Preencha o resto dos dados do cliente.",
+    ] });
+    expect(PREENCHIDO_PELA_CONFERENCIA("nome e nascimento")).toBe("Preenchido pela conferência do CPF na Nogle: nome e nascimento. Confira com o cliente e corrija se precisar.");
+    expect(registro.descartadas).toEqual(["c1"]);
+  });
+
+  it("o que a pessoa digitou fica; com o documento trocado, sai o que veio da conferência", async () => {
+    const { tela, registro, busca } = montar({ campos: { nome: { valor: "Nome Digitado", mexido: true } }, respostas: [DA_CONFERENCIA] });
+    await busca.buscar(CPF);
+    expect(tela).toMatchObject({ nome: { valor: "Nome Digitado" }, data_nascimento: { valor: "2002-01-01" } });
+    expect(ultimo(registro)?.linhas).toEqual([
+      SEM_CADASTRO_PELA_CONFERENCIA, PREENCHIDO_PELA_CONFERENCIA("nascimento"), "Mantido o que já estava no formulário: nome.", "Preencha o resto dos dados do cliente.",
+    ]);
+    busca.mudouODocumento("529.982.247-25");
+    expect(tela).toMatchObject({ nome: { valor: "Nome Digitado" }, data_nascimento: { valor: "" } });
+    const nada = montar({ campos: { nome: { valor: "A" }, data_nascimento: { valor: "1990-01-01" } }, respostas: [DA_CONFERENCIA] });
+    await nada.busca.buscar(CPF);
+    expect(ultimo(nada.registro)).toEqual({ tom: "info", linhas: [
+      SEM_CADASTRO_PELA_CONFERENCIA, "A conferência do CPF na Nogle não trouxe nada novo para preencher.", "Mantido o que já estava no formulário: nome e nascimento.",
+      "Preencha o resto dos dados do cliente.",
+    ] });
+  });
+
+  it("no cadastro novo, a conferência não é cadastro: pode cadastrar, e nada é preenchido", async () => {
+    const { tela, registro, busca } = montar({ modo: "avisar", respostas: [DA_CONFERENCIA] });
+    await busca.buscar(CPF);
+    expect(Object.values(tela).every((c) => c.valor === "")).toBe(true);
+    expect(ultimo(registro)).toEqual({ tom: "sucesso", linhas: ["Não há cadastro na Nogle com este documento: pode cadastrar."] });
   });
 });

@@ -57,6 +57,12 @@ O centro de distribuição é um local do tipo depósito: recebe a mercadoria e 
 - **A falta sem destino não some das pendências (lote TRF-e, no mesmo dia):** a transferência recebida com falta continua contando para a loja de origem e para a de destino (o cartão Transferências do Início e o sino, pela mesma função das pendências, com uma condição a mais) e é uma fila da Saúde da operação, "Transferências com falta", desde o recebimento. Sai quando tudo o que faltou tem destino.
 - **Reverter:** a reversão da migration `20261123133323_transferencia_resolver_divergencia` tira a função e a tabela e volta a tela à definição anterior; os movimentos que as resoluções lançaram ficam no livro.
 
+## Atualização de 15/12/2026: a devolução avariada vai para o DEFEITOS (ORA-INV-010)
+
+- A devolução do balcão com a condição "avariado" abre sozinha a transferência da loja para o DEFEITOS, pelas funções deste ADR: o pedido reserva na loja e, no aparelho e no chip, a separação reserva o IMEI/ICCID devolvido. Daí em diante é o caminho de sempre: a loja envia e o DEFEITOS recebe. Os detalhes estão no adendo de 15/12/2026 do ADR-004.
+- A rede precisa de um só DEFEITOS ativo (o tipo `excecao`); sem ele, ou com mais de um, a devolução avariada é recusada (OR080).
+- O cancelamento com retorno, a devolução do site e a locação ficam para depois, com o sim do proprietário.
+
 ## Provas
 
 TRF-c (18/11): `transferencias.test.ts` (a reserva no pedido, a venda que não leva o reservado e o pedido que não leva o reservado da venda, o aparelho que troca a reserva pela do IMEI sem contar duas vezes, o cancelamento antes e depois da separação, o pedido antigo sem reserva), `transferencia-remessa.test.ts` (a remessa tudo ou nada) e `concorrencia.test.ts` (o pedido e a venda disputando a última capa, nas duas ordens; a mesma remessa duas vezes ao mesmo tempo). Antes: `packages/banco/src/transferencias.test.ts` (8): ciclo completo de acessório e de aparelho, cada passo repetido, divergência, cancelamento antes e depois do envio, recusa, permissão e leitura entre lojas e redes, DEFEITOS sem venda e regularização. `concorrencia.test.ts` (2, PostgreSQL 17 com duas conexões): separação × reserva de venda do mesmo aparelho (uma fica com ele, a outra recebe OR002) e o mesmo envio duas vezes (uma saída no livro).

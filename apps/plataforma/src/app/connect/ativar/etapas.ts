@@ -92,7 +92,10 @@ export function resumoDaAtivacao(dados: Dados, listas: {
     ["Chip", ehEsim(dados) ? "eSIM (chip virtual)" : `ICCID ${digitos(texto(dados, "iccid"))}`],
     ["Titular", `${texto(dados, "nome")} · ${documentoMascarado(texto(dados, "documento"))}`],
     ["Endereço", endereco],
-    ["Plano", plano ? `${plano.nome} · ${brl(centavosDoBanco(plano.valor_centavos ?? 0))}` : "—"],
+    // T3f (ORA-CAT-004): com o preço da Ora no caixa, ele e, depois, o da Nogle (como no cartão do plano).
+    ["Plano", !plano ? "—" : typeof plano.preco_da_ora_centavos === "number"
+      ? `${plano.nome} · ${brl(centavosDoBanco(plano.preco_da_ora_centavos))} · Nogle ${brl(centavosDoBanco(plano.valor_centavos ?? 0))}`
+      : `${plano.nome} · ${brl(centavosDoBanco(plano.valor_centavos ?? 0))}`],
     ["DDD", texto(dados, "ddd") || "—"],
     ["Pagamento à Nogle", pagamento],
     ["Serviço pago no caixa", pago ? pago.rotulo : "Nenhum"],

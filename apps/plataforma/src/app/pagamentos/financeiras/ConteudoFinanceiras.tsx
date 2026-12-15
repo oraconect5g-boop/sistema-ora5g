@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { HandCoins, Landmark } from "lucide-react";
 import Link from "next/link";
 
+import { BarrasHorizontais } from "../../../componentes/graficos";
 import { EstadoDoPainel, NOTA } from "../../../componentes/paineis-de-vendas";
 import { Botao, Cartao, EstadoVazio, Selo } from "../../../componentes/ui";
 import { brl, numero } from "../../../lib/formato";
@@ -47,6 +48,13 @@ export function ConteudoFinanceiras({ leitura, hoje, atrasados = null, daRede = 
       ) : (
         <>
           <Cartao className="mt-4" titulo="Por financeira" subtitulo="Em aberto agora; contratos liquidados e taxa observada nas liquidações dos últimos 60 dias" icone={HandCoins}>
+            {/* T5g: o gráfico do que cada financeira ainda deve, com os mesmos números dos cartões de baixo. */}
+            {leitura.dados.porDevedor.some((d) => d.valorAberto > 0) && (
+              <div className="mb-4">
+                <BarrasHorizontais nomeSerie="Em aberto" formatar={brl}
+                  dados={leitura.dados.porDevedor.map((d) => ({ rotulo: FINANCEIRAS[d.devedor], valor: d.valorAberto }))} />
+              </div>
+            )}
             <ul className="grid gap-3 sm:grid-cols-2">
               {leitura.dados.porDevedor.map((d) => (
                 <li key={d.devedor} className="rounded-xl border border-borda px-4 py-3 text-sm">

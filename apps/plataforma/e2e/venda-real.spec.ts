@@ -10,6 +10,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { arquivoDasContas, contaDeTeste, entrar, noAr } from "./contas-de-teste";
+import { LIVRE_AQUI } from "./telas-reais";
 
 const SKU = "ACE-0001";
 const NOME = "Capa de proteção";
@@ -18,9 +19,10 @@ const PRECO = "R$ 79,00";
 /** O disponível da capa (físico menos reservado) na lista do Estoque da loja do turno. */
 async function disponivelNoEstoque(pagina: Page): Promise<number> {
   await pagina.goto(`/estoque?q=${SKU}`);
-  const linha = pagina.getByRole("listitem").filter({ hasText: SKU }).filter({ hasText: "na rede" }).first();
+  // T5d: a linha diz "<N> aqui" e, ao lado, o resto da rede.
+  const linha = pagina.getByRole("listitem").filter({ hasText: SKU }).filter({ hasText: LIVRE_AQUI }).first();
   await expect(linha).toBeVisible();
-  const numero = /(\d+)\s*na rede/.exec(await linha.innerText());
+  const numero = LIVRE_AQUI.exec(await linha.innerText());
   if (!numero) throw new Error(`a linha da ${NOME} no Estoque não mostrou o disponível`);
   return Number(numero[1]);
 }

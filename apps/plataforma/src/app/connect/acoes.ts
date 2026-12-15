@@ -9,6 +9,7 @@ import { ehTipoOperacao, type TipoOperacao } from "@ora5g/dominio/nogle";
 import { ehUuid } from "../../lib/acesso/regras";
 import { obterSessao } from "../../lib/acesso/sessao";
 import { documentoParaBuscar, erroDoCadastro, lerRespostaDoCadastro, type ErroDoCadastro, type EstadoDoCadastro } from "../../lib/connect/cadastro-da-nogle";
+import { cepParaBuscar, erroDoCep, lerRespostaDoCep, type ErroDoCep, type EstadoDoCep } from "../../lib/connect/cep";
 import { erroDoConnect, lerPedido } from "../../lib/connect/regras";
 import type { Json } from "../../lib/supabase/tipos-banco";
 
@@ -30,8 +31,11 @@ export async function registrarOperacao(dados: FormData) {
   const lido = lerPedido(tipo, dados);
   if (!lido.ok) redirect(`${TELA_DO_TIPO[tipo]}?erro=${lido.erro}`);
   const { supabase } = await obterSessao({ exigirLoja: true });
-  const { error } = await supabase.rpc("connect_registrar", { p_tipo: tipo, p_pedido: lido.pedido as Json, p_chave: chaveDe(dados) });
-  voltar(error, "registrada", TELA_DO_TIPO[tipo]);
+  const { data, error } = await supabase.rpc("connect_registrar", { p_tipo: tipo, p_pedido: lido.pedido as Json, p_chave: chaveDe(dados) });
+  if (error) voltar(error, "registrada", TELA_DO_TIPO[tipo]);
+  // T3e (ORA-CONNECT-005, 15/12): a ativação e a portabilidade voltam na operação registrada (o id que o banco devolve), aberta e
+  // com a âncora, para o QR Code do pagamento aparecer nela sem cancelar. Sem o id, e na recarga (fora deste lote), como antes.
+  redirect(tipo !== "recarga" && ehUuid(data) ? `/connect?ok=registrada&op=${data}#op-${data}` : "/connect?ok=registrada");
 }
 
 export async function cancelarOperacao(dados: FormData) {
@@ -96,4 +100,27 @@ export async function descartarCadastroDaNogle(consulta: string): Promise<void> 
   if (!ehUuid(String(consulta))) return;
   const { supabase } = await obterSessao({ exigirLoja: true });
   await supabase.rpc("connect_cadastro_da_nogle_descartar", { p_consulta: consulta });
+}
+
+// T3d (ORA-CONNECT-007): a conferência do CEP no passo do cliente da ativação, chamada pelo assistente (não por formulário). É a
+// consulta validar_cep do "Consultar linha": o banco (connect_consultar) confere quem pede, a loja, os 8 dígitos e o limite de
+// consultas por hora; o worker do servidor pergunta à Nogle e grava a resposta, que só quem pediu lê (a política de
+// connect_consultas). A resposta traz o nome da cidade e a UF; o código da cidade sai da lista oficial, na tela.
+export async function pedirConferenciaDoCep(cep: string, chave: string): Promise<{ ok: true; consulta: string } | { ok: false; erro: ErroDoCep }> {
+  const c = cepParaBuscar(cep);
+  if (!c) return { ok: false, erro: "cep" };
+  if (!ehUuid(String(chave))) return { ok: false, erro: "falha" };
+  const { supabase } = await obterSessao({ exigirLoja: true });
+  const { data, error } = await supabase.rpc("connect_consultar", { p_tipo: "validar_cep", p_chave: chave, p_parametro: c });
+  if (error || typeof data !== "string") return { ok: false, erro: erroDoCep(error) };
+  return { ok: true, consulta: data };
+}
+
+export async function lerConferenciaDoCep(consulta: string): Promise<EstadoDoCep> {
+  if (!ehUuid(String(consulta))) return { estado: "falhou", mensagem: "Não foi possível conferir o CEP agora." };
+  const { supabase } = await obterSessao({ exigirLoja: true });
+  const { data, error } = await supabase.from("connect_consultas").select("situacao, resposta, mensagem")
+    .eq("id", consulta).eq("tipo", "validar_cep").maybeSingle();
+  if (error) return { estado: "falhou", mensagem: "Não foi possível ler a conferência do CEP agora." };
+  return lerRespostaDoCep(data);
 }
