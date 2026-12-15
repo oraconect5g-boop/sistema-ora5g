@@ -17,6 +17,10 @@ export const REGRAS: readonly Regra[] = [
   { id: "mercadolivre-token", descricao: "token do Mercado Livre", padrao: /\bAPP_USR-\d{6,}-\d{6}-[0-9a-f]{20,}/ },
   { id: "slack-token", descricao: "token do Slack", padrao: /\bxox[abprs]-[A-Za-z0-9-]{10,}/ },
   { id: "chave-live", descricao: "chave de produção de pagamento", padrao: /\b(?:sk|rk)_live_[A-Za-z0-9]{16,}/ },
+  // A chave da Asaas começa com "$", que a regra das variáveis lê como referência e deixa passar.
+  // As de verdade têm mais de 100 caracteres depois do prefixo; as fictícias dos testes, 32.
+  { id: "asaas-chave", descricao: "chave de API da Asaas", padrao: /\$aact_(?:prod_|hmlg_)?[A-Za-z0-9+/=_-]{60,}/ },
+  { id: "anthropic-chave", descricao: "chave de API da Anthropic (Claude)", padrao: /\bsk-ant-[A-Za-z0-9_-]{40,}/ },
   {
     id: "variavel-sensivel-preenchida",
     descricao: "variável sensível com valor preenchido",

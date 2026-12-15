@@ -12,6 +12,8 @@ const falsos: Record<string, string> = {
   "github-token": j("ghp_", "a".repeat(36)),
   "aws-chave": j("AKIA", "ABCDEFGHIJKLMNOP"),
   "chave-live": j("sk_", "live_", "a1b2c3d4e5f6g7h8i9"),
+  "asaas-chave": j("$aact_", "prod_", "000", "ZmFsc2EtY2hhdmUtZGUtdGVzdGUtZG8tb3JhNWctcXVlLW5hby12YWxlLWVtLWx1Z2FyLW5lbmh1bQ=="),
+  "anthropic-chave": j("sk-", "ant-", "api03-", "FalsaChaveDeTesteDoOra5g".repeat(3)),
   "variavel-sensivel-preenchida": j("CRON_", "SECRET=", "umValorDeVerdade123"),
 };
 
@@ -30,6 +32,19 @@ describe("procurarNoTexto", () => {
     ].join("\n");
 
     expect(procurarNoTexto(".env.example", modelo)).toEqual([]);
+  });
+
+  it("acha a chave da Asaas na variável, mesmo começando com $ (a regra das variáveis lê $ como referência)", () => {
+    expect(procurarNoTexto(".env.local", `ASAAS_API_KEY=${falsos["asaas-chave"]}`).map((a) => a.regra)).toEqual(["asaas-chave"]);
+  });
+
+  it("não acusa o prefixo da Asaas em texto de ajuda nem a chave fictícia curta dos testes", () => {
+    const textos = [
+      "a de produção começa com $aact_prod_ e a do sandbox com $aact_hmlg_",
+      j('const CHAVE = "$aact_', 'hmlg_000000000000ChaveFicticiaDoTeste";'),
+      "const chave = `$aact_prod_${\"0\".repeat(24)}`;",
+    ].join("\n");
+    expect(procurarNoTexto("teste.ts", textos)).toEqual([]);
   });
 
   it("ignora arquivo binário", () => {
