@@ -143,6 +143,9 @@ export const ERROS_DO_WORKER: Readonly<Record<string, string>> = {
   formato: "Uma das chaves está fora do formato que a integração espera: confira o tipo, o endereço e se a chave é do ambiente certo.",
   nao_liga: "A integração não liga com as chaves que tem: confira cada uma.",
 };
+/** A Asaas em erro (14/12/2026): só a chave e o e-mail dos avisos podem estar fora do formato; o ambiente sai da chave. */
+export const ERRO_DA_ASAAS =
+  "A chave de API ou o e-mail de avisos está fora do formato: a chave começa com $aact_prod_ (produção) ou $aact_hmlg_ (sandbox), e o e-mail precisa do @ e do domínio completo (abra \"Trocar e-mail de avisos\").";
 export const erroDoWorker = (codigo: string | null) => (codigo && Object.hasOwn(ERROS_DO_WORKER, codigo) ? ERROS_DO_WORKER[codigo] : ERROS_DO_WORKER.nao_liga);
 
 /** "03/12/2026 20:33", no fuso de São Paulo. */

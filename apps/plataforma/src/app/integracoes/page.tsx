@@ -8,7 +8,7 @@ import { Aviso, Botao, Cartao, Indicador, ListaDados, Progresso, Selo, TituloPag
 import { permite } from "../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import {
-  CENTRAL, ERROS_DA_CENTRAL, NOMES_DA_CENTRAL, OK_DA_CENTRAL, SITUACOES, TAMANHO_MAXIMO, erroDoWorker, lerCentral, momento, outrasQueUsam,
+  CENTRAL, ERRO_DA_ASAAS, ERROS_DA_CENTRAL, NOMES_DA_CENTRAL, OK_DA_CENTRAL, SITUACOES, TAMANHO_MAXIMO, erroDoWorker, lerCentral, momento, outrasQueUsam,
 } from "../../lib/integracoes/central";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 import { gravarChave } from "./acoes";
@@ -131,7 +131,7 @@ function CartaoDaIntegracao({ cartao, emFoco }: { cartao: CartaoDaCentral; emFoc
       {situacao === "aguardando_chave" && (
         <p className="mt-3 text-sm text-aviso">Falta: <span className="break-all font-semibold">{faltando.map((nome) => ehAsaas ? rotuloAsaas(nome) : nome).join(", ")}</span>.</p>
       )}
-      {situacao === "com_erro" && <Aviso tom="perigo" className="mt-3">{erroDoWorker(erro)}</Aviso>}
+      {situacao === "com_erro" && <Aviso tom="perigo" className="mt-3">{ehAsaas && erro === "formato" ? ERRO_DA_ASAAS : erroDoWorker(erro)}</Aviso>}
       <p className="mt-2 text-xs text-suave">
         {conferidaEm ? `Conferida pelo servidor em ${momento(conferidaEm)}.` : "Ainda não conferida pelo servidor."}
         {aConferir && conferidaEm && " Há chave colada depois: a próxima conferência diz se ela liga."}

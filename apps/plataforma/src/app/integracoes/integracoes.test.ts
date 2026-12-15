@@ -239,6 +239,21 @@ describe("o que a central mostra", () => {
     expect(rotulos(comErro)).toEqual(["Chave de API", "E-mail de avisos"]);
     expect(formulariosDo(comErro)).toEqual([[true, "pagamento_online", "ASAAS_API_KEY"], [true, "pagamento_online", "ASAAS_EMAIL_DOS_AVISOS"]]);
     expect(texto(comErro)).toContain("Trocar e-mail de avisos");
+    expect(texto(comErro)).toContain("$aact_prod_ (produção) ou $aact_hmlg_ (sandbox), e o e-mail precisa do @");
+    expect(texto(comErro)).not.toContain("se a chave é do ambiente certo");
+    expect(elementos(comErro, (e) => e.type === "details" && e.props.open === true)).toEqual([]);
+    // O e-mail só no servidor, com erro, também volta para ser trocado.
+    cenario.respostas.integracoes_central = { data: { chaves: [gravada("ASAAS_API_KEY")], relato: { relatado_em: "2026-12-03T21:00:00Z", integracoes: [{ id: "pagamento_online", ligada: false, presentes: ["ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"], erro: "formato" }] }, }, error: null };
+    expect(texto(await cartaoDaAsaas())).toContain("Trocar e-mail de avisos");
+    // Trocado o e-mail depois do relato, o cartão fica "Ligada" (a conferir) e o e-mail sai de novo, como diz o aviso de ok=email.
+    cenario.respostas.integracoes_central = {
+      data: { chaves: [gravada("ASAAS_API_KEY"), { ...gravada("ASAAS_EMAIL_DOS_AVISOS"), gravada_em: "2026-12-14T20:01:00Z" }], relato: { relatado_em: "2026-12-03T21:00:00Z", integracoes: [{ id: "pagamento_online", ligada: false, presentes: ["ASAAS_API_KEY", "ASAAS_EMAIL_DOS_AVISOS"], erro: "formato" }] }, },
+      error: null,
+    };
+    const trocado = await cartaoDaAsaas({ ok: "email", nome: "ASAAS_EMAIL_DOS_AVISOS" });
+    expect(texto(trocado)).toContain("Ligada");
+    expect(rotulos(trocado)).toEqual(["Chave de API"]);
+    expect(formulariosDo(trocado)).toEqual([[true, "pagamento_online", "ASAAS_API_KEY"]]);
 
     // A chave e o e-mail gravados: trocar a chave; a volta da gravação abre só o formulário em foco; um Ambiente antigo no
     // cofre não aparece.
@@ -297,9 +312,11 @@ describe("a ação de colar a chave", () => {
     expect(cenario.chamadas).toEqual([{ nome: "integracoes_gravar_chave", argumentos: { p_nome: "ASAAS_API_KEY", p_valor: producao } }]);
     expect(await tela({ erro: "prefixo", nome: "ASAAS_API_KEY" })).toContain("$aact_prod_ (produção) ou $aact_hmlg_ (sandbox)");
     // O e-mail gravado (ou trocado) tem o aviso dele: ele sai do cartão, e não mostra o final nem a data.
-    cenario.respostas.integracoes_gravar_chave = { data: { nome: "ASAAS_EMAIL_DOS_AVISOS", final: ".com", gravada_em: "2026-12-14T20:01:00Z", trocada: true }, error: null };
-    expect(await gravar({ integracao: "pagamento_online", nome: "ASAAS_EMAIL_DOS_AVISOS", valor: "avisos@exemplo.com" }))
-      .toBe("/integracoes?ok=email&nome=ASAAS_EMAIL_DOS_AVISOS#integracao-pagamento_online");
+    for (const trocada of [false, true]) {
+      cenario.respostas.integracoes_gravar_chave = { data: { nome: "ASAAS_EMAIL_DOS_AVISOS", final: ".com", gravada_em: "2026-12-14T20:01:00Z", trocada }, error: null };
+      expect(await gravar({ integracao: "pagamento_online", nome: "ASAAS_EMAIL_DOS_AVISOS", valor: "avisos@exemplo.com" }))
+        .toBe("/integracoes?ok=email&nome=ASAAS_EMAIL_DOS_AVISOS#integracao-pagamento_online");
+    }
     expect(await tela({ ok: "email", nome: "ASAAS_EMAIL_DOS_AVISOS" })).toContain("E-mail de avisos gravado. Ele sai do cartão");
   });
 
