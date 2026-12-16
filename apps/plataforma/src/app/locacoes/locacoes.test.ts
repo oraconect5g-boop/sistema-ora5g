@@ -13,6 +13,8 @@ import Locacoes from "./page";
 import Contrato from "./[id]/page";
 import NovaLocacao from "./nova/page";
 import Planos from "./planos/page";
+import CarteiraLocacoes from "./carteira/page";
+import { lerCarteira } from "../../lib/locacao/carteira";
 import { lerContratos,lerFicha } from "../../lib/locacao/consulta";
 function texto(v:unknown):string{
   if(Array.isArray(v))return v.map(texto).join(" ");
@@ -143,5 +145,33 @@ describe("histórico financeiro e operações inversas",()=>{
     const f=ficha();expect(()=>lerFicha({...f,recebimentos:undefined},C,true)).toThrow();
     expect(()=>lerFicha({...f,recebimentos:[{...recibo,valor_centavos:1}]},C,true)).toThrow();
     expect(()=>lerFicha({...f,preparacao_transferencia:null,recebimentos:[recibo]},C,false)).toThrow();
+  });
+});
+
+describe("carteira de locação",()=>{
+  const A="00000000-0000-4000-8000-0000000000a1",B="00000000-0000-4000-8000-0000000000b1";
+  const linha=(grupo:string,valor:number,quantidade=1,id=A,nome="Loja A")=>({unidade_id:id,unidade_nome:nome,grupo,quantidade,valor_centavos:valor});
+  const dados=()=>[linha("vencido_ate_5_dias",9990),linha("vencido_mais_de_30_dias",19980,2,B,"Loja B"),linha("recebido_no_mes",29990),linha("a_vencer_30_dias",9990)];
+  it("apenas gerência consulta; vendedor não vê atalho nem chama RPC",async()=>{
+    cenario.permissoes.add("locacao.vender");expect(await tela()).not.toContain("/locacoes/carteira");
+    cenario.chamadas=[];expect(texto(await CarteiraLocacoes())).toContain("Seu papel não consulta a carteira");expect(cenario.chamadas).toEqual([]);
+    cenario.permissoes.add("locacao.gerir");expect(await tela()).toContain("/locacoes/carteira");
+  });
+  it("soma principais vencidos por faixa e loja sem tratar recebido como receita",async()=>{
+    cenario.permissoes.add("locacao.gerir");cenario.dados=dados();
+    const t=texto(await CarteiraLocacoes());
+    expect(t).toContain("Principal vencido");expect(t).toContain("R$ 299,70");expect(t).toContain("Loja B");expect(t).toContain("não representam receita");
+    expect(cenario.chamadas).toEqual([["locacao_carteira",{}]]);
+    expect(lerCarteira(dados()).atraso).toEqual({quantidade:3,valor:29970});
+  });
+  it("vazio legítimo e falha de leitura são diferentes",async()=>{
+    cenario.permissoes.add("locacao.gerir");cenario.dados=[];expect(texto(await CarteiraLocacoes())).toContain("Nenhuma parcela no escopo");
+    cenario.erro={code:"PGRST202"};expect(texto(await CarteiraLocacoes())).toContain("Carteira indisponível");
+    cenario.erro=null;cenario.dados=[linha("inexistente",10)];expect(texto(await CarteiraLocacoes())).toContain("Carteira indisponível");
+  });
+  it("rejeita duplicidade, loja alheia ao filtro, valores inválidos e grupos desconhecidos",()=>{
+    const a=dados();expect(()=>lerCarteira([...a,a[0]])).toThrow();expect(()=>lerCarteira(a,A)).toThrow();
+    expect(()=>lerCarteira([linha("recebido_no_mes",-1)])).toThrow();expect(()=>lerCarteira([linha("recebido_no_mes",1,0)])).toThrow();
+    expect(()=>lerCarteira([linha("desconhecido",10)])).toThrow();
   });
 });
