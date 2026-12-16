@@ -603,3 +603,61 @@ describe("LOC-g — opção facultativa de compra",()=>{
     expect((await comoLoja<{opcao_compra:unknown}>(dono,"select public.locacao_contrato($1) as v",[contrato])).opcao_compra).toMatchObject({modalidade:null,valor_centavos:null,pedido:null,transferencia_automatica:false});
   });
 });
+
+describe("LOC-h — conferência patrimonial sem transferência",()=>{
+  type Preparacao={mensalidades_previstas:number;mensalidades_registradas_pagas:number;mensalidades_com_alocacao_coerente:number;
+    mensalidades_com_valor_a_conferir:number;pedido_registrado:boolean;posicao_aparelho_coerente:boolean;
+    caucao_sem_destinacao_centavos:number;bloqueios:string[];transferencia_autorizada:boolean};
+  const FICHA="select public.locacao_contrato($1) as v";
+  const ler=async(s:Sessao,c:string)=>(await comoLoja<{preparacao_transferencia:Preparacao|null}>(s,FICHA,[c])).preparacao_transferencia;
+  async function preparar(modalidade="incluido_na_ultima"){
+    const plano=await planoDoDono({prazo_meses:3,compra_modalidade:modalidade,compra_centavos:2000});
+    const dono=await naLoja(ids.dono,ids.lojaA),ana=await naLoja(ids.vendedorA,ids.lojaA);
+    const c=await comoLoja<Contrato>(ana,CRIAR,[await clienteDaRede(ana),plano,itens.a1,10,chave("proposta")]);
+    await comoLoja(ana,ENTREGAR,[c.id,"assinatura-ficticia",PAGO]);
+    const ps=await parcelas(c.id);
+    const p2=ps.find(p=>p.numero===2)!,p3=ps.find(p=>p.numero===3)!;
+    const hoje=(await um<{v:string}>("select privado.locacao_hoje()::text as v")).v;
+    return {dono,ana,c:c.id,p2,p3,hoje};
+  }
+  const baixa="select public.locacao_parcela_baixar($1,'pix',$2,$3,$4::date) as v";
+  it("confronta todas as parcelas e alocações, preserva estoque e explicita os bloqueios mesmo após a quitação local",async()=>{
+    const {dono,ana,c,p2,p3,hoje}=await preparar();
+    const antes=await ler(dono,c);
+    expect(antes).toMatchObject({mensalidades_previstas:3,mensalidades_registradas_pagas:1,mensalidades_com_alocacao_coerente:1,
+      pedido_registrado:false,posicao_aparelho_coerente:true,caucao_sem_destinacao_centavos:20000,transferencia_autorizada:false});
+    expect(antes?.bloqueios).toContain("mensalidades_pendentes");
+    await comoLoja(dono,baixa,[p2.id,"LOC-H-2",9990,hoje]);
+    await comoLoja(dono,"select public.locacao_compra_solicitar($1,'MANIFESTACAO-H') as v",[c]);
+    await comoLoja(dono,baixa,[p3.id,"LOC-H-3",9990,hoje]);
+    const movimentos=await um<{v:number}>("select count(*)::int as v from public.estoque_movimentos where item_serializado_id=$1",[itens.a1]);
+    const depois=await ler(dono,c);
+    expect(depois).toMatchObject({mensalidades_registradas_pagas:3,mensalidades_com_alocacao_coerente:3,
+      mensalidades_com_valor_a_conferir:0,pedido_registrado:true,posicao_aparelho_coerente:true,transferencia_autorizada:false});
+    expect(depois?.bloqueios).toEqual(["destinacao_caucao_pendente","conciliacao_externa_pendente","documento_fiscal_pendente","termo_transferencia_pendente","politica_comercial_pendente"]);
+    expect(await ler(ana,c)).toBeNull();
+    expect(await recusa(await naLoja(ids.gerenteB,ids.lojaB),FICHA,[c])).toBe("P0002");
+    expect(await um<{v:number}>("select count(*)::int as v from public.estoque_movimentos where item_serializado_id=$1",[itens.a1])).toEqual(movimentos);
+    expect(await item(itens.a1)).toMatchObject({situacao:"locado",em_estoque:false});
+  });
+  it("reavalia a manifestação quando uma baixa é desfeita, quando há valor divergente e quando o aparelho retorna",async()=>{
+    const {dono,c,p2,p3,hoje}=await preparar("residual_separado");
+    await comoLoja(dono,baixa,[p2.id,"LOC-H-2",9990,hoje]);
+    await comoLoja(dono,"select public.locacao_compra_solicitar($1,'MANIFESTACAO-H') as v",[c]);
+    await comoLoja(dono,baixa,[p3.id,"LOC-H-3",10000,hoje]);
+    expect((await ler(dono,c))?.bloqueios).toEqual(expect.arrayContaining(["valores_a_conferir","residual_sem_liquidacao"]));
+    await comoLoja(dono,"select public.locacao_parcela_desfazer($1,'Correção fictícia') as v",[p2.id]);
+    const reaberta=await ler(dono,c);
+    expect(reaberta).toMatchObject({pedido_registrado:true,mensalidades_registradas_pagas:2,mensalidades_com_alocacao_coerente:2,transferencia_autorizada:false});
+    expect(reaberta?.bloqueios).toContain("mensalidades_pendentes");
+    await comoLoja(dono,"select public.locacao_contrato_devolver($1,'seminovo','Retorno conferido') as v",[c]);
+    expect((await ler(dono,c))?.bloqueios).toEqual(expect.arrayContaining(["contrato_nao_ativo","posicao_aparelho_divergente"]));
+    expect(await item(itens.a1)).toMatchObject({situacao:"disponivel",em_estoque:true});
+  });
+  it("plano sem opção permanece bloqueado; helper privado não é acessível pelo usuário",async()=>{
+    const {ana,contrato}=await contratoAtivo();
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    expect((await ler(dono,contrato))?.bloqueios).toContain("sem_opcao_contratada");
+    expect(await recusa(ana,"select privado.locacao_preparacao_transferencia(null::public.locacao_contratos)")).toBe("42501");
+  });
+});
