@@ -97,3 +97,17 @@ it("a mesma referência disputada por dois contratos não permite dupla alocaç�
   expect(await ler<number>("select count(*)::int as v from privado.locacao_recebimentos where referencia='LOC-CONC-REFERENCIA'")).toBe(1);
   expect(await ler<number>("select count(*)::int as v from public.locacao_parcelas where id=any($1::uuid[]) and situacao='aberta'",[ps2])).toBe(2);
 });
+
+it("duas compensações simultâneas do mesmo numerário registram uma única saída",async()=>{
+  const ps=await parcelas(c2,[8,9]);
+  const antes=await saldo();
+  const r=await chamar<Resultado>(admin,dono,GRUPO,[c2,"dinheiro","LOC-CONC-COMPENSAR",19980,hoje,ps]);
+  const sql="select public.locacao_recebimento_compensar($1,$2,$3,$4,$5) as v";
+  const args=[c2,r.id,"devolucao_confirmada","Devolução fictícia conferida","PROVA-CONC"];
+  const d=await disputa<Resultado>(sql,args,sql,args);
+  expect(d.primeiro).toMatchObject({repetida:false});
+  expect(d.fim).toEqual({ok:{...d.primeiro,repetida:true}});
+  expect(await saldo()).toBe(antes);
+  expect(await ler<number>("select count(*)::int as v from privado.locacao_recebimentos_desfeitos where recebimento_id=$1",[r.id])).toBe(1);
+  expect(await ler<number>("select count(*)::int as v from public.locacao_parcelas where id=any($1::uuid[]) and situacao='aberta'",[ps])).toBe(2);
+});

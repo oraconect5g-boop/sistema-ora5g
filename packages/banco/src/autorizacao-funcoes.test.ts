@@ -385,6 +385,10 @@ const CASOS: Record<string, Caso> = {
     A: () => ["select public.locacao_recebimento_agrupado($1,'pix','intruso-grupo',19980,current_date,$2::uuid[])", [alvo.contratoLocacaoA,[alvo.parcelaAbertaLocacaoA,alvo.parcelaAbertaLocacao3A]]],
     B: () => ["select public.locacao_recebimento_agrupado($1,'pix','intruso-grupo',19980,current_date,$2::uuid[])", [alvo.contratoLocacaoB,[alvo.parcelaAbertaLocacaoB,alvo.parcelaAbertaLocacao3B]]], semPermissao: true,
   },
+  "locacao_recebimento_compensar(uuid,uuid,text,text,text)": {
+    A: () => ["select public.locacao_recebimento_compensar($1,$2,'correcao_registro','Tentativa','prova-intrusa')", [alvo.contratoLocacaoA,alvo.recebimentoLocacaoA]],
+    B: () => ["select public.locacao_recebimento_compensar($1,$2,'correcao_registro','Tentativa','prova-intrusa')", [alvo.contratoLocacaoB,alvo.recebimentoLocacaoB]], semPermissao: true,
+  },
   "locacao_parcela_desfazer(uuid,text)": {
     A: () => ["select public.locacao_parcela_desfazer($1, 'Tentativa')", [alvo.parcelaPagaLocacaoA]],
     B: () => ["select public.locacao_parcela_desfazer($1, 'Tentativa')", [alvo.parcelaPagaLocacaoB]], semPermissao: true,
@@ -1444,6 +1448,8 @@ beforeAll(async () => {
       [alvo.clienteA, alvo.planoLocacao, entregue, `mundo:locacao:contrato:${lado}`])).id;
     await valor(vab, "select public.locacao_contrato_entregar($1, 'assinatura-do-mundo', $2::jsonb) as v", [contrato, JSON.stringify({ meio: "pix", referencia: "mundo-pix-"+lado, valor_centavos: 29_990 })]);
     alvo[`contratoLocacao${lado}`] = contrato;
+    alvo[`recebimentoLocacao${lado}`] = (await db.query<{ id: string }>(
+      "select id from privado.locacao_recebimentos where contrato_id=$1 and origem='entrega'",[contrato])).rows[0]?.id ?? "";
     alvo[`parcelaPagaLocacao${lado}`] = (await db.query<{ id: string }>(
       "select id from public.locacao_parcelas where contrato_id = $1 and tipo = 'mensalidade' and numero = 1", [contrato])).rows[0]?.id ?? "";
     alvo[`parcelaAbertaLocacao${lado}`] = (await db.query<{ id: string }>(
@@ -1725,7 +1731,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(306);
+    expect(expostas).toHaveLength(307);
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

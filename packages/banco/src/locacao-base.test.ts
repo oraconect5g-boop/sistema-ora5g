@@ -362,3 +362,82 @@ describe("LOC-c — recebimento agrupado", () => {
     expect((await db.query("select parcela_id,valor_centavos::int as valor from privado.locacao_alocacoes where recebimento_id=$1 order by valor_centavos",[r.id])).rows).toEqual([{parcela_id:p3.id,valor:9990},{parcela_id:p2.id,valor:10240}]);
   });
 });
+
+describe("LOC-d — compensação integral",()=>{
+  const COMP="select public.locacao_recebimento_compensar($1,$2,$3,$4,$5) as v";
+  const GRUPO="select public.locacao_recebimento_agrupado($1,$2,$3,$4,$5::date,$6::uuid[]) as v";
+  async function preparar(meio="pix"){
+    const {ana,contrato}=await contratoAtivo();
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    const ps=await parcelas(contrato);
+    const p2=ps.find(p=>p.numero===2)!,p3=ps.find(p=>p.numero===3)!;
+    const hoje=(await um<{v:string}>("select privado.locacao_hoje()::text as v")).v;
+    const cx=meio==="dinheiro"?await comoLoja<string>(dono,"select public.abrir_caixa(10000,$1) as v",[chave("caixa")]):null;
+    const r=await comoLoja<{id:string}>(dono,GRUPO,[contrato,meio,"GRUPO-COMPENSAR",19980,hoje,[p2.id,p3.id]]);
+    const args=[contrato,r.id,"devolucao_confirmada","Devolução conferida em teste","PROVA-DEV-01"];
+    return {ana,dono,contrato,r,p2,p3,cx,hoje,args};
+  }
+  const saldo=async(cx:string)=>(await um<{v:number}>("select coalesce(sum(valor_centavos),0)::int as v from public.caixa_movimentos where caixa_id=$1 and meio='dinheiro'",[cx])).v;
+  it("compensa um grupo em numerário uma vez, preserva a trilha e reabre as duas parcelas",async()=>{
+    const {ana,dono,contrato,r,p2,p3,cx,args}=await preparar("dinheiro");
+    expect(await saldo(cx!)).toBe(29980);
+    expect(await recusa(ana,COMP,args)).toBe("P0002");
+    expect(await recusa(dono,COMP,[...args.slice(0,4),"x"])).toBe("22023");
+    expect(await comoLoja(dono,COMP,args)).toMatchObject({id:r.id,repetida:false,tipo:"devolucao_confirmada",valor_centavos:19980});
+    expect(await comoLoja(dono,COMP,args)).toMatchObject({id:r.id,repetida:true});
+    expect(await recusa(dono,COMP,[...args.slice(0,4),"PROVA-ALTERADA"])).toBe("OR004");
+    expect(await saldo(cx!)).toBe(10000);
+    expect((await parcelas(contrato)).filter(p=>[p2.id,p3.id].includes(p.id)).map(p=>p.situacao)).toEqual(["aberta","aberta"]);
+    expect((await db.query("select m.valor_centavos::int as valor,d.tipo,d.comprovante from privado.locacao_recebimentos_desfeitos d join public.caixa_movimentos m on m.id=d.caixa_movimento_id where d.recebimento_id=$1",[r.id])).rows).toEqual([{valor:-19980,tipo:"devolucao_confirmada",comprovante:"PROVA-DEV-01"}]);
+    expect((await db.query("select count(*)::int as v from privado.locacao_alocacoes where recebimento_id=$1",[r.id])).rows).toEqual([{v:2}]);
+    const fechamento=await linhas<{esperado:string;diferenca:string}>(dono,"select * from public.fechar_caixa(10000,null)");
+    expect(Number(fechamento[0]?.diferenca)).toBe(0);
+    expect(await comoLoja(dono,COMP,args)).toMatchObject({repetida:true});
+  });
+  it("correção de grupo Pix é anotação manual sem saída na gaveta; recibo original não pode ser reutilizado",async()=>{
+    const {ana,dono,contrato,r,p2,p3,hoje,args}=await preparar();
+    const correcao=[...args];correcao[2]="correcao_registro";
+    expect(await comoLoja(dono,COMP,correcao)).toMatchObject({repetida:false,tipo:"correcao_registro"});
+    const d=await um<{mov:string|null}>("select caixa_movimento_id as mov from privado.locacao_recebimentos_desfeitos where recebimento_id=$1",[r.id]);
+    expect(d.mov).toBeNull();
+    expect(await recusa(dono,GRUPO,[contrato,"pix","GRUPO-COMPENSAR",19980,hoje,[p2.id,p3.id]])).toBe("OR004");
+    const ficha=await comoLoja<{recebimentos:{id:string;desfeito:boolean;tipo_compensacao:string}[]}>(dono,"select public.locacao_contrato($1) as v",[contrato]);
+    expect(ficha.recebimentos.find(x=>x.id===r.id)).toMatchObject({desfeito:true,tipo_compensacao:"correcao_registro"});
+    const fichaVendedor=await comoLoja<{recebimentos:unknown[]}>(ana,"select public.locacao_contrato($1) as v",[contrato]);
+    expect(fichaVendedor.recebimentos).toEqual([]);
+    expect(await comoLoja(dono,GRUPO,[contrato,"pix","GRUPO-NOVO",19980,hoje,[p2.id,p3.id]])).toMatchObject({repetida:false});
+  });
+  it("entrada/caução e contrato alheio não são compensados pela rotina de mensalidades",async()=>{
+    const {dono,contrato,args}=await preparar();
+    const entrada=await um<{id:string}>("select id from privado.locacao_recebimentos where contrato_id=$1 and origem='entrega'",[contrato]);
+    expect(await recusa(dono,COMP,[contrato,entrada.id,...args.slice(2)])).toBe("OR092");
+    expect(await recusa(dono,COMP,["00000000-0000-4000-8000-000000000001",...args.slice(1)])).toBe("P0002");
+    expect((await db.query("select recebimento_id from privado.locacao_recebimentos_desfeitos")).rows).toEqual([]);
+  });
+  it("saldo insuficiente não gera compensação parcial nem reabre obrigações",async()=>{
+    const {dono,contrato,p2,cx,args}=await preparar("dinheiro");
+    await comoLoja(dono,"select public.movimentar_caixa('sangria',20000,'Sangria fictícia',$1) as v",[chave("sangria")]);
+    expect(await saldo(cx!)).toBe(9980);
+    expect(await recusa(dono,COMP,args)).toBe("23514");
+    expect(await saldo(cx!)).toBe(9980);
+    expect((await parcelas(contrato)).find(p=>p.id===p2.id)?.situacao).toBe("paga");
+  });
+  it("correção de lançamento em caixa fechado não altera o caixa novo",async()=>{
+    const {dono,contrato,p2,cx,args}=await preparar("dinheiro");
+    await linhas(dono,"select * from public.fechar_caixa(29980,null)");
+    const novo=await comoLoja<string>(dono,"select public.abrir_caixa(30000,$1) as v",[chave("caixa")]);
+    const correcao=[...args];correcao[2]="correcao_registro";
+    expect(await recusa(dono,COMP,correcao)).toBe("OR092");
+    expect(await saldo(novo)).toBe(30000);
+    expect(await saldo(cx!)).toBe(29980);
+    expect((await parcelas(contrato)).find(p=>p.id===p2.id)?.situacao).toBe("paga");
+  });
+  it("sem caixa aberto, não registra devolução em dinheiro nem reabre mensalidades",async()=>{
+    const {dono,contrato,p2,cx,args}=await preparar("dinheiro");
+    await linhas(dono,"select * from public.fechar_caixa(29980,null)");
+    expect(await recusa(dono,COMP,args)).toBe("OR008");
+    expect(await saldo(cx!)).toBe(29980);
+    expect((await parcelas(contrato)).find(p=>p.id===p2.id)?.situacao).toBe("paga");
+    expect((await db.query("select recebimento_id from privado.locacao_recebimentos_desfeitos")).rows).toEqual([]);
+  });
+});

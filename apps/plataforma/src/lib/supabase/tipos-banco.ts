@@ -10,6 +10,7 @@
 // As 2 funções equipe_mover_vendedor e equipe_vendedores_da_loja (migration 20261215140000_equipe_mover_vendedor,
 // T5e) também entraram à mão, antes de a migration ser aplicada: gere de novo depois de aplicar.
 // LOC-c (locacao_recebimento_agrupado): assinatura conferida na migration local; regenerar após aplicação.
+// LOC-d (locacao_recebimento_compensar): assinatura local; regenerar após aplicação.
 export type Json =
   | string
   | number
@@ -10798,6 +10799,16 @@ export type Database = {
           p_parcelas: string[]
           p_referencia: string
           p_valor_centavos: number
+        }
+        Returns: Json
+      }
+      locacao_recebimento_compensar: {
+        Args: {
+          p_comprovante: string
+          p_contrato: string
+          p_motivo: string
+          p_recebimento: string
+          p_tipo: string
         }
         Returns: Json
       }
