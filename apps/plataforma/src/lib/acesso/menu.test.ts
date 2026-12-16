@@ -4,10 +4,10 @@ import { montarMenu, PAGINAS_REAIS, PERMISSOES_DO_MENU } from "./menu";
 
 // Permissões de cada papel no banco (matriz do ADR-002, papel_permissoes), só as que o menu usa.
 const PAPEL = {
-  vendedor: ["venda.registrar", "caixa.abrir", "estoque.consultar", "connect.operar", "cliente.buscar", "crm.atender", "metas.ver_propria", "os.abrir", "ia.sugerir"],
+  vendedor: ["locacao.vender", "venda.registrar", "caixa.abrir", "estoque.consultar", "connect.operar", "cliente.buscar", "crm.atender", "metas.ver_propria", "os.abrir", "ia.sugerir"],
   // Sem nota.aprovar desde 15/12 (ORA-FISC-002, a regra do dono de 28/11: só o dono aprova nota).
-  gerente: ["venda.registrar", "venda.ver_unidade", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "desconto.aprovar", "auditoria.ver", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir", "metas.gerir", "metas.ver_unidade", "conta_pagar.gerir", "os.abrir", "os.gerir", "ia.sugerir", "ia.base", "ia.analisar", "equipe.mover_vendedor"],
-  dono: ["venda.registrar", "venda.ver_unidade", "venda.ver_todas", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "usuarios.gerir", "unidades.gerir", "catalogo.gerir", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir", "metas.gerir", "metas.ver_unidade", "metas.ver_propria", "conta_pagar.gerir", "resultado.ver", "previsao.ver", "os.abrir", "os.gerir", "integracoes.chaves", "ia.sugerir", "ia.base", "ia.analisar", "ia.gerir", "equipe.mover_vendedor"],
+  gerente: ["locacao.vender", "locacao.gerir", "venda.registrar", "venda.ver_unidade", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "desconto.aprovar", "auditoria.ver", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir", "metas.gerir", "metas.ver_unidade", "conta_pagar.gerir", "os.abrir", "os.gerir", "ia.sugerir", "ia.base", "ia.analisar", "equipe.mover_vendedor"],
+  dono: ["locacao.vender", "locacao.gerir", "venda.registrar", "venda.ver_unidade", "venda.ver_todas", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "usuarios.gerir", "unidades.gerir", "catalogo.gerir", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir", "metas.gerir", "metas.ver_unidade", "metas.ver_propria", "conta_pagar.gerir", "resultado.ver", "previsao.ver", "os.abrir", "os.gerir", "integracoes.chaves", "ia.sugerir", "ia.base", "ia.analisar", "ia.gerir", "equipe.mover_vendedor"],
   administrador: ["venda.ver_todas", "estoque.consultar", "auditoria.ver", "usuarios.gerir", "unidades.gerir", "catalogo.gerir"],
   tecnico: ["os.orcar"],
 } as const;
@@ -18,7 +18,7 @@ const abertas = (m: ReturnType<typeof montarMenu>) => [...m.visiveis, ...Object.
 describe("menu único das telas reais", () => {
   it("vendedor: vende, caixa, Connect, estoque e catálogo, sem a lista de Vendas (T5c); da gestão, só as próprias metas", () => {
     const m = menu("vendedor");
-    expect(m.visiveis).toEqual(["inicio", "vender", "estoque", "transferencias", "reservas_site", "clientes", "agenda", "conversas", "ia", "caixa", "connect", "assistencia", "catalogo", "metas"]);
+    expect(m.visiveis).toEqual(["inicio", "vender", "estoque", "transferencias", "reservas_site", "locacoes", "clientes", "agenda", "conversas", "ia", "caixa", "connect", "assistencia", "catalogo", "metas"]);
     expect(m.atalhos).toEqual(["inicio", "vender", "estoque", "transferencias"]);
     expect(m.grupos.map((g) => g.grupo)).toEqual(["Operação", "Clientes", "Estoque e catálogo", "Gestão"]);
     expect(m.grupos.find((g) => g.grupo === "Gestão")?.paginas).toEqual(["metas"]);
@@ -277,4 +277,11 @@ describe("menu único das telas reais", () => {
     for (const papel of ["vendedor", "administrador", "tecnico"] as const) expect(abertas(menu(papel))).not.toContain("recebiveis");
     expect(PAGINAS_REAIS.recebiveis).toMatchObject({ grupo: "Gestão", caminho: "/pagamentos/recebiveis" });
   });
+});
+
+it("locações usam as permissões existentes da loja, sem retirar atalhos do celular",()=>{
+  for(const papel of ["vendedor","gerente","dono"] as const) expect(menu(papel).visiveis).toContain("locacoes");
+  for(const papel of ["administrador","tecnico"] as const) expect(menu(papel).visiveis).not.toContain("locacoes");
+  expect(montarMenu(new Set(["locacao.gerir"])).visiveis).toContain("locacoes");
+  expect(menu("vendedor").atalhos).toEqual(["inicio","vender","estoque","transferencias"]);
 });

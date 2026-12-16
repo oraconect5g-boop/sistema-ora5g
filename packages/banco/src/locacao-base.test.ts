@@ -661,3 +661,12 @@ describe("LOC-h — conferência patrimonial sem transferência",()=>{
     expect(await recusa(ana,"select privado.locacao_preparacao_transferencia(null::public.locacao_contratos)")).toBe("42501");
   });
 });
+
+it("molde da sessão lê as permissões de locação existentes por papel, sem ampliar acesso",async()=>{
+  const sql="select public.molde_da_sessao($1::text[],$2::text[]) as v";
+  const pedidas=["locacao.vender","locacao.gerir","locacao.planos"];
+  const molde=async(s:Sessao)=>(await comoLoja<{permissoes:string[]}>(s,sql,[pedidas,[]])).permissoes.sort();
+  expect(await molde(await naLoja(ids.vendedorA,ids.lojaA))).toEqual(["locacao.vender"]);
+  expect(await molde(await naLoja(ids.gerenteB,ids.lojaB))).toEqual(["locacao.gerir","locacao.vender"]);
+  expect(await molde(await naLoja(ids.dono,ids.lojaA))).toEqual([...pedidas].sort());
+});

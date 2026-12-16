@@ -1,0 +1,68 @@
+// Sessão e RPC simuladas, componentes reais; sem credenciais e sem rede.
+import { isValidElement } from "react";
+import { beforeEach,describe,expect,it,vi } from "vitest";
+const C="00000000-0000-4000-8000-0000000000cc",P="00000000-0000-4000-8000-0000000000aa";
+const cenario=vi.hoisted(()=>({permissoes:new Set<string>(),dados:null as unknown,erro:null as null|{code:string},chamadas:[] as [string,unknown][]}));
+vi.mock("next/headers",()=>({cookies:async()=>({getAll:()=>[],set:()=>undefined})}));
+vi.mock("next/navigation",()=>({notFound:()=>{throw new Error("não encontrado");},redirect:()=>{throw new Error("redirecionou");}}));
+vi.mock("../../lib/acesso/sessao",()=>({FalhaDoServico:class extends Error{},obterSessao:async()=>({
+  situacao:{unidade_nome:"Loja fictícia"},molde:{permissoes:cenario.permissoes},
+  supabase:{rpc:async(nome:string,args:unknown)=>{cenario.chamadas.push([nome,args]);return {data:cenario.dados,error:cenario.erro};}}
+})}));
+import Locacoes from "./page";
+import Contrato from "./[id]/page";
+import { lerContratos,lerFicha } from "../../lib/locacao/consulta";
+function texto(v:unknown):string{
+  if(Array.isArray(v))return v.map(texto).join(" ");
+  if(typeof v==="string"||typeof v==="number")return String(v);
+  if(isValidElement<Record<string,unknown>>(v))return Object.values(v.props).map(texto).join(" ");
+  if(v&&typeof v==="object")return Object.values(v).map(texto).join(" ");
+  return "";
+}
+const lista=()=>[{id:C,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",valor_mensal_centavos:9990,proximo_vencimento:"2027-01-10",parcelas_em_atraso:0,em_atraso_centavos:0}];
+const ficha=()=>({id:C,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",imei:"000000000000001",valor_mensal_centavos:9990,caucao_centavos:20000,
+  opcao_compra:{modalidade:"incluido_na_ultima",valor_centavos:2000,transferencia_automatica:false},
+  parcelas:[{id:P,tipo:"mensalidade",numero:1,vencimento:"2026-12-16",situacao:"paga",valor_centavos:9990,valor_pago_centavos:9990}],
+  preparacao_transferencia:{mensalidades_previstas:3,mensalidades_registradas_pagas:1,mensalidades_com_alocacao_coerente:1,mensalidades_com_valor_a_conferir:0,
+    caucao_sem_destinacao_centavos:20000,pedido_registrado:false,posicao_aparelho_coerente:true,bloqueios:["mensalidades_pendentes","conciliacao_externa_pendente"],transferencia_autorizada:false}});
+const tela=async(situacao?:string)=>texto(await Locacoes({searchParams:Promise.resolve({situacao})}));
+const detalhe=async(id=C)=>texto(await Contrato({params:Promise.resolve({id})}));
+beforeEach(()=>{cenario.permissoes=new Set();cenario.dados=lista();cenario.erro=null;cenario.chamadas=[];});
+describe("lista e ficha de locação",()=>{
+  it("sem permissão não consulta nem lista nem ficha",async()=>{
+    expect(await tela()).toContain("Seu papel não consulta locações");expect(await detalhe()).toContain("Seu papel não consulta locações");expect(cenario.chamadas).toEqual([]);
+  });
+  it("vendedor consulta a loja e filtro válido, sem exibir valores inventados",async()=>{
+    cenario.permissoes.add("locacao.vender");
+    expect(await tela("ativo")).toContain("Cliente fictício");
+    expect(cenario.chamadas).toEqual([["locacao_contratos",{p_situacao:"ativo"}]]);
+    await tela("qualquer");expect(cenario.chamadas.at(-1)).toEqual(["locacao_contratos",{}]);
+  });
+  it("vazio é diferente de indisponível ou resposta inválida",async()=>{
+    cenario.permissoes.add("locacao.gerir");cenario.dados=[];
+    expect(await tela()).toContain("Nenhum contrato neste filtro");
+    cenario.erro={code:"PGRST202"};expect(await tela()).toContain("Consulta indisponível");
+    cenario.erro=null;cenario.dados=[{id:C}];expect(await tela()).toContain("Consulta indisponível");
+    expect(await tela()).not.toContain("Nenhum contrato neste filtro");
+  });
+  it("gerência vê parcelas e impedimentos, nunca um botão de transferir",async()=>{
+    cenario.permissoes.add("locacao.gerir");cenario.dados=ficha();
+    const t=await detalhe();for(const x of ["Locação nº 1","Transferência ainda não autorizada","Mensalidades pendentes","Conciliação externa pendente","R$ 99,90"])expect(t).toContain(x);
+    expect(cenario.chamadas).toEqual([["locacao_contrato",{p_contrato:C}]]);
+  });
+  it("vendedor não recebe o recorte de conferência gerencial",async()=>{
+    cenario.permissoes.add("locacao.vender");cenario.dados={...ficha(),preparacao_transferencia:null};
+    expect(await detalhe()).toContain("Locação nº 1");expect(await detalhe()).not.toContain("Conferência para transferência");
+    cenario.dados=ficha();expect(await detalhe()).toContain("Não foi possível consultar o contrato");
+  });
+  it("identificador inválido ou contrato alheio não revela a ficha",async()=>{
+    cenario.permissoes.add("locacao.gerir");await expect(detalhe("ruim")).rejects.toThrow("não encontrado");expect(cenario.chamadas).toEqual([]);
+    cenario.erro={code:"P0002"};await expect(detalhe()).rejects.toThrow("não encontrado");
+  });
+  it("parser recusa duplicidade, valores ausentes, data inválida e autorização inesperada",()=>{
+    expect(()=>lerContratos([...lista(),...lista()])).toThrow();
+    expect(()=>lerContratos([{...lista()[0],valor_mensal_centavos:undefined}])).toThrow();
+    expect(()=>lerContratos([{...lista()[0],proximo_vencimento:"2027-02-30"}])).toThrow();
+    const f=ficha();expect(()=>lerFicha({...f,preparacao_transferencia:{...f.preparacao_transferencia,transferencia_autorizada:true}},C,true)).toThrow();
+  });
+});

@@ -13,14 +13,14 @@ export const PERMISSOES_DO_MENU = [
   // A IA pela API da Claude (ADR-031): sugerir (quem atende), a base e as análises (dono e gerência), gerir (só o dono).
   "ia.sugerir", "ia.base", "ia.analisar", "ia.gerir",
   // Mudar o vendedor de loja (T5e): o dono e o gerente, este na loja do turno (por isso é perguntada na loja, não na rede).
-  "equipe.mover_vendedor",
+  "equipe.mover_vendedor", "locacao.vender", "locacao.gerir",
 ] as const;
 export type PermissaoDoMenu = (typeof PERMISSOES_DO_MENU)[number];
 /** Conferidas para a rede inteira (sem loja): só papéis de organização as têm (dono e administrador). */
 export const PERMISSOES_DA_REDE: ReadonlySet<PermissaoDoMenu> = new Set(["usuarios.gerir", "unidades.gerir", "catalogo.gerir", "integracoes.chaves"]);
 
 export type PaginaReal =
-  | "inicio" | "vender" | "estoque" | "transferencias" | "vendas" | "reservas_site" | "clientes" | "funil" | "agenda" | "conversas" | "ia" | "caixa" | "connect"
+  | "inicio" | "vender" | "estoque" | "transferencias" | "vendas" | "reservas_site" | "locacoes" | "clientes" | "funil" | "agenda" | "conversas" | "ia" | "caixa" | "connect"
   | "catalogo" | "produtos"
   | "financeiro" | "relatorios" | "metas" | "contas_pagar" | "resultado" | "previsao" | "conciliacao" | "recebiveis" | "financeiras" | "assistencia" | "maquininhas" | "aprovacoes" | "notas" | "operacao" | "entregas" | "auditoria"
   | "equipe" | "lojas" | "integracoes";
@@ -57,6 +57,7 @@ export const PAGINAS_REAIS: Record<PaginaReal, PaginaDoMenu> = {
   },
   // Reservas do site (ONLINE-b): quem vende na loja atende as reservas da loja online para retirar nela.
   reservas_site: { titulo: "Reservas do site", curto: "Reservas", caminho: "/reservas-do-site", icone: "canais", grupo: "Operação", liberada: (p) => p.has("venda.registrar") },
+  locacoes: { titulo: "Locações", curto: "Locações", caminho: "/locacoes", icone: "vendas", grupo: "Operação", liberada: (p) => p.has("locacao.vender") || p.has("locacao.gerir") },
   // Clientes da rede (L5a): busca exata e ficha para quem atende (dono, gerente e vendedor); o administrador não.
   clientes: { titulo: "Clientes", curto: "Clientes", caminho: "/clientes", icone: "contatos", grupo: "Clientes", liberada: (p) => p.has("cliente.buscar") },
   // Funil e agenda (L5b): quem atende (dono, gerente e vendedor); a gerência vê a loja inteira.
@@ -128,7 +129,7 @@ export const PAGINAS_REAIS: Record<PaginaReal, PaginaDoMenu> = {
 // T5d: as Transferências logo depois do Estoque (o vendedor fica com Início, Vender, Estoque e Transferências); as
 // Aprovações e as Vendas continuam antes, para a gerência e o dono não perderem esses atalhos.
 const PRIORIDADE_NO_CELULAR: readonly PaginaReal[] = [
-  "inicio", "vender", "aprovacoes", "vendas", "financeiro", "estoque", "transferencias", "reservas_site", "metas", "clientes", "agenda", "funil", "conversas", "ia", "caixa", "connect", "assistencia", "catalogo", "produtos", "relatorios", "notas", "contas_pagar", "resultado", "previsao", "conciliacao", "recebiveis", "financeiras", "maquininhas", "equipe", "lojas", "operacao", "auditoria", "entregas", "integracoes",
+  "inicio", "vender", "aprovacoes", "vendas", "financeiro", "estoque", "transferencias", "reservas_site", "locacoes", "metas", "clientes", "agenda", "funil", "conversas", "ia", "caixa", "connect", "assistencia", "catalogo", "produtos", "relatorios", "notas", "contas_pagar", "resultado", "previsao", "conciliacao", "recebiveis", "financeiras", "maquininhas", "equipe", "lojas", "operacao", "auditoria", "entregas", "integracoes",
 ];
 
 /**

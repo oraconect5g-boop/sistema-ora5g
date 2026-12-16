@@ -1,0 +1,78 @@
+import type { obterSessao } from "../acesso/sessao";
+import { ehUuid } from "../acesso/regras";
+import { booleano, contagem, ehObjeto, inteiro, inteiroOuNulo, lista, objeto, texto, textoOuNulo, type Linha, type Leitura } from "../leitura-do-banco";
+import { RespostaInesperada } from "../financeiro/painel";
+
+type Cliente=Awaited<ReturnType<typeof obterSessao>>["supabase"];
+export const SITUACOES={proposta:"Proposta",ativo:"Ativo",encerrado:"Devolvido",cancelado:"Cancelado"} as const;
+type Situacao=keyof typeof SITUACOES;
+const situacao=(l:Linha):Situacao=>{
+  const s=texto(l,"situacao");
+  if(!Object.hasOwn(SITUACOES,s)) throw new RespostaInesperada("situacao");
+  return s as Situacao;
+};
+const id=(l:Linha,campo:string)=>{
+  const v=texto(l,campo);if(!ehUuid(v)) throw new RespostaInesperada(campo);return v;
+};
+const valor=(l:Linha,campo:string)=>{
+  const v=inteiro(l,campo);if(v<0)throw new RespostaInesperada(campo);return v;
+};
+const data=(l:Linha,campo:string)=>{
+  const v=textoOuNulo(l,campo);
+  if(v!==null && (!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)) throw new RespostaInesperada(campo);
+  return v;
+};
+export const dataLocacao=(d:string|null)=>d?d.split("-").reverse().join("/"):"—";
+export function lerContratos(dado:unknown){
+  if(!Array.isArray(dado)||!dado.every(ehObjeto))throw new RespostaInesperada("locacao_contratos");
+  const r=dado.map(l=>({id:id(l,"id"),numero:valor(l,"numero"),situacao:situacao(l),cliente:texto(l,"cliente_nome"),
+    aparelho:texto(l,"variante_nome"),mensalidade:valor(l,"valor_mensal_centavos"),vencimento:data(l,"proximo_vencimento"),
+    atrasadas:contagem(l,"parcelas_em_atraso"),emAtraso:valor(l,"em_atraso_centavos")}));
+  if(new Set(r.map(l=>l.id)).size!==r.length)throw new RespostaInesperada("contrato_duplicado");
+  return r;
+}
+export function lerFicha(dado:unknown,contrato:string,gerencia:boolean){
+  if(!ehObjeto(dado)||id(dado,"id")!==contrato)throw new RespostaInesperada("locacao_contrato");
+  const op=objeto(dado,"opcao_compra"),modalidade=textoOuNulo(op,"modalidade"),preco=inteiroOuNulo(op,"valor_centavos");
+  if((modalidade===null)!==(preco===null)||preco!==null&&preco<0||
+    modalidade!==null&&!["incluido_na_ultima","residual_separado"].includes(modalidade)||booleano(op,"transferencia_automatica"))throw new RespostaInesperada("opcao_compra");
+  const parcelas=lista(dado,"parcelas").map(p=>{
+    const tipo=texto(p,"tipo"),estado=texto(p,"situacao"),pago=inteiroOuNulo(p,"valor_pago_centavos");
+    if(!["caucao","mensalidade"].includes(tipo)||!["aberta","paga","cancelada"].includes(estado)||
+       (estado==="paga")!==(pago!==null)||pago!==null&&pago<=0)throw new RespostaInesperada("parcela");
+    return {id:id(p,"id"),tipo,numero:contagem(p,"numero"),vencimento:data(p,"vencimento"),situacao:estado,valor:valor(p,"valor_centavos"),pago};
+  });
+  if(new Set(parcelas.map(p=>p.id)).size!==parcelas.length)throw new RespostaInesperada("parcela_duplicada");
+  const raw=dado.preparacao_transferencia;
+  if(gerencia?!ehObjeto(raw):raw!==null)throw new RespostaInesperada("preparacao_transferencia");
+  let preparacao:null|{previstas:number;pagas:number;coerentes:number;valoresAConferir:number;caucaoPendente:number;pedido:boolean;posicao:boolean;bloqueios:string[]}=null;
+  if(gerencia&&ehObjeto(raw)){
+    const bloqueios=raw.bloqueios;
+    if(!Array.isArray(bloqueios)||!bloqueios.every((x):x is string=>typeof x==="string"&&x.length>0)||
+        booleano(raw,"transferencia_autorizada"))throw new RespostaInesperada("bloqueios");
+    preparacao={previstas:contagem(raw,"mensalidades_previstas"),pagas:contagem(raw,"mensalidades_registradas_pagas"),
+      coerentes:contagem(raw,"mensalidades_com_alocacao_coerente"),valoresAConferir:contagem(raw,"mensalidades_com_valor_a_conferir"),
+      caucaoPendente:inteiro(raw,"caucao_sem_destinacao_centavos"),pedido:booleano(raw,"pedido_registrado"),
+      posicao:booleano(raw,"posicao_aparelho_coerente"),bloqueios};
+  }
+  return {id:contrato,numero:valor(dado,"numero"),situacao:situacao(dado),cliente:texto(dado,"cliente_nome"),
+    aparelho:texto(dado,"variante_nome"),imei:texto(dado,"imei"),mensalidade:valor(dado,"valor_mensal_centavos"),
+    caucao:valor(dado,"caucao_centavos"),modalidade,preco,parcelas,preparacao};
+}
+export type Contratos=ReturnType<typeof lerContratos>;
+export type FichaLocacao=ReturnType<typeof lerFicha>;
+function erro(codigo:string|undefined):Leitura<never>{
+  return {estado:codigo==="PGRST202"||codigo==="42883"?"indisponivel":"falha"};
+}
+export async function consultarContratos(supabase:Cliente,filtro?:Situacao):Promise<Leitura<Contratos>>{
+  const r=await supabase.rpc("locacao_contratos",filtro?{p_situacao:filtro}:{});
+  if(r.error)return erro(r.error.code);
+  try{const dados=lerContratos(r.data);if(filtro&&dados.some(l=>l.situacao!==filtro))throw new RespostaInesperada("filtro");return {estado:"ok",dados};}
+  catch{return {estado:"falha"};}
+}
+export async function consultarFicha(supabase:Cliente,contrato:string,gerencia:boolean):Promise<Leitura<FichaLocacao>|{estado:"nao_encontrado"}>{
+  const r=await supabase.rpc("locacao_contrato",{p_contrato:contrato});
+  if(r.error?.code==="P0002")return {estado:"nao_encontrado"};
+  if(r.error)return erro(r.error.code);
+  try{return {estado:"ok",dados:lerFicha(r.data,contrato,gerencia)};}catch{return {estado:"falha"};}
+}
