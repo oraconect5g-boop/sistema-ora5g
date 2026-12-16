@@ -143,6 +143,63 @@ describe("J3-b — venda mista, caixa, estoque, financeiro e produção na mesma
   });
 });
 
+// Complemento do J3-b: cancelamento comercial, retorno físico e confirmação externa são fatos separados.
+describe("J3-b inverso — cancelamento misto com compensação integral", () => {
+  it("devolve apenas o numerário, exige retorno físico e prova dos estornos, ajusta a produção sem duplicar", async () => {
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    const outro = await naLoja(ids.gerenteB, ids.lojaB);
+    const caixaAna = await abrirCaixa(ana);
+    const caixaDono = await abrirCaixa(dono, 20_000);
+    const venda = await novaVenda(ana);
+    const capa = await adicionar(ana, venda, cat.capa, null);
+    expect(await valor<string>(ana, "select public.aplicar_desconto($1, 500) as v", [capa])).toBe("precisa_aprovacao");
+    const pedido = await valor<string>(ana, "select public.pedir_aprovacao($1, 'Desconto J3-b') as v", [capa]);
+    await valor(dono, "select public.decidir_aprovacao($1, true, 'Teste J3-b') as v", [pedido]);
+    await concluir(ana, venda, [
+      { meio: "dinheiro", valor: 3_000 },
+      { meio: "pix_direto", valor: 2_000, comprovante: "PIX-J3B" },
+      { meio: "cartao_picpay", valor: 2_400, comprovante: "NSU-J3B" },
+    ]);
+    const cancelar = "select public.cancelar_venda($1, 'Desistência sintética J3-b') as v";
+    expect(await errou(ana, cancelar, [venda])).toBe("P0002");
+    expect(await errou(outro, cancelar, [venda])).toBe("P0002");
+    expect(await valor<boolean>(dono, cancelar, [venda])).toBe(true);
+    expect(await valor<boolean>(dono, cancelar, [venda])).toBe(false);
+    expect(await dinheiroNoCaixa(caixaAna)).toBe(13_000);
+    expect(await dinheiroNoCaixa(caixaDono)).toBe(17_000);
+    expect(await saldo(ids.lojaA, cat.capa)).toEqual({ quantidade: 9, reservado: 0 });
+    const retornos = (await db.query<{ id: string; situacao: string }>("select id,situacao from public.venda_retornos where venda_id=$1", [venda])).rows;
+    expect(retornos).toEqual([{ id: expect.any(String), situacao: "pendente" }]);
+    const externos = (await db.query<{ id: string; meio: string; valor_centavos: number; situacao: string }>("select id,meio,valor_centavos::int,situacao from public.estornos_externos where venda_id=$1 order by meio", [venda])).rows;
+    expect(externos.map(({meio,valor_centavos,situacao})=>[meio,valor_centavos,situacao])).toEqual([["cartao_picpay",2400,"pendente"],["pix_direto",2000,"pendente"]]);
+    const conta = () => valor<{ cancelamentos: number; cancelado: number; destino: { em_dinheiro: number; por_fora: number; a_confirmar: number; diferenca: number }; caixa: { esperado: number; no_livro: number; diferenca: number }; estoque: { voltaram: number; esperando: number; diferenca: number } }>(dono, "select public.financeiro_conferencia_do_desfeito(now()-interval '1 day',now()+interval '1 hour',$1) as v",[ids.lojaA]);
+    expect(await conta()).toMatchObject({cancelamentos:1,cancelado:7400,destino:{em_dinheiro:3000,por_fora:4400,a_confirmar:4400,diferenca:0},caixa:{esperado:3000,no_livro:3000,diferenca:0},estoque:{voltaram:0,esperando:1,diferenca:0}});
+    const retorno = "select public.conferir_retorno($1,true,null,'novo',null) as v";
+    expect(await errou(outro, retorno, [retornos[0]?.id])).toBe("P0002");
+    expect(await valor(dono, retorno, [retornos[0]?.id])).toBe("recebido");
+    expect(await valor(dono, retorno, [retornos[0]?.id])).toBe("recebido");
+    expect(await saldo(ids.lojaA, cat.capa)).toEqual({quantidade:10,reservado:0});
+    const confirmar = "select public.confirmar_estorno_externo($1,$2,null) as v";
+    for(const e of externos){
+      expect(await errou(ana, confirmar, [e.id,"EST-J3B-"+e.meio])).toBe("P0002");
+      expect(await errou(dono, confirmar, [e.id,"x"])).toBe("22023");
+      expect(await valor(dono, confirmar, [e.id,"EST-J3B-"+e.meio])).toBe("confirmado");
+      expect(await valor(dono, confirmar, [e.id,"EST-J3B-"+e.meio])).toBe("confirmado");
+      expect(await errou(dono, confirmar, [e.id,"OUTRA-PROVA"])).toBe("OR004");
+    }
+    expect(await conta()).toMatchObject({cancelamentos:1,cancelado:7400,destino:{em_dinheiro:3000,por_fora:4400,a_confirmar:0,diferenca:0},caixa:{esperado:3000,no_livro:3000,diferenca:0},estoque:{voltaram:1,esperando:0,diferenca:0}});
+    expect((await db.query("select meio,situacao from public.venda_pagamentos where venda_id=$1 order by meio",[venda])).rows).toEqual([{meio:"cartao_picpay",situacao:"estornado"},{meio:"dinheiro",situacao:"estornado"},{meio:"pix_direto",situacao:"estornado"}]);
+    const mes = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0,7)+"-01";
+    const metas = await valor<{ vendedores: { vendedor_id: string; realizado: { vendido_liquido: number; acessorios: number } }[] }>(dono,"select public.metas_painel($1::date,$2) as v",[mes,ids.lojaA]);
+    const realizado=metas.vendedores.find(v=>v.vendedor_id===ids.vendedorA)?.realizado;
+    expect(Number(realizado?.vendido_liquido)).toBe(0);
+    expect(Number(realizado?.acessorios)).toBe(0);
+    expect(await dinheiroNoCaixa(caixaDono)).toBe(17000);
+    expect(await divergencias()).toEqual([]);
+  });
+});
+
 describe("D — reenvio", () => {
   it("a mesma conclusão repetida devolve o mesmo resultado sem lançar de novo; outro conteúdo com a chave é OR004", async () => {
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
