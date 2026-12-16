@@ -5,7 +5,7 @@ import { brl } from "../../lib/formato";
 import { CAMPO,INICIAL,MEIOS } from "../../lib/locacao/formularios";
 import type { PlanoLocacao } from "../../lib/locacao/planos";
 import { BuscaDeCliente } from "../clientes/BuscaDeCliente";
-import { salvarPlanoLocacao, criarPropostaLocacao, entregarLocacao, receberLocacao, cancelarPropostaLocacao, solicitarCompraLocacao } from "./acoes";
+import { salvarPlanoLocacao, criarPropostaLocacao, entregarLocacao, receberLocacao, cancelarPropostaLocacao, solicitarCompraLocacao, compensarRecebimentoLocacao, restituirCaucaoLocacao } from "./acoes";
 const reais=(v:number)=>(v/100).toFixed(2).replace(".",",");
 export function FormularioPlano({atual=null,sku=""}:{atual?:PlanoLocacao|null;sku?:string}){
   const [e, acao, pendente] = useActionState(salvarPlanoLocacao, INICIAL);
@@ -114,5 +114,41 @@ export function FormularioManifestacaoCompra({contrato}:{contrato:string}){
       <label className="flex gap-2 items-start text-sm"><input type="checkbox" name="confirmacao" value="sim" required className="mt-1 size-4 accent-acao"/>Conferi a manifestação expressa do cliente pela opção de compra contratada.</label>
     </fieldset>
     <Botao type="submit" disabled={pendente}>{pendente?"Registrando…":"Registrar manifestação"}</Botao>
+  </form>;
+}
+
+export function FormularioCompensacao({contrato,recebimentos}:{contrato:string;recebimentos:{id:string;referencia:string;valor:number;meio:keyof typeof MEIOS}[]}){
+  const [e, acao, pendente] = useActionState(compensarRecebimentoLocacao, INICIAL);
+  return <form action={acao} className="space-y-3">
+    <input type="hidden" name="contrato" value={contrato}/>
+    {e.erro&&<Aviso tom="aviso">{e.erro}</Aviso>}
+    <Aviso tom="aviso">A compensação integral reabre todas as mensalidades do recebimento. Não envia estorno ao provedor. Em dinheiro, registra a saída no caixa conforme as regras do banco.</Aviso>
+    <fieldset disabled={pendente} className="space-y-3">
+      <label className="block text-sm font-medium">Recebimento<select name="recebimento" required defaultValue={e.valores.recebimento??""} className={CAMPO}><option value="" disabled>Escolha</option>{recebimentos.map(r=><option key={r.id} value={r.id}>{r.referencia} · {MEIOS[r.meio]} · {brl(r.valor)}</option>)}</select></label>
+      <label className="block text-sm font-medium">Tipo<select name="tipo" required defaultValue={e.valores.tipo??""} className={CAMPO}><option value="" disabled>Escolha</option><option value="correcao_registro">Correção de registro</option><option value="devolucao_confirmada">Devolução efetivamente confirmada</option></select></label>
+      <label className="block text-sm font-medium">Motivo<input name="motivo" required minLength={3} maxLength={300} defaultValue={e.valores.motivo??""} className={CAMPO}/></label>
+      <label className="block text-sm font-medium">Referência da prova<input name="comprovante" required minLength={3} maxLength={120} defaultValue={e.valores.comprovante??""} className={CAMPO}/></label>
+      <label className="flex gap-2 items-start text-sm"><input type="checkbox" name="confirmacao" value="sim" required className="mt-1 size-4 accent-acao"/>Conferi o fato original e a prova da compensação integral.</label>
+    </fieldset>
+    <Botao type="submit" variante="secundario" disabled={pendente}>{pendente?"Registrando…":"Registrar compensação"}</Botao>
+  </form>;
+}
+export function FormularioRestituicao({contrato,saldo,chave,hoje,numerario}:{contrato:string;saldo:number;chave:string;hoje:string;numerario:boolean}){
+  const [e, acao, pendente] = useActionState(restituirCaucaoLocacao, INICIAL);
+  const [chaveEstavel] = useState(chave);
+  return <form action={acao} className="space-y-3">
+    <input type="hidden" name="contrato" value={contrato}/><input type="hidden" name="chave" value={chaveEstavel}/>
+    {e.erro&&<Aviso tom="aviso">{e.erro}</Aviso>}
+    <Aviso tom="aviso">Saldo registrado da caução: {brl(saldo)}. Registre apenas restituição autorizada e conferida. Não determina desconto, retenção ou direito à restituição, nem inicia pagamento externo.</Aviso>
+    <fieldset disabled={pendente} className="space-y-3">
+      <label className="block text-sm font-medium">Valor (R$)<input name="valor" required inputMode="decimal" defaultValue={e.valores.valor??""} className={CAMPO}/></label>
+      <label className="block text-sm font-medium">Meio<select name="meio" required defaultValue={e.valores.meio??""} className={CAMPO}><option value="" disabled>Escolha</option>{Object.entries(MEIOS).filter(([k])=>k!=="dinheiro"||numerario).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+      <label className="block text-sm font-medium">Data da restituição<input type="date" name="restituido_em" required max={hoje} defaultValue={e.valores.restituido_em??hoje} className={CAMPO}/></label>
+      <label className="block text-sm font-medium">Referência do comprovante<input name="referencia" required minLength={3} maxLength={120} defaultValue={e.valores.referencia??""} className={CAMPO}/></label>
+      <label className="block text-sm font-medium">Referência da autorização<input name="autorizacao" required minLength={3} maxLength={120} defaultValue={e.valores.autorizacao??""} className={CAMPO}/></label>
+      <label className="block text-sm font-medium">Motivo<input name="motivo" required minLength={3} maxLength={300} defaultValue={e.valores.motivo??""} className={CAMPO}/></label>
+      <label className="flex gap-2 items-start text-sm"><input type="checkbox" name="confirmacao" value="sim" required className="mt-1 size-4 accent-acao"/>Conferi a autorização, o valor e a restituição registrada.</label>
+    </fieldset>
+    <Botao type="submit" disabled={pendente}>{pendente?"Registrando…":"Registrar restituição"}</Botao>
   </form>;
 }

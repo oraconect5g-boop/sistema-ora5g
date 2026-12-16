@@ -13,7 +13,7 @@ vi.mock("../../lib/acesso/sessao",()=>({obterSessao:async()=>({situacao:{unidade
   from:(nome:string)=>{c.consultas.push(["from",nome]);return new Consulta();},
   rpc:async(nome:string,args:unknown)=>{c.rpc.push([nome,args]);return {data:nome==="locacao_contrato"?c.ficha:c.resultado,error:c.erroRPC};}
 }})}));
-import { salvarPlanoLocacao,criarPropostaLocacao,entregarLocacao,receberLocacao,cancelarPropostaLocacao,solicitarCompraLocacao } from "./acoes";
+import { salvarPlanoLocacao,criarPropostaLocacao,entregarLocacao,receberLocacao,cancelarPropostaLocacao,solicitarCompraLocacao,compensarRecebimentoLocacao,restituirCaucaoLocacao } from "./acoes";
 import { INICIAL,lerPlano,lerProposta,lerEntrega,lerRecebimento } from "../../lib/locacao/formularios";
 const form=(campos:Record<string,string>)=>{const f=new FormData();for(const [k,v] of Object.entries(campos))f.set(k,v);return f;};
 const plano=(extra:Record<string,string>={})=>form({plano:"",sku:"TESTE-001",nome:"Plano de teste",mensalidade:"99,90",prazo:"12",caucao:"200,00",multa:"0",juros:"0",versao:"v1",modalidade:"incluido_na_ultima",compra:"20,00",ativo:"nao",motivo:"Cadastro de teste",...extra});
@@ -85,6 +85,7 @@ const recebimento=(ids:string[]=[P2],extra:Record<string,string>={})=>{
 const ficha=()=>({id:ID,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",imei:"000000000000001",valor_mensal_centavos:9990,caucao_centavos:20000,
   opcao_compra:{modalidade:null,valor_centavos:null,transferencia_automatica:false},
   parcelas:[P2,P3].map((id,i)=>({id,tipo:"mensalidade",numero:i+2,vencimento:"2027-01-10",situacao:"aberta",valor_centavos:9990,valor_pago_centavos:null})),
+  recebimentos:[],caucao_restituicoes:[],
   preparacao_transferencia:{mensalidades_previstas:3,mensalidades_registradas_pagas:1,mensalidades_com_alocacao_coerente:1,mensalidades_com_valor_a_conferir:0,caucao_sem_destinacao_centavos:20000,pedido_registrado:false,posicao_aparelho_coerente:true,bloqueios:["mensalidades_pendentes"],transferencia_autorizada:false}});
 describe("registro manual das mensalidades",()=>{
   it("recusa lista vazia, repetida, id inválido, data inexistente ou falta de confirmação",()=>{
@@ -163,5 +164,52 @@ describe("manifestação de compra",()=>{
     c.erroRPC=null;c.resultado={id:ITEM,situacao:"transferida",repetida:false};
     expect((await solicitarCompraLocacao(INICIAL,pedido())).erro).toContain("Não foi possível confirmar");
     expect(c.rpc).toHaveLength(2);
+  });
+});
+
+describe("compensação e restituição de caução",()=>{
+  const comp=(extra:Record<string,string>={})=>form({contrato:ID,recebimento:ITEM,tipo:"correcao_registro",motivo:"Correção de teste",comprovante:"PROVA-FICTICIA",confirmacao:"sim",...extra});
+  const rest=(extra:Record<string,string>={})=>form({contrato:ID,meio:"pix",valor:"120,00",referencia:"REC-FICTICIO",restituido_em:"2026-12-16",motivo:"Restituição fictícia",autorizacao:"AUT-FICTICIA",chave:"locc:"+ID,confirmacao:"sim",...extra});
+  const comRecebimento=(meio="pix",origem="agrupado")=>({...ficha(),recebimentos:[{id:ITEM,meio,origem,valor_centavos:19980,pago_em:"2026-12-16",referencia:"REC-MENSAL",desfeito:false,tipo_compensacao:null,comprovante_compensacao:null,alocacoes:[{parcela_id:P2,valor_centavos:9990},{parcela_id:P3,valor_centavos:9990}]}]});
+  it("sem gerência e confirmação não consulta nem compensa",async()=>{
+    expect((await compensarRecebimentoLocacao(INICIAL,comp())).erro).toContain("não autorizada");
+    c.permissoes.add("locacao.gerir");
+    expect((await compensarRecebimentoLocacao(INICIAL,comp({confirmacao:"nao"}))).erro).toContain("confirme");
+    expect((await compensarRecebimentoLocacao(INICIAL,comp({tipo:"automatico"}))).erro).toContain("confirme");
+    expect(c.rpc).toEqual([]);
+  });
+  it("recusa recebimento alheio, entrada e dinheiro sem conferência de caixa",async()=>{
+    c.permissoes.add("locacao.gerir");c.ficha=comRecebimento();
+    expect((await compensarRecebimentoLocacao(INICIAL,comp({recebimento:PLANO}))).erro).toContain("não pertence");
+    c.ficha=comRecebimento("pix","entrega");
+    expect((await compensarRecebimentoLocacao(INICIAL,comp())).erro).toContain("não pertence");
+    c.ficha=comRecebimento("dinheiro");
+    expect((await compensarRecebimentoLocacao(INICIAL,comp())).erro).toContain("não autorizada");
+    expect(c.rpc.every(r=>r[0]==="locacao_contrato")).toBe(true);
+  });
+  it("compensação integral chama a RPC uma vez, confere id, tipo e valor, aceita replay",async()=>{
+    c.permissoes.add("locacao.gerir");c.ficha=comRecebimento();c.resultado={id:ITEM,tipo:"correcao_registro",valor_centavos:19980,repetida:false};
+    await expect(compensarRecebimentoLocacao(INICIAL,comp())).rejects.toThrow("redirect:/locacoes/"+ID);
+    const args=["locacao_recebimento_compensar",{p_contrato:ID,p_recebimento:ITEM,p_tipo:"correcao_registro",p_motivo:"Correção de teste",p_comprovante:"PROVA-FICTICIA"}];
+    expect(c.rpc).toEqual([["locacao_contrato",{p_contrato:ID}],args]);
+    c.resultado={id:ITEM,tipo:"correcao_registro",valor_centavos:19980,repetida:true};
+    await expect(compensarRecebimentoLocacao(INICIAL,comp())).rejects.toThrow("redirect:/locacoes/"+ID);expect(c.rpc.at(-1)).toEqual(args);
+    c.resultado={id:ITEM,tipo:"correcao_registro",valor_centavos:1,repetida:false};
+    expect((await compensarRecebimentoLocacao(INICIAL,comp())).erro).toContain("Não foi possível confirmar");
+  });
+  it("restituição exige proprietário, dados válidos e autorização de caixa para dinheiro",async()=>{
+    c.permissoes.add("locacao.gerir");
+    expect((await restituirCaucaoLocacao(INICIAL,rest())).erro).toContain("não autorizada");
+    c.permissoes.add("locacao.planos");
+    for(const f of [rest({autorizacao:""}),rest({valor:"0"}),rest({restituido_em:"2026-02-30"}),rest({chave:"ruim"}),rest({confirmacao:"nao"})])expect((await restituirCaucaoLocacao(INICIAL,f)).erro).toContain("Confira");
+    expect((await restituirCaucaoLocacao(INICIAL,rest({meio:"dinheiro"}))).erro).toContain("não autorizada");expect(c.rpc).toEqual([]);
+  });
+  it("restituição mantém chave no reenvio e não dispara pagamento externo",async()=>{
+    c.permissoes=new Set(["locacao.gerir","locacao.planos"]);c.resultado={id:ITEM,valor_centavos:12000,repetida:false};
+    await expect(restituirCaucaoLocacao(INICIAL,rest())).rejects.toThrow("redirect:/locacoes/"+ID);
+    c.resultado={id:ITEM,valor_centavos:12000,repetida:true};await expect(restituirCaucaoLocacao(INICIAL,rest())).rejects.toThrow("redirect:/locacoes/"+ID);
+    expect(c.rpc).toEqual(Array(2).fill(["locacao_caucao_restituir",{p_contrato:ID,p_valor_centavos:12000,p_meio:"pix",p_referencia:"REC-FICTICIO",p_restituido_em:"2026-12-16",p_motivo:"Restituição fictícia",p_autorizacao:"AUT-FICTICIA",p_chave:"locc:"+ID}]));
+    c.resultado={id:ITEM,valor_centavos:12001,repetida:false};expect((await restituirCaucaoLocacao(INICIAL,rest())).erro).toContain("Não foi possível confirmar");
+    c.erroRPC={code:"23514"};expect((await restituirCaucaoLocacao(INICIAL,rest())).erro).toContain("Saldo");
   });
 });

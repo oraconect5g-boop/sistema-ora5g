@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Smartphone,ShieldCheck } from "lucide-react";
@@ -6,9 +7,10 @@ import { Aviso,BotaoLink,Cartao,Celula,ListaDados,Selo,Tabela,TituloPagina } fro
 import { permite } from "../../../lib/acesso/molde";
 import { ehUuid } from "../../../lib/acesso/regras";
 import { obterSessao } from "../../../lib/acesso/sessao";
+import { MEIOS } from "../../../lib/locacao/formularios";
 import { brl } from "../../../lib/formato";
 import { consultarFicha,dataLocacao,SITUACOES,podeSolicitarCompra } from "../../../lib/locacao/consulta";
-import { FormularioEntrega,FormularioRecebimento,FormularioCancelarProposta,FormularioManifestacaoCompra } from "../Formularios";
+import { FormularioEntrega,FormularioRecebimento,FormularioCancelarProposta,FormularioManifestacaoCompra,FormularioCompensacao,FormularioRestituicao } from "../Formularios";
 export const metadata:Metadata={title:"Contrato de locação"};
 export const dynamic="force-dynamic";
 const BLOQUEIOS:Record<string,string>={
@@ -27,6 +29,8 @@ export default async function ContratoLocacao({params}:{params:Promise<{id:strin
   if(r.estado==="nao_encontrado")notFound();
   if(r.estado!=="ok")return <MoldeReal sessao={sessao}><TituloPagina titulo="Contrato de locação"/><Aviso tom="aviso">Não foi possível consultar o contrato.</Aviso><BotaoLink href="/locacoes">Voltar</BotaoLink></MoldeReal>;
   const f=r.dados,p=f.preparacao;
+  const numerario=permite(sessao,"caixa.conferir");
+  const compensaveis=f.recebimentos.filter(r=>!r.desfeito&&["parcela","agrupado"].includes(r.origem)&&(r.meio!=="dinheiro"||numerario));
   const abertas=f.parcelas.filter(m=>m.tipo==="mensalidade"&&m.situacao==="aberta");
   const hoje=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 
@@ -42,6 +46,18 @@ export default async function ContratoLocacao({params}:{params:Promise<{id:strin
         </Tabela>
       </Cartao>
       {gerencia&&(f.situacao==="ativo"||f.situacao==="encerrado")&&abertas.length>0&&<Cartao titulo="Registrar recebimento"><FormularioRecebimento contrato={f.id} parcelas={abertas} hoje={hoje}/></Cartao>}
+      {gerencia&&<Cartao titulo="Histórico de recebimentos" subtitulo="Registros manuais e suas alocações; não são confirmação bancária.">
+        {f.recebimentos.length===0?<Aviso>Nenhum recebimento registrado.</Aviso>:<Tabela legenda="Recebimentos" colunas={["Data / referência","Meio","Origem","Valor","Estado","Parcelas"]} alinharDireita={[3]}>
+          {f.recebimentos.map(r=><tr key={r.id}><Celula>{dataLocacao(r.dia)}<div>{r.referencia}</div></Celula><Celula>{MEIOS[r.meio]}</Celula><Celula>{({entrega:"Entrada",parcela:"Mensalidade",agrupado:"Agrupado"} as Record<string,string>)[r.origem]}</Celula><Celula className="text-right numeros">{brl(r.valor)}</Celula><Celula>{r.desfeito?(r.tipo==="devolucao_confirmada"?"Devolução registrada":"Registro corrigido"):"Registrado"}{r.prova&&<div>{r.prova}</div>}</Celula><Celula>{r.alocacoes.map(a=>{const parcela=f.parcelas.find(m=>m.id===a.parcela)!;return <div key={a.parcela}>{parcela.tipo==="caucao"?"Caução":"Mensalidade "+parcela.numero}: {brl(a.valor)}</div>;})}</Celula></tr>)}
+        </Tabela>}
+      </Cartao>}
+      {gerencia&&f.situacao==="ativo"&&compensaveis.length>0&&<Cartao titulo="Compensar recebimento"><FormularioCompensacao contrato={f.id} recebimentos={compensaveis}/></Cartao>}
+      {gerencia&&<Cartao titulo="Histórico de restituições de caução">
+        {f.restituicoes.length===0?<Aviso>Nenhuma restituição registrada.</Aviso>:<Tabela legenda="Restituições" colunas={["Data","Meio","Valor","Comprovante","Autorização e motivo"]} alinharDireita={[2]}>
+          {f.restituicoes.map(r=><tr key={r.id}><Celula>{dataLocacao(r.dia)}</Celula><Celula>{MEIOS[r.meio]}</Celula><Celula className="text-right numeros">{brl(r.valor)}</Celula><Celula>{r.referencia}</Celula><Celula>{r.autorizacao}<div>{r.motivo}</div></Celula></tr>)}
+        </Tabela>}
+      </Cartao>}
+      {gerencia&&permite(sessao,"locacao.planos")&&f.situacao==="encerrado"&&p&&p.caucaoPendente>0&&<Cartao titulo="Registrar restituição de caução"><FormularioRestituicao key={f.restituicoes.map(r=>r.id).join(":")} contrato={f.id} saldo={p.caucaoPendente} chave={"locc:"+randomUUID()} hoje={hoje} numerario={numerario}/></Cartao>}
       {gerencia&&podeSolicitarCompra(f)&&<Cartao titulo="Manifestação de compra"><FormularioManifestacaoCompra contrato={f.id}/></Cartao>}
       {p&&<Cartao titulo="Conferência para transferência" icone={ShieldCheck}><Aviso tom="aviso" titulo="Transferência ainda não autorizada">A quitação local não transfere a propriedade nem libera o gerenciamento do aparelho.</Aviso>
         <ListaDados className="mt-3" itens={[["Mensalidades registradas",p.pagas+" / "+p.previstas],["Alocações coerentes",p.coerentes+" / "+p.previstas],["Valores a conferir",p.valoresAConferir],["Manifestação registrada",p.pedido?"Sim":"Não"],["Posição do aparelho",p.posicao?"Coerente":"A conferir"],["Caução sem destinação",brl(p.caucaoPendente)]]}/>

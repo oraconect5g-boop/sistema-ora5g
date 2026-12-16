@@ -4,7 +4,7 @@ import { obterSessao } from "../../lib/acesso/sessao";
 import { permite } from "../../lib/acesso/molde";
 import { ehUuid } from "../../lib/acesso/regras";
 import { ehObjeto } from "../../lib/leitura-do-banco";
-import { lerPlano,lerProposta,lerEntrega,lerRecebimento,lerCancelamento,lerManifestacaoCompra,erroLocacao,falhar,type EstadoLocacao } from "../../lib/locacao/formularios";
+import { lerPlano,lerProposta,lerEntrega,lerRecebimento,lerCancelamento,lerManifestacaoCompra,lerCompensacao,lerRestituicao,erroLocacao,falhar,type EstadoLocacao } from "../../lib/locacao/formularios";
 import { consultarFicha } from "../../lib/locacao/consulta";
 const PLANO=["nome","sku","mensalidade","prazo","caucao","multa","juros","versao","modalidade","compra","ativo","motivo"];
 export async function salvarPlanoLocacao(_e:EstadoLocacao,f:FormData):Promise<EstadoLocacao>{
@@ -92,5 +92,34 @@ export async function solicitarCompraLocacao(_e:EstadoLocacao,f:FormData):Promis
   const r=await sessao.supabase.rpc("locacao_compra_solicitar",{p_contrato:l.contrato,p_manifestacao:l.manifestacao});
   if(r.error)return erro(erroLocacao(r.error.code));
   if(!ehObjeto(r.data)||!ehUuid(r.data.id)||r.data.situacao!=="aguardando_conferencia"||typeof r.data.repetida!=="boolean")return erro(erroLocacao());
+  redirect("/locacoes/"+l.contrato);
+}
+
+export async function compensarRecebimentoLocacao(_e:EstadoLocacao,f:FormData):Promise<EstadoLocacao>{
+  const sessao=await obterSessao({exigirLoja:true});
+  const erro=(msg:string)=>falhar(f,msg,["recebimento","tipo","motivo","comprovante"]);
+  if(!permite(sessao,"locacao.gerir"))return erro(erroLocacao("42501"));
+  let l:ReturnType<typeof lerCompensacao>;try{l=lerCompensacao(f);}catch{return erro("Selecione o recebimento, informe tipo, motivo, prova e confirme.");}
+  const ficha=await consultarFicha(sessao.supabase,l.contrato,true);
+  if(ficha.estado!=="ok")return erro("Não foi possível conferir o recebimento.");
+  const alvo=ficha.dados.recebimentos.find(r=>r.id===l.recebimento);
+  if(!alvo||!["parcela","agrupado"].includes(alvo.origem))return erro("Recebimento não pertence às mensalidades deste contrato.");
+  if(alvo.meio==="dinheiro"&&!permite(sessao,"caixa.conferir"))return erro(erroLocacao("42501"));
+  const r=await sessao.supabase.rpc("locacao_recebimento_compensar",{p_contrato:l.contrato,p_recebimento:l.recebimento,p_tipo:l.tipo,p_motivo:l.motivo,p_comprovante:l.comprovante});
+  if(r.error)return erro(erroLocacao(r.error.code));
+  if(!ehObjeto(r.data)||r.data.id!==alvo.id||r.data.tipo!==l.tipo||r.data.valor_centavos!==alvo.valor||typeof r.data.repetida!=="boolean")return erro(erroLocacao());
+  redirect("/locacoes/"+l.contrato);
+}
+export async function restituirCaucaoLocacao(_e:EstadoLocacao,f:FormData):Promise<EstadoLocacao>{
+  const sessao=await obterSessao({exigirLoja:true});
+  const erro=(msg:string)=>falhar(f,msg,["valor","meio","referencia","restituido_em","motivo","autorizacao"]);
+  if(!permite(sessao,"locacao.gerir")||!permite(sessao,"locacao.planos"))return erro(erroLocacao("42501"));
+  let l:ReturnType<typeof lerRestituicao>;try{l=lerRestituicao(f);}catch{return erro("Confira valor, data, comprovante, autorização e motivo da restituição.");}
+  if(l.meio==="dinheiro"&&!permite(sessao,"caixa.conferir"))return erro(erroLocacao("42501"));
+  // A RPC confere saldo de caução, estado do contrato, loja, autorização e replay sob trava.
+  // Não envia ordem de pagamento nem estorno a terceiros.
+  const r=await sessao.supabase.rpc("locacao_caucao_restituir",{p_contrato:l.contrato,p_valor_centavos:l.valor,p_meio:l.meio,p_referencia:l.referencia,p_restituido_em:l.dia,p_motivo:l.motivo,p_autorizacao:l.autorizacao,p_chave:l.chave});
+  if(r.error)return erro(erroLocacao(r.error.code));
+  if(!ehObjeto(r.data)||!ehUuid(r.data.id)||r.data.valor_centavos!==l.valor||typeof r.data.repetida!=="boolean")return erro(erroLocacao());
   redirect("/locacoes/"+l.contrato);
 }

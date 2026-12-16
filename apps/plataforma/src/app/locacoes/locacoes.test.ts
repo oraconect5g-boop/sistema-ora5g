@@ -25,6 +25,7 @@ const lista=()=>[{id:C,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício
 const ficha=()=>({id:C,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",imei:"000000000000001",valor_mensal_centavos:9990,caucao_centavos:20000,
   opcao_compra:{modalidade:"incluido_na_ultima",valor_centavos:2000,transferencia_automatica:false},
   parcelas:[{id:P,tipo:"mensalidade",numero:1,vencimento:"2026-12-16",situacao:"paga",valor_centavos:9990,valor_pago_centavos:9990}],
+  recebimentos:[],caucao_restituicoes:[],
   preparacao_transferencia:{mensalidades_previstas:3,mensalidades_registradas_pagas:1,mensalidades_com_alocacao_coerente:1,mensalidades_com_valor_a_conferir:0,
     caucao_sem_destinacao_centavos:20000,pedido_registrado:false,posicao_aparelho_coerente:true,bloqueios:["mensalidades_pendentes","conciliacao_externa_pendente"],transferencia_autorizada:false}});
 const tela=async(situacao?:string)=>texto(await Locacoes({searchParams:Promise.resolve({situacao})}));
@@ -115,4 +116,32 @@ it("manifestação só na última mensalidade, com opção contratada e gerênci
   expect(await detalhe()).not.toContain("Manifestação de compra");
   cenario.permissoes=new Set(["locacao.vender"]);cenario.dados={...habilitada,preparacao_transferencia:null};
   expect(await detalhe()).not.toContain("Manifestação de compra");
+});
+
+describe("histórico financeiro e operações inversas",()=>{
+  const R="00000000-0000-4000-8000-0000000000dd";
+  const recibo={id:R,meio:"pix",origem:"parcela",valor_centavos:9990,pago_em:"2026-12-16",referencia:"REC-FICTICIO",desfeito:false,tipo_compensacao:null,comprovante_compensacao:null,alocacoes:[{parcela_id:P,valor_centavos:9990}]};
+  it("gerência vê a alocação e compensa só mensalidade ativa não desfeita; vendedor não vê histórico",async()=>{
+    cenario.permissoes.add("locacao.gerir");
+    const f=ficha();cenario.dados={...f,recebimentos:[recibo]};
+    const t=await detalhe();expect(t).toContain("Histórico de recebimentos");expect(t).toContain("REC-FICTICIO");expect(t).toContain("Compensar recebimento");
+    cenario.dados={...f,recebimentos:[{...recibo,desfeito:true,tipo_compensacao:"correcao_registro",comprovante_compensacao:"PROVA-FICTICIA"}]};
+    expect(await detalhe()).toContain("Registro corrigido");expect(await detalhe()).not.toContain("Compensar recebimento");
+    cenario.dados={...f,recebimentos:[{...recibo,meio:"dinheiro"}]};expect(await detalhe()).not.toContain("Compensar recebimento");
+    cenario.permissoes.add("caixa.conferir");expect(await detalhe()).toContain("Compensar recebimento");
+    cenario.permissoes=new Set(["locacao.vender"]);cenario.dados={...f,preparacao_transferencia:null};expect(await detalhe()).not.toContain("Histórico de recebimentos");
+  });
+  it("restituição só após retorno, com saldo registrado e permissão do proprietário",async()=>{
+    cenario.permissoes=new Set(["locacao.gerir","locacao.planos"]);const f=ficha();
+    cenario.dados=f;expect(await detalhe()).not.toContain("Registrar restituição de caução");
+    cenario.dados={...f,situacao:"encerrado"};expect(await detalhe()).toContain("Registrar restituição de caução");
+    cenario.permissoes.delete("locacao.planos");expect(await detalhe()).not.toContain("Registrar restituição de caução");
+    cenario.permissoes.add("locacao.planos");cenario.dados={...f,situacao:"encerrado",preparacao_transferencia:{...f.preparacao_transferencia,caucao_sem_destinacao_centavos:0}};
+    expect(await detalhe()).not.toContain("Registrar restituição de caução");
+  });
+  it("histórico incompleto, alocação divergente e exposição ao vendedor falham, não viram zero",()=>{
+    const f=ficha();expect(()=>lerFicha({...f,recebimentos:undefined},C,true)).toThrow();
+    expect(()=>lerFicha({...f,recebimentos:[{...recibo,valor_centavos:1}]},C,true)).toThrow();
+    expect(()=>lerFicha({...f,preparacao_transferencia:null,recebimentos:[recibo]},C,false)).toThrow();
+  });
 });

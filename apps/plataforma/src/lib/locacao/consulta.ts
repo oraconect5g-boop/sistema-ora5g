@@ -1,6 +1,7 @@
 import type { obterSessao } from "../acesso/sessao";
 import { ehUuid } from "../acesso/regras";
 import { booleano, contagem, ehObjeto, inteiro, inteiroOuNulo, lista, objeto, texto, textoOuNulo, type Linha, type Leitura } from "../leitura-do-banco";
+import { MEIOS } from "./formularios";
 import { RespostaInesperada } from "../financeiro/painel";
 
 type Cliente=Awaited<ReturnType<typeof obterSessao>>["supabase"];
@@ -55,9 +56,27 @@ export function lerFicha(dado:unknown,contrato:string,gerencia:boolean){
       caucaoPendente:inteiro(raw,"caucao_sem_destinacao_centavos"),pedido:booleano(raw,"pedido_registrado"),
       posicao:booleano(raw,"posicao_aparelho_coerente"),bloqueios};
   }
+  const recebimentos=lista(dado,"recebimentos").map(r=>{
+    const meio=texto(r,"meio"),origem=texto(r,"origem"),desfeito=booleano(r,"desfeito"),tipo=textoOuNulo(r,"tipo_compensacao"),prova=textoOuNulo(r,"comprovante_compensacao");
+    const total=valor(r,"valor_centavos"),dia=data(r,"pago_em");
+    const alocacoes=lista(r,"alocacoes").map(a=>({parcela:id(a,"parcela_id"),valor:valor(a,"valor_centavos")}));
+    if(!Object.hasOwn(MEIOS,meio)||!["entrega","parcela","agrupado"].includes(origem)||total<=0||!dia||
+      desfeito!==(tipo!==null)||tipo!==null&&!["correcao_registro","devolucao_confirmada"].includes(tipo)||
+      !desfeito&&prova!==null||tipo==="devolucao_confirmada"&&!prova||
+      !alocacoes.length||new Set(alocacoes.map(a=>a.parcela)).size!==alocacoes.length||
+      alocacoes.some(a=>a.valor<=0||!parcelas.some(p=>p.id===a.parcela))||alocacoes.reduce((v,a)=>v+a.valor,0)!==total)throw new RespostaInesperada("recebimento");
+    return {id:id(r,"id"),meio:meio as keyof typeof MEIOS,origem,desfeito,tipo,prova,referencia:texto(r,"referencia"),valor:total,dia,alocacoes};
+  });
+  const restituicoes=lista(dado,"caucao_restituicoes").map(r=>{
+    const meio=texto(r,"meio"),total=valor(r,"valor_centavos"),dia=data(r,"restituido_em");
+    if(!Object.hasOwn(MEIOS,meio)||total<=0||!dia)throw new RespostaInesperada("restituicao");
+    return {id:id(r,"id"),meio:meio as keyof typeof MEIOS,valor:total,dia,referencia:texto(r,"referencia"),motivo:texto(r,"motivo"),autorizacao:texto(r,"autorizacao")};
+  });
+  if(!gerencia&&(recebimentos.length||restituicoes.length)||new Set(recebimentos.map(r=>r.id)).size!==recebimentos.length||
+    new Set(restituicoes.map(r=>r.id)).size!==restituicoes.length)throw new RespostaInesperada("historico_financeiro");
   return {id:contrato,numero:valor(dado,"numero"),situacao:situacao(dado),cliente:texto(dado,"cliente_nome"),
     aparelho:texto(dado,"variante_nome"),imei:texto(dado,"imei"),mensalidade:valor(dado,"valor_mensal_centavos"),
-    caucao:valor(dado,"caucao_centavos"),modalidade,preco,parcelas,preparacao};
+    caucao:valor(dado,"caucao_centavos"),modalidade,preco,parcelas,preparacao,recebimentos,restituicoes};
 }
 export type Contratos=ReturnType<typeof lerContratos>;
 export type FichaLocacao=ReturnType<typeof lerFicha>;

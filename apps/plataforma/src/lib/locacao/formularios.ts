@@ -68,11 +68,25 @@ export function lerManifestacaoCompra(f:FormData){
   if(campo(f,"confirmacao",3,3)!=="sim")return falha();
   return {contrato:uuid(f,"contrato"),manifestacao:campo(f,"manifestacao",3,200)};
 }
+export function lerCompensacao(f:FormData){
+  const tipo=campo(f,"tipo",3,30);
+  if(!["correcao_registro","devolucao_confirmada"].includes(tipo)||campo(f,"confirmacao",3,3)!=="sim")return falha();
+  return {contrato:uuid(f,"contrato"),recebimento:uuid(f,"recebimento"),tipo,motivo:campo(f,"motivo",3,300),comprovante:campo(f,"comprovante",3,120)};
+}
+export function lerRestituicao(f:FormData){
+  const meio=campo(f,"meio",1,20);if(!Object.hasOwn(MEIOS,meio))return falha();
+  const dia=campo(f,"restituido_em",10,10,/^\d{4}-\d{2}-\d{2}$/),d=new Date(dia);
+  if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==dia||campo(f,"confirmacao",3,3)!=="sim")return falha();
+  const chave=campo(f,"chave",41,41,/^locc:[0-9a-f-]{36}$/);if(!ehUuid(chave.slice(5)))return falha();
+  return {contrato:uuid(f,"contrato"),meio,dia,chave,valor:reais(f,"valor",1,2000000),
+    referencia:campo(f,"referencia",3,120),motivo:campo(f,"motivo",3,300),autorizacao:campo(f,"autorizacao",3,120)};
+}
 export function erroLocacao(code?:string){
   switch(code){
     case "42501":case "P0002":return "Registro não encontrado ou operação não autorizada nesta loja.";
     case "OR002":case "OR005":return "Aparelho indisponível. Confira o estoque antes de continuar.";
     case "OR004":case "23505":return "Referência, chave ou nome já utilizado. Confira o registro existente.";
+    case "23514":return "Saldo ou condição do caixa insuficiente. Confira antes de registrar.";
     case "OR008":return "O caixa necessário para a operação não está aberto.";
     case "OR092":return "O estado atual do contrato não permite esta operação.";
     case "22023":return "Confira os dados informados e as condições do contrato.";
