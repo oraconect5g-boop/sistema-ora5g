@@ -399,13 +399,19 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                             <Selo tom={s.tom} ponto>{s.rotulo}</Selo>
                             {p.situacao === "pago" && horaDe(p.pago_em) && <span className="text-xs text-suave">às {horaDe(p.pago_em)}</span>}
                           </p>
-                          {p.situacao === "aguardando" && p.imagem && p.copia_e_cola && (
+                          {p.situacao === "aguardando" && (p.imagem || p.copia_e_cola) && (
                             <div className="mt-2 flex flex-wrap items-start gap-3">
-                              {/* eslint-disable-next-line @next/next/no-img-element -- o QR Code que a Asaas gerou (PNG em base64), só enquanto espera */}
-                              <img src={`data:image/png;base64,${p.imagem}`} alt={`QR Code do Pix de ${brl(p.valor_centavos)}`} className="size-52 rounded-lg border border-borda bg-white p-1" />
+                              {p.imagem && (
+                                /* eslint-disable-next-line @next/next/no-img-element -- o PNG fornecido pela Asaas só enquanto espera */
+                                <img src={`data:image/png;base64,${p.imagem}`} alt={`QR Code do Pix de ${brl(p.valor_centavos)}`} className="size-52 max-w-full rounded-lg border border-borda bg-white p-1" />
+                              )}
                               <div className="min-w-0 flex-1 space-y-2">
-                                <p className="text-xs text-suave">O cliente lê o QR Code no app do banco{horaDe(p.expira_em) ? ` (vale até ${horaDe(p.expira_em)})` : ""}. Ou copia o código:</p>
-                                <textarea readOnly defaultValue={p.copia_e_cola} aria-label="Pix copia e cola" className="numeros h-20 w-full rounded-botao border border-borda bg-white p-2 text-xs" />
+                                <p className="text-xs text-suave">
+                                  {p.imagem ? "Leia o QR Code no app do banco." : "Copie o código para pagar no app do banco."}
+                                  {p.imagem && p.copia_e_cola ? " Ou copie o código abaixo." : ""}
+                                  {horaDe(p.expira_em) ? ` Válido até ${horaDe(p.expira_em)}.` : ""}
+                                </p>
+                                {p.copia_e_cola && <textarea readOnly defaultValue={p.copia_e_cola} aria-label="Pix copia e cola" className="numeros h-20 w-full rounded-botao border border-borda bg-white p-2 text-xs" />}
                               </div>
                             </div>
                           )}

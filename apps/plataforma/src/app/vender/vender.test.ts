@@ -874,6 +874,21 @@ describe("PAY-015a: o Pix pela Asaas no caixa", () => {
     expect(t).toContain("Há um Pix pela Asaas esperando: espere o pagamento ou cancele o QR Code para concluir.");
   });
 
+  it.each([
+    { imagem: null, copia_e_cola: COPIA },
+    { imagem: IMAGEM, copia_e_cola: null },
+  ])("mostra o meio Pix disponível quando só um formato chegou", async (campos) => {
+    cenario.pdv = tela({ itens: [item({ quantidade: 1 })] });
+    cenario.pix = { data: { ligado: true, venda: VENDA, pix: [pix(campos)] }, error: null };
+    const arvore = await abrir();
+    const controles = elementos(arvore);
+    const qr = controles.find((e) => e.type === "img" && String(e.props.alt).startsWith("QR Code do Pix"));
+    const codigo = controles.find((e) => e.type === "textarea" && e.props["aria-label"] === "Pix copia e cola");
+    expect(qr?.props.src).toBe(campos.imagem ? `data:image/png;base64,${campos.imagem}` : undefined);
+    expect(codigo?.props.defaultValue).toBe(campos.copia_e_cola ?? undefined);
+    expect(formularios(arvore, cancelarPixAsaas)).toHaveLength(1);
+  });
+
   it("pago: o total desconta o Pix, as formas recebem só o resto e o pago, e a venda não se cancela por aqui", async () => {
     cenario.pdv = tela({ itens: [item({ quantidade: 1 })] });
     cenario.pix = { data: { ligado: true, venda: VENDA, pix: [pix({ id: PIX_PAGO, valor_centavos: 5_000, situacao: "pago", copia_e_cola: null, imagem: null, pago_em: "2026-11-25T17:05:00Z" })] }, error: null };
