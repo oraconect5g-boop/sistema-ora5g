@@ -501,3 +501,44 @@ describe("LOC-e — restituição de caução",()=>{
     expect(await recusa(dono,"select * from privado.locacao_caucoes_restituidas")).toBe("42501");
   });
 });
+
+describe("LOC-f — relatório financeiro sem dupla soma",()=>{
+  const SQL="select public.locacao_relatorio_financeiro($1::date,$2::date,$3) as v";
+  it("separa caução, mensalidades, compensações, restituições e caixa sem duplicar",async()=>{
+    const {ana,contrato}=await contratoAtivo();
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    const hoje=(await um<{v:string}>("select privado.locacao_hoje()::text as v")).v;
+    const cx=await comoLoja<string>(dono,"select public.abrir_caixa(10000,$1) as v",[chave("caixa")]);
+    const ps=await parcelas(contrato),p2=ps.find(p=>p.numero===2)!,p3=ps.find(p=>p.numero===3)!;
+    const grp=await comoLoja<{id:string}>(dono,"select public.locacao_recebimento_agrupado($1,'dinheiro','REL-GRUPO',19980,$2::date,$3::uuid[]) as v",[contrato,hoje,[p2.id,p3.id]]);
+    await comoLoja(dono,"select public.locacao_recebimento_compensar($1,$2,'devolucao_confirmada','Devolução fictícia','REL-PROVA') as v",[contrato,grp.id]);
+    await comoLoja(dono,"select public.locacao_parcela_baixar($1,'pix','REL-CORRIGIR',9990,$2::date) as v",[p2.id,hoje]);
+    await comoLoja(dono,"select public.locacao_parcela_desfazer($1,'Correção fictícia') as v",[p2.id]);
+    await comoLoja(dono,"select public.locacao_contrato_devolver($1,'seminovo','Retorno fictício') as v",[contrato]);
+    await comoLoja(dono,"select public.locacao_caucao_restituir($1,5000,'dinheiro','REL-CAUCAO',$2::date,'Restituição fictícia','AUT-REL',$3) as v",[contrato,hoje,chave("restituicao")]);
+    const esperado={mensalidades:39960,caucoes:20000,correcoes:9990,devolucoes:19980,restituidas:5000,
+      dinheiro_entradas:19980,dinheiro_saidas:24980,mensalidades_liquidas:9990,caucao_liquida:15000};
+    const rel=await comoLoja<{totais:Record<string,number>;lojas:unknown[]}>(dono,SQL,[hoje,hoje,ids.lojaA]);
+    expect(rel.totais).toEqual(esperado);
+    expect(rel.lojas).toEqual([expect.objectContaining({...esperado,unidade_id:ids.lojaA})]);
+    expect((await comoLoja<{totais:unknown}>(dono,SQL,[hoje,hoje,null])).totais).toEqual(esperado);
+    expect(await recusa(ana,SQL,[hoje,hoje,ids.lojaA])).toBe("42501");
+    expect(await recusa(await naLoja(ids.gerenteB,ids.lojaB),SQL,[hoje,hoje,ids.lojaA])).toBe("42501");
+    expect((await comoLoja<{lojas:unknown[]}>(await naLoja(ids.gerenteB,ids.lojaB),SQL,[hoje,hoje,ids.lojaB])).lojas).toEqual([]);
+    expect((await um<{v:number}>("select sum(valor_centavos)::int as v from public.caixa_movimentos where caixa_id=$1",[cx])).v).toBe(5000);
+  });
+  it("mantém o recebido no dia da entrada e compensa na data do fato posterior",async()=>{
+    const {contrato}=await contratoAtivo();
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    const hoje=(await um<{v:string}>("select privado.locacao_hoje()::text as v")).v;
+    const ontem=(await um<{v:string}>("select (privado.locacao_hoje()-1)::text as v")).v;
+    await db.query("select set_config('ora.motivo','Cenário sintético de data anterior',true)");
+    await db.query("update public.locacao_contratos set inicio=privado.locacao_hoje()-1 where id=$1",[contrato]);
+    const p2=(await parcelas(contrato)).find(p=>p.numero===2)!;
+    await comoLoja(dono,"select public.locacao_parcela_baixar($1,'pix','REL-ONTEM',9990,$2::date) as v",[p2.id,ontem]);
+    await comoLoja(dono,"select public.locacao_parcela_desfazer($1,'Correção registrada hoje') as v",[p2.id]);
+    expect((await comoLoja<{totais:unknown}>(dono,SQL,[ontem,ontem,ids.lojaA])).totais).toMatchObject({mensalidades:9990,correcoes:0,mensalidades_liquidas:9990});
+    expect((await comoLoja<{totais:unknown}>(dono,SQL,[hoje,hoje,ids.lojaA])).totais).toMatchObject({mensalidades:9990,correcoes:9990,mensalidades_liquidas:0});
+    expect(await recusa(dono,SQL,[hoje,ontem,ids.lojaA])).toBe("22023");
+  });
+});

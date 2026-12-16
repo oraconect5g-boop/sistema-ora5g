@@ -12,6 +12,7 @@
 // LOC-c (locacao_recebimento_agrupado): assinatura conferida na migration local; regenerar após aplicação.
 // LOC-d (locacao_recebimento_compensar): assinatura local; regenerar após aplicação.
 // LOC-e (locacao_caucao_restituir): assinatura local; regenerar após aplicação.
+// LOC-f (locacao_relatorio_financeiro): assinatura local; regenerar após aplicação.
 export type Json =
   | string
   | number
@@ -10824,6 +10825,10 @@ export type Database = {
           p_restituido_em: string
           p_valor_centavos: number
         }
+        Returns: Json
+      }
+      locacao_relatorio_financeiro: {
+        Args: { p_inicio: string; p_fim: string; p_unidade?: string }
         Returns: Json
       }
       loja_arrependimento_consultar: {

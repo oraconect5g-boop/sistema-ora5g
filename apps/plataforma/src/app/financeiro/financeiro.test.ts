@@ -30,6 +30,9 @@ const cenario = vi.hoisted(() => ({
   site: null as unknown,
   erroDoSite: { code: "PGRST202" } as null | { code: string },
   chamadasDoSite: [] as Record<string, unknown>[],
+  locacao: null as null | { totais: Record<string,number>; lojas: unknown[] },
+  erroDaLocacao: {code:"PGRST202"} as null | {code:string},
+  chamadasDaLocacao: [] as Record<string,unknown>[],
   /** Achado 18 (06/12): o que a nomes_da_equipe devolve quando difere dos perfis da tabela (null: os mesmos) e as tabelas lidas. */
   equipe: null as Record<string, unknown>[] | null,
   lidas: [] as string[],
@@ -73,6 +76,11 @@ const sessaoFicticia = {
         cenario.chamadasDoSite.push(argumentos);
         return cenario.erroDoSite ? { data: null, error: cenario.erroDoSite } : { data: cenario.site, error: null };
       }
+      if (nome === "locacao_relatorio_financeiro") {
+        cenario.chamadasDaLocacao.push(argumentos);
+        return cenario.erroDaLocacao ? {data:null,error:cenario.erroDaLocacao} :
+          {data:cenario.locacao && {...cenario.locacao,inicio:argumentos.p_inicio,fim:argumentos.p_fim},error:null};
+      }
       if (nome === "financeiro_conferencia") {
         cenario.chamadasDaConferencia.push(argumentos);
         return cenario.erroDaConferencia ? { data: null, error: cenario.erroDaConferencia } : { data: cenario.conferencia, error: null };
@@ -101,7 +109,7 @@ import { GET as exportar } from "./exportar/route";
 
 // Texto de toda a árvore de elementos (todas as props). Executa só os componentes de apresentação
 // desta tela (síncronos, sem estado); os de cliente e o molde ficam como elementos.
-const APRESENTACAO = new Set(["ConteudoFinanceiro", "TabelaDosRegistros", "PainelDaConciliacao", "PainelDasMaquininhas", "PainelDoSite", "ContaDoPeriodo", "Lado", "VendasComDiferenca", "ContaDasVendas", "ContaDoDesfeito", "Veredito"]);
+const APRESENTACAO = new Set(["ConteudoFinanceiro", "TabelaDosRegistros", "PainelDaConciliacao", "PainelDasMaquininhas", "PainelDoSite", "PainelDaLocacao", "ContaDoPeriodo", "Lado", "VendasComDiferenca", "ContaDasVendas", "ContaDoDesfeito", "Veredito"]);
 function texto(v: unknown): string {
   if (Array.isArray(v)) return v.map(texto).join(" ");
   if (typeof v === "string" || typeof v === "number") return String(v);
@@ -144,6 +152,9 @@ beforeEach(() => {
   cenario.site = null;
   cenario.erroDoSite = { code: "PGRST202" };
   cenario.chamadasDoSite = [];
+  cenario.locacao=null;
+  cenario.erroDaLocacao={code:"PGRST202"};
+  cenario.chamadasDaLocacao=[];
   cenario.equipe = null;
   cenario.lidas = [];
   cenario.tabelas = {
@@ -615,5 +626,32 @@ describe("/financeiro: o que foi desfeito no período (FIN-001b)", () => {
     await tela({ loja: "rede" });
     expect(cenario.chamadasDoDesfeito).toHaveLength(1);
     expect("p_unidade" in (cenario.chamadasDoDesfeito[0] ?? {})).toBe(false);
+  });
+});
+
+describe("LOC-f no painel Financeiro",()=>{
+  const totais={mensalidades:39960,caucoes:20000,correcoes:9990,devolucoes:19980,restituidas:5000,
+    dinheiro_entradas:19980,dinheiro_saidas:24980,mensalidades_liquidas:9990,caucao_liquida:15000};
+  it("consulta somente com permissão, usa filtro de loja e não agrega caução como venda",async()=>{
+    cenario.permissoes=new Set(["venda.ver_unidade","caixa.conferir"]);
+    expect(await tela()).not.toContain("Locações — registros financeiros");
+    expect(cenario.chamadasDaLocacao).toEqual([]);
+    cenario.permissoes.add("locacao.gerir");
+    cenario.erroDaLocacao=null;
+    cenario.locacao={totais,lojas:[{...totais,unidade_id:LOJA,unidade_nome:"Santa Cândida (teste)"}]};
+    const t=await tela();
+    for(const x of ["Locações — registros financeiros","Mensalidades registradas","Cauções recebidas","R$ 399,60","R$ 200,00","R$ 150,00","não os some novamente","Não é liquidação bancária nem DRE"])expect(t).toContain(x);
+    expect(cenario.chamadasDaLocacao.at(-1)).toMatchObject({p_unidade:LOJA});
+  });
+  it("função ausente ou resposta inválida não mostra um falso total zero",async()=>{
+    cenario.permissoes=new Set(["venda.ver_unidade","locacao.gerir"]);
+    const ausente=await tela();
+    expect(ausente).toContain("Locações — registros financeiros");
+    expect(ausente).not.toContain("Mensalidades líquidas registradas");
+    cenario.erroDaLocacao=null;
+    cenario.locacao={totais,lojas:[]};
+    const falha=await tela();
+    expect(falha).toContain("Locações — registros financeiros");
+    expect(falha).not.toContain("Nenhum registro de locação no período");
   });
 });
