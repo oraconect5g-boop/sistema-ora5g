@@ -5,6 +5,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comFinanceirasLegadas } from "./financeiras-legadas-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
@@ -61,8 +62,8 @@ async function financiada(s: Sessao, aparelho: string, meio: "payjoy" | "aiva", 
   await valor(s, "select public.abrir_caixa(10000, $1) as v", [chave("caixa")]).catch(() => undefined);
   const venda = await valor<string>(s, "select public.criar_venda($1) as v", [chave("venda")]);
   await valor(s, "select public.adicionar_item($1, $2, $3, 1, $4) as v", [venda, cat.aparelho, aparelho, chave("item")]);
-  await valor(s, "select public.concluir_venda($1, $2::jsonb, $3::jsonb, $4) as v",
-    [venda, JSON.stringify([{ meio, valor: valorTotal, entrada: 20_000, meio_entrada: "dinheiro", parcelas: 12 }]), JSON.stringify({ nome: "Cliente Teste", email: "cliente@teste.invalid" }), chave("concluir")]);
+  await comFinanceirasLegadas(db, () => valor(s, "select public.concluir_venda($1, $2::jsonb, $3::jsonb, $4) as v",
+    [venda, JSON.stringify([{ meio, valor: valorTotal, entrada: 20_000, meio_entrada: "dinheiro", parcelas: 12 }]), JSON.stringify({ nome: "Cliente Teste", email: "cliente@teste.invalid" }), chave("concluir")]));
   await db.query("update public.vendas set concluida_em = concluida_em - make_interval(days => $2) where id = $1", [venda, haDias]);
   const conta = (await db.query<{ id: string }>("select id from public.contas_a_receber where venda_id = $1", [venda])).rows[0];
   return { venda, conta: conta?.id ?? "" };

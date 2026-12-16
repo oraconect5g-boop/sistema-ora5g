@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { conferirPagamentos, MEIOS, type MeioPagamento, type Pagamento } from "../../dominio/src/pagamento";
 import { comDigitoLuhn, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { prepararPagamentosLegados } from "./financeiras-legadas-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
@@ -53,9 +54,9 @@ async function vendaCom(s: Sessao, variante = cat.aparelho, item: string | null 
 const CONCLUIR = "select public.concluir_venda($1, $2::jsonb, $3::jsonb, $4) as v";
 type Conclusao = { total: number; troco: number; recebido: number; a_receber: number };
 const concluir = (s: Sessao, venda: string, pagamentos: object[], cliente: object = { email: "cliente@exemplo.com" }) =>
-  valor<Conclusao>(s, CONCLUIR, [venda, JSON.stringify(pagamentos), JSON.stringify(cliente), chave("concluir")]);
+  prepararPagamentosLegados(db, pagamentos, () => valor<Conclusao>(s, CONCLUIR, [venda, JSON.stringify(pagamentos), JSON.stringify(cliente), chave("concluir")]));
 const errouConcluir = (s: Sessao, venda: string, pagamentos: object[]) =>
-  errou(s, CONCLUIR, [venda, JSON.stringify(pagamentos), JSON.stringify({ email: "cliente@exemplo.com" }), chave("concluir")]);
+  prepararPagamentosLegados(db, pagamentos, () => errou(s, CONCLUIR, [venda, JSON.stringify(pagamentos), JSON.stringify({ email: "cliente@exemplo.com" }), chave("concluir")]));
 const cancelar = (s: Sessao, venda: string) => valor<boolean>(s, "select public.cancelar_venda($1, 'Cliente desistiu da compra') as v", [venda]);
 const dinheiroNoCaixa = async (caixa: string) =>
   Number((await db.query<{ v: string }>("select coalesce(sum(valor_centavos), 0) as v from public.caixa_movimentos where caixa_id = $1 and meio = 'dinheiro'", [caixa])).rows[0]?.v);
@@ -68,7 +69,7 @@ const posicao = async (item: string) =>
 const imeiDe = async (item: string) => (await db.query<{ imei: string | null; iccid: string | null }>("select imei, iccid from public.itens_serializados where id = $1", [item])).rows[0];
 const divergencias = async () => (await db.query("select regra from privado.divergencias_estoque()")).rows;
 
-describe("#46 — entrada de financiamento por Pix ou cartão exige comprovante", () => {
+describe("Histórico pré-retirada #46 — entrada de financiamento por Pix ou cartão exige comprovante", () => {
   it.each(["pix_direto", "pix_picpay", "cartao_picpay", "cartao_pagseguro"])("entrada %s sem comprovante é recusada sem baixa nem conta a receber; com comprovante conclui", async (meio) => {
     const ana = await naLoja(ids.vendedorA);
     await abrirCaixa(ana);
@@ -97,7 +98,7 @@ describe("#46 — entrada de financiamento por Pix ou cartão exige comprovante"
   });
 });
 
-describe("#48 — troco só de linha em dinheiro: banco = domínio", () => {
+describe("Histórico pré-retirada #48 — troco só de linha em dinheiro: banco = domínio", () => {
   // Mesmos vetores no SQL (concluir_venda) e no TypeScript (conferirPagamentos). Preço do aparelho: 149.900.
   const vetores: { nome: string; pagamentos: (Pagamento & { meio_entrada?: string })[]; valido: boolean }[] = [
     { nome: "financiamento acima do preço com entrada em dinheiro", pagamentos: [{ meio: "aiva", valor: 150_000, entrada: 20_000, meio_entrada: "dinheiro", parcelas: 12 }], valido: false },

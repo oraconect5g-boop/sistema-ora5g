@@ -7,6 +7,7 @@ import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { amrDaSenha, cnpj, comDigitoLuhn, cpf } from "./banco-de-teste";
+import { prepararFinanceiraLegadaPg } from "./financeiras-legadas-de-teste";
 import { ids, montarCenario, RAIZ } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 import { executor, iniciarPostgresReal, type PostgresReal } from "./postgres-real";
@@ -1176,9 +1177,9 @@ describe("repasse da financeira e cancelamento da venda ao mesmo tempo no Postgr
     const item = await valor<string>(admin, ENTRADA, [ids.lojaA, cat.aparelho, comDigitoLuhn(`35209900183${String(k).padStart(3, "0")}`), null, `conc:83:entrada:${k}`]);
     const venda = await confirmada<string>(ana, "select public.criar_venda($1) as v", [`conc:83:venda:${k}`]);
     await confirmada(ana, "select public.adicionar_item($1, $2, $3, 1, $4) as v", [venda, cat.aparelho, item, `conc:83:item:${k}`]);
-    await confirmada(ana, "select public.concluir_venda($1, $2::jsonb, $3::jsonb, $4) as v", [venda,
+    await prepararFinanceiraLegadaPg(executor(admin), () => confirmada(ana, "select public.concluir_venda($1, $2::jsonb, $3::jsonb, $4) as v", [venda,
       JSON.stringify([{ meio: "payjoy", valor: 149_900, entrada: 20_000, meio_entrada: "pix_direto", comprovante: `E2E-FICTICIO-83-${k}`, parcelas: 12 }]),
-      JSON.stringify({ nome: "Cliente Teste", email: "cliente@teste.invalid" }), `conc:83:concluir:${k}`]);
+      JSON.stringify({ nome: "Cliente Teste", email: "cliente@teste.invalid" }), `conc:83:concluir:${k}`]));
     const conta = await valor<string>(admin, "select id as v from public.contas_a_receber where venda_id = $1", [venda]);
     return { venda, conta: conta as string };
   }

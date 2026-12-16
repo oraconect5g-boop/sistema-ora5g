@@ -5,6 +5,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { prepararPagamentosLegados, comFinanceirasLegadas } from "./financeiras-legadas-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
@@ -51,7 +52,7 @@ const adicionar = (s: Sessao, venda: string, variante: string, item: string | nu
 const CONCLUIR = "select public.concluir_venda($1, $2::jsonb, $3::jsonb, $4) as v";
 type Resultado = { venda: string; numero: number; total: number; troco: number; recebido: number; a_receber: number; repetida: boolean };
 const concluir = (s: Sessao, venda: string, pagamentos: object[], cliente: object = {}, k = chave("concluir")) =>
-  valor<Resultado>(s, CONCLUIR, [venda, JSON.stringify(pagamentos), JSON.stringify(cliente), k]);
+  prepararPagamentosLegados(db, pagamentos, () => valor<Resultado>(s, CONCLUIR, [venda, JSON.stringify(pagamentos), JSON.stringify(cliente), k]));
 const dinheiroNoCaixa = async (caixa: string) =>
   Number((await db.query<{ v: string }>("select coalesce(sum(valor_centavos), 0) as v from public.caixa_movimentos where caixa_id = $1 and meio = 'dinheiro'", [caixa])).rows[0]?.v);
 const item = async (id: string) =>
@@ -285,7 +286,7 @@ describe("B — desconto e aprovação", () => {
   });
 });
 
-describe("E — financiamento", () => {
+describe("E — histórico pré-retirada de financiamento", () => {
   it("PayJoy: e-mail opcional (16/11, a DEC-U30 substituída); entrada no caixa; restante a receber da financeira; juros fora", async () => {
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
     const caixa = await abrirCaixa(ana);
@@ -293,7 +294,7 @@ describe("E — financiamento", () => {
     await adicionar(ana, venda, cat.aparelho, itens.a1);
     const payjoy = [{ meio: "payjoy", valor: 149_900, entrada: 30_000, meio_entrada: "dinheiro", parcelas: 12 }];
     // Sem e-mail a venda fecha (antes: OR009 "PayJoy exige o e-mail do cliente"); o e-mail digitado continua conferido.
-    expect(await errou(ana, CONCLUIR, [venda, JSON.stringify(payjoy), JSON.stringify({ email: "sem-arroba" }), chave("c")])).toBe("22023");
+    expect(await comFinanceirasLegadas(db, () => errou(ana, CONCLUIR, [venda, JSON.stringify(payjoy), JSON.stringify({ email: "sem-arroba" }), chave("c")]))).toBe("22023");
     const r = await concluir(ana, venda, payjoy, { nome: "Cliente Teste" });
     expect(r).toMatchObject({ total: 149_900, recebido: 30_000, a_receber: 119_900 });
     const receber = (await db.query<{ devedor: string; valor_centavos: string; vencimento: string | null }>("select devedor, valor_centavos, vencimento from public.contas_a_receber where venda_id = $1", [venda])).rows;
@@ -392,7 +393,7 @@ describe("I — papel, loja e organização", () => {
 
 // PDV-c (pedido do proprietário de 18/11): a PayJoy e a Aiva financiam o celular; a entrada é um lançamento à parte, na
 // mesma venda; as parcelas contam em todos os casos que parcelam; o chip e os acessórios entram na mesma venda, pagos à parte.
-describe("PDV-c — a entrada à parte, as parcelas e o financiamento só do celular", () => {
+describe("PDV-c histórico pré-retirada — a entrada à parte, as parcelas e o financiamento só do celular", () => {
   const pagamentos = async (venda: string) => (await db.query<{ meio: string; valor_centavos: number; parcelas: number | null; entrada_do_financiamento: boolean }>(
     "select meio, valor_centavos, parcelas, entrada_do_financiamento from public.venda_pagamentos where venda_id = $1 order by ordem", [venda])).rows;
   const comChip = async () => {
@@ -431,16 +432,16 @@ describe("PDV-c — a entrada à parte, as parcelas e o financiamento só do cel
     await adicionar(ana, venda, cat.aparelho, itens.a1);
     await adicionar(ana, venda, cat.capa, null, 2);
     // A capa (15.800) não entra no financiamento: financiar o total é recusado.
-    expect(await errou(ana, CONCLUIR, [venda, JSON.stringify([{ meio: "aiva", valor: 165_700, parcelas: 10 }]), "{}", chave("c")])).toBe("OR009");
-    expect(await errou(ana, CONCLUIR, [venda, JSON.stringify([
-      { meio: "aiva", valor: 149_901, parcelas: 10 }, { meio: "dinheiro", valor: 15_799 }]), "{}", chave("c")])).toBe("OR009");
+    expect(await comFinanceirasLegadas(db, () => errou(ana, CONCLUIR, [venda, JSON.stringify([{ meio: "aiva", valor: 165_700, parcelas: 10 }]), "{}", chave("c")]))).toBe("OR009");
+    expect(await comFinanceirasLegadas(db, () => errou(ana, CONCLUIR, [venda, JSON.stringify([
+      { meio: "aiva", valor: 149_901, parcelas: 10 }, { meio: "dinheiro", valor: 15_799 }]), "{}", chave("c")]))).toBe("OR009");
     // Até o valor do celular, com a capa paga à parte, passa.
     const r = await concluir(ana, venda, [{ meio: "aiva", valor: 149_900, parcelas: 10 }, { meio: "cartao_picpay", valor: 15_800, parcelas: 3, comprovante: "NSU-FICTICIO-1" }]);
     expect(r).toMatchObject({ a_receber: 149_900, recebido: 15_800 });
     expect((await pagamentos(venda)).map((p) => [p.meio, p.parcelas])).toEqual([["aiva", 10], ["cartao_picpay", 3]]);
     const semCelular = await novaVenda(ana);
     await adicionar(ana, semCelular, cat.capa, null, 1);
-    expect(await errou(ana, CONCLUIR, [semCelular, JSON.stringify([{ meio: "payjoy", valor: 7_900, parcelas: 2 }]), "{}", chave("c")])).toBe("OR009");
+    expect(await comFinanceirasLegadas(db, () => errou(ana, CONCLUIR, [semCelular, JSON.stringify([{ meio: "payjoy", valor: 7_900, parcelas: 2 }]), "{}", chave("c")]))).toBe("OR009");
   });
 
   it("as parcelas: obrigatórias na PayJoy e na Aiva (1 a 48); no cartão, de 1 a 24 (sem informar, à vista); nos outros meios, nenhuma", async () => {
@@ -457,7 +458,7 @@ describe("PDV-c — a entrada à parte, as parcelas e o financiamento só do cel
       [{ meio: "dinheiro", valor: 149_900, parcelas: 3 }],
       [{ meio: "pix_direto", valor: 149_900, parcelas: 2, comprovante: "PIX-FICTICIO-2" }],
     ]) {
-      expect(await errou(ana, CONCLUIR, [venda, JSON.stringify(errado), "{}", chave("c")]), JSON.stringify(errado)).toBe("OR009");
+      expect(await prepararPagamentosLegados(db, errado, () => errou(ana, CONCLUIR, [venda, JSON.stringify(errado), "{}", chave("c")])), JSON.stringify(errado)).toBe("OR009");
     }
     await concluir(ana, venda, [{ meio: "cartao_pagseguro", valor: 149_900, comprovante: "NSU-FICTICIO-3" }]);
     expect((await pagamentos(venda)).map((p) => p.parcelas)).toEqual([1]);
@@ -474,7 +475,7 @@ describe("PDV-c — a entrada à parte, as parcelas e o financiamento só do cel
       [{ meio: "dinheiro", valor: 149_900, entrada_do_financiamento: true }],
       [{ meio: "payjoy", valor: 119_900, parcelas: 12 }, { meio: "dinheiro", valor: 30_000, entrada_do_financiamento: "sim" }],
     ]) {
-      expect(await errou(ana, CONCLUIR, [venda, JSON.stringify(errado), "{}", chave("c")]), JSON.stringify(errado)).toBe("OR009");
+      expect(await prepararPagamentosLegados(db, errado, () => errou(ana, CONCLUIR, [venda, JSON.stringify(errado), "{}", chave("c")])), JSON.stringify(errado)).toBe("OR009");
     }
     const r = await concluir(ana, venda, [
       { meio: "payjoy", valor: 119_900, parcelas: 18 },
