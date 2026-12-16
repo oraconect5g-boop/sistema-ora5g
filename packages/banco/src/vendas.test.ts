@@ -94,6 +94,55 @@ describe("A — venda à vista e mista", () => {
   });
 });
 
+// Prova cruzada da etapa 05/J3-b: valores em centavos, pagamento manual fictício, sem fornecedor.
+describe("J3-b — venda mista, caixa, estoque, financeiro e produção na mesma operação", () => {
+  it("reconcilia 79 - 5 = 74; dinheiro 30, Pix 20, cartão 24; reenvio não duplica", async () => {
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    const caixa = await abrirCaixa(ana, 10_000);
+    const venda = await novaVenda(ana);
+    const capa = await adicionar(ana, venda, cat.capa, null);
+    expect(await valor<string>(ana, "select public.aplicar_desconto($1, 500) as v", [capa])).toBe("precisa_aprovacao");
+    const pagamentos = [
+      { meio: "dinheiro", valor: 3_000 },
+      { meio: "pix_direto", valor: 2_000, comprovante: "E2E-J3B" },
+      { meio: "cartao_picpay", valor: 2_400, comprovante: "NSU-J3B" },
+    ];
+    const k = chave("j3b");
+    expect(await errou(ana, CONCLUIR, [venda, JSON.stringify(pagamentos), "{}", k])).toBe("OR010");
+    const pedido = await valor<string>(ana, "select public.pedir_aprovacao($1, 'Desconto J3-b') as v", [capa]);
+    expect(await valor<boolean>(dono, "select public.decidir_aprovacao($1, true, 'Teste J3-b') as v", [pedido])).toBe(true);
+    const semComprovante = [pagamentos[0], { meio: "pix_direto", valor: 2_000 }, pagamentos[2]];
+    expect(await errou(ana, CONCLUIR, [venda, JSON.stringify(semComprovante), "{}", k])).toBe("OR009");
+    expect(await dinheiroNoCaixa(caixa)).toBe(10_000);
+    expect(await saldo(ids.lojaA, cat.capa)).toEqual({ quantidade: 10, reservado: 1 });
+    const r = await concluir(ana, venda, pagamentos, {}, k);
+    expect(r).toMatchObject({ venda, total: 7_400, recebido: 7_400, troco: 0, a_receber: 0, repetida: false });
+    expect(r.numero).toBeGreaterThan(0);
+    expect(await concluir(ana, venda, pagamentos, {}, k)).toMatchObject({ venda, numero: r.numero, repetida: true });
+    expect(await dinheiroNoCaixa(caixa)).toBe(13_000);
+    expect(await saldo(ids.lojaA, cat.capa)).toEqual({ quantidade: 9, reservado: 0 });
+    expect(await divergencias()).toEqual([]);
+    expect((await db.query("select unidade_id, vendedor_id, situacao, subtotal_centavos::int, desconto_centavos::int, total_centavos::int from public.vendas where id=$1", [venda])).rows)
+      .toEqual([{ unidade_id: ids.lojaA, vendedor_id: ids.vendedorA, situacao: "concluida", subtotal_centavos: 7_900, desconto_centavos: 500, total_centavos: 7_400 }]);
+    const meios = await db.query<{ meio: string; valor_centavos: string }>("select meio, valor_centavos from public.caixa_movimentos where caixa_id=$1 and tipo='recebimento' order by meio", [caixa]);
+    expect(meios.rows.map(m => [m.meio, Number(m.valor_centavos)])).toEqual([["cartao_picpay", 2400], ["dinheiro", 3000], ["pix_direto", 2000]]);
+    const fin = await valor<{ pagamentos: { meio: string; valor: number; conciliados: number; liquido: number }[] }>(dono, "select public.financeiro_painel(now()-interval '1 day',now()+interval '1 hour',$1,false) as v", [ids.lojaA]);
+    expect(fin.pagamentos.map(p => [p.meio, Number(p.valor), Number(p.conciliados), Number(p.liquido)])).toEqual([["cartao_picpay",2400,0,0],["dinheiro",3000,0,0],["pix_direto",2000,0,0]]);
+    const mes = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0,7)+"-01";
+    const metas = await valor<{ vendedores: { vendedor_id: string; metas: object; realizado: { vendido_liquido: number; acessorios: number } }[] }>(dono, "select public.metas_painel($1::date,$2) as v", [mes,ids.lojaA]);
+    const vendedor = metas.vendedores.find(v => v.vendedor_id === ids.vendedorA);
+    expect(vendedor?.metas).toEqual({});
+    expect(Number(vendedor?.realizado.vendido_liquido)).toBe(7400);
+    expect(Number(vendedor?.realizado.acessorios)).toBe(7400);
+    expect(await linhas(await naLoja(ids.gerenteB,ids.lojaB), "select id from public.vendas where id=$1",[venda])).toEqual([]);
+    const [fechamento] = await linhas<{ esperado: string; contado: string; diferenca: string }>(ana, "select * from public.fechar_caixa($1,null)",[13000]);
+    expect([Number(fechamento?.esperado),Number(fechamento?.contado),Number(fechamento?.diferenca)]).toEqual([13000,13000,0]);
+    expect(await errou(ana,"select public.conferir_caixa($1,null)",[caixa])).toBe("P0002");
+    expect(await valor<boolean>(dono,"select public.conferir_caixa($1,'Conferido J3-b') as v",[caixa])).toBe(true);
+  });
+});
+
 describe("D — reenvio", () => {
   it("a mesma conclusão repetida devolve o mesmo resultado sem lançar de novo; outro conteúdo com a chave é OR004", async () => {
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
