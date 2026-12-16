@@ -389,6 +389,10 @@ const CASOS: Record<string, Caso> = {
     leitura: true, A: () => ["select public.locacao_relatorio_financeiro(current_date-1,current_date,$1) as v", [ids.lojaA]],
     B: () => ["select public.locacao_relatorio_financeiro(current_date-1,current_date,$1) as v", [ids.lojaB]], semPermissao: true,
   },
+  "locacao_compra_solicitar(uuid,text)": {
+    A: () => ["select public.locacao_compra_solicitar($1,'intruso')",[alvo.contratoLocacaoA]],
+    B: () => ["select public.locacao_compra_solicitar($1,'intruso')",[alvo.contratoLocacaoB]], semPermissao:true,
+  },
   "locacao_caucao_restituir(uuid,bigint,text,text,date,text,text,text)": {
     A: () => ["select public.locacao_caucao_restituir($1,100,'pix','intruso',current_date,'Tentativa','aut-intrusa','chave-intrusa')", [alvo.contratoLocacaoA]],
     B: () => ["select public.locacao_caucao_restituir($1,100,'pix','intruso',current_date,'Tentativa','aut-intrusa','chave-intrusa')", [alvo.contratoLocacaoB]], semPermissao: true,
@@ -1739,7 +1743,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(309);
+    expect(expostas).toHaveLength(310);
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

@@ -542,3 +542,64 @@ describe("LOC-f — relatório financeiro sem dupla soma",()=>{
     expect(await recusa(dono,SQL,[hoje,ontem,ids.lojaA])).toBe("22023");
   });
 });
+
+describe("LOC-g — opção facultativa de compra",()=>{
+  const PEDIR="select public.locacao_compra_solicitar($1,$2) as v";
+  async function preparar(modalidade="incluido_na_ultima",valor=2000){
+    const plano=await planoDoDono({prazo_meses:3,compra_modalidade:modalidade,compra_centavos:valor});
+    const dono=await naLoja(ids.dono,ids.lojaA),ana=await naLoja(ids.vendedorA,ids.lojaA);
+    const cliente=await clienteDaRede(ana);
+    const c=await comoLoja<Contrato>(ana,CRIAR,[cliente,plano,itens.a1,10,chave("proposta")]);
+    return {plano,dono,ana,c,cliente};
+  }
+  it("congela as condições da compra na proposta e não muda contratos quando o plano muda",async()=>{
+    const {plano,dono,ana,c,cliente}=await preparar();
+    const vistos=await linhas<{compra_modalidade:string;compra_centavos:number}>(ana,"select * from public.locacao_planos()");
+    expect(vistos[0]).toMatchObject({compra_modalidade:"incluido_na_ultima",compra_centavos:2000});
+    await comoLoja(dono,SALVAR,[plano,JSON.stringify({...PLANO,prazo_meses:3,compra_modalidade:"residual_separado",compra_centavos:5000}),"Novo plano"]);
+    const ficha=await comoLoja<{opcao_compra:unknown}>(ana,"select public.locacao_contrato($1) as v",[c.id]);
+    expect(ficha.opcao_compra).toMatchObject({modalidade:"incluido_na_ultima",valor_centavos:2000,transferencia_automatica:false});
+    const novo=await comoLoja<Contrato>(ana,CRIAR,[cliente,plano,itens.a2,10,chave("proposta")]);
+    expect((await comoLoja<{opcao_compra:unknown}>(ana,"select public.locacao_contrato($1) as v",[novo.id])).opcao_compra).toMatchObject({modalidade:"residual_separado",valor_centavos:5000});
+    await comoLoja(dono,SALVAR,[plano,JSON.stringify({...PLANO,prazo_meses:3}),"Atualização sem mudar a opção"]);
+    expect((await linhas(ana,"select * from public.locacao_planos()"))[0]).toMatchObject({compra_modalidade:"residual_separado",compra_centavos:5000});
+  });
+  it("recusa opção sem preço, preço negativo, residual zero, valor acima da última e modalidade desconhecida",async()=>{
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    for(const invalido of [{compra_modalidade:"incluido_na_ultima"},{compra_modalidade:"residual_separado",compra_centavos:0},
+      {compra_modalidade:"incluido_na_ultima",compra_centavos:10000},{compra_modalidade:"incluido_na_ultima",compra_centavos:-1},
+      {compra_modalidade:"automatica",compra_centavos:1},{compra_modalidade:null,compra_centavos:1}]){
+      expect(await recusa(dono,SALVAR,[null,JSON.stringify({...PLANO,...invalido}),"Plano inválido"])).toBe("22023");
+    }
+  });
+  it("pedido explícito na última parcela não transfere aparelho, nem cobra residual",async()=>{
+    const {ana,dono,c}=await preparar("residual_separado",5000);
+    expect(await recusa(dono,PEDIR,[c.id,"TERMO-CLIENTE"])).toBe("OR092");
+    await comoLoja(ana,ENTREGAR,[c.id,"assinatura-ficticia",PAGO]);
+    expect(await recusa(dono,PEDIR,[c.id,"TERMO-CLIENTE"])).toBe("OR092");
+    const p2=(await parcelas(c.id)).find(p=>p.numero===2)!;
+    const hoje=(await um<{v:string}>("select privado.locacao_hoje()::text as v")).v;
+    await comoLoja(dono,"select public.locacao_parcela_baixar($1,'pix','OPCAO-2',9990,$2::date) as v",[p2.id,hoje]);
+    expect(await recusa(ana,PEDIR,[c.id,"TERMO-CLIENTE"])).toBe("P0002");
+    expect(await recusa(dono,PEDIR,[c.id,""])).toBe("22023");
+    const outro=await naLoja(ids.gerenteB,ids.lojaB);
+    expect(await recusa(outro,PEDIR,[c.id,"TERMO-CLIENTE"])).toBe("P0002");
+    const r=await comoLoja<{id:string}>(dono,PEDIR,[c.id,"TERMO-CLIENTE"]);
+    expect(r).toMatchObject({repetida:false,situacao:"aguardando_conferencia"});
+    expect(await comoLoja(dono,PEDIR,[c.id,"TERMO-CLIENTE"])).toMatchObject({id:r.id,repetida:true});
+    expect(await recusa(dono,PEDIR,[c.id,"TERMO-DIFERENTE"])).toBe("OR004");
+    expect(await item(itens.a1)).toMatchObject({situacao:"locado",em_estoque:false});
+    expect((await parcelas(c.id)).find(p=>p.numero===3)?.situacao).toBe("aberta");
+    expect((await comoLoja<{situacao:string;opcao_compra:unknown}>(dono,"select public.locacao_contrato($1) as v",[c.id]))).toMatchObject({situacao:"ativo",opcao_compra:{pedido:{id:r.id},transferencia_automatica:false}});
+    expect((await db.query("select count(*)::int as v from privado.locacao_recebimentos where contrato_id=$1",[c.id])).rows).toEqual([{v:2}]);
+    const p3=(await parcelas(c.id)).find(p=>p.numero===3)!;
+    await comoLoja(dono,"select public.locacao_parcela_baixar($1,'pix','OPCAO-3',9990,$2::date) as v",[p3.id,hoje]);
+    expect(await item(itens.a1)).toMatchObject({situacao:"locado",em_estoque:false});
+  });
+  it("plano legado sem opção não gera aquisição automática",async()=>{
+    const {contrato}=await contratoAtivo();
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    expect(await recusa(dono,PEDIR,[contrato,"TERMO-CLIENTE"])).toBe("OR092");
+    expect((await comoLoja<{opcao_compra:unknown}>(dono,"select public.locacao_contrato($1) as v",[contrato])).opcao_compra).toMatchObject({modalidade:null,valor_centavos:null,pedido:null,transferencia_automatica:false});
+  });
+});

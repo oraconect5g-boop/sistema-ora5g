@@ -13,6 +13,7 @@
 // LOC-d (locacao_recebimento_compensar): assinatura local; regenerar após aplicação.
 // LOC-e (locacao_caucao_restituir): assinatura local; regenerar após aplicação.
 // LOC-f (locacao_relatorio_financeiro): assinatura local; regenerar após aplicação.
+// LOC-g: termos e assinatura de compra locais; regenerar após aplicação.
 export type Json =
   | string
   | number
@@ -4761,6 +4762,8 @@ export type Database = {
       }
       locacao_contratos: {
         Row: {
+          compra_modalidade: string | null
+          compra_centavos: number | null
           assinatura_referencia: string | null
           atualizado_em: string
           cancelado_em: string | null
@@ -4797,6 +4800,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          compra_modalidade?: string | null
+          compra_centavos?: number | null
           assinatura_referencia?: string | null
           atualizado_em?: string
           cancelado_em?: string | null
@@ -4832,6 +4837,8 @@ export type Database = {
           versao_contrato: string
         }
         Update: {
+          compra_modalidade?: string | null
+          compra_centavos?: number | null
           assinatura_referencia?: string | null
           atualizado_em?: string
           cancelado_em?: string | null
@@ -5045,6 +5052,8 @@ export type Database = {
       }
       locacao_planos: {
         Row: {
+          compra_modalidade: string | null
+          compra_centavos: number | null
           ativo: boolean
           atualizado_em: string
           atualizado_por: string
@@ -5063,6 +5072,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          compra_modalidade?: string | null
+          compra_centavos?: number | null
           ativo?: boolean
           atualizado_em?: string
           atualizado_por: string
@@ -5080,6 +5091,8 @@ export type Database = {
           versao_contrato: string
         }
         Update: {
+          compra_modalidade?: string | null
+          compra_centavos?: number | null
           ativo?: boolean
           atualizado_em?: string
           atualizado_por?: string
@@ -10782,6 +10795,8 @@ export type Database = {
         Returns: {
           ativo: boolean
           caucao_centavos: number
+          compra_centavos: number | null
+          compra_modalidade: string | null
           id: string
           juros_mes_bp: number
           multa_bp: number
@@ -10792,6 +10807,10 @@ export type Database = {
           variante_nome: string
           versao_contrato: string
         }[]
+      }
+      locacao_compra_solicitar: {
+        Args: { p_contrato: string; p_manifestacao: string }
+        Returns: Json
       }
       locacao_recebimento_agrupado: {
         Args: {
