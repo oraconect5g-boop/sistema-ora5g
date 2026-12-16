@@ -4,7 +4,7 @@ import { obterSessao } from "../../lib/acesso/sessao";
 import { permite } from "../../lib/acesso/molde";
 import { ehUuid } from "../../lib/acesso/regras";
 import { ehObjeto } from "../../lib/leitura-do-banco";
-import { lerPlano,lerProposta,lerEntrega,lerRecebimento,lerCancelamento,erroLocacao,falhar,type EstadoLocacao } from "../../lib/locacao/formularios";
+import { lerPlano,lerProposta,lerEntrega,lerRecebimento,lerCancelamento,lerManifestacaoCompra,erroLocacao,falhar,type EstadoLocacao } from "../../lib/locacao/formularios";
 import { consultarFicha } from "../../lib/locacao/consulta";
 const PLANO=["nome","sku","mensalidade","prazo","caucao","multa","juros","versao","modalidade","compra","ativo","motivo"];
 export async function salvarPlanoLocacao(_e:EstadoLocacao,f:FormData):Promise<EstadoLocacao>{
@@ -80,5 +80,17 @@ export async function cancelarPropostaLocacao(_e:EstadoLocacao,f:FormData):Promi
   const r=await sessao.supabase.rpc("locacao_contrato_cancelar",{p_contrato:l.contrato,p_motivo:l.motivo});
   if(r.error)return erro(erroLocacao(r.error.code));
   if(r.data!=="cancelado")return erro(erroLocacao());
+  redirect("/locacoes/"+l.contrato);
+}
+
+export async function solicitarCompraLocacao(_e:EstadoLocacao,f:FormData):Promise<EstadoLocacao>{
+  const sessao=await obterSessao({exigirLoja:true});
+  const erro=(msg:string)=>falhar(f,msg,["manifestacao"]);
+  if(!permite(sessao,"locacao.gerir"))return erro(erroLocacao("42501"));
+  let l:ReturnType<typeof lerManifestacaoCompra>;try{l=lerManifestacaoCompra(f);}catch{return erro("Informe a referência da manifestação expressa do cliente e confirme a conferência.");}
+  // RPC valida o estado atual e idempotência. Nunca cobra nem transfere.
+  const r=await sessao.supabase.rpc("locacao_compra_solicitar",{p_contrato:l.contrato,p_manifestacao:l.manifestacao});
+  if(r.error)return erro(erroLocacao(r.error.code));
+  if(!ehObjeto(r.data)||!ehUuid(r.data.id)||r.data.situacao!=="aguardando_conferencia"||typeof r.data.repetida!=="boolean")return erro(erroLocacao());
   redirect("/locacoes/"+l.contrato);
 }

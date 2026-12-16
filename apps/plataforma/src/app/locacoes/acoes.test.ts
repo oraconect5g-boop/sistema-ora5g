@@ -13,7 +13,7 @@ vi.mock("../../lib/acesso/sessao",()=>({obterSessao:async()=>({situacao:{unidade
   from:(nome:string)=>{c.consultas.push(["from",nome]);return new Consulta();},
   rpc:async(nome:string,args:unknown)=>{c.rpc.push([nome,args]);return {data:nome==="locacao_contrato"?c.ficha:c.resultado,error:c.erroRPC};}
 }})}));
-import { salvarPlanoLocacao,criarPropostaLocacao,entregarLocacao,receberLocacao,cancelarPropostaLocacao } from "./acoes";
+import { salvarPlanoLocacao,criarPropostaLocacao,entregarLocacao,receberLocacao,cancelarPropostaLocacao,solicitarCompraLocacao } from "./acoes";
 import { INICIAL,lerPlano,lerProposta,lerEntrega,lerRecebimento } from "../../lib/locacao/formularios";
 const form=(campos:Record<string,string>)=>{const f=new FormData();for(const [k,v] of Object.entries(campos))f.set(k,v);return f;};
 const plano=(extra:Record<string,string>={})=>form({plano:"",sku:"TESTE-001",nome:"Plano de teste",mensalidade:"99,90",prazo:"12",caucao:"200,00",multa:"0",juros:"0",versao:"v1",modalidade:"incluido_na_ultima",compra:"20,00",ativo:"nao",motivo:"Cadastro de teste",...extra});
@@ -136,6 +136,32 @@ describe("cancelamento de proposta",()=>{
     expect(c.rpc).toHaveLength(1);
     c.erroRPC=null;c.resultado="ativo";
     expect((await cancelarPropostaLocacao(INICIAL,cancelamento())).erro).toContain("Não foi possível confirmar");
+    expect(c.rpc).toHaveLength(2);
+  });
+});
+
+describe("manifestação de compra",()=>{
+  const pedido=(extra:Record<string,string>={})=>form({contrato:ID,manifestacao:"TERMO-FICTICIO",confirmacao:"sim",...extra});
+  it("não envia sem gerência, referência ou confirmação",async()=>{
+    c.permissoes.add("locacao.vender");
+    expect((await solicitarCompraLocacao(INICIAL,pedido())).erro).toContain("não autorizada");
+    c.permissoes.add("locacao.gerir");
+    expect((await solicitarCompraLocacao(INICIAL,pedido({manifestacao:""}))).erro).toContain("referência");
+    expect((await solicitarCompraLocacao(INICIAL,pedido({confirmacao:"nao"}))).erro).toContain("confirme");
+    expect(c.rpc).toEqual([]);
+  });
+  it("registra só a manifestação e confirma reenvio, sem cobrança ou transferência",async()=>{
+    c.permissoes.add("locacao.gerir");c.resultado={id:ITEM,situacao:"aguardando_conferencia",repetida:false};
+    await expect(solicitarCompraLocacao(INICIAL,pedido())).rejects.toThrow("redirect:/locacoes/"+ID);
+    c.resultado={id:ITEM,situacao:"aguardando_conferencia",repetida:true};
+    await expect(solicitarCompraLocacao(INICIAL,pedido())).rejects.toThrow("redirect:/locacoes/"+ID);
+    expect(c.rpc).toEqual(Array(2).fill(["locacao_compra_solicitar",{p_contrato:ID,p_manifestacao:"TERMO-FICTICIO"}]));
+  });
+  it("recusa estado inelegível ou resultado inesperado sem retry automático",async()=>{
+    c.permissoes.add("locacao.gerir");c.erroRPC={code:"OR092"};
+    expect((await solicitarCompraLocacao(INICIAL,pedido())).erro).toContain("estado atual");
+    c.erroRPC=null;c.resultado={id:ITEM,situacao:"transferida",repetida:false};
+    expect((await solicitarCompraLocacao(INICIAL,pedido())).erro).toContain("Não foi possível confirmar");
     expect(c.rpc).toHaveLength(2);
   });
 });

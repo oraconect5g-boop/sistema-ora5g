@@ -99,3 +99,20 @@ describe("entrada nas operações de locação",()=>{
     expect(await detalhe()).not.toContain("Registrar entrega");
   });
 });
+
+it("manifestação só na última mensalidade, com opção contratada e gerência; não repete pedido existente",async()=>{
+  cenario.permissoes.add("locacao.gerir");
+  const f=ficha();
+  cenario.dados=f;
+  expect(await detalhe()).not.toContain("Manifestação de compra");
+  const mens=[1,2,3].map(n=>({...f.parcelas[0],id:"00000000-0000-4000-8000-0000000000b"+n,numero:n,situacao:n===3?"aberta":"paga",valor_pago_centavos:n===3?null:9990}));
+  const habilitada={...f,parcelas:mens,preparacao_transferencia:{...f.preparacao_transferencia,mensalidades_registradas_pagas:2,mensalidades_com_alocacao_coerente:2}};
+  cenario.dados=habilitada;
+  expect(await detalhe()).toContain("Manifestação de compra");
+  cenario.dados={...habilitada,preparacao_transferencia:{...habilitada.preparacao_transferencia,pedido_registrado:true}};
+  expect(await detalhe()).not.toContain("Manifestação de compra");
+  cenario.dados={...habilitada,opcao_compra:{modalidade:null,valor_centavos:null,transferencia_automatica:false}};
+  expect(await detalhe()).not.toContain("Manifestação de compra");
+  cenario.permissoes=new Set(["locacao.vender"]);cenario.dados={...habilitada,preparacao_transferencia:null};
+  expect(await detalhe()).not.toContain("Manifestação de compra");
+});

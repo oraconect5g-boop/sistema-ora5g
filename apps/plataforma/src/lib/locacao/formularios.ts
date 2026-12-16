@@ -64,6 +64,10 @@ export function lerCancelamento(f:FormData){
   if(campo(f,"confirmacao",3,3)!=="sim")return falha();
   return {contrato:uuid(f,"contrato"),motivo:campo(f,"motivo",3,300)};
 }
+export function lerManifestacaoCompra(f:FormData){
+  if(campo(f,"confirmacao",3,3)!=="sim")return falha();
+  return {contrato:uuid(f,"contrato"),manifestacao:campo(f,"manifestacao",3,200)};
+}
 export function erroLocacao(code?:string){
   switch(code){
     case "42501":case "P0002":return "Registro não encontrado ou operação não autorizada nesta loja.";

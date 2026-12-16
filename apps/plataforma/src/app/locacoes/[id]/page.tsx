@@ -7,8 +7,8 @@ import { permite } from "../../../lib/acesso/molde";
 import { ehUuid } from "../../../lib/acesso/regras";
 import { obterSessao } from "../../../lib/acesso/sessao";
 import { brl } from "../../../lib/formato";
-import { consultarFicha,dataLocacao,SITUACOES } from "../../../lib/locacao/consulta";
-import { FormularioEntrega,FormularioRecebimento,FormularioCancelarProposta } from "../Formularios";
+import { consultarFicha,dataLocacao,SITUACOES,podeSolicitarCompra } from "../../../lib/locacao/consulta";
+import { FormularioEntrega,FormularioRecebimento,FormularioCancelarProposta,FormularioManifestacaoCompra } from "../Formularios";
 export const metadata:Metadata={title:"Contrato de locação"};
 export const dynamic="force-dynamic";
 const BLOQUEIOS:Record<string,string>={
@@ -42,6 +42,7 @@ export default async function ContratoLocacao({params}:{params:Promise<{id:strin
         </Tabela>
       </Cartao>
       {gerencia&&(f.situacao==="ativo"||f.situacao==="encerrado")&&abertas.length>0&&<Cartao titulo="Registrar recebimento"><FormularioRecebimento contrato={f.id} parcelas={abertas} hoje={hoje}/></Cartao>}
+      {gerencia&&podeSolicitarCompra(f)&&<Cartao titulo="Manifestação de compra"><FormularioManifestacaoCompra contrato={f.id}/></Cartao>}
       {p&&<Cartao titulo="Conferência para transferência" icone={ShieldCheck}><Aviso tom="aviso" titulo="Transferência ainda não autorizada">A quitação local não transfere a propriedade nem libera o gerenciamento do aparelho.</Aviso>
         <ListaDados className="mt-3" itens={[["Mensalidades registradas",p.pagas+" / "+p.previstas],["Alocações coerentes",p.coerentes+" / "+p.previstas],["Valores a conferir",p.valoresAConferir],["Manifestação registrada",p.pedido?"Sim":"Não"],["Posição do aparelho",p.posicao?"Coerente":"A conferir"],["Caução sem destinação",brl(p.caucaoPendente)]]}/>
         <ul className="mt-3 list-disc pl-5 text-sm">{p.bloqueios.map(b=><li key={b}>{Object.hasOwn(BLOQUEIOS,b)?BLOQUEIOS[b]:"Conferência adicional necessária"}</li>)}</ul>

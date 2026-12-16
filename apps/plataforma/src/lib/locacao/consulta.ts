@@ -61,6 +61,20 @@ export function lerFicha(dado:unknown,contrato:string,gerencia:boolean){
 }
 export type Contratos=ReturnType<typeof lerContratos>;
 export type FichaLocacao=ReturnType<typeof lerFicha>;
+// Apenas habilita o formulário; a RPC revalida o contrato e as parcelas sob trava.
+export function podeSolicitarCompra(f:FichaLocacao):boolean{
+  const p=f.preparacao;
+  if(!p||p.pedido||f.situacao!=="ativo"||f.modalidade===null||p.previstas<3||p.previstas>36)return false;
+  const mensalidades=f.parcelas.filter(m=>m.tipo==="mensalidade");
+  if(mensalidades.length!==p.previstas)return false;
+  for(let n=1;n<=p.previstas;n++){
+    const ps=mensalidades.filter(m=>m.numero===n);
+    if(ps.length!==1)return false;
+    if(n<p.previstas?ps[0]!.situacao!=="paga":!["aberta","paga"].includes(ps[0]!.situacao))return false;
+  }
+  return true;
+}
+
 function erro(codigo:string|undefined):Leitura<never>{
   return {estado:codigo==="PGRST202"||codigo==="42883"?"indisponivel":"falha"};
 }

@@ -5,7 +5,7 @@ import { brl } from "../../lib/formato";
 import { CAMPO,INICIAL,MEIOS } from "../../lib/locacao/formularios";
 import type { PlanoLocacao } from "../../lib/locacao/planos";
 import { BuscaDeCliente } from "../clientes/BuscaDeCliente";
-import { salvarPlanoLocacao, criarPropostaLocacao, entregarLocacao, receberLocacao, cancelarPropostaLocacao } from "./acoes";
+import { salvarPlanoLocacao, criarPropostaLocacao, entregarLocacao, receberLocacao, cancelarPropostaLocacao, solicitarCompraLocacao } from "./acoes";
 const reais=(v:number)=>(v/100).toFixed(2).replace(".",",");
 export function FormularioPlano({atual=null,sku=""}:{atual?:PlanoLocacao|null;sku?:string}){
   const [e, acao, pendente] = useActionState(salvarPlanoLocacao, INICIAL);
@@ -100,5 +100,19 @@ export function FormularioCancelarProposta({contrato}:{contrato:string}){
       <label className="flex gap-2 items-start text-sm"><input type="checkbox" name="confirmacao" value="sim" required className="mt-1 size-4 accent-acao"/>Confirmei que a proposta não foi entregue e desejo cancelá-la.</label>
     </fieldset>
     <Botao type="submit" variante="secundario" disabled={pendente}>{pendente?"Cancelando…":"Cancelar proposta"}</Botao>
+  </form>;
+}
+
+export function FormularioManifestacaoCompra({contrato}:{contrato:string}){
+  const [e, acao, pendente] = useActionState(solicitarCompraLocacao, INICIAL);
+  return <form action={acao} className="space-y-3">
+    <input type="hidden" name="contrato" value={contrato}/>
+    {e.erro&&<Aviso tom="aviso">{e.erro}</Aviso>}
+    <Aviso tom="aviso">Registre somente a manifestação expressa do cliente. Este pedido aguarda conferência: não cobra valor residual, não transfere propriedade, não libera o gerenciamento do aparelho.</Aviso>
+    <fieldset disabled={pendente} className="space-y-3">
+      <label className="block text-sm font-medium">Referência da manifestação do cliente<input name="manifestacao" required minLength={3} maxLength={200} defaultValue={e.valores.manifestacao??""} className={CAMPO}/></label>
+      <label className="flex gap-2 items-start text-sm"><input type="checkbox" name="confirmacao" value="sim" required className="mt-1 size-4 accent-acao"/>Conferi a manifestação expressa do cliente pela opção de compra contratada.</label>
+    </fieldset>
+    <Botao type="submit" disabled={pendente}>{pendente?"Registrando…":"Registrar manifestação"}</Botao>
   </form>;
 }
