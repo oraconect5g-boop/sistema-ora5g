@@ -13,7 +13,7 @@ vi.mock("../../lib/acesso/sessao",()=>({obterSessao:async()=>({situacao:{unidade
   from:(nome:string)=>{c.consultas.push(["from",nome]);return new Consulta();},
   rpc:async(nome:string,args:unknown)=>{c.rpc.push([nome,args]);return {data:nome==="locacao_contrato"?c.ficha:c.resultado,error:c.erroRPC};}
 }})}));
-import { salvarPlanoLocacao,criarPropostaLocacao,entregarLocacao,receberLocacao } from "./acoes";
+import { salvarPlanoLocacao,criarPropostaLocacao,entregarLocacao,receberLocacao,cancelarPropostaLocacao } from "./acoes";
 import { INICIAL,lerPlano,lerProposta,lerEntrega,lerRecebimento } from "../../lib/locacao/formularios";
 const form=(campos:Record<string,string>)=>{const f=new FormData();for(const [k,v] of Object.entries(campos))f.set(k,v);return f;};
 const plano=(extra:Record<string,string>={})=>form({plano:"",sku:"TESTE-001",nome:"Plano de teste",mensalidade:"99,90",prazo:"12",caucao:"200,00",multa:"0",juros:"0",versao:"v1",modalidade:"incluido_na_ultima",compra:"20,00",ativo:"nao",motivo:"Cadastro de teste",...extra});
@@ -111,5 +111,31 @@ describe("registro manual das mensalidades",()=>{
   it("resultado divergente não apresenta sucesso nem repete a operação",async()=>{
     c.permissoes.add("locacao.gerir");c.ficha=ficha();c.resultado={id:ITEM,parcelas:1,valor_centavos:19980};
     expect((await receberLocacao(INICIAL,recebimento([P2,P3],{valor:"199,80"}))).erro).toContain("Não foi possível confirmar");expect(c.rpc).toHaveLength(2);
+  });
+});
+
+describe("cancelamento de proposta",()=>{
+  const cancelamento=(extra:Record<string,string>={})=>form({contrato:ID,motivo:"Desistência fictícia",confirmacao:"sim",...extra});
+  it("sem permissão, motivo ou confirmação não chama o banco",async()=>{
+    expect((await cancelarPropostaLocacao(INICIAL,cancelamento())).erro).toContain("não autorizada");
+    c.permissoes.add("locacao.vender");
+    expect((await cancelarPropostaLocacao(INICIAL,cancelamento({motivo:""}))).erro).toContain("motivo");
+    expect((await cancelarPropostaLocacao(INICIAL,cancelamento({confirmacao:"nao"}))).erro).toContain("confirme");
+    expect(c.rpc).toEqual([]);
+  });
+  it("vendedor e gerência enviam somente a RPC de cancelamento, sob autorização do banco",async()=>{
+    c.permissoes.add("locacao.vender");c.resultado="cancelado";
+    await expect(cancelarPropostaLocacao(INICIAL,cancelamento())).rejects.toThrow("redirect:/locacoes/"+ID);
+    c.permissoes=new Set(["locacao.gerir"]);
+    await expect(cancelarPropostaLocacao(INICIAL,cancelamento())).rejects.toThrow("redirect:/locacoes/"+ID);
+    expect(c.rpc).toEqual(Array(2).fill(["locacao_contrato_cancelar",{p_contrato:ID,p_motivo:"Desistência fictícia"}]));
+  });
+  it("recusa contrato entregue, não repete nem inventa sucesso",async()=>{
+    c.permissoes.add("locacao.gerir");c.erroRPC={code:"OR092"};
+    expect((await cancelarPropostaLocacao(INICIAL,cancelamento())).erro).toContain("estado atual");
+    expect(c.rpc).toHaveLength(1);
+    c.erroRPC=null;c.resultado="ativo";
+    expect((await cancelarPropostaLocacao(INICIAL,cancelamento())).erro).toContain("Não foi possível confirmar");
+    expect(c.rpc).toHaveLength(2);
   });
 });

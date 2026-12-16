@@ -88,9 +88,11 @@ describe("entrada nas operações de locação",()=>{
     cenario.permissoes.add("locacao.vender");
     cenario.dados={...ficha(),situacao:"proposta",parcelas:[],preparacao_transferencia:null};
     expect(await detalhe()).toContain("Registrar entrega");
+    expect(await detalhe()).toContain("Cancelar proposta");
     expect(await detalhe()).not.toContain("Registrar recebimento");
     cenario.dados={...ficha(),preparacao_transferencia:null};
     expect(await detalhe()).not.toContain("Registrar entrega");
+    expect(await detalhe()).not.toContain("Cancelar proposta");
     cenario.permissoes=new Set(["locacao.gerir"]);
     const f=ficha();cenario.dados={...f,parcelas:[{...f.parcelas[0],situacao:"aberta",valor_pago_centavos:null}]};
     expect(await detalhe()).toContain("Registrar recebimento");

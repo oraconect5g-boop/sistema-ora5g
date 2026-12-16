@@ -4,7 +4,7 @@ import { obterSessao } from "../../lib/acesso/sessao";
 import { permite } from "../../lib/acesso/molde";
 import { ehUuid } from "../../lib/acesso/regras";
 import { ehObjeto } from "../../lib/leitura-do-banco";
-import { lerPlano,lerProposta,lerEntrega,lerRecebimento,erroLocacao,falhar,type EstadoLocacao } from "../../lib/locacao/formularios";
+import { lerPlano,lerProposta,lerEntrega,lerRecebimento,lerCancelamento,erroLocacao,falhar,type EstadoLocacao } from "../../lib/locacao/formularios";
 import { consultarFicha } from "../../lib/locacao/consulta";
 const PLANO=["nome","sku","mensalidade","prazo","caucao","multa","juros","versao","modalidade","compra","ativo","motivo"];
 export async function salvarPlanoLocacao(_e:EstadoLocacao,f:FormData):Promise<EstadoLocacao>{
@@ -67,5 +67,18 @@ export async function receberLocacao(_e:EstadoLocacao,f:FormData):Promise<Estado
     if(r.error)return erro(erroLocacao(r.error.code));
     if(!ehObjeto(r.data)||!ehUuid(r.data.id)||r.data.parcelas!==l.parcelas.length||r.data.valor_centavos!==l.valor)return erro(erroLocacao());
   }
+  redirect("/locacoes/"+l.contrato);
+}
+
+export async function cancelarPropostaLocacao(_e:EstadoLocacao,f:FormData):Promise<EstadoLocacao>{
+  const sessao=await obterSessao({exigirLoja:true});
+  const erro=(msg:string)=>falhar(f,msg,["motivo"]);
+  if(!permite(sessao,"locacao.vender")&&!permite(sessao,"locacao.gerir"))return erro(erroLocacao("42501"));
+  let l:ReturnType<typeof lerCancelamento>;try{l=lerCancelamento(f);}catch{return erro("Informe o motivo e confirme o cancelamento da proposta.");}
+  // A RPC confere autoria/gerência, loja, estado e trava do contrato.
+  // Não cancela contrato entregue, não estorna nem altera estoque.
+  const r=await sessao.supabase.rpc("locacao_contrato_cancelar",{p_contrato:l.contrato,p_motivo:l.motivo});
+  if(r.error)return erro(erroLocacao(r.error.code));
+  if(r.data!=="cancelado")return erro(erroLocacao());
   redirect("/locacoes/"+l.contrato);
 }

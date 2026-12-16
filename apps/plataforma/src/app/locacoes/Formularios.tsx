@@ -5,7 +5,7 @@ import { brl } from "../../lib/formato";
 import { CAMPO,INICIAL,MEIOS } from "../../lib/locacao/formularios";
 import type { PlanoLocacao } from "../../lib/locacao/planos";
 import { BuscaDeCliente } from "../clientes/BuscaDeCliente";
-import { salvarPlanoLocacao, criarPropostaLocacao, entregarLocacao, receberLocacao } from "./acoes";
+import { salvarPlanoLocacao, criarPropostaLocacao, entregarLocacao, receberLocacao, cancelarPropostaLocacao } from "./acoes";
 const reais=(v:number)=>(v/100).toFixed(2).replace(".",",");
 export function FormularioPlano({atual=null,sku=""}:{atual?:PlanoLocacao|null;sku?:string}){
   const [e, acao, pendente] = useActionState(salvarPlanoLocacao, INICIAL);
@@ -86,5 +86,19 @@ export function FormularioRecebimento({contrato,parcelas,hoje}:{contrato:string;
       <label className="flex gap-2 items-start text-sm"><input type="checkbox" name="confirmacao" value="sim" required className="mt-1 size-4 accent-acao"/>Conferi o recebimento, seu comprovante e as mensalidades selecionadas.</label>
     </fieldset>
     <Botao type="submit" disabled={pendente||escolhidas.length===0}>{pendente?"Registrando…":"Registrar recebimento"}</Botao>
+  </form>;
+}
+
+export function FormularioCancelarProposta({contrato}:{contrato:string}){
+  const [e, acao, pendente] = useActionState(cancelarPropostaLocacao, INICIAL);
+  return <form action={acao} className="space-y-3">
+    <input type="hidden" name="contrato" value={contrato}/>
+    {e.erro&&<Aviso tom="aviso">{e.erro}</Aviso>}
+    <Aviso tom="aviso" titulo="Cancelar somente a proposta">Esta operação encerra a proposta sem entrega. Não devolve valores, não movimenta estoque e não cancela contratos já entregues.</Aviso>
+    <fieldset disabled={pendente} className="space-y-3">
+      <label className="block text-sm font-medium">Motivo do cancelamento<input name="motivo" required minLength={3} maxLength={300} defaultValue={e.valores.motivo??""} className={CAMPO}/></label>
+      <label className="flex gap-2 items-start text-sm"><input type="checkbox" name="confirmacao" value="sim" required className="mt-1 size-4 accent-acao"/>Confirmei que a proposta não foi entregue e desejo cancelá-la.</label>
+    </fieldset>
+    <Botao type="submit" variante="secundario" disabled={pendente}>{pendente?"Cancelando…":"Cancelar proposta"}</Botao>
   </form>;
 }

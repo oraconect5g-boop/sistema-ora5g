@@ -60,6 +60,10 @@ export function lerRecebimento(f:FormData){
   if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==dia||campo(f,"confirmacao",3,3)!=="sim")return falha();
   return {contrato,parcelas:parcelas as string[],meio,dia,referencia:campo(f,"referencia",3,120),valor:reais(f,"valor",1,4000000)};
 }
+export function lerCancelamento(f:FormData){
+  if(campo(f,"confirmacao",3,3)!=="sim")return falha();
+  return {contrato:uuid(f,"contrato"),motivo:campo(f,"motivo",3,300)};
+}
 export function erroLocacao(code?:string){
   switch(code){
     case "42501":case "P0002":return "Registro não encontrado ou operação não autorizada nesta loja.";

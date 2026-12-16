@@ -699,3 +699,22 @@ it("jornada das novas telas: consulta SKU/IMEI com RLS, proposta, entrega e rece
   expect(await item(itens.a1)).toMatchObject({situacao:"locado",em_estoque:false});
   expect(await um<{v:number}>("select count(*)::int as v from privado.locacao_recebimentos where contrato_id=$1",[c.id])).toEqual({v:2});
 });
+
+it("cancelamento da proposta preserva o estoque, não gera recebimento e permite outra proposta",async()=>{
+  const plano=await planoDoDono();
+  const ana=await naLoja(ids.vendedorA,ids.lojaA),dono=await naLoja(ids.dono,ids.lojaA);
+  const cliente=await clienteDaRede(ana);
+  const c=await comoLoja<Contrato>(ana,CRIAR,[cliente,plano,itens.a1,10,chave("proposta")]);
+  const sql="select public.locacao_contrato_cancelar($1,$2) as v";
+  const antes=await um<{v:number}>("select count(*)::int as v from public.estoque_movimentos where item_serializado_id=$1",[itens.a1]);
+  expect(await recusa(await naLoja(ids.gerenteB,ids.lojaB),sql,[c.id,"Desistência fictícia"])).toBe("P0002");
+  expect(await comoLoja(ana,sql,[c.id,"Desistência fictícia"])).toBe("cancelado");
+  expect(await comoLoja(dono,sql,[c.id,"Desistência fictícia"])).toBe("cancelado");
+  expect(await parcelas(c.id)).toEqual([]);
+  expect(await um<{v:number}>("select count(*)::int as v from privado.locacao_recebimentos where contrato_id=$1",[c.id])).toEqual({v:0});
+  expect(await item(itens.a1)).toMatchObject({situacao:"disponivel",em_estoque:true});
+  expect(await um<{v:number}>("select count(*)::int as v from public.estoque_movimentos where item_serializado_id=$1",[itens.a1])).toEqual(antes);
+  expect(await recusa(ana,ENTREGAR,[c.id,"TERMO-FICTICIO",PAGO])).toBe("OR092");
+  const novo=await comoLoja<Contrato>(ana,CRIAR,[cliente,plano,itens.a1,10,chave("nova-proposta")]);
+  expect(novo.situacao).toBe("proposta");expect(novo.id).not.toBe(c.id);
+});

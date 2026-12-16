@@ -8,7 +8,7 @@ import { ehUuid } from "../../../lib/acesso/regras";
 import { obterSessao } from "../../../lib/acesso/sessao";
 import { brl } from "../../../lib/formato";
 import { consultarFicha,dataLocacao,SITUACOES } from "../../../lib/locacao/consulta";
-import { FormularioEntrega,FormularioRecebimento } from "../Formularios";
+import { FormularioEntrega,FormularioRecebimento,FormularioCancelarProposta } from "../Formularios";
 export const metadata:Metadata={title:"Contrato de locação"};
 export const dynamic="force-dynamic";
 const BLOQUEIOS:Record<string,string>={
@@ -35,6 +35,7 @@ export default async function ContratoLocacao({params}:{params:Promise<{id:strin
     <div className="mt-4 grid gap-4">
       <Cartao titulo="Contrato" icone={Smartphone}><ListaDados itens={[["Aparelho",f.aparelho],["IMEI",f.imei],["Situação",<Selo tom="neutro">{SITUACOES[f.situacao]}</Selo>],["Mensalidade",brl(f.mensalidade)],["Caução contratada",brl(f.caucao)],["Opção de compra",f.modalidade===null?"Não contratada":f.modalidade==="incluido_na_ultima"?"Incluída na última mensalidade":"Residual separado"],["Valor de exercício",f.preco===null?"—":brl(f.preco)]]}/></Cartao>
       {f.situacao==="proposta"&&permite(sessao,"locacao.vender")&&<Cartao titulo="Registrar entrega"><FormularioEntrega contrato={f.id} total={f.caucao+f.mensalidade}/></Cartao>}
+      {f.situacao==="proposta"&&(gerencia||permite(sessao,"locacao.vender"))&&<Cartao titulo="Cancelar proposta"><FormularioCancelarProposta contrato={f.id}/></Cartao>}
       <Cartao titulo="Parcelas" subtitulo="Situação registrada no sistema; não representa conciliação bancária.">
         <Tabela legenda="Parcelas do contrato" colunas={["Parcela","Vencimento","Valor","Situação","Pago registrado"]} alinharDireita={[2,4]}>
           {f.parcelas.map(m=><tr key={m.id}><Celula>{m.tipo==="caucao"?"Caução":"Mensalidade "+m.numero}</Celula><Celula>{dataLocacao(m.vencimento)}</Celula><Celula className="text-right numeros">{brl(m.valor)}</Celula><Celula>{({aberta:"Aberta",paga:"Paga registrada",cancelada:"Cancelada"} as Record<string,string>)[m.situacao]}</Celula><Celula className="text-right numeros">{m.pago===null?"—":brl(m.pago)}</Celula></tr>)}
