@@ -45,7 +45,7 @@ const FISICOS = new Set(["aparelho", "chip", "acessorio"]);
 const final = (texto: string | null) => (texto ? `•••• ${texto.slice(-6)}` : "");
 // O link de pagamento não existe no PDV: "a compra online é que tem link de pagamento" (o proprietário, 18/11). PAY-015a: o
 // Pix pela Asaas também não se declara: o banco põe a linha de cada QR pago (o cartão "Pix pela Asaas", abaixo do carrinho).
-const MEIOS_DA_LOJA = (Object.keys(MEIOS) as (keyof typeof MEIOS)[]).filter((m) => !MEIOS_SO_DO_BANCO.includes(m));
+const MEIOS_DA_LOJA = (Object.keys(MEIOS) as (keyof typeof MEIOS)[]).filter((m) => !MEIOS_SO_DO_BANCO.includes(m) && m !== "payjoy" && m !== "aiva");
 // PDV-c: as formas que o botão "Adicionar forma de pagamento" oferece, com o que cada uma pede.
 const OPCOES_DE_PAGAMENTO: OpcaoDeMeio[] = MEIOS_DA_LOJA.filter((m) => !PROVEDOR_DO_MEIO[m]).map((m) => ({
   meio: m, nome: MEIOS[m].nome, financeira: MEIOS[m].financeira, comprovante: MEIOS[m].comprovante, maximoDeParcelas: MAXIMO_DE_PARCELAS[m] ?? null,

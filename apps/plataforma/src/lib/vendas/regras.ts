@@ -4,6 +4,7 @@ import { CARTAO_POR_PROVEDOR, ehBandeira, politicaDoCartao, type Bandeira, type 
 import { MAXIMO_DE_PARCELAS, MEIOS, MEIOS_SO_DO_BANCO, ehMeioDaEntrada, type MeioPagamento, lerReais } from "@ora5g/dominio";
 
 export const ERROS_DA_VENDA = {
+  financeiras_encerradas: "Novas contratações PayJoy e Aiva foram encerradas. Escolha outra forma de pagamento.",
   sem_estoque: "Não há quantidade suficiente nesta loja.",
   indisponivel: "Este aparelho ou chip não está disponível (já reservado, vendido ou com a reserva vencida). Tire e coloque de novo.",
   outra_loja: "Este IMEI/ICCID é de outra loja.",
@@ -68,7 +69,7 @@ const DO_BANCO: Record<string, ErroDaVenda> = {
   OR008: "sem_caixa", OR009: "pagamento", OR010: "aprovacao", "42501": "sem_permissao", P0002: "nao_encontrado",
   "22023": "dados", "23505": "ja_aberto", "23514": "limite", OR013: "connect", OR015: "nota_emitida", OR016: "financiada", OR017: "com_devolucao", OR018: "vale",
   OR032: "os_cobrada", OR038: "loja_sem_cnpj", OR043: "deposito", OR048: "pago_pelo_site", OR058: "pix_desligado", OR059: "pix_esperando",
-  OR075: "desistencia_do_site", OR080: "defeitos",
+  OR075: "desistencia_do_site", OR080: "defeitos", OR093: "financeiras_encerradas",
 };
 export function erroDaVenda(erro: { code?: string } | null | undefined): ErroDaVenda {
   const codigo = erro?.code;
