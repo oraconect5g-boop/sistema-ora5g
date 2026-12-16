@@ -111,3 +111,16 @@ it("duas compensações simultâneas do mesmo numerário registram uma única sa
   expect(await ler<number>("select count(*)::int as v from privado.locacao_recebimentos_desfeitos where recebimento_id=$1",[r.id])).toBe(1);
   expect(await ler<number>("select count(*)::int as v from public.locacao_parcelas where id=any($1::uuid[]) and situacao='aberta'",[ps])).toBe(2);
 });
+
+it("restituições concorrentes não excedem a caução e replay não duplica caixa",async()=>{
+  await chamar(admin,dono,"select public.locacao_contrato_devolver($1,'seminovo','Retorno fictício') as v",[c2]);
+  const sql="select public.locacao_caucao_restituir($1,$2,$3,$4,$5::date,$6,$7,$8) as v";
+  const args=(v:number,ref:string,key:string)=>[c2,v,"dinheiro",ref,hoje,"Restituição fictícia","AUT-CONC",key];
+  const antes=await saldo();
+  const d=await disputa<Resultado>(sql,args(12000,"CAUCAO-CONC-1","caucao-conc-1"),sql,args(9000,"CAUCAO-CONC-2","caucao-conc-2"));
+  expect(d.primeiro).toMatchObject({repetida:false,valor_centavos:12000});
+  expect(d.fim).toEqual({erro:"22023"});
+  expect(await chamar(admin,dono,sql,args(12000,"CAUCAO-CONC-1","caucao-conc-1"))).toMatchObject({repetida:true});
+  expect(await saldo()).toBe(antes-12000);
+  expect(await ler<number>("select sum(valor_centavos)::int as v from privado.locacao_caucoes_restituidas where contrato_id=$1",[c2])).toBe(12000);
+});

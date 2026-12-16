@@ -11,6 +11,7 @@
 // T5e) também entraram à mão, antes de a migration ser aplicada: gere de novo depois de aplicar.
 // LOC-c (locacao_recebimento_agrupado): assinatura conferida na migration local; regenerar após aplicação.
 // LOC-d (locacao_recebimento_compensar): assinatura local; regenerar após aplicação.
+// LOC-e (locacao_caucao_restituir): assinatura local; regenerar após aplicação.
 export type Json =
   | string
   | number
@@ -10809,6 +10810,19 @@ export type Database = {
           p_motivo: string
           p_recebimento: string
           p_tipo: string
+        }
+        Returns: Json
+      }
+      locacao_caucao_restituir: {
+        Args: {
+          p_autorizacao: string
+          p_chave: string
+          p_contrato: string
+          p_meio: string
+          p_motivo: string
+          p_referencia: string
+          p_restituido_em: string
+          p_valor_centavos: number
         }
         Returns: Json
       }

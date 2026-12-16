@@ -441,3 +441,63 @@ describe("LOC-d — compensação integral",()=>{
     expect((await db.query("select recebimento_id from privado.locacao_recebimentos_desfeitos")).rows).toEqual([]);
   });
 });
+
+describe("LOC-e — restituição de caução",()=>{
+  const SQL="select public.locacao_caucao_restituir($1,$2,$3,$4,$5::date,$6,$7,$8) as v";
+  const devolver="select public.locacao_contrato_devolver($1,'seminovo','Aparelho conferido em teste') as v";
+  async function preparar(){
+    const {ana,contrato}=await contratoAtivo();
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    const gerente=await naLoja(ids.gerenteB,ids.lojaB);
+    const hoje=(await um<{v:string}>("select privado.locacao_hoje()::text as v")).v;
+    const args=[contrato,12000,"pix","CAUCAO-01",hoje,"Restituição autorizada","TERMO-FICTICIO-01",chave("caucao")];
+    return {ana,dono,gerente,contrato,hoje,args};
+  }
+  it("somente após retorno e autorização: restitui em partes até a caução recebida, sem reabrir a obrigação",async()=>{
+    const {ana,dono,gerente,contrato,args}=await preparar();
+    expect(await recusa(dono,SQL,args)).toBe("OR092");
+    await comoLoja(gerente,devolver,[contrato]);
+    expect(await recusa(ana,SQL,args)).toBe("P0002");
+    expect(await recusa(gerente,SQL,args)).toBe("P0002");
+    const r=await comoLoja<{id:string}>(dono,SQL,args);
+    expect(r).toMatchObject({repetida:false,valor_centavos:12000});
+    expect(await comoLoja(dono,SQL,args)).toMatchObject({id:r.id,repetida:true});
+    expect(await recusa(dono,SQL,[args[0],13000,...args.slice(2)])).toBe("OR004");
+    const outra=(v:number,ref:string)=>[contrato,v,"pix",ref,args[4],args[5],args[6],chave("caucao")];
+    expect(await recusa(dono,SQL,outra(8001,"CAUCAO-02"))).toBe("22023");
+    expect(await recusa(dono,SQL,outra(8000,"CAUCAO-01"))).toBe("OR004");
+    expect(await comoLoja(dono,SQL,outra(8000,"CAUCAO-02"))).toMatchObject({repetida:false,valor_centavos:8000});
+    expect(await recusa(dono,SQL,outra(1,"CAUCAO-03"))).toBe("22023");
+    expect((await parcelas(contrato)).find(p=>p.tipo==="caucao")).toMatchObject({situacao:"paga",valor_centavos:20000});
+    const ficha=await comoLoja<{caucao_restituicoes:{valor_centavos:number}[]}>(dono,"select public.locacao_contrato($1) as v",[contrato]);
+    expect(ficha.caucao_restituicoes.map(x=>x.valor_centavos).sort((a,b)=>a-b)).toEqual([8000,12000]);
+    expect((await comoLoja<{caucao_restituicoes:unknown[]}>(ana,"select public.locacao_contrato($1) as v",[contrato])).caucao_restituicoes).toEqual([]);
+  });
+  it("restituição em dinheiro exige saldo, gera uma saída única e preserva a entrada original",async()=>{
+    const {dono,contrato,args}=await preparar();
+    await comoLoja(dono,devolver,[contrato]);
+    args[2]="dinheiro";
+    expect(await recusa(dono,SQL,args)).toBe("OR008");
+    const cx=await comoLoja<string>(dono,"select public.abrir_caixa(10000,$1) as v",[chave("caixa")]);
+    expect(await recusa(dono,SQL,args)).toBe("23514");
+    await comoLoja(dono,"select public.movimentar_caixa('suprimento',10000,'Fundo fictício',$1) as v",[chave("suprimento")]);
+    const r=await comoLoja<{id:string}>(dono,SQL,args);
+    expect(await comoLoja(dono,SQL,args)).toMatchObject({id:r.id,repetida:true});
+    expect((await um<{v:number}>("select sum(valor_centavos)::int as v from public.caixa_movimentos where caixa_id=$1",[cx])).v).toBe(8000);
+    expect((await db.query("select m.valor_centavos::int as valor from privado.locacao_caucoes_restituidas d join public.caixa_movimentos m on m.id=d.caixa_movimento_id where d.id=$1",[r.id])).rows).toEqual([{valor:-12000}]);
+    expect((await db.query("select sum(valor_centavos)::int as v from privado.locacao_recebimentos where contrato_id=$1",[contrato])).rows).toEqual([{v:29990}]);
+    const fechamento=await linhas<{diferenca:string}>(dono,"select * from public.fechar_caixa(8000,null)");
+    expect(Number(fechamento[0]?.diferenca)).toBe(0);
+  });
+  it("recusa ausência de autorização/comprovante e não permite alterar o livro de restituições",async()=>{
+    const {dono,contrato,args}=await preparar();
+    await comoLoja(dono,devolver,[contrato]);
+    const semAut=[...args];semAut[6]="";
+    expect(await recusa(dono,SQL,semAut)).toBe("22023");
+    const semProva=[...args];semProva[3]="";
+    expect(await recusa(dono,SQL,semProva)).toBe("22023");
+    const r=await comoLoja<{id:string}>(dono,SQL,args);
+    expect(await erroDe(()=>db.query("update privado.locacao_caucoes_restituidas set valor_centavos=1 where id=$1",[r.id]))).toBe("42501");
+    expect(await recusa(dono,"select * from privado.locacao_caucoes_restituidas")).toBe("42501");
+  });
+});
