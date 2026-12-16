@@ -292,10 +292,35 @@ export class ClienteAsaas {
   /** PAY-015a: as cobranças criadas pelo pagamento do QR (o filtro pixQrCodeId), no formato que o banco confere. */
   async cobrancasDoQr(qrId: string): Promise<ConsultaDoQr | "falha"> {
     if (!ID.test(qrId)) return "falha";
-    const r = await this.pedir("GET", `/payments?pixQrCodeId=${encodeURIComponent(qrId)}&limit=10`);
-    const c = corpoDe(r);
-    if (r.tipo !== "resposta" || r.status !== 200 || !c || !Array.isArray(c.data)) return "falha";
-    const cobrancas = (c.data as Record<string, unknown>[]).filter((x) => x && x.pixQrCodeId === qrId && x.deleted !== true);
+    // A primeira página não prova ausência de cobrança. Validar cobertura e identidade
+    // de todas as páginas; qualquer lacuna impede confirmação ou cancelamento por ausência.
+    const cobrancas: Record<string, unknown>[] = [];
+    const vistos = new Set<string>();
+    let total: number | undefined;
+    let completa = false;
+    const limite = 10;
+    for (let pagina = 0; pagina < PAGINAS_DE_COBRANCAS; pagina++) {
+      const offset = pagina * limite;
+      const r = await this.pedir("GET", `/payments?pixQrCodeId=${encodeURIComponent(qrId)}&limit=${limite}${offset ? "&offset=" + offset : ""}`);
+      const c = corpoDe(r);
+      if (r.tipo !== "resposta" || r.status !== 200 || !c || !Array.isArray(c.data)) return "falha";
+      if (typeof c.hasMore !== "boolean" || typeof c.totalCount !== "number" ||
+          !Number.isSafeInteger(c.totalCount) || c.totalCount < 0 ||
+          (total !== undefined && total !== c.totalCount) ||
+          (c.offset !== undefined && c.offset !== offset) || (c.limit !== undefined && c.limit !== limite) ||
+          c.data.length > limite || offset + c.data.length > c.totalCount ||
+          c.hasMore !== (offset + c.data.length < c.totalCount) ||
+          (c.hasMore && c.data.length !== limite)) return { situacao: "desconhecida" };
+      total = c.totalCount;
+      for (const x of c.data as Record<string, unknown>[]) {
+        if (!x || typeof x !== "object" || Array.isArray(x) || x.pixQrCodeId !== qrId ||
+            typeof x.id !== "string" || !ID.test(x.id) || vistos.has(x.id)) return { situacao: "desconhecida" };
+        vistos.add(x.id);
+        if (x.deleted !== true) cobrancas.push(x);
+      }
+      if (!c.hasMore) { completa = vistos.size === total; break; }
+    }
+    if (!completa) return { situacao: "desconhecida" };
     const contam = cobrancas.map((x) => ({ x, situacao: typeof x.status === "string" ? situacaoDaAsaas(x.status, false, x) : "desconhecida" as const }))
       .filter((y) => y.situacao !== "pendente");
     if (contam.length === 0) return { situacao: "nenhum" };

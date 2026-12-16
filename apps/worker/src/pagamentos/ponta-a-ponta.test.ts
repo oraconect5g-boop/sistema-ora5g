@@ -72,7 +72,8 @@ beforeAll(async () => {
       const doQr = /^\/v3\/payments\?pixQrCodeId=([A-Za-z0-9_]+)&limit=10$/.exec(caminho);
       if (req.method === "GET" && doQr) {
         const qr = doQr[1] as string;
-        return json(200, { object: "list", data: (asaas.cobrancasDoQr.get(qr) ?? []).map((x) => ({ object: "payment", ...x, pixQrCodeId: qr, deleted: false })) });
+        const data = (asaas.cobrancasDoQr.get(qr) ?? []).map((x) => ({ object: "payment", ...x, pixQrCodeId: qr, deleted: false }));
+        return json(200, { object: "list", data, totalCount: data.length, hasMore: false, limit: 10, offset: 0 });
       }
       const excluir = /^\/v3\/pix\/qrCodes\/static\/([A-Za-z0-9_]+)$/.exec(caminho);
       if (req.method === "DELETE" && excluir) {

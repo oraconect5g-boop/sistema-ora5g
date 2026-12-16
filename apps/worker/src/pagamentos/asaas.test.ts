@@ -212,22 +212,53 @@ describe("o Pix do caixa na Asaas (PAY-015a)", () => {
     expect(await cliente().criarQrEstatico(QR)).toEqual({ tipo: "desconhecido", motivo: "resposta da Asaas fora da forma" });
   });
 
-  it("as cobranças do QR (o filtro pixQrCodeId): paga, estornada, nenhuma (ou só pendente), e o fora do normal como desconhecida", async () => {
+  it("as cobranças do QR: paga, estornada, nenhuma, pendente e divergências", async () => {
     const cobranca = (id: string, status: string, value = 79.9) => ({ object: "payment", id, status, value, billingType: "PIX", pixQrCodeId: "qr1", deleted: false });
-    responder = json(200, { object: "list", hasMore: false, totalCount: 1, data: [cobranca("pay_1", "RECEIVED")] });
-    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao: "pago", id_no_provedor: "pay_1", valor_centavos: 7_990 });
-    expect(recebidos[0]).toMatchObject({ metodo: "GET", caminho: "/v3/payments?pixQrCodeId=qr1&limit=10" });
-    responder = json(200, { data: [cobranca("pay_1", "REFUNDED")] });
-    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao: "estornado", id_no_provedor: "pay_1", valor_centavos: 7_990 });
-    responder = json(200, { data: [] });
-    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao: "nenhum" });
-    responder = json(200, { data: [cobranca("pay_1", "PENDING"), { ...cobranca("pay_9", "RECEIVED"), pixQrCodeId: "outro" }] });
-    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao: "nenhum" });
-    responder = json(200, { data: [cobranca("pay_1", "RECEIVED"), cobranca("pay_2", "RECEIVED")] });
-    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao: "desconhecida" });
-    responder = json(200, { data: [cobranca("pay_1", "CHARGEBACK_REQUESTED")] });
-    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao: "desconhecida" });
-    responder = json(503, {});
+    const lista = (data: unknown[]) => json(200,{ object:"list",hasMore:false,totalCount:data.length,data });
+    responder = lista([cobranca("pay_1","RECEIVED")]);
+    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao:"pago",id_no_provedor:"pay_1",valor_centavos:7_990 });
+    expect(recebidos[0]).toMatchObject({ metodo:"GET",caminho:"/v3/payments?pixQrCodeId=qr1&limit=10" });
+    responder = lista([cobranca("pay_1","REFUNDED")]);
+    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao:"estornado",id_no_provedor:"pay_1",valor_centavos:7_990 });
+    for (const data of [[],[cobranca("pay_1","PENDING")]]) {
+      responder=lista(data);expect(await cliente().cobrancasDoQr("qr1")).toEqual({situacao:"nenhum"});
+    }
+    for (const data of [
+      [cobranca("pay_1","PENDING"),{...cobranca("pay_9","RECEIVED"),pixQrCodeId:"outro"}],
+      [cobranca("pay_1","RECEIVED"),cobranca("pay_2","RECEIVED")],
+      [cobranca("pay_1","CHARGEBACK_REQUESTED")],
+      [null],[{...cobranca("pay_1","RECEIVED"),id:"ruim com espaço"}],
+    ]) {responder=lista(data);expect(await cliente().cobrancasDoQr("qr1")).toEqual({situacao:"desconhecida"});}
+    responder=json(503,{});expect(await cliente().cobrancasDoQr("qr1")).toBe("falha");
+  });
+
+  it("consulta a segunda página antes de afirmar ausência ou pagamento único", async () => {
+    const cobranca=(i:number,status="PENDING")=>({id:"pay_"+i,status,value:79.9,pixQrCodeId:"qr1",deleted:false});
+    const primeira=Array.from({length:10},(_,i)=>cobranca(i));
+    responder=(req,res)=>req.url?.includes("offset=10")
+      ?json(200,{data:[cobranca(10,"RECEIVED")],totalCount:11,hasMore:false,limit:10,offset:10})(req,res)
+      :json(200,{data:primeira,totalCount:11,hasMore:true,limit:10,offset:0})(req,res);
+    expect(await cliente().cobrancasDoQr("qr1")).toEqual({situacao:"pago",id_no_provedor:"pay_10",valor_centavos:7990});
+    expect(recebidos.map(r=>r.caminho)).toEqual(["/v3/payments?pixQrCodeId=qr1&limit=10","/v3/payments?pixQrCodeId=qr1&limit=10&offset=10"]);
+    primeira[0]=cobranca(0,"RECEIVED");
+    expect(await cliente().cobrancasDoQr("qr1")).toEqual({situacao:"desconhecida"});
+  });
+
+  it("página incompleta, total instável ou identidade repetida nunca significam ausência",async()=>{
+    const primeira=Array.from({length:10},(_,i)=>({id:"pay_"+i,status:"PENDING",value:79.9,pixQrCodeId:"qr1",deleted:false}));
+    for(const corpo of [
+      {data:[]},{data:[],totalCount:1,hasMore:false},{data:[],totalCount:11,hasMore:true},
+      {data:primeira,totalCount:11,hasMore:false},{data:[],totalCount:0,hasMore:"false"},
+    ]){responder=json(200,corpo);expect(await cliente().cobrancasDoQr("qr1")).toEqual({situacao:"desconhecida"});}
+    for(const segunda of [
+      {data:[primeira[0]],totalCount:11,hasMore:false},
+      {data:[],totalCount:10,hasMore:false},
+      {data:[{...primeira[0],id:"pay_10"}],totalCount:11,hasMore:false,offset:0},
+    ]) {
+      responder=(req,res)=>json(200,req.url?.includes("offset=10")?segunda:{data:primeira,totalCount:11,hasMore:true})(req,res);
+      expect(await cliente().cobrancasDoQr("qr1")).toEqual({situacao:"desconhecida"});
+    }
+    responder=(req,res)=>req.url?.includes("offset=10")?json(503,{})(req,res):json(200,{data:primeira,totalCount:11,hasMore:true})(req,res);
     expect(await cliente().cobrancasDoQr("qr1")).toBe("falha");
   });
 
