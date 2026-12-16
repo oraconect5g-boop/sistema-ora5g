@@ -1438,7 +1438,7 @@ beforeAll(async () => {
       [alvo.clienteA, alvo.planoLocacao, proposto, `mundo:locacao:proposta:${lado}`])).id;
     const contrato = (await valor<{ id: string }>(vab, "select public.locacao_contrato_criar($1, $2, $3, 10, $4) as v",
       [alvo.clienteA, alvo.planoLocacao, entregue, `mundo:locacao:contrato:${lado}`])).id;
-    await valor(vab, "select public.locacao_contrato_entregar($1, 'assinatura-do-mundo', $2::jsonb) as v", [contrato, JSON.stringify({ meio: "pix", referencia: "mundo-pix" })]);
+    await valor(vab, "select public.locacao_contrato_entregar($1, 'assinatura-do-mundo', $2::jsonb) as v", [contrato, JSON.stringify({ meio: "pix", referencia: "mundo-pix-"+lado, valor_centavos: 29_990 })]);
     alvo[`contratoLocacao${lado}`] = contrato;
     alvo[`parcelaPagaLocacao${lado}`] = (await db.query<{ id: string }>(
       "select id from public.locacao_parcelas where contrato_id = $1 and tipo = 'mensalidade' and numero = 1", [contrato])).rows[0]?.id ?? "";

@@ -51,7 +51,7 @@ const PLANO = { nome: "Galaxy A15 em 12 meses", variante_id: cat.aparelho, valor
 const SALVAR = "select public.locacao_plano_salvar($1, $2::jsonb, $3) as v";
 const CRIAR = "select public.locacao_contrato_criar($1, $2, $3, $4, $5) as v";
 const ENTREGAR = "select public.locacao_contrato_entregar($1, $2, $3::jsonb) as v";
-const PAGO = JSON.stringify({ meio: "pix", referencia: "E2E-ficticio-0001" });
+const PAGO = JSON.stringify({ meio: "pix", referencia: "E2E-ficticio-0001", valor_centavos: 29_990 });
 type Contrato = { id: string; numero: number; situacao: string; repetida?: boolean; inicio?: string; proximo_vencimento?: string };
 
 let telefones = 0;
@@ -216,5 +216,100 @@ describe("a locação de aparelhos, fase 1 (LOC-a)", () => {
     expect(await comoLoja(ana, CANCELAR, [c.id, "Cliente desistiu"])).toBe("cancelado");
     // O aparelho fica livre para outra proposta.
     expect(await comoLoja<Contrato>(ana, CRIAR, [await clienteDaRede(ana, "Outro Cliente Fictício"), plano, itens.a2, 5, chave("proposta")])).toMatchObject({ situacao: "proposta" });
+  });
+});
+
+describe("LOC-b — recebimento manual e caixa", () => {
+  const valorEntrada = 29_990;
+  const caixa = (s:Sessao) => comoLoja<string>(s,"select public.abrir_caixa(10000,$1) as v",[chave("caixa")]);
+  const saldoCaixa = async (id:string) => (await um<{v:number}>("select coalesce(sum(valor_centavos),0)::int as v from public.caixa_movimentos where caixa_id=$1 and meio='dinheiro'",[id])).v;
+  const livro = async (id:string) => (await db.query<{origem:string;valor:number;meio:string}>("select origem,valor_centavos::int as valor,meio from privado.locacao_recebimentos where contrato_id=$1 order by registrado_em,id",[id])).rows;
+  async function proposta() {
+    const plano=await planoDoDono();
+    const ana=await naLoja(ids.vendedorA,ids.lojaA);
+    const c=await comoLoja<Contrato>(ana,CRIAR,[await clienteDaRede(ana),plano,itens.a1,10,chave("proposta")]);
+    return {ana,c,plano};
+  }
+  it("sem caixa, sem valor explícito ou com valor incorreto, não entrega nem grava pagamento",async()=>{
+    const {ana,c}=await proposta();
+    const pagamento=(valor:number)=>JSON.stringify({meio:"dinheiro",referencia:"REC-ENTRADA",valor_centavos:valor});
+    expect(await recusa(ana,ENTREGAR,[c.id,"assinatura-1",JSON.stringify({meio:"dinheiro",referencia:"REC-ENTRADA"})])).toBe("22023");
+    expect(await recusa(ana,ENTREGAR,[c.id,"assinatura-1",pagamento(valorEntrada-1)])).toBe("22023");
+    expect(await recusa(ana,ENTREGAR,[c.id,"assinatura-1",pagamento(valorEntrada)])).toBe("OR008");
+    expect(await livro(c.id)).toEqual([]);
+    expect(await parcelas(c.id)).toEqual([]);
+    expect(await item(itens.a1)).toMatchObject({situacao:"disponivel",em_estoque:true});
+  });
+  it("entrega em dinheiro lança R$299,90 uma vez, aloca caução e mensalidade e recusa replay alterado",async()=>{
+    const {ana,c}=await proposta(); const cx=await caixa(ana);
+    const pagamento=JSON.stringify({meio:"dinheiro",referencia:"REC-ENTRADA",valor_centavos:valorEntrada});
+    await comoLoja(ana,ENTREGAR,[c.id,"assinatura-1",pagamento]);
+    expect(await saldoCaixa(cx)).toBe(39_990);
+    expect(await livro(c.id)).toEqual([{origem:"entrega",valor:valorEntrada,meio:"dinheiro"}]);
+    const a=(await db.query("select p.tipo,a.valor_centavos::int as valor from privado.locacao_alocacoes a join public.locacao_parcelas p on p.id=a.parcela_id where p.contrato_id=$1 order by p.tipo",[c.id])).rows;
+    expect(a).toEqual([{tipo:"caucao",valor:20_000},{tipo:"mensalidade",valor:9_990}]);
+    expect(await comoLoja(ana,ENTREGAR,[c.id,"assinatura-1",pagamento])).toMatchObject({repetida:true});
+    expect(await recusa(ana,ENTREGAR,[c.id,"assinatura-2",pagamento])).toBe("OR004");
+    expect(await saldoCaixa(cx)).toBe(39_990);
+    expect(await livro(c.id)).toHaveLength(1);
+    const fechamento=await linhas<{esperado:string;diferenca:string}>(ana,"select * from public.fechar_caixa(39990,null)");
+    expect(Number(fechamento[0]?.esperado)).toBe(39_990);
+    expect(Number(fechamento[0]?.diferenca)).toBe(0);
+  });
+  it("referência da entrada ou de parcela não pode quitar outra; reenvio exato não duplica",async()=>{
+    const {contrato}=await contratoAtivo();
+    const ps=await parcelas(contrato);
+    const p2=ps.find(p=>p.numero===2)!, p3=ps.find(p=>p.numero===3)!;
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    const hoje=(await um<{v:string}>("select privado.locacao_hoje()::text as v")).v;
+    const sql="select public.locacao_parcela_baixar($1,$2,$3,$4,$5::date) as v";
+    expect(await recusa(dono,sql,[p2.id,"pix","E2E-ficticio-0001",9990,hoje])).toBe("OR004");
+    const args=[p2.id,"pix","PIX-PARCELA-2",9990,hoje];
+    expect(await comoLoja(dono,sql,args)).toBe("paga");
+    expect(await comoLoja(dono,sql,args)).toBe("paga");
+    expect(await recusa(dono,sql,[p3.id,"pix","PIX-PARCELA-2",9990,hoje])).toBe("OR004");
+    expect((await parcelas(contrato)).find(p=>p.id===p3.id)?.situacao).toBe("aberta");
+    expect(await livro(contrato)).toHaveLength(2);
+    expect((await db.query("select sum(a.valor_centavos)::int as v from privado.locacao_alocacoes a join privado.locacao_recebimentos r on r.id=a.recebimento_id where r.contrato_id=$1",[contrato])).rows).toEqual([{v:39980}]);
+  });
+  it("baixa de mensalidade em dinheiro entra na gaveta, duplicidade falha atomicamente, desfazer caixa não é estorno",async()=>{
+    const {contrato}=await contratoAtivo();
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    const cx=await caixa(dono);
+    const ps=await parcelas(contrato), p2=ps.find(p=>p.numero===2)!,p3=ps.find(p=>p.numero===3)!;
+    const hoje=(await um<{v:string}>("select privado.locacao_hoje()::text as v")).v;
+    const sql="select public.locacao_parcela_baixar($1,$2,$3,$4,$5::date) as v";
+    const args=[p2.id,"dinheiro","REC-PARCELA-2",9990,hoje];
+    expect(await comoLoja(dono,sql,args)).toBe("paga");
+    expect(await comoLoja(dono,sql,args)).toBe("paga");
+    expect(await recusa(dono,sql,[p3.id,"dinheiro","REC-PARCELA-2",9990,hoje])).toBe("OR004");
+    expect(await saldoCaixa(cx)).toBe(19_990);
+    expect(await recusa(dono,"select public.locacao_parcela_desfazer($1,'Correção de registro')",[p2.id])).toBe("OR092");
+    expect(await saldoCaixa(cx)).toBe(19_990);
+    expect((await parcelas(contrato)).find(p=>p.id===p3.id)?.situacao).toBe("aberta");
+  });
+  it("correção de baixa Pix preserva recebimento e alocação, grava fato de desfazimento e não reutiliza referência",async()=>{
+    const {contrato}=await contratoAtivo();
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    const ps=await parcelas(contrato), p2=ps.find(p=>p.numero===2)!;
+    const hoje=(await um<{v:string}>("select privado.locacao_hoje()::text as v")).v;
+    const sql="select public.locacao_parcela_baixar($1,$2,$3,$4,$5::date) as v";
+    const args=[p2.id,"pix","PIX-CORRIGIR",9990,hoje];
+    await comoLoja(dono,sql,args);
+    const desfazer="select public.locacao_parcela_desfazer($1,'Registro incorreto, conferido') as v";
+    expect(await comoLoja(dono,desfazer,[p2.id])).toBe("aberta");
+    expect(await comoLoja(dono,desfazer,[p2.id])).toBe("aberta");
+    expect(await livro(contrato)).toHaveLength(2);
+    expect((await db.query("select motivo from privado.locacao_recebimentos_desfeitos")).rows).toEqual([{motivo:"Registro incorreto, conferido"}]);
+    expect(await recusa(dono,sql,args)).toBe("OR004");
+    expect(await recusa(dono,desfazer,[ps.find(p=>p.numero===1)!.id])).toBe("OR092");
+    expect(await comoLoja(dono,sql,[p2.id,"pix","PIX-NOVO",9990,hoje])).toBe("paga");
+    expect(await livro(contrato)).toHaveLength(3);
+  });
+  it("livro é privado, não editável, sem acesso direto ao vendedor",async()=>{
+    const {ana,contrato}=await contratoAtivo();
+    expect(await recusa(ana,"select * from privado.locacao_recebimentos")).toBe("42501");
+    expect(await erroDe(()=>db.query("update privado.locacao_recebimentos set valor_centavos=1 where contrato_id=$1",[contrato]))).toBe("42501");
+    expect(await livro(contrato)).toHaveLength(1);
   });
 });
