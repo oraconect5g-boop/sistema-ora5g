@@ -313,3 +313,52 @@ describe("LOC-b — recebimento manual e caixa", () => {
     expect(await livro(contrato)).toHaveLength(1);
   });
 });
+
+describe("LOC-c — recebimento agrupado", () => {
+  const SQL="select public.locacao_recebimento_agrupado($1,$2,$3,$4,$5::date,$6::uuid[]) as v";
+  async function preparar(){
+    const {ana,contrato,plano}=await contratoAtivo();
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    const ps=await parcelas(contrato);
+    const p2=ps.find(p=>p.numero===2)!,p3=ps.find(p=>p.numero===3)!;
+    const hoje=(await um<{v:string}>("select privado.locacao_hoje()::text as v")).v;
+    return {ana,contrato,plano,dono,p2,p3,hoje};
+  }
+  it("paga duas parcelas de R$99,90 com R$199,80, em um recebimento, sem duplicação",async()=>{
+    const {ana,contrato,dono,p2,p3,hoje}=await preparar();
+    const cx=await comoLoja<string>(dono,"select public.abrir_caixa(10000,$1) as v",[chave("caixa")]);
+    const args=[contrato,"dinheiro","REC-GRUPO",19980,hoje,[p2.id,p3.id]];
+    expect(await recusa(ana,SQL,args)).toBe("P0002");
+    expect(await recusa(dono,SQL,[contrato,"dinheiro","REC-GRUPO",9990,hoje,[p2.id,p3.id]])).toBe("22023");
+    const r=await comoLoja<{id:string}>(dono,SQL,args);
+    expect(r).toMatchObject({valor_centavos:19980,parcelas:2,repetida:false});
+    expect(await comoLoja(dono,SQL,[...args.slice(0,5),[p3.id,p2.id]])).toMatchObject({id:r.id,repetida:true});
+    expect(await recusa(dono,SQL,[contrato,"dinheiro","REC-GRUPO",19981,hoje,[p2.id,p3.id]])).toBe("OR004");
+    expect((await db.query("select valor_centavos::int as valor from privado.locacao_alocacoes where recebimento_id=$1 order by parcela_id",[r.id])).rows).toEqual([{valor:9990},{valor:9990}]);
+    expect((await um<{v:number}>("select sum(valor_centavos)::int as v from public.caixa_movimentos where caixa_id=$1",[cx])).v).toBe(29980);
+    expect(await recusa(dono,"select public.locacao_parcela_desfazer($1,'Tentativa individual')",[p2.id])).toBe("OR092");
+  });
+  it("recusa seleção duplicada, inexistente, de outra locação ou já quitada sem gravar nada",async()=>{
+    const {ana,contrato,plano,dono,p2,p3,hoje}=await preparar();
+    const outro=await comoLoja<Contrato>(ana,CRIAR,[await clienteDaRede(ana),plano,itens.a2,10,chave("proposta")]);
+    await comoLoja(ana,ENTREGAR,[outro.id,"assinatura-2",JSON.stringify({meio:"pix",referencia:"OUTRA-ENTRADA",valor_centavos:29990})]);
+    const outraParcela=(await parcelas(outro.id)).find(p=>p.numero===2)!;
+    const r=(ids:string[])=>[contrato,"pix","PIX-GRUPO",19980,hoje,ids];
+    expect(await recusa(dono,SQL,r([p2.id,p2.id]))).toBe("22023");
+    expect(await recusa(dono,SQL,r([p2.id,outraParcela.id]))).toBe("P0002");
+    expect(await recusa(dono,SQL,r([p2.id,"00000000-0000-4000-8000-000000000001"]))).toBe("P0002");
+    await comoLoja(dono,"select public.locacao_parcela_baixar($1,'pix','PIX-INDIVIDUAL',9990,$2::date) as v",[p2.id,hoje]);
+    expect(await recusa(dono,SQL,r([p2.id,p3.id]))).toBe("OR092");
+    expect((await parcelas(contrato)).find(p=>p.id===p3.id)?.situacao).toBe("aberta");
+    expect((await db.query("select id from privado.locacao_recebimentos where referencia='PIX-GRUPO'")).rows).toEqual([]);
+  });
+  it("usa a data do pagamento e os encargos já previstos no contrato, sem alocar sobra",async()=>{
+    const {contrato,dono,p2,p3,hoje}=await preparar();
+    await db.query("update public.locacao_parcelas set vencimento=privado.locacao_hoje()-15 where id=$1",[p2.id]);
+    const esperado=19980+200+50;
+    const args=[contrato,"pix","PIX-ENCARGOS",esperado,hoje,[p2.id,p3.id]];
+    expect(await recusa(dono,SQL,[contrato,"pix","PIX-ENCARGOS",esperado+1,hoje,[p2.id,p3.id]])).toBe("22023");
+    const r=await comoLoja<{id:string}>(dono,SQL,args);
+    expect((await db.query("select parcela_id,valor_centavos::int as valor from privado.locacao_alocacoes where recebimento_id=$1 order by valor_centavos",[r.id])).rows).toEqual([{parcela_id:p3.id,valor:9990},{parcela_id:p2.id,valor:10240}]);
+  });
+});
