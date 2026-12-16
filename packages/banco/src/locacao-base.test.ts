@@ -718,3 +718,22 @@ it("cancelamento da proposta preserva o estoque, não gera recebimento e permite
   const novo=await comoLoja<Contrato>(ana,CRIAR,[cliente,plano,itens.a1,10,chave("nova-proposta")]);
   expect(novo.situacao).toBe("proposta");expect(novo.id).not.toBe(c.id);
 });
+
+it("catálogo inativo permite desativar plano existente, mas não criar novo nem propor locação; replay preservado",async()=>{
+  const dono=await naLoja(ids.dono,ids.lojaA),ana=await naLoja(ids.vendedorA,ids.lojaA);
+  const plano=await planoDoDono(),cliente=await clienteDaRede(ana),k=chave("proposta");
+  const c=await comoLoja<Contrato>(ana,CRIAR,[cliente,plano,itens.a1,10,k]);
+  await db.query("update public.variantes set ativa=false where id=$1",[cat.aparelho]);
+  expect(await linhas(ana,"select * from public.locacao_planos(true)")).toEqual([]);
+  expect(await linhas(dono,"select * from public.locacao_planos(false)")).toHaveLength(1);
+  expect(await recusa(ana,CRIAR,[cliente,plano,itens.a2,10,chave("proposta")])).toBe("OR092");
+  expect(await comoLoja(ana,CRIAR,[cliente,plano,itens.a1,10,k])).toMatchObject({id:c.id,repetida:true});
+  expect(await recusa(dono,SALVAR,[null,JSON.stringify({...PLANO,nome:"Outro plano",ativo:false}),"Teste de cadastro"])).toBe("OR092");
+  expect(await recusa(dono,SALVAR,[plano,JSON.stringify({...PLANO,ativo:true}),"Teste de ativação"])).toBe("OR092");
+  expect(await comoLoja(dono,SALVAR,[plano,JSON.stringify({...PLANO,ativo:false}),"Desativação de plano"])).toBe(plano);
+  expect(await comoLoja(ana,"select public.locacao_contrato($1) as v",[c.id])).toMatchObject({situacao:"proposta",valor_mensal_centavos:9990});
+  await db.query("update public.variantes set ativa=true where id=$1",[cat.aparelho]);
+  await db.query("update public.produtos set ativo=false where id=(select produto_id from public.variantes where id=$1)",[cat.aparelho]);
+  expect(await recusa(dono,SALVAR,[plano,JSON.stringify({...PLANO,ativo:true}),"Teste produto inativo"])).toBe("OR092");
+  expect(await linhas(ana,"select * from public.locacao_planos(true)")).toEqual([]);
+});

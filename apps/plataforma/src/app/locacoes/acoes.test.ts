@@ -82,7 +82,7 @@ const P2="00000000-0000-4000-8000-000000000005",P3="00000000-0000-4000-8000-0000
 const recebimento=(ids:string[]=[P2],extra:Record<string,string>={})=>{
   const f=form({contrato:ID,meio:"pix",referencia:"REC-MENSAL",valor:"99,90",pago_em:"2026-12-16",confirmacao:"sim",...extra});ids.forEach(id=>f.append("parcelas",id));return f;
 };
-const ficha=()=>({id:ID,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",imei:"000000000000001",valor_mensal_centavos:9990,caucao_centavos:20000,
+const ficha=()=>({id:ID,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",imei:"000000000000001",valor_mensal_centavos:9990,caucao_centavos:20000,prazo_meses:3,dia_vencimento:10,multa_bp:200,juros_mes_bp:100,versao_contrato:"v1",
   opcao_compra:{modalidade:null,valor_centavos:null,transferencia_automatica:false},
   parcelas:[P2,P3].map((id,i)=>({id,tipo:"mensalidade",numero:i+2,vencimento:"2027-01-10",situacao:"aberta",valor_centavos:9990,valor_pago_centavos:null})),
   recebimentos:[],caucao_restituicoes:[],
@@ -212,4 +212,13 @@ describe("compensação e restituição de caução",()=>{
     c.resultado={id:ITEM,valor_centavos:12001,repetida:false};expect((await restituirCaucaoLocacao(INICIAL,rest())).erro).toContain("Não foi possível confirmar");
     c.erroRPC={code:"23514"};expect((await restituirCaucaoLocacao(INICIAL,rest())).erro).toContain("Saldo");
   });
+});
+
+it("edição para inativar preserva o acesso ao SKU desativado; novo ou ativo exige catálogo ativo",async()=>{
+  c.permissoes.add("locacao.planos");c.resultado=PLANO;
+  await expect(salvarPlanoLocacao(INICIAL,plano({plano:PLANO,ativo:"nao"}))).rejects.toThrow("redirect:");
+  expect(c.consultas).not.toContainEqual(["eq","ativa",true]);
+  expect(c.rpc[0]?.[1]).toMatchObject({p_plano:PLANO,p_dados:{ativo:false,variante_id:ITEM}});
+  c.consultas=[];await expect(salvarPlanoLocacao(INICIAL,plano({plano:PLANO,ativo:"sim"}))).rejects.toThrow("redirect:");
+  expect(c.consultas).toContainEqual(["eq","ativa",true]);expect(c.consultas).toContainEqual(["eq","produtos.ativo",true]);
 });

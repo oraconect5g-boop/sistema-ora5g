@@ -24,7 +24,7 @@ function texto(v:unknown):string{
   return "";
 }
 const lista=()=>[{id:C,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",valor_mensal_centavos:9990,proximo_vencimento:"2027-01-10",parcelas_em_atraso:0,em_atraso_centavos:0}];
-const ficha=()=>({id:C,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",imei:"000000000000001",valor_mensal_centavos:9990,caucao_centavos:20000,
+const ficha=()=>({id:C,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",imei:"000000000000001",valor_mensal_centavos:9990,caucao_centavos:20000,prazo_meses:3,dia_vencimento:10,multa_bp:200,juros_mes_bp:100,versao_contrato:"v1",
   opcao_compra:{modalidade:"incluido_na_ultima",valor_centavos:2000,transferencia_automatica:false},
   parcelas:[{id:P,tipo:"mensalidade",numero:1,vencimento:"2026-12-16",situacao:"paga",valor_centavos:9990,valor_pago_centavos:9990}],
   recebimentos:[],caucao_restituicoes:[],
@@ -174,4 +174,15 @@ describe("carteira de locação",()=>{
     expect(()=>lerCarteira([linha("recebido_no_mes",-1)])).toThrow();expect(()=>lerCarteira([linha("recebido_no_mes",1,0)])).toThrow();
     expect(()=>lerCarteira([linha("desconhecido",10)])).toThrow();
   });
+});
+
+it("ficha apresenta condições congeladas e falha se prazo, versão ou encargos não forem válidos",async()=>{
+  cenario.permissoes.add("locacao.vender");
+  const f={...ficha(),situacao:"proposta",parcelas:[],preparacao_transferencia:null};
+  cenario.dados=f;
+  const t=await detalhe();
+  for(const v of ["Prazo","3 meses","Dia de vencimento","Multa por atraso","2,00%","Juros mensais","1,00%","Versão do contrato","v1"])expect(t).toContain(v);
+  const invalidos=[{prazo_meses:0},{dia_vencimento:31},{multa_bp:201},{juros_mes_bp:101},{versao_contrato:""},{valor_mensal_centavos:undefined}];
+  for(const invalido of invalidos)expect(()=>lerFicha({...f,...invalido},C,false)).toThrow();
+  cenario.dados={...f,versao_contrato:""};expect(await detalhe()).toContain("Não foi possível consultar o contrato");expect(await detalhe()).not.toContain("Registrar entrega");
 });

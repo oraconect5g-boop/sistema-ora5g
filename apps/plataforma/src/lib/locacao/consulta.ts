@@ -34,9 +34,13 @@ export function lerContratos(dado:unknown){
 }
 export function lerFicha(dado:unknown,contrato:string,gerencia:boolean){
   if(!ehObjeto(dado)||id(dado,"id")!==contrato)throw new RespostaInesperada("locacao_contrato");
+  const prazo=inteiro(dado,"prazo_meses"),diaVencimento=inteiro(dado,"dia_vencimento"),multa=inteiro(dado,"multa_bp"),juros=inteiro(dado,"juros_mes_bp"),versao=texto(dado,"versao_contrato");
+  const mensalidade=valor(dado,"valor_mensal_centavos"),caucao=valor(dado,"caucao_centavos");
+  if(prazo<3||prazo>36||diaVencimento<1||diaVencimento>28||multa<0||multa>200||juros<0||juros>100||
+     !/^[A-Za-z0-9._ -]{2,40}$/.test(versao)||mensalidade<1000||mensalidade>2000000||caucao>2000000)throw new RespostaInesperada("condicoes_contrato");
   const op=objeto(dado,"opcao_compra"),modalidade=textoOuNulo(op,"modalidade"),preco=inteiroOuNulo(op,"valor_centavos");
   if((modalidade===null)!==(preco===null)||preco!==null&&preco<0||
-    modalidade!==null&&!["incluido_na_ultima","residual_separado"].includes(modalidade)||booleano(op,"transferencia_automatica"))throw new RespostaInesperada("opcao_compra");
+    modalidade!==null&&!["incluido_na_ultima","residual_separado"].includes(modalidade)||preco!==null&&(preco>2000000||modalidade==="residual_separado"&&preco===0||modalidade==="incluido_na_ultima"&&preco>mensalidade)||booleano(op,"transferencia_automatica"))throw new RespostaInesperada("opcao_compra");
   const parcelas=lista(dado,"parcelas").map(p=>{
     const tipo=texto(p,"tipo"),estado=texto(p,"situacao"),pago=inteiroOuNulo(p,"valor_pago_centavos");
     if(!["caucao","mensalidade"].includes(tipo)||!["aberta","paga","cancelada"].includes(estado)||
@@ -75,8 +79,7 @@ export function lerFicha(dado:unknown,contrato:string,gerencia:boolean){
   if(!gerencia&&(recebimentos.length||restituicoes.length)||new Set(recebimentos.map(r=>r.id)).size!==recebimentos.length||
     new Set(restituicoes.map(r=>r.id)).size!==restituicoes.length)throw new RespostaInesperada("historico_financeiro");
   return {id:contrato,numero:valor(dado,"numero"),situacao:situacao(dado),cliente:texto(dado,"cliente_nome"),
-    aparelho:texto(dado,"variante_nome"),imei:texto(dado,"imei"),mensalidade:valor(dado,"valor_mensal_centavos"),
-    caucao:valor(dado,"caucao_centavos"),modalidade,preco,parcelas,preparacao,recebimentos,restituicoes};
+    aparelho:texto(dado,"variante_nome"),imei:texto(dado,"imei"),mensalidade,caucao,prazo,diaVencimento,multa,juros,versao,modalidade,preco,parcelas,preparacao,recebimentos,restituicoes};
 }
 export type Contratos=ReturnType<typeof lerContratos>;
 export type FichaLocacao=ReturnType<typeof lerFicha>;

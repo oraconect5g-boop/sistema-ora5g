@@ -33,8 +33,9 @@ export function FormularioPlano({atual=null,sku=""}:{atual?:PlanoLocacao|null;sk
 }
 export function FormularioProposta({planos,chave,completa}:{planos:PlanoLocacao[];chave:string;completa:boolean}){
   const [e, acao, pendente] = useActionState(criarPropostaLocacao, INICIAL);
+  const [chaveEstavel] = useState(chave);
   return <form action={acao} className="space-y-4">
-    <input type="hidden" name="chave" value={chave}/>
+    <input type="hidden" name="chave" value={chaveEstavel}/>
     {e.erro&&<Aviso tom="aviso">{e.erro}</Aviso>}
     <fieldset disabled={pendente} className="space-y-4">
       <div><p className="text-sm font-medium mb-2">Cliente</p><BuscaDeCliente modo="escolher" completa={completa}/></div>
@@ -43,7 +44,7 @@ export function FormularioProposta({planos,chave,completa}:{planos:PlanoLocacao[
       <label className="block text-sm font-medium">IMEI completo do aparelho (primeiro ou segundo)<input name="imei" required inputMode="numeric" minLength={15} maxLength={30} defaultValue={e.valores.imei??""} autoComplete="off" className={CAMPO}/></label>
       <label className="block text-sm font-medium">Dia do vencimento (1 a 28)<input name="dia" type="number" required min={1} max={28} defaultValue={e.valores.dia??""} className={CAMPO}/></label>
     </fieldset>
-    <Aviso>Cria somente uma proposta para conferência das condições contratuais. Não registra pagamento nem entrega ou baixa de estoque.</Aviso>
+    <Aviso>Cria somente uma proposta. Confira na ficha as condições registradas no momento da criação antes de assinar ou entregar. Não registra pagamento nem entrega ou baixa de estoque.</Aviso>
     <Botao type="submit" disabled={pendente}>{pendente?"Registrando…":"Criar proposta"}</Botao>
   </form>;
 }
@@ -58,7 +59,7 @@ export function FormularioEntrega({contrato,total}:{contrato:string;total:number
       <label className="block text-sm font-medium">Meio de recebimento<select name="meio" required defaultValue={e.valores.meio??""} className={CAMPO}><option value="" disabled>Escolha</option>{Object.entries(MEIOS).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
       <label className="block text-sm font-medium">Referência do comprovante<input name="referencia" required minLength={3} maxLength={120} defaultValue={e.valores.referencia??""} className={CAMPO}/></label>
       <label className="block text-sm font-medium">Valor efetivamente recebido (R$)<input name="valor" required inputMode="decimal" defaultValue={e.valores.valor??""} className={CAMPO}/></label>
-      <label className="flex gap-2 items-start text-sm"><input type="checkbox" name="confirmacao" value="sim" required className="mt-1 size-4 accent-acao"/>Conferi a assinatura, o aparelho e o recebimento. Estou registrando a entrega física.</label>
+      <label className="flex gap-2 items-start text-sm"><input type="checkbox" name="confirmacao" value="sim" required className="mt-1 size-4 accent-acao"/>Conferi as condições registradas nesta ficha, a versão do contrato assinado, o aparelho e o recebimento. Estou registrando a entrega física.</label>
     </fieldset>
     <Botao type="submit" disabled={pendente}>{pendente?"Registrando…":"Registrar entrega"}</Botao>
   </form>;

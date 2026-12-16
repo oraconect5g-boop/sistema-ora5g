@@ -13,7 +13,10 @@ export async function salvarPlanoLocacao(_e:EstadoLocacao,f:FormData):Promise<Es
   if(!permite(sessao,"locacao.planos"))return erro(erroLocacao("42501"));
   let l:ReturnType<typeof lerPlano>;try{l=lerPlano(f);}catch{return erro(erroLocacao("22023"));}
   const {supabase}=sessao;
-  const v=await supabase.from("variantes").select("id, produtos!inner(tipo)").eq("sku",l.sku).eq("ativa",true).eq("produtos.ativo",true).eq("produtos.tipo","aparelho").limit(2);
+  let consulta=supabase.from("variantes").select("id, produtos!inner(tipo)").eq("sku",l.sku).eq("produtos.tipo","aparelho");
+  if(!l.plano||l.dados.ativo)consulta=consulta.eq("ativa",true).eq("produtos.ativo",true);
+  // O banco permite manter inativo somente o vínculo existente; não autoriza trocar para SKU inativo.
+  const v=await consulta.limit(2);
   if(v.error||v.data?.length!==1||!ehUuid(v.data[0]?.id))return erro("SKU de aparelho ativo não encontrado ou ambíguo. Confira o catálogo.");
   const r=await supabase.rpc("locacao_plano_salvar",{p_plano:l.plano as string,p_dados:{...l.dados,variante_id:v.data[0]!.id},p_motivo:l.motivo});
   if(r.error)return erro(erroLocacao(r.error.code));
