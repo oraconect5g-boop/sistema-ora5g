@@ -99,7 +99,7 @@ export type ResultadoDoEstorno =
   | { tipo: "desconhecido"; motivo: string };
 
 /** PAY-015a: o QR Code estático criado (o id, o copia e cola e a imagem em base64). */
-export type QrDaAsaas = { id: string; copiaECola: string; imagem: string };
+export type QrDaAsaas = { id: string; copiaECola: string | null; imagem: string | null };
 export type ResultadoDoQr =
   | { tipo: "criado"; qr: QrDaAsaas }
   | { tipo: "recusado"; motivo: string }
@@ -282,11 +282,15 @@ export class ClienteAsaas {
     if (r.status === 429) return { tipo: "falha", motivo: motivoHttp(429) };
     if (r.status >= 400 && r.status < 500) return { tipo: "recusado", motivo: motivoHttp(r.status) };
     const c = corpoDe(r);
-    if (r.status !== 200 || !c || typeof c.id !== "string" || !ID.test(c.id) || typeof c.payload !== "string" || !COPIA_E_COLA.test(c.payload)
-      || typeof c.encodedImage !== "string" || c.encodedImage.length < 100 || c.encodedImage.length > 60_000 || !BASE64.test(c.encodedImage)) {
+    // ALL continua solicitado; tolerar ausência de um formato, mas não aceitar formato fornecido inválido.
+    const payload = c?.payload ?? null, imagem = c?.encodedImage ?? null;
+    if (r.status !== 200 || !c || typeof c.id !== "string" || !ID.test(c.id)
+      || (payload === null && imagem === null)
+      || (payload !== null && (typeof payload !== "string" || !COPIA_E_COLA.test(payload)))
+      || (imagem !== null && (typeof imagem !== "string" || imagem.length < 100 || imagem.length > 60_000 || !BASE64.test(imagem)))) {
       return { tipo: "desconhecido", motivo: r.status === 200 ? "resposta da Asaas fora da forma" : motivoHttp(r.status) };
     }
-    return { tipo: "criado", qr: { id: c.id, copiaECola: c.payload, imagem: c.encodedImage } };
+    return { tipo: "criado", qr: { id: c.id, copiaECola: payload, imagem } };
   }
 
   /** PAY-015a: as cobranças criadas pelo pagamento do QR (o filtro pixQrCodeId), no formato que o banco confere. */

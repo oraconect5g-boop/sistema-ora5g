@@ -212,6 +212,18 @@ describe("o Pix do caixa na Asaas (PAY-015a)", () => {
     expect(await cliente().criarQrEstatico(QR)).toEqual({ tipo: "desconhecido", motivo: "resposta da Asaas fora da forma" });
   });
 
+  it("aceita imagem ou payload sozinho; recusa os dois ausentes ou qualquer formato fornecido inválido",async()=>{
+    for (const [corpo,esperado] of [
+      [{id:"qr_payload",payload:COPIA},{id:"qr_payload",copiaECola:COPIA,imagem:null}],
+      [{id:"qr_imagem",encodedImage:IMAGEM},{id:"qr_imagem",copiaECola:null,imagem:IMAGEM}],
+    ]) {responder=json(200,corpo);expect(await cliente().criarQrEstatico(QR)).toEqual({tipo:"criado",qr:esperado});}
+    for(const corpo of [{id:"qr_vazio"},{id:"qr_vazio",payload:null,encodedImage:null},
+      {id:"qr_ruim",payload:COPIA,encodedImage:"!"},{id:"qr_ruim",encodedImage:IMAGEM,payload:"x"},
+      {id:"qr_ruim",payload:""},{id:"qr_ruim",payload:123}]){
+      responder=json(200,corpo);expect((await cliente().criarQrEstatico(QR)).tipo).toBe("desconhecido");
+    }
+  });
+
   it("as cobranças do QR: paga, estornada, nenhuma, pendente e divergências", async () => {
     const cobranca = (id: string, status: string, value = 79.9) => ({ object: "payment", id, status, value, billingType: "PIX", pixQrCodeId: "qr1", deleted: false });
     const lista = (data: unknown[]) => json(200,{ object:"list",hasMore:false,totalCount:data.length,data });

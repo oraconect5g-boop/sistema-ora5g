@@ -292,3 +292,28 @@ describe("o Pix pela Asaas no caixa (PAY-015a)", () => {
     await db.exec("reset role");
   });
 });
+
+it("QR com só uma representação fica aguardando, não pago; formato vazio/inválido não registra",async()=>{
+  const ana=await vendedoraComCaixa();await ligar();
+  const sql="select public.caixa_pix_qr_registrar($1,$2,$3,$4,now()+interval '30 minutes') as v";
+  for(const [copia,imagem] of [[COPIA,null],[null,IMAGEM]]){
+    const venda=await vendaCom(ana,[cat.capa]),q=await pedir(ana,venda,7900);
+    expect((await aCriar()).map(x=>x.id)).toContain(q.id);
+    const qr="qr_formato_"+(++qrs);
+    for(const [a,b] of [[null,null],["x",IMAGEM],[COPIA,"!"]]){
+      await db.exec("set role service_role");
+      try {
+        expect(await erroDe(()=>db.query(sql,[q.id,qr,a,b]))).toBe("22023");
+      } finally { await db.exec("reset role"); }
+      expect(await pix(q.id)).toMatchObject({situacao:"criando",qr_id:null});
+    }
+    expect(await servico(sql,[q.id,qr,copia,imagem])).toBe("registrado");
+    expect(await servico(sql,[q.id,qr,copia,imagem])).toBe("repetido");
+    expect(await comoLoja(ana,"select public.caixa_pix_da_venda($1) as v",[venda])).toMatchObject({pix:[{situacao:"aguardando",copia_e_cola:copia,imagem}]});
+    expect(await imagens(q.id)).toBe(imagem===null?0:1);
+    expect(await recusaAoConcluir(ana,venda,[{meio:"dinheiro",valor:7900}])).toBe("OR059");
+    expect(await aplicar(q.id,{qr_id:qr,situacao:"pago",id_no_provedor:"pay_"+qr,valor_centavos:7900})).toBe("confirmado");
+    expect(await imagens(q.id)).toBe(0);
+    expect(await concluir(ana,venda,[],chave("concluir"))).toMatchObject({total:7900,pago_no_pix:7900,repetida:false});
+  }
+});

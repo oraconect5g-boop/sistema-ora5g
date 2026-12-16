@@ -13,7 +13,7 @@ export type QrAConferir = { id: string; qr_id: string; valor_centavos: number; s
 export type BancoDoCaixa = {
   caixaSituacao(pronto: boolean, motivo: string | null): Promise<boolean>;
   caixaACriar(limite: number): Promise<QrACriar[]>;
-  caixaQrRegistrar(pix: string, qrId: string, copiaECola: string, imagem: string, expiraEm: string): Promise<string>;
+  caixaQrRegistrar(pix: string, qrId: string, copiaECola: string | null, imagem: string | null, expiraEm: string): Promise<string>;
   caixaCriacaoFalhou(pix: string, motivo: string, definitiva: boolean): Promise<string>;
   caixaAConferir(limite: number): Promise<QrAConferir[]>;
   caixaConsultaAplicar(pix: string, consulta: { qr_id: string } & ConsultaDoQr): Promise<string>;
