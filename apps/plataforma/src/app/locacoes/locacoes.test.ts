@@ -11,6 +11,8 @@ vi.mock("../../lib/acesso/sessao",()=>({FalhaDoServico:class extends Error{},obt
 })}));
 import Locacoes from "./page";
 import Contrato from "./[id]/page";
+import NovaLocacao from "./nova/page";
+import Planos from "./planos/page";
 import { lerContratos,lerFicha } from "../../lib/locacao/consulta";
 function texto(v:unknown):string{
   if(Array.isArray(v))return v.map(texto).join(" ");
@@ -64,5 +66,34 @@ describe("lista e ficha de locação",()=>{
     expect(()=>lerContratos([{...lista()[0],valor_mensal_centavos:undefined}])).toThrow();
     expect(()=>lerContratos([{...lista()[0],proximo_vencimento:"2027-02-30"}])).toThrow();
     const f=ficha();expect(()=>lerFicha({...f,preparacao_transferencia:{...f.preparacao_transferencia,transferencia_autorizada:true}},C,true)).toThrow();
+  });
+});
+
+describe("entrada nas operações de locação",()=>{
+  it("atalhos e páginas respeitam permissões distintas",async()=>{
+    cenario.permissoes.add("locacao.vender");
+    expect(await tela()).toContain("/locacoes/nova");
+    expect(await tela()).not.toContain("/locacoes/planos");
+    expect(texto(await Planos({searchParams:Promise.resolve({})}))).toContain("Seu papel não gerencia planos");
+    cenario.permissoes=new Set(["locacao.gerir"]);
+    expect(texto(await NovaLocacao())).toContain("Seu papel não cria propostas");
+    cenario.permissoes.add("locacao.planos");expect(await tela()).toContain("/locacoes/planos");
+  });
+  it("nova proposta não apresenta formulário quando planos estão ausentes ou ilegíveis",async()=>{
+    cenario.permissoes.add("locacao.vender");cenario.dados=[];
+    expect(texto(await NovaLocacao())).toContain("Nenhum plano ativo");
+    cenario.dados=[{id:C}];expect(texto(await NovaLocacao())).toContain("Consulta de planos indisponível");
+  });
+  it("entrega somente na proposta e recebimento somente para gerência com mensalidades abertas",async()=>{
+    cenario.permissoes.add("locacao.vender");
+    cenario.dados={...ficha(),situacao:"proposta",parcelas:[],preparacao_transferencia:null};
+    expect(await detalhe()).toContain("Registrar entrega");
+    expect(await detalhe()).not.toContain("Registrar recebimento");
+    cenario.dados={...ficha(),preparacao_transferencia:null};
+    expect(await detalhe()).not.toContain("Registrar entrega");
+    cenario.permissoes=new Set(["locacao.gerir"]);
+    const f=ficha();cenario.dados={...f,parcelas:[{...f.parcelas[0],situacao:"aberta",valor_pago_centavos:null}]};
+    expect(await detalhe()).toContain("Registrar recebimento");
+    expect(await detalhe()).not.toContain("Registrar entrega");
   });
 });

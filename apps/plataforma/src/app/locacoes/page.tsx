@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Smartphone } from "lucide-react";
 import { MoldeReal } from "../../componentes/MoldeReal";
-import { Aviso,Cartao,Celula,EstadoVazio,FiltroSegmentado,Selo,Tabela,TituloPagina } from "../../componentes/ui";
+import { Aviso,BotaoLink,Cartao,Celula,EstadoVazio,FiltroSegmentado,Selo,Tabela,TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
 import { obterSessao } from "../../lib/acesso/sessao";
 import { brl } from "../../lib/formato";
@@ -18,6 +18,7 @@ export default async function Locacoes({searchParams}:{searchParams:Promise<{sit
   const r=await consultarContratos(sessao.supabase,filtro);
   return <MoldeReal sessao={sessao}>
     <TituloPagina sobretitulo={sessao.situacao.unidade_nome} titulo="Locações" subtitulo="Consulta de contratos da loja do turno. Baixas registradas não comprovam liquidação bancária."/>
+    <div className="mt-4 flex flex-wrap gap-2">{permite(sessao,"locacao.vender")&&<BotaoLink href="/locacoes/nova">Nova proposta</BotaoLink>}{permite(sessao,"locacao.planos")&&<BotaoLink href="/locacoes/planos" variante="secundario">Gerenciar planos</BotaoLink>}</div>
     <div className="my-4"><FiltroSegmentado rotulo="Situação" opcoes={[{href:"/locacoes",rotulo:"Todas",ativo:!filtro},...Object.entries(SITUACOES).map(([k,v])=>({href:"/locacoes?situacao="+k,rotulo:v,ativo:k===filtro}))]}/></div>
     <Cartao titulo="Contratos" icone={Smartphone} subtitulo="Até 500 registros mais recentes no filtro selecionado.">
       {r.estado!=="ok"?<Aviso tom="aviso" titulo="Consulta indisponível">Não foi possível obter os contratos. Nenhum total foi presumido.</Aviso>:!r.dados.length?<EstadoVazio titulo="Nenhum contrato neste filtro" icone={Smartphone}/>:<Tabela legenda="Contratos de locação" colunas={["Contrato / cliente","Aparelho","Situação","Mensalidade","Próximo vencimento","Em atraso"]} alinharDireita={[3,5]} minimo="min-w-[48rem]">

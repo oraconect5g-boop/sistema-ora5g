@@ -1,0 +1,115 @@
+import { beforeEach,describe,expect,it,vi } from "vitest";
+const ID="00000000-0000-4000-8000-000000000001",ITEM="00000000-0000-4000-8000-000000000002",LOJA="00000000-0000-4000-8000-000000000003",PLANO="00000000-0000-4000-8000-000000000004";
+const c=vi.hoisted(()=>({permissoes:new Set<string>(),linhas:[] as unknown[],erroConsulta:null as null|{code:string},resultado:null as unknown,ficha:null as unknown,erroRPC:null as null|{code:string},consultas:[] as unknown[][],rpc:[] as unknown[][]}));
+class Consulta implements PromiseLike<unknown>{
+  select(...a:unknown[]){c.consultas.push(["select",...a]);return this;}
+  eq(...a:unknown[]){c.consultas.push(["eq",...a]);return this;}
+  or(...a:unknown[]){c.consultas.push(["or",...a]);return this;}
+  limit(...a:unknown[]){c.consultas.push(["limit",...a]);return this;}
+  then<TResult1=unknown,TResult2=never>(resolve?:((value:unknown)=>TResult1|PromiseLike<TResult1>)|null,reject?:((reason:unknown)=>TResult2|PromiseLike<TResult2>)|null){return Promise.resolve({data:c.linhas,error:c.erroConsulta}).then(resolve,reject);}
+}
+vi.mock("next/navigation",()=>({redirect:(url:string)=>{throw new Error("redirect:"+url);}}));
+vi.mock("../../lib/acesso/sessao",()=>({obterSessao:async()=>({situacao:{unidade_id:LOJA},molde:{permissoes:c.permissoes},supabase:{
+  from:(nome:string)=>{c.consultas.push(["from",nome]);return new Consulta();},
+  rpc:async(nome:string,args:unknown)=>{c.rpc.push([nome,args]);return {data:nome==="locacao_contrato"?c.ficha:c.resultado,error:c.erroRPC};}
+}})}));
+import { salvarPlanoLocacao,criarPropostaLocacao,entregarLocacao,receberLocacao } from "./acoes";
+import { INICIAL,lerPlano,lerProposta,lerEntrega,lerRecebimento } from "../../lib/locacao/formularios";
+const form=(campos:Record<string,string>)=>{const f=new FormData();for(const [k,v] of Object.entries(campos))f.set(k,v);return f;};
+const plano=(extra:Record<string,string>={})=>form({plano:"",sku:"TESTE-001",nome:"Plano de teste",mensalidade:"99,90",prazo:"12",caucao:"200,00",multa:"0",juros:"0",versao:"v1",modalidade:"incluido_na_ultima",compra:"20,00",ativo:"nao",motivo:"Cadastro de teste",...extra});
+const proposta=(extra:Record<string,string>={})=>form({cliente_id:ID,plano:PLANO,imei:"352099001700010",dia:"10",chave:"locp:"+ID,...extra});
+const entrega=(extra:Record<string,string>={})=>form({contrato:ID,assinatura:"TERMO-FICTICIO",meio:"pix",referencia:"REC-FICTICIO",valor:"299,90",confirmacao:"sim",...extra});
+beforeEach(()=>{c.permissoes=new Set();c.linhas=[{id:ITEM}];c.erroConsulta=null;c.resultado=null;c.ficha=null;c.erroRPC=null;c.consultas=[];c.rpc=[];});
+describe("formulários locação: valores, permissões e RPC",()=>{
+  it("converte reais em centavos sem arredondar ou preencher encargos omitidos",()=>{
+    expect(lerPlano(plano()).dados).toMatchObject({valor_mensal_centavos:9990,caucao_centavos:20000,compra_centavos:2000,multa_bp:0,juros_mes_bp:0,ativo:false});
+    const invalidos:Record<string,string>[]=[{mensalidade:"9,99"},{prazo:"37"},{juros:"101"},{multa:""},{compra:"100,00"},{modalidade:"residual_separado",compra:"0"},{modalidade:"",compra:"1"},{compra:"0,001"},{ativo:"talvez"}];
+    for(const x of invalidos)expect(()=>lerPlano(plano(x))).toThrow();
+    const f=plano();f.append("mensalidade","1");expect(()=>lerPlano(f)).toThrow();
+    expect(lerPlano(plano({modalidade:"",compra:""})).dados).toMatchObject({compra_modalidade:null,compra_centavos:null});
+  });
+  it("rejeita proposta sem cliente, IMEI inteiro, chave ou vencimento",()=>{
+    const invalidos:Record<string,string>[]=[{cliente_id:""},{imei:"1234"},{chave:"ruim"},{dia:"29"}];
+    for(const x of invalidos)expect(()=>lerProposta(proposta(x))).toThrow();
+  });
+  it("entrega precisa de manifestação expressa e valor válido",()=>{
+    expect(lerEntrega(entrega()).pagamento).toEqual({meio:"pix",referencia:"REC-FICTICIO",valor_centavos:29990});
+    const invalidos:Record<string,string>[]=[{confirmacao:"nao"},{assinatura:""},{meio:"automatico"},{valor:"0"},{referencia:"<script>"}];
+    for(const x of invalidos)expect(()=>lerEntrega(entrega(x))).toThrow();
+  });
+  it("sem autorização nenhuma ação consulta ou altera",async()=>{
+    for(const [acao,f] of [[salvarPlanoLocacao,plano()],[criarPropostaLocacao,proposta()],[entregarLocacao,entrega()]] as const)expect((await acao(INICIAL,f)).erro).toContain("não autorizada");
+    expect(c.consultas).toEqual([]);expect(c.rpc).toEqual([]);
+  });
+  it("só o dono usa plano: consulta SKU ativo e envia centavos exatos",async()=>{
+    c.permissoes.add("locacao.planos");c.resultado=PLANO;
+    await expect(salvarPlanoLocacao(INICIAL,plano())).rejects.toThrow("redirect:/locacoes/planos?plano="+PLANO+"&ok=salvo");
+    expect(c.consultas).toEqual(expect.arrayContaining([["eq","sku","TESTE-001"],["eq","produtos.tipo","aparelho"],["eq","ativa",true]]));
+    expect(c.rpc).toEqual([["locacao_plano_salvar",{p_plano:null,p_dados:{...lerPlano(plano()).dados,variante_id:ITEM},p_motivo:"Cadastro de teste"}]]);
+    c.rpc=[];await expect(salvarPlanoLocacao(INICIAL,plano({plano:PLANO}))).rejects.toThrow("redirect:");
+    expect(c.rpc[0]?.[1]).toMatchObject({p_plano:PLANO});
+  });
+  it("SKU ausente ou ambíguo não registra plano",async()=>{
+    c.permissoes.add("locacao.planos");c.linhas=[];
+    expect((await salvarPlanoLocacao(INICIAL,plano())).erro).toContain("não encontrado");
+    c.linhas=[{id:ITEM},{id:ID}];expect((await salvarPlanoLocacao(INICIAL,plano())).erro).toContain("ambíguo");expect(c.rpc).toEqual([]);
+  });
+  it("proposta consulta os dois IMEIs somente da loja e reaproveita chave",async()=>{
+    c.permissoes.add("locacao.vender");c.resultado={id:ID,situacao:"proposta"};
+    for(let i=0;i<2;i++)await expect(criarPropostaLocacao(INICIAL,proposta())).rejects.toThrow("redirect:/locacoes/"+ID);
+    expect(c.consultas).toEqual(expect.arrayContaining([["eq","unidade_id",LOJA],["or","imei.eq.352099001700010,imei2.eq.352099001700010"]]));
+    expect(c.rpc[0]).toEqual(["locacao_contrato_criar",{p_cliente:ID,p_plano:PLANO,p_item:ITEM,p_dia_vencimento:10,p_chave:"locp:"+ID}]);expect(c.rpc[1]).toEqual(c.rpc[0]);
+  });
+  it("gerência sem vender não entrega; confirmação ausente não chama RPC",async()=>{
+    c.permissoes.add("locacao.gerir");expect((await entregarLocacao(INICIAL,entrega())).erro).toContain("não autorizada");
+    c.permissoes.add("locacao.vender");expect((await entregarLocacao(INICIAL,entrega({confirmacao:""}))).erro).toContain("confirme");expect(c.rpc).toEqual([]);
+  });
+  it("entrega usa uma RPC, não uma cobrança; recusa caixa fechado e não repete automaticamente",async()=>{
+    c.permissoes.add("locacao.vender");c.erroRPC={code:"OR008"};
+    const e=await entregarLocacao(INICIAL,entrega());expect(e.erro).toContain("caixa");expect(e.valores.valor).toBe("299,90");
+    expect(c.rpc).toEqual([["locacao_contrato_entregar",{p_contrato:ID,p_assinatura_referencia:"TERMO-FICTICIO",p_pagamento:{meio:"pix",referencia:"REC-FICTICIO",valor_centavos:29990}}]]);
+    c.erroRPC=null;c.resultado={id:ID,situacao:"ativo"};await expect(entregarLocacao(e,entrega())).rejects.toThrow("redirect:/locacoes/"+ID);
+    expect(c.rpc[1]).toEqual(c.rpc[0]);
+  });
+  it("não informa sucesso com resultado inesperado e não repete após erro incerto",async()=>{
+    c.permissoes.add("locacao.vender");c.resultado={id:ITEM,situacao:"ativo"};
+    expect((await entregarLocacao(INICIAL,entrega())).erro).toContain("Não foi possível confirmar");
+    expect(c.rpc).toHaveLength(1);
+  });
+});
+
+const P2="00000000-0000-4000-8000-000000000005",P3="00000000-0000-4000-8000-000000000006";
+const recebimento=(ids:string[]=[P2],extra:Record<string,string>={})=>{
+  const f=form({contrato:ID,meio:"pix",referencia:"REC-MENSAL",valor:"99,90",pago_em:"2026-12-16",confirmacao:"sim",...extra});ids.forEach(id=>f.append("parcelas",id));return f;
+};
+const ficha=()=>({id:ID,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",imei:"000000000000001",valor_mensal_centavos:9990,caucao_centavos:20000,
+  opcao_compra:{modalidade:null,valor_centavos:null,transferencia_automatica:false},
+  parcelas:[P2,P3].map((id,i)=>({id,tipo:"mensalidade",numero:i+2,vencimento:"2027-01-10",situacao:"aberta",valor_centavos:9990,valor_pago_centavos:null})),
+  preparacao_transferencia:{mensalidades_previstas:3,mensalidades_registradas_pagas:1,mensalidades_com_alocacao_coerente:1,mensalidades_com_valor_a_conferir:0,caucao_sem_destinacao_centavos:20000,pedido_registrado:false,posicao_aparelho_coerente:true,bloqueios:["mensalidades_pendentes"],transferencia_autorizada:false}});
+describe("registro manual das mensalidades",()=>{
+  it("recusa lista vazia, repetida, id inválido, data inexistente ou falta de confirmação",()=>{
+    for(const f of [recebimento([]),recebimento([P2,P2]),recebimento(["ruim"]),recebimento([P2],{pago_em:"2026-02-30"}),recebimento([P2],{confirmacao:"nao"})])expect(()=>lerRecebimento(f)).toThrow();
+  });
+  it("vendedor não recebe mensalidades por acesso direto",async()=>{
+    c.permissoes.add("locacao.vender");expect((await receberLocacao(INICIAL,recebimento())).erro).toContain("não autorizada");expect(c.rpc).toEqual([]);
+  });
+  it("recusa parcela alheia antes de chamar baixa",async()=>{
+    c.permissoes.add("locacao.gerir");c.ficha=ficha();
+    expect((await receberLocacao(INICIAL,recebimento([ITEM]))).erro).toContain("não corresponde");
+    expect(c.rpc).toEqual([["locacao_contrato",{p_contrato:ID}]]);
+  });
+  it("uma mensalidade: somente a baixa individual após conferir o contrato",async()=>{
+    c.permissoes.add("locacao.gerir");c.ficha=ficha();c.resultado="paga";
+    await expect(receberLocacao(INICIAL,recebimento())).rejects.toThrow("redirect:/locacoes/"+ID);
+    expect(c.rpc).toEqual([["locacao_contrato",{p_contrato:ID}],["locacao_parcela_baixar",{p_meio:"pix",p_referencia:"REC-MENSAL",p_valor_centavos:9990,p_pago_em:"2026-12-16",p_parcela:P2}]]);
+  });
+  it("duas mensalidades: uma única baixa agrupada e valor exato",async()=>{
+    c.permissoes.add("locacao.gerir");c.ficha=ficha();c.resultado={id:ITEM,parcelas:2,valor_centavos:19980,repetida:false};
+    await expect(receberLocacao(INICIAL,recebimento([P2,P3],{valor:"199,80"}))).rejects.toThrow("redirect:/locacoes/"+ID);
+    expect(c.rpc).toEqual([["locacao_contrato",{p_contrato:ID}],["locacao_recebimento_agrupado",{p_meio:"pix",p_referencia:"REC-MENSAL",p_valor_centavos:19980,p_pago_em:"2026-12-16",p_contrato:ID,p_parcelas:[P2,P3]}]]);
+  });
+  it("resultado divergente não apresenta sucesso nem repete a operação",async()=>{
+    c.permissoes.add("locacao.gerir");c.ficha=ficha();c.resultado={id:ITEM,parcelas:1,valor_centavos:19980};
+    expect((await receberLocacao(INICIAL,recebimento([P2,P3],{valor:"199,80"}))).erro).toContain("Não foi possível confirmar");expect(c.rpc).toHaveLength(2);
+  });
+});

@@ -670,3 +670,32 @@ it("molde da sessão lê as permissões de locação existentes por papel, sem a
   expect(await molde(await naLoja(ids.gerenteB,ids.lojaB))).toEqual(["locacao.gerir","locacao.vender"]);
   expect(await molde(await naLoja(ids.dono,ids.lojaA))).toEqual([...pedidas].sort());
 });
+
+it("jornada das novas telas: consulta SKU/IMEI com RLS, proposta, entrega e recebimento agrupado",async()=>{
+  const dono=await naLoja(ids.dono,ids.lojaA),ana=await naLoja(ids.vendedorA,ids.lojaA);
+  const variantes=await linhas<{id:string}>(dono,"select v.id from public.variantes v join public.produtos p on p.id=v.produto_id where v.sku=$1 and v.ativa and p.ativo and p.tipo='aparelho'",["APA-0001"]);
+  expect(variantes).toEqual([{id:cat.aparelho}]);
+  const skuAlheio=await linhas(await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg),"select id from public.variantes where sku='APA-0001'");
+  expect(skuAlheio).toEqual([]);
+  const plano=await comoLoja<string>(dono,SALVAR,[null,JSON.stringify({...PLANO,variante_id:variantes[0]!.id}),"Cadastro do plano pela tela"]);
+  const cliente=await clienteDaRede(ana);
+  const achar=(s:Sessao,unidade:string,imei:string)=>linhas<{id:string}>(s,"select id from public.itens_serializados where unidade_id=$1 and (imei=$2 or imei2=$2)",[unidade,imei]);
+  expect(await achar(ana,ids.lojaB,cat.imei3)).toEqual([]);
+  const achados=await achar(ana,ids.lojaA,cat.imei1);
+  expect(achados).toEqual([{id:itens.a1}]);
+  const k=chave("locp"),c=await comoLoja<Contrato>(ana,CRIAR,[cliente,plano,achados[0]!.id,10,k]);
+  const fichaSql="select public.locacao_contrato($1) as v";
+  expect(await comoLoja(ana,fichaSql,[c.id])).toMatchObject({situacao:"proposta",parcelas:[],preparacao_transferencia:null});
+  expect(await item(itens.a1)).toMatchObject({situacao:"disponivel",em_estoque:true});
+  await comoLoja(ana,ENTREGAR,[c.id,"TERMO-FICTICIO",PAGO]);
+  expect(await comoLoja(ana,ENTREGAR,[c.id,"TERMO-FICTICIO",PAGO])).toMatchObject({repetida:true});
+  const ps=await parcelas(c.id),idsP=ps.filter(p=>p.tipo==="mensalidade"&&[2,3].includes(p.numero)).map(p=>p.id);
+  const hoje=(await um<{v:string}>("select privado.locacao_hoje()::text as v")).v;
+  const grp="select public.locacao_recebimento_agrupado($1,'pix','TELA-AGRUPADO',19980,$2::date,$3::uuid[]) as v";
+  expect(await recusa(ana,grp,[c.id,hoje,idsP])).toBe("P0002");
+  expect(await comoLoja(dono,grp,[c.id,hoje,idsP])).toMatchObject({parcelas:2,valor_centavos:19980,repetida:false});
+  expect(await comoLoja(dono,grp,[c.id,hoje,idsP])).toMatchObject({repetida:true});
+  expect(await comoLoja(dono,fichaSql,[c.id])).toMatchObject({situacao:"ativo",preparacao_transferencia:{mensalidades_registradas_pagas:3,mensalidades_com_alocacao_coerente:3,transferencia_autorizada:false}});
+  expect(await item(itens.a1)).toMatchObject({situacao:"locado",em_estoque:false});
+  expect(await um<{v:number}>("select count(*)::int as v from privado.locacao_recebimentos where contrato_id=$1",[c.id])).toEqual({v:2});
+});
