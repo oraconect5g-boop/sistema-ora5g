@@ -818,3 +818,19 @@ it("Pix Automático reserva só uma vez com ficha exata, sem baixar crédito",as
   expect((await um<{v:boolean}>(resposta,[t])).v).toBe(false);
   expect(await linhas(s,"select parcela,numero,vencimento::text,centavos,quitada from public.credito_do_cliente($1)",[cliente])).toEqual(ficha);
 });
+
+it("Pix de locação desconsidera caução e barra mensalidade já vinculada a um provedor",async()=>{
+  const {contrato,cliente}=await contratoAtivo();
+  await db.query("update public.locacao_parcelas set vencimento=privado.locacao_hoje()+make_interval(months=>numero-2) where contrato_id=$1 and numero>=2",[contrato]);
+  const ficha=(await parcelas(contrato)).filter(x=>x.tipo==="mensalidade").map(({valor_centavos,...p})=>({...p,centavos:valor_centavos}));
+  const reservar="select public.pix_carteira_reservar('locacao',$1,$2,$3,$4) as v";
+  const args=[contrato,ids.lojaA,cliente,JSON.stringify(ficha)];
+  const vinculo="update public.locacao_parcelas set id_no_provedor=$1 where contrato_id=$2 and numero=2";
+  await db.query(vinculo,["pay_123",contrato]);
+  expect((await um<{v:string}>(reservar,args)).v).toBeNull();
+  await db.query(vinculo,[null,contrato]);
+  const id=(await um<{v:string}>(reservar,args)).v;
+  expect(id).toBeTruthy();
+  expect((await um<{v:boolean}>("select public.pix_carteira_responder($1,'conferir',null) as v",[id])).v).toBe(true);
+  expect((await um<{v:string}>(reservar,args)).v).toBeNull();
+});
