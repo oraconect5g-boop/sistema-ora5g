@@ -52,7 +52,7 @@ create function public.encomendas_da_loja(p_pagina integer default 0)
 returns table(id uuid,cliente_id uuid,cliente text,sku text,produto text,criada_em timestamptz,disponivel boolean)
 language sql stable security definer set search_path='' as $$
  select e.id,e.cliente_id,c.nome,v.sku,v.nome,e.criada_em,
-   (v.ativa and p.ativo and coalesce(s.quantidade>s.reservado,false)) as livre
+   (c.situacao='ativo' and c.telefone_mascara is not null and v.ativa and p.ativo and coalesce(s.quantidade>s.reservado,false)) as livre
  from privado.encomendas e join public.clientes c on c.id=e.cliente_id
  join public.variantes v on v.id=e.variante_id join public.produtos p on p.id=v.produto_id
  left join public.estoque_saldos s on s.unidade_id=e.unidade_id and s.variante_id=e.variante_id

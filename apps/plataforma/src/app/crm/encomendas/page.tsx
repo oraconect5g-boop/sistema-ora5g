@@ -22,7 +22,7 @@ export default async function Encomendas({searchParams}: {searchParams: Promise<
   const pagina = Math.max(0, Math.min(10000, Number.parseInt(textoDoParametro(params.pagina) ?? "", 10) || 0));
   const sessao = await obterSessao({ exigirLoja: true });
   if (!permite(sessao, "crm.atender") || !permite(sessao, "cliente.buscar"))
-    return <MoldeReal sessao={sessao}><Aviso tom="aviso">Seu perfil não consulta encomendas.</Aviso></MoldeReal>;
+    return <MoldeReal sessao={sessao}><TituloPagina titulo="Encomendas"/><Aviso tom="aviso">Seu perfil não consulta encomendas.</Aviso></MoldeReal>;
   const { data, error } = await sessao.supabase.rpc("encomendas_da_loja", { p_pagina: pagina });
   return <MoldeReal sessao={sessao}>
     <TituloPagina titulo="Encomendas" sobretitulo={sessao.situacao.unidade_nome} subtitulo="O saldo é consultado ao abrir a fila. Uma encomenda não reserva estoque." />
