@@ -160,7 +160,7 @@ export default async function Lojas({ searchParams }: {
               {Object.entries(TIPOS_DE_LOJA).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
             </select>
           </label>
-          <label className={rotulo}>CNPJ da filial (sem ele, a loja física existe, mas não vende)
+          <label className={rotulo}>CNPJ da filial (para vender, a loja física precisa de CNPJ ou cadastro comercial válido)
             <input name="cnpj" inputMode="numeric" pattern="[0-9./\- ]{14,20}" placeholder="00.000.000/0000-00" className={campo} />
           </label>
           <label className={rotulo}>Cidade<input name="cidade" maxLength={80} className={campo} /></label>

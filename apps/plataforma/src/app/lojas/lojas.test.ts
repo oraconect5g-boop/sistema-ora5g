@@ -125,6 +125,7 @@ describe("/lojas", () => {
 
   it("ORG-ELEG: na loja sem CNPJ próprio, o selo e o subtítulo seguem o banco (a regra do OR038), não só o CNPJ", async () => {
     cenario.permissoes = new Set(["unidades.gerir"]);
+    expect(await tela({ form: "nova" })).toContain("CNPJ ou cadastro comercial válido");
     const semCnpj = { ...SANTA, cnpj: null };
     const matriz = { ...FECHADA, status: "ativa", cnpj: null, nome: "Butiatuvinha (teste)" };
     cenario.respostas.lojas_da_rede = { data: [semCnpj, matriz], error: null };
