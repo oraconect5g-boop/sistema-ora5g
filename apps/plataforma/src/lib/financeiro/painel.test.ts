@@ -191,3 +191,24 @@ describe("conciliação de cartão e Pix (G2b, P5)", () => {
     expect([...MEIOS_CONCILIAVEIS].sort()).toEqual(["cartao_mercado_pago", "cartao_pagseguro", "cartao_picpay", "pix_direto", "pix_mercado_pago", "pix_picpay"]);
   });
 });
+
+describe("a DRE do painel (FIN-002, D-037)", () => {
+  it("vem do banco só para o dono: ausente ou nula, a tela não mostra; a que vem tem receita líquida, CMV e itens sem custo", () => {
+    expect(lerPainel(RESPOSTA).dre).toBeNull();
+    expect(lerPainel({ ...RESPOSTA, dre: null }).dre).toBeNull();
+    const p = lerPainel({ ...RESPOSTA, dre: { receita_liquida: 165_700, cmv: 113_600, itens_sem_custo: 1 } });
+    expect(p.dre).toEqual({ receitaLiquida: 165_700, cmv: 113_600, itensSemCusto: 1 });
+    expect(resumoDoPainel(p).dre).toEqual(p.dre);
+    // A receita do período pode ficar negativa (devolução de uma venda de antes): não é falha.
+    expect(lerPainel({ ...RESPOSTA, dre: { receita_liquida: "-7900", cmv: -1_800, itens_sem_custo: 0 } }).dre).toEqual({ receitaLiquida: -7_900, cmv: -1_800, itensSemCusto: 0 });
+  });
+
+  it("DRE pela metade ou fora do formato é falha, não zero (nada de lucro inventado)", () => {
+    expect(() => lerPainel({ ...RESPOSTA, dre: { receita_liquida: 1_000, cmv: 500 } })).toThrow(RespostaInesperada);
+    expect(() => lerPainel({ ...RESPOSTA, dre: { receita_liquida: 1000, cmv: null, itens_sem_custo: 0 } })).toThrow();
+    expect(() => lerPainel({ ...RESPOSTA, dre: { receita_liquida: 1000, cmv: 300, itens_sem_custo: -1 } })).toThrow();
+    expect(() => lerPainel({ ...RESPOSTA, dre: [1, 2, 3] })).toThrow(RespostaInesperada);
+    expect(() => lerPainel({ ...RESPOSTA, dre: "165700" })).toThrow(RespostaInesperada);
+    expect(() => lerPainel({ ...RESPOSTA, dre: { receita_liquida: 1.5, cmv: 0, itens_sem_custo: 0 } })).toThrow();
+  });
+});

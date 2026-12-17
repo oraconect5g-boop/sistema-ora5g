@@ -123,6 +123,8 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
       {cabecalho}
 
       <ConteudoFinanceiro
+        dre={permissoes.has("resultado.ver") ? r.dre : null}
+        dreAnterior={permissoes.has("resultado.ver") ? ra.dre : null}
         resumo={r}
         anterior={ra}
         series={series}

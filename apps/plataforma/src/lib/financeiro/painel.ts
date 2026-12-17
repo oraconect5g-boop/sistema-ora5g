@@ -76,7 +76,14 @@ export type PainelDoBanco = {
   aReceber: { devedor: string; situacao: string; quantidade: number; valor: number }[];
   movimentos: { periodo: string; tipo: string; meio: string; quantidade: number; valor: number }[];
   caixas: { abertosAgora: number; fechados: number; conferidos: number; comDiferenca: number; diferenca: number; diferencaAbsoluta: number };
+  /**
+   * FIN-002 (D-037): a DRE do período (receita líquida, CMV e os itens vendidos sem custo gravado), só para o dono
+   * (resultado.ver); nula para os outros e quando o banco ainda não tem a migration 20261214230200.
+   */
+  dre: Dre | null;
 };
+/** FIN-002: a DRE do painel para no lucro bruto (receita líquida − CMV); as despesas e o lucro do mês ficam no resultado do mês. */
+export type Dre = { receitaLiquida: number; cmv: number; itensSemCusto: number };
 
 /** Quantos pagamentos do grupo já foram conciliados com o extrato, o valor deles e o líquido que caiu na conta. */
 export type ConciliacaoDoGrupo = { conciliados: number; conciliado: number; liquido: number };
@@ -90,6 +97,15 @@ function conciliacaoDoGrupo(l: Linha): ConciliacaoDoGrupo | null {
   // O líquido nunca passa do valor conciliado, nem o conciliado do total do grupo: conta que não fecha é falha.
   if (c.conciliados > n(l, "quantidade") || c.conciliado > n(l, "valor") || c.liquido > c.conciliado) throw new RespostaInesperada("conciliacao");
   return c;
+}
+
+// FIN-002: a DRE ausente ou nula (quem não é o dono, ou o banco sem a migration) não aparece; a que vem tem as três partes.
+function lerDre(d: unknown): Dre | null {
+  if (d === undefined || d === null) return null;
+  if (typeof d !== "object" || Array.isArray(d)) throw new RespostaInesperada("dre");
+  const l = d as Linha;
+  if (!["receita_liquida", "cmv", "itens_sem_custo"].every((c) => Object.hasOwn(l, c) && l[c] != null) || n(l, "itens_sem_custo") < 0) throw new RespostaInesperada("dre");
+  return { receitaLiquida: n(l, "receita_liquida"), cmv: n(l, "cmv"), itensSemCusto: n(l, "itens_sem_custo") };
 }
 
 export function lerPainel(dado: unknown): PainelDoBanco {
@@ -113,6 +129,7 @@ export function lerPainel(dado: unknown): PainelDoBanco {
       abertosAgora: n(c, "abertos_agora"), fechados: n(c, "fechados"), conferidos: n(c, "conferidos"), comDiferenca: n(c, "com_diferenca"),
       diferenca: n(c, "diferenca"), diferencaAbsoluta: n(c, "diferenca_absoluta"),
     },
+    dre: lerDre((dado as Linha | null)?.dre),
   };
 }
 
@@ -222,6 +239,7 @@ export function resumoDoPainel(p: PainelDoBanco) {
     saldoDaGaveta: somar(movimentosPorTipo, (m) => m.valor),
     caixas: p.caixas,
     conciliacao: conciliacaoDoPainel(p),
+    dre: p.dre,
   };
 }
 export type ResumoFinanceiro = ReturnType<typeof resumoDoPainel>;

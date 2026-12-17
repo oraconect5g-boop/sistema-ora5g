@@ -71,7 +71,7 @@ const cancelar = (s: Sessao, venda: string) => valor<boolean>(s, "select public.
 type Linha = Record<string, string | number | null>;
 type Painel = {
   periodos: Linha[]; pagamentos: Linha[]; reembolsos: Linha[]; estornos: Linha[]; a_receber: Linha[]; movimentos: Linha[];
-  caixas: Record<string, number>;
+  caixas: Record<string, number>; dre: Record<string, number> | null;
 };
 // Janela em volta de "agora" (as vendas do teste são gravadas com now()); o máximo é 400 dias.
 const INICIO = new Date(Date.now() - 2 * 86_400_000).toISOString();
@@ -166,6 +166,7 @@ describe("financeiro_painel: soma o período inteiro sem contar nada duas vezes"
     expect(p).toEqual({
       periodos: [], pagamentos: [], reembolsos: [], estornos: [], a_receber: [], movimentos: [],
       caixas: { abertos_agora: 0, fechados: 0, conferidos: 0, com_diferenca: 0, diferenca: 0, diferenca_absoluta: 0 },
+      dre: { receita_liquida: 0, cmv: 0, itens_sem_custo: 0 },
     });
   });
 
@@ -239,6 +240,31 @@ describe("financeiro_painel: cada um soma só o que pode ver", () => {
     expect(p.periodos[0]).toMatchObject({ vendas: 3 });
     expect(p.movimentos).toEqual([]);
     expect(p.caixas.abertos_agora).toBe(0);
+  });
+
+  it("a DRE do painel é só de quem vê o resultado (FIN-002, D-037): o dono recebe; gerente, vendedor e administrador, nula", async () => {
+    await diaDaLojaA();
+    // Vendido 173.600 menos o devolvido 7.900; o custo das três capas (1.800 cada) e do aparelho (110.000) menos o da capa devolvida.
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    expect((await painel(dono, ids.lojaA)).dre).toEqual({ receita_liquida: 165_700, cmv: 113_600, itens_sem_custo: 0 });
+    expect((await painel(dono, null)).dre).toEqual({ receita_liquida: 165_700, cmv: 113_600, itens_sem_custo: 0 });
+    expect((await painel(dono, ids.lojaB)).dre).toEqual({ receita_liquida: 0, cmv: 0, itens_sem_custo: 0 });
+    for (const [usuario, loja] of [[ids.vendedorA, ids.lojaA], [ids.gerenteB, ids.lojaB], [ids.administrador, ids.lojaA]] as const) {
+      const p = await painel(await naLoja(usuario, loja), null);
+      expect(p.dre, usuario).toBeNull();
+    }
+    // O dono de outra rede vê a DRE da rede dele, que não tem as vendas da loja A.
+    const outraRede = await naLoja(ids.donoOutraOrg, ids.lojaOutraOrg);
+    expect((await painel(outraRede, ids.lojaA)).dre).toEqual({ receita_liquida: 0, cmv: 0, itens_sem_custo: 0 });
+  });
+
+  it("desconta cancelamento e devolução de vendas anteriores pelo custo original", async () => {
+    const { dono, v1, v2 } = await diaDaLojaA();
+    await valor(dono, "select public.movimentar_caixa('suprimento', 8000, 'Fundo para reembolso', $1) as v", [chave("fundo")]);
+    await cancelar(dono, v1);
+    await db.query("update public.vendas set concluida_em = now() - interval '15 days', criado_em = now() - interval '16 days' where id in ($1, $2)", [v1, v2]);
+    const atual = await painel(dono, ids.lojaA, new Date(Date.now() - 86400000).toISOString(), new Date(Date.now() + 86400000).toISOString());
+    expect(atual.dre).toEqual({ receita_liquida: 149900 - 7900 - 7900, cmv: 110000 - 1800 - 1800, itens_sem_custo: 0 });
   });
 
   it("caixa fechado com diferença aparece no fechamento do período", async () => {

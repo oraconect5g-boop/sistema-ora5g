@@ -172,6 +172,19 @@ describe("/financeiro", () => {
     expect(cenario.chamadas).toEqual([]);
   });
 
+  it("reserva o resultado gerencial ao dono e não inventa lucro quando faltam custos", async () => {
+    cenario.permissoes = new Set(["venda.ver_unidade"]);
+    const dre = { receita_liquida: 165700, cmv: 113600, itens_sem_custo: 0 };
+    cenario.painel = { ...PAINEL, dre };
+    expect(await tela()).not.toContain("DRE parcial");
+    cenario.permissoes.add("resultado.ver");
+    expect(await tela()).toContain("521,00");
+    cenario.painel = { ...PAINEL, dre: { ...dre, itens_sem_custo: 1 } };
+    const incompleto = await tela();
+    expect(incompleto).toContain("Incompleto");
+    expect(incompleto).not.toContain("521,00");
+  });
+
   it("gerente: loja do turno, período e o anterior, números do banco e o detalhamento", async () => {
     cenario.permissoes = new Set(["venda.ver_unidade", "caixa.conferir"]);
     const t = await tela();
