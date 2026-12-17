@@ -44,6 +44,7 @@ export async function lerRestoDaRede(supabase: Cliente, variantes: readonly stri
   const rede = new Map<string, RestoDaRede>(pedidas.map((v) => [v, { lojas: [], total: 0 }]));
   try {
     const vistas = new Set<string>();
+    const locais = new Set<string>();
     for (const linha of respostas.flatMap((r) => (Array.isArray(r.data) ? r.data : [null])) as unknown[]) {
       if (!ehObjeto(linha) || !ehUuid(linha.variante_id) || !ehUuid(linha.unidade_id)) throw new Error("forma");
       const daVariante = rede.get(linha.variante_id);
@@ -52,10 +53,13 @@ export async function lerRestoDaRede(supabase: Cliente, variantes: readonly stri
       const chave = linha.variante_id + ":" + loja.unidadeId;
       if (vistas.has(chave)) throw new Error("saldo duplicado");
       vistas.add(chave);
+      locais.add(loja.unidadeId);
       if (loja.unidadeId === lojaDoTurno) continue;
       daVariante.lojas.push(loja);
       daVariante.total += loja.disponivel;
     }
+    // A RPC inclui até as lojas sem saldo. Uma resposta truncada não prova saldo zero.
+    if (!locais.size || vistas.size !== locais.size * pedidas.length) throw new Error("rede incompleta");
   } catch {
     console.error("estoque: o livre na rede veio em forma inesperada");
     return null;

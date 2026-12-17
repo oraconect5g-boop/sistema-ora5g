@@ -44,7 +44,7 @@ describe("o livre no resto da rede (T3a e T5d)", () => {
   });
 
   it("mais de 40 variações: partes de 40, todas pedidas ao mesmo tempo; sem variação (ou só lixo), nenhuma ida", async () => {
-    responder = () => ({ data: [], error: null });
+    responder = (vs) => ({ data: vs.map((v) => linha(v, OUTRA, "Loja B", 0)), error: null });
     const muitas = Array.from({ length: 100 }, (_, i) => id(1000 + i));
     const rede = await lerRestoDaRede(supabase, muitas, AQUI);
     expect(chamadas.map((c) => c.length)).toEqual([VARIANTES_POR_LEITURA_DA_REDE, VARIANTES_POR_LEITURA_DA_REDE, 20]);
@@ -68,8 +68,17 @@ describe("o livre no resto da rede (T3a e T5d)", () => {
     expect(vi.mocked(console.error).mock.calls).toEqual([["estoque: falha ao ler o livre na rede", { codigo: "57014" }]]);
   });
 
+  it("não exibe total parcial se a última loja ou uma variante ficou de fora", async () => {
+    const itens = [linha(V1, AQUI, "Loja A", 1), linha(V1, OUTRA, "Loja B", 5)];
+    for (const data of [itens, [...itens, linha(V2, AQUI, "Loja A", 0)]]) {
+      responder = () => ({ data, error: null });
+      expect(await lerRestoDaRede(supabase, [V1, V2], AQUI)).toBeNull();
+    }
+  });
+
   it.each<[string, unknown]>([
     ["sem lista", null],
+    ["sem nenhuma unidade", []],
     ["saldo repetido", [linha(V1, OUTRA, "Loja B", 3), linha(V1, OUTRA, "Loja B", 3)]],
     ["quantidade em texto", [linha(V1, OUTRA, "Loja B", "3")]],
     ["quantidade negativa", [linha(V1, OUTRA, "Loja B", -1)]],
