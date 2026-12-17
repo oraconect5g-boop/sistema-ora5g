@@ -253,3 +253,35 @@ it("encomenda sem saldo reserva ICCID por 24h na loja, sem enviar mensagem sem c
   expect(await valor(b,criar,args)).toBe(pedido);
   expect(await linhas(b,lista)).toEqual([]);
 });
+
+it("reposição automática prioriza a primeira encomenda e transfere o ICCID ao PDV uma vez", async()=>{
+  const s=await naLoja(ids.vendedorAB,ids.lojaB);
+  const outro=await naLoja(ids.vendedorA,ids.lojaA);
+  const criar="select public.encomenda_registrar($1,'CHI-0001',gen_random_uuid()) as v";
+  const cliente=await clienteDe(s,"Maria Teste","529982247");
+  const primeiro=await valor<string>(s,criar,[cliente]);
+  await db.query("update privado.encomendas set criada_em=now()-interval '1 minute' where id=$1",[primeiro]);
+  const segundo=await valor<string>(s,criar,[await clienteDe(s,"Cliente Teste","123456789")]);
+  await db.query("select privado.registrar_item_serializado($1,$2,null,null,$3,'entrada_importacao','teste:reposicao')",[ids.lojaB,cat.chip,comDigitoLuhn("895510000000000002")]);
+  await db.exec("set constraints all immediate");
+  const lista="select id,estado,aviso from public.encomendas_da_loja()";
+  expect(await linhas(s,lista)).toEqual([{id:primeiro,estado:"ativa",aviso:null},{id:segundo,estado:null,aviso:null}]);
+  const atender="select public.encomenda_atender($1) as v";
+  expect(await codigo(outro,atender,[primeiro])).toBe("P0002");
+  expect(await codigo(s,atender,[segundo])).toBe("22023");
+  const erro=await codigo(s,atender,[primeiro]);
+  expect(erro).not.toBeNull();
+  expect(await linhas(s,lista)).toMatchObject([{estado:"ativa"},{estado:null}]);
+  await db.query("insert into public.precos(organizacao_id,variante_id,unidade_id,valor_centavos,inicio,origem) values($1,$2,$3,1000,now()-interval '1 day','manual')",[ids.organizacao,cat.chip,ids.lojaB]);
+  await valor(s,"select public.abrir_caixa(10000,$1) as v",[chave()]);
+  const venda=await valor(s,atender,[primeiro]);
+  expect(await valor(s,atender,[primeiro])).toBe(venda);
+  const concluir="select public.concluir_venda($1,$2::jsonb,$3::jsonb,$4) as v";
+  const dinheiro=JSON.stringify([{meio:"dinheiro",valor:1000}]);
+  const diferente=await clienteDe(s,"Cadastro Diferente","987654321");
+  expect(await codigo(s,concluir,[venda,dinheiro,JSON.stringify({id:diferente}),chave()])).toBe("22023");
+  await valor(s,concluir,[venda,dinheiro,"{}",chave()]);
+  expect((await db.query("select situacao,cliente_id from public.vendas where id=$1",[venda])).rows).toEqual([{situacao:"concluida",cliente_id:cliente}]);
+  expect(await linhas(s,lista)).toEqual([{id:segundo,estado:null,aviso:null}]);
+  expect((await db.query("select i.item_serializado_id=r.item_serializado_id as mesmo from public.venda_itens i join privado.encomendas e on e.venda_id=i.venda_id join public.estoque_reservas r on r.id=e.reserva_id where e.id=$1",[primeiro])).rows).toEqual([{mesmo:true}]);
+});

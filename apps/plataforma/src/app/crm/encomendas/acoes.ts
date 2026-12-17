@@ -32,3 +32,12 @@ export async function reservarEncomenda(form: FormData) {
   const aviso=error?.code==="55000"?"anterior":error?"erro":data??"erro";
   redirect(destino+"?aviso="+encodeURIComponent(aviso));
 }
+
+export async function atenderEncomenda(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  if (!ehUuid(id)) redirect(destino + "?aviso=erro");
+  const {supabase}=await obterSessao({exigirLoja:true});
+  const {data,error}=await supabase.rpc("encomenda_atender",{p_id:id});
+  if(error||!data) redirect(destino+"?aviso="+(error?.code==="55000"?"aberta":"retirada"));
+  redirect("/vender");
+}

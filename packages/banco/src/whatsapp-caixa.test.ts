@@ -518,7 +518,8 @@ it.each(["valida","encerrada","revogada","expirada"])("aviso da encomenda com re
   const id=await valor(vendedor,"select public.encomenda_registrar($1,'CHI-0001',gen_random_uuid()) as v",[cliente]);
   await db.query("select privado.registrar_item_serializado($1,$2,null,null,$3,'entrada_importacao','teste:reposicao')",[ids.lojaB,cat.chip,comDigitoLuhn("895510000000000002")]);
   const reservar="select public.encomenda_reservar($1) as v";
-  expect(await valor(vendedor,reservar,[id])).toBe("fila");
+  await db.exec("set constraints all immediate");
+  expect((await db.query("select situacao from privado.whatsapp_mensagens where chave=$1",["encomenda:"+id])).rows).toEqual([{situacao:"na_fila"}]);
   expect(await valor(vendedor,reservar,[id])).toBe("registrada");
   if(caso==="encerrada")await valor(vendedor,"select public.encomenda_encerrar($1) as v",[id]);
   if(caso==="revogada")await valor(vendedor,"select public.cliente_consentir($1,'whatsapp','servico',false,'loja') as v",[cliente]);
