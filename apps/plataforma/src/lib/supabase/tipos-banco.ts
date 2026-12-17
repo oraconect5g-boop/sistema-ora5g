@@ -9889,6 +9889,10 @@ export type Database = {
         Args: { p_motivo: string; p_operacao: string }
         Returns: boolean
       }
+      connect_encerrar_recarga_nao_paga: {
+        Args: { p_motivo: string; p_operacao: string }
+        Returns: boolean
+      }
       connect_cancelar_acao: {
         Args: { p_acao: string; p_motivo: string }
         Returns: string

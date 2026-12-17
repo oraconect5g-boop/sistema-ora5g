@@ -18,6 +18,10 @@ export const ERROS_DO_CONNECT = {
   evidencia: "Descreva a evidência com pelo menos 10 caracteres (fica na auditoria).",
   sem_servico_pago: "O crédito da carteira (SALDO) pede o serviço pago no caixa: venda a ativação ou a recarga no PDV antes, ou escolha o Pix da Nogle.",
   outro_plano: "O serviço pago no caixa é de outro plano: escolha a venda do plano pedido, ou venda no caixa o serviço do plano certo.",
+  // T4c (a decisão do dono de 15/12/2026): o encerramento da recarga pelo Pix da Nogle que não foi paga, só do dono.
+  conferencia_na_nogle: "Escreva o que conferiu na Nogle, de 10 a 300 letras (fica na operação e na auditoria).",
+  so_o_dono_encerra: "Só o dono encerra a recarga pelo Pix da Nogle que não foi paga.",
+  encerramento_nao_feito: "A recarga não foi encerrada: ela já não espera o Pix da Nogle ou a Nogle já confirmou o pagamento. Confira a situação na lista.",
   falha: "Não foi possível concluir agora. Tente de novo em instantes.",
 } as const;
 export type ErroDoConnect = keyof typeof ERROS_DO_CONNECT;

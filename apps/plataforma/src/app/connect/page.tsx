@@ -24,7 +24,7 @@ import { centavosDoBanco } from "../../lib/dinheiro";
 import { janelasDoPeriodo, ORDEM_DOS_PERIODOS, PERIODOS_FINANCEIROS, periodoFinanceiro, type PeriodoFinanceiro } from "../../lib/financeiro/painel";
 import { agora, brl, numero } from "../../lib/formato";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
-import { cancelarOperacao, resolverOperacao } from "./acoes";
+import { encerrarRecargaNaoPaga, resolverOperacao } from "./acoes";
 import { CabecalhoConnect, LARGURA_DA_CONNECT, permissoesDaConnect } from "./CabecalhoConnect";
 import { campo } from "./campos";
 import { ABERTAS, FILTROS_DA_LISTA, filtroDaLista, horaOuDia, naLista, quando, TOM_DA_SITUACAO, type FiltroDaLista } from "./lista";
@@ -35,8 +35,8 @@ export const dynamic = "force-dynamic";
 
 const OK = {
   registrada: "Operação registrada. O servidor envia à Nogle e acompanha a resposta; a situação aparece abaixo.",
-  cancelada: "Operação cancelada antes do envio.",
   resolvida: "Decisão registrada na operação.",
+  encerrada: "Recarga encerrada: o Pix da Nogle não foi pago. Ela saiu da fila de consultas; o motivo ficou na operação e na auditoria.",
 } as const;
 // T3e (ORA-CONNECT-005, 15/12): a ativação e a portabilidade recém-registradas voltam abertas na lista, com o aviso do que vem.
 const REGISTRADA = {
@@ -72,6 +72,9 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
   const { supabase, usuario, situacao } = sessao;
   const unidade = situacao.unidade_id as string;
   const { opera, gere } = permissoesDaConnect(sessao);
+  // T4c (a decisão do dono de 15/12/2026): quem gere a Ora Connect na rede (só o dono) encerra a recarga pelo Pix da Nogle
+  // que não foi paga; o banco confere de novo.
+  const gereARede = gere && sessao.molde.vinculos.some((v) => v.escopo === "organizacao");
   const veCusto = permite(sessao, "custo.ver");
   const momento = agora();
   const janela = janelasDoPeriodo(periodo, momento).atual;
@@ -209,6 +212,7 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
                 const Icone = ICONES[o.tipo as TipoOperacao] ?? Zap;
                 const evidencia = o.evidencia as { mensagem?: string; consultado_em?: string } | null;
                 const decide = gere && o.vendedor_id !== usuario.id && (s === "resultado_desconhecido" || s === "erro_operadora");
+                const encerra = gereARede && o.tipo === "recarga" && o.metodo_pagamento === "LINK" && s === "aguardando_operadora" && !o.pagamento_confirmado_em;
                 const pagamento = pagamentoNaNogle(o);
                 const material = materialDe(o.id);
                 const debito = debitoDe(o.id);
@@ -239,7 +243,7 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
                         </p>
                         <p className="text-xs">{SITUACOES_OPERACAO[s].explicacao}</p>
                         {o.tipo === "ativacao" && o.metodo_pagamento === "LINK" && (s === "registrada" || s === "enviando") && (
-                          <p className="text-xs font-medium text-acao">O QR Code do Pix da Nogle aparece aqui assim que o servidor enviar a ativação, em até 1 minuto: não precisa cancelar.</p>
+                          <p className="text-xs font-medium text-acao">O QR Code do Pix da Nogle aparece aqui assim que o servidor enviar a ativação, em até 1 minuto.</p>
                         )}
                         {o.tipo === "recarga" && (
                           <p className="numeros text-xs text-suave">Valor de face {brl(centavosDoBanco(o.valor_face_centavos ?? 0))}
@@ -252,13 +256,6 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
                         {o.mensagem_operadora && <p className="text-xs text-suave">Nogle: {o.mensagem_operadora}</p>}
                         {evidencia?.mensagem && <p className="text-xs text-suave">Última consulta{evidencia.consultado_em ? ` (${quando(evidencia.consultado_em)})` : ""}: {evidencia.mensagem}</p>}
                         {o.motivo_resolucao && <p className="text-xs text-suave">Motivo registrado: {o.motivo_resolucao}</p>}
-                        {s === "registrada" && (o.vendedor_id === usuario.id || gere) && (
-                          <form action={cancelarOperacao} className="flex flex-wrap items-end gap-2">
-                            <input type="hidden" name="operacao" value={o.id} />
-                            <label className="text-xs font-medium">Motivo<input name="motivo" required minLength={3} className={campo} /></label>
-                            <Botao type="submit" tamanho="sm" variante="secundario">Cancelar antes do envio</Botao>
-                          </form>
-                        )}
                         {decide && (
                           <form action={resolverOperacao} className="grid gap-2 rounded-botao bg-perigo-clara/40 p-2 sm:grid-cols-3">
                             <input type="hidden" name="operacao" value={o.id} />
@@ -271,6 +268,16 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
                             </label>
                             <label className="text-xs font-medium sm:col-span-2">Evidência (suporte, ERP da Nogle, consulta)<input name="motivo" required minLength={10} className={campo} /></label>
                             <div className="sm:col-span-3"><Botao type="submit" tamanho="sm" variante="perigo"><ShieldCheck aria-hidden className="size-4" /> Registrar decisão</Botao></div>
+                          </form>
+                        )}
+                        {encerra && (
+                          <form action={encerrarRecargaNaoPaga} className="grid gap-2 rounded-botao bg-aviso-clara/50 p-2">
+                            <input type="hidden" name="operacao" value={o.id} />
+                            <p className="text-xs font-semibold">Confira na Nogle que o Pix não foi pago antes de encerrar.</p>
+                            <label className="text-xs font-medium">Motivo (o que você conferiu na Nogle)
+                              <input name="motivo" required minLength={10} maxLength={300} className={campo} />
+                            </label>
+                            <div><Botao type="submit" tamanho="sm" variante="perigo">Encerrar: link não pago</Botao></div>
                           </form>
                         )}
                       </div>

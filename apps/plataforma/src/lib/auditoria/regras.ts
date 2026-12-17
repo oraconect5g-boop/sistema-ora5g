@@ -58,6 +58,7 @@ const ESPECIAIS: Record<string, string> = {
   "cliente.documento_na_nota": "Usou o documento do cliente na nota",
   "nota.dados_para_emitir": "Abriu os dados para emitir a nota",
   "notas_pedidos.destinatario_conferido": "Confirmou o destinatário da nota",
+  "connect_operacoes.link_nao_pago_encerrada": "Encerrou a recarga pelo Pix da Nogle que não foi paga",
   "os.contato_whatsapp": "Abriu o WhatsApp do cliente da OS",
   "loja_reserva.contato_revelado": "Mostrou o contato de uma reserva do site",
   "ia.ajustes": "Mudou os ajustes da IA",

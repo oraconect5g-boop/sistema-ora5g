@@ -38,16 +38,20 @@ export async function registrarOperacao(dados: FormData) {
   redirect(tipo !== "recarga" && ehUuid(data) ? `/connect?ok=registrada&op=${data}#op-${data}` : "/connect?ok=registrada");
 }
 
-export async function cancelarOperacao(dados: FormData) {
+
+// T4c (ORA-CONNECT-003; a decisão do dono de 15/12/2026): o dono encerra a recarga pelo Pix da Nogle (LINK) que a Nogle
+// aceitou e o cliente não pagou, com o que conferiu na Nogle. Nada encerra sozinho, sem prazo; o banco confere de novo quem
+// pede, a operação e o motivo (connect_encerrar_recarga_nao_paga, migration 20261215160000).
+export async function encerrarRecargaNaoPaga(dados: FormData) {
   const operacao = dados.get("operacao");
   const motivo = dados.get("motivo");
   if (!ehUuid(operacao)) redirect("/connect?erro=dados");
-  if (typeof motivo !== "string" || motivo.trim().length < 3) redirect("/connect?erro=motivo");
+  if (typeof motivo !== "string" || motivo.trim().length < 10 || motivo.trim().length > 300) redirect("/connect?erro=conferencia_na_nogle");
   const { supabase } = await obterSessao({ exigirLoja: true });
-  const { error } = await supabase.rpc("connect_cancelar", { p_operacao: operacao, p_motivo: motivo.trim() });
-  // A recusa do cancelamento não confirma se a operação foi enviada ou paga.
-  if (error?.code === "22023") redirect("/connect?erro=cancelamento_nao_confirmado");
-  voltar(error, "cancelada");
+  const { error } = await supabase.rpc("connect_encerrar_recarga_nao_paga", { p_operacao: operacao, p_motivo: motivo.trim() });
+  if (error?.code === "42501") redirect("/connect?erro=so_o_dono_encerra");
+  if (error?.code === "22023") redirect("/connect?erro=encerramento_nao_feito");
+  voltar(error, "encerrada");
 }
 
 export async function resolverOperacao(dados: FormData) {

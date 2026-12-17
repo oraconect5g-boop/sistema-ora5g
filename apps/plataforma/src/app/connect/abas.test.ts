@@ -120,7 +120,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
 }));
 
 import { FUNCOES_NOGLE } from "../../integracoes/nogle/catalogo";
-import { cancelarOperacao, habilitarOperacao, registrarOperacao } from "./acoes";
+import { encerrarRecargaNaoPaga, habilitarOperacao, registrarOperacao } from "./acoes";
 import AtivarChip from "./ativar/page";
 import { ABAS_DA_CONNECT, abasVisiveis, CabecalhoConnect } from "./CabecalhoConnect";
 import Integracao from "./integracao/page";
@@ -169,6 +169,19 @@ function porId(v: unknown, id: string): Linha | null {
   };
   andar(v);
   return achado;
+}
+// As etiquetas do HTML (form, input) da árvore, sem chamar os componentes: as propriedades de cada uma.
+function etiquetas(v: unknown, tipo: string): Linha[] {
+  const achados: Linha[] = [];
+  const andar = (x: unknown): void => {
+    if (Array.isArray(x)) x.forEach(andar);
+    else if (isValidElement<Linha>(x)) {
+      if (x.type === tipo) achados.push(x.props);
+      Object.values(x.props).forEach(andar);
+    } else if (x && typeof x === "object" && !("$$typeof" in x)) Object.values(x).forEach(andar);
+  };
+  andar(v);
+  return achados;
 }
 const limpo = (t: string) => t.replace(/\s+/g, " ");
 /** As contagens do filtro da lista (o último filtro da tela: o primeiro, quando há, é o do período). */
@@ -332,7 +345,7 @@ describe("a aba Operações do dia", () => {
     const fila = await renderizar();
     expect(elementos(fila, "AtualizarEnquantoEspera")).toHaveLength(1);
     expect(elementos(fila, "PagamentoDaNogle")).toHaveLength(0);
-    expect(limpo(texto(fila))).toContain("Cancelar antes do envio");
+    expect(limpo(texto(fila))).not.toContain("Cancelar antes do envio");
 
     cenario.tabelas.connect_operacoes = [{ ...op, situacao: "aguardando_operadora", link_pagamento: link }];
     const atualizado = await renderizar();
@@ -364,8 +377,8 @@ describe("a aba Operações do dia", () => {
     expect(porId(tela, `op-${id}`)?.className).toContain("scroll-mt-24");
     let t = limpo(texto(tela));
     expect(t).toContain("Operação registrada: o servidor envia à Nogle em até 1 minuto, e o QR Code aparece aqui.");
-    expect(t).toContain("O QR Code do Pix da Nogle aparece aqui assim que o servidor enviar a ativação, em até 1 minuto: não precisa cancelar.");
-    expect(t).toContain("Cancelar antes do envio");
+    expect(t).toContain("O QR Code do Pix da Nogle aparece aqui assim que o servidor enviar a ativação, em até 1 minuto.");
+    expect(t).not.toContain("Cancelar antes do envio");
     // Enviando e aceita sem meio: segue esperando. Com o link, o QR aparece e a espera acaba.
     cenario.tabelas.connect_operacoes = [{ ...op, situacao: "enviando" }];
     expect(esperando(await renderizar())).toEqual(["Aguardando o QR Code da ativação…"]);
@@ -617,6 +630,55 @@ describe("as abas dos formulários", () => {
   });
 });
 
+describe("T4c: a recarga pelo Pix da Nogle que não foi paga (a decisão do dono de 15/12/2026)", () => {
+  const DONO = [{ papel: "dono", escopo: "organizacao", unidade_id: null }];
+  const formularios = async () => etiquetas(await Connect({ searchParams: Promise.resolve({}) } as never), "form").filter((f) => f.action === encerrarRecargaNaoPaga);
+  const operacaoDe = (form: Linha) => etiquetas(form.children, "input").find((i) => i.name === "operacao")?.value;
+  const SEM_O_CAIXA = { venda_item_id: null, recebido_na_loja_centavos: null };
+
+  it("só o dono vê o Encerrar: link não pago, com o aviso e o motivo, e só na recarga pelo LINK aceita e sem pagamento confirmado", async () => {
+    cenario.vinculos = DONO;
+    cenario.tabelas.connect_operacoes = [
+      ...OPERACOES,
+      // Sem o botão: a recarga pelo crédito da carteira, a do LINK com o pagamento confirmado e a do LINK sem resposta clara.
+      { ...OPERACOES[4], id: "op6", numero: 6, metodo_pagamento: "SALDO", link_pagamento: null },
+      { ...OPERACOES[4], ...SEM_O_CAIXA, id: "op7", numero: 7, pagamento_confirmado_em: "2026-11-25T14:10:00Z" },
+      { ...OPERACOES[4], ...SEM_O_CAIXA, id: "op8", numero: 8, situacao: "resultado_desconhecido" },
+      // Com o botão: a que o cliente paga direto à Nogle, registrada pelo próprio dono (o banco também deixa).
+      { ...OPERACOES[4], ...SEM_O_CAIXA, id: "op9", numero: 9, vendedor_id: "eu", link_pagamento: "https://pagamento.exemplo/cliente" },
+    ];
+    const forms = await formularios();
+    expect(forms.map(operacaoDe).sort()).toEqual(["op5", "op9"]);
+    const form = forms.find((f) => operacaoDe(f) === "op5") as Linha;
+    emOrdem(limpo(texto(form.children)), "Confira na Nogle que o Pix não foi pago antes de encerrar.", "Motivo (o que você conferiu na Nogle)", "Encerrar: link não pago");
+    expect(etiquetas(form.children, "input").find((i) => i.name === "motivo")).toMatchObject({ required: true, minLength: 10, maxLength: 300 });
+
+    // O gerente da loja, o vendedor e o administrador da rede (sem gerir a Ora Connect) não veem o botão.
+    for (const [permissoes, vinculos] of [
+      [GERENTE, [{ papel: "gerente", escopo: "unidade", unidade_id: "loja" }]],
+      [VENDEDOR, [{ papel: "vendedor", escopo: "unidade", unidade_id: "loja" }]],
+      [["integracoes.gerir", "custo.ver"], [{ papel: "administrador", escopo: "organizacao", unidade_id: null }]],
+    ] as const) {
+      cenario.permissoes = new Set(permissoes);
+      cenario.vinculos = [...vinculos];
+      expect(await formularios(), vinculos[0].papel).toEqual([]);
+      expect(await pagina(Connect), vinculos[0].papel).not.toContain("Encerrar: link não pago");
+    }
+    expect(cenario.rpc.some((r) => r.nome === "connect_cancelar")).toBe(false);
+  });
+
+  it("a recarga encerrada: o aviso, a explicação e o motivo registrado, sem o link nem o QR para pagar, fora da fila do Pix da loja e sem o botão", async () => {
+    cenario.vinculos = DONO;
+    cenario.tabelas.connect_operacoes = [{ ...OPERACOES[4], situacao: "cancelada", motivo_resolucao: "Conferi na Nogle: o Pix não foi pago (fictício)" }];
+    const arvore = await Connect({ searchParams: Promise.resolve({ ok: "encerrada" }) } as never);
+    const t = limpo(texto(arvore));
+    emOrdem(t, "Recarga encerrada: o Pix da Nogle não foi pago. Ela saiu da fila de consultas", "Recarga · (41) 99999-6666", "Cancelada",
+      "recarga encerrada pelo dono porque o Pix da Nogle não foi pago", "Motivo registrado: Conferi na Nogle: o Pix não foi pago (fictício)");
+    expect(elementos(arvore, "PagamentoDaNogle")).toEqual([]);
+    for (const fora of ["Pix da Nogle para a loja pagar", "Abrir a página de pagamento da Nogle", "Encerrar: link não pago"]) expect(t).not.toContain(fora);
+  });
+});
+
 describe("para onde cada formulário volta", () => {
   const enviar = (acao: (d: FormData) => Promise<unknown>, campos: Record<string, string>) => {
     const dados = new FormData();
@@ -676,17 +738,25 @@ describe("para onde cada formulário volta", () => {
     expect(cenario.rpc.map((r) => r.nome)).toEqual(Array(5).fill("connect_registrar"));
   });
 
-  it("cancelamento recusado manda conferir o pedido original, sem afirmar envio ou pagamento", async () => {
-    const campos = { operacao: "00000000-0000-4000-8000-000000000009", motivo: "Cliente desistiu" };
-    await expect(enviar(cancelarOperacao, { ...campos, motivo: "a" })).rejects.toThrow("redirecionou para /connect?erro=motivo");
+
+  it("T4c: o encerramento pede o que foi conferido na Nogle (10 a 300 letras); cada recusa do banco tem o seu aviso", async () => {
+    const campos = { operacao: "00000000-0000-4000-8000-000000000010", motivo: "  Conferi na Nogle: o Pix não foi pago (fictício)  " };
+    await expect(enviar(encerrarRecargaNaoPaga, { ...campos, operacao: "op5" })).rejects.toThrow("redirecionou para /connect?erro=dados");
+    for (const motivo of ["", "Não pagou", "x".repeat(301)]) {
+      await expect(enviar(encerrarRecargaNaoPaga, { ...campos, motivo })).rejects.toThrow("redirecionou para /connect?erro=conferencia_na_nogle");
+    }
     expect(cenario.rpc).toEqual([]);
-    cenario.erroDaRpc = { code: "22023" };
-    await expect(enviar(cancelarOperacao, campos)).rejects.toThrow("redirecionou para /connect?erro=cancelamento_nao_confirmado");
-    expect(cenario.rpc).toEqual([{ nome: "connect_cancelar", argumentos: { p_operacao: campos.operacao, p_motivo: campos.motivo } }]);
+    for (const [code, erro] of [["42501", "so_o_dono_encerra"], ["22023", "encerramento_nao_feito"], ["P0002", "nao_encontrado"], ["08006", "falha"]]) {
+      cenario.erroDaRpc = { code: code as string };
+      await expect(enviar(encerrarRecargaNaoPaga, campos)).rejects.toThrow(`redirecionou para /connect?erro=${erro}`);
+    }
     cenario.erroDaRpc = null;
-    const tela = await pagina(Connect, { erro: "cancelamento_nao_confirmado" });
-    expect(tela).toContain("O cancelamento não foi confirmado. Confira a situação do pedido original antes de registrar outro pedido ou pagar o Pix.");
-    await expect(enviar(cancelarOperacao, campos)).rejects.toThrow("redirecionou para /connect?ok=cancelada");
+    await expect(enviar(encerrarRecargaNaoPaga, campos)).rejects.toThrow("redirecionou para /connect?ok=encerrada");
+    expect(cenario.rpc).toHaveLength(5);
+    expect(cenario.rpc.at(-1)).toEqual({ nome: "connect_encerrar_recarga_nao_paga", argumentos: { p_operacao: campos.operacao, p_motivo: "Conferi na Nogle: o Pix não foi pago (fictício)" } });
+    expect(await pagina(Connect, { erro: "so_o_dono_encerra" })).toContain("Só o dono encerra a recarga pelo Pix da Nogle que não foi paga.");
+    expect(await pagina(Connect, { erro: "encerramento_nao_feito" })).toContain("A recarga não foi encerrada: ela já não espera o Pix da Nogle");
+    expect(await pagina(Connect, { erro: "conferencia_na_nogle" })).toContain("Escreva o que conferiu na Nogle, de 10 a 300 letras");
   });
 
   it("a liberação volta para a aba Integração Nogle", async () => {

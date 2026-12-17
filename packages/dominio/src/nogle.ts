@@ -122,7 +122,7 @@ export const SITUACOES_OPERACAO = {
   negada: { nome: "Negada", explicacao: "A operadora negou (ex.: portabilidade).", final: true },
   erro_operadora: { nome: "Erro na operadora", explicacao: "A Nogle indicou erro neste chip. Fale com o suporte da Nogle; a gerência registra o desfecho.", final: false },
   nao_recebida: { nome: "Não recebida", explicacao: "A gerência confirmou que a Nogle não recebeu. Pode registrar de novo.", final: true },
-  cancelada: { nome: "Cancelada", explicacao: "Cancelada antes do envio.", final: true },
+  cancelada: { nome: "Cancelada", explicacao: "Cancelada antes do envio, ou recarga encerrada pelo dono porque o Pix da Nogle não foi pago.", final: true },
 } as const;
 export type SituacaoOperacao = keyof typeof SITUACOES_OPERACAO;
 
