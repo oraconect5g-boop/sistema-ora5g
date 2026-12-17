@@ -294,7 +294,7 @@ export class ClienteAsaas {
   }
 
   /** PAY-015a: as cobranças criadas pelo pagamento do QR (o filtro pixQrCodeId), no formato que o banco confere. */
-  async cobrancasDoQr(qrId: string): Promise<ConsultaDoQr | "falha"> {
+  async cobrancasDoQr(qrId: string): Promise<ConsultaDoQr | "falha" | "pendente"> {
     if (!ID.test(qrId)) return "falha";
     // A primeira página não prova ausência de cobrança. Validar cobertura e identidade
     // de todas as páginas; qualquer lacuna impede confirmação ou cancelamento por ausência.
@@ -327,7 +327,7 @@ export class ClienteAsaas {
     if (!completa) return { situacao: "desconhecida" };
     const contam = cobrancas.map((x) => ({ x, situacao: typeof x.status === "string" ? situacaoDaAsaas(x.status, false, x) : "desconhecida" as const }))
       .filter((y) => y.situacao !== "pendente");
-    if (contam.length === 0) return { situacao: "nenhum" };
+    if (contam.length === 0) return cobrancas.length ? "pendente" : { situacao: "nenhum" };
     const [unica] = contam;
     if (contam.length > 1 || !unica || (unica.situacao !== "pago" && unica.situacao !== "estornado")) return { situacao: "desconhecida" };
     const valor = centavosDe(unica.x.value);

@@ -232,9 +232,10 @@ describe("o Pix do caixa na Asaas (PAY-015a)", () => {
     expect(recebidos[0]).toMatchObject({ metodo:"GET",caminho:"/v3/payments?pixQrCodeId=qr1&limit=10" });
     responder = lista([cobranca("pay_1","REFUNDED")]);
     expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao:"estornado",id_no_provedor:"pay_1",valor_centavos:7_990 });
-    for (const data of [[],[cobranca("pay_1","PENDING")]]) {
-      responder=lista(data);expect(await cliente().cobrancasDoQr("qr1")).toEqual({situacao:"nenhum"});
-    }
+    responder = lista([]);
+    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao: "nenhum" });
+    responder = lista([cobranca("pay_1", "PENDING")]);
+    expect(await cliente().cobrancasDoQr("qr1")).toBe("pendente");
     for (const data of [
       [cobranca("pay_1","PENDING"),{...cobranca("pay_9","RECEIVED"),pixQrCodeId:"outro"}],
       [cobranca("pay_1","RECEIVED"),cobranca("pay_2","RECEIVED")],
