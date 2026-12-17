@@ -347,6 +347,10 @@ describe("a aba Operações do dia", () => {
     expect(elementos(fila, "PagamentoDaNogle")).toHaveLength(0);
     expect(limpo(texto(fila))).not.toContain("Cancelar antes do envio");
 
+    cenario.tabelas.connect_operacoes = [{ ...op, situacao: "aguardando_operadora", proxima_consulta_em: "2020-01-01T00:00:00Z" }];
+    expect(limpo(texto(await renderizar()))).toContain("Reconsulta em atraso");
+    cenario.tabelas.connect_operacoes = [{ ...op, situacao: "resultado_desconhecido", proxima_consulta_em: null }];
+    expect(limpo(texto(await renderizar()))).toContain("Resultado desconhecido sem reconsulta agendada");
     cenario.tabelas.connect_operacoes = [{ ...op, situacao: "aguardando_operadora", link_pagamento: link }];
     const atualizado = await renderizar();
     expect(elementos(atualizado, "AtualizarEnquantoEspera")).toHaveLength(0);

@@ -48,7 +48,7 @@ const avisoDaRegistrada = (o: { tipo: string; metodo_pagamento: string | null })
   REGISTRADA[o.tipo === "portabilidade" ? "portabilidade" : o.metodo_pagamento === "LINK" ? "qr" : "saldo"];
 const ICONES: Record<TipoOperacao, typeof Zap> = { ativacao: Smartphone, recarga: Zap, portabilidade: ArrowLeftRight };
 const TITULOS: Record<PeriodoFinanceiro, string> = { hoje: "Operações de hoje", "7": "Operações dos últimos 7 dias", "30": "Operações dos últimos 30 dias" };
-const COLUNAS = "id, numero, tipo, situacao, vendedor_id, unidade_id, metodo_pagamento, iccid, esim, linha, linha_doadora, plano_nome, valor_face_centavos, recebido_na_loja_centavos, venda_item_id, cliente_nome, documento_mascarado, id_externo, link_pagamento, pix_copia_cola, pagamento_confirmado_em, numero_ativado, mensagem_operadora, evidencia, motivo_resolucao, criado_em";
+const COLUNAS = "id, numero, tipo, situacao, vendedor_id, unidade_id, metodo_pagamento, iccid, esim, linha, linha_doadora, plano_nome, valor_face_centavos, recebido_na_loja_centavos, venda_item_id, cliente_nome, documento_mascarado, id_externo, link_pagamento, pix_copia_cola, pagamento_confirmado_em, numero_ativado, mensagem_operadora, evidencia, motivo_resolucao, proxima_consulta_em, criado_em";
 /** As do período que a tela lê (a soma por vendedor sai delas); a lista mostra as primeiras. O relatório tem todas. */
 const LIMITE_DO_PERIODO = 500;
 const LIMITE_DA_LISTA = 100;
@@ -232,6 +232,12 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
                           <span className="numeros block break-words text-xs text-suave">{resumo}</span>
                         </span>
                         <Selo tom={TOM_DA_SITUACAO[s]} ponto className="max-w-[9.5rem] sm:max-w-none">{SITUACOES_OPERACAO[s].nome}</Selo>
+                        {s === "aguardando_operadora" && o.proxima_consulta_em && Date.parse(o.proxima_consulta_em) < momento.getTime() - 5 * 60_000 && (
+                          <span className="col-span-full text-sm text-aviso">Reconsulta em atraso. Confira na Nogle antes de repetir ou cobrar.</span>
+                        )}
+                        {s === "resultado_desconhecido" && !o.proxima_consulta_em && (
+                          <span className="col-span-full text-sm text-aviso">Resultado desconhecido sem reconsulta agendada. Confira na Nogle antes de repetir ou cobrar.</span>
+                        )}
                         {evidencia?.conferencia_tardia === true && (
                           <span className="col-span-full text-sm font-semibold text-perigo">Resposta positiva após encerramento. Confira a recarga na Nogle antes de repetir.</span>
                         )}
