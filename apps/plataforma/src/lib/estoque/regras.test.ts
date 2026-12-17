@@ -15,7 +15,7 @@ describe("tela de estoque", () => {
     expect(identificadorDigitado("Galaxy A15")).toBeNull();
   });
   it("nomes e mensagens só do catálogo", () => {
-    expect(nomeDe(NOMES_DAS_SITUACOES, "reservado")).toBe("Reservado (numa venda)");
+    expect(nomeDe(NOMES_DAS_SITUACOES, "reservado")).toBe("Reservado (indisponível)");
     expect(nomeDe(NOMES_DAS_SITUACOES, "__proto__")).toBe("__proto__");
     expect(erroDoEstoque({ code: "P0002" })).toBe("nao_encontrado");
     expect(erroDoEstoque({ code: "42501" })).toBe("sem_permissao");

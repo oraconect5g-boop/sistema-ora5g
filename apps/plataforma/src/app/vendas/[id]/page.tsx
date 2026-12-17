@@ -586,7 +586,7 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
         </Cartao>
       )}
       {retornos.data.length > 0 && (
-        <Cartao titulo="Itens a receber de volta" subtitulo="O item só volta ao estoque conferido: IMEI/ICCID e condição." icone={PackageCheck}>
+        <Cartao titulo="Itens a receber de volta" subtitulo="Confira o IMEI ou ICCID e a condição. O avariado fica bloqueado na loja até decisão da gerência." icone={PackageCheck}>
           <ul className="divide-y divide-borda text-sm">
             {retornos.data.map((r) => {
               const itemVendido = itens.data.find((i) => i.id === r.venda_item_id);

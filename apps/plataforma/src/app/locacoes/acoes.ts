@@ -4,7 +4,7 @@ import { obterSessao } from "../../lib/acesso/sessao";
 import { permite } from "../../lib/acesso/molde";
 import { ehUuid } from "../../lib/acesso/regras";
 import { ehObjeto } from "../../lib/leitura-do-banco";
-import { lerPlano,lerProposta,lerEntrega,lerRecebimento,lerCancelamento,lerManifestacaoCompra,lerCompensacao,lerRestituicao,erroLocacao,falhar,type EstadoLocacao } from "../../lib/locacao/formularios";
+import { lerDevolucao,lerPlano,lerProposta,lerEntrega,lerRecebimento,lerCancelamento,lerManifestacaoCompra,lerCompensacao,lerRestituicao,erroLocacao,falhar,type EstadoLocacao } from "../../lib/locacao/formularios";
 import { consultarFicha } from "../../lib/locacao/consulta";
 const PLANO=["nome","sku","mensalidade","prazo","caucao","multa","juros","versao","modalidade","compra","ativo","motivo"];
 export async function salvarPlanoLocacao(_e:EstadoLocacao,f:FormData):Promise<EstadoLocacao>{
@@ -125,4 +125,21 @@ export async function restituirCaucaoLocacao(_e:EstadoLocacao,f:FormData):Promis
   if(r.error)return erro(erroLocacao(r.error.code));
   if(!ehObjeto(r.data)||!ehUuid(r.data.id)||r.data.valor_centavos!==l.valor||typeof r.data.repetida!=="boolean")return erro(erroLocacao());
   redirect("/locacoes/"+l.contrato);
+}
+
+export async function devolverLocacao(_e: EstadoLocacao, f: FormData): Promise<EstadoLocacao> {
+  const sessao = await obterSessao({ exigirLoja: true });
+  const erro = (msg: string) => falhar(f, msg, ["condicao", "motivo"]);
+  if (!permite(sessao, "locacao.gerir")) return erro(erroLocacao("42501"));
+  let l: ReturnType<typeof lerDevolucao>;
+  try { l = lerDevolucao(f); } catch { return erro("Confira o IMEI, a condição, o motivo e a confirmação."); }
+  const ficha = await consultarFicha(sessao.supabase, l.contrato, true);
+  if (ficha.estado !== "ok" || ficha.dados.situacao !== "ativo") return erro("Confira se o contrato continua ativo.");
+  if (ficha.dados.imei !== l.imei) return erro("O IMEI informado não corresponde ao contrato.");
+  const r = await sessao.supabase.rpc("locacao_contrato_devolver", {
+    p_contrato: l.contrato, p_condicao: l.condicao, p_motivo: l.motivo,
+  });
+  if (r.error) return erro(erroLocacao(r.error.code));
+  if (!ehObjeto(r.data) || r.data.id !== l.contrato || r.data.situacao !== "encerrado") return erro(erroLocacao());
+  redirect("/locacoes/" + l.contrato);
 }

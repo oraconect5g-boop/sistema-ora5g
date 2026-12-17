@@ -210,6 +210,30 @@ describe("#50 — Pix, cartão e financeira: estorno pedido não é estorno conf
 });
 
 describe("#51 — cancelamento comercial não repõe estoque sem o retorno conferido", () => {
+  it("avaria bloqueada na loja, inclusive ao repetir a operação", async () => {
+    const ana = await naLoja(ids.vendedorA);
+    await abrirCaixa(ana);
+    const { venda } = await vendaCom(ana);
+    await concluir(ana, venda, [{ meio: "pix_direto", valor: 149_900, comprovante: "VENDA-FICTICIA-1234" }]);
+    const dono = await naLoja(ids.dono);
+    await abrirCaixa(dono);
+    await cancelar(dono, venda);
+    expect(await posicao(itens.a1)).toMatchObject({ situacao: "vendido", em_estoque: false });
+    const retorno = (await db.query<{ id: string; situacao: string; quantidade: number }>("select id, situacao, quantidade from public.venda_retornos where venda_id = $1", [venda])).rows;
+    expect(retorno.map(({ situacao, quantidade }) => ({ situacao, quantidade }))).toEqual([{ situacao: "pendente", quantidade: 1 }]);
+    const id = retorno[0]?.id;
+    const imei = (await imeiDe(itens.a1))?.imei;
+
+    for (let i = 0; i < 2; i++) {
+      expect(await valor(dono, "select public.conferir_retorno($1, true, $2, 'avariado', null) as v", [id, imei])).toBe("recebido");
+    }
+    expect(await posicao(itens.a1)).toMatchObject({ situacao: "reservado", em_estoque: true });
+    const bloqueios = (await db.query<{ id: string }>("select id from public.estoque_reservas where item_serializado_id = $1 and origem = 'avaria' and situacao = 'ativa' and expira_em = 'infinity'", [itens.a1])).rows;
+    expect(bloqueios).toHaveLength(1);
+    expect(await errou(dono, "select public.liberar_reserva($1)", [bloqueios[0]?.id])).toBe("42501");
+    expect(await errou(ana, "select public.reservar_estoque($1,1,$2,'teste-avaria')", [cat.aparelho, itens.a1])).toBe("OR002");
+  });
+
   it("aparelho: fica vendido; IMEI errado é recusado; o certo volta com a condição; repetir igual não duplica", async () => {
     const ana = await naLoja(ids.vendedorA);
     await abrirCaixa(ana);

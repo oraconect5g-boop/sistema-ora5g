@@ -189,6 +189,17 @@ describe("a locação de aparelhos, fase 1 (LOC-a)", () => {
     expect(await linhas(await naLoja(ids.gerenteB, ids.lojaB), "select * from public.locacao_carteira()")).toEqual([]);
   });
 
+  it("avaria bloqueada na loja, inclusive ao repetir a operação", async () => {
+    const { ana, contrato } = await contratoAtivo(10);
+    const gerente = await naLoja(ids.gerenteB, ids.lojaB);
+    const sql = "select public.locacao_contrato_devolver($1,'avariado','Tela trincada na entrega') as v";
+    expect(await recusa(ana, sql, [contrato])).toBe("P0002");
+    expect(await comoLoja(gerente, sql, [contrato])).toMatchObject({ situacao: "encerrado" });
+    expect(await comoLoja(gerente, sql, [contrato])).toMatchObject({ repetida: true });
+    expect(await item(itens.a1)).toMatchObject({ situacao: "reservado", em_estoque: true, unidade_id: ids.lojaB, condicao: "avariado" });
+    expect((await db.query("select unidade_id from public.estoque_reservas where item_serializado_id = $1 and origem = 'avaria' and situacao = 'ativa'", [itens.a1])).rows).toEqual([{ unidade_id: ids.lojaB }]);
+  });
+
   it("a devolução em outra loja: o aparelho volta conferido, as parcelas futuras caem e a vencida continua a receber", async () => {
     const { ana, contrato } = await contratoAtivo(10);
     const p3 = (await parcelas(contrato)).find((p) => p.numero === 3 && p.tipo === "mensalidade")!;

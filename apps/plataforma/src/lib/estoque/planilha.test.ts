@@ -77,7 +77,7 @@ describe("planilhas do estoque (FIN-009b)", () => {
       linhas: [
         ["Água Verde", "A15-128-AZ", "Galaxy A15 128GB Azul", "351234567890149", null, null, null, "Em trânsito", "outra", { instante: "2026-11-02T12:00:00Z" }, null],
         ["Santa Cândida", "CHIP-ORA", "Chip Ora Connect", null, null, "89550100123456789012", null, "Disponível", "Novo", { instante: "2026-11-10T13:00:00Z" }, null],
-        ["Santa Cândida", "A15-128-AZ", "Galaxy A15 128GB Azul", "351234567890123", "351234567890131", null, "R58N", "Reservado (numa venda)", "Seminovo", { instante: "2026-11-01T12:00:00Z" }, { instante: "2026-11-15T01:30:00Z" }],
+        ["Santa Cândida", "A15-128-AZ", "Galaxy A15 128GB Azul", "351234567890123", "351234567890131", null, "R58N", "Reservado (indisponível)", "Seminovo", { instante: "2026-11-01T12:00:00Z" }, { instante: "2026-11-15T01:30:00Z" }],
       ],
     });
     // nome que a rota não leu não vira célula em branco: a planilha não sai

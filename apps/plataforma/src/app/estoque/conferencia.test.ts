@@ -14,6 +14,7 @@ const ONTEM = "2026-11-13T15:00:00.000Z";
 
 type Linha = Record<string, unknown>;
 const cenario = vi.hoisted(() => ({
+  reservas: [] as Record<string, unknown>[],
   itens: [] as Record<string, unknown>[],
   semNumero: false,
   erro: null as null | { code: string },
@@ -29,7 +30,7 @@ class Consulta {
   private linhas: Linha[];
   private pedido: { tabela: string; contar: boolean; cabeca: boolean; inicio: number | null; fim: number | null; ordem: string[] };
   constructor(tabela: string) {
-    this.linhas = tabela === "itens_serializados" ? [...cenario.itens] : cenario.itens.length ? [{ id: "variante-1", nome: "Galaxy A15", sku: "APA-0001" }, { id: "variante-2", nome: "Chip pré", sku: "CHI-0001" }] : [];
+    this.linhas = tabela === "estoque_reservas" ? [...cenario.reservas] : tabela === "itens_serializados" ? [...cenario.itens] : cenario.itens.length ? [{ id: "variante-1", nome: "Galaxy A15", sku: "APA-0001" }, { id: "variante-2", nome: "Chip pré", sku: "CHI-0001" }] : [];
     this.pedido = { tabela, contar: false, cabeca: false, inicio: null, fim: null, ordem: [] };
     cenario.pedidos.push(this.pedido);
   }
@@ -77,6 +78,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
   }),
 }));
 
+import Avarias from "./avarias/page";
 import Estoque from "./page";
 
 function texto(v: unknown): string {
@@ -196,4 +198,21 @@ describe("regras da conferência", () => {
     expect(resumoDosPendentes(null, 1)).toBe("Não deu para contar agora");
     expect(resumoDosPendentes({ total: 250, conferidos: 0, pendentes: 250 }, 3)).toBe("250 item(ns) · mostrando 201 a 250");
   });
+});
+
+it("avarias da loja atual, sem reservas de venda, encerradas ou de outra unidade e sem expor o IMEI inteiro", async () => {
+  const aparelho = item(1);
+  cenario.itens = [aparelho];
+  const bloqueio = {
+    id: "r1", variante_id: "variante-1", item_serializado_id: aparelho.id, unidade_id: LOJA,
+    origem: "avaria", quantidade: 1, situacao: "ativa", criado_em: HOJE, chave_idempotencia: "avaria:site:1",
+  };
+  cenario.reservas = [
+    bloqueio, { ...bloqueio, origem: "pdv" }, { ...bloqueio, situacao: "liberada" }, { ...bloqueio, unidade_id: OUTRA },
+  ];
+  const telaAvarias = texto(await Avarias({ searchParams: Promise.resolve({}) }));
+  expect(telaAvarias.match(/Devolução do site/g)).toHaveLength(1);
+  expect(telaAvarias).toContain("Galaxy A15");
+  expect(telaAvarias).toContain("000001");
+  expect(telaAvarias).not.toContain(aparelho.imei);
 });

@@ -171,7 +171,7 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
                     const v = variantes.data.find((x) => x.id === i.variante_id);
                     return (
                       <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                        <span>{v?.nome ?? "—"}<span className="numeros block text-xs text-suave">{v?.sku} · {i.imei ? `IMEI ${i.imei}` : `ICCID ${final(i.iccid)}`}{i.situacao === "reservado" ? " · numa venda" : ""}</span></span>
+                        <span>{v?.nome ?? "—"}<span className="numeros block text-xs text-suave">{v?.sku} · {i.imei ? `IMEI ${i.imei}` : `ICCID ${final(i.iccid)}`}{i.situacao === "reservado" ? " · reservado" : ""}</span></span>
                         {confere && <form action={conferirItem}><input type="hidden" name="item" value={i.id} /><Botao type="submit" tamanho="sm" variante="secundario">Conferido</Botao></form>}
                       </li>
                     );
@@ -293,7 +293,7 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
     const f = fotos.data.find((x) => x.variante_id === variante.id) ?? fotos.data.find((x) => x.produto_id === variante.produto_id && x.variante_id === null);
     return { url: f ? (urlDe.get(f.caminho) ?? null) : null, ilustracao: f?.ilustracao ?? false };
   };
-  // "Onde tem este produto?" (ADR-007, #60): físico, reservado (venda e transferência), disponível
+  // "Onde tem este produto?" (ADR-007, #60): físico, reservado (venda, transferência ou avaria), disponível
   // e chegando por local; DEFEITOS à parte, sem venda. Abre também para produto sem saldo aqui.
   const rede = ehUuid(varianteNaRede) ? await supabase.rpc("estoque_na_rede", { p_variante: varianteNaRede }) : { data: null, error: null };
   const varianteDaRede = ehUuid(varianteNaRede) ? await supabase.from("variantes").select("nome").eq("id", varianteNaRede).maybeSingle() : { data: null, error: null };
@@ -307,6 +307,7 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Estoque"
         acao={permite(sessao, "venda.registrar") && <BotaoLink href="/reservas-do-site" prefetch={false} tamanho="sm" variante="secundario">Reservas do site</BotaoLink>} />
       {abas}
+      {permite(sessao, "estoque.consultar") && <BotaoLink href="/estoque/avarias" prefetch={false} tamanho="sm" variante="secundario">Avarias bloqueadas na loja</BotaoLink>}
       {/* next/form: a busca troca só o endereço, sem recarregar; a tela fica até o resultado chegar. T5d: a câmera ao lado do
           botão, como no Vender (o código lido vai para o campo e a busca é enviada); o campo parte de 14rem (basis-56): no
           celular ele fica com a linha inteira e Câmera e Buscar descem. */}
@@ -355,7 +356,7 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
 
       {erroTransferencia && <Aviso tom="perigo">{ERROS_DA_TRANSFERENCIA[erroTransferencia]}</Aviso>}
       {nomeNaRede && ehUuid(varianteNaRede) && (
-        <Cartao id="onde-tem" titulo={`Onde tem: ${nomeNaRede}`} subtitulo="Disponível para vender = físico − reservado (venda e transferência). Sem IMEI de outra loja. Pedir já reserva na origem: sai do disponível de lá na hora; o envio é um passo depois, na tela Transferências." icone={ArrowRightLeft}
+        <Cartao id="onde-tem" titulo={`Onde tem: ${nomeNaRede}`} subtitulo="Disponível para vender = físico − reservado (venda, transferência ou avaria). Sem IMEI de outra loja. Pedir já reserva na origem: sai do disponível de lá na hora; o envio é um passo depois, na tela Transferências." icone={ArrowRightLeft}
           acao={<span className="flex items-center gap-3"><Link href={enderecoDoSaldo(paginaDoSaldo)} className="inline-flex min-h-11 items-center text-xs font-semibold text-acao">fechar</Link><Link href="/transferencias" className="inline-flex min-h-11 items-center text-xs font-semibold text-acao">pedidos</Link></span>}>
           <ul className="divide-y divide-borda text-sm">
             {locaisDaRede.map((r) => {

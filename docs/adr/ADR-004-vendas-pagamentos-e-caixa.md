@@ -147,3 +147,9 @@ Migration `20261215100100_avariado_vai_para_defeitos` (com reversão; vai ao ban
 4. **Quem devolve** continua sendo a gerência (`venda.cancelar`: dono e gerente), que tem `estoque.transferir` para abrir e separar a transferência. Na auditoria, a transferência leva o motivo da devolução.
 5. **Fica para depois, com o sim do proprietário:** o cancelamento com retorno (`conferir_retorno`), a devolução do site (`loja_devolucao_aprovar`) e a locação (`locacao_contrato_devolver`) ainda devolvem o avariado ao disponível. Cancelar a transferência em Transferências também devolve o item ao disponível da loja.
 6. **Reverter:** a reversão volta o texto anterior de `devolver_itens` e apaga a função nova; as transferências já abertas ficam (a loja envia ou a gerência cancela).
+
+## Decisão de 16/12/2026 sobre o item 5 do adendo de 15/12
+
+Arnaldo definiu que a avaria permanece bloqueada na loja até a decisão da gerência. Isso vale no retorno de cancelamento, na aprovação da devolução do site e na loja que recebe a devolução da locação. A devolução comum de balcão segue o item 1 do adendo anterior.
+
+A migração `20261217012815_avaria_bloqueada_na_loja` mantém o físico e reserva a quantidade ou o IMEI/ICCID sem vencimento. A reserva comum do caixa não libera o bloqueio. A consulta fica em Estoque → Avarias bloqueadas na loja. A regra vale para novos retornos. Antes de reverter, conferir se há registros de avaria, pois a reversão recusa apagar esse histórico.

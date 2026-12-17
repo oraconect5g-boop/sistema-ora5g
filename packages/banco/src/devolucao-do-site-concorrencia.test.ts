@@ -129,14 +129,16 @@ describe("a desistência pelo site com duas abas no PostgreSQL 17 (ONLINE-005)",
     expect(await valor<number>("select count(*)::int as v from public.loja_devolucoes where pedido_id = $1", [p.pedido])).toBe(1);
   });
 
-  it("duas abas do gerente aprovam ao mesmo tempo: uma devolução na venda, a unidade de volta uma vez, um reembolso e um pedido de estorno", async () => {
+  it.each(["novo", "avariado"])("%s, duas abas do gerente aprovam ao mesmo tempo: uma devolução na venda, a unidade de volta uma vez, um reembolso e um pedido de estorno", async (condicao) => {
     const p = await pedidoPago();
     const venda = await atender(p);
     await chamada(a, vendedora, CONCLUIR, [venda, chave("concluir")]);
     await chamada(a, undefined, PEDIR, [ids.organizacao, p.codigo, p.whatsapp]);
     const devolucao = await valor<string>("select id as v from public.loja_devolucoes where pedido_id = $1", [p.pedido]);
     const unidade = await valor<string>("select id as v from public.loja_devolucao_unidades where devolucao_id = $1", [devolucao]);
-    expect(await chamada(a, vendedora, "select public.loja_devolucao_conferir($1, $2, '', 'novo') as v", [devolucao, unidade])).toBe("recebida");
+    expect(await chamada(a, vendedora, "select public.loja_devolucao_conferir($1, $2, '', $3) as v", [devolucao, unidade, condicao])).toBe("recebida");
+    const reservado = () => valor<number>("select reservado as v from public.estoque_saldos where unidade_id = $1 and variante_id = $2", [ids.lojaA, cat.capa]);
+    const reservaAntes = await reservado();
     const antes = await capaNaLojaA();
 
     await abrir(a, dono);
@@ -153,6 +155,7 @@ describe("a desistência pelo site com duas abas no PostgreSQL 17 (ONLINE-005)",
     expect(await valor<number>(`select count(*)::int as v from public.venda_devolucao_reembolsos r join public.venda_devolucoes d on d.id = r.devolucao_id
       where d.venda_id = $1`, [venda])).toBe(1);
     expect(await valor<number>("select count(*)::int as v from public.estornos_externos where venda_id = $1", [venda])).toBe(1);
+    expect(await reservado()).toBe(reservaAntes + (condicao === "avariado" ? 1 : 0));
     expect(await capaNaLojaA()).toBe(antes + 1);
     expect(await valor<string>("select estorno_situacao as v from public.loja_pagamentos where pedido_id = $1", [p.pedido])).toBe("pedido");
   });

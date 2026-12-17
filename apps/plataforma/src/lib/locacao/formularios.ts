@@ -99,3 +99,9 @@ export function falhar(f:FormData,erro:string,campos:string[]):EstadoLocacao{
   for(const k of campos){const v=f.get(k);if(typeof v==="string")valores[k]=v.slice(0,300);}
   return {erro,valores};
 }
+
+export function lerDevolucao(f: FormData) {
+  const condicao = campo(f, "condicao", 8, 8);
+  if ((condicao !== "seminovo" && condicao !== "avariado") || campo(f, "confirmacao", 3, 3) !== "sim") return falha();
+  return { contrato: uuid(f, "contrato"), imei: campo(f, "imei", 15, 15, /^\d{15}$/), condicao, motivo: campo(f, "motivo", 3, 300) };
+}

@@ -5,7 +5,7 @@ import { brl } from "../../lib/formato";
 import { CAMPO,INICIAL,MEIOS } from "../../lib/locacao/formularios";
 import type { PlanoLocacao } from "../../lib/locacao/planos";
 import { BuscaDeCliente } from "../clientes/BuscaDeCliente";
-import { salvarPlanoLocacao, criarPropostaLocacao, entregarLocacao, receberLocacao, cancelarPropostaLocacao, solicitarCompraLocacao, compensarRecebimentoLocacao, restituirCaucaoLocacao } from "./acoes";
+import { devolverLocacao, salvarPlanoLocacao, criarPropostaLocacao, entregarLocacao, receberLocacao, cancelarPropostaLocacao, solicitarCompraLocacao, compensarRecebimentoLocacao, restituirCaucaoLocacao } from "./acoes";
 const reais=(v:number)=>(v/100).toFixed(2).replace(".",",");
 export function FormularioPlano({atual=null,sku=""}:{atual?:PlanoLocacao|null;sku?:string}){
   const [e, acao, pendente] = useActionState(salvarPlanoLocacao, INICIAL);
@@ -151,5 +151,23 @@ export function FormularioRestituicao({contrato,saldo,chave,hoje,numerario}:{con
       <label className="flex gap-2 items-start text-sm"><input type="checkbox" name="confirmacao" value="sim" required className="mt-1 size-4 accent-acao"/>Conferi a autorização, o valor e a restituição registrada.</label>
     </fieldset>
     <Botao type="submit" disabled={pendente}>{pendente?"Registrando…":"Registrar restituição"}</Botao>
+  </form>;
+}
+
+export function FormularioDevolucao({ contrato }: { contrato: string }) {
+  const [e, acao, pendente] = useActionState(devolverLocacao, INICIAL);
+  return <form action={acao} className="space-y-3">
+    <input type="hidden" name="contrato" value={contrato}/>
+    {e.erro && <Aviso tom="aviso">{e.erro}</Aviso>}
+    <Aviso tom="aviso">A devolução encerra o contrato e cancela parcelas abertas com vencimento futuro. A caução é tratada à parte. O avariado fica bloqueado nesta loja até decisão da gerência.</Aviso>
+    <fieldset disabled={pendente} className="grid gap-3">
+      <label>IMEI do aparelho recebido<input name="imei" inputMode="numeric" autoComplete="off" required pattern="[0-9]{15}" maxLength={15} className={CAMPO}/></label>
+      <label>Condição<select name="condicao" required defaultValue={e.valores.condicao ?? ""} className={CAMPO}>
+        <option value="">Selecione</option><option value="seminovo">Seminovo</option><option value="avariado">Avariado</option>
+      </select></label>
+      <label>Motivo e estado do aparelho<input name="motivo" required minLength={3} maxLength={300} defaultValue={e.valores.motivo ?? ""} className={CAMPO}/></label>
+      <label><input type="checkbox" name="confirmacao" value="sim" required/> Recebi e conferi o aparelho nesta loja.</label>
+    </fieldset>
+    <Botao type="submit" disabled={pendente}>{pendente ? "Registrando…" : "Registrar devolução e encerrar contrato"}</Botao>
   </form>;
 }

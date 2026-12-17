@@ -13,7 +13,7 @@ vi.mock("../../lib/acesso/sessao",()=>({obterSessao:async()=>({situacao:{unidade
   from:(nome:string)=>{c.consultas.push(["from",nome]);return new Consulta();},
   rpc:async(nome:string,args:unknown)=>{c.rpc.push([nome,args]);return {data:nome==="locacao_contrato"?c.ficha:c.resultado,error:c.erroRPC};}
 }})}));
-import { salvarPlanoLocacao,criarPropostaLocacao,entregarLocacao,receberLocacao,cancelarPropostaLocacao,solicitarCompraLocacao,compensarRecebimentoLocacao,restituirCaucaoLocacao } from "./acoes";
+import { devolverLocacao, salvarPlanoLocacao,criarPropostaLocacao,entregarLocacao,receberLocacao,cancelarPropostaLocacao,solicitarCompraLocacao,compensarRecebimentoLocacao,restituirCaucaoLocacao } from "./acoes";
 import { INICIAL,lerPlano,lerProposta,lerEntrega,lerRecebimento } from "../../lib/locacao/formularios";
 const form=(campos:Record<string,string>)=>{const f=new FormData();for(const [k,v] of Object.entries(campos))f.set(k,v);return f;};
 const plano=(extra:Record<string,string>={})=>form({plano:"",sku:"TESTE-001",nome:"Plano de teste",mensalidade:"99,90",prazo:"12",caucao:"200,00",multa:"0",juros:"0",versao:"v1",modalidade:"incluido_na_ultima",compra:"20,00",ativo:"nao",motivo:"Cadastro de teste",...extra});
@@ -221,4 +221,25 @@ it("edição para inativar preserva o acesso ao SKU desativado; novo ou ativo ex
   expect(c.rpc[0]?.[1]).toMatchObject({p_plano:PLANO,p_dados:{ativo:false,variante_id:ITEM}});
   c.consultas=[];await expect(salvarPlanoLocacao(INICIAL,plano({plano:PLANO,ativo:"sim"}))).rejects.toThrow("redirect:");
   expect(c.consultas).toContainEqual(["eq","ativa",true]);expect(c.consultas).toContainEqual(["eq","produtos.ativo",true]);
+});
+
+describe("devolução física da locação", () => {
+  const dados = (extra: Record<string, string> = {}) => form({ contrato: ID, imei: "000000000000001", condicao: "avariado", motivo: "Tela trincada", confirmacao: "sim", ...extra });
+  it("exige gerência, condição válida, confirmação e o IMEI do contrato", async () => {
+    c.permissoes.add("locacao.vender");
+    expect((await devolverLocacao(INICIAL, dados())).erro).toBeTruthy();
+    c.permissoes.add("locacao.gerir");
+    c.ficha = ficha();
+    for (const f of [dados({ condicao: "novo" }), dados({ confirmacao: "" })]) expect((await devolverLocacao(INICIAL, f)).erro).toBeTruthy();
+    expect(c.rpc).toEqual([]);
+    expect((await devolverLocacao(INICIAL, dados({ imei: "000000000000002" }))).erro).toContain("IMEI");
+    expect(c.rpc).toEqual([["locacao_contrato", { p_contrato: ID }]]);
+  });
+  it.each(["avariado", "seminovo"])("confere e registra %s pela função existente", async (condicao) => {
+    c.permissoes.add("locacao.gerir");
+    c.ficha = ficha();
+    c.resultado = { id: ID, situacao: "encerrado" };
+    await expect(devolverLocacao(INICIAL, dados({ condicao }))).rejects.toThrow("redirect:/locacoes/" + ID);
+    expect(c.rpc.at(-1)).toEqual(["locacao_contrato_devolver", { p_contrato: ID, p_condicao: condicao, p_motivo: "Tela trincada" }]);
+  });
 });
