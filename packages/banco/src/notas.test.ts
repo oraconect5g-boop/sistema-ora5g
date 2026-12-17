@@ -304,3 +304,21 @@ it("falha e contingência exigem aprovação, preservam a venda e não duplicam 
   expect(await errou(dono,sql,[id,"falha",fim])).toBe("22023");
   expect(await errou(dono,emitir,[id,chaveDeAcesso(cnpjA,322)])).toBe("22023");
 });
+
+it("classificação só para mercadoria do pedido e dono da loja, sem perder atualização concorrente",async()=>{
+  const ana=await naLoja(ids.vendedorA,ids.lojaA);
+  const dono=await naLoja(ids.dono,ids.lojaA);
+  const outra=await naLoja(ids.dono,ids.lojaB);
+  const id=await valor(ana,SOLICITAR,[await vendaConcluida(ana),"{}",chave("nota")]);
+  const sql="select public.notas_classificar($1,$2,$3,$4,'un') as v";
+  const args=[id,cat.capa,0,"12345678"];
+  for(const pessoa of [ana,outra])expect(await errou(pessoa,sql,args)).toBe("P0002");
+  expect(await errou(dono,sql,[id,cat.chip,0,"12345678"])).toBe("P0002");
+  expect(await errou(dono,sql,[id,cat.capa,0,"00000000"])).toBe("22023");
+  const v=await valor(dono,sql,args);
+  expect(await valor(dono,sql,args)).toBe(v);
+  expect(await errou(dono,sql,[id,cat.capa,0,"87654321"])).toBe("55000");
+  const ler="select row_to_json(t) as v from public.notas_mercadorias($1) t";
+  expect(await valor(dono,ler,[id])).toMatchObject({ncm:"12345678",unidade:"UN",versao:v});
+  expect(await valor(outra,ler,[id])).toBeUndefined();
+});

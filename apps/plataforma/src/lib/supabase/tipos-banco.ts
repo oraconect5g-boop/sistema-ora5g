@@ -11369,6 +11369,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      notas_classificar: {
+        Args:{p_pedido:string;p_variante:string;p_versao:number;p_ncm:string;p_unidade:string}
+        Returns:number
+      }
+      notas_mercadorias: {
+        Args:{p_pedido:string}
+        Returns:{variante:string;sku:string;produto:string;versao:number;ncm:string|null;unidade:string|null}[]
+      }
       notas_incidente: {
         Args:{p_pedido:string;p_etapa:string;p_motivo:string;p_anterior:number}
         Returns:number

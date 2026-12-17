@@ -250,3 +250,17 @@ export async function acompanharEmissao(dados:FormData){
   const {error}=await supabase.rpc("notas_incidente",{p_pedido:pedido,p_etapa:etapa,p_motivo:motivo,p_anterior:anterior});
   voltarParaFila(error,"acompanhamento");
 }
+
+export async function classificarMercadoria(dados:FormData){
+  const pedido=dados.get("pedido"),variante=dados.get("variante");
+  const versao=Number(dados.get("versao"));
+  const ncm=texto(dados,"ncm"),unidade=texto(dados,"unidade").toUpperCase();
+  if(!ehUuid(pedido)||!ehUuid(variante)) redirect("/notas?erro=dados");
+  const tela="/notas/"+pedido+"/emitir";
+  if(!Number.isSafeInteger(versao)||versao<0||!/^[0-9]{8}$/.test(ncm)||ncm==="00000000"
+    ||!/^[A-Z0-9]{1,6}$/.test(unidade)||dados.get("conferi")!=="sim")redirect(tela+"?cadastro=erro#mercadorias");
+  const {supabase}=await obterSessao({exigirLoja:true});
+  const {error}=await supabase.rpc("notas_classificar",{p_pedido:pedido,p_variante:variante,p_versao:versao,p_ncm:ncm,p_unidade:unidade});
+  if(precisaConfirmar(error))redirect(enderecoDaConfirmacao("/notas"));
+  redirect(tela+"?cadastro="+(error?"erro":"ok")+"#mercadorias");
+}

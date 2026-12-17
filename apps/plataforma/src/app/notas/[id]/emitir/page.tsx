@@ -4,7 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { MoldeReal } from "../../../../componentes/MoldeReal";
-import { Aviso, Cartao, TituloPagina } from "../../../../componentes/ui";
+import { classificarMercadoria } from "../../acoes";
+import { Aviso, Botao, Cartao, TituloPagina } from "../../../../componentes/ui";
 import { ehUuid } from "../../../../lib/acesso/regras";
 import { obterSessao } from "../../../../lib/acesso/sessao";
 import { formatarRevelado } from "../../../../lib/clientes/regras";
@@ -65,7 +66,7 @@ async function lerFatos(supabase: Supabase, pedido: { venda_id: string; unidade_
 // Lote K1b (#76): quem aprova a nota na loja vê, enquanto ela espera a emissão, o nome, o CPF/CNPJ e o endereço
 // guardados no pedido, para digitar no emissor (o sistema ainda não emite: ADR-006). O banco confere a loja e a
 // permissão e registra cada abertura na auditoria, sem os valores; nada vai para o endereço da página.
-export default async function DadosParaEmitirANota({ params }: { params: Promise<{ id: string }> }) {
+export default async function DadosParaEmitirANota({ params,searchParams }: { params: Promise<{ id: string }>; searchParams?:Promise<{cadastro?:string}> }) {
   const { id } = await params;
   if (!ehUuid(id)) notFound();
   const sessao = await obterSessao({ exigirLoja: true });
@@ -88,6 +89,9 @@ export default async function DadosParaEmitirANota({ params }: { params: Promise
   }
   // Os fatos só depois de o banco liberar os dados para emitir (a permissão, a loja e a auditoria da abertura).
   const fatos = dados && !pedido.error && pedido.data ? await lerFatos(sessao.supabase, pedido.data) : null;
+  const cadastro=(await searchParams)?.cadastro;
+  const produtos=fatos?.itens.some(i=>["chip","aparelho","acessorio"].includes(i.tipo))
+    ? await sessao.supabase.rpc("notas_mercadorias",{p_pedido:id}) : null;
   const documento = dados?.documento ? `${dados.documento.length === 14 ? "CNPJ" : "CPF"} ${formatarRevelado("documento", dados.documento)}` : null;
   const comprovante = pedido.data ? `/vendas/${pedido.data.venda_id}` : null;
 
@@ -123,6 +127,24 @@ export default async function DadosParaEmitirANota({ params }: { params: Promise
               <dt className="text-suave">Endereço</dt><dd>{fatos.emitente.endereco ?? "não configurado"}</dd>
             </dl>
           </Cartao>
+          {produtos&&<Cartao id="mercadorias" className="mt-4" titulo="Mercadorias para o Base ERP" subtitulo="Cadastro por produto e loja. Confira a classificação com a contabilidade. Salvar aqui não transmite dados ao emissor.">
+            {cadastro==="ok"&&<Aviso tom="sucesso">Classificação registrada.</Aviso>}
+            {cadastro==="erro"&&<Aviso tom="aviso">Revise os dados atuais antes de salvar novamente.</Aviso>}
+            {produtos.error||!Array.isArray(produtos.data)||!produtos.data.length?
+              <Aviso tom="aviso">Não foi possível conferir a classificação fiscal das mercadorias.</Aviso>:
+              produtos.data.map(i=><details key={i.variante} className="my-3">
+                <summary className="cursor-pointer">{i.sku} · {i.produto} · {i.ncm&&i.unidade?i.ncm+" / "+i.unidade:"NCM e unidade pendentes"}</summary>
+                <form action={classificarMercadoria} className="mt-3 grid gap-3">
+                  <input type="hidden" name="pedido" value={id}/>
+                  <input type="hidden" name="variante" value={i.variante}/>
+                  <input type="hidden" name="versao" value={i.versao}/>
+                  <label>NCM (8 dígitos)<input name="ncm" defaultValue={i.ncm??""} required inputMode="numeric" pattern="[0-9]{8}" className="block min-h-11 rounded-xl border px-3"/></label>
+                  <label>Unidade comercial<input name="unidade" defaultValue={i.unidade??""} required maxLength={6} className="block min-h-11 rounded-xl border px-3"/></label>
+                  <label><input name="conferi" value="sim" type="checkbox" required/> Conferi o código e a unidade com o cadastro fiscal.</label>
+                  <Botao type="submit" variante="secundario">Salvar classificação</Botao>
+                </form>
+              </details>)}
+          </Cartao>}
           <Cartao className="mt-4" titulo="Conferência antes da emissão" subtitulo="Orientação para conferência manual. Nenhuma nota foi transmitida por esta tela.">
             <ul className="list-disc pl-5 text-sm">{conferirEmissor(fatos.emitente, fatos.itens.map(i => i.tipo)).map(item => <li key={item}>{item}</li>)}</ul>
           </Cartao>

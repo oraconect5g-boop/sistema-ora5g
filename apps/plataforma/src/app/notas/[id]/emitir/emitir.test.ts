@@ -31,7 +31,9 @@ vi.mock("../../../../lib/acesso/sessao", () => ({
     usuario: { id: "u" },
     situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: "loja", unidade_nome: "Santa Cândida (teste)", turno_termina_em: "2026-11-14T23:00:00Z" },
     supabase: {
-      rpc: async (nome: string, argumentos: unknown) => { cenario.chamadas.push({ nome, argumentos }); return cenario.resposta; },
+      rpc: async (nome: string, argumentos: unknown) => { cenario.chamadas.push({ nome, argumentos }); return nome==="notas_mercadorias"
+        ? {data:[{variante:"00000000-0000-4000-8000-000000000031",sku:"0042",produto:"Capa (teste)",versao:1,ncm:"12345678",unidade:"UN"}],error:null}
+        : cenario.resposta; },
       from: (tabela: string) => {
         const filtros: Record<string, unknown> = {};
         const responder = async () => (cenario.tabelas[tabela] ?? (() => ({ data: null, error: { code: "42501" } })))(filtros);
@@ -140,6 +142,7 @@ describe("/notas/[id]/emitir: quem emite e a venda pela leitura do comprovante (
     vendaDeTeste();
     const { t, copia } = await abrir();
     for (const trecho of [
+      "Mercadorias para o Base ERP", "12345678 / UN", "Salvar classificação",
       "Quem emite", "11.222.333/0001-81", "1234567890", "Rua do Teste, 100 · Santa Cândida · Curitiba/PR · CEP 82000-000",
       "Venda nº 31", "0042 · 1 × R$ 79,00 − desconto R$ 5,00", "R$ 158,00", "R$ 153,00",
       "Dinheiro: R$ 33,00", "Pix direto: R$ 20,00 · comprovante E2E-PIX-1", "Cartão na maquininha PicPay: R$ 100,00 em 3x · crédito · Visa · comprovante NSU-1",
