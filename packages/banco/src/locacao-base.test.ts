@@ -772,3 +772,28 @@ it("catálogo inativo permite desativar plano existente, mas não criar novo nem
   expect(await recusa(dono,SALVAR,[plano,JSON.stringify({...PLANO,ativo:true}),"Teste produto inativo"])).toBe("OR092");
   expect(await linhas(ana,"select * from public.locacao_planos(true)")).toEqual([]);
 });
+
+it("crédito próprio assinado, sem confundir repasse nem repetir parcelas ou quitação", async () => {
+  const s=await naLoja(ids.gerenteB,ids.lojaB),a=await naLoja(ids.vendedorA,ids.lojaA),d=await naLoja(ids.dono,ids.lojaA);
+  const cliente=await clienteDaRede(a);
+  const criar="select public.credito_cadastrar($1,$2,'2020-01-01',$3::jsonb) as v";
+  const args=[cliente,"ora-452",JSON.stringify([{vencimento:"2020-02-10",centavos:1550},{vencimento:"2099-01-03",centavos:2020}])];
+  expect(await recusa(a,criar,args)).toBe("42501");
+  expect(await recusa(s,criar,[cliente,"erro",JSON.stringify([{vencimento:"2020-02-10",centavos:150},{vencimento:"2020-02-09",centavos:220}])])).toBe("22023");
+  await comoLoja(s,criar,args);
+  expect(await recusa(s,criar,args)).toBe("23505");
+  const consultar="select * from public.credito_do_cliente($1)";
+  expect(await linhas(d,consultar,[cliente])).toEqual([]);
+  const lista=await linhas<{parcela:string}>(s,consultar,[cliente]);
+  expect(lista).toHaveLength(2);
+  const id=lista[0]?.parcela;
+  const fila="select * from public.cobranca_fila()";
+  expect(await linhas(s,fila)).toMatchObject([{origem:"propria",referencia:"ORA-452",parcela:id,principal:1550,atualizado:1550}]);
+  await comoLoja(s,"select public.cobranca_registrar('propria',$1,'contato','2099-01-01',gen_random_uuid(),0) as v",[id]);
+  const quitar="select public.credito_confirmar_quitacao($1,$2,'2020-02-15','REC-01') as v";
+  expect(await recusa(d,quitar,[cliente,id])).toBe("P0002");
+  await comoLoja(s,quitar,[cliente,id]);
+  expect(await recusa(s,quitar,[cliente,id])).toBe("P0002");
+  expect(await linhas(s,fila)).toEqual([]);
+  expect(await linhas(s,consultar,[cliente])).toHaveLength(2);
+});

@@ -10738,6 +10738,9 @@ export type Database = {
         Returns: boolean
       }
       liberar_reserva: { Args: { p_reserva: string }; Returns: boolean }
+      credito_cadastrar: {Args:{p_cliente:string;p_referencia:string;p_assinatura:string;p_parcelas:Json};Returns:string}
+      credito_do_cliente: {Args:{p_cliente:string};Returns:{contrato:string;referencia:string;assinatura:string;parcela:string;numero:number;vencimento:string;centavos:number;quitada:string|null}[]}
+      credito_confirmar_quitacao: {Args:{p_cliente:string;p_parcela:string;p_data:string;p_comprovante:string};Returns:undefined}
       cobranca_fila: {
         Args: { p_pagina: number }
         Returns: {origem:string;parcela:string;contrato:string;referencia:string;cliente_id:string;cliente:string;numero:number;vencimento:string;principal:number;atualizado:number;ultimo:string|null;retorno:string|null;aguardar:boolean;contatos:number}[]

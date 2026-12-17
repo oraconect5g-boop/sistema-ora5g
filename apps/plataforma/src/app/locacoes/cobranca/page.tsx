@@ -1,27 +1,14 @@
+import { registrar } from "./acoes";
 import {randomUUID} from "node:crypto";
-import {redirect} from "next/navigation";
 import {MoldeReal} from "../../../componentes/MoldeReal";
 import {Aviso,Botao,BotaoLink,Cartao,TituloPagina} from "../../../componentes/ui";
 import {permite} from "../../../lib/acesso/molde";
 import {obterSessao} from "../../../lib/acesso/sessao";
-import {ehUuid} from "../../../lib/acesso/regras";
 import {brl} from "../../../lib/formato";
 import {dataLocacao} from "../../../lib/locacao/consulta";
 
 const rota="/locacoes/cobranca";
 const resultados:Record<string,string>={contato:"Contato realizado",sem_resposta:"Sem resposta",promessa:"Promessa de pagamento",contestacao:"Dívida contestada"};
-
-async function registrar(form:FormData){
-  "use server";
-  const campo=(k:string)=>String(form.get(k)??"");
-  const p_parcela=campo("parcela"),p_chave=campo("chave"),p_retorno=campo("retorno"),p_resultado=campo("resultado");
-  const p_contatos=Number(campo("contatos"));
-  if(!ehUuid(p_parcela)||!ehUuid(p_chave)||!Object.hasOwn(resultados,p_resultado)||!/^\d{4}-\d{2}-\d{2}$/.test(p_retorno)
-    ||!campo("contatos")||!Number.isSafeInteger(p_contatos)||p_contatos<0) redirect(rota+"?aviso=erro");
-  const {supabase}=await obterSessao({exigirLoja:true});
-  const {error}=await supabase.rpc("cobranca_registrar",{p_origem:campo("origem"),p_parcela,p_chave,p_contatos,p_resultado,p_retorno});
-  redirect(rota+"?aviso="+(!error?"ok":error.code==="55000"?"atualizar":"erro"));
-}
 
 export default async function Cobranca({searchParams}:{searchParams:Promise<{pagina?:string;aviso?:string}>}){
   const sessao=await obterSessao({exigirLoja:true});
@@ -36,14 +23,15 @@ export default async function Cobranca({searchParams}:{searchParams:Promise<{pag
       {error||!data?<Aviso tom="aviso">Consulta indisponível. Tente novamente.</Aviso>:<>
         {!data.length&&<p>Nenhuma parcela vencida nesta página.</p>}
         {data.slice(0,30).map(p=><Cartao key={p.origem+p.parcela} titulo={p.cliente} subtitulo={(p.origem==="locacao"?"Locação ":"Crédito próprio ")+p.referencia+" · Parcela "+p.numero}>
-          <p>Vencimento em {dataLocacao(p.vencimento)} · Principal {brl(p.principal)} · Atualizado {brl(p.atualizado)}</p>
+          <p>Vencimento em {dataLocacao(p.vencimento)} · Principal {brl(p.principal)}{p.origem==="locacao"?" · Atualizado "+brl(p.atualizado):" · Sem acréscimos automáticos"}</p>
           {p.ultimo&&<p>{p.contatos} registro(s) · {resultados[p.ultimo]} · {p.aguardar?"Aguardar até":"Retomar em"} {dataLocacao(p.retorno)}</p>}
           <div className="my-3 flex flex-wrap gap-2">
             {p.origem==="locacao"&&<BotaoLink href={"/locacoes/"+p.contrato}>Ver contrato</BotaoLink>}
-            <BotaoLink variante="secundario" href={"/clientes/"+p.cliente_id}>Ficha do cliente</BotaoLink>
+            <BotaoLink variante="secundario" href={"/clientes/"+p.cliente_id+(p.origem==="propria"?"#credito":"")}>Ficha do cliente</BotaoLink>
           </div>
           <details><summary className="cursor-pointer">Registrar acompanhamento</summary>
             <form action={registrar} className="mt-3 flex flex-wrap items-end gap-3">
+              <input type="hidden" name="loja" value={sessao.situacao.unidade_id??""}/>
               <input type="hidden" name="origem" value={p.origem}/>
               <input type="hidden" name="parcela" value={p.parcela}/>
               <input type="hidden" name="chave" value={randomUUID()}/>
