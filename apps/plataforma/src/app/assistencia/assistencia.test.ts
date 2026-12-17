@@ -150,6 +150,20 @@ describe("lista da assistência (L12a)", () => {
     expect(t).toContain("Sem número do banco agora");
   });
 
+  it("separa os aparelhos com o técnico dos dois sentidos de transporte", async () => {
+    cenario.tabelas.ordens_servico = ["loja", "com_tecnico", "a_caminho_da_loja", "a_caminho_do_tecnico"].map((local, i) => os({ numero: 51 + i, local }));
+    const abrir = async (ver: string) => texto(await Lista({ searchParams: Promise.resolve({ ver }) }) as ReactElement);
+    const tecnico = await abrir("tecnico");
+    const transito = await abrir("transito");
+    expect(tecnico).toContain("OS nº 52");
+    expect(transito).not.toContain("OS nº 52");
+    for (const n of [53, 54]) {
+      expect(tecnico).not.toContain("OS nº " + n);
+      expect(transito).toContain("OS nº " + n);
+    }
+    expect(transito).not.toContain("OS nº 51");
+  });
+
   it("as abertas com o local, o prazo e o atraso; as contagens do topo; como abrir uma OS", async () => {
     cenario.tabelas.ordens_servico = [os(), os({ id: "00000000-0000-4000-8000-00000000e109", numero: 43, local: "com_tecnico", prazo: "2026-11-01", cliente_nome: "Outro Cliente" })];
     const t = texto(await Lista({ searchParams: Promise.resolve({}) }) as ReactElement);
