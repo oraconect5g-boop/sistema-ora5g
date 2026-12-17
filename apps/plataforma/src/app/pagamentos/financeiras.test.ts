@@ -278,7 +278,10 @@ describe("/pagamentos/financeiras: os repasses atrasados (FIN-007a)", () => {
   });
 
   it("quem concilia pela rede define o prazo ali mesmo e vê o resumo de todas as lojas", async () => {
-    comAtrasados({ ...ATRASADOS, pode_definir_prazo: true, por_loja: [...ATRASADOS.por_loja, { unidade_id: LOJA_B, nome: "Loja de teste 2", abertas: 2, atrasadas: 0, valor_atrasado: 0 }] });
+    const outras = [2, 3].map((n) => conta({ id: `00000000-0000-4000-9000-0000000000a${n}`, venda_numero: 42 + n,
+      unidade_id: LOJA_B, unidade_nome: "Loja de teste 2", prazo: null, vencimento: null, atraso: null, estado: "sem_prazo" }));
+    comAtrasados({ ...ATRASADOS, contas: [conta(), ...outras], totais: { ...ATRASADOS.totais, sem_prazo: 2, valor_sem_prazo: 259_800 },
+      pode_definir_prazo: true, por_loja: [...ATRASADOS.por_loja, { unidade_id: LOJA_B, nome: "Loja de teste 2", abertas: 2, atrasadas: 0, valor_atrasado: 0 }] });
     const tela = await pagina();
     const t = visivel(tela);
     for (const trecho of ["Na rede inteira", "R$ 1.299,00 atrasados em 1 conta.", "Santa Cândida (teste)", "1 conta em aberto · 1 conta atrasada (R$ 1.299,00)", "Loja de teste 2", "2 contas em aberto"]) expect(t, trecho).toContain(trecho);
@@ -328,6 +331,7 @@ describe("/pagamentos/financeiras: os repasses atrasados (FIN-007a)", () => {
     comAtrasados({
       ...ATRASADOS, prazos: [{ devedor: "aiva", dias: null, definido_em: null }, { devedor: "payjoy", dias: null, definido_em: null }],
       totais: { atrasadas: 0, valor_atrasado: 0, no_prazo: 0, valor_no_prazo: 0, sem_prazo: 1, valor_sem_prazo: 129_900, maior_atraso: 0 },
+      por_loja: [{ ...ATRASADOS.por_loja[0], atrasadas: 0, valor_atrasado: 0 }],
       contas: [conta({ prazo: null, vencimento: null, atraso: null, estado: "sem_prazo", cobrancas: 0, historico: [] })],
     });
     const semPrazo = visivel(await pagina());
@@ -339,12 +343,14 @@ describe("/pagamentos/financeiras: os repasses atrasados (FIN-007a)", () => {
     comAtrasados({
       ...ATRASADOS, totais: { atrasadas: 0, valor_atrasado: 0, no_prazo: 1, valor_no_prazo: 129_900, sem_prazo: 0, valor_sem_prazo: 0, maior_atraso: 0 },
       prazos: [{ devedor: "aiva", dias: 60, definido_em: "2026-11-01T12:00:00Z" }, { devedor: "payjoy", dias: null, definido_em: null }],
+      por_loja: [{ ...ATRASADOS.por_loja[0], atrasadas: 0, valor_atrasado: 0 }],
       contas: [conta({ prazo: 60, vencimento: "2026-12-08", atraso: 0, estado: "no_prazo" })],
     });
     const noPrazo = visivel(await pagina());
     expect(noPrazo).toContain("Nada atrasado: 1 conta no prazo (R$ 1.299,00).");
     expect(noPrazo).toContain("vence em 08/12/2026");
     comAtrasados({ ...ATRASADOS, totais: { atrasadas: 0, valor_atrasado: 0, no_prazo: 1, valor_no_prazo: 129_900, sem_prazo: 0, valor_sem_prazo: 0, maior_atraso: 0 },
+      por_loja: [{ ...ATRASADOS.por_loja[0], atrasadas: 0, valor_atrasado: 0 }],
       contas: [conta({ prazo: 35, vencimento: "2026-11-13", atraso: 0, estado: "no_prazo" })] });
     expect(visivel(await pagina())).toContain("vence hoje");
   });

@@ -23,6 +23,14 @@ const RESPOSTA = {
 };
 
 describe("a leitura da resposta", () => {
+  it("recusa lojas ausentes, duplicadas, totais trocados e atraso máximo falso", () => {
+    const loja = RESPOSTA.por_loja[0];
+    for (const por_loja of [[], [loja, loja], [{ ...loja, valor_atrasado: 1 }], [{ ...loja, unidade_id: VENDA }]]) {
+      expect(() => lerRepassesAtrasados({ ...RESPOSTA, por_loja })).toThrow("por_loja");
+    }
+    expect(() => lerRepassesAtrasados({ ...RESPOSTA, totais: { ...RESPOSTA.totais, maior_atraso: 1 } })).toThrow("maior_atraso");
+  });
+
   it("lê os prazos, os totais, as lojas e cada conta com o vencimento, o atraso e as cobranças", () => {
     const cobranca = { id: "c1", quando: "2026-11-10T14:30:00Z", canal: "portal", resumo: "Chamado aberto", protocolo: null, retornar_em: "2026-11-14", por: null };
     const d = lerRepassesAtrasados({ ...RESPOSTA, contas: [conta({ cobrancas: 1, historico: [cobranca] })] });
@@ -38,7 +46,7 @@ describe("a leitura da resposta", () => {
   it("o que não fecha é erro, nunca \"nada atrasado\"", () => {
     const semPrazo = { prazo: null, vencimento: null, atraso: null, estado: "sem_prazo" };
     const totalSemPrazo = { atrasadas: 0, valor_atrasado: 0, no_prazo: 0, valor_no_prazo: 0, sem_prazo: 1, valor_sem_prazo: 129_900, maior_atraso: 0 };
-    expect(() => lerRepassesAtrasados({ ...RESPOSTA, totais: totalSemPrazo, contas: [conta(semPrazo)] })).not.toThrow();
+    expect(() => lerRepassesAtrasados({ ...RESPOSTA, totais: totalSemPrazo, por_loja: [{ ...RESPOSTA.por_loja[0], atrasadas: 0, valor_atrasado: 0 }], contas: [conta(semPrazo)] })).not.toThrow();
     for (const ruim of [
       null, [], {}, { ...RESPOSTA, hoje: "13/11/2026" }, { ...RESPOSTA, pode_definir_prazo: "sim" }, { ...RESPOSTA, totais: undefined },
       // o estado sem o que ele pede: atrasada sem atraso, no prazo com o vencimento passado, sem prazo com vencimento
