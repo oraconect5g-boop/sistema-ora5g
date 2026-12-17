@@ -11,7 +11,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { amrDaSenha, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
-import { ids, montarCenario } from "./cenario";
+import { criarDefeitos, ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
 const TOKEN = "token-ficticio-do-aviso-da-asaas-0123456789abcdef";
@@ -285,6 +285,16 @@ describe("a desistência do pedido pago pelo site (ONLINE-005)", () => {
     }
     expect(await linhas("select situacao, condicao from public.itens_serializados where imei = $1", [imei]))
       .toEqual([{ situacao: "reservado", condicao: "avariado" }]);
+    await criarDefeitos(db);
+    const [bloqueio] = await linhas<{ id: string }>("select id from public.estoque_reservas where variante_id = $1 and origem = 'avaria' and situacao = 'ativa'", [cat.capa]);
+    const encaminhar = "select public.avaria_encaminhar($1, 'Capa danificada') as v";
+    expect(await recusaALoja(await naLoja(ids.gerenteB, ids.lojaB), encaminhar, [bloqueio?.id])).toBe("P0002");
+    const pedido = await comoLoja<string>(dono, encaminhar, [bloqueio?.id]);
+    const protegido = { quantidade: (capaAntes?.quantidade ?? 0) + 1, reservado: (capaAntes?.reservado ?? 0) + 1 };
+    expect(await saldo(cat.capa)).toEqual(protegido);
+    expect(await comoLoja(dono, "select public.transferencia_encerrar($1, 'recusada', 'Rever a avaria') as v", [pedido])).toBe("recusada");
+    expect(await saldo(cat.capa)).toEqual(protegido);
+    expect(await linhas("select origem from public.estoque_reservas where variante_id = $1 and situacao = 'ativa' and origem = 'avaria'", [cat.capa])).toEqual([{ origem: "avaria" }]);
   });
 
   it("depois da retirada: cada unidade conferida (o IMEI do vendido) antes da aprovação; só a aprovação devolve ao estoque; a venda ganha a devolução, o reembolso pelo pago pelo site e o estorno externo, no financeiro", async () => {

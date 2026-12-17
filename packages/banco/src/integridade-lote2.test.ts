@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { conferirPagamentos, MEIOS, type MeioPagamento, type Pagamento } from "../../dominio/src/pagamento";
 import { comDigitoLuhn, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
 import { prepararPagamentosLegados } from "./financeiras-legadas-de-teste";
-import { ids, montarCenario } from "./cenario";
+import { criarDefeitos, ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
 let db: PGlite;
@@ -232,6 +232,23 @@ describe("#51 — cancelamento comercial não repõe estoque sem o retorno confe
     expect(bloqueios).toHaveLength(1);
     expect(await errou(dono, "select public.liberar_reserva($1)", [bloqueios[0]?.id])).toBe("42501");
     expect(await errou(ana, "select public.reservar_estoque($1,1,$2,'teste-avaria')", [cat.aparelho, itens.a1])).toBe("OR002");
+    const reserva = bloqueios[0]?.id;
+    const sql = "select public.avaria_encaminhar($1, $2) as v";
+    const args = [reserva, "Tela trincada"];
+    expect(await errou(ana, sql, args)).toBe("42501");
+    expect(await errou(dono, sql, [reserva, " "])).toBe("22023");
+    expect(await errou(dono, sql, args)).toBe("OR080");
+    expect(await posicao(itens.a1)).toMatchObject({ situacao: "reservado" });
+    await criarDefeitos(db);
+    const pedido = await valor(dono, sql, args);
+    expect(await valor(dono, sql, args)).toBe(pedido);
+    expect(await errou(dono, sql, [reserva, "Outro motivo"])).toBe("OR004");
+    const separada = (await db.query<{ reserva_id: string }>("select reserva_id from public.transferencia_itens where transferencia_id = $1 and item_serializado_id = $2", [pedido, itens.a1])).rows[0];
+    expect(separada).toBeDefined();
+    expect(await errou(dono, "select public.liberar_reserva($1)", [separada?.reserva_id])).toBe("42501");
+    expect(await valor(dono, "select public.transferencia_encerrar($1, 'cancelada', 'Reavaliar em loja') as v", [pedido])).toBe("cancelada");
+    expect(await posicao(itens.a1)).toMatchObject({ situacao: "reservado", em_estoque: true });
+    expect((await db.query("select origem from public.estoque_reservas where item_serializado_id = $1 and situacao = 'ativa'", [itens.a1])).rows).toEqual([{ origem: "avaria" }]);
   });
 
   it("aparelho: fica vendido; IMEI errado é recusado; o certo volta com a condição; repetir igual não duplica", async () => {

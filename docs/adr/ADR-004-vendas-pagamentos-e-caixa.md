@@ -153,3 +153,11 @@ Migration `20261215100100_avariado_vai_para_defeitos` (com reversão; vai ao ban
 Arnaldo definiu que a avaria permanece bloqueada na loja até a decisão da gerência. Isso vale no retorno de cancelamento, na aprovação da devolução do site e na loja que recebe a devolução da locação. A devolução comum de balcão segue o item 1 do adendo anterior.
 
 A migração `20261217012815_avaria_bloqueada_na_loja` mantém o físico e reserva a quantidade ou o IMEI/ICCID sem vencimento. A reserva comum do caixa não libera o bloqueio. A consulta fica em Estoque → Avarias bloqueadas na loja. A regra vale para novos retornos. Antes de reverter, conferir se há registros de avaria, pois a reversão recusa apagar esse histórico.
+
+## Encaminhamento em revisão em 17/12/2026
+
+Arnaldo confirmou o bloqueio local. A opção de encaminhar para DEFEITOS por decisão da gerência é uma proposta técnica para homologação. Nenhuma transferência é automática nesses três fluxos. A liberação direta para venda permanece indisponível.
+
+Em Estoque → Avarias bloqueadas na loja, a consulta segue a loja do turno e a permissão de consultar estoque. Para encaminhar, a gerência precisa de venda.cancelar e estoque.transferir na loja. O motivo fica vinculado à reserva, ao responsável e à transferência. O envio efetivo continua em Transferências. Cancelar ou recusar essa transferência recompõe a reserva de avaria na mesma transação. A devolução comum de balcão segue a regra de 15/12.
+
+Reverter primeiro a migração `20261217092626_avaria_decisao_da_gerencia` e depois a de bloqueio, apenas em base sem decisões e sem reservas de avaria. Com histórico, preservar os registros e preparar correção aditiva.

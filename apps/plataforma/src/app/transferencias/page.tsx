@@ -25,9 +25,10 @@ export const dynamic = "force-dynamic";
 const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
 const ABERTAS = new Set(["solicitada", "separada", "enviada"]);
 const OK: Record<string, string> = {
+  avaria: "Encaminhamento registrado para DEFEITOS. O produto continua reservado na loja até o envio.",
   pedida: "Pedido registrado e reservado na origem: já saiu do disponível de lá.", separada: "Separado: os itens escolhidos seguem reservados na origem.",
   enviada: "Enviado: saiu do estoque da origem e está em trânsito.", recebida: "Recebido e conferido.",
-  recusada: "Pedido recusado; a reserva voltou ao disponível.", cancelada: "Pedido cancelado; a reserva voltou ao disponível.",
+  recusada: "Pedido recusado. Avarias encaminhadas pela gerência permanecem bloqueadas.", cancelada: "Pedido cancelado. Avarias encaminhadas pela gerência permanecem bloqueadas.",
   remessa: "Remessa pedida e reservada na origem, produto por produto.",
   divergencia: "Registrado: o que faltou teve destino, e o estoque foi acertado pelo livro.",
   remessa_enviada: "Remessa enviada: o que já estava separado saiu do estoque desta loja; o resto espera a separação.",

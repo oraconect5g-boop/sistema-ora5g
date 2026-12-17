@@ -9570,6 +9570,7 @@ export type Database = {
         Args: { p_atividade: string; p_feita: boolean; p_resultado: string }
         Returns: boolean
       }
+      avaria_encaminhar: { Args: { p_motivo: string; p_reserva: string }; Returns: string }
       aviso_cancelar: { Args: { p_endpoint: string }; Returns: boolean }
       aviso_inscrever: {
         Args: {
