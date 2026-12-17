@@ -77,6 +77,15 @@
 @media (prefers-reduced-motion:reduce) {
   .ora-inicio > header nav a {transition:none}
 }
+@media (min-width:850px) {
+  .ora-inicio > header {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;
+    row-gap:14px;
+  }
+  .ora-inicio > header nav[aria-label="Loja"] {grid-column:1/-1}
+}
 @media (max-width:420px) {
   .ora-inicio > header nav a {font-size:.79rem;padding-inline:9px}
   .ora-inicio .ora-gestao .ora-metas {flex-wrap:wrap}
