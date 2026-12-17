@@ -216,6 +216,16 @@ describe("consulta pelo uuid (resposta da Nogle de 10/11/2026)", () => {
     expect(montarConsulta({ ...recarga, uuid_externo: null }, { consultaPagamento: true })).toMatchObject({ caminho: "/linhas/historico" });
   });
 
+  it("não confirma UUID divergente ou ausente na operação nem datas impossíveis", () => {
+    const resposta = { status: true, data_pagamento: "2026-11-26T10:05:00.123-03:00" };
+    expect(interpretarConsultaPagamento(recarga, 200, { ...resposta, uuid }).evidencia).toBe("confirmada");
+    expect(interpretarConsultaPagamento({ ...recarga, uuid_externo: null }, 200, resposta).evidencia).toBe("falha_consulta");
+    for (const retorno of [{ uuid: "184d26de-ba03-4abd-870c-000000000001" }, { uuid: "abc" },
+      { data_pagamento: "pendente" }, { data_pagamento: "2026-02-30" }, { data_pagamento: "2026-11-26 25:00:01" }]) {
+      expect(interpretarConsultaPagamento(recarga, 200, { ...resposta, ...retorno }).evidencia).toBe("falha_consulta");
+    }
+  });
+
   it("data_pagamento confirma com o uuid; sem data espera; status false ou HTTP de erro não confirmam; eSIM não vai para a evidência", () => {
     const pago = interpretarConsultaPagamento(recarga, 200, { status: true, data_pagamento: "2026-10-27", esim: "https://pdf", activation_code_esim: "LPA:1$x", qr_code_esim: "https://qr" });
     expect(pago).toEqual({ evidencia: "confirmada", mensagem: "Recarga paga e feita (consulta pelo uuid).", dados: { uuid, data_pagamento: "2026-10-27" } });

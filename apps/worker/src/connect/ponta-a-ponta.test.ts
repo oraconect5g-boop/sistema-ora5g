@@ -466,6 +466,11 @@ describe("AUD-f: o pagamento confirmado da ativação não é a linha ativa (con
     const fisico = await registrar({ metodo: "LINK", iccid, ddd: 51, plano: 99999, cliente }, "aud-f:fisico");
     respostaDaAtivacao = envio("99991", UUID_FISICO, { iccid, esim: "N" });
     expect(await enviarPendentes(banco, nogle, ["ativacao"])).toEqual({ aceitas: 1, recusadas: 0, desconhecidas: 0, devolvidas: 0 });
+    respostaDoPagamento = { status: true, uuid: UUID_ESIM, data_pagamento: "2026-11-26 10:05:00" };
+    await vencerEspera();
+    expect(await consultarPendentes(banco, nogle, ["ativacao"], 10, { consultaPagamento: true })).toMatchObject({ falhas: 1, confirmadas: 0 });
+    expect(await situacaoEPagamento(fisico)).toMatchObject({ situacao: "aguardando_operadora", pago: false });
+    expect(await contadas()).toBe(antes);
     respostaDoPagamento = { status: true, data_pagamento: "2026-11-26 10:05:00" };
     await vencerEspera();
     expect(await consultarPendentes(banco, nogle, ["ativacao"], 10, { consultaPagamento: true })).toMatchObject({ consultadas: 1, confirmadas: 0 });

@@ -431,8 +431,17 @@ export function interpretarConsultaPagamento(op: OperacaoParaConsultar, statusHt
   const c = objeto(corpo);
   if (statusHttp < 200 || statusHttp >= 300 || !c) return { evidencia: "falha_consulta", mensagem: `Consulta do pagamento sem sucesso (HTTP ${statusHttp}).` };
   if (c.status !== true) return { evidencia: "sem_evidencia", mensagem: textoOuNada(c.mensagem) ?? "A Nogle não encontrou o pagamento desta operação." };
+  // A Nogle nem sempre devolve o UUID. Quando presente deve ser o da consulta.
+  if (!op.uuid_externo || !FORMATO_UUID.test(op.uuid_externo) ||
+      (c.uuid !== undefined && uuidDaResposta(c, undefined)?.toLowerCase() !== op.uuid_externo.toLowerCase())) {
+    return { evidencia: "falha_consulta", mensagem: "Identificador do pagamento incompatível com a operação." };
+  }
   const pago = textoOuNada(c.data_pagamento);
   if (!pago) return { evidencia: "em_andamento", mensagem: "Ativação ou recarga ainda sem pagamento confirmado na Nogle.", dados: limpar({ uuid: op.uuid_externo }) };
+  if (!diaValido(pago.slice(0, 10)) ||
+      !/^(?:[ T](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?)?$/.test(pago.slice(10))) {
+    return { evidencia: "falha_consulta", mensagem: "Data do pagamento inválida. Confira na Nogle." };
+  }
   const dados = limpar({ uuid: op.uuid_externo, data_pagamento: pago });
   if (op.tipo === "ativacao") {
     const material = op.esim ? materialDoEsim(c) : undefined;
