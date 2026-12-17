@@ -11369,6 +11369,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      notas_incidente: {
+        Args:{p_pedido:string;p_etapa:string;p_motivo:string;p_anterior:number}
+        Returns:number
+      }
+      notas_incidentes: {
+        Args:{p_pedidos:string[]}
+        Returns:{pedido:string;evento:number;etapa:string;motivo:string;registrado_em:string}[]
+      }
       notas_registrar_emissao: {
         Args: { p_chave_acesso: string; p_observacao: string; p_pedido: string }
         Returns: string

@@ -12,13 +12,13 @@ const pedido = { venda_id: venda, tipo: "venda", venda_concluida_em: "2026-11-27
 
 vi.mock("../../lib/acesso/molde", () => ({ permite: (_s: unknown, p: string) => p === "nota.aprovar" && cenario.aprova }));
 vi.mock("../../componentes/MoldeReal", () => ({ MoldeReal: () => null }));
-vi.mock("./acoes", () => ({ cancelarPedidoDeNota: vi.fn(), decidirNota: vi.fn(), definirPrazo: vi.fn(), registrarEmissao: vi.fn() }));
+vi.mock("./acoes", () => ({ acompanharEmissao:vi.fn(), cancelarPedidoDeNota: vi.fn(), decidirNota: vi.fn(), definirPrazo: vi.fn(), registrarEmissao: vi.fn() }));
 vi.mock("../../lib/acesso/sessao", () => ({
   FalhaDoServico: class FalhaDoServico extends Error {},
   obterSessao: async () => ({
     usuario: { id: "usuario-teste" },
     situacao: { unidade_id: loja, unidade_nome: "Loja de teste" },
-    supabase: { from: (tab: string) => ({ select: () => {
+    supabase: { rpc:async()=>({data:[],error:null}), from: (tab: string) => ({ select: () => {
       let estado: string;
       const q = {
         maybeSingle: async () => ({ data: null, error: null }),

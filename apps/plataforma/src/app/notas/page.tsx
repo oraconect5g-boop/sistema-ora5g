@@ -13,13 +13,15 @@ import { centavosDoBanco } from "../../lib/dinheiro";
 import { brl } from "../../lib/formato";
 import { ERROS_DAS_NOTAS, haQuanto } from "../../lib/notas/regras";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../lib/parametros";
-import { cancelarPedidoDeNota, decidirNota, definirPrazo, registrarEmissao } from "./acoes";
+import { acompanharEmissao, cancelarPedidoDeNota, decidirNota, definirPrazo, registrarEmissao } from "./acoes";
 
 export const metadata: Metadata = { title: "Notas fiscais" };
 export const dynamic = "force-dynamic";
 
 const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+const etapas:Record<string,string>={falha:"Falha",contingencia:"Contingência",retomada:"Retomada conferida"};
 const OK = {
+  acompanhamento:"Ocorrência registrada. Nenhuma nota foi transmitida.",
   aprovada: "Nota aprovada. Emita no portal e registre a chave de acesso aqui.",
   correcao: "Correção pedida a quem fez a venda.",
   emitida: "Emissão registrada com a chave de acesso.",
@@ -73,6 +75,9 @@ export default async function Notas({ searchParams }: { searchParams: Promise<{ 
   const orgsDoDono = new Set(vinculosDono.data.map((v) => v.organizacao_id));
   const alerta = politica.data?.alerta_minutos ?? null;
   const fila = abertos.data.map((p) => ({ ...p, ...tempoNaFila(p.venda_concluida_em, agora, alerta), venda: vendas.data.find((v) => v.id === p.venda_id) }));
+  const idsAprovados=fila.filter(p=>p.situacao==="aprovada").map(p=>p.id);
+  const ocorrencias=idsAprovados.length ? await supabase.rpc("notas_incidentes",{p_pedidos:idsAprovados}) : {data:[],error:null};
+  const incidentes=new Map((ocorrencias.data??[]).map(i=>[i.pedido,i]));
   const atrasadas = fila.filter((p) => p.atrasada).length;
 
   return (
@@ -107,6 +112,27 @@ export default async function Notas({ searchParams }: { searchParams: Promise<{ 
                   {/* Conferir a venda também sem destinatário. A abertura deliberada, não a pré-carga, fica na auditoria. */}
                   <Link href={`/notas/${p.id}/emitir`} prefetch={false} className="font-semibold text-acao">Dados para emitir</Link>
                 </div>
+                {p.situacao==="aprovada" && (!p.complemento_atomico || orgsDoDono.has(p.organizacao_id)) && (ocorrencias.error ?
+                  <Aviso tom="aviso">Histórico de falhas indisponível. Consulte o emissor antes de repetir a emissão.</Aviso> :
+                  <div className="space-y-2">
+                    {incidentes.has(p.id) && <Aviso tom="aviso">
+                      {etapas[incidentes.get(p.id)!.etapa]} · {incidentes.get(p.id)!.motivo}
+                    </Aviso>}
+                    <details><summary className="cursor-pointer">Registrar falha, contingência ou retomada</summary>
+                      <p className="text-sm">Confira o resultado no emissor. Se a nota já foi autorizada, registre a chave abaixo. Esta ação apenas documenta a conferência.</p>
+                      <form action={acompanharEmissao} className="grid gap-2">
+                        <input type="hidden" name="pedido" value={p.id}/>
+                        <input type="hidden" name="anterior" value={incidentes.get(p.id)?.evento??0}/>
+                        <label>Ocorrência<select name="etapa" required defaultValue="" className={campo}>
+                          <option value="" disabled>Escolha</option>
+                          {Object.entries(etapas).filter(([k])=>k!==incidentes.get(p.id)?.etapa && (k!=="retomada"||incidentes.has(p.id))).map(([k,t])=><option key={k} value={k}>{t}</option>)}
+                        </select></label>
+                        <label>Motivo ou protocolo, sem dados pessoais<input name="motivo" required minLength={5} maxLength={300} className={campo}/></label>
+                        <label><input name="conferi" type="checkbox" value="sim" required/> Conferi a situação no emissor.</label>
+                        <Botao type="submit" variante="secundario">Registrar ocorrência</Botao>
+                      </form>
+                    </details>
+                  </div>)}
                 {p.observacao && <p className="text-xs text-suave">Observação: {p.observacao}</p>}
                 {p.situacao === "aguardando_aprovacao" && (
                   <form action={decidirNota} className="flex flex-wrap items-end gap-2">

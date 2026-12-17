@@ -278,3 +278,29 @@ describe("documentos da nota emitida (L10a)", () => {
     expect(await como(outraRede, "select name from storage.objects where bucket_id = 'notas'")).toEqual([]);
   });
 });
+
+it("falha e contingência exigem aprovação, preservam a venda e não duplicam emissão",async()=>{
+  const vendedor=await naLoja(ids.vendedorA,ids.lojaA);
+  const dono=await naLoja(ids.dono,ids.lojaA);
+  const outro=await naLoja(ids.dono,ids.lojaB);
+  const venda=await vendaConcluida(vendedor);
+  const id=await valor<string>(vendedor,SOLICITAR,[venda,"{}",chave("nota")]);
+  const sql="select public.notas_incidente($1,$2,'Portal indisponível',$3) as v";
+  expect(await errou(dono,sql,[id,"falha",0])).toBe("22023");
+  await valor(dono,"select public.notas_decidir($1,true,null) as v",[id]);
+  for(const s of [vendedor,outro])expect(await errou(s,sql,[id,"falha",0])).toBe("P0002");
+  expect(await errou(dono,sql,[id,"retomada",0])).toBe("22023");
+  const falha=await valor(dono,sql,[id,"falha",0]);
+  expect(await errou(dono,sql,[id,"falha",0])).toBe("22023");
+  const cont=await valor(dono,sql,[id,"contingencia",falha]);
+  const etapa="select etapa as v from public.notas_incidentes(array[$1::uuid])";
+  expect(await valor(dono,etapa,[id])).toBe("contingencia");
+  expect(await valor(outro,etapa,[id])).toBeUndefined();
+  const fim=await valor(dono,sql,[id,"retomada",cont]);
+  expect(await pedido(id)).toMatchObject({situacao:"aprovada",chave_acesso:null});
+  const emitir="select public.notas_registrar_emissao($1,$2,null) as v";
+  expect(await errou(dono,emitir,[id,chaveDeAcesso(cnpjB,321)])).toBe("22023");
+  await valor(dono,emitir,[id,chaveDeAcesso(cnpjA,321)]);
+  expect(await errou(dono,sql,[id,"falha",fim])).toBe("22023");
+  expect(await errou(dono,emitir,[id,chaveDeAcesso(cnpjA,322)])).toBe("22023");
+});

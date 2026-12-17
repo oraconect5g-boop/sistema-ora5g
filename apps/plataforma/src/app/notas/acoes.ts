@@ -238,3 +238,15 @@ export async function completarClienteEPedirNota(dados: FormData) {
   if (error?.code === "22023" && !ehFaltaDaNota(erroNota)) voltar(erroDoCliente(error));
   redirect(error ? `/vendas/${venda}?erro_nota=${erroNota}` : `/vendas/${venda}?nota=pedida`);
 }
+
+export async function acompanharEmissao(dados:FormData){
+  const pedido=dados.get("pedido");
+  const etapa=texto(dados,"etapa");
+  const motivo=texto(dados,"motivo",301);
+  const anterior=Number(dados.get("anterior"));
+  if(!ehUuid(pedido)||!["falha","contingencia","retomada"].includes(etapa)||!Number.isSafeInteger(anterior)
+    ||anterior<0||motivo.length<5||motivo.length>300||dados.get("conferi")!=="sim")redirect("/notas?erro=dados");
+  const {supabase}=await obterSessao({exigirLoja:true});
+  const {error}=await supabase.rpc("notas_incidente",{p_pedido:pedido,p_etapa:etapa,p_motivo:motivo,p_anterior:anterior});
+  voltarParaFila(error,"acompanhamento");
+}
