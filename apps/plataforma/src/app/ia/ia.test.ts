@@ -126,12 +126,15 @@ describe("quem abre a tela da IA", () => {
     expect(t).toContain("O mês já usou 80% ou mais do orçamento");
   });
 
-  it("aguardando a chave: o aviso diz o que falta, e a situação mostra \"Aguardando chave\"", async () => {
-    cenario.respostas.ia_painel = { data: painel({ chave: { ligada: false, visto_em: null } }), error: null };
-    const t = await tela();
-    expect(t).toContain("Aguardando a chave da Anthropic");
-    expect(t).toContain("Aguardando chave");
-    expect(t).toContain("o servidor da IA ainda não apareceu");
+  it("não atribui a falta de sinal a uma chave ausente", async () => {
+    for (const visto_em of [null, "2026-12-04T11:00:00+00:00"]) {
+      cenario.respostas.ia_painel = { data: painel({ chave: { ligada: false, visto_em } }), error: null };
+      const t = await tela();
+      expect(t).toContain("Servidor da IA sem confirmação recente");
+      expect(t).toContain("Sem sinal recente");
+      expect(t).not.toContain("Aguardando chave");
+      expect(t).toContain(visto_em ? "servidor visto em" : "o servidor da IA ainda não apareceu");
+    }
   });
 
   it("banco sem a IA (função ausente): o aviso; 42501: sem permissão; outra falha ou forma estranha: erro da tela", async () => {

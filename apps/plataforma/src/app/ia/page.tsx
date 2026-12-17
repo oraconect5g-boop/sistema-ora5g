@@ -75,15 +75,14 @@ export default async function AssistenteDeIa({ searchParams }: { searchParams: P
       {ok && <Aviso tom="sucesso" className="mb-4">{OK_DA_IA[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mb-4">{ERROS_DA_IA[erro]}</Aviso>}
       {!chave.ligada && (
-        <Aviso tom="info" className="mb-4" titulo="Aguardando a chave da Anthropic">
-          A IA está desligada: o servidor ainda não tem a chave da API da Claude (o Dono cola em Integrações), e o banco não aceita pedido
-          enquanto o servidor da IA não estiver de pé. {pode.gerir ? "Defina também o orçamento do mês e ligue as funções em Ajustes." : ""}
+        <Aviso tom="info" className="mb-4" titulo="Servidor da IA sem confirmação recente">
+          O banco aguarda o sinal do servidor para aceitar novos pedidos. {pode.gerir ? "Confira o processamento e a configuração em Integrações antes de trocar a chave." : ""}
         </Aviso>
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Indicador
-          rotulo="Situação" valor={chave.ligada ? "Ligada" : "Aguardando chave"} icone={KeyRound} tom={chave.ligada ? "bom" : "atencao"}
+          rotulo="Situação" valor={chave.ligada ? "Servidor ativo" : "Sem sinal recente"} icone={KeyRound} tom={chave.ligada ? "bom" : "atencao"}
           detalhe={chave.vistoEm ? `servidor visto em ${momento(chave.vistoEm)}` : "o servidor da IA ainda não apareceu"}
         />
         <Indicador rotulo="Funções ligadas" valor={`${ligadas} de ${FUNCOES_DA_IA.length}`} icone={SlidersHorizontal} detalhe={ligadas === 0 ? "tudo desligado" : undefined} />
@@ -94,7 +93,7 @@ export default async function AssistenteDeIa({ searchParams }: { searchParams: P
         {orcamento ? (
           <Indicador
             rotulo="Consumo do mês" valor={dolares(orcamento.consumoNano)} icone={Gauge} tom={usado === null ? "atencao" : usado >= 100 ? "ruim" : usado >= 80 ? "atencao" : "neutro"}
-            detalhe={orcamento.orcamentoCentavos === null ? "sem orçamento: nada sai" : `de ${dolaresDeCentavos(orcamento.orcamentoCentavos)}`}
+            detalhe={orcamento.orcamentoCentavos === null ? "sem orçamento: nada sai" : `de ${dolaresDeCentavos(orcamento.orcamentoCentavos)}${orcamento.reservadoNano ? " · reservado " + dolares(orcamento.reservadoNano) : ""}`}
           />
         ) : (
           <Indicador rotulo="Guarda dos textos" valor={`${painel.retencaoDias} dias`} icone={ShieldCheck} detalhe="depois, o texto é apagado" />
