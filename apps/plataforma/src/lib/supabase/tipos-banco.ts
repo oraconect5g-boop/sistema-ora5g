@@ -10733,6 +10733,14 @@ export type Database = {
         Returns: boolean
       }
       liberar_reserva: { Args: { p_reserva: string }; Returns: boolean }
+      cobranca_fila: {
+        Args: { p_pagina: number }
+        Returns: {origem:string;parcela:string;contrato:string;referencia:string;cliente_id:string;cliente:string;numero:number;vencimento:string;principal:number;atualizado:number;ultimo:string|null;retorno:string|null;aguardar:boolean;contatos:number}[]
+      }
+      cobranca_registrar: {
+        Args: {p_origem:string;p_parcela:string;p_resultado:string;p_retorno:string;p_chave:string;p_contatos:number}
+        Returns: number
+      }
       locacao_carteira: {
         Args: { p_unidade?: string }
         Returns: {

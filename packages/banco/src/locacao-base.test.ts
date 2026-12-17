@@ -189,6 +189,30 @@ describe("a locação de aparelhos, fase 1 (LOC-a)", () => {
     expect(await linhas(await naLoja(ids.gerenteB, ids.lojaB), "select * from public.locacao_carteira()")).toEqual([]);
   });
 
+  it("cobrança por loja só aceita mensalidade vencida e preserva pagamentos", async () => {
+    const { ana, contrato } = await contratoAtivo(10);
+    const ps = await parcelas(contrato);
+    const p = ps.find(p=>p.numero===2)!;
+    const dono = await naLoja(ids.dono,ids.lojaA);
+    const outro = await naLoja(ids.gerenteB,ids.lojaB);
+    const fila = "select * from public.cobranca_fila()";
+    const gravar = "select public.cobranca_registrar('locacao',$1,'promessa',(now() at time zone 'America/Sao_Paulo')::date+1,$2,$3) as v";
+    const args=[p.id,"00000000-0000-4000-8000-000000000031",0];
+    expect(await recusa(dono,gravar,args)).toBe("55000");
+    await db.query("update public.locacao_parcelas set vencimento=privado.locacao_hoje()-20 where id=$1",[p.id]);
+    expect(await recusa(ana,fila)).toBe("42501");
+    expect(await recusa(ana,gravar,args)).toBe("42501");
+    expect(await linhas(outro,fila)).toEqual([]);
+    expect(await recusa(outro,gravar,args)).toBe("P0002");
+    expect(await linhas(dono,fila)).toMatchObject([{parcela:p.id,atualizado:10257,aguardar:false,contatos:0}]);
+    const salvo=await comoLoja(dono,gravar,args);
+    expect(await comoLoja(dono,gravar,args)).toBe(salvo);
+    expect(await recusa(dono,gravar,[p.id,"00000000-0000-4000-8000-000000000032",0])).toBe("55000");
+    expect(await linhas(dono,fila)).toMatchObject([{ultimo:"promessa",aguardar:true,contatos:1}]);
+    await comoLoja(dono,"select public.locacao_parcela_baixar($1,'pix','E2E-ficticio-fi',10257,(now() at time zone 'America/Sao_Paulo')::date) as v",[p.id]);
+    expect(await linhas(dono,fila)).toEqual([]);
+  });
+
   it("avaria bloqueada na loja, inclusive ao repetir a operação", async () => {
     const { ana, contrato } = await contratoAtivo(10);
     const gerente = await naLoja(ids.gerenteB, ids.lojaB);
