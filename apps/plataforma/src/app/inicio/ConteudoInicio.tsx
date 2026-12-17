@@ -93,7 +93,7 @@ export function ConteudoInicio({ paineis, usuario, turno, conferenteDeCaixa, reg
   const mix = <PainelDoMix vendas={vendas} aqui={aqui} doVendedor={doVendedor} />;
 
   return (
-    <section aria-labelledby="titulo-dos-paineis" className="space-y-4">
+    <section aria-labelledby="titulo-dos-paineis" className="ora-inicio space-y-4">
       <header className="flex flex-col gap-3">
         <div>
           <h2 id="titulo-dos-paineis" className="text-lg font-bold tracking-tight">{doVendedor ? "Meus resultados" : "Acompanhamento das vendas"}</h2>

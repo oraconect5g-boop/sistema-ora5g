@@ -1,0 +1,90 @@
+.ora-inicio, .ora-espera {
+  --ora-relevo: 0 1px 2px #17284a0a, 5px 7px 16px #30497212, -4px -4px 12px #ffffffbf, inset 1px 1px 0 #fff;
+  --ora-baixo: inset 2px 3px 6px #263f6814, inset -2px -2px 4px #ffffffde;
+  --ora-curva: cubic-bezier(.2,.8,.2,1);
+  min-width: 0;
+}
+.ora-inicio > header {
+  padding: clamp(16px, 2vw, 26px);
+  border: 1px solid white;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 100% 0%, #d8e5ff, transparent 66%), linear-gradient(125deg,#fff,#f4f7fd);
+  box-shadow: var(--ora-relevo);
+}
+.ora-inicio #titulo-dos-paineis {
+  font-size: clamp(1.2rem, 2vw, 1.6rem);
+  letter-spacing: -.035em;
+  line-height: 1.25;
+  margin-bottom: 4px;
+}
+.ora-inicio > header nav ul {
+  padding: 5px;
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  border-radius: 18px;
+  background: #e9eef7;
+  box-shadow: var(--ora-baixo);
+}
+.ora-inicio > header li {min-width:0}
+.ora-inicio > header nav a {
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border: 0;
+  background: transparent;
+  padding: 7px 13px;
+  border-radius: 14px;
+  transition: background-color .16s, box-shadow .16s, transform .16s var(--ora-curva);
+}
+.ora-inicio > header nav a:hover { background-color:#ffffffae }
+.ora-inicio > header nav a[aria-current=true] {
+  color: white;
+  background: var(--color-acao);
+  box-shadow: inset 0 1px 0 #ffffff70, 0 3px 7px #2b59e832;
+}
+.ora-inicio :is(a,summary):focus-visible {outline:3px solid var(--color-acao-escura);outline-offset:3px}
+.ora-inicio .shadow-cartao, .ora-espera .rounded-cartao {
+  background: linear-gradient(145deg, #fff, #f8faff);
+  border: 1px solid #ffffffde;
+  border-radius: 22px;
+  box-shadow: var(--ora-relevo);
+}
+.ora-inicio [aria-label="Resumo do período"] > div:first-child {
+  background: linear-gradient(128deg, #fff 10%, #e4edff);
+  border-color: #bfd3ff;
+}
+.ora-inicio [aria-label="Resumo do período"] > div:first-child .numeros {color: var(--color-acao-escura)}
+.ora-inicio .ora-gestao > section > header span.bg-acao-clara {
+  border-radius: 13px;
+  background: linear-gradient(145deg,#f1f6ff,#dce8ff);
+  box-shadow: 2px 3px 6px #26469120, inset 1px 1px 0 white;
+}
+.ora-inicio .ora-gestao > section > header a {min-height:44px;display:inline-flex;align-items:center}
+.ora-inicio .ora-gestao .numeros {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ora-espera .rounded-cartao {
+  background: linear-gradient(110deg,#e0e8f5 32%,#f8faff 48%,#e0e8f5 64%);
+  background-size: 280% 100%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .ora-inicio > header nav a:active {transform:scale(.97)}
+  .ora-inicio .ora-gestao > section {animation:ora-subir .32s var(--ora-curva) backwards}
+  .ora-inicio .ora-gestao > section:nth-child(2) {animation-delay:45ms}
+  .ora-inicio .ora-gestao > section:nth-child(n+3) {animation-delay:90ms}
+  .ora-inicio .ora-gestao .rounded-r-\[4px\] {transform-origin:left;animation:ora-barra .5s var(--ora-curva)}
+  .ora-espera .rounded-cartao {animation:ora-luz 1.65s linear 3}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ora-inicio > header nav a {transition:none}
+}
+@media (max-width:420px) {
+  .ora-inicio > header nav a {font-size:.79rem;padding-inline:9px}
+  .ora-inicio .ora-gestao .ora-metas {flex-wrap:wrap}
+}
+@media print {
+  .ora-inicio > header, .ora-inicio .shadow-cartao {box-shadow:none;background:white;border-color:#cdd4df}
+  .ora-inicio > header nav a[aria-current=true] {color:#10131a;background:white;outline:1px solid}
+}
+@keyframes ora-luz {from {background-position:100% 0} to {background-position:0 0}}
+@keyframes ora-subir {from {transform:translateY(6px)} to {transform:translateY(0)}}
+@keyframes ora-barra {from {transform:scaleX(.1)} to {transform:scaleX(1)}}

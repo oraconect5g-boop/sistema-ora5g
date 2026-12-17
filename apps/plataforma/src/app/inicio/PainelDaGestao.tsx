@@ -1,3 +1,4 @@
+import { Award, ChartNoAxesCombined, Smartphone, Store, Target, Wallet } from "lucide-react";
 import Link from "next/link";
 
 import { BarraSegmentada, BarrasHorizontais, Medidor } from "../../componentes/graficos";
@@ -64,7 +65,7 @@ function asMetasBatidas(d: MetasDasLojas) {
   const { batidas, comMeta } = metasBatidas(d);
   if (comMeta === 0) return <p className={NOTA}>Nenhuma loja tem meta neste mês.</p>;
   return (
-    <div className="flex items-center gap-4">
+    <div className="ora-metas flex items-center gap-4">
       <Medidor percentual={(batidas / comMeta) * 100} rotulo="Lojas com a meta do mês batida" detalhe={`${batidas} de ${comMeta}`} tamanho={110} />
       <p className={NOTA}>Já bateram: {batidas} de {plural(comMeta, "loja com meta", "lojas com meta")}. Conta a meta principal de cada loja (o vendido líquido, quando ela tem).</p>
     </div>
@@ -111,35 +112,35 @@ export function PainelDaGestao({ paineis, usuario, turno, aqui }: { paineis: Pai
   const enderecoDoEstoque = redeInteira ? "/estoque?aba=painel&loja=rede" : outraLoja ? `/estoque?aba=painel&loja=${escopo.unidade}` : "/estoque?aba=painel";
 
   return (
-    <section aria-label="Gestão" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <section aria-label="Gestão" className="ora-gestao grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {aReceber && (
-        <Cartao titulo="A receber" subtitulo="Maquininhas, Pix na conta e financeiras: o que ainda não caiu" acao={<Link href={enderecoDosRecebiveis({ loja: escopo.unidade, dias: JANELA_PADRAO })} prefetch={false} className={LIGACAO}>Ver recebíveis</Link>}>
+        <Cartao icone={Wallet} titulo="A receber" subtitulo="Maquininhas, Pix na conta e financeiras: o que ainda não caiu" acao={<Link href={enderecoDosRecebiveis({ loja: escopo.unidade, dias: JANELA_PADRAO })} prefetch={false} className={LIGACAO}>Ver recebíveis</Link>}>
           {aReceber.estado === "ok" ? oQueFaltaReceber(aReceber.dados)
             : aReceber.estado === "sem_permissao" ? <EstadoDoPainel estado="sem_permissao" motivo="Você não tem a permissão de conciliar os pagamentos desta loja." />
               : <EstadoDoPainel estado={aReceber.estado} fonte="recebiveis" tentarDeNovo={aqui} />}
         </Cartao>
       )}
       {estoque && (
-        <Cartao titulo="Aparelhos disponíveis" subtitulo={redeInteira ? "Agora, nas lojas e no depósito, sem o DEFEITOS" : "Agora, nesta loja"} acao={<Link href={enderecoDoEstoque} prefetch={false} className={LIGACAO}>Ver estoque</Link>}>
+        <Cartao icone={Smartphone} titulo="Aparelhos disponíveis" subtitulo={redeInteira ? "Agora, nas lojas e no depósito, sem o DEFEITOS" : "Agora, nesta loja"} acao={<Link href={enderecoDoEstoque} prefetch={false} className={LIGACAO}>Ver estoque</Link>}>
           {estoque.estado === "ok" ? osAparelhos(estoque.dados, deposito, redeInteira, enderecoDoEstoque) : <EstadoDoPainel estado={estoque.estado} fonte="estoque" tentarDeNovo={aqui} />}
         </Cartao>
       )}
-      <Cartao titulo="Mais vendidos" subtitulo={`Por produto, em quantidade · ${PERIODOS_FINANCEIROS[periodo].rotulo}`}>
+      <Cartao icone={ChartNoAxesCombined} titulo="Mais vendidos" subtitulo={`Por produto, em quantidade · ${PERIODOS_FINANCEIROS[periodo].rotulo}`}>
         {maisVendidos.estado !== "ok" ? <EstadoDoPainel estado={maisVendidos.estado} fonte="mais_vendidos" tentarDeNovo={aqui} />
           : maisVendidos.dados.length === 0 ? <p className={NOTA}>Nenhum produto vendido no período. A leitura está funcionando.</p>
             : <BarrasHorizontais nomeSerie="Vendidos" formatar={unidades} dados={maisVendidos.dados.map((p) => ({ rotulo: p.produto, valor: p.quantidade, detalhe: brl(p.valor) }))} />}
       </Cartao>
       {metaDaGestao && (
-        <Cartao titulo="Metas batidas" subtitulo={doMes(metaDaGestao, "Lojas com o realizado igual ou acima da meta")} acao={<Link href={outraLoja ? `/metas?loja=${escopo.unidade}` : "/metas"} prefetch={false} className={LIGACAO}>Ver metas</Link>}>
+        <Cartao icone={Target} titulo="Metas batidas" subtitulo={doMes(metaDaGestao, "Lojas com o realizado igual ou acima da meta")} acao={<Link href={outraLoja ? `/metas?loja=${escopo.unidade}` : "/metas"} prefetch={false} className={LIGACAO}>Ver metas</Link>}>
           {metaDaGestao.estado === "ok" ? asMetasBatidas(metaDaGestao.dados) : <EstadoDoPainel estado={metaDaGestao.estado} fonte="metas" tentarDeNovo={aqui} />}
         </Cartao>
       )}
-      <Cartao titulo="Vendedor destaque do dia" subtitulo="O maior vendido líquido de hoje: o vendido menos o cancelado e o devolvido">
+      <Cartao icone={Award} titulo="Vendedor destaque do dia" subtitulo="O maior vendido líquido de hoje: o vendido menos o cancelado e o devolvido">
         {oVendedorDoDia(doDia, nomes, usuario, aqui)}
       </Cartao>
       {/* A loja do mês só compara na rede inteira: numa loja só, o destaque seria ela mesma. */}
       {redeInteira && metaDaGestao && (
-        <Cartao titulo="Loja destaque do mês" subtitulo={doMes(metaDaGestao, "O maior vendido líquido")}>
+        <Cartao icone={Store} titulo="Loja destaque do mês" subtitulo={doMes(metaDaGestao, "O maior vendido líquido")}>
           {metaDaGestao.estado === "ok" ? aLojaDoMes(metaDaGestao.dados, cadastro.length > 0 ? cadastro : [turno]) : <EstadoDoPainel estado={metaDaGestao.estado} fonte="metas" tentarDeNovo={aqui} />}
         </Cartao>
       )}
