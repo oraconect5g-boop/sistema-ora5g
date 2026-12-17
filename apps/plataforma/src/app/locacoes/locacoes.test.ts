@@ -112,6 +112,8 @@ it("manifestação só na última mensalidade, com opção contratada e gerênci
   const habilitada={...f,parcelas:mens,preparacao_transferencia:{...f.preparacao_transferencia,mensalidades_registradas_pagas:2,mensalidades_com_alocacao_coerente:2}};
   cenario.dados=habilitada;
   expect(await detalhe()).toContain("Manifestação de compra");
+  cenario.dados={...habilitada,prazo_meses:4};
+  expect(await detalhe()).not.toContain("Manifestação de compra");
   cenario.dados={...habilitada,preparacao_transferencia:{...habilitada.preparacao_transferencia,pedido_registrado:true}};
   expect(await detalhe()).not.toContain("Manifestação de compra");
   cenario.dados={...habilitada,opcao_compra:{modalidade:null,valor_centavos:null,transferencia_automatica:false}};

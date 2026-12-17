@@ -86,7 +86,7 @@ export type FichaLocacao=ReturnType<typeof lerFicha>;
 // Apenas habilita o formulário; a RPC revalida o contrato e as parcelas sob trava.
 export function podeSolicitarCompra(f:FichaLocacao):boolean{
   const p=f.preparacao;
-  if(!p||p.pedido||f.situacao!=="ativo"||f.modalidade===null||p.previstas<3||p.previstas>36)return false;
+  if(!p||p.pedido||f.situacao!=="ativo"||f.modalidade===null||p.previstas!==f.prazo||p.previstas<3||p.previstas>36)return false;
   const mensalidades=f.parcelas.filter(m=>m.tipo==="mensalidade");
   if(mensalidades.length!==p.previstas)return false;
   for(let n=1;n<=p.previstas;n++){
