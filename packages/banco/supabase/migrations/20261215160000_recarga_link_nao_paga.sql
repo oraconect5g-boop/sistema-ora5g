@@ -33,15 +33,15 @@ begin
     raise exception 'Informe o motivo' using errcode = '22023';
   end if;
   op := privado.connect_operacao_travada(p_operacao);
+  if not coalesce(op.organizacao_id in (select privado.organizacoes_com_permissao('connect.gerir')), false) then
+    raise exception 'Só o dono encerra a recarga pelo Pix da Nogle que não foi paga' using errcode = '42501';
+  end if;
   if op.situacao = 'cancelada' then
     return false;
   end if;
   -- T4c: a recarga pelo Pix da Nogle (LINK) que a Nogle aceitou e o cliente não pagou. Só o dono encerra, à mão, com o que
   -- conferiu na Nogle; nada encerra sozinho.
   if op.situacao = 'aguardando_operadora' and op.tipo = 'recarga' and op.metodo_pagamento = 'LINK' then
-    if not coalesce(op.organizacao_id in (select privado.organizacoes_com_permissao('connect.gerir')), false) then
-      raise exception 'Só o dono encerra a recarga pelo Pix da Nogle que não foi paga' using errcode = '42501';
-    end if;
     if length(trim(p_motivo)) not between 10 and 300 then
       raise exception 'Escreva o que conferiu na Nogle (de 10 a 300 letras)' using errcode = '22023';
     end if;

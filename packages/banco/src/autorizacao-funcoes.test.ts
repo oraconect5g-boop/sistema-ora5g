@@ -591,6 +591,11 @@ const CASOS: Record<string, Caso> = {
     A: () => ["select public.confirmar_estorno_externo($1, 'EST-123456', null)", [alvo.estornoA]],
     B: () => ["select public.confirmar_estorno_externo($1, 'EST-123456', null)", [alvo.estornoB]], semPermissao: true,
   },
+  "connect_encerrar_recarga_nao_paga(uuid,text)": {
+    A: () => ["select public.connect_encerrar_recarga_nao_paga($1, 'Conferência manual')", [alvo.operacaoA]],
+    B: () => ["select public.connect_encerrar_recarga_nao_paga($1, 'Conferência manual')", [alvo.operacaoB]],
+    outroVendedor: true, semPermissao: true,
+  },
   "connect_cancelar(uuid,text)": {
     A: () => ["select public.connect_cancelar($1, 'Tentativa')", [alvo.operacaoA]], B: () => ["select public.connect_cancelar($1, 'Tentativa')", [alvo.operacaoB]], outroVendedor: true,
   },
@@ -1743,7 +1748,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(310);
+    expect(expostas).toHaveLength(311);
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

@@ -161,6 +161,8 @@ describe("T4c — a recarga pelo Pix da Nogle que não foi paga", () => {
     expect(await operacao(op)).toMatchObject({ situacao: "cancelada" });
     expect(await eventos(op)).toHaveLength(quantos);
     expect(await producao(op)).toEqual([]);
+    // O estado final também exige autorização, inclusive para quem registrou.
+    expect(await errou(vendedor, ENCERRAR, [op, MOTIVO])).toBe("42501");
     // O clique repetido não encerra de novo nem grava outra auditoria.
     expect(await valor<boolean>(dono, ENCERRAR, [op, MOTIVO])).toBe(false);
     expect(await auditoria(op)).toHaveLength(1);
