@@ -6,6 +6,7 @@
 // ONLINE-005 (lida em 04/12/2026, https://docs.asaas.com/reference/estornar-cobranca): o estorno da cobrança
 // (POST /payments/{id}/refund), o da desistência do pedido pago pelo site (ADR-032).
 // Valores em reais com centavos na Asaas; em centavos inteiros aqui. A chave nunca vai para o log nem para mensagem de erro.
+import { avaliarPix, type CarteiraPix, type ParcelaPix } from "@ora5g/dominio/pix-automatico";
 import type { RespostaHttp, Transporte } from "../connect/transporte.ts";
 
 export const ENDERECOS_DA_ASAAS = { sandbox: "https://api-sandbox.asaas.com/v3", producao: "https://api.asaas.com/v3" } as const;
@@ -205,6 +206,21 @@ export class ClienteAsaas {
 
   private pedir(metodo: "GET" | "POST" | "PUT" | "DELETE", caminho: string, corpo?: unknown) {
     return this.transporte({ metodo, caminho, corpo, cabecalhos: { access_token: this.chave, "User-Agent": AGENTE } });
+  }
+
+  // A fila deve reservar uma única tentativa em transação antes do envio.
+  async autorizarCarteiraPix(p: {
+    carteira: CarteiraPix; contratoId: string; cliente: string; parcelas: ParcelaPix[];
+    ativo: boolean; jaVinculado: boolean; hoje: string; validadeSegundos: number;
+  }): Promise<RetornoPixAutomatico> {
+    const plano = avaliarPix(p.carteira,p.parcelas,p.hoje);
+    if (!plano.apto || !plano.hoje || p.ativo !== true || p.jaVinculado !== false ||
+      !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(p.contratoId)) return { tipo:"invalido" };
+    return this.criarPixAutomatico({
+      contrato: (p.carteira === "credito" ? "C" : "L") + p.contratoId.replaceAll("-","").toLowerCase(),
+      cliente:p.cliente, frequencia:plano.frequencia, inicio:plano.inicio, fim:plano.fim,
+      inicialCentavos:plano.centavos, centavos:plano.centavos, validadeSegundos:p.validadeSegundos,
+    });
   }
 
   // Não repetir o POST após resposta inconclusiva. O contrato exige datas e valor inicial explícitos.

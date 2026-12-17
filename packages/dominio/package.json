@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./pix-automatico": "./src/pix-automatico.ts",
     "./nogle": "./src/nogle.ts",
     "./fiscal": "./src/fiscal.ts",
     "./avisos": "./src/avisos.ts",

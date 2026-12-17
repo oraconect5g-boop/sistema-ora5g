@@ -797,3 +797,24 @@ it("crédito próprio assinado, sem confundir repasse nem repetir parcelas ou qu
   expect(await linhas(s,fila)).toEqual([]);
   expect(await linhas(s,consultar,[cliente])).toHaveLength(2);
 });
+
+it("Pix Automático reserva só uma vez com ficha exata, sem baixar crédito",async()=>{
+  const s=await naLoja(ids.gerenteB,ids.lojaB),cliente=await clienteDaRede(s);
+  const id=await comoLoja<string>(s,`select public.credito_cadastrar($1,'PIX42','2020-01-01',
+    jsonb_build_array(jsonb_build_object('vencimento',(now() at time zone 'America/Sao_Paulo')::date,'centavos',1400),
+    jsonb_build_object('vencimento',(now() at time zone 'America/Sao_Paulo')::date+7,'centavos',1400))) as v`,[cliente]);
+  const ficha=await linhas<{parcela:string;numero:number;vencimento:string;centavos:number}>(s,"select parcela,numero,vencimento::text,centavos,quitada from public.credito_do_cliente($1)",[cliente]);
+  const lista=ficha.map(x=>({id:x.parcela,numero:x.numero,vencimento:x.vencimento,centavos:Number(x.centavos),situacao:"aberta",tipo:"credito"}));
+  const reservar="select public.pix_carteira_reservar('credito',$1,$2,$3,$4) as v";
+  const args=[id,ids.lojaB,cliente,JSON.stringify(lista)];
+  expect(await recusa(s,reservar,args)).toBe("42501");
+  expect((await um<{v:string}>(reservar,[id,ids.lojaA,cliente,args[3]])).v).toBeNull();
+  expect((await um<{v:string}>(reservar,[id,ids.lojaB,cliente,"[]"])).v).toBeNull();
+  const t=(await um<{v:string}>(reservar,args)).v;
+  expect(t).toBeTruthy();
+  expect((await um<{v:string}>(reservar,args)).v).toBeNull();
+  const resposta="select public.pix_carteira_responder($1,'ACTIVE','aut_exemplo') as v";
+  expect((await um<{v:boolean}>(resposta,[t])).v).toBe(true);
+  expect((await um<{v:boolean}>(resposta,[t])).v).toBe(false);
+  expect(await linhas(s,"select parcela,numero,vencimento::text,centavos,quitada from public.credito_do_cliente($1)",[cliente])).toEqual(ficha);
+});

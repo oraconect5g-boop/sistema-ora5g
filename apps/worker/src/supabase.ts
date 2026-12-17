@@ -1,3 +1,4 @@
+import type { BancoPixCarteira } from "./pagamentos/pix-carteira.ts";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { BancoDoRelato } from "./avisos/erros-do-site.ts";
@@ -326,5 +327,22 @@ export function bancoDosMarketplaces(cliente: SupabaseClient): BancoDosMarketpla
     consultaFeita: async (conta, ate) => { await rpc("marketplace_worker_consulta_feita", { p_conta: conta, p_ate: ate }); },
     anuncios: async (canal, limite) => (await rpc<AnuncioNaFila[] | null>("marketplace_worker_anuncios", { p_canal: canal, p_limite: limite })) ?? [],
     resultadoDoAnuncio: (anuncio, resultado) => rpc("marketplace_worker_anuncio_resultado", { p_anuncio: anuncio, p_resultado: resultado }),
+  };
+}
+
+export function bancoPixCarteira(cliente: SupabaseClient): BancoPixCarteira {
+  return {
+    async reservar(p) {
+      const {data,error}=await cliente.rpc("pix_carteira_reservar",{
+        p_carteira:p.carteira,p_contrato:p.contratoId,p_unidade:p.unidade,p_cliente:p.clienteLocal,p_parcelas:p.parcelas,
+      });
+      if(error) throw error;
+      return typeof data==="string" && data.length>0 ? data : null;
+    },
+    async responder(id,estado,autorizacao) {
+      const {data,error}=await cliente.rpc("pix_carteira_responder",{p_id:id,p_estado:estado,p_autorizacao:autorizacao});
+      if(error) throw error;
+      return data===true;
+    },
   };
 }

@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import { ambienteDaChaveDaAsaas } from "@ora5g/dominio/integracoes";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { enviarPixCarteira } from "./pix-carteira.ts";
 import { transporteHttp } from "../connect/transporte.ts";
 import { centavosDe, ClienteAsaas, EVENTOS_DO_AVISO, lerPagamentoDaAsaas, situacaoDaAsaas } from "./asaas.ts";
 
@@ -406,6 +407,40 @@ describe("Pix Automático com prazo e valor fixo",()=>{
   it("não chama o provedor com valores ou datas inválidos",async()=>{
     for(const x of [{centavos:0},{inicialCentavos:0},{fim:"2027-02-30"},{fim:p.inicio},{validadeSegundos:-1}]){
       expect(await cliente().criarPixAutomatico({...p,...x})).toEqual({tipo:"invalido"});
+    }
+    expect(recebidos).toHaveLength(0);
+  });
+});
+
+describe("Pix da carteira da Ora",()=>{
+  const base={contratoId:"f4870b26-7aa0-49e3-aa3d-d751c341c3bb",cliente:"cus_42",ativo:true,jaVinculado:false,
+    hoje:"2027-01-03",validadeSegundos:600};
+  const parcelas=["2026-12-03","2027-01-03","2027-02-03"].map((vencimento,i)=>({
+    id:String(i),numero:i+1,vencimento,centavos:4900,situacao:i?"aberta":"paga",tipo:"mensalidade"
+  }));
+  it.each(["locacao","credito"] as const)("deriva o valor do contrato de %s e separa as referências",async carteira=>{
+    const contractId=(carteira==="credito"?"C":"L")+base.contratoId.replaceAll("-","");
+    responder=json(200,{id:"aut_42",customerId:base.cliente,contractId,frequency:"MONTHLY",startDate:base.hoje,
+      finishDate:"2027-02-03",paymentCreationMode:"SUBSCRIPTION",value:49,status:"CREATED"});
+    const lista=carteira==="credito"?parcelas.map(x=>({...x,tipo:"credito"})):parcelas;
+    expect(await cliente().autorizarCarteiraPix({...base,carteira,parcelas:lista})).toMatchObject({tipo:"autorizacao"});
+    expect(recebidos[0]?.corpo).toMatchObject({contractId,value:49,immediateQrCode:{originalValue:49}});
+  });
+  it("duas tentativas e uma resposta perdida não repetem o POST",async()=>{
+    const p={...base,unidade:"loja",clienteLocal:"cliente",carteira:"locacao" as const,parcelas};
+    const registros:unknown[]=[];
+    let livre=true;
+    const banco={reservar:async()=>{if(!livre)return null;livre=false;return "id";},
+      responder:async(...args:unknown[])=>{registros.push(args);return true;}};
+    responder=json(500,{});
+    const resultados=await Promise.all([enviarPixCarteira(banco,cliente(),p),enviarPixCarteira(banco,cliente(),p)]);
+    expect(recebidos).toHaveLength(1);
+    expect(registros).toEqual([["id","conferir",null]]);
+    expect(resultados).toEqual([{tipo:"desconhecido"},{tipo:"indisponivel"}]);
+  });
+  it("não envia contrato inativo, vinculado, antecipado ou vencido",async()=>{
+    for(const x of [{ativo:false},{jaVinculado:true},{hoje:"2027-01-02"},{hoje:"2027-01-04"},{contratoId:""}]){
+      expect(await cliente().autorizarCarteiraPix({...base,carteira:"locacao",parcelas,...x})).toEqual({tipo:"invalido"});
     }
     expect(recebidos).toHaveLength(0);
   });
