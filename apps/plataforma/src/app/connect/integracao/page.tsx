@@ -98,7 +98,7 @@ export default async function Integracao({ searchParams }: { searchParams: Promi
                   <li key={p.codigo} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
                     <span className="min-w-0 font-medium">{p.nome}</span>
                     <span className="numeros flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="text-xs text-suave">{`Nogle ${brl(centavosDoBanco(p.valor_centavos ?? 0))}`}</span>
+                      <span className="text-xs text-suave">{`Nogle ${p.valor_centavos == null ? "—" : brl(centavosDoBanco(p.valor_centavos))}`}</span>
                       <span className="font-semibold">{typeof ora?.preco_centavos === "number" ? `Ora ${brl(centavosDoBanco(ora.preco_centavos))}` : "Ora: sem preço no caixa"}</span>
                       {alteraPreco && ora && (
                         <Link href={`/produtos/precos?variante=${ora.variante}`} className="inline-flex min-h-9 items-center font-semibold text-acao"

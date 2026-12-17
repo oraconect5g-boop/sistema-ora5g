@@ -156,6 +156,18 @@ describe("o preço de venda da Ora na ativação (T3f, ORA-CAT-004)", () => {
     `select origem, valor_centavos::text as valor from public.precos where variante_id = $1 and unidade_id is null and canal = 'loja'
        and cancelado_em is null and (fim is null or fim > clock_timestamp()) order by inicio`, [variante])).rows;
 
+  it("10 GB mantém a ativação a R$ 49,90 na Ora após a sincronização de R$ 54,90 da Nogle", async () => {
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    const ativacao = await varianteDe("ATV-11");
+    expect(await definir(dono, ativacao, 4990)).toMatchObject({ repetida: false });
+    await planos([{ codigo: "11", nome: "10 GB", valor_centavos: 5490 }, { codigo: "12", nome: "15 GB", valor_centavos: 5990 }]);
+    await noCaixa();
+    await noCaixa();
+    expect(await servico("ATV-11")).toMatchObject({ ativa: true, preco: "4990" });
+    expect(await servico("REC-11")).toMatchObject({ ativa: true, preco: "5490" });
+    expect(await abertosDaRede(ativacao)).toEqual([{ origem: "manual", valor: "4990" }]);
+  });
+
   it("o preço de rede que o dono põe na ativação fica; a recarga e a ativação sem preço do dono seguem o valor de face", async () => {
     const dono = await naLoja(ids.dono, ids.lojaA);
     const [atv11, rec11] = [await varianteDe("ATV-11"), await varianteDe("REC-11")];

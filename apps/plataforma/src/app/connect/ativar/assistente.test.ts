@@ -97,6 +97,15 @@ describe("a conferência", () => {
     expect([documentoMascarado("12345678000190"), documentoMascarado("123")]).toEqual(["••.•••.•••/0001-90", ""]);
   });
 
+  it("o valor ausente da Nogle não vira zero nem apaga o preço da Ora", () => {
+    const plano = { codigo: "1718", nome: "10 GB", valor_centavos: null, preco_da_ora_centavos: 4990 };
+    expect(resumoDaAtivacao(dados(COMPLETO), { ...LISTAS, planos: [plano] }))
+      .toContainEqual(["Plano", expect.stringMatching(/^10 GB · R\$\s49,90 · Nogle —$/)]);
+    const html = renderToStaticMarkup(createElement(PlanosEmCartoes, { planos: [plano] }));
+    expect(html).toContain("Valor não informado");
+    expect(html).not.toContain("0,00");
+  });
+
   it("T3f: com o preço da Ora no caixa, o plano mostra ele e, depois, o da Nogle", () => {
     const plano = { codigo: "1718", nome: "10 GB", valor_centavos: 5_490 };
     expect(resumoDaAtivacao(dados(COMPLETO), { ...LISTAS, planos: [{ ...plano, preco_da_ora_centavos: 4_990 }] }))

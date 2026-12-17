@@ -94,8 +94,8 @@ export function resumoDaAtivacao(dados: Dados, listas: {
     ["Endereço", endereco],
     // T3f (ORA-CAT-004): com o preço da Ora no caixa, ele e, depois, o da Nogle (como no cartão do plano).
     ["Plano", !plano ? "—" : typeof plano.preco_da_ora_centavos === "number"
-      ? `${plano.nome} · ${brl(centavosDoBanco(plano.preco_da_ora_centavos))} · Nogle ${brl(centavosDoBanco(plano.valor_centavos ?? 0))}`
-      : `${plano.nome} · ${brl(centavosDoBanco(plano.valor_centavos ?? 0))}`],
+      ? `${plano.nome} · ${brl(centavosDoBanco(plano.preco_da_ora_centavos))} · Nogle ${plano.valor_centavos == null ? "—" : brl(centavosDoBanco(plano.valor_centavos))}`
+      : `${plano.nome} · ${plano.valor_centavos == null ? "—" : brl(centavosDoBanco(plano.valor_centavos))}`],
     ["DDD", texto(dados, "ddd") || "—"],
     ["Pagamento à Nogle", pagamento],
     ["Serviço pago no caixa", pago ? pago.rotulo : "Nenhum"],

@@ -28,7 +28,7 @@ export function PlanosEmCartoes({ planos }: { planos: readonly PlanoDaNogle[] })
       <legend className="text-sm font-medium">Plano (lista da Nogle)</legend>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {planos.map((p) => {
-          const nogle = brl(centavosDoBanco(p.valor_centavos ?? 0));
+          const nogle = p.valor_centavos == null ? "Valor não informado" : brl(centavosDoBanco(p.valor_centavos));
           return (
             <label key={p.codigo} className="flex min-h-16 cursor-pointer flex-col justify-center rounded-xl border border-borda bg-white p-3 text-sm has-[:checked]:border-acao has-[:checked]:bg-acao/5 has-[:checked]:ring-2 has-[:checked]:ring-acao/20 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-acao/40">
               <input type="radio" name="plano" value={p.codigo} required className="sr-only" />
