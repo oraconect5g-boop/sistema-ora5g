@@ -44,7 +44,7 @@ function PedirSemNumero({ tipo, rotulo }: { tipo: string; rotulo: string }) {
 // gere a rede, a carteira, as recargas programadas, as portabilidades e as listas de linhas e de clientes. A tela grava o
 // pedido no banco (que confere quem pode); o worker do servidor consulta a Nogle em poucos segundos e grava a resposta, que só
 // quem pediu vê e que é apagada depois de 24 horas.
-export default async function ConsultarLinha({ searchParams }: { searchParams: Promise<{ erro?: ValorDeParametro }> }) {
+export default async function ConsultarLinha({ searchParams }: { searchParams: Promise<{ erro?: ValorDeParametro; consulta?: ValorDeParametro }> }) {
   const parametros = await searchParams;
   const sessao = await obterSessao({ exigirLoja: true });
   const opera = permite(sessao, "connect.operar");
@@ -75,13 +75,13 @@ export default async function ConsultarLinha({ searchParams }: { searchParams: P
 
       {opera && (
         <Cartao className="mt-4" titulo="O que consultar" icone={Search}>
-          <form action={consultar} className="grid gap-3 sm:grid-cols-2">
+          <form id="consulta-linha" action={consultar} className="grid gap-3 sm:grid-cols-2">
             <input type="hidden" name="chave" value={randomUUID()} />
             <label className="text-sm font-medium">Número com DDD, ICCID do chip, CPF/CNPJ, CEP ou nº do pedido
               <input name="parametro" inputMode="numeric" autoComplete="off" required maxLength={30} className={campo} />
             </label>
             <label className="text-sm font-medium">Consulta
-              <select name="tipo" defaultValue="linha_completa" className={campo}>
+              <select name="tipo" defaultValue={textoDoParametro(parametros.consulta) === "voz" ? "linha_consumo_voz" : "linha_completa"} className={campo}>
                 {CONSULTAS_DA_LOJA.map((tipo) => (
                   <option key={tipo} value={tipo}>{`${NOMES_DAS_CONSULTAS[tipo]} (${PEDE_O_QUE[PARAMETRO_DA_CONSULTA[tipo] ?? "linha"]})`}</option>
                 ))}
@@ -115,7 +115,7 @@ export default async function ConsultarLinha({ searchParams }: { searchParams: P
       {opera && (
         <Cartao className="mt-4" titulo="Pagamento de uma solicitação" icone={CreditCard}
           subtitulo="O link, o boleto ou o Pix de uma ativação, recarga ou compra, para reenviar ao cliente (o número da solicitação na Nogle)">
-          <form action={consultar} className="grid gap-3 sm:grid-cols-2">
+          <form id="pagamento-nogle" action={consultar} className="grid gap-3 sm:grid-cols-2">
             <input type="hidden" name="chave" value={randomUUID()} />
             <input type="hidden" name="tipo" value="pagamento_da_solicitacao" />
             <label className="text-sm font-medium">Solicitação

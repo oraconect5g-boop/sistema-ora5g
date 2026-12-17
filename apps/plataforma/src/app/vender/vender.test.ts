@@ -772,20 +772,23 @@ describe("atalho móvel de pagamento", () => {
   });
 });
 
-describe("atalho móvel Ora Connect", () => {
+describe("atalhos Ora Connect no balcão e no celular", () => {
   it("abre só as telas da Connect sem navegar esta aba da venda, enviar dados ou consultar a integração no PDV", async () => {
     cenario.permissoes.add("connect.operar");
     cenario.pdv = tela({ itens: [item()] });
     const arvore = await abrir();
     const elementosDaTela = elementos(arvore);
-    const atalho = elementosDaTela.find((e) => e.type === "details" && texto(e).includes("Ora Connect: Ativar/Portar"));
-    expect(atalho?.props.className).toContain("lg:hidden");
+    const atalho = elementosDaTela.find((e) => e.type === "details" && texto(e).includes("Ora Connect · serviços e pagamentos"));
+    expect(atalho?.props.className).not.toContain("lg:hidden");
     expect(atalho?.props.open).toBeUndefined();
     expect(texto(atalho)).toContain("volte a esta aba");
     const links = elementos(atalho).filter((e) => typeof e.props.href === "string");
     expect(links.map((e) => ({ href: e.props.href, target: e.props.target, rel: e.props.rel, prefetch: e.props.prefetch }))).toEqual([
       { href: "/connect/ativar", target: "_blank", rel: "noopener noreferrer", prefetch: false },
       { href: "/connect/portabilidade", target: "_blank", rel: "noopener noreferrer", prefetch: false },
+      { href: "/connect/recarga", target: "_blank", rel: "noopener noreferrer", prefetch: false },
+      { href: "/connect/linha?consulta=voz#consulta-linha", target: "_blank", rel: "noopener noreferrer", prefetch: false },
+      { href: "/connect/linha#pagamento-nogle", target: "_blank", rel: "noopener noreferrer", prefetch: false },
     ]);
     expect(elementos(atalho).some((e) => e.type === "form")).toBe(false);
     expect(texto(arvore)).toContain("2 itens · total");
@@ -793,10 +796,20 @@ describe("atalho móvel Ora Connect", () => {
     expect(rodadas()).toEqual([PRIMEIRA_IDA]);
   });
 
+  it("só oferece o formulário de SMS com gestão e operação, sem disparar SMS ao abrir", async () => {
+    cenario.permissoes.add("connect.operar");
+    cenario.permissoes.add("connect.gerir");
+    const arvore = await abrir();
+    const sms = elementos(arvore).filter((e) => e.props.href === "/connect/acoes-na-nogle?acao=sms#reenviar-sms");
+    expect(sms).toHaveLength(1);
+    expect(sms[0]?.props).toMatchObject({ target: "_blank", rel: "noopener noreferrer", prefetch: false });
+    expect(rodadas()).toEqual([PRIMEIRA_IDA]);
+  });
+
   it("não mostra atalhos operacionais sem connect.operar, mesmo para quem só gerencia a Connect", async () => {
     cenario.permissoes.add("connect.gerir");
     const arvore = await abrir();
-    expect(texto(arvore)).not.toContain("Ora Connect: Ativar/Portar");
+    expect(texto(arvore)).not.toContain("Ora Connect · serviços e pagamentos");
     expect(elementos(arvore).filter((e) => typeof e.props.href === "string" && e.props.href.startsWith("/connect/"))).toEqual([]);
   });
 });

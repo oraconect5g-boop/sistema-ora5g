@@ -198,11 +198,15 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Vender"
         acao={permissoes.has("venda.registrar") && <BotaoLink href="/reservas-do-site" prefetch={false} tamanho="sm" variante="secundario">Reservas do site</BotaoLink>} />
       {permissoes.has("connect.operar") && (
-        <details className="nao-imprimir rounded-xl border border-borda bg-white px-3 lg:hidden">
-          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-acao">Ora Connect: Ativar/Portar</summary>
+        <details className="nao-imprimir rounded-xl border border-borda bg-white px-3">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-acao">Ora Connect · serviços e pagamentos</summary>
           <nav aria-label="Atalhos da Ora Connect" className="flex flex-wrap gap-2 pb-2">
             <BotaoLink href="/connect/ativar" prefetch={false} target="_blank" rel="noopener noreferrer" tamanho="sm" variante="secundario">Ativar chip</BotaoLink>
             <BotaoLink href="/connect/portabilidade" prefetch={false} target="_blank" rel="noopener noreferrer" tamanho="sm" variante="secundario">Portar número</BotaoLink>
+            <BotaoLink href="/connect/recarga" prefetch={false} target="_blank" rel="noopener noreferrer" tamanho="sm" variante="secundario">Fazer recarga</BotaoLink>
+            <BotaoLink href="/connect/linha?consulta=voz#consulta-linha" prefetch={false} target="_blank" rel="noopener noreferrer" tamanho="sm" variante="secundario">Consumo de voz</BotaoLink>
+            <BotaoLink href="/connect/linha#pagamento-nogle" prefetch={false} target="_blank" rel="noopener noreferrer" tamanho="sm" variante="secundario">Consultar pagamento</BotaoLink>
+            {permissoes.has("connect.gerir") && <BotaoLink href="/connect/acoes-na-nogle?acao=sms#reenviar-sms" prefetch={false} target="_blank" rel="noopener noreferrer" tamanho="sm" variante="secundario">Reenviar SMS da portabilidade</BotaoLink>}
           </nav>
           <p className="pb-3 text-xs text-suave">Abre em outra aba. Para continuar a venda, volte a esta aba.</p>
         </details>

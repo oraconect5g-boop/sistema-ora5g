@@ -78,6 +78,20 @@ beforeEach(() => {
 });
 
 describe("a tela Ações na Nogle (CONNECT-j)", () => {
+  it("o atalho do Vender abre o formulário correto sem disparar consulta ou ação", async () => {
+    const encontrados: Record<string, unknown>[] = [];
+    function visitar(no: unknown): void {
+      if (Array.isArray(no)) no.forEach(visitar);
+      else if (isValidElement<Record<string, unknown>>(no)) {
+        encontrados.push(no.props);
+        visitar(no.props.children);
+      }
+    }
+    visitar(await AcoesNaNogle({ searchParams: Promise.resolve({ acao: "sms" }) }));
+    expect(encontrados.filter((e) => e.open === true).map((e) => e.id)).toEqual(["reenviar-sms"]);
+    expect(cenario.rpc).toEqual([]);
+  });
+
   it("quem gere: as ações da linha, do cliente, a compra de chip e os PDVs, com o aviso de que mudam algo de verdade", async () => {
     const t = await abrir();
     emOrdem(t, "Ações na Nogle", "mudam algo de verdade na Nogle", "Linha do cliente", "Bloquear a linha", "PERDA", "Desbloquear a linha",

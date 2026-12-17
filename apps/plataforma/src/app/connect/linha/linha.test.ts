@@ -71,6 +71,24 @@ beforeEach(() => {
 });
 
 describe("a tela Consultar linha (CONNECT-g)", () => {
+  it("o atalho do Vender abre o formulário correto sem disparar consulta ou ação", async () => {
+    const encontrados: Record<string, unknown>[] = [];
+    function visitar(no: unknown): void {
+      if (Array.isArray(no)) no.forEach(visitar);
+      else if (isValidElement<Record<string, unknown>>(no)) {
+        encontrados.push(no.props);
+        visitar(no.props.children);
+      }
+    }
+    visitar(await ConsultarLinha({ searchParams: Promise.resolve({ consulta: "voz" }) }));
+    const formulario = encontrados.filter((e) => e.id === "consulta-linha");
+    expect(formulario).toHaveLength(1);
+    expect(texto(formulario[0]?.children)).toContain("linha_consumo_voz");
+    expect(encontrados.some((e) => e.name === "tipo" && e.defaultValue === "linha_consumo_voz")).toBe(true);
+    expect(encontrados.filter((e) => e.id === "pagamento-nogle")).toHaveLength(1);
+    expect(cenario.rpc).toEqual([]);
+  });
+
   it("quem opera a loja: o formulário com as consultas da loja, sem a carteira; a lista diz que não há nada", async () => {
     const t = await abrir();
     emOrdem(t, "Consultar linha", "O que consultar", "Número com DDD, ICCID do chip, CPF/CNPJ, CEP ou nº do pedido", "Relatório completo do número (pelo número)",
