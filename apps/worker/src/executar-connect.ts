@@ -1,4 +1,6 @@
 // Uso (no servidor, pela rotina agendada):
+//   --somente-reconsulta consulta a fila vencida e GRAVA o retorno no banco, sem criar operações.
+//   Só usar no executável atualizado. Versões antigas ignoram opções desconhecidas e enviam a fila.
 //   node apps/worker/src/executar-connect.ts            → envia as operações registradas e consulta as pendentes
 //   node apps/worker/src/executar-connect.ts --listas   → atualiza planos, DDDs, operadoras e cidades (CONNECT_UFS); com os
 //        planos em dia, o caixa vende cada plano (recarga e ativação) pelo valor de face (CONNECT-f)
@@ -33,6 +35,13 @@ import { transporteHttp } from "./connect/transporte.ts";
 import { leitorOuAmbiente } from "./integracoes/leitor.ts";
 import { bancoConnect, clienteAdministrativo } from "./supabase.ts";
 
+import { modoConnect } from "./connect/modo.ts";
+
+const modo = modoConnect(process.argv.slice(2));
+if (modo === null) {
+  console.error("Opções inválidas para a Ora Connect. Nenhuma fila processada.");
+  process.exit(2);
+}
 const exigir = createRequire(import.meta.url);
 const { loadEnvConfig } = exigir("@next/env") as { loadEnvConfig: (pasta: string, dev: boolean, log: { info: () => void; error: () => void }) => unknown };
 
@@ -47,12 +56,12 @@ const doAmbiente = (nome: string) => process.env[nome]?.trim() ?? "";
 const ler = await leitorOuAmbiente(doAmbiente, INTEGRACOES_DA_MATRIZ.find((i) => i.id === "nogle")?.variaveis ?? [],
   (linha) => console.error(`${new Date().toISOString()} worker da Ora Connect: ${linha}`));
 const agora = new Date().toISOString();
-const listas = process.argv.includes("--listas");
-const conciliar = process.argv.includes("--conciliar");
-const estoque = process.argv.includes("--estoque");
-const transferencias = process.argv.includes("--transferencias");
-const consultas = process.argv.includes("--consultas");
-const acoes = process.argv.includes("--acoes");
+const listas = modo === "--listas";
+const conciliar = modo === "--conciliar";
+const estoque = modo === "--estoque";
+const transferencias = modo === "--transferencias";
+const consultas = modo === "--consultas";
+const acoes = modo === "--acoes";
 const argumento = (nome: string) => { const i = process.argv.indexOf(nome); return i > 0 ? process.argv[i + 1] ?? "" : ""; };
 /** O dia em Brasília, deslocado em dias (AAAA-MM-DD). */
 const diaEmBrasilia = (dias: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + dias * 86_400_000));
@@ -86,7 +95,7 @@ if (faltando.length > 0 || tipoForaDaLista) {
     tipoForaDaLista && `NOGLE_AUTH_KEY_TYPE fora da lista (${TIPOS_DA_CHAVE_DA_NOGLE.join(", ")})`,
   ].filter(Boolean);
   console.log(`${agora} worker da Ora Connect desligado: ${motivos.join("; ")}`);
-  process.exit(0);
+  process.exit(modo === "--somente-reconsulta" ? 2 : 0);
 }
 if (!ler("NEXT_PUBLIC_SUPABASE_URL").startsWith("https://")) {
   console.error(`${agora} worker da Ora Connect: endereço do Supabase inválido`);
@@ -159,6 +168,11 @@ try {
     console.log(`${agora} estoque de chips da Nogle: leitura nº ${l.numero}, ${l.pdvs} PDVs (${l.pdvs_lidos} lidos), ${l.chips} chips, ${l.falhas} falhas, ${r.ignorados} fora da forma; ` +
       `no estoque das lojas: ${n.entraram} chips entraram, ${n.fora_da_forma} com o ICCID fora da forma, ${n.divergentes} divergências`);
     process.exit(l.falhas > 0 ? 1 : 0);
+  }
+  if (modo === "--somente-reconsulta") {
+    const r = await consultarPendentes(banco, nogle, tipos, 10, { consultaPagamento: ler("NOGLE_CONSULTA_PAGAMENTO") === "habilitada" });
+    console.log(`${agora} reconsulta sem envio: ${r.consultadas} consultadas, ${r.confirmadas} confirmadas, ${r.bloqueadas} bloqueadas, ${r.falhas} falhas`);
+    process.exit(r.falhas + r.bloqueadas > 0 ? 1 : 0);
   }
   const envio = await enviarPendentes(banco, nogle, tipos);
   // Consulta pelo uuid (GET /consultaPagamento): só depois de ver a primeira resposta real com uuid.
