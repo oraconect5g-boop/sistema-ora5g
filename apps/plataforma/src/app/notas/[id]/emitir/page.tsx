@@ -12,6 +12,7 @@ import { ValorForaDoLimite } from "../../../../lib/dinheiro";
 import { RespostaInesperada } from "../../../../lib/financeiro/painel";
 import { agora, brl } from "../../../../lib/formato";
 import { lerDadosParaEmitir, type DadosParaEmitir } from "../../../../lib/notas/dados-para-emitir";
+import { conferirEmissor } from "../../../../lib/notas/conferencia";
 import { cnpjDoEmitente, fraseSemDetalhe, lerFatosParaEmitir, textoParaCopiar, type FatosParaEmitir } from "../../../../lib/notas/fatos-para-emitir";
 import { ERROS_DAS_NOTAS, erroDasNotas } from "../../../../lib/notas/regras";
 
@@ -121,6 +122,9 @@ export default async function DadosParaEmitirANota({ params }: { params: Promise
               {fatos.emitente.inscricaoMunicipal && <><dt className="text-suave">Inscrição municipal</dt><dd className="numeros">{fatos.emitente.inscricaoMunicipal}</dd></>}
               <dt className="text-suave">Endereço</dt><dd>{fatos.emitente.endereco ?? "não configurado"}</dd>
             </dl>
+          </Cartao>
+          <Cartao className="mt-4" titulo="Conferência antes da emissão" subtitulo="Orientação para conferência manual. Nenhuma nota foi transmitida por esta tela.">
+            <ul className="list-disc pl-5 text-sm">{conferirEmissor(fatos.emitente, fatos.itens.map(i => i.tipo)).map(item => <li key={item}>{item}</li>)}</ul>
           </Cartao>
           <Cartao className="mt-4" titulo={`Venda nº ${fatos.venda.numero}`} icone={ReceiptText}
             subtitulo={`Como no comprovante${fatos.venda.concluidaEm ? ` (concluída em ${quando(fatos.venda.concluidaEm)})` : ""}.`}>
