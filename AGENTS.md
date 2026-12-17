@@ -7,7 +7,7 @@ Leia primeiro `docs/ESTADO_ATUAL_E_PASSAGEM.md` e `docs/alinhamento/ANALISE_DO_P
 ## Processo de tarefa
 1. Receba uma única issue delimitada, ID de requisito e critérios de aceitação.
 2. Inspecione o código existente, os testes, as decisões e as migrações ANTES de editar.
-3. Crie branch/worktree individual; não concorra com outro agente no mesmo arquivo ou schema.
+3. Para o fechamento cumulativo autorizado em 17/12/2026, continue na candidata já aberta em `/home/dev/ora5g-organizacao/01-desenvolvimento/candidata`. Confirme o destino com `pwd -P`, a branch `recorte-retirada-financeiras` e a ancestralidade de `61a0ece0`. Mantenha um commit por correção. Não abra uma árvore ou branch por tarefa nesse fechamento. Preserve mudanças locais e não concorra com outro agente no mesmo arquivo ou schema. Fora desse fechamento, siga o fluxo individual por issue.
 4. Planeje contrato de entrada/saída, autorização, estados, tratamento de falhas e testes.
 5. Implemente a menor mudança completa. Proibidos endpoints falsos apresentados como reais, permissões apenas no client, mock mascarado como produção, migrations destrutivas não aprovadas e segredos em código.
 6. Execute lint, typecheck, testes adequados, revisão de RLS/concorrência nas partes transacionais e E2E quando pertinente.
