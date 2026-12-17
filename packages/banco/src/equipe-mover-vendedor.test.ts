@@ -129,6 +129,25 @@ describe("mudar o vendedor de loja (T5e: ORA-ORG-002)", () => {
     expect(await errou(naA, MOVER, [await vinculo(ids.vendedorA, ids.lojaA), ids.lojaC, MOTIVO])).toBeNull();
   });
 
+  it("quem soma papéis segue a regra de cada vínculo, a mesma da tela (correções da revisão)", async () => {
+    // O administrador que também gerencia a loja A, no turno da A: só o vendedor da A.
+    await darVinculo(ids.administrador, "gerente", ids.lojaA);
+    const administradorGerente = await naLoja(ids.administrador, ids.lojaA);
+    expect(await errou(administradorGerente, MOVER, [await vinculo(ids.vendedorAB, ids.lojaB), ids.lojaC, MOTIVO])).toBe("42501");
+    expect(await errou(administradorGerente, MOVER, [await vinculo(ids.vendedorA, ids.lojaA), ids.lojaC, MOTIVO])).toBeNull();
+
+    // O dono desta rede que também é administrador da outra (onde há um vendedor): só o vendedor da rede de que é dono, com o
+    // turno numa loja de qualquer das duas.
+    await db.query(`insert into public.vinculos (usuario_id, organizacao_id, papel, escopo, unidade_id, inicio) values
+      ($1, $3, 'administrador', 'organizacao', null, now() - interval '1 hour'),
+      ($2, $3, 'vendedor', 'unidade', $4, now() - interval '1 hour')`, [ids.dono, ids.vendedorAB, ids.outraOrganizacao, ids.lojaOutraOrg]);
+    const donoNaA = await naLoja(ids.dono, ids.lojaA);
+    expect(await errou(donoNaA, MOVER, [await vinculo(ids.vendedorAB, ids.lojaOutraOrg), ids.lojaC, MOTIVO])).toBe("42501");
+    const donoNaOutra = await naLoja(ids.dono, ids.lojaOutraOrg);
+    expect(await errou(donoNaOutra, MOVER, [await vinculo(ids.vendedorAB, ids.lojaA), ids.lojaC, MOTIVO])).toBeNull();
+    expect(await lojasDe(ids.vendedorAB)).toEqual([ids.lojaB, ids.lojaC, ids.lojaOutraOrg].sort());
+  });
+
   it("o gerente não muda gerente nem a si mesmo; vendedor, técnico, administrador e o dono de outra rede não mudam ninguém", async () => {
     await darVinculo(ids.gerenteB, "vendedor", ids.lojaB);
     await darVinculo(ids.vendedorA, "gerente", ids.lojaB);

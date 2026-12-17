@@ -188,8 +188,9 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
                                 <form action={encerrarVinculo} className="mt-2 space-y-2"><input type="hidden" name="vinculo" value={v.id} /><Motivo /><Botao type="submit" tamanho="sm" variante="perigo">Encerrar este acesso</Botao></form>
                               </details>
                             )}
-                            {/* T5e: só o dono (o administrador continua com encerrar e dar mais uma loja); destinos sem as lojas em que já vende. */}
-                            {!eu && mudaVendedor && v.papel === "vendedor" && v.unidade_id && p.status === "ativo" && (
+                            {/* T5e: a regra do banco (equipe_mover_vendedor). O dono da rede, em qualquer loja dela; quem tem a permissão por ser
+                                gerente (o administrador que também gerencia uma loja), só na loja do turno. Destinos sem as lojas em que já vende. */}
+                            {!eu && (souDono(org.id) || (mudaVendedor && v.unidade_id === sessao.situacao.unidade_id)) && v.papel === "vendedor" && v.unidade_id && p.status === "ativo" && (
                               <MudarDeLoja vinculo={v.id}
                                 destinos={lojas.filter((u) => u.tipo === "loja_fisica" && !acessos.some((a) => a.papel === "vendedor" && a.unidade_id === u.id))} />
                             )}
