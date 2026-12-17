@@ -45,7 +45,11 @@ export function lerFicha(dado:unknown,contrato:string,gerencia:boolean){
     const tipo=texto(p,"tipo"),estado=texto(p,"situacao"),pago=inteiroOuNulo(p,"valor_pago_centavos");
     if(!["caucao","mensalidade"].includes(tipo)||!["aberta","paga","cancelada"].includes(estado)||
        (estado==="paga")!==(pago!==null)||pago!==null&&pago<=0)throw new RespostaInesperada("parcela");
-    return {id:id(p,"id"),tipo,numero:contagem(p,"numero"),vencimento:data(p,"vencimento"),situacao:estado,valor:valor(p,"valor_centavos"),pago};
+    const dias=p.dias_atraso===undefined?null:contagem(p,"dias_atraso");
+    const atualizado=p.valor_atualizado_centavos===undefined?null:inteiroOuNulo(p,"valor_atualizado_centavos");
+    if(estado!=="aberta"&&((dias??0)>0||atualizado!==null)||atualizado!==null&&atualizado<valor(p,"valor_centavos"))
+      throw new RespostaInesperada("encargos");
+    return {id:id(p,"id"),tipo,dias,atualizado,numero:contagem(p,"numero"),vencimento:data(p,"vencimento"),situacao:estado,valor:valor(p,"valor_centavos"),pago};
   });
   if(new Set(parcelas.map(p=>p.id)).size!==parcelas.length)throw new RespostaInesperada("parcela_duplicada");
   const raw=dado.preparacao_transferencia;

@@ -31,6 +31,10 @@ export default async function ContratoLocacao({params}:{params:Promise<{id:strin
   const f=r.dados,p=f.preparacao;
   const numerario=permite(sessao,"caixa.conferir");
   const compensaveis=f.recebimentos.filter(r=>!r.desfeito&&["parcela","agrupado"].includes(r.origem)&&(r.meio!=="dinheiro"||numerario));
+  const vencidas=f.parcelas.filter(m=>m.tipo==="mensalidade"&&m.situacao==="aberta"&&m.dias!==null&&m.dias>0)
+    .sort((x,y)=>(y.dias??0)-(x.dias??0));
+  const totalVencido=vencidas.reduce((s,m)=>s+(m.atualizado??0),0);
+  const completo=Number.isSafeInteger(totalVencido)&&vencidas.every(m=>m.atualizado!==null);
   const abertas=f.parcelas.filter(m=>m.tipo==="mensalidade"&&m.situacao==="aberta");
   const hoje=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 
@@ -41,6 +45,15 @@ export default async function ContratoLocacao({params}:{params:Promise<{id:strin
       {f.situacao==="proposta"&&permite(sessao,"locacao.vender")&&<Cartao titulo="Registrar entrega"><FormularioEntrega contrato={f.id} total={f.caucao+f.mensalidade}/></Cartao>}
       {f.situacao==="proposta"&&(gerencia||permite(sessao,"locacao.vender"))&&<Cartao titulo="Cancelar proposta"><FormularioCancelarProposta contrato={f.id}/></Cartao>}
       {gerencia && f.situacao === "ativo" && <Cartao titulo="Devolução do aparelho" subtitulo={sessao.situacao.unidade_nome}><FormularioDevolucao contrato={f.id}/></Cartao>}
+      {gerencia&&vencidas.length>0&&<Cartao titulo="Cobrança de mensalidades vencidas" subtitulo="Valores calculados pelo banco para hoje. Confira recebimentos e estornos antes de entrar em contato.">
+        <ul className="divide-y divide-borda">
+          {vencidas.map(m=><li key={m.id} className="py-2 text-sm">
+            <strong>Mensalidade {m.numero}</strong> · {dataLocacao(m.vencimento)} · {m.dias} {m.dias===1?"dia":"dias"} de atraso
+            <div className="numeros">Principal {brl(m.valor)} · {m.atualizado===null?"Valor atualizado indisponível":`Encargos ${brl(m.atualizado-m.valor)} · Total ${brl(m.atualizado)}`}</div>
+          </li>)}
+        </ul>
+        <p className="font-semibold">{completo?`Total vencido atualizado ${brl(totalVencido)}`:"Total a conferir"}</p>
+      </Cartao>}
       <Cartao titulo="Parcelas" subtitulo="Situação registrada no sistema; não representa conciliação bancária.">
         <Tabela legenda="Parcelas do contrato" colunas={["Parcela","Vencimento","Valor","Situação","Pago registrado"]} alinharDireita={[2,4]}>
           {f.parcelas.map(m=><tr key={m.id}><Celula>{m.tipo==="caucao"?"Caução":"Mensalidade "+m.numero}</Celula><Celula>{dataLocacao(m.vencimento)}</Celula><Celula className="text-right numeros">{brl(m.valor)}</Celula><Celula>{({aberta:"Aberta",paga:"Paga registrada",cancelada:"Cancelada"} as Record<string,string>)[m.situacao]}</Celula><Celula className="text-right numeros">{m.pago===null?"—":brl(m.pago)}</Celula></tr>)}

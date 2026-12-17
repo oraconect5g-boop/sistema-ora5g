@@ -50,6 +50,20 @@ describe("lista e ficha de locação",()=>{
     cenario.erro=null;cenario.dados=[{id:C}];expect(await tela()).toContain("Consulta indisponível");
     expect(await tela()).not.toContain("Nenhum contrato neste filtro");
   });
+  it("cobrança usa os encargos do banco e não soma as pagas nem exibe totais parciais",async()=>{
+    const f=ficha();
+    const aberta={...f.parcelas[0],id:"00000000-0000-4000-8000-0000000000b2",numero:2,situacao:"aberta",valor_pago_centavos:null,dias_atraso:20,valor_atualizado_centavos:10257};
+    cenario.permissoes.add("locacao.gerir");
+    cenario.dados={...f,parcelas:[...f.parcelas,aberta]};
+    const t=(await detalhe()).replaceAll("\u00a0"," ");
+    expect(t).toContain("Encargos R$ 2,67");
+    expect(t).toContain("Total vencido atualizado R$ 102,57");
+    cenario.dados={...f,parcelas:[{...aberta,valor_atualizado_centavos:null}]};
+    expect(await detalhe()).toContain("Total a conferir");
+    cenario.permissoes=new Set(["locacao.vender"]);
+    cenario.dados={...f,parcelas:[aberta],preparacao_transferencia:null};
+    expect(await detalhe()).not.toContain("Cobrança de mensalidades vencidas");
+  });
   it("gerência vê parcelas e impedimentos, nunca um botão de transferir",async()=>{
     cenario.permissoes.add("locacao.gerir");cenario.dados=ficha();
     const t=await detalhe();for(const x of ["Locação nº 1","Transferência ainda não autorizada","Mensalidades pendentes","Conciliação externa pendente","R$ 99,90"])expect(t).toContain(x);
