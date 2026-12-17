@@ -157,15 +157,37 @@ describe("T4c — a recarga pelo Pix da Nogle que não foi paga", () => {
 
     // A resposta que chegar depois (a consulta já reservada pelo worker) não muda a recarga encerrada nem conta produção.
     const quantos = (await eventos(op)).length;
-    expect(await registrarConsulta(op, { evidencia: "confirmada", mensagem: "Recarga no histórico da linha", dados: { data_cadastro: "2026-12-07 10:00:00.000", data_recarga: "2026-12-07" } })).toBe("cancelada");
-    expect(await operacao(op)).toMatchObject({ situacao: "cancelada" });
+    const tardia = { evidencia: "confirmada", dados: { data_cadastro: "2026-12-07 10:00:00.000", data_recarga: "2026-12-07" } };
+    expect(await registrarConsulta(op, { ...tardia, dados: { ...tardia.dados, uuid: "outro" } })).toBe("cancelada");
     expect(await eventos(op)).toHaveLength(quantos);
+    for (let i = 0; i < 2; i++) expect(await registrarConsulta(op, tardia)).toBe("cancelada");
+    expect(await operacao(op)).toMatchObject({ situacao: "cancelada", proxima_consulta_em: null });
+    expect(await eventos(op)).toHaveLength(quantos + 1);
+    expect((await eventos(op)).at(-1)).toMatchObject({ tipo: "conferencia", situacao_nova: "cancelada" });
+    expect(await aConsultar()).toEqual([]);
     expect(await producao(op)).toEqual([]);
     // O estado final também exige autorização, inclusive para quem registrou.
     expect(await errou(vendedor, ENCERRAR, [op, MOTIVO])).toBe("42501");
     // O clique repetido não encerra de novo nem grava outra auditoria.
     expect(await valor<boolean>(dono, ENCERRAR, [op, MOTIVO])).toBe(false);
     expect(await auditoria(op)).toHaveLength(1);
+  });
+
+  it("confere o UUID da recarga encerrada e só registra um alerta quando há data", async () => {
+    const dono = await naLoja(ids.dono, ids.lojaB);
+    const uuid = "184d26de-ba03-4abd-870c-000000000002";
+    const op = await enviada(dono, "recarga", { linha: "51988887777", plano: 99999, metodo: "LINK" },
+      { resultado: "aceita", status_http: 200, id_externo: "4321", uuid, link_pagamento: "https://pagamento.exemplo.invalid/4321" });
+    expect(await valor<boolean>(dono, ENCERRAR, [op, MOTIVO])).toBe(true);
+    const conferir = (dados: object) => registrarConsulta(op, { evidencia: "confirmada", dados });
+    const antes = (await eventos(op)).length;
+    await conferir({ uuid });
+    await conferir({ uuid: "outro", data_pagamento: "2026-12-07" });
+    expect(await eventos(op)).toHaveLength(antes);
+    await conferir({ uuid, data_pagamento: "2026-12-07" });
+    expect(await eventos(op)).toHaveLength(antes + 1);
+    expect((await db.query("select evidencia->>'conferencia_tardia' as alerta from public.connect_operacoes where id=$1", [op])).rows).toEqual([{ alerta: "true" }]);
+    expect(await producao(op)).toEqual([]);
   });
 
   it("o dono encerra também a recarga que ele mesmo registrou (as 6 paradas de 07/12 foram pedidas pela conta do dono)", async () => {

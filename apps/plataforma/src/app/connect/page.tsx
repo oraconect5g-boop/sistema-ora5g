@@ -36,7 +36,7 @@ export const dynamic = "force-dynamic";
 const OK = {
   registrada: "Operação registrada. O servidor envia à Nogle e acompanha a resposta; a situação aparece abaixo.",
   resolvida: "Decisão registrada na operação.",
-  encerrada: "Recarga encerrada: o Pix da Nogle não foi pago. Ela saiu da fila de consultas; o motivo ficou na operação e na auditoria.",
+  encerrada: "Recarga encerrada após conferência manual. Ela saiu da fila de consultas; o motivo ficou na operação e na auditoria.",
 } as const;
 // T3e (ORA-CONNECT-005, 15/12): as operações recém-registradas voltam abertas na lista, com o aviso do que vem.
 const REGISTRADA = {
@@ -210,7 +210,7 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
               {lista.map((o) => {
                 const s = ehSituacao(o.situacao) ? o.situacao : "registrada";
                 const Icone = ICONES[o.tipo as TipoOperacao] ?? Zap;
-                const evidencia = o.evidencia as { mensagem?: string; consultado_em?: string } | null;
+                const evidencia = o.evidencia as { conferencia_tardia?: boolean; mensagem?: string; consultado_em?: string } | null;
                 const decide = gere && o.vendedor_id !== usuario.id && (s === "resultado_desconhecido" || s === "erro_operadora");
                 const encerra = gereARede && o.tipo === "recarga" && o.metodo_pagamento === "LINK" && s === "aguardando_operadora" && !o.pagamento_confirmado_em;
                 const pagamento = pagamentoNaNogle(o);
@@ -232,6 +232,9 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
                           <span className="numeros block break-words text-xs text-suave">{resumo}</span>
                         </span>
                         <Selo tom={TOM_DA_SITUACAO[s]} ponto className="max-w-[9.5rem] sm:max-w-none">{SITUACOES_OPERACAO[s].nome}</Selo>
+                        {evidencia?.conferencia_tardia === true && (
+                          <span className="col-span-full text-sm font-semibold text-perigo">Resposta positiva após encerramento. Confira a recarga na Nogle antes de repetir.</span>
+                        )}
                       </summary>
                       <div className="mt-2 space-y-1 border-l-2 border-borda pl-3 text-sm">
                         <p className="numeros text-xs text-suave">

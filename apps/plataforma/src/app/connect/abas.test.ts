@@ -673,13 +673,21 @@ describe("T4c: a recarga pelo Pix da Nogle que não foi paga (a decisão do dono
     expect(cenario.rpc.some((r) => r.nome === "connect_cancelar")).toBe(false);
   });
 
+  it("sinaliza a resposta tardia sem oferecer novo pagamento", async () => {
+    cenario.vinculos = DONO;
+    cenario.tabelas.connect_operacoes = [{ ...OPERACOES[4], situacao: "cancelada", evidencia: { conferencia_tardia: true } }];
+    const arvore = await Connect({ searchParams: Promise.resolve({}) } as never);
+    expect(texto(arvore)).toContain("Confira a recarga na Nogle antes de repetir");
+    expect(elementos(arvore, "PagamentoDaNogle")).toEqual([]);
+  });
+
   it("a recarga encerrada: o aviso, a explicação e o motivo registrado, sem o link nem o QR para pagar, fora da fila do Pix da loja e sem o botão", async () => {
     cenario.vinculos = DONO;
     cenario.tabelas.connect_operacoes = [{ ...OPERACOES[4], situacao: "cancelada", motivo_resolucao: "Conferi na Nogle: o Pix não foi pago (fictício)" }];
     const arvore = await Connect({ searchParams: Promise.resolve({ ok: "encerrada" }) } as never);
     const t = limpo(texto(arvore));
-    emOrdem(t, "Recarga encerrada: o Pix da Nogle não foi pago. Ela saiu da fila de consultas", "Recarga · (41) 99999-6666", "Cancelada",
-      "recarga encerrada pelo dono porque o Pix da Nogle não foi pago", "Motivo registrado: Conferi na Nogle: o Pix não foi pago (fictício)");
+    emOrdem(t, "Recarga encerrada após conferência manual. Ela saiu da fila de consultas", "Recarga · (41) 99999-6666", "Cancelada",
+      "recarga encerrada pelo dono após conferência manual na Nogle", "Motivo registrado: Conferi na Nogle: o Pix não foi pago (fictício)");
     expect(elementos(arvore, "PagamentoDaNogle")).toEqual([]);
     for (const fora of ["Pix da Nogle para a loja pagar", "Abrir a página de pagamento da Nogle", "Encerrar: link não pago"]) expect(t).not.toContain(fora);
   });
