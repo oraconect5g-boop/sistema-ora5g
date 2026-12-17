@@ -9506,6 +9506,10 @@ export type Database = {
         Args: { p_pagina?: number }
         Returns: { id: string; cliente_id: string; cliente: string; sku: string; produto: string; criada_em: string; disponivel: boolean; reservada_ate:string|null; estado:string|null; aviso:string|null }[]
       }
+      atendimento_responder_rede: {
+        Args: {p_unidade:string;p_conversa:string;p_texto:string;p_chave:string}
+        Returns:number
+      }
       atendimento_rede: {
         Args: { p_pagina?: number; p_conversa?: string }
         Returns: Json

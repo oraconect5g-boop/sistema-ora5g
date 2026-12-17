@@ -490,6 +490,18 @@ it("visão consolidada do dono em outra loja, sem liberar atribuição ou dados 
   expect(await codigo(dono,"select public.atendimento_conversa($1)",[c.id])).toBe("P0002");
   expect(await valor(fora,sql,[null])).toEqual([]);
   expect(await codigo(fora,sql,[c.id])).toBe("P0002");
+  const enviar="select public.atendimento_responder_rede($1,$2,$3,$4) as v";
+  const args=[ids.lojaA,c.id,"Posso ajudar?","form:resposta-rede"];
+  expect(await codigo(fora,enviar,args)).toBe("42501");
+  expect(await codigo(dono,enviar,[ids.lojaB,...args.slice(1)])).toBe("P0002");
+  for(const u of [ids.gerenteB,ids.vendedorAB]) expect(await codigo(await naLoja(u,ids.lojaB),enviar,args)).toBe("42501");
+  const enviado=await valor(dono,enviar,args);
+  expect(await valor(dono,enviar,args)).toBe(enviado);
+  expect(await codigo(dono,enviar,[ids.lojaA,c.id,"Texto diferente",args[3]])).toBe("OR004");
+  expect(await valor(dono,"select public.unidade_atual() as v")).toBe(ids.lojaB);
+  expect(await valor(dono,sql,[c.id])).toMatchObject([{unidade_resposta:ids.lojaA,turno:false,janela:true}]);
+  await db.query("update privado.whatsapp_conversas set ultima_entrada_em=now()-interval '25 hours' where id=$1",[c.id]);
+  expect(await codigo(dono,enviar,[ids.lojaA,c.id,"Oi","form:outra-resposta"])).toBe("OR071");
   expect(await codigo(dono,"select public.atendimento_rede(-1)")).toBe("22023");
   for(const u of [ids.gerenteB,ids.vendedorAB]) expect(await codigo(await naLoja(u,ids.lojaB),sql,[null])).toBe("42501");
 });

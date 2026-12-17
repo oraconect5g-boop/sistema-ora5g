@@ -10,13 +10,14 @@ import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { CORES, ehCor, ehFiltro, ERROS_DO_ATENDIMENTO, FILTROS, FINALIDADES_DOS_MODELOS, haQuanto, TIPOS_DA_MENSAGEM, type Filtro } from "../../lib/atendimento/regras";
 import { agora } from "../../lib/formato";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
-import { iniciarConversa } from "./acoes";
+import { randomUUID } from "node:crypto";
+import { iniciarConversa, responderRede } from "./acoes";
 import { CamposDoModelo, consentiu, type Caixa, type ConversaDaCaixa } from "./componentes";
 
 export const metadata: Metadata = { title: "Conversas do WhatsApp" };
 export const dynamic = "force-dynamic";
 
-const OK = { encerrada: "Conversa encerrada. Ela fica na história do cliente." } as const;
+const OK = { respondida:"Resposta na fila do WhatsApp. A entrega depende do provedor.", encerrada: "Conversa encerrada. Ela fica na história do cliente." } as const;
 
 function Linha({ c, gerencia, instante }: { c: ConversaDaCaixa; gerencia: boolean; instante: number }) {
   const ultima = c.ultima ? `${c.ultima.direcao === "saida" ? "Loja: " : ""}${c.ultima.texto ?? TIPOS_DA_MENSAGEM[c.ultima.tipo] ?? "Mensagem"}` : "Sem mensagens";
@@ -73,12 +74,14 @@ export default async function Atendimento({ searchParams }: { searchParams: Prom
     const id = textoDoParametro(parametros.conversa);
     const lista = "/atendimento?ver=rede&pagina=";
     const r = id !== undefined && !ehUuid(id) ? null : await supabase.rpc("atendimento_rede", { p_pagina: pagina, ...(id ? { p_conversa: id } : {}) });
-    type Registro = { id: string; numero: number; loja: string; atendente: string | null; turno: boolean | null; aberta: boolean; humano: boolean;
+    type Registro = { unidade_resposta:string|null; janela:boolean; id: string; numero: number; loja: string; atendente: string | null; turno: boolean | null; aberta: boolean; humano: boolean;
       mensagens: { id: number; direcao: string; texto: string | null; tipo: string; criado_em: string; situacao: string }[] };
     const linhas = r && !r.error && Array.isArray(r.data) ? r.data as unknown as Registro[] : null;
     return <MoldeReal sessao={sessao}>
-      <TituloPagina titulo="WhatsApp da rede" subtitulo="Consulta do dono. Para responder, abra a conversa na loja do turno." />
+      <TituloPagina titulo="WhatsApp da rede" subtitulo="Responda pela loja indicada na conversa, sem alterar o turno." />
       <BotaoLink href={id ? lista + pagina : "/atendimento"} variante="secundario">{id ? "Voltar à rede" : "Caixa da loja"}</BotaoLink>
+      {erro && <Aviso tom="aviso">{ERROS_DO_ATENDIMENTO[erro]}</Aviso>}
+      {ok && <Aviso tom="sucesso">{OK[ok]}</Aviso>}
       {!linhas ? <Aviso tom="aviso">Consulta da rede indisponível ou sem acesso.</Aviso>
         : !linhas.length ? <p>Nenhuma conversa nesta página.</p> : linhas.slice(0, 30).map(c =>
           <Cartao key={c.id} titulo={`${c.loja} · nº ${c.numero}`} subtitulo={`${c.aberta ? "Aberta" : "Encerrada"} · ${c.atendente ?? "Sem atendente"}${c.humano ? " · Pede atendimento humano" : ""}`}>
@@ -87,6 +90,14 @@ export default async function Atendimento({ searchParams }: { searchParams: Prom
               <p className="text-xs text-suave">{m.direcao === "entrada" ? "Cliente" : "Loja"} · {new Date(m.criado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · {m.situacao}</p>
               <p className="whitespace-pre-wrap break-words">{m.texto ?? m.tipo}</p>
             </div>)}
+            {id && c.aberta && c.unidade_resposta && (c.janela ?
+              <form action={responderRede} className="my-3 space-y-2">
+                <input type="hidden" name="unidade" value={c.unidade_resposta}/>
+                <input type="hidden" name="conversa" value={c.id}/>
+                <input type="hidden" name="chave" value={`form:${randomUUID()}`}/>
+                <label>Resposta pela loja {c.loja}<textarea className="block w-full rounded-xl border p-2" required name="texto" maxLength={4096}/></label>
+                <Botao type="submit">Enviar por {c.loja}</Botao>
+              </form> : <Aviso tom="aviso">Janela de resposta encerrada. Use um modelo aprovado na caixa da loja.</Aviso>)}
             {!id ? <BotaoLink tamanho="sm" href={lista + pagina + "&conversa=" + c.id}>Ler histórico</BotaoLink>
               : c.turno && <BotaoLink href={"/atendimento/" + c.id}>Abrir na loja do turno</BotaoLink>}
           </Cartao>)}
