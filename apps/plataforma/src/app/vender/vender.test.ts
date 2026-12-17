@@ -869,6 +869,15 @@ describe("PAY-015a: o Pix pela Asaas no caixa", () => {
   const pix = (mudar: Linha) => ({ id: PIX_ESPERA, numero: 1, valor_centavos: 2_000, situacao: "aguardando", copia_e_cola: COPIA, imagem: IMAGEM,
     expira_em: "2026-11-25T18:30:00Z", pago_em: null, ultima_falha: null, divergencia: null, ...mudar });
 
+  it.each(["vencido", "cancelado"])("Pix %s com divergência avisa sem descontar o valor do saldo da venda", async (situacao) => {
+    cenario.pdv = tela({ itens: [item({ quantidade: 1 })] });
+    cenario.pix = { data: { ligado: true, venda: VENDA, pix: [pix({ situacao, imagem: null, copia_e_cola: null, divergencia: "Pagamento tardio" })] }, error: null };
+    const arvore = await abrir();
+    expect(texto(arvore)).toContain("Confira o pagamento na Asaas antes de cobrar novamente");
+    expect(formularios(arvore, pedirPixAsaas)[0]?.elementos.find((e) => e.type === "input" && e.props.name === "valor")?.props.defaultValue).toBe("69,00");
+    expect(formularios(arvore, cancelarPixAsaas)).toHaveLength(0);
+  });
+
   it("ligado: o QR que espera mostra a imagem, o copia e cola e o cancelar; o pedido de outro QR sugere o que falta; concluir fica travado; numa rodada só", async () => {
     cenario.pdv = tela({ itens: [item({ quantidade: 1 })] });
     cenario.pix = { data: { ligado: true, venda: VENDA, pix: [pix({})] }, error: null };

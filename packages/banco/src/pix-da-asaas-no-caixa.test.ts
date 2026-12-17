@@ -196,6 +196,22 @@ describe("o Pix pela Asaas no caixa (PAY-015a)", () => {
     expect(await recusaAoConcluir(ana, segunda, [])).toBe("OR009");
   });
 
+  it("pagamento tardio não reabre QR vencido nem entra no caixa, inclusive após exclusão e repetição", async () => {
+    const ana = await vendedoraComCaixa();
+    await ligar();
+    const venda = await vendaCom(ana, [cat.capa]);
+    const q = await qrEsperando(ana, venda, 2_000);
+    await db.query("update public.caixa_pix set expira_em = now() - interval '3 minutes' where id = $1", [q.id]);
+    expect(await aplicar(q.id, { qr_id: q.qr, situacao: "nenhum" })).toBe("vencido");
+    const pago = { qr_id: q.qr, situacao: "pago", id_no_provedor: "pay_tardio", valor_centavos: 2_000 };
+    for (const excluido of [false, true]) {
+      if (excluido) await servico("select public.caixa_pix_qr_excluido($1) as v", [q.id]);
+      expect(await aplicar(q.id, pago)).toBe("divergencia");
+      expect(await pix(q.id)).toMatchObject({ situacao: "vencido", id_no_provedor: null, divergencia: expect.stringContaining("Confira na Asaas") });
+    }
+    expect(await concluir(ana, venda, [{ meio: "dinheiro", valor: 7_900 }])).toMatchObject({ total: 7_900, pago_no_pix: 0 });
+  });
+
   it("cancelar: o QR que o worker não pediu sai na hora; o que está na Asaas o worker confere antes de excluir (o pago no meio tempo fica pago); o vencido sai; cancelar a venda leva os QR", async () => {
     const ana = await vendedoraComCaixa();
     await ligar();

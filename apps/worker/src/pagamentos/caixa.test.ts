@@ -100,9 +100,9 @@ describe("o Pix do caixa no worker (PAY-015a)", () => {
       aConferir: [{ id: "x", qr_id: "qr", situacao: "cancelando", valor_centavos: 1000 }],
       aExcluir: [{ id: "y", qr_id: "qr2" }],
       consultas: [{ situacao: "nenhum" }, pago, { ...pago, id_no_provedor: "pay_2" }],
-      resultados: ["pode_excluir", "confirmado", "confirmado"],
+      resultados: ["pode_excluir", "confirmado", "divergencia"],
     });
-    expect(await rodadaDoCaixa(s.banco, s.asaas, "chave")).toMatchObject({ qr_pagos: 2, qr_excluidos: 0 });
+    expect(await rodadaDoCaixa(s.banco, s.asaas, "chave")).toMatchObject({ qr_pagos: 1, qr_excluidos: 0 });
     expect(s.chamadas).toContainEqual(["aplicar", "x", { qr_id: "qr", ...pago }]);
     expect(s.chamadas).not.toContainEqual(["excluirQr", "qr2"]);
   });

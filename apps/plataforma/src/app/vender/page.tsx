@@ -521,6 +521,9 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                     <label className="text-xs font-medium">E-mail do cliente (opcional)<input name="cliente_email" type="email" className={campo} /></label>
                   </div>
                 </IdentificarCliente>
+                {pixDaVenda.pix.some((p) => (p.situacao === "vencido" || p.situacao === "cancelado") && p.divergencia) && (
+                  <Aviso tom="aviso">Há uma divergência em um Pix vencido ou cancelado. Confira o pagamento na Asaas antes de cobrar novamente.</Aviso>
+                )}
                 <BotaoConfirmar className="w-full" enquanto="Confirmando a venda no sistema…" disabled={!caixa || venda.situacao === "aguardando_aprovacao" || pixPendente || cartaoPendente}>Concluir venda</BotaoConfirmar>
                 {!caixa && <p className="text-xs text-aviso">Abra o caixa para concluir.</p>}
                 {pixPendente && <p className="text-xs text-aviso">Há um Pix pela Asaas esperando: espere o pagamento ou cancele o QR Code para concluir.</p>}
