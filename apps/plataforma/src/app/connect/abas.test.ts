@@ -339,7 +339,7 @@ describe("a aba Operações do dia", () => {
 
   it("acompanha a recarga LINK até o QR chegar, sem precisar cancelar", async () => {
     const link = "https://pix.exemplo.invalid/recarga";
-    const op = { ...OPERACOES[0], id: "00000000-0000-4000-8000-0000000000d1", tipo: "recarga", metodo_pagamento: "LINK", situacao: "registrada", vendedor_id: "eu", link_pagamento: null };
+    const op = { ...OPERACOES[0], id: "00000000-0000-4000-8000-0000000000d1", tipo: "recarga", metodo_pagamento: "LINK", situacao: "registrada", vendedor_id: "eu", link_pagamento: null, criado_em: "2026-11-25T14:59:00Z" };
     cenario.tabelas.connect_operacoes = [op];
     const renderizar = () => Connect({ searchParams: Promise.resolve({ ok: "registrada", op: op.id }) });
     const fila = await renderizar();
@@ -347,6 +347,12 @@ describe("a aba Operações do dia", () => {
     expect(elementos(fila, "PagamentoDaNogle")).toHaveLength(0);
     expect(limpo(texto(fila))).not.toContain("Cancelar antes do envio");
 
+    for (const criado_em of ["2026-11-25T14:50:00Z", "2026-11-25T13:00:00Z"]) {
+      cenario.tabelas.connect_operacoes = [{ ...op, criado_em }];
+      const antiga = await renderizar();
+      expect(elementos(antiga, "AtualizarEnquantoEspera")).toHaveLength(0);
+      expect(limpo(texto(antiga))).toContain("Espera automática encerrada");
+    }
     cenario.tabelas.connect_operacoes = [{ ...op, situacao: "aguardando_operadora", proxima_consulta_em: "2020-01-01T00:00:00Z" }];
     expect(limpo(texto(await renderizar()))).toContain("Reconsulta em atraso");
     cenario.tabelas.connect_operacoes = [{ ...op, situacao: "resultado_desconhecido", proxima_consulta_em: null }];
@@ -356,7 +362,7 @@ describe("a aba Operações do dia", () => {
     expect(elementos(atualizado, "AtualizarEnquantoEspera")).toHaveLength(0);
     const detalhe = porId(atualizado, `op-${op.id}`)?.children;
     expect(isValidElement<Linha>(detalhe) && detalhe.props.open).toBe(true);
-    expect(limpo(texto(atualizado))).not.toContain("e o QR Code aparece aqui");
+    expect(limpo(texto(atualizado))).not.toContain("o QR Code aparece aqui");
     const pagamentos = elementos(atualizado, "PagamentoDaNogle").filter((p) => !p.compacto);
     expect(pagamentos).toEqual([expect.objectContaining({ pagamento: expect.objectContaining({ estado: "a_pagar", link }) })]);
     const [pagamento] = pagamentos;
@@ -383,8 +389,8 @@ describe("a aba Operações do dia", () => {
     expect(aberta(tela)).toBe(true);
     expect(porId(tela, `op-${id}`)?.className).toContain("scroll-mt-24");
     let t = limpo(texto(tela));
-    expect(t).toContain("Operação registrada: o servidor envia à Nogle em até 1 minuto, e o QR Code aparece aqui.");
-    expect(t).toContain("O QR Code do Pix da Nogle aparece aqui assim que o servidor enviar a ativação, em até 1 minuto.");
+    expect(t).toContain("Operação registrada. Quando a Nogle devolver o pagamento, o QR Code aparece aqui.");
+    expect(t).toContain("Aguarde a resposta da Nogle antes de iniciar outro pagamento.");
     expect(t).not.toContain("Cancelar antes do envio");
     // Enviando e aceita sem meio: segue esperando. Com o link, o QR aparece e a espera acaba.
     cenario.tabelas.connect_operacoes = [{ ...op, situacao: "enviando" }];
@@ -401,7 +407,7 @@ describe("a aba Operações do dia", () => {
     expect(t).not.toContain("Cancelar antes do envio");
     expect(t).not.toContain("não precisa cancelar");
     // Junto com a recarga que espera: um relógio só.
-    cenario.tabelas.connect_operacoes = [op, { ...OPERACOES[0], tipo: "recarga", metodo_pagamento: "LINK", situacao: "registrada", vendedor_id: "eu", link_pagamento: null }];
+    cenario.tabelas.connect_operacoes = [op, { ...OPERACOES[0], tipo: "recarga", metodo_pagamento: "LINK", situacao: "registrada", vendedor_id: "eu", link_pagamento: null, criado_em: "2026-11-25T14:59:00Z" }];
     expect(esperando(await renderizar())).toEqual(["Aguardando o QR Code da recarga e da ativação…"]);
     // Não esperam: a registrada há mais de 10 minutos, a carteira (SALDO) e a portabilidade.
     for (const outra of [{ ...op, criado_em: "2026-11-25T14:49:00Z" }, { ...op, metodo_pagamento: "SALDO" }, { ...op, tipo: "portabilidade", metodo_pagamento: null }]) {
@@ -432,7 +438,7 @@ describe("a aba Operações do dia", () => {
     expect(abertas(arvore)).toEqual([portabilidade]);
     arvore = await tela(recarga as string);
     expect(abertas(arvore)).toEqual([recarga]);
-    expect(limpo(texto(arvore))).toContain("e o QR Code aparece aqui");
+    expect(limpo(texto(arvore))).toContain("o QR Code aparece aqui");
     for (const op of ["x", "00000000-0000-4000-8000-0000000000ff"]) {
       arvore = await tela(op);
       expect(abertas(arvore), op).toEqual([]);

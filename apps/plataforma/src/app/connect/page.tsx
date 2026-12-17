@@ -17,7 +17,7 @@ import { ehUuid } from "../../lib/acesso/regras";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { consultarProducao } from "../../lib/connect/consulta-producao";
 import { linhaFormatada } from "../../lib/connect/consultas";
-import { ERROS_DO_CONNECT, esperaOQrDaAtivacao, materialDoEsimNaTela, pagamentoNaNogle, podeVerMaterialDoEsim } from "../../lib/connect/regras";
+import { ERROS_DO_CONNECT, esperaOQrDaNogle, materialDoEsimNaTela, pagamentoNaNogle, podeVerMaterialDoEsim } from "../../lib/connect/regras";
 import { totalConfirmadas } from "../../lib/connect/relatorio";
 import { consultarSomas, somasDasLinhas } from "../../lib/connect/somas-do-banco";
 import { centavosDoBanco } from "../../lib/dinheiro";
@@ -40,7 +40,7 @@ const OK = {
 } as const;
 // T3e (ORA-CONNECT-005, 15/12): as operações recém-registradas voltam abertas na lista, com o aviso do que vem.
 const REGISTRADA = {
-  qr: "Operação registrada: o servidor envia à Nogle em até 1 minuto, e o QR Code aparece aqui.",
+  qr: "Operação registrada. Quando a Nogle devolver o pagamento, o QR Code aparece aqui.",
   saldo: "Operação registrada: o servidor envia à Nogle em até 1 minuto, e a situação aparece aqui.",
   portabilidade: "Portabilidade registrada: o servidor envia à Nogle em até 1 minuto. A Nogle não cobra a portabilidade: se a loja cobrar, a cobrança é feita no Vender.",
 } as const;
@@ -113,10 +113,8 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
   const registrada = ok === "registrada" && ehUuid(op) ? lista.find((o) => o.id === op) ?? null : null;
   // O QR Code do Pix da Nogle chega na resposta do envio: enquanto a recarga (como antes) ou a ativação (T3e) espera, a tela se
   // atualiza sozinha.
-  const esperaRecarga = lista.some((o) => o.tipo === "recarga" && o.metodo_pagamento === "LINK"
-    && (o.situacao === "registrada" || o.situacao === "enviando"
-      || (o.situacao === "aguardando_operadora" && pagamentoNaNogle(o)?.estado === "sem_meio")));
-  const esperaAtivacao = lista.some((o) => esperaOQrDaAtivacao(o, momento));
+  const esperaRecarga = lista.some((o) => o.tipo === "recarga" && esperaOQrDaNogle(o, momento));
+  const esperaAtivacao = lista.some((o) => o.tipo === "ativacao" && esperaOQrDaNogle(o, momento));
   // AUD-f: o material de instalação do eSIM, lido à parte e só das ativações que a pessoa pode ver (podeVerMaterialDoEsim).
   const comMaterial = lista.filter((o) => podeVerMaterialDoEsim(o, usuario.id, gere)).map((o) => o.id);
   // Débito da carteira é custo (#56): só para quem tem custo.ver, lido da tabela própria (o RLS também barra). Os nomes de
@@ -251,8 +249,12 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
                           {o.cliente_nome ? ` · ${o.cliente_nome} (${o.documento_mascarado ?? ""})` : ""}
                         </p>
                         <p className="text-xs">{SITUACOES_OPERACAO[s].explicacao}</p>
-                        {o.tipo === "ativacao" && o.metodo_pagamento === "LINK" && (s === "registrada" || s === "enviando") && (
-                          <p className="text-xs font-medium text-acao">O QR Code do Pix da Nogle aparece aqui assim que o servidor enviar a ativação, em até 1 minuto.</p>
+                        {(o.tipo === "ativacao" || o.tipo === "recarga") && o.metodo_pagamento === "LINK" && !o.pagamento_confirmado_em
+                          && (s === "registrada" || s === "enviando") && !esperaOQrDaNogle(o, momento) && (
+                          <p className="text-xs font-medium text-aviso">Espera automática encerrada. Confira esta operação antes de tentar novamente.</p>
+                        )}
+                        {o.tipo === "ativacao" && esperaOQrDaNogle(o, momento) && (s === "registrada" || s === "enviando") && (
+                          <p className="text-xs font-medium text-acao">Aguarde a resposta da Nogle antes de iniciar outro pagamento.</p>
                         )}
                         {o.tipo === "recarga" && (
                           <p className="numeros text-xs text-suave">Valor de face {brl(centavosDoBanco(o.valor_face_centavos ?? 0))}

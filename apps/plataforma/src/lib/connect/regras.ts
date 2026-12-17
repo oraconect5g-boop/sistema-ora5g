@@ -142,9 +142,10 @@ export const MINUTOS_DE_ESPERA_DO_QR = 10;
  * sem link nem Pix copia e cola), como a recarga. O servidor envia em até 1 minuto e o QR chega na resposta do envio; a tela se
  * atualiza sozinha só nos primeiros minutos depois do registro (a aceita sem meio não muda sozinha: manda conferir na Nogle).
  */
-export function esperaOQrDaAtivacao(o: Parameters<typeof pagamentoNaNogle>[0] & { tipo: string; criado_em: string }, agora: Date): boolean {
-  if (o.tipo !== "ativacao" || o.metodo_pagamento !== "LINK") return false;
-  if (agora.getTime() - new Date(o.criado_em).getTime() > MINUTOS_DE_ESPERA_DO_QR * 60_000) return false;
+export function esperaOQrDaNogle(o: Parameters<typeof pagamentoNaNogle>[0] & { tipo: string; criado_em: string }, agora: Date): boolean {
+  if ((o.tipo !== "ativacao" && o.tipo !== "recarga") || o.metodo_pagamento !== "LINK" || o.pagamento_confirmado_em) return false;
+  const idade = agora.getTime() - Date.parse(o.criado_em);
+  if (!Number.isFinite(idade) || idade < -60_000 || idade >= MINUTOS_DE_ESPERA_DO_QR * 60_000) return false;
   return o.situacao === "registrada" || o.situacao === "enviando" || (o.situacao === "aguardando_operadora" && pagamentoNaNogle(o)?.estado === "sem_meio");
 }
 
