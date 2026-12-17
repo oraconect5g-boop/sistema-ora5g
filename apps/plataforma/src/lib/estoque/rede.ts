@@ -26,6 +26,16 @@ export async function lerRestoDaRede(supabase: Cliente, variantes: readonly stri
   const partes: string[][] = [];
   for (let i = 0; i < pedidas.length; i += VARIANTES_POR_LEITURA_DA_REDE) partes.push(pedidas.slice(i, i + VARIANTES_POR_LEITURA_DA_REDE));
   const respostas = await Promise.all(partes.map(async (parte) => await supabase.rpc("disponibilidade_na_rede_em_lote", { p_variantes: parte })));
+  // Uma busca individual continua atendida no banco anterior. Não multiplicar chamadas
+  // na lista, nem repetir uma leitura que teve permissão negada.
+  const primeira = respostas[0];
+  const unica = pedidas[0];
+  if (pedidas.length === 1 && unica && primeira?.error && ["PGRST202", "42883"].includes(primeira.error.code)) {
+    const antiga = await supabase.rpc("disponibilidade_na_rede", { p_variante: unica });
+    if (antiga.error || !Array.isArray(antiga.data) || !antiga.data.length) return null;
+    if (antiga.data.some((l) => !ehObjeto(l))) return null;
+    respostas[0] = { ...antiga, data: antiga.data.map((l) => ({ ...l, variante_id: unica })) };
+  }
   const erro = respostas.find((r) => r.error)?.error;
   if (erro) {
     if (!SEM_REGISTRO.has(erro.code)) console.error("estoque: falha ao ler o livre na rede", { codigo: erro.code || null });
@@ -33,11 +43,15 @@ export async function lerRestoDaRede(supabase: Cliente, variantes: readonly stri
   }
   const rede = new Map<string, RestoDaRede>(pedidas.map((v) => [v, { lojas: [], total: 0 }]));
   try {
+    const vistas = new Set<string>();
     for (const linha of respostas.flatMap((r) => (Array.isArray(r.data) ? r.data : [null])) as unknown[]) {
       if (!ehObjeto(linha) || !ehUuid(linha.variante_id) || !ehUuid(linha.unidade_id)) throw new Error("forma");
       const daVariante = rede.get(linha.variante_id);
       if (!daVariante) throw new Error("variação não pedida");
       const loja = { unidadeId: linha.unidade_id, unidade: texto(linha, "unidade"), disponivel: contagem(linha, "disponivel") };
+      const chave = linha.variante_id + ":" + loja.unidadeId;
+      if (vistas.has(chave)) throw new Error("saldo duplicado");
+      vistas.add(chave);
       if (loja.unidadeId === lojaDoTurno) continue;
       daVariante.lojas.push(loja);
       daVariante.total += loja.disponivel;
