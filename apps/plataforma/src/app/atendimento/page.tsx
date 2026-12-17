@@ -108,7 +108,10 @@ export default async function Atendimento({ searchParams }: { searchParams: Prom
             <Selo tom={caixa.cliente.servico ? "sucesso" : "neutro"}>{caixa.cliente.servico ? "Autorizou os avisos do pedido e da nota" : "Sem consentimento para os avisos"}</Selo>
             <Selo tom={caixa.cliente.pos_venda ? "sucesso" : "neutro"}>{caixa.cliente.pos_venda ? "Autorizou o pós-venda" : "Sem consentimento para o pós-venda"}</Selo>
           </p>
-          {caixa.ligado && caixa.cliente.ativo && modelosDoCliente.length > 0 && (
+          {caixa.ligado && caixa.cliente.ativo && !caixa.cliente.telefone && (
+            <p className="mt-3 text-sm text-aviso">Confirme o WhatsApp na ficha antes de iniciar uma conversa.</p>
+          )}
+          {caixa.ligado && caixa.cliente.ativo && caixa.cliente.telefone && modelosDoCliente.length > 0 && (
             <div className="mt-3 space-y-2">
               <p className="text-sm font-semibold">Começar uma conversa (um modelo aprovado, só para este cliente)</p>
               {modelosDoCliente.map((m) => (
@@ -126,7 +129,7 @@ export default async function Atendimento({ searchParams }: { searchParams: Prom
             </div>
           )}
           {caixa.ligado && caixa.modelos.length === 0 && <p className="mt-3 text-sm text-suave">Nenhum modelo aprovado com finalidade escolhida pelo Dono.</p>}
-          {caixa.ligado && caixa.cliente.ativo && caixa.modelos.length > 0 && modelosDoCliente.length === 0 && (
+          {caixa.ligado && caixa.cliente.ativo && caixa.cliente.telefone && caixa.modelos.length > 0 && modelosDoCliente.length === 0 && (
             <p className="mt-3 text-sm text-suave">Sem o consentimento do cliente para os modelos aprovados: registre na ficha dele antes de começar uma conversa.</p>
           )}
         </Cartao>
