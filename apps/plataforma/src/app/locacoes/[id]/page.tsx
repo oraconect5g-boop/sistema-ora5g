@@ -1,3 +1,4 @@
+import { conferirVinculoMdm } from "../../../lib/locacao/mdm";
 import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -44,6 +45,9 @@ export default async function ContratoLocacao({params}:{params:Promise<{id:strin
       <Cartao titulo="Contrato" icone={Smartphone}><ListaDados itens={[["Aparelho",f.aparelho],["IMEI",f.imei],["Situação",<Selo key="situacao" tom="neutro">{SITUACOES[f.situacao]}</Selo>],["Mensalidade",brl(f.mensalidade)],["Prazo",f.prazo+" meses"],["Dia de vencimento",f.diaVencimento],["Multa por atraso",(f.multa/100).toFixed(2).replace(".",",")+"%"],["Juros mensais",(f.juros/100).toFixed(2).replace(".",",")+"%"],["Versão do contrato",f.versao],["Caução contratada",brl(f.caucao)],["Opção de compra",f.modalidade===null?"Não contratada":f.modalidade==="incluido_na_ultima"?"Incluída na última mensalidade":"Residual separado"],["Valor de exercício",f.preco===null?"—":brl(f.preco)]]}/></Cartao>
       {f.situacao==="proposta"&&permite(sessao,"locacao.vender")&&<Cartao titulo="Registrar entrega"><FormularioEntrega contrato={f.id} total={f.caucao+f.mensalidade}/></Cartao>}
       {f.situacao==="proposta"&&(gerencia||permite(sessao,"locacao.vender"))&&<Cartao titulo="Cancelar proposta"><FormularioCancelarProposta contrato={f.id}/></Cartao>}
+      {gerencia && <Cartao titulo="Vínculo do aparelho para MDM" subtitulo="Conferência local, sem consulta ou comando remoto.">
+        <p className="text-sm">{conferirVinculoMdm(f.imei, f.situacao, p?.posicao)}</p>
+      </Cartao>}
       {gerencia && f.situacao === "ativo" && <Cartao titulo="Devolução do aparelho" subtitulo={sessao.situacao.unidade_nome}><FormularioDevolucao contrato={f.id}/></Cartao>}
       {gerencia&&vencidas.length>0&&<Cartao titulo="Cobrança de mensalidades vencidas" subtitulo="Valores calculados pelo banco para hoje. Confira recebimentos e estornos antes de entrar em contato.">
         <ul className="divide-y divide-borda">
