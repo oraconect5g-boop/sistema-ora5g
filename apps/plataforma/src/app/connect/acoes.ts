@@ -33,9 +33,8 @@ export async function registrarOperacao(dados: FormData) {
   const { supabase } = await obterSessao({ exigirLoja: true });
   const { data, error } = await supabase.rpc("connect_registrar", { p_tipo: tipo, p_pedido: lido.pedido as Json, p_chave: chaveDe(dados) });
   if (error) voltar(error, "registrada", TELA_DO_TIPO[tipo]);
-  // T3e (ORA-CONNECT-005, 15/12): a ativação e a portabilidade voltam na operação registrada (o id que o banco devolve), aberta e
-  // com a âncora, para o QR Code do pagamento aparecer nela sem cancelar. Sem o id, e na recarga (fora deste lote), como antes.
-  redirect(tipo !== "recarga" && ehUuid(data) ? `/connect?ok=registrada&op=${data}#op-${data}` : "/connect?ok=registrada");
+  // A operação recém-registrada abre na lista enquanto o servidor consulta a Nogle.
+  redirect(ehUuid(data) ? `/connect?ok=registrada&op=${data}#op-${data}` : "/connect?ok=registrada");
 }
 
 

@@ -38,7 +38,7 @@ const OK = {
   resolvida: "Decisão registrada na operação.",
   encerrada: "Recarga encerrada: o Pix da Nogle não foi pago. Ela saiu da fila de consultas; o motivo ficou na operação e na auditoria.",
 } as const;
-// T3e (ORA-CONNECT-005, 15/12): a ativação e a portabilidade recém-registradas voltam abertas na lista, com o aviso do que vem.
+// T3e (ORA-CONNECT-005, 15/12): as operações recém-registradas voltam abertas na lista, com o aviso do que vem.
 const REGISTRADA = {
   qr: "Operação registrada: o servidor envia à Nogle em até 1 minuto, e o QR Code aparece aqui.",
   saldo: "Operação registrada: o servidor envia à Nogle em até 1 minuto, e a situação aparece aqui.",
@@ -108,9 +108,9 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
   const totalDoPix = pixAPagar?.count ?? 0;
   const filtradas = operacoes.filter((o) => naLista(filtro, o.situacao));
   const lista = filtradas.slice(0, LIMITE_DA_LISTA);
-  // T3e: a operação recém-registrada (op, só uuid; a ativação ou a portabilidade), se está na lista: aberta, com a âncora.
+  // T3e: a operação recém-registrada (op, só uuid), se está na lista: aberta, com a âncora.
   const op = textoDoParametro(parametros.op);
-  const registrada = ok === "registrada" && ehUuid(op) ? lista.find((o) => o.id === op && o.tipo !== "recarga") ?? null : null;
+  const registrada = ok === "registrada" && ehUuid(op) ? lista.find((o) => o.id === op) ?? null : null;
   // O QR Code do Pix da Nogle chega na resposta do envio: enquanto a recarga (como antes) ou a ativação (T3e) espera, a tela se
   // atualiza sozinha.
   const esperaRecarga = lista.some((o) => o.tipo === "recarga" && o.metodo_pagamento === "LINK"
@@ -161,7 +161,7 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
             o.linha ? linhaFormatada(o.linha) : o.iccid ?? (o.esim ? "eSIM" : ""), o.plano_nome ?? "", ehSituacao(o.situacao) ? SITUACOES_OPERACAO[o.situacao].nome : o.situacao])} />
       } />
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DO_CONNECT[erro]}</Aviso>}
-      {ok && <Aviso tom="sucesso" className="mt-4">{registrada ? avisoDaRegistrada(registrada) : OK[ok]}</Aviso>}
+      {ok && <Aviso tom="sucesso" className="mt-4">{registrada && (registrada.situacao === "registrada" || registrada.situacao === "enviando") ? avisoDaRegistrada(registrada) : registrada ? "Operação registrada. Confira a situação atual abaixo." : OK[ok]}</Aviso>}
       {!opera && !gere && <Aviso tom="aviso" className="mt-4">Seu papel não registra operações da Ora Connect nesta loja.</Aviso>}
 
       <div className="mt-4 space-y-3">

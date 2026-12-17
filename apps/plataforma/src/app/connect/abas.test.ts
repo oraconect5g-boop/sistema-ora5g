@@ -339,9 +339,9 @@ describe("a aba Operações do dia", () => {
 
   it("acompanha a recarga LINK até o QR chegar, sem precisar cancelar", async () => {
     const link = "https://pix.exemplo.invalid/recarga";
-    const op = { ...OPERACOES[0], tipo: "recarga", metodo_pagamento: "LINK", situacao: "registrada", vendedor_id: "eu", link_pagamento: null };
+    const op = { ...OPERACOES[0], id: "00000000-0000-4000-8000-0000000000d1", tipo: "recarga", metodo_pagamento: "LINK", situacao: "registrada", vendedor_id: "eu", link_pagamento: null };
     cenario.tabelas.connect_operacoes = [op];
-    const renderizar = () => Connect({ searchParams: Promise.resolve({}) });
+    const renderizar = () => Connect({ searchParams: Promise.resolve({ ok: "registrada", op: op.id }) });
     const fila = await renderizar();
     expect(elementos(fila, "AtualizarEnquantoEspera")).toHaveLength(1);
     expect(elementos(fila, "PagamentoDaNogle")).toHaveLength(0);
@@ -350,6 +350,9 @@ describe("a aba Operações do dia", () => {
     cenario.tabelas.connect_operacoes = [{ ...op, situacao: "aguardando_operadora", link_pagamento: link }];
     const atualizado = await renderizar();
     expect(elementos(atualizado, "AtualizarEnquantoEspera")).toHaveLength(0);
+    const detalhe = porId(atualizado, `op-${op.id}`)?.children;
+    expect(isValidElement<Linha>(detalhe) && detalhe.props.open).toBe(true);
+    expect(limpo(texto(atualizado))).not.toContain("e o QR Code aparece aqui");
     const pagamentos = elementos(atualizado, "PagamentoDaNogle").filter((p) => !p.compacto);
     expect(pagamentos).toEqual([expect.objectContaining({ pagamento: expect.objectContaining({ estado: "a_pagar", link }) })]);
     const [pagamento] = pagamentos;
@@ -404,7 +407,7 @@ describe("a aba Operações do dia", () => {
     expect(cenario.rpc.every((r) => !["connect_cancelar", "connect_registrar"].includes(r.nome))).toBe(true);
   });
 
-  it("T3e: o aviso da registrada pelo tipo; o op que não é uuid, de outra operação ou da recarga não abre nada", async () => {
+  it("T3e: o aviso da registrada pelo tipo; o op que não é uuid, de outra operação não abre nada", async () => {
     const ids = ["00000000-0000-4000-8000-0000000000b1", "00000000-0000-4000-8000-0000000000b2", "00000000-0000-4000-8000-0000000000b3"];
     const [saldo, portabilidade, recarga] = ids;
     cenario.tabelas.connect_operacoes = [
@@ -423,7 +426,10 @@ describe("a aba Operações do dia", () => {
     arvore = await tela(portabilidade as string);
     expect(limpo(texto(arvore))).toContain("Portabilidade registrada: o servidor envia à Nogle em até 1 minuto. A Nogle não cobra a portabilidade: se a loja cobrar, a cobrança é feita no Vender.");
     expect(abertas(arvore)).toEqual([portabilidade]);
-    for (const op of ["x", "00000000-0000-4000-8000-0000000000ff", recarga as string]) {
+    arvore = await tela(recarga as string);
+    expect(abertas(arvore)).toEqual([recarga]);
+    expect(limpo(texto(arvore))).toContain("e o QR Code aparece aqui");
+    for (const op of ["x", "00000000-0000-4000-8000-0000000000ff"]) {
       arvore = await tela(op);
       expect(abertas(arvore), op).toEqual([]);
       expect(limpo(texto(arvore)), op).toContain("Operação registrada. O servidor envia à Nogle e acompanha a resposta; a situação aparece abaixo.");
@@ -719,7 +725,7 @@ describe("para onde cada formulário volta", () => {
     if (campos.tipo === "portabilidade") expect(cenario.rpc[0]?.argumentos.p_pedido).not.toHaveProperty("metodo");
   });
 
-  it("T3e: a ativação e a portabilidade voltam na operação registrada (aberta, com a âncora); a recarga e o banco sem id, como antes", async () => {
+  it("T3e: as três operações voltam abertas com âncora apenas quando o banco devolve UUID", async () => {
     const id = "00000000-0000-4000-8000-0000000000c1";
     cenario.idRegistrado = id;
     const ativacao = { tipo: "ativacao", plano: "1718", metodo: "LINK", ddd: "41", esim: "on", documento: "000.000.001-91", nome: "Cliente fictício" };
@@ -730,7 +736,7 @@ describe("para onde cada formulário volta", () => {
       const falha = await enviar(registrarOperacao, campos).then(() => null, (e: Error) => e.message);
       expect(falha).toBe("redirecionou para /connect?ok=registrada");
     };
-    await exato(RECARGA);
+    await expect(enviar(registrarOperacao, RECARGA)).rejects.toThrow(`redirecionou para /connect?ok=registrada&op=${id}#op-${id}`);
     cenario.idRegistrado = "não é uuid";
     await exato(ativacao);
     cenario.idRegistrado = null;
