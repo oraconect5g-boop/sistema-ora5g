@@ -250,9 +250,9 @@ describe("T5d: o saldo da loja com o resto da rede ao lado, e a busca com a câm
     cenario.variantes[0] = variante(1, { [LOJA]: { quantidade: 3, reservado: 1 }, [OUTRA]: { quantidade: 5, reservado: 1 }, [DEPOSITO]: { quantidade: 2, reservado: 0 } });
     const arvore = await abrir();
     expect(linhaDe(arvore, "Capa modelo 0001")).toEqual({
-      texto: "Capa modelo 0001 CAP-0001 · 1 reservado 2 aqui · 6 no resto da rede", href: `/estoque?variante=${idDe(1)}#onde-tem`, prefetch: false,
+      texto: "Capa modelo 0001 CAP-0001 · 1 reservado 2 livre(s) aqui · 6 no resto da rede", href: `/estoque?variante=${idDe(1)}#onde-tem`, prefetch: false,
     });
-    expect(linhaDe(arvore, "Capa modelo 0002").texto).toBe("Capa modelo 0002 CAP-0002 · 1 reservado 2 aqui · 0 no resto da rede");
+    expect(linhaDe(arvore, "Capa modelo 0002").texto).toBe("Capa modelo 0002 CAP-0002 · 1 reservado 2 livre(s) aqui · 0 no resto da rede");
     // Os 100 produtos da página numa leitura: partes de 40, todas ao mesmo tempo (lib/estoque/rede.ts).
     expect(cenario.pedidosDaRede.map((p) => p.length)).toEqual([40, 40, 20]);
     expect(cenario.pedidosDaRede.flat()).toEqual(Array.from({ length: 100 }, (_, n) => idDe(n + 1)));
@@ -268,7 +268,7 @@ describe("T5d: o saldo da loja com o resto da rede ao lado, e a busca com a câm
     cenario.variantes[41] = variante(42, { [LOJA]: { quantidade: 1, reservado: 0 }, [DEPOSITO]: { quantidade: 7, reservado: 2 } });
     const arvore = await abrir({ q: "cap-0042" });
     expect(linhaDe(arvore, "Capa modelo 0042")).toEqual({
-      texto: "Capa modelo 0042 CAP-0042 1 aqui · 5 no resto da rede", href: `/estoque?q=cap-0042&variante=${idDe(42)}#onde-tem`, prefetch: false,
+      texto: "Capa modelo 0042 CAP-0042 1 livre(s) aqui · 5 no resto da rede", href: `/estoque?q=cap-0042&variante=${idDe(42)}#onde-tem`, prefetch: false,
     });
     expect(cenario.pedidosDaRede).toEqual([[idDe(42)]]);
   });
@@ -276,14 +276,14 @@ describe("T5d: o saldo da loja com o resto da rede ao lado, e a busca com a câm
   it("a leitura da rede falha: a lista segue como antes, com o link na rede e sem número inventado; a função ausente nem fica registrada", async () => {
     cenario.erroDaRede = { code: "57014" };
     let arvore = await abrir();
-    expect(linhaDe(arvore, "Capa modelo 0001")).toEqual({ texto: "Capa modelo 0001 CAP-0001 · 1 reservado 2 aqui · na rede", href: `/estoque?variante=${idDe(1)}#onde-tem`, prefetch: false });
+    expect(linhaDe(arvore, "Capa modelo 0001")).toEqual({ texto: "Capa modelo 0001 CAP-0001 · 1 reservado 2 livre(s) aqui · na rede", href: `/estoque?variante=${idDe(1)}#onde-tem`, prefetch: false });
     expect(visivel(arvore)).not.toContain("no resto da rede");
     expect(vi.mocked(console.error).mock.calls).toEqual([["estoque: falha ao ler o livre na rede", { codigo: "57014" }]]);
     vi.mocked(console.error).mockClear();
     // O banco sem a migration do T3a (PGRST202): o mesmo, sem registro.
     cenario.comRede = false;
     arvore = await abrir();
-    expect(linhaDe(arvore, "Capa modelo 0001").texto).toBe("Capa modelo 0001 CAP-0001 · 1 reservado 2 aqui · na rede");
+    expect(linhaDe(arvore, "Capa modelo 0001").texto).toBe("Capa modelo 0001 CAP-0001 · 1 reservado 2 livre(s) aqui · na rede");
     expect(console.error).not.toHaveBeenCalled();
   });
 

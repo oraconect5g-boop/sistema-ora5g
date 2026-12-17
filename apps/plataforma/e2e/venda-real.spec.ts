@@ -19,7 +19,7 @@ const PRECO = "R$ 79,00";
 /** O disponível da capa (físico menos reservado) na lista do Estoque da loja do turno. */
 async function disponivelNoEstoque(pagina: Page): Promise<number> {
   await pagina.goto(`/estoque?q=${SKU}`);
-  // T5d: a linha diz "<N> aqui" e, ao lado, o resto da rede.
+  // T5d: a linha diz "<N> livre(s) aqui" e, ao lado, o resto da rede.
   const linha = pagina.getByRole("listitem").filter({ hasText: SKU }).filter({ hasText: LIVRE_AQUI }).first();
   await expect(linha).toBeVisible();
   const numero = LIVRE_AQUI.exec(await linha.innerText());

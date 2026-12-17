@@ -346,3 +346,14 @@ describe("T5d: escanear o que chegou", () => {
     expect(elementos(arvore).filter((e) => e.type === "textarea").map((e) => e.props.required)).toEqual([true, true]);
   });
 });
+
+// T5d (ORA-INV-007): no Estoque, o link "na rede" virou "<M> no resto da rede" (o "na rede" só fica quando a rede não vem). O alto
+// desta tela ensina o caminho de agora: o nome do produto ou o número do resto da rede, que abrem o "Onde tem".
+describe("T5d: como pedir uma transferência", () => {
+  it("o alto da tela manda tocar no nome do produto ou em \"no resto da rede\", o texto do Estoque de agora", async () => {
+    cenario.comFuncao = true;
+    const tela = limpar(await Transferencias({ searchParams: Promise.resolve({}) }));
+    expect(tela).toContain("Para pedir, abra o produto no estoque: toque no nome dele ou em \"no resto da rede\", ao lado, para ver onde tem.");
+    expect(tela).not.toContain("toque em \"na rede\"");
+  });
+});

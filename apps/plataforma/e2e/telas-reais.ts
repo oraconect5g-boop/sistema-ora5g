@@ -104,12 +104,12 @@ export async function abrirInicio(pagina: Page, periodo: "Hoje" | "7 dias" | "30
   if (loja) await escolher(pagina, "Loja", loja);
 }
 
-/** T5d (ORA-INV-007): cada linha do saldo no Estoque diz "<N> aqui" e, ao lado, o link "<M> no resto da rede" (sem a leitura
- *  da rede, "na rede"), que abre o "Onde tem". */
-export const LIVRE_AQUI = /(\d+)\s*aqui/;
+/** T5d (ORA-INV-007): cada linha do saldo no Estoque diz "<N> livre(s) aqui" (como no Vender) e, ao lado, o link "<M> no resto
+ *  da rede" (sem a leitura da rede, "na rede"), que abre o "Onde tem". */
+export const LIVRE_AQUI = /(\d+)\s*livre\(s\)\s*aqui/;
 export const LINK_DA_REDE = /na rede|no resto da rede/;
 
-/** O disponível do produto na lista do Estoque da loja do turno (o número antes do "aqui"). */
+/** O disponível do produto na lista do Estoque da loja do turno (o número antes do "livre(s) aqui"). */
 export async function disponivelNaLista(pagina: Page, sku: string): Promise<number> {
   await pagina.goto(`/estoque?q=${sku}`);
   const linha = pagina.getByRole("listitem").filter({ hasText: sku }).filter({ hasText: LIVRE_AQUI }).first();

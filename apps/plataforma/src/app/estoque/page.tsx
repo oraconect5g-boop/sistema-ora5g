@@ -408,10 +408,11 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
                   <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     {/* F24-02: o reservado soma a venda e a transferência; F24-03: o nome abre "onde tem", com a busca e a página. */}
                     <span className="flex items-center gap-3"><FotoAmpliavel {...fotoDe(l)} rotulo={`${l.nome} (${l.sku})`} /><Link href={enderecoNaRede(l.id)} prefetch={false} className="min-h-11 py-1 hover:text-acao">{l.nome}<span className="numeros block text-xs text-suave">{l.sku}{l.reservado > 0 ? ` · ${l.reservado} reservado${l.reservado === 1 ? "" : "s"}` : ""}</span></Link></span>
-                    {/* T5d: o livre aqui e, ao lado, o livre no resto da rede, que abre o "Onde tem" (cada loja e o pedido de transferência). */}
+                    {/* T5d: o livre aqui e, ao lado, o livre no resto da rede, que abre o "Onde tem" (cada loja e o pedido de transferência).
+                        "livre(s) aqui", como no Vender: o número é o físico menos o reservado, não o que está na prateleira. */}
                     <span className="flex flex-wrap items-center justify-end gap-x-2">
                       {disponivel < l.estoque_minimo && <Selo tom="aviso">abaixo do mínimo</Selo>}
-                      <span className="numeros"><span className="text-base font-bold">{disponivel}</span> <span className="text-xs text-suave">aqui</span></span>
+                      <span className="numeros"><span className="text-base font-bold">{disponivel}</span> <span className="text-xs text-suave">livre(s) aqui</span></span>
                       <span aria-hidden="true" className="text-xs text-suave">·</span>
                       <Link href={enderecoNaRede(l.id)} prefetch={false} className="numeros inline-flex min-h-11 items-center px-1 text-xs font-semibold text-acao">{naRede ? `${naRede.total} no resto da rede` : "na rede"}</Link>
                     </span>

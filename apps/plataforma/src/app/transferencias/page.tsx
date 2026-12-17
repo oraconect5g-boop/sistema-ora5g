@@ -109,7 +109,8 @@ export default async function Transferencias({ searchParams }: { searchParams: P
   return (
     <MoldeReal sessao={sessao}>
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Transferências" />
-      <p className="text-sm text-suave">Para pedir, abra o produto no estoque e toque em &quot;na rede&quot;. Aqui a loja de origem separa e envia, e a de destino recebe e confere.</p>
+      {/* T5d: no Estoque, o nome do produto e o número "no resto da rede", ao lado do livre da loja, abrem o "Onde tem", que faz o pedido. */}
+      <p className="text-sm text-suave">Para pedir, abra o produto no estoque: toque no nome dele ou em &quot;no resto da rede&quot;, ao lado, para ver onde tem. Aqui a loja de origem separa e envia, e a de destino recebe e confere.</p>
       {/* F24-04: os passos são etapas diferentes, cada uma com o seu efeito no estoque. */}
       <p className="mt-1 text-xs text-suave">Os passos: <strong>pedir</strong> (reserva na origem: sai do disponível de lá) → <strong>separar</strong> → <strong>enviar</strong> (sai do físico da origem e fica em trânsito) → <strong>receber</strong> (entra no destino, uma vez só).</p>
       <p className="mt-2 text-sm"><Link href="/transferencias/remessa" className="font-semibold text-acao">Pedir vários produtos de uma vez (nova remessa)</Link></p>
