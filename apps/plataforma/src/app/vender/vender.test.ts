@@ -867,7 +867,16 @@ describe("PAY-015a: o Pix pela Asaas no caixa", () => {
   const IMAGEM = "iVBORw0KGgo".padEnd(200, "A");
   const COPIA = "00020126580014br.gov.bcb.pix-ficticio-0001";
   const pix = (mudar: Linha) => ({ id: PIX_ESPERA, numero: 1, valor_centavos: 2_000, situacao: "aguardando", copia_e_cola: COPIA, imagem: IMAGEM,
-    expira_em: "2026-11-25T18:30:00Z", pago_em: null, ultima_falha: null, divergencia: null, ...mudar });
+    expira_em: "2099-11-25T18:30:00Z", pago_em: null, ultima_falha: null, divergencia: null, ...mudar });
+
+  it.each(["2020-01-01T00:00:00Z", null, "inválido"])("oculta código sem validade (%s) e mantém a venda pendente", async (expira_em) => {
+    cenario.pdv = tela({ itens: [item({ quantidade: 1 })] });
+    cenario.pix = { data: { ligado: true, venda: VENDA, pix: [pix({ expira_em })] }, error: null };
+    const arvore = await abrir();
+    expect(texto(arvore)).toContain("Pix sem prazo válido");
+    expect(elementos(arvore).some((e) => e.props.src === `data:image/png;base64,${IMAGEM}` || e.props.defaultValue === COPIA)).toBe(false);
+    expect(elementos(arvore).find((e) => e.type === BotaoConfirmar)?.props.disabled).toBe(true);
+  });
 
   it.each(["vencido", "cancelado"])("Pix %s com divergência avisa sem descontar o valor do saldo da venda", async (situacao) => {
     cenario.pdv = tela({ itens: [item({ quantidade: 1 })] });

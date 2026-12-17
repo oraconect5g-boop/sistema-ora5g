@@ -18,7 +18,7 @@ import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { resumoDoCaixa } from "../../lib/caixa/resumo";
 import { horaDoPedido, lerSaidas } from "../../lib/caixa/saidas";
 import { centavosDoBanco } from "../../lib/dinheiro";
-import { brl } from "../../lib/formato";
+import { agora, brl } from "../../lib/formato";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 import { avisoDaReservaAtendida } from "../../lib/loja/reserva";
 import { soltarReservasDoSiteVencidas } from "../../lib/loja/reservas-vencidas";
@@ -186,6 +186,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   const pagoPeloSite = venda?.pago_pelo_site_centavos ?? 0;
   // PAY-015a: o que o Pix pela Asaas já pagou (entra sozinho) e se algum QR ainda espera (o banco não conclui com ele).
   const pix = somasDoPix(pixDaVenda.pix);
+  const instante = agora().getTime();
   const pixPendente = pixDaVenda.pix.some(pixEspera);
   // PAY-015b: o mesmo para o cartão pela Asaas. O que falta para um QR ou um link novo desconta o que os dois esperam.
   const cartao = somasDoCartao(cartaoDaVenda.cartoes);
@@ -397,6 +398,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                   <ul className="space-y-3" aria-label="Pix desta venda">
                     {pixDaVenda.pix.map((p) => {
                       const s = SITUACOES_DO_PIX[p.situacao];
+                      const semPrazoValido = p.situacao === "aguardando" && !(Date.parse(p.expira_em ?? "") > instante);
                       return (
                         <li key={p.id} className="rounded-xl border border-borda p-3 text-sm">
                           <p className="flex flex-wrap items-center gap-2">
@@ -404,7 +406,8 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                             <Selo tom={s.tom} ponto>{s.rotulo}</Selo>
                             {p.situacao === "pago" && horaDe(p.pago_em) && <span className="text-xs text-suave">às {horaDe(p.pago_em)}</span>}
                           </p>
-                          {p.situacao === "aguardando" && (p.imagem || p.copia_e_cola) && (
+                          {semPrazoValido && <p className="text-aviso">Pix sem prazo válido. Confira na Asaas antes de cobrar novamente.</p>}
+                          {!semPrazoValido && p.situacao === "aguardando" && (p.imagem || p.copia_e_cola) && (
                             <div className="mt-2 flex flex-wrap items-start gap-3">
                               {p.imagem && (
                                 /* eslint-disable-next-line @next/next/no-img-element -- o PNG fornecido pela Asaas só enquanto espera */
