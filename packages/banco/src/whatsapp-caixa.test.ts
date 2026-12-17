@@ -476,3 +476,19 @@ describe("o histórico do cliente e a retenção (ORA-WHATS-004)", () => {
     expect(await valor<{ numero: unknown; numeros_livres: unknown[] }>(outraRede, "select public.atendimento_ajustes() as v")).toMatchObject({ numero: null, numeros_livres: [] });
   });
 });
+
+it("visão consolidada do dono em outra loja, sem liberar atribuição ou dados entre redes", async () => {
+  await ligar({ lojaPadrao: ids.lojaA });
+  await aplicar([mensagem("Pedido da loja A", { wa_id: "5541999990003", usuario: "BR.0000ficticio3", nome: "Bia" })]);
+  const c = (await conversaDo("5541999990003"))!;
+  const dono = await naLoja(ids.dono,ids.lojaB);
+  const fora = await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg);
+  const sql = "select public.atendimento_rede(0,$1) as v";
+  expect(await valor(dono,sql,[null])).toMatchObject([{id:c.id,turno:false, mensagens:[{ texto:"Pedido da loja A" }]}]);
+  expect(await valor(dono,sql,[c.id])).toMatchObject([{id:c.id,loja:"Loja A"}]);
+  expect(await codigo(dono,"select public.atendimento_conversa($1)",[c.id])).toBe("P0002");
+  expect(await valor(fora,sql,[null])).toEqual([]);
+  expect(await codigo(fora,sql,[c.id])).toBe("P0002");
+  expect(await codigo(dono,"select public.atendimento_rede(-1)")).toBe("22023");
+  for(const u of [ids.gerenteB,ids.vendedorAB]) expect(await codigo(await naLoja(u,ids.lojaB),sql,[null])).toBe("42501");
+});

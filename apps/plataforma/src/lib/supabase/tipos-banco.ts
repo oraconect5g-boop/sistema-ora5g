@@ -9499,6 +9499,10 @@ export type Database = {
         Args: { p_atendente: string; p_conversa: string; p_motivo: string }
         Returns: boolean
       }
+      atendimento_rede: {
+        Args: { p_pagina?: number; p_conversa?: string }
+        Returns: Json
+      }
       atendimento_caixa: {
         Args: { p_cliente: string; p_filtro: string }
         Returns: Json

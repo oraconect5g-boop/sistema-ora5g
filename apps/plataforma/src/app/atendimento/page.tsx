@@ -49,7 +49,7 @@ function Linha({ c, gerencia, instante }: { c: ConversaDaCaixa; gerencia: boolea
 // A caixa de entrada do WhatsApp oficial (lote WHATS-b; ORA-WHATS-001 a 006), na loja do turno: quem atende vê as
 // conversas sem dono e as suas; a gerência, as da loja; o Dono, também as que chegaram sem loja. Com ?cliente=, a
 // história do cliente e o começo de uma conversa por modelo (um cliente de cada vez).
-export default async function Atendimento({ searchParams }: { searchParams: Promise<{ ver?: ValorDeParametro; cliente?: ValorDeParametro; ok?: ValorDeParametro; erro?: ValorDeParametro }> }) {
+export default async function Atendimento({ searchParams }: { searchParams: Promise<{ ver?: ValorDeParametro; pagina?: ValorDeParametro; conversa?: ValorDeParametro; cliente?: ValorDeParametro; ok?: ValorDeParametro; erro?: ValorDeParametro }> }) {
   const parametros = await searchParams;
   const ok = chaveDoCatalogo(OK, parametros.ok);
   const erro = chaveDoCatalogo(ERROS_DO_ATENDIMENTO, parametros.erro);
@@ -68,6 +68,32 @@ export default async function Atendimento({ searchParams }: { searchParams: Prom
   if (lida.error) throw new FalhaDoServico("atendimento_caixa");
   const caixa = lida.data as unknown as Caixa;
   const instante = agora().getTime();
+  if (ver === "rede" && caixa.rede && !doCliente) {
+    const pagina = Math.min(10000, Math.max(0, Number.parseInt(textoDoParametro(parametros.pagina) ?? "0", 10) || 0));
+    const id = textoDoParametro(parametros.conversa);
+    const lista = "/atendimento?ver=rede&pagina=";
+    const r = id !== undefined && !ehUuid(id) ? null : await supabase.rpc("atendimento_rede", { p_pagina: pagina, ...(id ? { p_conversa: id } : {}) });
+    type Registro = { id: string; numero: number; loja: string; atendente: string | null; turno: boolean | null; aberta: boolean; humano: boolean;
+      mensagens: { id: number; direcao: string; texto: string | null; tipo: string; criado_em: string; situacao: string }[] };
+    const linhas = r && !r.error && Array.isArray(r.data) ? r.data as unknown as Registro[] : null;
+    return <MoldeReal sessao={sessao}>
+      <TituloPagina titulo="WhatsApp da rede" subtitulo="Consulta do dono. Para responder, abra a conversa na loja do turno." />
+      <BotaoLink href={id ? lista + pagina : "/atendimento"} variante="secundario">{id ? "Voltar à rede" : "Caixa da loja"}</BotaoLink>
+      {!linhas ? <Aviso tom="aviso">Consulta da rede indisponível ou sem acesso.</Aviso>
+        : !linhas.length ? <p>Nenhuma conversa nesta página.</p> : linhas.slice(0, 30).map(c =>
+          <Cartao key={c.id} titulo={`${c.loja} · nº ${c.numero}`} subtitulo={`${c.aberta ? "Aberta" : "Encerrada"} · ${c.atendente ?? "Sem atendente"}${c.humano ? " · Pede atendimento humano" : ""}`}>
+            {id && <p className="text-xs text-suave">Até 200 mensagens mais recentes.</p>}
+            {c.mensagens.map(m => <div key={m.id} className="border-b border-borda py-2">
+              <p className="text-xs text-suave">{m.direcao === "entrada" ? "Cliente" : "Loja"} · {new Date(m.criado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · {m.situacao}</p>
+              <p className="whitespace-pre-wrap break-words">{m.texto ?? m.tipo}</p>
+            </div>)}
+            {!id ? <BotaoLink tamanho="sm" href={lista + pagina + "&conversa=" + c.id}>Ler histórico</BotaoLink>
+              : c.turno && <BotaoLink href={"/atendimento/" + c.id}>Abrir na loja do turno</BotaoLink>}
+          </Cartao>)}
+      {!id && pagina > 0 && <BotaoLink href={lista + (pagina - 1)}>Anterior</BotaoLink>}
+      {!id && linhas && linhas.length > 30 && pagina < 10000 && <BotaoLink href={lista + (pagina + 1)}>Próxima</BotaoLink>}
+    </MoldeReal>;
+  }
   const { contagens } = caixa;
   const modelosDoCliente = caixa.cliente ? caixa.modelos.filter((m) => caixa.cliente !== null && consentiu(caixa.cliente, m)) : [];
   const opcoes = (Object.keys(FILTROS) as Filtro[])
@@ -82,6 +108,7 @@ export default async function Atendimento({ searchParams }: { searchParams: Prom
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo={caixa.cliente ? `Conversas de ${caixa.cliente.nome}` : "Conversas do WhatsApp"}
         subtitulo={`SLA de ${caixa.sla_minutos} min para a primeira resposta. Resposta livre só com a janela de 24 horas aberta; fora dela, um modelo aprovado. Nada de envio em massa.`}
         acao={caixa.gerencia ? <BotaoLink href="/atendimento/ajustes" tamanho="sm" variante="secundario"><Settings aria-hidden className="size-4" /> Ajustes</BotaoLink> : undefined} />
+      {caixa.rede && !doCliente && <BotaoLink href="/atendimento?ver=rede" variante="secundario">WhatsApp da rede</BotaoLink>}
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DO_ATENDIMENTO[erro]}</Aviso>}
       {!caixa.ligado && (

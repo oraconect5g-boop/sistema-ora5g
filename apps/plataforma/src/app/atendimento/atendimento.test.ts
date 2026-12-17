@@ -168,6 +168,19 @@ describe("/atendimento (a caixa de entrada)", () => {
     for (const t of ["Da loja", "Sem loja", "Ajustes", "WhatsApp oficial desligado", "Aguardando as chaves da Meta"]) expect(daGerencia).toContain(t);
   });
 
+  it("somente leitura na outra loja, sem formulários ou envio e sem consulta global pelo vendedor", async () => {
+    cenario.respostas.atendimento_caixa = { data: caixa(), error: null };
+    await Caixa(busca({ ver: "rede" }));
+    expect(ultima()?.nome).toBe("atendimento_caixa");
+    cenario.respostas.atendimento_caixa = { data: caixa({ rede: true }), error: null };
+    cenario.respostas.atendimento_rede = { data: [{ id: CONVERSA, loja: "Outra", turno: false, numero: 5, aberta: true, mensagens: [] }], error: null };
+    const tela = await Caixa(busca({ ver: "rede", conversa: CONVERSA })) as ReactElement;
+    expect(ultima()?.nome).toBe("atendimento_rede");
+    expect(limpar(tela)).toContain("Outra · nº 5");
+    expect(limpar(tela)).not.toContain("Abrir na loja do turno");
+    expect(formularios(tela)).toEqual([]);
+  });
+
   it("filtro desconhecido vira o padrão; o erro volta em português", async () => {
     cenario.respostas.atendimento_caixa = { data: caixa(), error: null };
     expect(limpar(await Caixa(busca({ ver: "todas", erro: "janela" })) as ReactElement)).toContain("A janela de 24 horas está fechada");
