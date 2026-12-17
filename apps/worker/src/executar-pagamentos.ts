@@ -25,7 +25,8 @@ import { rodadaDoCaixa, RESUMO_DO_CAIXA_VAZIO, situacaoDoPix, type ResumoDoCaixa
 import { rodadaDoCartao, RESUMO_DO_CARTAO_VAZIO, situacaoDoCartao, type ResumoDoCartao } from "./pagamentos/cartao.ts";
 import { rodadaDasAssinaturas, RESUMO_DAS_ASSINATURAS_VAZIO, type ResumoDasAssinaturas } from "./pagamentos/assinaturas.ts";
 import { ligarSeFaltar, rodada, RESUMO_VAZIO, type ResumoDosPagamentos } from "./pagamentos/processar.ts";
-import { bancoDosPagamentos, clienteAdministrativo } from "./supabase.ts";
+import { conferirAvisoPix, processarAdesaoTeste } from "./pagamentos/pix-carteira.ts";
+import { bancoPixCarteira, bancoConferenciaPix, bancoDosPagamentos, clienteAdministrativo } from "./supabase.ts";
 
 const exigir = createRequire(import.meta.url);
 const { loadEnvConfig } = exigir("@next/env") as { loadEnvConfig: (pasta: string, dev: boolean, log: { info: () => void; error: () => void }) => unknown };
@@ -56,8 +57,13 @@ const esperar = (ms: number) => new Promise((pronto) => setTimeout(pronto, ms));
 
 try {
   const site = ler("NEXT_PUBLIC_APP_URL").replace(/\/+$/, "");
-  const banco = bancoDosPagamentos(clienteAdministrativo(ler("NEXT_PUBLIC_SUPABASE_URL"), ler("SUPABASE_SECRET_KEY")));
+  const cliente = clienteAdministrativo(ler("NEXT_PUBLIC_SUPABASE_URL"), ler("SUPABASE_SECRET_KEY"));
+  const banco = bancoDosPagamentos(cliente);
   const asaas = new ClienteAsaas(transporteHttp(ENDERECOS_DA_ASAAS[ambiente], 20_000, "Asaas"), ler("ASAAS_API_KEY"));
+  if(ambiente==="sandbox") {
+    const conferencia=bancoConferenciaPix(cliente);
+    banco.conferirPixCarteira=id=>conferirAvisoPix(conferencia,asaas,id);
+  }
   const ligado = await ligarSeFaltar(banco, asaas, { ambiente, urlDoAviso: `${site}/api/pagamentos/asaas`, email: ler("ASAAS_EMAIL_DOS_AVISOS") });
   // Sem o aviso registrado, o pagamento pelo site espera (ele depende do aviso); o Pix do caixa segue (ele confere sozinho).
   const siteLigado = typeof ligado !== "object";
@@ -72,6 +78,10 @@ try {
   const doCaixa: ResumoDoCaixa = { ...RESUMO_DO_CAIXA_VAZIO };
   const doCartao: ResumoDoCartao = { ...RESUMO_DO_CARTAO_VAZIO };
   const dasAssinaturas: ResumoDasAssinaturas = { ...RESUMO_DAS_ASSINATURAS_VAZIO };
+  if(siteLigado && ambiente==="sandbox" && process.env.ORA_PIX_AUTOMATICO_TESTE==="1"){
+    try { await processarAdesaoTeste(bancoPixCarteira(cliente),asaas,ambiente); }
+    catch { console.error("Pix Automático de teste indisponível. Confira a tentativa antes de repetir."); }
+  }
   const fim = Date.now() + DURACAO_MS;
   while (Date.now() < fim) {
     if (siteLigado) {

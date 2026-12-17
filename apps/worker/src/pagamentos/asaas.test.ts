@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { ambienteDaChaveDaAsaas } from "@ora5g/dominio/integracoes";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { enviarPixCarteira } from "./pix-carteira.ts";
+import { conferirAvisoPix, enviarPixCarteira, processarAdesaoTeste } from "./pix-carteira.ts";
 import { transporteHttp } from "../connect/transporte.ts";
 import { centavosDe, ClienteAsaas, EVENTOS_DO_AVISO, lerPagamentoDaAsaas, situacaoDaAsaas } from "./asaas.ts";
 
@@ -426,22 +426,74 @@ describe("Pix da carteira da Ora",()=>{
     expect(await cliente().autorizarCarteiraPix({...base,carteira,parcelas:lista})).toMatchObject({tipo:"autorizacao"});
     expect(recebidos[0]?.corpo).toMatchObject({contractId,value:49,immediateQrCode:{originalValue:49}});
   });
+  it("adesão de teste só envia no sandbox e confere o documento antes de reservar",async()=>{
+    const chamadas:string[]=[];
+    const banco={
+      proximo:async()=>{chamadas.push("fila");return {...base,carteira:"locacao" as const,unidade:"loja",clienteLocal:"local",parcelas,pedido:"pedido"};},
+      reservar:async(_:unknown,doc:string)=>{chamadas.push(doc==="52998224725"?"documento":"erro");return "t";},
+      responder:async()=>{chamadas.push("salvou");return true;},
+      resultado:async(_:string,estado:string)=>{chamadas.push(estado);return true;},
+    };
+    await processarAdesaoTeste(banco,cliente(),"producao");
+    expect(chamadas).toEqual([]);
+    responder=(req,res)=>(req.method==="GET"?json(200,{id:base.cliente,deleted:false,cpfCnpj:"529.982.247-25"}):json(400,{}))(req,res);
+    await processarAdesaoTeste(banco,cliente(),"sandbox");
+    expect(chamadas).toEqual(["fila","documento","salvou","recusado"]);
+  });
   it("duas tentativas e uma resposta perdida não repetem o POST",async()=>{
     const p={...base,unidade:"loja",clienteLocal:"cliente",carteira:"locacao" as const,parcelas};
     const registros:unknown[]=[];
     let livre=true;
     const banco={reservar:async()=>{if(!livre)return null;livre=false;return "id";},
       responder:async(...args:unknown[])=>{registros.push(args);return true;}};
-    responder=json(500,{});
+    responder=(req,res)=>(req.method==="GET"?json(200,{id:base.cliente,deleted:false,cpfCnpj:"529.982.247-25"}):json(500,{}))(req,res);
     const resultados=await Promise.all([enviarPixCarteira(banco,cliente(),p),enviarPixCarteira(banco,cliente(),p)]);
-    expect(recebidos).toHaveLength(1);
+    expect(recebidos.filter(x=>x.metodo==="POST")).toHaveLength(1);
     expect(registros).toEqual([["id","conferir",null]]);
-    expect(resultados).toEqual([{tipo:"desconhecido"},{tipo:"indisponivel"}]);
+    expect(resultados.map(x=>x.tipo).sort()).toEqual(["desconhecido","indisponivel"]);
   });
   it("não envia contrato inativo, vinculado, antecipado ou vencido",async()=>{
     for(const x of [{ativo:false},{jaVinculado:true},{hoje:"2027-01-02"},{hoje:"2027-01-04"},{contratoId:""}]){
       expect(await cliente().autorizarCarteiraPix({...base,carteira:"locacao",parcelas,...x})).toEqual({tipo:"invalido"});
     }
     expect(recebidos).toHaveLength(0);
+  });
+});
+
+describe("conferência de Pix sem link",()=>{
+  const v={id:"t1",autorizacao:"aut_01",cliente:"cus_01",contrato:"C012",centavos:1500,
+    frequencia:"MONTHLY" as const,inicio:"2027-01-03",fim:"2027-05-03"};
+  const a={id:v.autorizacao,customerId:v.cliente,contractId:v.contrato,frequency:v.frequencia,startDate:v.inicio,
+    finishDate:v.fim,paymentCreationMode:"SUBSCRIPTION",value:15,status:"ACTIVE",subscriptionId:"sub_1",
+    immediateQrCode:{conciliationIdentifier:"QR123"}};
+  const pagamento={id:"pay_1",billingType:"PIX",customer:v.cliente,value:15,status:"RECEIVED",dueDate:v.inicio,pixTransaction:"tx_1"};
+  it.each([
+    [{}, "pix_conferido","pago"],
+    [{status:"REFUNDED"},"pix_conferido","estornado"],
+    [{status:"PENDING"},"pix_conferido","pendente"],
+    [{dueDate:"2027-02-03",subscription:"sub_1"},"pix_conferido","pago"],
+    [{dueDate:"2027-02-03",subscription:"sub_2"},"sem_link",null],
+    [{pixTransaction:"tx_errada"},"sem_link",null],
+    [{customer:"cus_99"},"sem_link",null],
+    [{id:"pay_outra"},"reconsultar",null],
+    [{billingType:"CREDIT_CARD"},"sem_link",null],
+  ] as const)("confere parcelas e vínculo %j",async(mudanca,resultado,estado)=>{
+    const registro:unknown[]=[];
+    const p={...pagamento,...mudanca};
+    responder=(req,res)=>{
+      const dados=req.url==="/v3/payments/pay_1"?p:req.url==="/v3/pix/automatic/authorizations/aut_01"?a:
+        {id:p.pixTransaction,conciliationIdentifier:p.pixTransaction==="tx_1"?"QR123":"outro"};
+      json(200,dados)(req,res);
+    };
+    const banco={buscar:async()=>[v],conferir:async(...args:unknown[])=>{registro.push(args);return true;}};
+    expect(await conferirAvisoPix(banco,cliente(),"pay_1")).toBe(resultado);
+    expect(registro).toEqual(estado?[[v.id,p.id,p.dueDate,1500,estado]]:[]);
+    expect(recebidos.every(x=>x.metodo==="GET")).toBe(true);
+  });
+  it("rejeita cadastro removido, divergente ou incompleto",async()=>{
+    for(const x of [{deleted:true},{id:"cus_02"},{cpfCnpj:""}]){
+      responder=json(200,{id:"cus_01",deleted:false,cpfCnpj:"52998224725",...x});
+      expect(await cliente().documentoPix("cus_01")).toBeNull();
+    }
   });
 });

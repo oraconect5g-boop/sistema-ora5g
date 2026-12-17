@@ -1,18 +1,18 @@
 import { avaliarPix, type ParcelaPix } from "@ora5g/dominio/pix-automatico";
-import type { ClienteAsaas, RetornoPixAutomatico } from "./asaas.ts";
+import type { ClienteAsaas, ContratoPix, RetornoPixAutomatico } from "./asaas.ts";
 
 type Pedido = Parameters<ClienteAsaas["autorizarCarteiraPix"]>[0] & {
   unidade: string; clienteLocal: string;
 };
 export type BancoPixCarteira = {
-  reservar(p: Pedido): Promise<string | null>;
+  reservar(p: Pedido, documento: string, ciclo: ContratoPix["frequencia"]): Promise<string | null>;
   responder(id: string, estado: string, autorizacao: string | null): Promise<boolean>;
 };
 
 // Executar apenas após verificar o vínculo do cliente da loja com a conta Asaas.
 // Falha depois da reserva deixa o contrato em conferência, sem reenviar o POST.
 export async function enviarPixCarteira(banco: BancoPixCarteira,
-  asaas: Pick<ClienteAsaas,"autorizarCarteiraPix">, pedido: Pedido): Promise<RetornoPixAutomatico> {
+  asaas: Pick<ClienteAsaas,"autorizarCarteiraPix"|"documentoPix">, pedido: Pedido): Promise<RetornoPixAutomatico> {
   const parcelas = pedido.parcelas.filter(x=>pedido.carteira!=="locacao" || x.tipo!=="caucao")
     .map(({id,numero,vencimento,centavos,situacao,tipo}):ParcelaPix=>({id,numero,vencimento,centavos,situacao,tipo}))
     .sort((a,b)=>a.numero-b.numero);
@@ -20,7 +20,9 @@ export async function enviarPixCarteira(banco: BancoPixCarteira,
   const plano=avaliarPix(p.carteira,parcelas,p.hoje);
   if (!plano.apto || !plano.hoje || p.ativo!==true || p.jaVinculado!==false || !/^cus_[a-zA-Z0-9_-]{1,76}$/.test(p.cliente)
     || !Number.isInteger(p.validadeSegundos) || p.validadeSegundos<1 || p.validadeSegundos>2147483647) return {tipo:"invalido"};
-  const tentativa=await banco.reservar(p);
+  const documento=await asaas.documentoPix(p.cliente);
+  if(!documento)return {tipo:"indisponivel"};
+  const tentativa=await banco.reservar(p,documento,plano.frequencia);
   if (!tentativa) return {tipo:"indisponivel"};
   let r: RetornoPixAutomatico;
   try {
@@ -31,4 +33,53 @@ export async function enviarPixCarteira(banco: BancoPixCarteira,
   const estado=r.tipo==="autorizacao"?r.estado:r.tipo==="recusado"?"recusado":"conferir";
   const salvo=await banco.responder(tentativa,estado,r.tipo==="autorizacao"?r.id:null);
   return salvo?r:{tipo:"desconhecido"};
+}
+
+export type VinculoPix = Omit<ContratoPix,"inicialCentavos"|"validadeSegundos"> & {id:string;autorizacao:string};
+export type BancoConferenciaPix = {
+  buscar(cliente:string,dia:string):Promise<VinculoPix[]>;
+  conferir(tentativa:string,pagamento:string,dia:string,valor:number,situacao:string):Promise<boolean>;
+};
+
+// O aviso só identifica o pagamento. Valores, vínculo e situação vêm das consultas autenticadas.
+export async function conferirAvisoPix(banco:BancoConferenciaPix,
+  asaas:Pick<ClienteAsaas,"pagamentoPixCarteira"|"consultarPixAutomatico"|"conciliacaoPixInicial">,id:string) {
+  const p=await asaas.pagamentoPixCarteira(id);
+  if(p==="falha")return "reconsultar";
+  if(!p)return "sem_link";
+  const lista=await banco.buscar(p.cliente,p.dia);
+  const ids=new Set<string>();
+  let tx:string|null=null;
+  for(const v of lista){
+    if(v.cliente!==p.cliente||p.dia<v.inicio||p.dia>v.fim)continue;
+    const inicial=p.dia===v.inicio;
+    if(inicial&&!p.transacao||!inicial&&!p.assinatura)continue;
+    const a=await asaas.consultarPixAutomatico(v.autorizacao,{...v,inicialCentavos:v.centavos,validadeSegundos:1});
+    if(a.tipo!=="autorizacao")return "reconsultar";
+    if(inicial&&p.transacao){
+      tx??=await asaas.conciliacaoPixInicial(p.transacao);
+      if(!tx||!a.conciliacao)return "reconsultar";
+      if(tx!==a.conciliacao)continue;
+    }else if(!a.assinatura||p.assinatura!==a.assinatura)continue;
+    ids.add(v.id);
+  }
+  const [t]=ids;
+  if(!t)return "sem_link";
+  if(ids.size!==1)return "pix_ambiguo";
+  return await banco.conferir(t,id,p.dia,p.valor,p.situacao)?"pix_conferido":"pix_divergente";
+}
+
+export type PedidoTeste = Omit<Pedido,"ativo"|"jaVinculado"|"validadeSegundos"> & {pedido:string};
+export type FilaPixTeste = BancoPixCarteira & {
+  proximo():Promise<PedidoTeste|null>;
+  resultado(id:string,estado:string,codigo:string|null):Promise<boolean>;
+};
+export async function processarAdesaoTeste(banco:FilaPixTeste,
+  asaas:Pick<ClienteAsaas,"documentoPix"|"autorizarCarteiraPix">,ambiente:"sandbox"|"producao") {
+  if(ambiente!=="sandbox")return;
+  const p=await banco.proximo();
+  if(!p)return;
+  const r=await enviarPixCarteira(banco,asaas,{...p,ativo:true,jaVinculado:false,validadeSegundos:300});
+  const estado=r.tipo==="autorizacao"?r.estado:r.tipo==="desconhecido"?"conferir":r.tipo;
+  await banco.resultado(p.pedido,estado,r.tipo==="autorizacao"?r.codigo:null);
 }

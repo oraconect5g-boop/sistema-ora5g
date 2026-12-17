@@ -29,7 +29,7 @@ export async function CreditoProprio({sessao,cliente,aviso}:{sessao:Awaited<Retu
       </details>
       {data.map(p=><section className="my-3 border-t py-2" key={p.parcela}>
         <p>Contrato {p.referencia} · Assinado em {dataLocacao(p.assinatura)}</p>
-        {p.numero===1 && <PreviaPixAutomatico carteira="credito" hoje={hoje} parcelas={data.filter(x=>x.contrato===p.contrato).map(x=>({
+        {p.numero===1 && <PreviaPixAutomatico unidade={sessao.situacao.unidade_id} contrato={p.contrato} supabase={sessao.supabase} carteira="credito" hoje={hoje} parcelas={data.filter(x=>x.contrato===p.contrato).map(x=>({
           id:x.parcela,numero:x.numero,vencimento:x.vencimento,centavos:x.centavos,tipo:"credito",situacao:x.quitada?"paga":"aberta"
         }))}/>}
         <p>Parcela {p.numero} · {brl(p.centavos)} · Vencimento em {dataLocacao(p.vencimento)}</p>

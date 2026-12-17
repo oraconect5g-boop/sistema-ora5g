@@ -834,3 +834,53 @@ it("Pix de locação desconsidera caução e barra mensalidade já vinculada a u
   expect((await um<{v:boolean}>("select public.pix_carteira_responder($1,'conferir',null) as v",[id])).v).toBe(true);
   expect((await um<{v:string}>(reservar,args)).v).toBeNull();
 });
+
+it("confere documento, pagamento inicial, repetição, estorno e divergências sem baixar parcela",async()=>{
+  const s=await naLoja(ids.gerenteB,ids.lojaB),v=await naLoja(ids.vendedorA,ids.lojaA),d=await naLoja(ids.dono,ids.lojaA);
+  const cliente=(await comoLoja<{id:string}>(s,"select public.cliente_salvar(null,$1::jsonb,null,$2) as v",
+    [JSON.stringify({tipo:"pessoa_fisica",nome:"Cliente Fictício",telefone:"41987650033",documento:"52998224725"}),chave("cliente")])).id;
+  const hoje=(await um<{v:string}>("select privado.locacao_hoje()::text as v")).v;
+  const id=await comoLoja<string>(s,"select public.credito_cadastrar($1,'PIX900','2020-01-01',jsonb_build_array(jsonb_build_object('vencimento',$2::date,'centavos',1400),jsonb_build_object('vencimento',$2::date+7,'centavos',1400))) as v",[cliente,hoje]);
+  const ficha=await linhas(s,"select parcela as id,numero,vencimento::text,centavos::int,'aberta' as situacao,'credito' as tipo from public.credito_do_cliente($1)",[cliente]);
+  const pedido="select public.pix_adesao_teste('credito',$1,$2,$3) as v";
+  const dados=[id,ids.lojaB,"cus_01"];
+  expect(await comoLoja(s,pedido,dados)).toBeNull();
+  await db.query("select public.pagamento_ligar('sandbox','hook_01',repeat('a',64))");
+  expect(await recusa(v,pedido,dados)).toBe("42501");
+  expect(await comoLoja(s,pedido,[id,ids.lojaB,null])).toEqual({estado:"disponivel"});
+  expect(await comoLoja(s,pedido,dados)).toMatchObject({estado:"aguardando"});
+  expect(await comoLoja(s,pedido,dados)).toMatchObject({estado:"aguardando"});
+  const proximo="select public.pix_teste_proximo() as v";
+  expect(await recusa(s,proximo,[])).toBe("42501");
+  const lote=(await um<{v:{pedido:string}}>(proximo,[])).v;
+  expect(lote).toMatchObject({cliente:"cus_01",parcelas:ficha,contratoId:id});
+  expect((await um<{v:unknown}>(proximo,[])).v).toBeNull();
+  await db.query("select public.pix_teste_resultado($1,'CREATED','000201TESTE')",[lote.pedido]);
+  expect(await comoLoja(s,pedido,[id,ids.lojaB,null])).toMatchObject({codigo:"000201TESTE"});
+  const reservar="select public.pix_carteira_vincular('credito',$1,$2,$3,$4,'cus_01',$5,'WEEKLY') as v";
+  const args=[id,ids.lojaB,cliente,JSON.stringify(ficha)];
+  expect(await recusa(s,reservar,[...args,"52998224725"])).toBe("42501");
+  expect((await um<{v:string}>(reservar,[...args,"11111111111"])).v).toBeNull();
+  const t=(await um<{v:string}>(reservar,[...args,"52998224725"])).v;
+  expect(t).toBeTruthy();
+  await db.query("select public.pix_carteira_responder($1,'CREATED','aut_01')",[t]);
+  expect((await um<{v:unknown[]}>("select public.pix_carteira_buscar('cus_01',$1) as v",[hoje])).v).toMatchObject([{id:t,autorizacao:"aut_01",centavos:1400}]);
+  await db.exec("insert into privado.pagamento_avisos(id,evento,id_no_provedor,link_id) values ('evt_pix','PAYMENT_RECEIVED','pay_01',null),('evt_link','PAYMENT_RECEIVED','pay_02','lnk_02')");
+  const fila="select public.pagamento_avisos_a_processar(10) as v";
+  expect((await um<{v:unknown[]}>(fila,[])).v).toMatchObject([{aviso:"evt_pix",id_no_provedor:"pay_01"}]);
+  expect((await um<{v:unknown[]}>(fila,[])).v).toEqual([]);
+  const registrar="select public.pix_carteira_conferir($1,$2,$3,$4,$5) as v";
+  const consultar="select situacao from public.pix_carteira_da_loja('credito',$1)";
+  for(const [estado,esperado] of [["pago","pago"],["pago","pago"],["estornado","estornado"],["pago","desconhecida"]]){
+    await db.query(registrar,[t,"pay_01",hoje,1400,estado]);
+    expect(await linhas(s,consultar,[id])).toEqual([{situacao:esperado}]);
+  }
+  expect(await linhas(d,consultar,[id])).toEqual([]);
+  expect(await recusa(v,consultar,[id])).toBe("42501");
+  await db.query(registrar,[t,"pay_02",hoje,1400,"pago"]);
+  expect(await linhas(s,consultar,[id])).toEqual([{situacao:"duplicidade"}]);
+  await db.query("select public.pix_carteira_conferir($1,'pay_03',$2::date+7,1401,'pago')",[t,hoje]);
+  expect(await linhas(s,consultar,[id])).toEqual([{situacao:"duplicidade"},{situacao:"valor_divergente"}]);
+  expect(await comoLoja(s,pedido,[id,ids.lojaB,null])).toMatchObject({codigo:null});
+  expect(await linhas(s,"select quitada from public.credito_do_cliente($1)",[cliente])).toEqual([{quitada:null},{quitada:null}]);
+});

@@ -173,7 +173,7 @@ export type ContratoPix = {
 const estadosPix=["CREATED","ACTIVE","CANCELLED","REFUSED","EXPIRED"] as const;
 type EstadoPix=typeof estadosPix[number];
 export type RetornoPixAutomatico =
-  | {tipo:"autorizacao";id:string;estado:EstadoPix;codigo:string|null;assinatura:string|null}
+  | {tipo:"autorizacao";id:string;estado:EstadoPix;codigo:string|null;assinatura:string|null;conciliacao?:string}
   | {tipo:"invalido"|"desconhecido"|"recusado"|"indisponivel"};
 
 function contratoValido(p:ContratoPix){
@@ -192,7 +192,9 @@ function conferirAutorizacao(r:RespostaHttp,p:ContratoPix,id?:string):RetornoPix
     ||!estadosPix.some(s=>s===c.status)) return {tipo:"desconhecido"};
   const codigo=c.status==="CREATED"&&typeof c.payload==="string"&&c.payload.startsWith("000201")&&c.payload.length<=4096?c.payload:null;
   const assinatura=typeof c.subscriptionId==="string"&&ID.test(c.subscriptionId)?c.subscriptionId:null;
-  return {tipo:"autorizacao",id:c.id,estado:c.status as EstadoPix,codigo,assinatura};
+  const tx=ehObjeto(c.immediateQrCode)?c.immediateQrCode.conciliationIdentifier:null;
+  return {tipo:"autorizacao",id:c.id,estado:c.status as EstadoPix,codigo,assinatura,
+    ...(typeof tx==="string"&&ID.test(tx)?{conciliacao:tx}:{})};
 }
 
 export class ClienteAsaas {
@@ -206,6 +208,40 @@ export class ClienteAsaas {
 
   private pedir(metodo: "GET" | "POST" | "PUT" | "DELETE", caminho: string, corpo?: unknown) {
     return this.transporte({ metodo, caminho, corpo, cabecalhos: { access_token: this.chave, "User-Agent": AGENTE } });
+  }
+
+  async documentoPix(cliente:string) {
+    if(!/^cus_[a-zA-Z0-9_-]{1,76}$/.test(cliente)) return null;
+    const r=await this.pedir("GET","/customers/"+cliente);
+    const c=corpoDe(r);
+    if(r.tipo!=="resposta"||r.status!==200||c?.id!==cliente||c.deleted!==false||typeof c.cpfCnpj!=="string") return null;
+    const doc=c.cpfCnpj.replace(/[.\\/ -]/g,"");
+    return /^(?:[0-9]{11}|[0-9]{14})$/.test(doc)?doc:null;
+  }
+
+  async pagamentoPixCarteira(id:string) {
+    if(!/^pay_[a-zA-Z0-9_-]{1,76}$/.test(id))return null;
+    const r=await this.pedir("GET","/payments/"+id);
+    if(r.tipo==="resposta"&&r.status===404)return null;
+    const c=corpoDe(r);
+    if(r.tipo!=="resposta"||r.status!==200||c?.id!==id)return "falha" as const;
+    if(c.billingType!=="PIX")return null;
+    const valor=centavosDe(c.value);
+    if(valor===null||typeof c.customer!=="string"||!/^cus_[a-zA-Z0-9_-]{1,76}$/.test(c.customer)||
+      typeof c.dueDate!=="string"||!DIA.test(c.dueDate)||!Number.isFinite(Date.parse(c.dueDate))||
+      new Date(c.dueDate).toISOString().slice(0,10)!==c.dueDate)return "falha" as const;
+    const leitura=lerPagamentoDaAsaas(c);
+    return {valor,dia:c.dueDate,cliente:c.customer,situacao:leitura.situacao,
+      assinatura:typeof c.subscription==="string"&&ID.test(c.subscription)?c.subscription:null,
+      transacao:typeof c.pixTransaction==="string"&&ID.test(c.pixTransaction)?c.pixTransaction:null};
+  }
+
+  async conciliacaoPixInicial(id:string) {
+    if(!ID.test(id))return null;
+    const r=await this.pedir("GET","/pix/transactions/"+id);
+    const c=corpoDe(r);
+    return r.tipo==="resposta"&&r.status===200&&c?.id===id&&typeof c.conciliationIdentifier==="string"&&
+      ID.test(c.conciliationIdentifier)?c.conciliationIdentifier:null;
   }
 
   // A fila deve reservar uma única tentativa em transação antes do envio.

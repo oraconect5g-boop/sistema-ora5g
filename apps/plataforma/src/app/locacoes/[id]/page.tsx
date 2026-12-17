@@ -50,7 +50,7 @@ export default async function ContratoLocacao({params}:{params:Promise<{id:strin
         <p className="text-sm">{conferirVinculoMdm(f.imei, f.situacao, p?.posicao)}</p>
       </Cartao>}
       {gerencia && f.situacao === "ativo" && <Cartao titulo="Devolução do aparelho" subtitulo={sessao.situacao.unidade_nome}><FormularioDevolucao contrato={f.id}/></Cartao>}
-      {gerencia&&f.situacao==="ativo"&&abertas.length>0&&<PreviaPixAutomatico carteira="locacao" hoje={hoje}
+      {gerencia&&["ativo","encerrado"].includes(f.situacao)&&<PreviaPixAutomatico unidade={sessao.situacao.unidade_id} contrato={f.id} supabase={sessao.supabase} carteira="locacao" hoje={hoje}
         parcelas={f.parcelas.map(m=>({...m,centavos:m.valor}))}/>}
       {gerencia&&vencidas.length>0&&<Cartao titulo="Cobrança de mensalidades vencidas" subtitulo="Valores calculados pelo banco para hoje. Confira recebimentos e estornos antes de entrar em contato.">
         <ul className="divide-y divide-borda">

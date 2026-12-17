@@ -10740,6 +10740,16 @@ export type Database = {
       }
       liberar_reserva: { Args: { p_reserva: string }; Returns: boolean }
       credito_cadastrar: {Args:{p_cliente:string;p_referencia:string;p_assinatura:string;p_parcelas:Json};Returns:string}
+      // Assinaturas das migrações locais. Regenerar após aplicar no banco autorizado.
+      pix_adesao_teste: {Args:{p_carteira:string;p_contrato:string;p_unidade:string;p_asaas:string|null};Returns:Json}
+      pix_teste_proximo: {Args:Record<never,never>;Returns:Json}
+      pix_teste_resultado: {Args:{p_id:string;p_estado:string;p_codigo:string|null};Returns:boolean}
+      pix_carteira_reservar: {Args:{p_carteira:string;p_contrato:string;p_unidade:string;p_cliente:string;p_parcelas:Json};Returns:string|null}
+      pix_carteira_responder: {Args:{p_id:string;p_estado:string;p_autorizacao:string|null};Returns:boolean}
+      pix_carteira_vincular: {Args:{p_carteira:string;p_contrato:string;p_unidade:string;p_cliente:string;p_parcelas:Json;p_asaas:string;p_documento:string;p_ciclo:string};Returns:string|null}
+      pix_carteira_buscar: {Args:{p_cliente:string;p_dia:string};Returns:Json}
+      pix_carteira_conferir: {Args:{p_tentativa:string;p_pagamento:string;p_dia:string;p_valor:number;p_situacao:string};Returns:boolean}
+      pix_carteira_da_loja: {Args:{p_carteira:string;p_contrato:string};Returns:{vencimento:string;situacao:string}[]}
       credito_do_cliente: {Args:{p_cliente:string};Returns:{contrato:string;referencia:string;assinatura:string;parcela:string;numero:number;vencimento:string;centavos:number;quitada:string|null}[]}
       credito_confirmar_quitacao: {Args:{p_cliente:string;p_parcela:string;p_data:string;p_comprovante:string};Returns:undefined}
       cobranca_fila: {
