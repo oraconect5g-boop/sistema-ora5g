@@ -193,6 +193,8 @@ describe("/notas/[id]/emitir: quem emite e a venda pela leitura do comprovante (
     const { t, copia } = await abrir();
     for (const trecho of ["Cartão na maquininha PicPay: R$ 79,00 · comprovante NSU-2 · estorno a confirmar", "Devolvido", "− R$ 79,00",
       "O texto para copiar não leva os itens e os valores: a venda teve devolução; a venda tem pagamento estornado ou estorno a confirmar"]) expect(t).toContain(trecho);
+    expect(t).toContain("Cópia parcial para conferência");
+    expect(t).not.toContain("Tudo para copiar");
     expect(copia).toContain("Itens e valores: não copiados, porque a venda teve devolução; a venda tem pagamento estornado ou estorno a confirmar. Confira no comprovante da venda nº 34 e com o contador antes de emitir.");
     for (const proibido of ["Itens:", "1. 0042", "Subtotal", "R$ 79,00"]) expect(copia).not.toContain(proibido);
     semPagamentos(copia);

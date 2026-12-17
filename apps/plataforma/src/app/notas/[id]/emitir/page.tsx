@@ -151,7 +151,8 @@ export default async function DadosParaEmitirANota({ params }: { params: Promise
               {comprovante && <> <Link href={comprovante} className="font-semibold text-acao">Abrir o comprovante da venda</Link></>}
             </p>
           </Cartao>
-          <Cartao className="mt-4" titulo="Tudo para copiar" icone={ClipboardList} subtitulo="Toque no quadro, selecione tudo e copie para o emissor. Depois de emitir, registre a chave na fila de Notas.">
+          <Cartao className="mt-4" titulo={fatos.semDetalhe.length ? "Cópia parcial para conferência" : "Tudo para copiar"} icone={ClipboardList}
+            subtitulo={fatos.semDetalhe.length ? "Itens e valores omitidos. Confira o comprovante antes de preencher o emissor." : "Toque no quadro, selecione tudo e copie para o emissor. Depois de emitir, registre a chave na fila de Notas."}>
             <textarea readOnly rows={10} aria-label="Dados da nota para copiar" className="numeros w-full rounded-botao border border-borda bg-white p-2 text-xs"
               defaultValue={textoParaCopiar(fatos, dados.numero, { nome: dados.nome, documento, endereco: dados.endereco ? formatarRevelado("endereco", dados.endereco) : null })} />
           </Cartao>
