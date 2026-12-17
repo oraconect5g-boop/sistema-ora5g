@@ -5,9 +5,16 @@ import { permite } from "../../../lib/acesso/molde";
 import { ehUuid } from "../../../lib/acesso/regras";
 import { obterSessao } from "../../../lib/acesso/sessao";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../../lib/parametros";
-import { registrarEncomenda, encerrarEncomenda } from "./acoes";
+import { registrarEncomenda, encerrarEncomenda, reservarEncomenda } from "./acoes";
 
 const avisos = {
+  anterior: "Há uma encomenda anterior para esse item. Confira a fila com a gerência.",
+  fila: "Reserva confirmada. Aviso na fila do WhatsApp, ainda sem confirmação de entrega.",
+  registrada: "A reserva já tem uma mensagem registrada. Confira a situação na fila.",
+  consentimento: "Reserva confirmada sem envio. Confira o consentimento de serviço e o telefone.",
+  modelo: "Reserva confirmada sem envio. Falta configurar o modelo aprovado encomenda_disponivel.",
+  pendente: "Reserva confirmada. Não foi possível enfileirar o aviso. Confira o WhatsApp antes de tentar de novo.",
+  expirada: "Esta reserva não está mais ativa.",
   criada: "Encomenda registrada. Nenhuma reserva ou cobrança foi feita.",
   encerrada: "Encomenda encerrada.", duplicada: "Já existe uma encomenda aberta desse item para este cliente.",
   saldo: "Já há saldo nesta loja. Confira o produto em Vender.",
@@ -25,8 +32,8 @@ export default async function Encomendas({searchParams}: {searchParams: Promise<
     return <MoldeReal sessao={sessao}><TituloPagina titulo="Encomendas"/><Aviso tom="aviso">Seu perfil não consulta encomendas.</Aviso></MoldeReal>;
   const { data, error } = await sessao.supabase.rpc("encomendas_da_loja", { p_pagina: pagina });
   return <MoldeReal sessao={sessao}>
-    <TituloPagina titulo="Encomendas" sobretitulo={sessao.situacao.unidade_nome} subtitulo="O saldo é consultado ao abrir a fila. Uma encomenda não reserva estoque." />
-    {aviso && <Aviso tom={aviso === "criada" || aviso === "encerrada" ? "sucesso" : "aviso"}>{avisos[aviso]}</Aviso>}
+    <TituloPagina titulo="Encomendas" sobretitulo={sessao.situacao.unidade_nome} subtitulo="Após conferir a reposição, reserve por 24 horas sem sinal. O aviso exige consentimento e modelo aprovado." />
+    {aviso && <Aviso tom={aviso === "fila" || aviso === "criada" || aviso === "encerrada" ? "sucesso" : "aviso"}>{avisos[aviso]}</Aviso>}
     {error || !data ? <Aviso tom="aviso">Consulta de encomendas indisponível nesta versão.</Aviso> : <>
       {ehUuid(cliente) ? <Cartao titulo="Produto sem estoque">
         <BotaoLink href={"/clientes/" + cliente} variante="secundario">Conferir cliente</BotaoLink>
@@ -38,15 +45,22 @@ export default async function Encomendas({searchParams}: {searchParams: Promise<
       </Cartao> : <BotaoLink href="/clientes">Escolher cliente para encomendar</BotaoLink>}
       {!data.length && <p>Nenhuma encomenda aberta nesta página.</p>}
       {data.slice(0,30).map(e => <Cartao key={e.id} titulo={e.produto} subtitulo={e.sku + " · " + e.cliente}>
-        <p>{e.disponivel ? "Chegou à loja. Confira o saldo antes de avisar o cliente." : "Aguardando reposição"}</p>
+        <p>{e.estado==="ativa" && e.reservada_ate ? "Reservado até "+new Date(e.reservada_ate).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})
+          : e.estado ? "Reserva "+e.estado : e.disponivel ? "Chegou à loja. Confira o produto antes de reservar." : "Aguardando reposição"}</p>
+        {e.aviso && <p>WhatsApp · {e.aviso.replaceAll("_"," ")}</p>}
+        {(e.disponivel || (e.estado==="ativa"&&!e.aviso)) && permite(sessao,"venda.registrar") &&
+          <form action={reservarEncomenda} className="my-3">
+            <input type="hidden" name="id" value={e.id}/>
+            <Botao type="submit">{e.estado==="ativa"?"Tentar aviso com consentimento":"Reservar 24 h e avisar com consentimento"}</Botao>
+          </form>}
         <div className="my-3 flex flex-wrap gap-2">
           <BotaoLink href={"/clientes/"+e.cliente_id} variante="secundario">Ficha do cliente</BotaoLink>
-          {e.disponivel && <BotaoLink href={"/atendimento?cliente="+e.cliente_id}>Consultar WhatsApp</BotaoLink>}
+          {(e.disponivel || e.estado==="ativa") && <BotaoLink href={"/atendimento?cliente="+e.cliente_id}>Consultar WhatsApp</BotaoLink>}
         </div>
         <details><summary className="cursor-pointer">Encerrar encomenda</summary>
           <form action={encerrarEncomenda} className="flex flex-wrap gap-3 py-2">
             <input type="hidden" name="id" value={e.id}/>
-            <label><input type="checkbox" required name="confirmar" value="sim"/> Confirmo o encerramento</label>
+            <label><input type="checkbox" required name="confirmar" value="sim"/> Confirmo o encerramento e a liberação da reserva ativa</label>
             <Botao type="submit" variante="secundario">Encerrar</Botao>
           </form>
         </details>

@@ -9500,10 +9500,11 @@ export type Database = {
         Returns: boolean
       }
       encomenda_registrar: { Args: { p_cliente: string; p_sku: string; p_chave: string }; Returns: string }
+      encomenda_reservar: { Args: {p_id:string}; Returns:string }
       encomenda_encerrar: { Args: { p_id: string }; Returns: undefined }
       encomendas_da_loja: {
         Args: { p_pagina?: number }
-        Returns: { id: string; cliente_id: string; cliente: string; sku: string; produto: string; criada_em: string; disponivel: boolean }[]
+        Returns: { id: string; cliente_id: string; cliente: string; sku: string; produto: string; criada_em: string; disponivel: boolean; reservada_ate:string|null; estado:string|null; aviso:string|null }[]
       }
       atendimento_rede: {
         Args: { p_pagina?: number; p_conversa?: string }

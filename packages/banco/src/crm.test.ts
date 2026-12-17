@@ -222,7 +222,7 @@ describe("agenda de atividades (ORA-CRM-005)", () => {
   });
 });
 
-it("encomenda sem saldo reaparece disponível na reposição sem reservar ou expor a outra loja", async () => {
+it("encomenda sem saldo reserva ICCID por 24h na loja, sem enviar mensagem sem consentimento", async () => {
   const b = await naLoja(ids.vendedorAB,ids.lojaB);
   const a = await naLoja(ids.vendedorA,ids.lojaA);
   const cliente = await clienteDe(b,"Maria Teste","529982247");
@@ -238,9 +238,17 @@ it("encomenda sem saldo reaparece disponível na reposição sem reservar ou exp
   await db.query("select privado.registrar_item_serializado($1,$2,null,null,$3,'entrada_importacao','teste:reposicao')",[ids.lojaB,cat.chip,comDigitoLuhn("895510000000000002")]);
   expect(await linhas(b,lista)).toEqual([{id:pedido,disponivel:true}]);
   expect((await db.query("select quantidade,reservado from public.estoque_saldos where unidade_id=$1 and variante_id=$2",[ids.lojaB,cat.chip])).rows).toEqual([{quantidade:1,reservado:0}]);
+  const reservar="select public.encomenda_reservar($1) as v";
+  expect(await codigo(a,reservar,[pedido])).toBe("P0002");
+  expect(await valor(b,reservar,[pedido])).toBe("consentimento");
+  expect(await valor(b,reservar,[pedido])).toBe("consentimento");
+  expect(await linhas(b,"select estado,disponivel,aviso from public.encomendas_da_loja()")).toEqual([{estado:"ativa",disponivel:false,aviso:null}]);
+  expect((await db.query("select expira_em-criado_em=interval '24 hours' as prazo from public.estoque_reservas where variante_id=$1 and unidade_id=$2",[cat.chip,ids.lojaB])).rows).toEqual([{prazo:true}]);
+  expect((await db.query("select reservado from public.estoque_saldos where unidade_id=$1 and variante_id=$2",[ids.lojaB,cat.chip])).rows).toEqual([{reservado:1}]);
   const fechar="select public.encomenda_encerrar($1) as v";
   expect(await codigo(a,fechar,[pedido])).toBe("P0002");
   await valor(b,fechar,[pedido]);
+  expect((await db.query("select reservado from public.estoque_saldos where unidade_id=$1 and variante_id=$2",[ids.lojaB,cat.chip])).rows).toEqual([{reservado:0}]);
   expect(await linhas(b,lista)).toEqual([]);
   expect(await valor(b,criar,args)).toBe(pedido);
   expect(await linhas(b,lista)).toEqual([]);

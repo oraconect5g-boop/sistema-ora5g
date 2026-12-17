@@ -23,3 +23,12 @@ export async function encerrarEncomenda(form: FormData) {
   const { error } = await supabase.rpc("encomenda_encerrar", { p_id: id });
   redirect(destino + "?aviso=" + (error ? "erro" : "encerrada"));
 }
+
+export async function reservarEncomenda(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  if (!ehUuid(id)) redirect(destino + "?aviso=erro");
+  const {supabase} = await obterSessao({exigirLoja:true});
+  const {data,error} = await supabase.rpc("encomenda_reservar",{p_id:id});
+  const aviso=error?.code==="55000"?"anterior":error?"erro":data??"erro";
+  redirect(destino+"?aviso="+encodeURIComponent(aviso));
+}
