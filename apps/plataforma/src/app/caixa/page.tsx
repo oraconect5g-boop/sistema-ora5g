@@ -1,3 +1,4 @@
+import { PILOTO } from "../../lib/caixa/fundo";
 import { randomUUID } from "node:crypto";
 
 import { Wallet } from "lucide-react";
@@ -81,7 +82,7 @@ export default async function Caixa({ searchParams }: { searchParams: Promise<Pa
         <Cartao titulo="Abrir caixa" icone={Wallet}>
           <form action={abrirCaixa} className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="chave" value={randomUUID()} /><input type="hidden" name="voltar" value="/caixa" />
-            <label className="text-sm font-medium">Fundo de troco (R$)<input name="fundo" inputMode="decimal" required defaultValue="0,00" className={campo} /></label>
+            <label className="text-sm font-medium">{unidade === PILOTO ? "Confira e digite o fundo fixo de R$ 100,00" : "Fundo de troco (R$)"}<input name="fundo" inputMode="decimal" required defaultValue={unidade === PILOTO ? "" : "0,00"} className={campo} /></label>
             <Botao type="submit">Abrir caixa</Botao>
           </form>
         </Cartao>

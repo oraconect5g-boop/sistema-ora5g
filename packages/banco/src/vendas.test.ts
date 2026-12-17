@@ -486,3 +486,15 @@ describe("PDV-c histórico pré-retirada — a entrada à parte, as parcelas e o
   });
 });
 
+
+it("fundo fixo só na unidade comercial do piloto, sem duplicar o lançamento", async () => {
+  const piloto = "f0a93b43-b594-4879-b552-0079b91d7929";
+  await db.query("insert into public.unidades (id, organizacao_id, empresa_id, codigo, nome, tipo) values ($1,$2,$3,'piloto','Piloto','loja_fisica')", [piloto, ids.organizacao, ids.empresa]);
+  const s = await naLoja(ids.dono, piloto);
+  const sql = "select public.abrir_caixa($1,$2) as v";
+  for (const n of [0, 9999, 10001]) expect(await errou(s, sql, [n, "piloto"])).toBe("22023");
+  const id = await valor<string>(s, sql, [10000, "piloto"]);
+  expect(await valor(s, sql, [10000, "piloto"])).toBe(id);
+  expect((await db.query("select valor_centavos::int as valor from public.caixa_movimentos where caixa_id=$1 and tipo='fundo'", [id])).rows).toEqual([{ valor: 10000 }]);
+  expect(await abrirCaixa(await naLoja(ids.dono, ids.lojaA), 0)).toBeTruthy();
+});

@@ -1,3 +1,4 @@
+import { PILOTO } from "../../lib/caixa/fundo";
 import { randomUUID } from "node:crypto";
 
 import { CreditCard, QrCode, ScanLine, ShoppingCart, Wallet } from "lucide-react";
@@ -228,7 +229,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
         <Cartao titulo="Abra o seu caixa" subtitulo="Sem caixa aberto, a venda não é concluída." icone={Wallet}>
           <form action={abrirCaixa} className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="chave" value={randomUUID()} />
-            <label className="text-sm font-medium">Fundo de troco (R$)<input name="fundo" inputMode="decimal" required defaultValue="0,00" className={campo} /></label>
+            <label className="text-sm font-medium">{unidade === PILOTO ? "Confira e digite o fundo fixo de R$ 100,00" : "Fundo de troco (R$)"}<input name="fundo" inputMode="decimal" required defaultValue={unidade === PILOTO ? "" : "0,00"} className={campo} /></label>
             <Botao type="submit" enquanto="Abrindo o caixa…">Abrir caixa</Botao>
           </form>
         </Cartao>

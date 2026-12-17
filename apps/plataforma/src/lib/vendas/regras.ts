@@ -21,6 +21,7 @@ export const ERROS_DA_VENDA = {
   dados: "Confira os dados digitados.",
   ja_aberto: "Você já tem um caixa aberto nesta loja.",
   limite: "O valor passa do que há no caixa ou deixa o estoque negativo.",
+  fundo_piloto: "Confira o dinheiro antes de abrir. Santa Cândida exige R$ 100,00 de fundo.",
   valor: "Valor em reais inválido. Use, por exemplo, 1.299,90.",
   motivo: "Informe o motivo (fica na auditoria).",
   connect: "Há operação da Ora Connect em andamento ou feita ligada a esta venda (chip ativado ou serviço pago): a gerência resolve a operação antes de cancelar.",

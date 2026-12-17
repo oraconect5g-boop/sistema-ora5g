@@ -3,13 +3,14 @@
 // a sessão, a RPC e o redirect são substituídos.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
-vi.mock("../../lib/acesso/sessao", () => ({ obterSessao: async () => ({ supabase: { rpc: mocks.rpc } }) }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), unidade: "" }));
+vi.mock("../../lib/acesso/sessao", () => ({ obterSessao: async () => ({ situacao: { unidade_id: mocks.unidade }, supabase: { rpc: mocks.rpc } }) }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`redirect:${url}`); } }));
 
 import { abrirCaixa, adicionarItem, aplicarDesconto } from "./acoes";
 
 beforeEach(() => {
+  mocks.unidade = "";
   mocks.rpc.mockReset();
   mocks.rpc.mockResolvedValue({ data: "dentro_do_limite", error: null });
 });
@@ -20,6 +21,14 @@ const formulario = (campos: Record<string, string>) => {
 };
 
 describe("fundo de troco", () => {
+  it("exige a contagem exata no piloto", async () => {
+    mocks.unidade = "f0a93b43-b594-4879-b552-0079b91d7929";
+    await expect(abrirCaixa(formulario({ fundo: "99,99" }))).rejects.toThrow("redirect:/vender?erro=fundo_piloto");
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    await expect(abrirCaixa(formulario({ fundo: "100,00" }))).rejects.toThrow("redirect:/vender");
+    expect(mocks.rpc).toHaveBeenCalledWith("abrir_caixa", expect.objectContaining({ p_fundo: 10000 }));
+  });
+
   it("controle: valor válido chega à RPC em centavos; 0,00 é zero de propósito", async () => {
     await expect(abrirCaixa(formulario({ fundo: "12,34" }))).rejects.toThrow("redirect:/vender");
     expect(mocks.rpc).toHaveBeenCalledWith("abrir_caixa", expect.objectContaining({ p_fundo: 1234 }));
