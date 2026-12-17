@@ -43,6 +43,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo={gerencia ? "Agenda da loja" : "Minha agenda"}
         subtitulo={`${atividades.length} atividade(s) em aberto${atrasadas ? `, ${atrasadas} atrasada(s)` : ""}.`}
         acao={<BotaoLink href="/crm" tamanho="sm" variante="secundario"><Route aria-hidden className="size-4" /> Funil</BotaoLink>} />
+      <BotaoLink href="/crm/encomendas" variante="secundario">Encomendas</BotaoLink>
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DO_CRM[erro]}</Aviso>}
 

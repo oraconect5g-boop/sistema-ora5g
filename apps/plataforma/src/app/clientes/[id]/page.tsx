@@ -117,6 +117,9 @@ export default async function FichaDoCliente({ params, searchParams }: { params:
       {segmento && <p className="mt-2 text-sm text-suave">{`Segmento ${segmento.nome.toLowerCase()}: ${f.segmento.explicacao}.`}</p>}
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DO_CLIENTE[erro]}</Aviso>}
+      {atende && !f.mesclado_em && f.telefone && f.situacao === "ativo" && (
+        <BotaoLink href={`/crm/encomendas?cliente=${f.id}`} variante="secundario">Registrar encomenda</BotaoLink>
+      )}
       {/* #76: cadastro antigo sem WhatsApp continua valendo; a regularização é explícita, sem inventar número. */}
       {f.situacao === "ativo" && !f.mesclado_em && !f.telefone && (
         <Aviso tom="aviso" className="mt-4">Falta o WhatsApp deste cliente: peça o número e corrija o cadastro (em &quot;Corrigir cadastro&quot;). Sem ele, a nota não pode ser enviada pelo WhatsApp.</Aviso>

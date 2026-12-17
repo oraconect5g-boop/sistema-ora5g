@@ -3,7 +3,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, cpf, criarBanco, type Sessao } from "./banco-de-teste";
+import { comoUsuario, comDigitoLuhn, cpf, criarBanco, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -220,4 +220,28 @@ describe("agenda de atividades (ORA-CRM-005)", () => {
     await valor(ana, MOVER, [op.id, "perdida", JSON.stringify({ motivo_perda: "desistiu" })]);
     expect(await codigo(ana, CRIAR, [JSON.stringify({ tipo: "ligacao", descricao: "Tentar de novo", vence_em: amanha(), oportunidade: op.id }), chave()])).toBe("22023");
   });
+});
+
+it("encomenda sem saldo reaparece disponível na reposição sem reservar ou expor a outra loja", async () => {
+  const b = await naLoja(ids.vendedorAB,ids.lojaB);
+  const a = await naLoja(ids.vendedorA,ids.lojaA);
+  const cliente = await clienteDe(b,"Maria Teste","529982247");
+  const criar="select public.encomenda_registrar($1,$2,$3) as v";
+  const args=[cliente,"CHI-0001","00000000-0000-4000-8000-000000000071"];
+  expect(await codigo(a,criar,args)).toBe("55000");
+  const pedido=await valor<string>(b,criar,args);
+  expect(await valor(b,criar,args)).toBe(pedido);
+  expect(await codigo(b,criar,[cliente,args[1],ids.lojaB])).toBe("23505");
+  const lista="select id,disponivel from public.encomendas_da_loja()";
+  expect(await linhas(a,lista)).toEqual([]);
+  expect(await linhas(b,lista)).toEqual([{id:pedido,disponivel:false}]);
+  await db.query("select privado.registrar_item_serializado($1,$2,null,null,$3,'entrada_importacao','teste:reposicao')",[ids.lojaB,cat.chip,comDigitoLuhn("895510000000000002")]);
+  expect(await linhas(b,lista)).toEqual([{id:pedido,disponivel:true}]);
+  expect((await db.query("select quantidade,reservado from public.estoque_saldos where unidade_id=$1 and variante_id=$2",[ids.lojaB,cat.chip])).rows).toEqual([{quantidade:1,reservado:0}]);
+  const fechar="select public.encomenda_encerrar($1) as v";
+  expect(await codigo(a,fechar,[pedido])).toBe("P0002");
+  await valor(b,fechar,[pedido]);
+  expect(await linhas(b,lista)).toEqual([]);
+  expect(await valor(b,criar,args)).toBe(pedido);
+  expect(await linhas(b,lista)).toEqual([]);
 });
