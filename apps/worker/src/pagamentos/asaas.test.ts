@@ -374,3 +374,39 @@ describe("a assinatura no cartão na Asaas (PAY-015c)", () => {
   });
 });
 
+
+describe("Pix Automático com prazo e valor fixo",()=>{
+  const p={contrato:"LOJA-42",cliente:"cus_000000000001",inicio:"2026-12-21",fim:"2027-12-21",
+    frequencia:"MONTHLY",centavos:9990,inicialCentavos:5000,validadeSegundos:3600} as const;
+  const resposta={id:"aut_01",customerId:p.cliente,contractId:p.contrato,frequency:p.frequencia,startDate:p.inicio,
+    finishDate:p.fim,paymentCreationMode:"SUBSCRIPTION",value:99.9,payload:"000201FICTICIO",status:"CREATED"};
+  it("separa a primeira cobrança da mensalidade e só apresenta QR na criação",async()=>{
+    responder=json(200,resposta);
+    expect(await cliente().criarPixAutomatico(p)).toMatchObject({tipo:"autorizacao",estado:"CREATED",codigo:resposta.payload});
+    expect(recebidos[0]).toMatchObject({metodo:"POST",caminho:"/v3/pix/automatic/authorizations",
+      corpo:{value:99.9,paymentCreationMode:"SUBSCRIPTION",immediateQrCode:{originalValue:50,expirationSeconds:3600}}});
+    responder=json(200,{...resposta,status:"ACTIVE",subscriptionId:"sub_02"});
+    expect(await cliente().consultarPixAutomatico(resposta.id,p)).toMatchObject({estado:"ACTIVE",assinatura:"sub_02",codigo:null});
+    expect(recebidos[1]).toMatchObject({metodo:"GET",caminho:"/v3/pix/automatic/authorizations/aut_01"});
+  });
+  it("recusa de recorrência não muda a classificação do primeiro pagamento",async()=>{
+    responder=json(200,{...resposta,status:"REFUSED"});
+    expect(await cliente().consultarPixAutomatico(resposta.id,p)).toMatchObject({estado:"REFUSED",codigo:null});
+    expect(situacaoDaAsaas("RECEIVED",false)).toBe("pago");
+  });
+  it("não repete criação inconclusiva nem aceita autorização divergente",async()=>{
+    responder=json(503,{});
+    expect(await cliente().criarPixAutomatico(p)).toEqual({tipo:"desconhecido"});
+    expect(recebidos).toHaveLength(1);
+    for(const x of [{id:"outra"},{customerId:"cus_2"},{contractId:"outro"},{value:99.91},{status:"INVALID"},{paymentCreationMode:"MANUAL"}]){
+      responder=json(200,{...resposta,...x});
+      expect(await cliente().consultarPixAutomatico(resposta.id,p)).toEqual({tipo:"desconhecido"});
+    }
+  });
+  it("não chama o provedor com valores ou datas inválidos",async()=>{
+    for(const x of [{centavos:0},{inicialCentavos:0},{fim:"2027-02-30"},{fim:p.inicio},{validadeSegundos:-1}]){
+      expect(await cliente().criarPixAutomatico({...p,...x})).toEqual({tipo:"invalido"});
+    }
+    expect(recebidos).toHaveLength(0);
+  });
+});
