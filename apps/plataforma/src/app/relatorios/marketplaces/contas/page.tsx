@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../../componentes/estilo-de-campo";
 import { ArrowLeft, PlugZap, Radio, Store, Tag } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -15,7 +16,7 @@ import { encerrarAnuncio, salvarAnuncio } from "./acoes";
 export const metadata: Metadata = { title: "Contas dos marketplaces" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "");
 const NOMES = { mercado_livre: "Mercado Livre", shopee: "Shopee", tiktok_shop: "TikTok Shop" } as const;
 const SITUACOES: Record<AnuncioNoPainel["situacao"], [string, Tom]> = {

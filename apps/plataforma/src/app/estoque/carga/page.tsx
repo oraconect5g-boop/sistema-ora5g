@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { ArrowLeft, Boxes, FileUp, Info } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -16,7 +17,7 @@ import { EscolherColunasDaCarga } from "./EscolherColunasDaCarga";
 export const metadata: Metadata = { title: "Carga do estoque por loja" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "");
 type Carga = {
   id: string; numero: number; unidade_id: string; arquivo_nome: string; corte: string; situacao: string; totais: unknown; criado_em: string;

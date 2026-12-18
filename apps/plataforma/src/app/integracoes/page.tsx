@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { BookOpen, KeyRound, OctagonAlert, PlugZap, ServerCog, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -22,7 +23,7 @@ import { gravarChave } from "./acoes";
 export const metadata: Metadata = { title: "Central de integrações" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const rotulo = "block text-sm font-medium";
 
 type Sessao = Awaited<ReturnType<typeof obterSessao>>;

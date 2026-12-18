@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { AlarmClock, FileCheck2, FileText, Scale } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -18,7 +19,7 @@ import { acompanharEmissao, cancelarPedidoDeNota, decidirNota, definirPrazo, reg
 export const metadata: Metadata = { title: "Notas fiscais" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const etapas:Record<string,string>={falha:"Falha",contingencia:"Contingência",retomada:"Retomada conferida"};
 const OK = {
   acompanhamento:"Ocorrência registrada. Nenhuma nota foi transmitida.",

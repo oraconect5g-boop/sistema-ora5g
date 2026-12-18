@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { randomUUID } from "node:crypto";
 
 import { ArrowRightLeft } from "lucide-react";
@@ -22,7 +23,7 @@ import { encerrarTransferencia, enviarRemessa, enviarTransferencia, receberTrans
 export const metadata: Metadata = { title: "Transferências entre lojas" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const ABERTAS = new Set(["solicitada", "separada", "enviada"]);
 const OK: Record<string, string> = {
   avaria: "Encaminhamento registrado para DEFEITOS. O produto continua reservado na loja até o envio.",

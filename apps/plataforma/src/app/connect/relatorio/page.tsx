@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { ListChecks, Store, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Form from "next/form";
@@ -22,7 +23,7 @@ import { CabecalhoConnect, LARGURA_DA_CONNECT } from "../CabecalhoConnect";
 export const metadata: Metadata = { title: "Relatório da Ora Connect" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const quando = (iso: string) =>
   new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", " às");
 const ehUuid = (v: string | undefined): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);

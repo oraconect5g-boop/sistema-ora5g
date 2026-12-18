@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { randomUUID } from "node:crypto";
 
 import { ArrowRightLeft, Boxes, CheckCircle2, ClipboardCheck, History, Search } from "lucide-react";
@@ -36,7 +37,7 @@ import { PainelDoEstoque } from "./PainelDoEstoque";
 export const metadata: Metadata = { title: "Estoque" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const quando = (data: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(data));
 const final = (t: string | null) => (t ? t : "—");
 const POR_PAGINA_DO_SALDO = 100;

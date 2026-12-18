@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { AlarmClock } from "lucide-react";
 
 import { NOTA } from "../../../componentes/paineis-de-vendas";
@@ -12,7 +13,7 @@ import { definirPrazoDeRepasse, registrarCobrancaDeRepasse } from "../acoes";
 // com o estado da leitura (falha nunca vira "nada atrasado"). Sem o prazo definido pelo dono, nenhuma conta é chamada de
 // atrasada: a tela diz que falta o prazo. Os formulários chamam as ações, que chamam as funções do banco como a pessoa logada.
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const dataCurta = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
 const contas = (n: number) => `${numero(n)} ${n === 1 ? "conta" : "contas"}`;

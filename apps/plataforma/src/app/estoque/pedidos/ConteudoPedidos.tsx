@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 // A apresentação dos pedidos de compra (lote INV-009a): a lista e o pedido com a conferência. Só apresentação: os dados
 // chegam lidos por lib/estoque/pedidos-de-compra.ts (o custo só para quem vê custo), e as ações chamam o banco.
 import { ClipboardCheck, PackageCheck, PackageSearch } from "lucide-react";
@@ -8,7 +9,7 @@ import { conferenciaDaLinha, type PedidoDaLista, type PedidoDeCompra, type Situa
 import { brl, numero } from "../../../lib/formato";
 import { encerrarPedido } from "./acoes";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short" }).format(new Date(iso));
 const dia = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 export const SELO_DA_SITUACAO: Record<SituacaoDoPedido, { tom: "info" | "sucesso" | "neutro"; texto: string }> = {

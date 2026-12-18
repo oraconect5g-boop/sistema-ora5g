@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { textoDoPagamento, totaisDaVenda } from "../../../lib/vendas/comprovante";
 import { randomUUID } from "node:crypto";
 
@@ -43,7 +44,7 @@ export const metadata: Metadata = { title: "Comprovante da venda" };
 export const dynamic = "force-dynamic";
 
 const nomeDoMeio = (m: string) => (Object.hasOwn(MEIOS, m) ? MEIOS[m as keyof typeof MEIOS].nome : m);
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const FISICOS = new Set(["aparelho", "chip", "acessorio"]);
 
 // Comprovante digital (as lojas não têm impressora, DEC-U22). Lido pelo RLS: o vendedor vê as

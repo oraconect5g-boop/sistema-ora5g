@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { randomUUID } from "node:crypto";
 
 import { ArrowLeft, ClipboardList, History, PackagePlus, Truck } from "lucide-react";
@@ -39,7 +40,7 @@ const OK = {
   registrada_no_pedido: "Entrada registrada e ligada ao pedido de compra: o estoque e o custo já estão atualizados, e a conferência já está no pedido.",
   registrada_sem_pedido: "Entrada registrada, mas não deu para ligar ao pedido de compra agora: ligue no bloco \"Pedido de compra\", abaixo.",
 } as const;
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "");
 
 /** Entradas por página do histórico (o banco aceita até 50). */
