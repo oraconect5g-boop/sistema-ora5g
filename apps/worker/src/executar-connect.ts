@@ -35,7 +35,7 @@ import { transporteHttp } from "./connect/transporte.ts";
 import { leitorOuAmbiente } from "./integracoes/leitor.ts";
 import { bancoConnect, clienteAdministrativo } from "./supabase.ts";
 
-import { modoConnect } from "./connect/modo.ts";
+import { conferirLoteRecargas, modoConnect } from "./connect/modo.ts";
 
 const modo = modoConnect(process.argv.slice(2));
 if (modo === null) {
@@ -56,6 +56,7 @@ const doAmbiente = (nome: string) => process.env[nome]?.trim() ?? "";
 const ler = await leitorOuAmbiente(doAmbiente, INTEGRACOES_DA_MATRIZ.find((i) => i.id === "nogle")?.variaveis ?? [],
   (linha) => console.error(`${new Date().toISOString()} worker da Ora Connect: ${linha}`));
 const agora = new Date().toISOString();
+const recargas = modo === "--reconsultar-recargas";
 const listas = modo === "--listas";
 const conciliar = modo === "--conciliar";
 const estoque = modo === "--estoque";
@@ -78,6 +79,8 @@ const faltando = [
   tipoDaChave === "" && "NOGLE_AUTH_KEY_TYPE",
   !ler("NOGLE_ACCESS_KEY") && "NOGLE_ACCESS_KEY",
   ehTipoDeChave(tipoDaChave) && tipoDaChave !== "marca" && !ler("NOGLE_SECONDARY_KEY") && "NOGLE_SECONDARY_KEY",
+  recargas && !tipos.includes("recarga") && "recarga não habilitada",
+  recargas && ler("NOGLE_GET_COM_CORPO")!=="documentado" && "GET com corpo não habilitado",
   !listas && !conciliar && !estoque && !transferencias && !consultas && !acoes && tipos.length === 0 && "NOGLE_OPERACOES_HABILITADAS",
 ].filter(Boolean);
 
@@ -95,7 +98,7 @@ if (faltando.length > 0 || tipoForaDaLista) {
     tipoForaDaLista && `NOGLE_AUTH_KEY_TYPE fora da lista (${TIPOS_DA_CHAVE_DA_NOGLE.join(", ")})`,
   ].filter(Boolean);
   console.log(`${agora} worker da Ora Connect desligado: ${motivos.join("; ")}`);
-  process.exit(modo === "--somente-reconsulta" ? 2 : 0);
+  process.exit(recargas || modo === "--somente-reconsulta" ? 2 : 0);
 }
 if (!ler("NEXT_PUBLIC_SUPABASE_URL").startsWith("https://")) {
   console.error(`${agora} worker da Ora Connect: endereço do Supabase inválido`);
@@ -103,7 +106,8 @@ if (!ler("NEXT_PUBLIC_SUPABASE_URL").startsWith("https://")) {
 }
 
 try {
-  const banco = bancoConnect(clienteAdministrativo(ler("NEXT_PUBLIC_SUPABASE_URL"), ler("SUPABASE_SECRET_KEY")), ler("ORA_ORGANIZACAO_ID"));
+  const cliente=clienteAdministrativo(ler("NEXT_PUBLIC_SUPABASE_URL"), ler("SUPABASE_SECRET_KEY"));
+  const banco = bancoConnect(cliente, ler("ORA_ORGANIZACAO_ID"));
   const nogle = new ClienteNogle(
     { tipo: tipoDaChave as "franquia" | "marca" | "pdv", chaveAcesso: ler("NOGLE_ACCESS_KEY"), chaveSecundaria: ler("NOGLE_SECONDARY_KEY") || undefined },
     transporteHttp(ler("NOGLE_API_BASE_URL")),
@@ -168,6 +172,26 @@ try {
     console.log(`${agora} estoque de chips da Nogle: leitura nº ${l.numero}, ${l.pdvs} PDVs (${l.pdvs_lidos} lidos), ${l.chips} chips, ${l.falhas} falhas, ${r.ignorados} fora da forma; ` +
       `no estoque das lojas: ${n.entraram} chips entraram, ${n.fora_da_forma} com o ICCID fora da forma, ${n.divergentes} divergências`);
     process.exit(l.falhas > 0 ? 1 : 0);
+  }
+  if (recargas) {
+    // Confere o grupo autorizado antes da reserva e outra vez antes da primeira chamada à Nogle.
+    const quantidade=Number(process.argv[3]), lote=process.argv[4]!;
+    const {data,error}=await cliente.from("connect_operacoes").select("id")
+      .eq("organizacao_id",ler("ORA_ORGANIZACAO_ID")).eq("tipo","recarga")
+      .in("situacao",["aguardando_operadora","resultado_desconhecido"])
+      .lte("proxima_consulta_em",new Date().toISOString()).order("proxima_consulta_em").order("id").limit(quantidade);
+    if(error||!data||!conferirLoteRecargas(data.map(x=>x.id),quantidade,lote)){
+      throw new Error("Fila de recargas alterada ou indisponível. Confira o grupo antes de reconsultar.");
+    }
+    const operacoes=await banco.operacoesAConsultar(["recarga"],quantidade);
+    if(operacoes.some(x=>x.tipo!=="recarga"||x.situacao!=="aguardando_operadora")||
+      !conferirLoteRecargas(operacoes.map(x=>x.operacao_id),quantidade,lote)){
+      throw new Error("Reserva de recargas divergente. Nenhuma chamada à operadora.");
+    }
+    const r=await consultarPendentes({...banco,operacoesAConsultar:async()=>operacoes},nogle,["recarga"],quantidade,
+      {consultaPagamento:ler("NOGLE_CONSULTA_PAGAMENTO")==="habilitada"});
+    console.log("Reconsulta de recargas",r);
+    process.exit(r.falhas+r.bloqueadas>0?1:0);
   }
   if (modo === "--somente-reconsulta") {
     const r = await consultarPendentes(banco, nogle, tipos, 10, { consultaPagamento: ler("NOGLE_CONSULTA_PAGAMENTO") === "habilitada" });

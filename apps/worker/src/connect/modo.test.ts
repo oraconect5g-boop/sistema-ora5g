@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { modoConnect } from "./modo.ts";
+import { createHash } from "node:crypto";
+import { conferirLoteRecargas, modoConnect } from "./modo.ts";
 
 describe("opções do processador da Nogle", () => {
   it("somente a rotina sem parâmetros faz envio normal", () => {
@@ -15,4 +16,17 @@ describe("opções do processador da Nogle", () => {
     }
     expect(modoConnect(["--conciliar", "--de", "2026-12-01", "--ate", "2026-12-15"])).toBe("--conciliar");
   });
+});
+
+it("reconsulta limitada exige quantidade e a mesma lista de recargas",()=>{
+  const modo="--reconsultar-recargas";
+  const lote=createHash("sha256").update("a,b").digest("hex");
+  expect(modoConnect([modo,"2",lote])).toBe(modo);
+  for(const args of [[],["1"],["0",lote],["51",lote],["2","x"],["2",lote,"--acoes"]]){
+    expect(modoConnect([modo,...args])).toBeNull();
+  }
+  expect(conferirLoteRecargas(["b","a"],2,lote)).toBe(true);
+  expect(conferirLoteRecargas(["a","b"],1,lote)).toBe(false);
+  expect(conferirLoteRecargas(["a","a"],2,lote)).toBe(false);
+  expect(conferirLoteRecargas(["a","c"],2,lote)).toBe(false);
 });
