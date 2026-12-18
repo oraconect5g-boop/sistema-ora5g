@@ -284,6 +284,56 @@ const cnpjLojaA = async () => (await db.query<{ cnpj: string }>("select cnpj fro
 let chaveNotaA = "";
 
 const CASOS: Record<string, Caso> = {
+  "atendimento_rede(integer,uuid)": {
+    A:()=>["select public.atendimento_rede(0,$1)",[alvo.conversaWhatsA]], semPermissao:true,
+  },
+  "atendimento_responder_rede(uuid,uuid,text,text)": {
+    A:()=>["select public.atendimento_responder_rede($1,$2,'Resposta de teste',$3)",[ids.lojaA,alvo.conversaWhatsA,chave("teste")]],
+    B:()=>["select public.atendimento_responder_rede($1,$2,'Resposta de teste',$3)",[ids.lojaB,alvo.conversaWhatsB,chave("teste")]],semPermissao:true,
+  },
+  "cobranca_fila(integer)": {leitura:true,A:()=>["select * from public.cobranca_fila(0)",[]],semPermissao:true},
+  "cobranca_registrar(text,uuid,text,date,uuid,bigint)": {
+    A:()=>["select public.cobranca_registrar('propria',$1,'contato',current_date,gen_random_uuid(),0)",[alvo.parcelaCredito]],semPermissao:true,
+  },
+  "credito_cadastrar(uuid,text,date,jsonb)": {
+    A:()=>["select public.credito_cadastrar($1,'FICTICIO','2020-01-01',$2::jsonb)",[alvo.clienteA,JSON.stringify([{vencimento:"2020-01-20",centavos:4000}])]],semPermissao:true,
+  },
+  "credito_confirmar_quitacao(uuid,uuid,date,text)": {
+    A:()=>["select public.credito_confirmar_quitacao($1,$2,'2020-02-01','REF-001')",[alvo.clienteA,alvo.parcelaCredito]],semPermissao:true,
+  },
+  "credito_do_cliente(uuid)": {leitura:true,A:()=>["select * from public.credito_do_cliente($1)",[alvo.clienteA]],semPermissao:true},
+  "encomenda_registrar(uuid,text,uuid)": {
+    A:()=>["select public.encomenda_registrar($1,'ACE-0001',gen_random_uuid())",[alvo.clienteA]],
+  },
+  "encomendas_da_loja(integer)": {leitura:true,A:()=>["select * from public.encomendas_da_loja(0)",[]],outroVendedor:true},
+  "notas_incidente(uuid,text,text,bigint)": {
+    A:()=>["select public.notas_incidente($1,'falha','Registro inválido',0)",[alvo.notaA]],
+    B:()=>["select public.notas_incidente($1,'falha','Registro inválido',0)",[alvo.notaB]],semPermissao:true,
+  },
+  "notas_incidentes(uuid[])": {leitura:true,A:()=>["select * from public.notas_incidentes(array[$1::uuid])",[alvo.notaA]],semPermissao:true},
+  "notas_mercadorias(uuid)": {leitura:true,A:()=>["select * from public.notas_mercadorias($1)",[alvo.notaA]],semPermissao:true},
+  "notas_classificar(uuid,uuid,bigint,text,text)": {
+    A:()=>["select public.notas_classificar($1,$2,0,'12345678','UN')",[alvo.notaA,cat.capa]],semPermissao:true,
+    B:()=>["select public.notas_classificar($1,$2,0,'12345678','UN')",[alvo.notaB,cat.capa]],
+  },
+  "pix_adesao_teste(text,uuid,uuid,text)": {
+    A:()=>["select public.pix_adesao_teste('locacao',$1,$2,'cus_01')",[alvo.contratoLocacaoA,ids.lojaA]],semPermissao:true,
+    B:()=>["select public.pix_adesao_teste('locacao',$1,$2,'cus_01')",[alvo.contratoLocacaoB,ids.lojaB]],
+  },
+  "pix_carteira_da_loja(text,uuid)": {leitura:true,A:()=>["select * from public.pix_carteira_da_loja('locacao',$1)",[alvo.contratoLocacaoA]],semPermissao:true},
+  "encomenda_atender(uuid)": {
+    A:()=>["select public.encomenda_atender($1)",[alvo.encomendaA]],
+    B:()=>["select public.encomenda_atender($1)",[alvo.encomendaB]],outroVendedor:true,
+  },
+  "encomenda_encerrar(uuid)": {
+    A:()=>["select public.encomenda_encerrar($1)",[alvo.encomendaA]],
+    B:()=>["select public.encomenda_encerrar($1)",[alvo.encomendaB]],outroVendedor:true,
+  },
+  "encomenda_reservar(uuid)": {
+    A:()=>["select public.encomenda_reservar($1)",[alvo.encomendaA]],
+    B:()=>["select public.encomenda_reservar($1)",[alvo.encomendaB]],outroVendedor:true,
+  },
+
   "abrir_caixa(bigint,text)": { A: () => ["select public.abrir_caixa(10000, $1)", [chave("ataque")]], outraOrganizacao: false },
   "adicionar_item(uuid,uuid,uuid,integer,text)": {
     A: () => ["select public.adicionar_item($1, $2, null, 1, $3)", [alvo.vendaA, cat.capa, chave("ataque")]],
@@ -1721,6 +1771,15 @@ beforeAll(async () => {
   alvo.celularA = "https://push.exemplo.invalid/mundo/vendedorAB";
   await db.query("insert into privado.avisos_inscricoes (usuario_id, endpoint, p256dh, auth) values ($1, $2, $3, $4)",
     [ids.vendedorAB, alvo.celularA, `B${"A".repeat(86)}`, "x".repeat(22)]);
+  for (const [loja,letra] of [[ids.lojaA,"A"],[ids.lojaB,"B"]] as const) {
+    alvo[`encomenda${letra}`] = (await db.query<{id:string}>(
+      "insert into privado.encomendas(unidade_id,cliente_id,variante_id,responsavel,chave) values($1,$2,$3,$4,gen_random_uuid()) returning id",
+      [loja,alvo.clienteA,cat.capa,ids.vendedorAB])).rows[0]!.id;
+  }
+  const titular=await naLoja(ids.dono,ids.lojaA);
+  const contrato=await valor<string>(titular,"select public.credito_cadastrar($1,'CONTRATO-A','2020-01-01',$2::jsonb) as v",
+    [alvo.clienteA,JSON.stringify([{vencimento:"2020-01-20",centavos:5000}])]);
+  alvo.parcelaCredito=(await db.query<{id:string}>("select id from privado.credito_parcelas where contrato_id=$1",[contrato])).rows[0]!.id;
   chaveNotaA = chaveDeAcesso(await cnpjLojaA(), 4242);
   await db.exec(`
     create schema teste;
@@ -1752,7 +1811,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(312);
+    expect(expostas).toHaveLength(330);
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {
