@@ -1,4 +1,4 @@
-// T3a (15/12/2026; ORA-INV-001, e o T5d, ORA-INV-007; migration 20261215110000_disponibilidade_na_rede_em_lote): o livre de
+// T3a (15/12/2026; ORA-INV-001, e o T5d, ORA-INV-007; migration 20261218101630_disponibilidade_na_rede_em_lote): o livre de
 // cada loja da rede, de várias variações numa ida (public.disponibilidade_na_rede_em_lote), para a busca do Vender e a lista
 // do Estoque. É o mesmo de public.disponibilidade_na_rede, uma por uma: a função em lote chama a outra. Dados FICTÍCIOS;
 // cada teste numa transação desfeita.

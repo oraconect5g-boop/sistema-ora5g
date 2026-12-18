@@ -40,7 +40,7 @@ export async function registrarOperacao(dados: FormData) {
 
 // T4c (ORA-CONNECT-003; a decisão do dono de 15/12/2026): o dono encerra a recarga pelo Pix da Nogle (LINK) que a Nogle
 // aceitou e o cliente não pagou, com o que conferiu na Nogle. Nada encerra sozinho, sem prazo; o banco confere de novo quem
-// pede, a operação e o motivo (connect_encerrar_recarga_nao_paga, migration 20261215160000).
+// pede, a operação e o motivo (connect_encerrar_recarga_nao_paga, migration 20261218101642).
 export async function encerrarRecargaNaoPaga(dados: FormData) {
   const operacao = dados.get("operacao");
   const motivo = dados.get("motivo");

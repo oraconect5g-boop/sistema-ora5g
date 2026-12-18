@@ -1,5 +1,5 @@
 // T3a (ORA-INV-001) e T5d (ORA-INV-007): o livre no resto da rede, ao lado do livre da loja do turno, na busca do Vender e na
-// lista do Estoque. Quem decide é o banco (public.disponibilidade_na_rede_em_lote, migration 20261215110000: a mesma regra de
+// lista do Estoque. Quem decide é o banco (public.disponibilidade_na_rede_em_lote, migration 20261218101630: a mesma regra de
 // public.disponibilidade_na_rede, as lojas físicas e o depósito ativos da rede, sem o DEFEITOS; testes em
 // packages/banco/src/rede-em-lote.test.ts). Aqui: o pedido em partes de até 40 variações, todas ao mesmo tempo (uma rodada
 // só), a loja do turno fora da soma e a leitura estrita da resposta. Falha nunca vira zero: a tela segue sem a parte da rede.

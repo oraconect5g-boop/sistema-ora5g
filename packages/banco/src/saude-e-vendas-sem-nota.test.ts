@@ -93,7 +93,7 @@ describe("a fila das vendas sem pedido de nota (SAUDE-a)", () => {
     const gerenteB = await naLoja(ids.gerenteB, ids.lojaB);
     expect(await errou(gerenteB, FILA)).toBe("42501");
     // Um papel de loja com a permissão (o gerente de antes de 15/12, pela reversão) vê só a dela; pedir a nota tira a venda da fila.
-    await db.exec(reversao("20261215100000_nota_aprovar_so_o_dono.sql"));
+    await db.exec(reversao("20261218101623_nota_aprovar_so_o_dono.sql"));
     expect(await fila(gerenteB)).toMatchObject({ quantidade: 1 });
     await pedirNota(bia, daLojaB.venda);
     expect(await fila(gerenteB)).toEqual({ quantidade: 0, desde: null });

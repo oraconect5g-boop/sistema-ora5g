@@ -5,9 +5,9 @@
 // Depois de gerar, reaplique o "| null" destes 3 parâmetros, que o SQL aceita nulos e o gerador não
 // marca (o typecheck acusa se faltar): assinatura_pedir.p_linha, ia_ajustar.p_orcamento_centavos e
 // financeira_registrar_repasse.p_tarifa.
-// As 3 tabelas e as 11 funções locacao_* (migration 20261214200000_locacao_base) entraram à mão a
+// As 3 tabelas e as 11 funções locacao_* (migration 20261218100813_locacao_base) entraram à mão a
 // partir do esquema local, antes de a migration ser aplicada: gere de novo depois de aplicar.
-// As 2 funções equipe_mover_vendedor e equipe_vendedores_da_loja (migration 20261215140000_equipe_mover_vendedor,
+// As 2 funções equipe_mover_vendedor e equipe_vendedores_da_loja (migration 20261218101637_equipe_mover_vendedor,
 // T5e) também entraram à mão, antes de a migration ser aplicada: gere de novo depois de aplicar.
 // LOC-c (locacao_recebimento_agrupado): assinatura conferida na migration local; regenerar após aplicação.
 // LOC-d (locacao_recebimento_compensar): assinatura local; regenerar após aplicação.

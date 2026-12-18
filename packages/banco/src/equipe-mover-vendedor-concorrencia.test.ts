@@ -1,7 +1,7 @@
 // T5e (ORA-ORG-002), correções da revisão de 15/12/2026: abrir o caixa e mudar o vendedor de loja ao mesmo tempo, em duas
 // conexões num PostgreSQL 17 de verdade (o banco em memória tem uma conexão só; as regras em sequência estão em
 // equipe-mover-vendedor.test.ts). A mudança trava o vínculo do vendedor e confere o caixa dele na loja de agora; o
-// abrir_caixa trava o mesmo vínculo, em modo compartilhado, antes de gravar (migration 20261215140100). O que chega depois
+// abrir_caixa trava o mesmo vínculo, em modo compartilhado, antes de gravar (migration 20261218101639). O que chega depois
 // espera o outro terminar, e nunca fica caixa aberto na loja velha de quem já saiu dela:
 //   * a mudança grava primeiro: o caixa espera e é recusado (42501), também quando a chamada do caixa começou antes da
 //     mudança (a mudança grava o fim do vínculo com a hora em que ela começou, depois do começo da chamada do caixa);

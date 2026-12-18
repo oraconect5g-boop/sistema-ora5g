@@ -157,7 +157,7 @@ describe("conciliação das vendas com as notas (L10b)", () => {
     const gerenteB = await naLoja(ids.gerenteB, ids.lojaB);
     expect(await errou(gerenteB, CONCILIAR, [mes.inicio, mes.fim, null])).toBe("42501");
     // Um papel de loja com a permissão (o gerente de antes de 15/12, pela reversão) vê só a loja dele e não pede a da loja A.
-    await db.exec(reversao("20261215100000_nota_aprovar_so_o_dono.sql"));
+    await db.exec(reversao("20261218101623_nota_aprovar_so_o_dono.sql"));
     const daGerencia = await conciliar(gerenteB);
     expect(daGerencia.resumo).toMatchObject({ vendas: 1, sem_pedido: 1, com_nota: 0 });
     expect(daGerencia.lojas.map((l) => l.nome)).toEqual(["Loja B"]);

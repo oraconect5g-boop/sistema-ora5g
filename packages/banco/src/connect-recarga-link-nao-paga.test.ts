@@ -10,7 +10,7 @@ import { comoUsuario, criarBanco, reversao, type Sessao } from "./banco-de-teste
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
-const MIGRATION = "20261215160000_recarga_link_nao_paga.sql";
+const MIGRATION = "20261218101642_recarga_link_nao_paga.sql";
 const CANCELAR = "select public.connect_cancelar($1, $2) as v";
 const ENCERRAR = "select public.connect_encerrar_recarga_nao_paga($1, $2) as v";
 const REGISTRAR = "select public.connect_registrar($1, $2::jsonb, $3) as v";

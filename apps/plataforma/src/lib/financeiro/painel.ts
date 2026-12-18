@@ -78,7 +78,7 @@ export type PainelDoBanco = {
   caixas: { abertosAgora: number; fechados: number; conferidos: number; comDiferenca: number; diferenca: number; diferencaAbsoluta: number };
   /**
    * FIN-002 (D-037): a DRE do período (receita líquida, CMV e os itens vendidos sem custo gravado), só para o dono
-   * (resultado.ver); nula para os outros e quando o banco ainda não tem a migration 20261214230200.
+   * (resultado.ver); nula para os outros e quando o banco ainda não tem a migration 20261218100823.
    */
   dre: Dre | null;
 };

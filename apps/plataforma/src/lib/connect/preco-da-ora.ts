@@ -2,7 +2,7 @@
 // valor de face, que só o worker grava); o preço que a loja cobra no caixa é o do serviço "Ativação Ora Connect" do plano, a
 // variação ATV-<código do plano> que connect_worker_planos_no_caixa cria pelo valor de face. O dono muda esse preço na tela
 // de preços (a rede inteira ou uma loja), com histórico e auditoria, e o worker não o apaga mais (migration
-// 20261215120000_preco_da_ora_na_ativacao). O Vender já cobra pelo preço vigente; aqui ele só é lido para mostrar.
+// 20261218101632_preco_da_ora_na_ativacao). O Vender já cobra pelo preço vigente; aqui ele só é lido para mostrar.
 import type { obterSessao } from "../acesso/sessao";
 import { centavosDoBanco } from "../dinheiro";
 

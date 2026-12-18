@@ -378,7 +378,7 @@ describe("o avariado vai para o DEFEITOS (ORA-INV-010)", () => {
   });
 
   it("a reversão da migration volta ao de antes: o avariado volta ao disponível, sem transferência", async () => {
-    await db.exec(reversao("20261215100100_avariado_vai_para_defeitos.sql"));
+    await db.exec(reversao("20261218101628_avariado_vai_para_defeitos.sql"));
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
     await abrirCaixa(ana);
     const venda = await novaVenda(ana);
