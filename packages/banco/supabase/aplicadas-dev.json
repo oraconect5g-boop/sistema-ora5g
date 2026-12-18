@@ -214,6 +214,7 @@
     { "versao": "20261218103317", "nome": "pix_carteira_tentativa", "md5": "d99a3105dd3d017642531f807d6c3033", "aplicada_em": "2026-12-18" },
     { "versao": "20261218103320", "nome": "pix_carteira_conferencia", "md5": "1cb5e03755f0d95f2dcfea5c226f00a9", "aplicada_em": "2026-12-18" },
     { "versao": "20261218103322", "nome": "pix_adesao_teste", "md5": "ed9d3088fe0fdaaca2fcff9fc873bd07", "aplicada_em": "2026-12-18" },
-    { "versao": "20261218103324", "nome": "cliente_no_escopo_da_loja", "md5": "dbb2b396d56d3ce1c52c8a511cd6a2b9", "aplicada_em": "2026-12-18" }
+    { "versao": "20261218103324", "nome": "cliente_no_escopo_da_loja", "md5": "dbb2b396d56d3ce1c52c8a511cd6a2b9", "aplicada_em": "2026-12-18" },
+    { "versao": "20261218232412", "nome": "pix_acesso_por_funcoes", "md5": "4e3e0c837243081b721a16ce39d9b1d3", "aplicada_em": "2026-12-18" }
   ]
 }
