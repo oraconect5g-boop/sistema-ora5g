@@ -27,7 +27,7 @@ import {
 // "Aprovações" com as notas de guia e "Equipe e lojas" com as lojas e a central de guias; T5g, 15/12: o "Financeiro" é um item
 // só, com as telas da gestão financeira de guia, e o vendedor, que não vê o Financeiro, continua com as metas dele no menu).
 const MENU_DO_VENDEDOR = [
-  "Vender", "Reservas do site", "Clientes", "Agenda", "Conversas do WhatsApp", "Assistente de IA", "Caixa", "Ora Connect", "Assistência",
+  "Vender", "Reservas do site", "Locações", "Clientes", "Agenda", "Conversas do WhatsApp", "Assistente de IA", "Caixa", "Ora Connect", "Assistência",
   "Estoque e conferência", "Transferências entre lojas", "Catálogo", "Metas e desempenho",
 ];
 const MENU_DO_GERENTE = [
@@ -44,7 +44,7 @@ const AVISOS: Record<string, { aviso: string; titulo: string }> = {
   "/financeiro": { aviso: "O financeiro é da gerência e da diretoria.", titulo: "Financeiro" },
   "/relatorios": { aviso: "Os relatórios são da gerência e da diretoria.", titulo: "Financeiro" },
   "/equipe": { aviso: "Só o dono e o administrador cuidam da equipe e dos acessos.", titulo: "Equipe e lojas" },
-  "/lojas": { aviso: "Só o dono e o administrador cuidam do cadastro das lojas.", titulo: "Equipe e lojas" },
+  "/lojas": { aviso: "Só o dono e o administrador cuidam do cadastro das lojas.", titulo: "Lojas da rede" },
   "/auditoria": { aviso: "A auditoria é do dono, do gerente e do administrador.", titulo: "Auditoria" },
   "/produtos": { aviso: "Só o dono e o administrador cadastram produtos.", titulo: "Cadastro de produtos" },
   "/entregas": { aviso: "As entregas do projeto são do dono.", titulo: "Entregas do projeto" },
@@ -132,14 +132,16 @@ test.describe("as provas de acesso por papel e por loja, só lendo (J2-b)", () =
 
   test("a tela de outro papel, aberta pelo endereço, mostra o aviso e nenhum dado (ORG-004)", async ({ browser }) => {
     await comPessoas(browser, [[VENDEDOR], [GERENTE_A], [ADMINISTRADOR, LOJA_A]], async (p) => {
-      const menus: Record<string, readonly string[]> = { [VENDEDOR]: MENU_DO_VENDEDOR, [GERENTE_A]: MENU_DO_GERENTE, [ADMINISTRADOR]: MENU_DO_ADMINISTRADOR };
       for (const [nome, enderecos] of Object.entries(PROIBIDAS)) {
         const pagina = p[nome] as Page;
+        const menu = await menuDoInicio(pagina);
+        const links = await pagina.getByRole("heading", { level: 2, name: "Atalhos", exact: true }).locator("xpath=ancestor::section[1]").getByRole("link").evaluateAll((itens) => itens.map((item) => new URL((item as HTMLAnchorElement).href).pathname));
         for (const endereco of enderecos) {
           await test.step(`${nome} abre ${endereco} pelo endereço`, async () => {
             const { aviso, titulo } = AVISOS[endereco] as { aviso: string; titulo: string };
             // A tela proibida não está no menu do papel; aberta pelo endereço, diz por quê, sem números nem listas.
-            expect(menus[nome], `${titulo} no menu do ${nome}`).not.toContain(titulo);
+            expect(links, `${endereco} no início de ${nome}`).not.toContain(endereco);
+            expect(menu, `${titulo} no menu do ${nome}`).not.toContain(titulo);
             await pagina.goto(endereco);
             await expect(pagina.getByText(aviso)).toBeVisible();
             await expect(pagina.getByRole("region", { name: "Resumo do período" })).toHaveCount(0);
