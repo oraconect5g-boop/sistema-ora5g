@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { decidirSessao, erroDoBanco, horaDoFimDoTurno, papeisQuePodeConceder, type SituacaoSessao, validarConvite, validarSenhaNova } from "./regras";
+import {
+  decidirSessao, erroDaMudancaDeLoja, erroDoBanco, horaDoFimDoTurno, lojasDoTecnico, papeisQuePodeConceder, type SituacaoSessao, validarConvite, validarSenhaNova,
+} from "./regras";
 
 const ok: SituacaoSessao = { usuario_ativo: true, sessao_no_turno: true, unidade_id: "u1", unidade_nome: "Loja", turno_termina_em: null };
 const ORG = "0a5e0000-0000-4000-8000-000000000001";
@@ -59,6 +61,39 @@ describe("equipe", () => {
     expect(erroDoBanco({ code: "42501" })).toBe("sem_permissao");
     expect(erroDoBanco({ code: "constructor" })).toBe("falha");
     expect(erroDoBanco(null)).toBe("falha");
+  });
+
+  it("TEC-equipe (DEC-U47): técnico só com unidade de assistência; as outras funções não olham o tipo", () => {
+    const ASSISTENCIA = "0a5e0000-0000-4000-8000-000000000030";
+    const tipos = new Map([[LOJA, "loja_fisica"], [ASSISTENCIA, "assistencia"]]);
+    expect(lojasDoTecnico("tecnico", [LOJA], tipos)).toBe("tecnico_assistencia");
+    expect(lojasDoTecnico("tecnico", [ASSISTENCIA, LOJA], tipos)).toBe("tecnico_assistencia");
+    expect(lojasDoTecnico("tecnico", [ASSISTENCIA], tipos)).toBeNull();
+    // Loja que a leitura não trouxe (inativa ou de outra rede): "dados", como o banco diria.
+    expect(lojasDoTecnico("tecnico", ["0a5e0000-0000-4000-8000-000000000099"], tipos)).toBe("dados");
+    expect(lojasDoTecnico("vendedor", [LOJA], tipos)).toBeNull();
+    expect(lojasDoTecnico("gerente", [LOJA], new Map())).toBeNull();
+  });
+
+  it("a recusa do técnico vem do banco com um código em cada função; sem a ação, tudo igual a antes", () => {
+    expect(erroDoBanco({ code: "23514" })).toBe("ultimo_dono");
+    expect(erroDoBanco({ code: "22023" })).toBe("dados");
+    expect(erroDoBanco({ code: "23514" }, "vinculo")).toBe("tecnico_assistencia");
+    expect(erroDoBanco({ code: "22023" }, "vinculo")).toBe("dados");
+    expect(erroDoBanco({ code: "22023" }, "convite_de_tecnico")).toBe("tecnico_assistencia");
+    expect(erroDoBanco({ code: "42501" }, "convite_de_tecnico")).toBe("sem_permissao");
+    expect(erroDoBanco(null, "vinculo")).toBe("falha");
+  });
+
+  it("mudar o vendedor de loja (T5e): já está na loja e caixa aberto têm mensagem própria; o resto, como as outras ações", () => {
+    expect(erroDaMudancaDeLoja({ code: "23505" })).toBe("ja_na_loja");
+    expect(erroDaMudancaDeLoja({ code: "55000" })).toBe("caixa_aberto");
+    expect(erroDaMudancaDeLoja({ code: "42501" })).toBe("sem_permissao");
+    expect(erroDaMudancaDeLoja({ code: "P0002" })).toBe("nao_encontrado");
+    expect(erroDaMudancaDeLoja({ code: "toString" })).toBe("falha");
+    expect(erroDaMudancaDeLoja(null)).toBe("falha");
+    // Nas outras ações da equipe, o 23505 continua sendo o convite em aberto.
+    expect(erroDoBanco({ code: "23505" })).toBe("convite_aberto");
   });
 });
 

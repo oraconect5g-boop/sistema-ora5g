@@ -196,6 +196,76 @@ describe("o Pix pela Asaas no caixa (PAY-015a)", () => {
     expect(await recusaAoConcluir(ana, segunda, [])).toBe("OR009");
   });
 
+  it("pagamento tardio não reabre QR vencido nem entra no caixa, inclusive após exclusão e repetição", async () => {
+    const ana = await vendedoraComCaixa();
+    await ligar();
+    const venda = await vendaCom(ana, [cat.capa]);
+    const q = await qrEsperando(ana, venda, 2_000);
+    await db.query("update public.caixa_pix set expira_em = now() - interval '3 minutes' where id = $1", [q.id]);
+    expect(await aplicar(q.id, { qr_id: q.qr, situacao: "nenhum" })).toBe("vencido");
+    const pago = { qr_id: q.qr, situacao: "pago", id_no_provedor: "pay_tardio", valor_centavos: 2_000 };
+    for (const excluido of [false, true]) {
+      if (excluido) await servico("select public.caixa_pix_qr_excluido($1) as v", [q.id]);
+      expect(await aplicar(q.id, pago)).toBe("divergencia");
+      expect(await pix(q.id)).toMatchObject({ situacao: "vencido", id_no_provedor: null, divergencia: expect.stringContaining("Confira na Asaas") });
+    }
+    expect(await concluir(ana, venda, [{ meio: "dinheiro", valor: 7_900 }])).toMatchObject({ total: 7_900, pago_no_pix: 0 });
+  });
+
+  it("recupera o QR, confirma Pix e dinheiro com troco e fecha o caixa uma única vez", async () => {
+    const ana = await vendedoraComCaixa();
+    await ligar();
+    const venda = await vendaCom(ana, [cat.capa, cat.capa]);
+    const { id } = await pedir(ana, venda, 10_000);
+    expect((await aCriar())[0]?.tentativa).toBe(1);
+    await db.query("update public.caixa_pix set reservado_ate = now() - interval '1 second' where id=$1", [id]);
+    expect(await aCriar()).toEqual([expect.objectContaining({ id, tentativa: 2 })]);
+    expect(await registrar(id, "qr_retomado")).toBe("registrado");
+    const pago = { qr_id: "qr_retomado", situacao: "pago", id_no_provedor: "pay_retomado", valor_centavos: 10_000 };
+    expect(await aplicar(id, pago)).toBe("confirmado");
+    expect(await aplicar(id, pago)).toBe("ja_registrado");
+    const k = chave("misto");
+    const dinheiro = [{ meio: "dinheiro", valor: 6_000 }];
+    expect(await concluir(ana, venda, dinheiro, k)).toMatchObject({ total: 15_800, troco: 200, pago_no_pix: 10_000 });
+    expect(await concluir(ana, venda, dinheiro, k)).toMatchObject({ repetida: true });
+    expect(await pagamentosDa(venda)).toHaveLength(2);
+    const fechamento = await comoLoja(ana, "select to_jsonb(f) as v from public.fechar_caixa(15800, null) f");
+    expect(fechamento).toMatchObject({ esperado: 15_800, contado: 15_800, diferenca: 0 });
+  });
+
+  it("recupera uma interrupção na última tentativa e durante o cancelamento, sem criar outro QR", async () => {
+    const ana = await vendedoraComCaixa();
+    await ligar();
+    const venda = await vendaCom(ana, [cat.capa]);
+    const a = await pedir(ana, venda, 1_000);
+    const b = await pedir(ana, venda, 2_000);
+    await db.query("update public.caixa_pix set tentativas = 9 where id = $1", [a.id]);
+    expect((await aCriar()).find((x) => x.id === a.id)?.tentativa).toBe(10);
+    expect(await comoLoja(ana, "select public.caixa_pix_cancelar($1) as v", [b.id])).toBe("cancelando");
+    expect(await aCriar()).toEqual([]);
+    expect((await pix(a.id))?.situacao).toBe("criando");
+    expect((await pix(b.id))?.situacao).toBe("cancelando");
+    await db.query("update public.caixa_pix set reservado_ate = now() - interval '1 second' where venda_id = $1", [venda]);
+    expect(await aCriar()).toEqual([]);
+    expect(await pix(a.id)).toMatchObject({ situacao: "falhou", qr_id: null });
+    expect(await pix(b.id)).toMatchObject({ situacao: "cancelado", qr_id: null });
+    expect(await aCriar()).toEqual([]);
+    expect(await concluir(ana, venda, [{ meio: "dinheiro", valor: 7_900 }])).toMatchObject({ pago_no_pix: 0 });
+  });
+
+  it("reserva novamente uma tentativa intermediária e preserva o QR já registrado", async () => {
+    const ana = await vendedoraComCaixa();
+    await ligar();
+    const venda = await vendaCom(ana, [cat.capa]);
+    const q = await qrEsperando(ana, venda, 1_000);
+    await comoLoja(ana, "select public.caixa_pix_cancelar($1) as v", [q.id]);
+    const b = await pedir(ana, venda, 2_000);
+    expect((await aCriar())[0]?.tentativa).toBe(1);
+    await db.query("update public.caixa_pix set reservado_ate = now() - interval '1 second' where id = $1", [b.id]);
+    expect(await aCriar()).toEqual([expect.objectContaining({ id: b.id, tentativa: 2 })]);
+    expect(await pix(q.id)).toMatchObject({ situacao: "cancelando", qr_id: q.qr });
+  });
+
   it("cancelar: o QR que o worker não pediu sai na hora; o que está na Asaas o worker confere antes de excluir (o pago no meio tempo fica pago); o vencido sai; cancelar a venda leva os QR", async () => {
     const ana = await vendedoraComCaixa();
     await ligar();
@@ -291,4 +361,29 @@ describe("o Pix pela Asaas no caixa (PAY-015a)", () => {
     await db.exec("rollback to savepoint s");
     await db.exec("reset role");
   });
+});
+
+it("QR com só uma representação fica aguardando, não pago; formato vazio/inválido não registra",async()=>{
+  const ana=await vendedoraComCaixa();await ligar();
+  const sql="select public.caixa_pix_qr_registrar($1,$2,$3,$4,now()+interval '30 minutes') as v";
+  for(const [copia,imagem] of [[COPIA,null],[null,IMAGEM]]){
+    const venda=await vendaCom(ana,[cat.capa]),q=await pedir(ana,venda,7900);
+    expect((await aCriar()).map(x=>x.id)).toContain(q.id);
+    const qr="qr_formato_"+(++qrs);
+    for(const [a,b] of [[null,null],["x",IMAGEM],[COPIA,"!"]]){
+      await db.exec("set role service_role");
+      try {
+        expect(await erroDe(()=>db.query(sql,[q.id,qr,a,b]))).toBe("22023");
+      } finally { await db.exec("reset role"); }
+      expect(await pix(q.id)).toMatchObject({situacao:"criando",qr_id:null});
+    }
+    expect(await servico(sql,[q.id,qr,copia,imagem])).toBe("registrado");
+    expect(await servico(sql,[q.id,qr,copia,imagem])).toBe("repetido");
+    expect(await comoLoja(ana,"select public.caixa_pix_da_venda($1) as v",[venda])).toMatchObject({pix:[{situacao:"aguardando",copia_e_cola:copia,imagem}]});
+    expect(await imagens(q.id)).toBe(imagem===null?0:1);
+    expect(await recusaAoConcluir(ana,venda,[{meio:"dinheiro",valor:7900}])).toBe("OR059");
+    expect(await aplicar(q.id,{qr_id:qr,situacao:"pago",id_no_provedor:"pay_"+qr,valor_centavos:7900})).toBe("confirmado");
+    expect(await imagens(q.id)).toBe(0);
+    expect(await concluir(ana,venda,[],chave("concluir"))).toMatchObject({total:7900,pago_no_pix:7900,repetida:false});
+  }
 });

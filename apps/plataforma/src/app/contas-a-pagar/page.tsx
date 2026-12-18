@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { BaixarPlanilha } from "../../componentes/BaixarPlanilha";
 import { BotaoImprimir, CarimboDaImpressao } from "../../componentes/BotaoImprimir";
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
@@ -76,6 +77,7 @@ export default async function ContasAPagar({ searchParams }: { searchParams: Pro
           </div>
         ) : undefined}
       />
+      <Guias tela="financeiro" ativa="/contas-a-pagar" sessao={sessao} loja={loja} />
       <CarimboDaImpressao texto={`Ora 5G · contas a pagar (${VISOES_DAS_CONTAS[visao].toLowerCase()}) · ${onde} · impresso em ${geradoEm()}`} />
       {ok && <Aviso tom="sucesso" className="mt-4">{OK_DAS_CONTAS[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DAS_CONTAS[erro]}</Aviso>}

@@ -22,7 +22,7 @@
    ```bash
    bash ~/homologacao/plataforma/deploy/homologacao/definir-chave.sh ASAAS_EMAIL_DOS_AVISOS
    ```
-4. Avise o Claude Code ("gravei as chaves da Asaas"). Ele liga o worker dos pagamentos a cada minuto e publica de novo (desde 14/12/2026 o ambiente sai do começo da chave: não há o que gravar para ele).
+4. Avise o Claude Code ("gravei as chaves da Asaas"). Com o seu sim, ele roda uma vez a conferência das integrações (não chama a Asaas; grava só o relato no banco), e o cartão da Asaas mostra se falta algo ou se há erro. Depois liga o worker dos pagamentos a cada minuto, publica de novo e confere no log da primeira rodada a linha "aviso registrado na Asaas (sandbox)" (desde 14/12/2026 o ambiente sai do começo da chave: não há o que gravar para ele).
 
 ## Os passos
 
@@ -31,7 +31,7 @@
 3. Toque em **Cancelar este QR Code**: ele fica **Cancelado**.
 4. Gere outro QR com só uma parte do valor e confira que a venda **não conclui** enquanto ele espera.
 5. **O pagamento no teste:** a Asaas de teste não recebe Pix de banco de verdade. Para simular, a Asaas pede uma **segunda conta de teste** (a que paga), com saldo de teste: pelo painel dela, pague o copia e cola (ou peça ao Claude Code para fazer a simulação). O QR vira **Pago**, o total desconta e a venda conclui com o resto em dinheiro.
-6. Responda **"aceito"** ou **"não aceito"**. Depois do aceite, trocar para a conta real é gravar a chave de produção, que começa com `$aact_prod_` (desde 14/12/2026 o ambiente sai daí; o primeiro Pix real, de R$ 1,00, só com o seu sim).
+6. Responda **"aceito"** ou **"não aceito"**. Depois do aceite, trocar para a conta real é gravar a chave de produção, que começa com `$aact_prod_`, no mesmo lugar da de teste (a colada na central vale antes da do servidor; desde 14/12/2026 o ambiente sai do começo da chave; o primeiro Pix real, de R$ 1,00, só com o seu sim).
 
 ## O que você não vê (feito pelo Claude Code)
 

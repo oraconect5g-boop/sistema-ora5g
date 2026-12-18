@@ -134,9 +134,10 @@ describe("financeiro: situação da conciliação por meio (G2b, P5)", () => {
   });
 
   it("os meios que se conciliam são os de privado.meio_liquidavel (a tela usa a mesma lista)", async () => {
-    const meios = ["dinheiro", "pix_direto", "pix_picpay", "cartao_picpay", "cartao_pagseguro", "link_pagamento", "payjoy", "aiva", "vale_troca"];
+    const meios = ["dinheiro", "pix_direto", "pix_picpay", "pix_mercado_pago", "cartao_picpay", "cartao_pagseguro", "cartao_mercado_pago",
+      "link_pagamento", "payjoy", "aiva", "vale_troca", "pix_asaas", "cartao_asaas"];
     const r = await db.query<{ meio: string }>("select m as meio from unnest($1::text[]) m where privado.meio_liquidavel(m) order by m", [meios]);
-    expect(r.rows.map((x) => x.meio)).toEqual(["cartao_pagseguro", "cartao_picpay", "pix_direto", "pix_picpay"]);
+    expect(r.rows.map((x) => x.meio)).toEqual(["cartao_mercado_pago", "cartao_pagseguro", "cartao_picpay", "pix_direto", "pix_mercado_pago", "pix_picpay"]);
   });
 
   it("valem as regras de leitura de quem chama: a vendedora vê a conciliação só das próprias vendas; a outra loja não entra", async () => {

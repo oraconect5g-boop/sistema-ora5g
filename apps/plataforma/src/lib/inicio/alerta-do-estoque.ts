@@ -2,7 +2,9 @@
 // ORA-REPORT-001 e ORA-REPORT-002). Lê o painel do estoque (public.estoque_painel, com as permissões de quem pede) só no
 // Início: o sino do topo aparece em todas as telas e segue com as contagens leves. Na visão da rede, as lojas que a pessoa
 // consulta; nas outras, a loja do turno. Conta os pares produto × loja com o disponível abaixo do mínimo (a mesma conta
-// do painel). Banco sem o painel: some; falha: o Início diz que não leu, em vez de esconder.
+// do painel). Banco sem o painel: some; falha: o Início diz que não leu, em vez de esconder. T5a (15/12/2026): no Início,
+// quem gere (a visão da rede ou da loja) vê o abaixo do mínimo no painel da gestão, na leitura do estoque dos aparelhos
+// (lib/inicio/consulta.ts); aqui ficam o vendedor e o técnico, na loja do turno (e a Saúde da operação, na rede).
 import type { obterSessao } from "../acesso/sessao";
 import { consultarEstoque } from "../estoque/consulta-painel";
 import type { Pendencia } from "./pendencias";

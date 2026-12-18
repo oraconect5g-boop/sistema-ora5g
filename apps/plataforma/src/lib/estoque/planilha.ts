@@ -3,7 +3,7 @@
 // tela do estoque não mostra custo; o valor a custo é o cartão do G3b, só para quem vê o custo).
 //
 //   Saldo por produto: uma linha por produto em cada local (o saldo do livro, como a lista "Saldo da loja"), com o
-//   físico, o reservado (venda e transferência), o disponível para vender (físico − reservado, só nos locais que
+//   físico, o reservado (venda, transferência ou avaria), o disponível para vender (físico − reservado, só nos locais que
 //   vendem, como no painel) e o mínimo da variação.
 //   Aparelhos e chips: cada item com IMEI ou ICCID que está no estoque, com a situação, a condição, quando foi
 //   cadastrado e a última conferência.
@@ -65,7 +65,7 @@ export function planilhaDoSaldo(saldos: readonly SaldoDaPlanilha[], nomes: Nomes
       linhas: [
         ["Estoque", PARTES_DA_PLANILHA.saldo.titulo, onde],
         ["Gerado em", gerado, contagem(linhas.length, "linha", "linhas")],
-        ["Disponível para vender = físico − reservado (venda e transferência), só nos locais que vendem. Abaixo do mínimo: o disponível menor que o mínimo da variação."],
+        ["Disponível para vender = físico − reservado (venda, transferência ou avaria), só nos locais que vendem. Abaixo do mínimo: o disponível menor que o mínimo da variação."],
       ],
     },
     {
@@ -93,7 +93,7 @@ export function planilhaDosItens(itens: readonly ItemDaPlanilha[], nomes: NomesD
       linhas: [
         ["Estoque", PARTES_DA_PLANILHA.itens.titulo, onde],
         ["Gerado em", gerado, contagem(linhas.length, "item", "itens")],
-        ["Aparelhos e chips no estoque, com IMEI ou ICCID. Reservado: numa venda ainda não concluída."],
+        ["Aparelhos e chips no estoque, com IMEI ou ICCID. Reservado inclui vendas, transferências e avarias bloqueadas."],
       ],
     },
     {

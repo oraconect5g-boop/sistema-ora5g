@@ -18,6 +18,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { arquivoDasContas, contaDeTeste, entrar, noAr, type Conta } from "./contas-de-teste";
+import { LINK_DA_REDE } from "./telas-reais";
 
 type Produto = { sku: string; nome: string };
 const CAPA: Produto = { sku: "ACE-0001", nome: "Capa de proteção" };
@@ -42,10 +43,10 @@ const linhaDaLoja = (pagina: Page, produto: Produto, loja: string) => {
 };
 const cartao = (pagina: Page, motivo: string) => pagina.locator("section").filter({ hasText: `Motivo: ${motivo}` });
 
-/** Abre o "Onde tem" do produto: o Estoque com a busca pelo SKU e o "na rede" da linha. */
+/** Abre o "Onde tem" do produto: o Estoque com a busca pelo SKU e o link da rede na linha (T5d). */
 async function abrirNaRede(pagina: Page, produto: Produto) {
   await pagina.goto(`/estoque?q=${produto.sku}`);
-  await pagina.getByRole("listitem").filter({ hasText: produto.sku }).getByRole("link", { name: "na rede" }).first().click();
+  await pagina.getByRole("listitem").filter({ hasText: produto.sku }).getByRole("link", { name: LINK_DA_REDE }).first().click();
   await expect(ondeTem(pagina, produto)).toBeVisible();
 }
 

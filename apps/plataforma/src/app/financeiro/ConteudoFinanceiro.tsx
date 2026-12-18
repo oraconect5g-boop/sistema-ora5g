@@ -4,7 +4,7 @@ import Link from "next/link";
 import { BarraSegmentada, BarrasHorizontais, ColunasDivergentes, TabelaDoGrafico } from "../../componentes/graficos";
 import { plural } from "../../componentes/paineis-de-vendas";
 import { Aviso, BotaoLink, Cartao, Celula, EstadoVazio, FiltroSegmentado, Indicador, ListaDados, Selo, Tabela, type Tom } from "../../componentes/ui";
-import { PERIODOS_FINANCEIROS, variacaoFinanceira, type ConciliacaoDoPeriodo, type PeriodoFinanceiro, type ResumoFinanceiro, type seriesDoPainel } from "../../lib/financeiro/painel";
+import { PERIODOS_FINANCEIROS, variacaoFinanceira, type ConciliacaoDoPeriodo, type Dre, type PeriodoFinanceiro, type ResumoFinanceiro, type seriesDoPainel } from "../../lib/financeiro/painel";
 import { nomeDoMeio, ORDEM_DAS_VISOES, POR_PAGINA, VISOES, type Registros, type Visao } from "../../lib/financeiro/registros";
 import type { Conferencia, Desfeito } from "../../lib/financeiro/conferencia";
 import type { RecebidoPeloSite } from "../../lib/financeiro/pagamentos-do-site";
@@ -14,6 +14,8 @@ import type { Leitura } from "../../lib/leitura-do-banco";
 import { ContaDoPeriodo } from "./ContaDoPeriodo";
 import { PainelDasMaquininhas } from "./PainelDasMaquininhas";
 import { PainelDoSite } from "./PainelDoSite";
+import { PainelDaLocacao } from "./PainelDaLocacao";
+import type { RelatorioLocacao } from "../../lib/financeiro/locacao";
 
 // Apresentação do financeiro real (#65), separada da leitura: recebe os números já somados no banco
 // e os registros da página. Sem acesso a dados aqui (a página confere sessão, permissão e escopo).
@@ -31,10 +33,17 @@ const nomeCurto = (nome: string) => nome.replace(" na maquininha", "");
 // "2026-11-10" (dia sem hora, como o dia em que o dinheiro caiu) → "10/11", sem passar por fuso.
 const diaDaData = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
 
+/** FIN-002: as linhas da DRE do painel, até o lucro bruto. */
+const LINHAS_DA_DRE: readonly (readonly [string, (d: Dre) => number])[] = [
+  ["Receita líquida", (d) => d.receitaLiquida],
+  ["CMV (custo das mercadorias vendidas)", (d) => d.cmv],
+  ["Lucro bruto", (d) => d.receitaLiquida - d.cmv],
+];
+
 export type Nomes = { pessoa: (id: string) => string; loja: (id: string) => string };
 export type Ligacao = (mudanca: Partial<Record<"periodo" | "loja" | "ver" | "situacao" | "pagina", string | undefined>>) => string;
 
-export function ConteudoFinanceiro({ resumo: r, anterior: ra, series, porHora, periodo, conferenteDeCaixa, podeConciliar, visao, filtroSituacao, pagina, lista, nomes, daRede, href, maquininhas = null, conferencia = null, desfeito = null, site = null, nomeDaLoja }: {
+export function ConteudoFinanceiro({ resumo: r, anterior: ra, series, porHora, periodo, conferenteDeCaixa, podeConciliar, visao, filtroSituacao, pagina, lista, nomes, daRede, href, maquininhas = null, conferencia = null, desfeito = null, site = null, locacao = null, dre = null, dreAnterior = null, nomeDaLoja }: {
   resumo: ResumoFinanceiro;
   anterior: ResumoFinanceiro;
   series: ReturnType<typeof seriesDoPainel>;
@@ -58,6 +67,9 @@ export function ConteudoFinanceiro({ resumo: r, anterior: ra, series, porHora, p
   desfeito?: Leitura<Desfeito> | null;
   /** PicPay (03/12/2026): o recebido pelo site, cada provedor à parte (nulo: o banco ainda não tem a função; o cartão não aparece). */
   site?: Leitura<RecebidoPeloSite[]> | null;
+  dre?: Dre | null;
+  dreAnterior?: Dre | null;
+  locacao?: Leitura<RelatorioLocacao> | null;
   nomeDaLoja?: (id: string) => string;
 }) {
   const comparacao = PERIODOS_FINANCEIROS[periodo].comparacao;
@@ -75,7 +87,7 @@ export function ConteudoFinanceiro({ resumo: r, anterior: ra, series, porHora, p
       <Indicador className="w-[78%] shrink-0 snap-start sm:w-auto" rotulo="Devoluções e cancelamentos" valor={brl(r.devolvido + r.cancelado)} icone={Undo2} detalhe={`${numero(r.devolucoes)} devoluç${r.devolucoes === 1 ? "ão" : "ões"} · ${numero(r.cancelamentos)} cancelamento${r.cancelamentos === 1 ? "" : "s"}`} />
       <Indicador className="w-[78%] shrink-0 snap-start sm:w-auto" rotulo="Vendido líquido" valor={brlCompacto(r.liquido)} icone={BadgeDollarSign} variacao={variacao(r.liquido, ra.liquido)} detalhe="Vendas menos devoluções e cancelamentos, cada um na sua data" />
       <Indicador className="w-[78%] shrink-0 snap-start sm:w-auto" rotulo="Recebido na loja (registro)" valor={brlCompacto(r.recebido)} icone={HandCoins} variacao={variacao(r.recebido, ra.recebido)} detalhe="Pagamentos confirmados, troco descontado. Não é liquidação" />
-      <Indicador className="w-[78%] shrink-0 snap-start sm:w-auto" rotulo="A receber das financeiras" valor={brl(r.aReceberAberto)} icone={Landmark} detalhe="PayJoy e Aiva, registrado no período; prazo e taxa ainda sem contrato" />
+      <Indicador className="w-[78%] shrink-0 snap-start sm:w-auto" rotulo="A receber das financeiras" valor={brl(r.aReceberAberto)} icone={Landmark} detalhe="Somente recebíveis históricos de PayJoy e Aiva" />
       <Indicador className="w-[78%] shrink-0 snap-start sm:w-auto" rotulo="Estornos externos pendentes" valor={brl(r.estornoPendente.valor)} icone={RotateCcw} tom={r.estornoPendente.quantidade > 0 ? "atencao" : "neutro"} detalhe={r.estornoPendente.quantidade > 0 ? `${r.estornoPendente.quantidade} aguardando o comprovante` : "Nenhum aguardando comprovante"} />
     </section>
 
@@ -133,6 +145,31 @@ export function ConteudoFinanceiro({ resumo: r, anterior: ra, series, porHora, p
     <PainelDaConciliacao conciliacao={r.conciliacao} podeConciliar={podeConciliar} aConciliar={`${href({ ver: "pagamentos", situacao: "a_conciliar", pagina: undefined })}#registros`} />
     {maquininhas && <PainelDasMaquininhas leitura={maquininhas} nomeDaLoja={nomeDaLoja ?? nomes.loja} daRede={daRede} aqui={href({})} />}
     {site && <PainelDoSite leitura={site} aqui={href({})} />}
+    {/* FIN-002 (D-037): a DRE do período, só para o dono; para no lucro bruto (as despesas e o lucro do mês estão no resultado). */}
+    {dre && (
+      <Cartao
+        titulo="Resultado gerencial de vendas (DRE parcial)"
+        subtitulo={`Vendas líquidas de cancelamentos e devoluções, sem locações. Comparação com ${comparacao}`}
+        acao={<Link href="/resultado" className="text-sm font-semibold text-acao hover:underline">Resultado do mês</Link>}
+      >
+        <Tabela legenda="DRE do período" colunas={["Linha", "Atual", "Anterior"]} alinharDireita={[1, 2]} minimo="min-w-0">
+          {LINHAS_DA_DRE.map(([rotulo, valor], i) => (
+            <tr key={rotulo} className={i === LINHAS_DA_DRE.length - 1 ? "font-semibold" : undefined}>
+              <Celula>{rotulo}</Celula>
+              <Celula className="numeros whitespace-nowrap text-right">{i > 0 && dre.itensSemCusto ? "Incompleto" : brl(valor(dre))}</Celula>
+              <Celula className="numeros whitespace-nowrap text-right text-suave">{!dreAnterior ? "—" : i > 0 && dreAnterior.itensSemCusto ? "Incompleto" : brl(valor(dreAnterior))}</Celula>
+            </tr>
+          ))}
+        </Tabela>
+        <p className="mt-3 text-xs text-suave">
+          {dre.itensSemCusto > 0 && `${plural(dre.itensSemCusto, "item sem custo", "itens sem custo")} no período atual. `}
+          {dreAnterior && dreAnterior.itensSemCusto > 0 && "Faltam custos no período anterior. "}
+          Despesas, taxas e o lucro do mês estão no Resultado do mês.
+        </p>
+      </Cartao>
+    )}
+
+    {locacao && <PainelDaLocacao leitura={locacao} aqui={href({})} />}
 
     <div className="grid gap-4 xl:grid-cols-3">
       <Cartao titulo="Movimentação dos caixas" subtitulo="Só dinheiro, na gaveta. Fundo e suprimento não são receita; sangria não é despesa" className="xl:col-span-2">

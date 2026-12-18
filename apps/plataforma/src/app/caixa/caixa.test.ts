@@ -77,13 +77,13 @@ vi.mock("../../lib/acesso/sessao", () => ({
 }));
 
 import { ERROS_DA_SAIDA } from "../../lib/caixa/saidas";
-import { cancelarSaida, decidirSaida, pedirSaida } from "./acoes";
+import { cancelarSaida, decidirSaida, fecharCaixa, pedirSaida } from "./acoes";
 import Caixa from "./page";
 
 // ---------------------------------------------------------------------------------------------
 // Leitura da árvore: só os quadros das saídas (componentes desta página) são executados.
 // ---------------------------------------------------------------------------------------------
-const LOCAIS = new Set(["MinhasSaidas", "SaidasParaAutorizar"]);
+const LOCAIS = new Set(["MinhasSaidas", "SaidasParaAutorizar", "FormularioDoFechamento"]);
 const executar = (x: ReactElement<Linha>) => (x.type as (p: unknown) => unknown)(x.props);
 const local = (x: ReactElement<Linha>) => typeof x.type === "function" && LOCAIS.has(x.type.name);
 function visivel(v: unknown): string {
@@ -194,6 +194,8 @@ describe("/caixa: quem está com o caixa aberto pede a saída (L7c)", () => {
     expect(t).toContain("Há 1 pedido de saída aguardando autorização: depois de fechar o caixa, ele não pode mais ser autorizado.");
     expect(formularios(tela).map((f) => f.acao)).toEqual(["movimentarCaixa", "pedirSaida", "cancelarSaida", "fecharCaixa"]);
     expect(formularios(tela).find((f) => f.acao === "cancelarSaida")?.campos).toEqual({ saida: S1 });
+    // T3c: o formulário de fechar é o mesmo do Vender; daqui, ele volta ao /caixa.
+    expect(formularios(tela).find((f) => f.acao === "fecharCaixa")?.campos).toEqual({ voltar: "/caixa" });
     // A vendedora não autoriza: o quadro de autorizar nem é lido.
     expect(cartoes(tela)).toEqual(["Meu caixa aberto", "Suprimento ou sangria", "Saída de dinheiro", "Fechar caixa"]);
     expect(cenario.filtros.filter((f) => f.startsWith("caixa_saidas"))).toEqual([`caixa_saidas caixa_id=${CAIXA_DA_ANA}`]);
@@ -390,5 +392,47 @@ describe("ações da saída autorizada", () => {
     cenario.chamadas = [];
     expect(await destinoDe(cancelarSaida(formulario({ saida: "x" })))).toBe("/caixa?erro_saida=dados");
     expect(cenario.chamadas).toEqual([]);
+  });
+});
+
+// T3c (ORA-PAY-006): o mesmo fechamento serve ao /caixa e ao Vender; a regra é do banco (public.fechar_caixa: o caixa aberto de
+// quem pede; com diferença, pede a explicação).
+describe("fechar o caixa: a volta para o /caixa ou para o Vender", () => {
+  const FECHADO = { data: [{ esperado: 8_000, contado: 8_000, diferenca: 0 }], error: null };
+
+  it("do /caixa (sem voltar, ou com um valor que não é do Vender): como sempre, de volta ao /caixa", async () => {
+    cenario.respostas.fechar_caixa = FECHADO;
+    expect(await destinoDe(fecharCaixa(formulario({ contado: "80,00" })))).toBe("/caixa?ok=fechado");
+    expect(cenario.chamadas).toEqual([{ nome: "fechar_caixa", argumentos: { p_contado: 8_000, p_observacao: null } }]);
+    for (const voltar of ["/caixa", "https://fora.invalid/vender", "/vender?x=1", "/vender#fechar-caixa"]) {
+      expect(await destinoDe(fecharCaixa(formulario({ contado: "80,00", voltar })))).toBe("/caixa?ok=fechado");
+    }
+    expect(await destinoDe(fecharCaixa(formulario({ contado: "oitenta" })))).toBe("/caixa?erro=valor");
+    cenario.respostas.fechar_caixa = { data: null, error: { code: "22023", message: "Explique a diferença do caixa" } };
+    expect(await destinoDe(fecharCaixa(formulario({ contado: "70,00" })))).toBe("/caixa?erro=dados");
+  });
+
+  it("do Vender: fechado, volta ao Vender com o aviso; valor inválido ou recusa do banco reabrem o cartão de fechar e descem até ele", async () => {
+    cenario.respostas.fechar_caixa = FECHADO;
+    expect(await destinoDe(fecharCaixa(formulario({ contado: "70,00", observacao: "  Troco a mais para um cliente ", voltar: "/vender" })))).toBe("/vender?caixa=fechado");
+    expect(cenario.chamadas).toEqual([{ nome: "fechar_caixa", argumentos: { p_contado: 7_000, p_observacao: "Troco a mais para um cliente" } }]);
+    cenario.chamadas = [];
+    for (const contado of ["", "-1", "oitenta"]) {
+      expect(await destinoDe(fecharCaixa(formulario({ contado, voltar: "/vender" })))).toBe("/vender?erro=valor&fechar=1#fechar-caixa");
+    }
+    expect(cenario.chamadas).toEqual([]);
+    const casos: [Erro, string][] = [
+      [{ code: "22023", message: "Explique a diferença do caixa" }, "dados"],
+      [{ code: "OR008", message: "Nenhum caixa aberto" }, "sem_caixa"],
+      [{ code: "42501", message: "Sem permissão para mexer em caixa nesta loja" }, "sem_permissao"],
+      [{ code: "57014" }, "falha"],
+    ];
+    for (const [erro, chave] of casos) {
+      cenario.respostas.fechar_caixa = { data: null, error: erro };
+      expect(await destinoDe(fecharCaixa(formulario({ contado: "80,00", voltar: "/vender" })))).toBe(`/vender?erro=${chave}&fechar=1#fechar-caixa`);
+    }
+    // A confirmação da senha só volta para as telas da lista dela: do Vender, volta ao /caixa, que tem o mesmo cartão.
+    cenario.respostas.fechar_caixa = { data: null, error: { code: "OR033" } };
+    expect(await destinoDe(fecharCaixa(formulario({ contado: "80,00", voltar: "/vender" })))).toBe("/conta/confirmar?volta=%2Fcaixa");
   });
 });

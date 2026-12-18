@@ -18,7 +18,7 @@
 3. Toque em **Cancelar este link**: ele fica **Cancelado**.
 4. Gere outro link com só uma parte do valor e confira que a venda **não conclui** enquanto ele espera.
 5. **O pagamento no teste:** na Asaas de teste, o cartão é de mentira. Abra o link (pelo QR Code ou pelo botão) e pague com um número de cartão fictício válido, qualquer validade futura e o código `123` (a documentação da Asaas: os números de teste aprovam; dois números próprios simulam a recusa). O link vira **Pago**, com a bandeira e o final, o total desconta e a venda conclui com o resto em dinheiro.
-6. Responda **"aceito"** ou **"não aceito"**. Depois do aceite, trocar para a conta real é gravar a chave de produção, que começa com `$aact_prod_` (desde 14/12/2026 o ambiente sai daí; o primeiro cartão real, de valor pequeno, só com o seu sim).
+6. Responda **"aceito"** ou **"não aceito"**. Depois do aceite, trocar para a conta real é gravar a chave de produção, que começa com `$aact_prod_`, no mesmo lugar da de teste (a colada na central vale antes da do servidor; desde 14/12/2026 o ambiente sai do começo da chave; o primeiro cartão real, de valor pequeno, só com o seu sim).
 
 ## O que você não vê (feito pelo Claude Code)
 

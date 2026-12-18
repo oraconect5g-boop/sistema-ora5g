@@ -5,7 +5,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
-import { ids, montarCenario } from "./cenario";
+import { criarDefeitos, ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
 let db: PGlite;
@@ -143,6 +143,7 @@ describe("cancelamento da nota no fisco, registrado (L10c)", () => {
     const dono = await naLoja(ids.dono, ids.lojaA);
     const nota = await vendaComNota(ana, dono, 921);
     await valor(dono, "select public.abrir_caixa(50000, $1) as v", [chave("caixa")]);
+    await criarDefeitos(db); // ORA-INV-010: o item avariado vai para o DEFEITOS da rede.
     await valor(dono, "select public.devolver_itens($1, $2::jsonb, $3::jsonb, 'Defeito de fábrica', $4) as v",
       [nota.venda, JSON.stringify([{ item: nota.item, quantidade: 1, condicao: "avariado" }]), JSON.stringify([{ meio: "dinheiro", valor: 7900 }]), chave("dev")]);
     expect(await errou(dono, CANCELAR_NO_FISCO, [nota.pedido, PROTOCOLO, JUSTIFICATIVA])).toBe("22023");

@@ -4,6 +4,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { prepararPagamentosLegados } from "./financeiras-legadas-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
@@ -47,7 +48,7 @@ const novaVenda = (s: Sessao) => valor<string>(s, "select public.criar_venda($1)
 const adicionar = (s: Sessao, venda: string, variante: string, item: string | null, quantidade = 1) =>
   valor<string>(s, "select public.adicionar_item($1, $2, $3, $4, $5) as v", [venda, variante, item, quantidade, chave("item")]);
 const concluir = (s: Sessao, venda: string, pagamentos: object[], cliente: object = {}) =>
-  valor(s, "select public.concluir_venda($1, $2::jsonb, $3::jsonb, $4) as v", [venda, JSON.stringify(pagamentos), JSON.stringify(cliente), chave("concluir")]);
+  prepararPagamentosLegados(db, pagamentos, () => valor(s, "select public.concluir_venda($1, $2::jsonb, $3::jsonb, $4) as v", [venda, JSON.stringify(pagamentos), JSON.stringify(cliente), chave("concluir")]));
 const devolver = (s: Sessao, venda: string, itensDevolvidos: object[], reembolsos: object[]) =>
   valor(s, "select public.devolver_itens($1, $2::jsonb, $3::jsonb, $4, $5) as v", [venda, JSON.stringify(itensDevolvidos), JSON.stringify(reembolsos), "Cliente desistiu", chave("dev")]);
 const cancelar = (s: Sessao, venda: string) => valor<boolean>(s, "select public.cancelar_venda($1, 'Cliente desistiu da compra') as v", [venda]);

@@ -1,6 +1,7 @@
 import type { TipoOperacao } from "@ora5g/dominio/nogle";
 
 import { FalhaDoServico, type obterSessao } from "../../lib/acesso/sessao";
+import { lerPrecosDaOra } from "../../lib/connect/preco-da-ora";
 import { lerReferenciasDaNogle } from "../../lib/connect/referencias";
 import { inicioDaJanela, planoDoServico } from "../../lib/connect/regras";
 import { centavosDoBanco } from "../../lib/dinheiro";
@@ -23,15 +24,17 @@ export async function lerFormulario(sessao: Sessao, tipo: TipoOperacao) {
   // AUD-f: as listas oficiais por tipo e inteiras (páginas de 1.000: a leitura única de antes cortava em 1.000 itens, e uma
   // lista grande podia esconder outra); os serviços pagos dos últimos 7 dias, os mais novos primeiro (até 200); e quais deles já
   // têm operação viva, pelos próprios serviços (não pelas 200 operações mais recentes da loja).
-  const [habilitacoes, referencias, pagos] = await Promise.all([
+  // T3f (ORA-CAT-004): na ativação, também o preço de venda da Ora de cada plano nesta loja (o serviço ATV-<plano> no caixa).
+  const [habilitacoes, referencias, pagos, precosDaOra] = await Promise.all([
     supabase.from("connect_habilitacoes").select("tipo, habilitada"),
     lerReferenciasDaNogle(supabase, ["plano", "cidade", "ddd", "operadora"]),
     // CONNECT-f: o nome da variação é o do plano (REC-<plano>, ATV-<plano>): a pessoa vê qual plano foi pago.
     supabase.from("venda_itens").select("id, tipo, preco_unitario_centavos, quantidade, desconto_centavos, variantes(nome, sku), vendas!inner(numero, situacao, unidade_id, concluida_em)")
       .eq("tipo", tipo).eq("vendas.situacao", "concluida").eq("vendas.unidade_id", unidade).gte("vendas.concluida_em", inicioDaJanela(7))
       .order("criado_em", { ascending: false }).order("id", { ascending: false }).limit(200),
+    tipo === "ativacao" ? lerPrecosDaOra(supabase, unidade) : Promise.resolve(new Map<string, never>()),
   ]);
-  if (habilitacoes.error || !referencias || pagos.error) throw new FalhaDoServico("connect_formulario");
+  if (habilitacoes.error || !referencias || pagos.error || !precosDaOra) throw new FalhaDoServico("connect_formulario");
   const usados = pagos.data.length > 0
     ? await supabase.from("connect_operacoes").select("venda_item_id, situacao").eq("unidade_id", unidade).in("venda_item_id", pagos.data.map((p) => p.id))
     : { data: [], error: null };
@@ -40,6 +43,8 @@ export async function lerFormulario(sessao: Sessao, tipo: TipoOperacao) {
   return {
     liberada: habilitacoes.data.some((h) => h.tipo === tipo && h.habilitada),
     lista: (t: string) => (Object.hasOwn(referencias, t) ? referencias[t as keyof typeof referencias] : []),
+    /** T3f: o preço da Ora do plano nesta loja (só na ativação; null: o plano sem preço no caixa). */
+    precoDaOra: (codigo: string) => precosDaOra.get(codigo)?.preco_centavos ?? null,
     // AUD-f: cada serviço pago com o plano dele (o código do produto), para a tela oferecer só os do plano escolhido.
     pagosLivres: pagos.data.filter((p) => !ocupados.has(p.id)).map((p): OpcaoDePago => ({
       id: p.id,

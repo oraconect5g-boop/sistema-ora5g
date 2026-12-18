@@ -105,6 +105,30 @@ export function lerRepassesAtrasados(dado: unknown): RepassesAtrasados {
     if (!ehUuid(unidadeId)) throw new RespostaInesperada("por_loja");
     return { unidadeId, nome: texto(l, "nome"), abertas: contagem(l, "abertas"), atrasadas: contagem(l, "atrasadas"), valorAtrasado: inteiro(l, "valor_atrasado") };
   });
+  // A consulta agrega a mesma lista de contas por unidade. Um total de rede correto
+  // ainda pode ocultar duplicação ou atribuição à unidade errada.
+  const porUnidade = new Map<string, { abertas: number; atrasadas: number; valor: number }>();
+  const ids = new Set<string>();
+  let maior = 0;
+  for (const c of contas) {
+    if (ids.has(c.id)) throw new RespostaInesperada("contas");
+    ids.add(c.id);
+    const somaLoja = porUnidade.get(c.unidadeId) ?? { abertas: 0, atrasadas: 0, valor: 0 };
+    somaLoja.abertas++;
+    if (c.estado === "atrasada") {
+      somaLoja.atrasadas++;
+      somaLoja.valor += c.valor;
+      maior = Math.max(maior, c.atraso ?? 0);
+    }
+    porUnidade.set(c.unidadeId, somaLoja);
+  }
+  if (maior !== totais.maiorAtraso) throw new RespostaInesperada("maior_atraso");
+  for (const loja of porLoja) {
+    const s = porUnidade.get(loja.unidadeId);
+    if (!s || s.abertas !== loja.abertas || s.atrasadas !== loja.atrasadas || s.valor !== loja.valorAtrasado) throw new RespostaInesperada("por_loja");
+    porUnidade.delete(loja.unidadeId);
+  }
+  if (porUnidade.size) throw new RespostaInesperada("por_loja");
   return { hoje, prazos, podeDefinirPrazo: booleano(dado, "pode_definir_prazo"), totais, porLoja, contas };
 }
 

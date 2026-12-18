@@ -123,7 +123,10 @@ describe("/produtos", () => {
 
   it("dono (altera preço): vê a política de desconto de cada categoria", async () => {
     cenario.permissoes = new Set(["catalogo.gerir", "preco.alterar"]);
-    expect(await tela()).toContain("Gravar política de desconto");
+    const t = await tela();
+    expect(t).toContain("Gravar política de desconto");
+    expect(t).toContain("sem política · desconto exige aprovação");
+    expect(t).not.toContain("desconto desligado (sem política)");
   });
 });
 

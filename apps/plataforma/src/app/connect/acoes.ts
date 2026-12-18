@@ -9,6 +9,7 @@ import { ehTipoOperacao, type TipoOperacao } from "@ora5g/dominio/nogle";
 import { ehUuid } from "../../lib/acesso/regras";
 import { obterSessao } from "../../lib/acesso/sessao";
 import { documentoParaBuscar, erroDoCadastro, lerRespostaDoCadastro, type ErroDoCadastro, type EstadoDoCadastro } from "../../lib/connect/cadastro-da-nogle";
+import { cepParaBuscar, erroDoCep, lerRespostaDoCep, type ErroDoCep, type EstadoDoCep } from "../../lib/connect/cep";
 import { erroDoConnect, lerPedido } from "../../lib/connect/regras";
 import type { Json } from "../../lib/supabase/tipos-banco";
 
@@ -30,20 +31,26 @@ export async function registrarOperacao(dados: FormData) {
   const lido = lerPedido(tipo, dados);
   if (!lido.ok) redirect(`${TELA_DO_TIPO[tipo]}?erro=${lido.erro}`);
   const { supabase } = await obterSessao({ exigirLoja: true });
-  const { error } = await supabase.rpc("connect_registrar", { p_tipo: tipo, p_pedido: lido.pedido as Json, p_chave: chaveDe(dados) });
-  voltar(error, "registrada", TELA_DO_TIPO[tipo]);
+  const { data, error } = await supabase.rpc("connect_registrar", { p_tipo: tipo, p_pedido: lido.pedido as Json, p_chave: chaveDe(dados) });
+  if (error) voltar(error, "registrada", TELA_DO_TIPO[tipo]);
+  // A operação recém-registrada abre na lista enquanto o servidor consulta a Nogle.
+  redirect(ehUuid(data) ? `/connect?ok=registrada&op=${data}#op-${data}` : "/connect?ok=registrada");
 }
 
-export async function cancelarOperacao(dados: FormData) {
+
+// T4c (ORA-CONNECT-003; a decisão do dono de 15/12/2026): o dono encerra a recarga pelo Pix da Nogle (LINK) que a Nogle
+// aceitou e o cliente não pagou, com o que conferiu na Nogle. Nada encerra sozinho, sem prazo; o banco confere de novo quem
+// pede, a operação e o motivo (connect_encerrar_recarga_nao_paga, migration 20261218101642).
+export async function encerrarRecargaNaoPaga(dados: FormData) {
   const operacao = dados.get("operacao");
   const motivo = dados.get("motivo");
   if (!ehUuid(operacao)) redirect("/connect?erro=dados");
-  if (typeof motivo !== "string" || motivo.trim().length < 3) redirect("/connect?erro=motivo");
+  if (typeof motivo !== "string" || motivo.trim().length < 10 || motivo.trim().length > 300) redirect("/connect?erro=conferencia_na_nogle");
   const { supabase } = await obterSessao({ exigirLoja: true });
-  const { error } = await supabase.rpc("connect_cancelar", { p_operacao: operacao, p_motivo: motivo.trim() });
-  // A recusa do cancelamento não confirma se a operação foi enviada ou paga.
-  if (error?.code === "22023") redirect("/connect?erro=cancelamento_nao_confirmado");
-  voltar(error, "cancelada");
+  const { error } = await supabase.rpc("connect_encerrar_recarga_nao_paga", { p_operacao: operacao, p_motivo: motivo.trim() });
+  if (error?.code === "42501") redirect("/connect?erro=so_o_dono_encerra");
+  if (error?.code === "22023") redirect("/connect?erro=encerramento_nao_feito");
+  voltar(error, "encerrada");
 }
 
 export async function resolverOperacao(dados: FormData) {
@@ -96,4 +103,27 @@ export async function descartarCadastroDaNogle(consulta: string): Promise<void> 
   if (!ehUuid(String(consulta))) return;
   const { supabase } = await obterSessao({ exigirLoja: true });
   await supabase.rpc("connect_cadastro_da_nogle_descartar", { p_consulta: consulta });
+}
+
+// T3d (ORA-CONNECT-007): a conferência do CEP no passo do cliente da ativação, chamada pelo assistente (não por formulário). É a
+// consulta validar_cep do "Consultar linha": o banco (connect_consultar) confere quem pede, a loja, os 8 dígitos e o limite de
+// consultas por hora; o worker do servidor pergunta à Nogle e grava a resposta, que só quem pediu lê (a política de
+// connect_consultas). A resposta traz o nome da cidade e a UF; o código da cidade sai da lista oficial, na tela.
+export async function pedirConferenciaDoCep(cep: string, chave: string): Promise<{ ok: true; consulta: string } | { ok: false; erro: ErroDoCep }> {
+  const c = cepParaBuscar(cep);
+  if (!c) return { ok: false, erro: "cep" };
+  if (!ehUuid(String(chave))) return { ok: false, erro: "falha" };
+  const { supabase } = await obterSessao({ exigirLoja: true });
+  const { data, error } = await supabase.rpc("connect_consultar", { p_tipo: "validar_cep", p_chave: chave, p_parametro: c });
+  if (error || typeof data !== "string") return { ok: false, erro: erroDoCep(error) };
+  return { ok: true, consulta: data };
+}
+
+export async function lerConferenciaDoCep(consulta: string): Promise<EstadoDoCep> {
+  if (!ehUuid(String(consulta))) return { estado: "falhou", mensagem: "Não foi possível conferir o CEP agora." };
+  const { supabase } = await obterSessao({ exigirLoja: true });
+  const { data, error } = await supabase.from("connect_consultas").select("situacao, resposta, mensagem")
+    .eq("id", consulta).eq("tipo", "validar_cep").maybeSingle();
+  if (error) return { estado: "falhou", mensagem: "Não foi possível ler a conferência do CEP agora." };
+  return lerRespostaDoCep(data);
 }

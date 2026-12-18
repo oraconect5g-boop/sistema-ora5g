@@ -32,6 +32,7 @@ const ASSUNTOS: Record<string, string> = {
   venda_anexos: "Documento da venda", venda_retornos: "Retorno da venda", whatsapp_envios: "Envio pelo WhatsApp",
   connect_pdvs: "PDV da Nogle", devolucao_estornos_asaas: "Estorno da devolução pela Asaas", loja_pagamentos: "Pagamento pelo site",
   repasses_das_financeiras: "Repasse da financeira", whatsapp_conversa_eventos: "Evento da conversa do WhatsApp",
+  locacao_planos: "Plano de locação", locacao_contratos: "Contrato de locação", locacao_parcelas: "Parcela da locação",
 };
 const OPERACOES: Record<string, string> = {
   criado: "criado", alterado: "alterado", removido: "removido", encerrado: "encerrado", bloqueado: "bloqueado", desbloqueado: "desbloqueado",
@@ -57,6 +58,7 @@ const ESPECIAIS: Record<string, string> = {
   "cliente.documento_na_nota": "Usou o documento do cliente na nota",
   "nota.dados_para_emitir": "Abriu os dados para emitir a nota",
   "notas_pedidos.destinatario_conferido": "Confirmou o destinatário da nota",
+  "connect_operacoes.link_nao_pago_encerrada": "Encerrou a recarga pelo Pix da Nogle que não foi paga",
   "os.contato_whatsapp": "Abriu o WhatsApp do cliente da OS",
   "loja_reserva.contato_revelado": "Mostrou o contato de uma reserva do site",
   "ia.ajustes": "Mudou os ajustes da IA",

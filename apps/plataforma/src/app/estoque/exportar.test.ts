@@ -172,7 +172,7 @@ describe("planilhas do estoque pela rota (FIN-009b)", () => {
     expect(linhas[1]?.[2]).toBe("2 itens");
     expect(linhas.slice(5)).toEqual([
       ["Santa Cândida (teste)", "CAP-0001", "Capa modelo 0001", "351234567890001", null, null, null, "Disponível", "Novo", expect.closeTo(46_327.5, 6)],
-      ["Santa Cândida (teste)", "CAP-0001", "Capa modelo 0001", null, null, "89550100123456789012", null, "Reservado (numa venda)", "Seminovo", expect.closeTo(46_327.5, 6), expect.closeTo(46_340.9375, 6)],
+      ["Santa Cândida (teste)", "CAP-0001", "Capa modelo 0001", null, null, "89550100123456789012", null, "Reservado (indisponível)", "Seminovo", expect.closeTo(46_327.5, 6), expect.closeTo(46_340.9375, 6)],
     ]);
     // o item vendido (fora do estoque) e o da outra loja não entram
     expect(JSON.stringify(linhas)).not.toContain("351234567890003");
@@ -186,7 +186,7 @@ describe("planilhas do estoque pela rota (FIN-009b)", () => {
     // o BOM fica (o Excel em português lê o arquivo como UTF-8); r.text() o tiraria
     const csv = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await r.arrayBuffer());
     expect(csv.startsWith("﻿Estoque;Aparelhos e chips;Santa Cândida (teste)\r\n")).toBe(true);
-    expect(csv).toContain("\r\nSanta Cândida (teste);CAP-0001;Capa modelo 0001;;;89550100123456789012;;Reservado (numa venda);Seminovo;01/11/2026 12:00;14/11/2026 22:30");
+    expect(csv).toContain("\r\nSanta Cândida (teste);CAP-0001;Capa modelo 0001;;;89550100123456789012;;Reservado (indisponível);Seminovo;01/11/2026 12:00;14/11/2026 22:30");
   });
 
   it("leitura completa: 1.200 saldos saem inteiros, em páginas abaixo do teto da API", async () => {

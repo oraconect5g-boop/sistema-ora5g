@@ -13,7 +13,7 @@ export type QrAConferir = { id: string; qr_id: string; valor_centavos: number; s
 export type BancoDoCaixa = {
   caixaSituacao(pronto: boolean, motivo: string | null): Promise<boolean>;
   caixaACriar(limite: number): Promise<QrACriar[]>;
-  caixaQrRegistrar(pix: string, qrId: string, copiaECola: string, imagem: string, expiraEm: string): Promise<string>;
+  caixaQrRegistrar(pix: string, qrId: string, copiaECola: string | null, imagem: string | null, expiraEm: string): Promise<string>;
   caixaCriacaoFalhou(pix: string, motivo: string, definitiva: boolean): Promise<string>;
   caixaAConferir(limite: number): Promise<QrAConferir[]>;
   caixaConsultaAplicar(pix: string, consulta: { qr_id: string } & ConsultaDoQr): Promise<string>;
@@ -66,24 +66,41 @@ export async function criarQrs(banco: BancoDoCaixa, asaas: AsaasDoCaixa, chavePi
 export async function conferirQrs(banco: BancoDoCaixa, asaas: AsaasDoCaixa, resumo: ResumoDoCaixa, limite = 20) {
   for (const item of await banco.caixaAConferir(limite)) {
     const consulta = await asaas.cobrancasDoQr(item.qr_id);
-    if (consulta === "falha") continue;
+    if (typeof consulta === "string") continue;
     resumo.qr_conferidos += 1;
     const resultado = await banco.caixaConsultaAplicar(item.id, { qr_id: item.qr_id, ...consulta });
     if (resultado === "confirmado") resumo.qr_pagos += 1;
-    // A venda desistiu e ninguém pagou: o QR sai da Asaas agora.
-    if (resultado === "pode_excluir" && (await asaas.excluirQr(item.qr_id))) {
-      await banco.caixaQrExcluido(item.id);
-      resumo.qr_excluidos += 1;
+    if (resultado === "pode_excluir" && consulta.situacao === "nenhum") {
+      await excluirEReconsultar(banco, asaas, resumo, item);
     }
   }
+}
+
+type QrDaFila = { id: string; qr_id: string };
+
+// Só uma leitura completa e vazia permite prosseguir. Uma confirmação tardia
+// segue a mesma validação de valor e estado da venda que a consulta normal.
+async function semCobranca(banco: BancoDoCaixa, asaas: AsaasDoCaixa, resumo: ResumoDoCaixa, item: QrDaFila) {
+  const consulta = await asaas.cobrancasDoQr(item.qr_id);
+  if (typeof consulta === "string") return false;
+  if (consulta.situacao === "nenhum") return true;
+  const resultado = await banco.caixaConsultaAplicar(item.id, { qr_id: item.qr_id, ...consulta });
+  if (resultado === "confirmado") resumo.qr_pagos += 1;
+  return false;
+}
+
+async function excluirEReconsultar(banco: BancoDoCaixa, asaas: AsaasDoCaixa, resumo: ResumoDoCaixa, item: QrDaFila) {
+  if (!(await asaas.excluirQr(item.qr_id))) return;
+  if (!(await semCobranca(banco, asaas, resumo, item))) return;
+  await banco.caixaQrExcluido(item.id);
+  resumo.qr_excluidos += 1;
 }
 
 /** Passo 4. O QR que não saiu fica para a próxima rodada. */
 export async function excluirQrs(banco: BancoDoCaixa, asaas: AsaasDoCaixa, resumo: ResumoDoCaixa, limite = 20) {
   for (const item of await banco.caixaAExcluir(limite)) {
-    if (await asaas.excluirQr(item.qr_id)) {
-      await banco.caixaQrExcluido(item.id);
-      resumo.qr_excluidos += 1;
+    if (await semCobranca(banco, asaas, resumo, item)) {
+      await excluirEReconsultar(banco, asaas, resumo, item);
     }
   }
 }

@@ -3,10 +3,13 @@
 // que filtra pela loja do saldo embutido, conta no "banco" e corta cada resposta no teto de 1.000 linhas.
 // Dados fictícios.
 import { isValidElement, type ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const LOJA = "00000000-0000-4000-8000-0000000000cc";
 const OUTRA = "00000000-0000-4000-8000-0000000000dd";
+const DEPOSITO = "00000000-0000-4000-8000-0000000000ee";
+/** T5d: as lojas físicas e o depósito ativos da rede, como public.disponibilidade_na_rede_em_lote devolve (o DEFEITOS não vem). */
+const LOJAS_DA_REDE = [[LOJA, "Santa Cândida (teste)"], [OUTRA, "Loja Centro (teste)"], [DEPOSITO, "Depósito (teste)"]] as const;
 type Linha = Record<string, unknown>;
 const cenario = vi.hoisted(() => ({
   variantes: [] as Record<string, unknown>[],
@@ -16,6 +19,10 @@ const cenario = vi.hoisted(() => ({
   comFuncao: false,
   listaRuim: false,
   chamadasDaLista: [] as Record<string, unknown>[],
+  // T5d: com a função do livre na rede em lote (a migration do T3a) ou sem ela; a falha dela; as variações de cada pedido.
+  comRede: false,
+  erroDaRede: null as { code: string } | null,
+  pedidosDaRede: [] as string[][],
 }));
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
@@ -78,6 +85,16 @@ const supabase = {
         .map((v) => ({ id: v.id, nome: v.nome, sku: v.sku, estoque_minimo: v.estoque_minimo, produto_id: v.produto_id, ...(v.saldos as Record<string, Linha>)[LOJA] }));
       return { data: { total: todas.length, pagina, linhas, fotos: [] }, error: null };
     }
+    // T5d: a função do banco simulada: cada loja física e o depósito ativos, com o livre de cada variação pedida (0 sem saldo).
+    if (nome === "disponibilidade_na_rede_em_lote" && cenario.comRede) {
+      const pedidas = argumentos.p_variantes as string[];
+      cenario.pedidosDaRede.push(pedidas);
+      if (cenario.erroDaRede) return { data: null, error: cenario.erroDaRede };
+      return { data: pedidas.flatMap((id) => LOJAS_DA_REDE.map(([unidade, rotulo]) => {
+        const s = (cenario.variantes.find((v) => v.id === id)?.saldos as Record<string, Linha> | undefined)?.[unidade];
+        return { variante_id: id, unidade_id: unidade, unidade: rotulo, disponivel: s ? Number(s.quantidade) - Number(s.reservado) : 0 };
+      })), error: null };
+    }
     return { data: null, error: { code: "PGRST202" } };
   },
   storage: { from: () => ({ createSignedUrls: async () => ({ data: [], error: null }) }) },
@@ -93,6 +110,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
   }),
 }));
 
+import { LerCodigo } from "../../componentes/LerCodigo";
 import Estoque from "./page";
 
 function texto(v: unknown): string {
@@ -122,6 +140,9 @@ beforeEach(() => {
   cenario.listaRuim = false;
   cenario.chamadasDaLista = [];
   cenario.pedidos = [];
+  cenario.comRede = false;
+  cenario.erroDaRede = null;
+  cenario.pedidosDaRede = [];
   cenario.variantes = [
     ...Array.from({ length: 250 }, (_, n) => variante(n + 1, { [LOJA]: { quantidade: 3, reservado: 1 } })),
     ...Array.from({ length: 30 }, (_, n) => variante(1000 + n, { [OUTRA]: { quantidade: 5, reservado: 0 } })),
@@ -175,5 +196,112 @@ describe.each([["as leituras de antes", false], ["a leitura única do VEL-d", tr
   it("FIN-009b: o saldo leva à planilha da loja inteira (a busca não corta a planilha)", async () => {
     expect(doTipo(await Estoque({ searchParams: Promise.resolve({}) }), "LinksDaPlanilha")).toEqual([{ parte: "saldo", rotulo: "Saldo" }]);
     expect(doTipo(await Estoque({ searchParams: Promise.resolve({ q: "capa" }) }), "LinksDaPlanilha")).toEqual([{ parte: "saldo", rotulo: "Saldo da loja inteira" }]);
+  });
+});
+
+// T5d (ORA-INV-007): ao lado do livre desta loja, o livre no resto da rede, com o critério do Vender (T3a): as lojas físicas e o
+// depósito ativos, sem esta loja; o DEFEITOS nem vem do banco (packages/banco/src/rede-em-lote.test.ts). A busca ganha a câmera.
+describe("T5d: o saldo da loja com o resto da rede ao lado, e a busca com a câmera", () => {
+  type Elemento = ReactElement<Linha>;
+  /** O texto que a pessoa vê (os componentes não são executados: vale o que a página passou a cada um). */
+  function visivel(v: unknown): string {
+    const pedacos: string[] = [];
+    const andar = (x: unknown): void => {
+      if (Array.isArray(x)) x.forEach(andar);
+      else if (typeof x === "string" || typeof x === "number") pedacos.push(String(x));
+      else if (isValidElement<Linha>(x)) {
+        if (typeof x.type === "string") andar(x.props.children);
+        else andar([x.props.titulo, x.props.subtitulo, x.props.children]);
+      }
+    };
+    andar(v);
+    return pedacos.join(" ").replace(/\s+/g, " ").trim();
+  }
+  function elementos(v: unknown): Elemento[] {
+    const achados: Elemento[] = [];
+    const andar = (x: unknown): void => {
+      if (Array.isArray(x)) x.forEach(andar);
+      else if (isValidElement<Linha>(x)) {
+        achados.push(x);
+        andar(x.props.children);
+      }
+    };
+    andar(v);
+    return achados;
+  }
+  const idDe = (n: number) => `00000000-0000-4000-9000-${String(n).padStart(12, "0")}`;
+  const abrir = async (parametros: Record<string, string> = {}) => (await Estoque({ searchParams: Promise.resolve(parametros) })) as ReactElement;
+  /** A linha do saldo de um produto: o que ela diz e para onde vai o link da rede. */
+  const linhaDe = (arvore: unknown, nome: string) => {
+    const linha = elementos(arvore).find((e) => e.type === "li" && visivel(e).startsWith(`${nome} `));
+    const rede = elementos(linha).find((e) => typeof e.props.href === "string" && /rede/.test(visivel(e)));
+    return { texto: visivel(linha), href: rede?.props.href, prefetch: rede?.props.prefetch };
+  };
+
+  beforeEach(() => {
+    cenario.comFuncao = true;
+    cenario.comRede = true;
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("cada linha: o livre aqui e, ao lado, o livre no resto da rede, que abre o Onde tem; a página inteira numa leitura, em partes de 40", async () => {
+    // A capa 1: 2 livres aqui (3 − 1), 4 na Loja Centro (5 − 1) e 2 no depósito; a capa 2 só tem aqui.
+    cenario.variantes[0] = variante(1, { [LOJA]: { quantidade: 3, reservado: 1 }, [OUTRA]: { quantidade: 5, reservado: 1 }, [DEPOSITO]: { quantidade: 2, reservado: 0 } });
+    const arvore = await abrir();
+    expect(linhaDe(arvore, "Capa modelo 0001")).toEqual({
+      texto: "Capa modelo 0001 CAP-0001 · 1 reservado 2 livre(s) aqui · 6 no resto da rede", href: `/estoque?variante=${idDe(1)}#onde-tem`, prefetch: false,
+    });
+    expect(linhaDe(arvore, "Capa modelo 0002").texto).toBe("Capa modelo 0002 CAP-0002 · 1 reservado 2 livre(s) aqui · 0 no resto da rede");
+    // Os 100 produtos da página numa leitura: partes de 40, todas ao mesmo tempo (lib/estoque/rede.ts).
+    expect(cenario.pedidosDaRede.map((p) => p.length)).toEqual([40, 40, 20]);
+    expect(cenario.pedidosDaRede.flat()).toEqual(Array.from({ length: 100 }, (_, n) => idDe(n + 1)));
+    // Na página 3, só os 50 dela; o link guarda a página da lista.
+    cenario.pedidosDaRede = [];
+    const terceira = await abrir({ pagina: "3" });
+    expect(cenario.pedidosDaRede.map((p) => p.length)).toEqual([40, 10]);
+    expect(linhaDe(terceira, "Capa modelo 0201").href).toBe(`/estoque?pagina=3&variante=${idDe(201)}#onde-tem`);
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it("com busca, as linhas achadas também trazem o resto da rede, e o link guarda a busca", async () => {
+    cenario.variantes[41] = variante(42, { [LOJA]: { quantidade: 1, reservado: 0 }, [DEPOSITO]: { quantidade: 7, reservado: 2 } });
+    const arvore = await abrir({ q: "cap-0042" });
+    expect(linhaDe(arvore, "Capa modelo 0042")).toEqual({
+      texto: "Capa modelo 0042 CAP-0042 1 livre(s) aqui · 5 no resto da rede", href: `/estoque?q=cap-0042&variante=${idDe(42)}#onde-tem`, prefetch: false,
+    });
+    expect(cenario.pedidosDaRede).toEqual([[idDe(42)]]);
+  });
+
+  it("a leitura da rede falha: a lista segue como antes, com o link na rede e sem número inventado; a função ausente nem fica registrada", async () => {
+    cenario.erroDaRede = { code: "57014" };
+    let arvore = await abrir();
+    expect(linhaDe(arvore, "Capa modelo 0001")).toEqual({ texto: "Capa modelo 0001 CAP-0001 · 1 reservado 2 livre(s) aqui · na rede", href: `/estoque?variante=${idDe(1)}#onde-tem`, prefetch: false });
+    expect(visivel(arvore)).not.toContain("no resto da rede");
+    expect(vi.mocked(console.error).mock.calls).toEqual([["estoque: falha ao ler o livre na rede", { codigo: "57014" }]]);
+    vi.mocked(console.error).mockClear();
+    // O banco sem a migration do T3a (PGRST202): o mesmo, sem registro.
+    cenario.comRede = false;
+    arvore = await abrir();
+    expect(linhaDe(arvore, "Capa modelo 0001").texto).toBe("Capa modelo 0001 CAP-0001 · 1 reservado 2 livre(s) aqui · na rede");
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it("a busca tem o botão e a câmera: o código lido vai para o campo e a busca é enviada; no celular, o campo fica com a linha inteira", async () => {
+    const busca = elementos(await abrir()).find((e) => e.props.role === "search");
+    expect(busca?.props.action).toBe("/estoque");
+    const dela = elementos(busca);
+    expect(dela.filter((e) => e.type === "input").map((e) => ({ id: e.props.id, name: e.props.name }))).toEqual([{ id: "busca-estoque", name: "q" }]);
+    expect(dela.filter((e) => e.type === LerCodigo).map((e) => e.props)).toEqual([{ alvo: "busca-estoque" }]);
+    // A câmera fica entre o campo e o Buscar, como no Vender.
+    const camera = dela.findIndex((e) => e.type === LerCodigo);
+    const buscar = dela.findIndex((e) => e.props.type === "submit");
+    expect(camera).toBeGreaterThan(dela.findIndex((e) => e.type === "label"));
+    expect(camera).toBeLessThan(buscar);
+    expect(visivel(dela[buscar])).toBe("Buscar");
+    // No celular o campo fica com a linha inteira e os botões descem: a base do rótulo não pode ser zero (flex-1).
+    const classes = String(dela.find((e) => e.type === "label")?.props.className).split(" ");
+    expect(classes).toEqual(expect.arrayContaining(["grow", "basis-56"]));
+    expect(classes).not.toContain("flex-1");
   });
 });

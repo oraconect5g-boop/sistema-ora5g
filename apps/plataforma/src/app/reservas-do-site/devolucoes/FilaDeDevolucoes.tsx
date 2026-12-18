@@ -98,7 +98,7 @@ function CartaoDaDevolucao({ d }: { d: DevolucaoDoSite }) {
               </li>
             ))}
           </ul>
-          {conferindo && <p className="mt-1 text-xs text-suave">A unidade só volta ao estoque quando o gerente aprova o reembolso. Se a unidade trazida não for a vendida, o gerente recusa, com o motivo.</p>}
+          {conferindo && <p className="mt-1 text-xs text-suave">A unidade só volta ao estoque quando o gerente aprova o reembolso. Se estiver avariada, fica bloqueada na loja até decisão da gerência. Se a unidade trazida não for a vendida, o gerente recusa, com o motivo.</p>}
         </div>
       )}
 

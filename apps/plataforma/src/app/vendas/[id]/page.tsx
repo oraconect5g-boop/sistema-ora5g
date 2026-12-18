@@ -232,7 +232,7 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
       )}
       {erroCliente && <Aviso tom="perigo">{ERROS_DO_CLIENTE[erroCliente]}</Aviso>}
       {textoDoParametro(parametros.devolvida) && <Aviso tom="sucesso">Devolução nº {textoDoParametro(parametros.devolvida)} registrada: estoque e caixa atualizados.{textoDoParametro(parametros.vale) ? ` Vale-troca nº ${textoDoParametro(parametros.vale)} criado: informe esse número no pagamento da nova venda.` : ""}</Aviso>}
-      {textoDoParametro(parametros.nota) === "pedida" && <Aviso tom="sucesso">Nota pedida: aparece na fila do dono e do gerente.</Aviso>}
+      {textoDoParametro(parametros.nota) === "pedida" && <Aviso tom="sucesso">Nota pedida: aparece na fila do dono.</Aviso>}
       {textoDoParametro(parametros.nota) === "corrigida" && <Aviso tom="sucesso">Correção enviada: o pedido voltou para a fila.</Aviso>}
       {textoDoParametro(parametros.nota)?.startsWith("documento_") && <Aviso tom="sucesso">Documento da nota guardado em privado; ele fica disponível para a loja e para o envio ao cliente.</Aviso>}
       {textoDoParametro(parametros.nota) === "whatsapp" && <Aviso tom="sucesso">Envio pedido: a nota está na fila do WhatsApp oficial. O estado abaixo muda só com a resposta do WhatsApp.</Aviso>}
@@ -472,7 +472,7 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
               )}
               <label className="text-xs font-medium">Nome na nota (opcional)<input name="nome" maxLength={120} className={campo} /></label>
               <label className="text-xs font-medium">CPF ou CNPJ na nota (opcional)<input name="documento" inputMode="numeric" autoComplete="off" className={campo} /></label>
-              <p className="text-xs text-suave sm:col-span-2">O pedido vai para a fila do dono e do gerente; o CPF e o endereço ficam guardados só até a emissão.</p>
+              <p className="text-xs text-suave sm:col-span-2">O pedido vai para a fila do dono; o CPF e o endereço ficam guardados só até a emissão.</p>
               <div><Botao type="submit" tamanho="sm">Pedir nota fiscal</Botao></div>
             </form>
             </>
@@ -586,7 +586,7 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
         </Cartao>
       )}
       {retornos.data.length > 0 && (
-        <Cartao titulo="Itens a receber de volta" subtitulo="O item só volta ao estoque conferido: IMEI/ICCID e condição." icone={PackageCheck}>
+        <Cartao titulo="Itens a receber de volta" subtitulo="Confira o IMEI ou ICCID e a condição. O avariado fica bloqueado na loja até decisão da gerência." icone={PackageCheck}>
           <ul className="divide-y divide-borda text-sm">
             {retornos.data.map((r) => {
               const itemVendido = itens.data.find((i) => i.id === r.venda_item_id);
@@ -637,6 +637,10 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
                 </li>
               ))}
             </ul>
+            {/* ORA-INV-010 (15/12): o banco põe o avariado numa transferência para o DEFEITOS da rede. */}
+            {restantes.some((i) => FISICOS.has(i.tipo)) && (
+              <p className="text-xs text-suave">O item devolvido como avariado não volta para a venda: fica reservado nesta loja numa transferência para o DEFEITOS, que segue em <Link href="/transferencias" className="font-semibold text-acao">Transferências</Link>.</p>
+            )}
             <p className="text-xs text-suave">O valor devolvido é o preço do item menos a parte do desconto. Reembolse nos meios que a venda usou (até o que cada um pagou) ou em vale-troca para uma nova venda. Dinheiro sai do SEU caixa; cartão e Pix ficam como estorno a confirmar com o comprovante.</p>
             {[1, 2, 3].map((n) => (
               <div key={n} className="grid grid-cols-2 gap-2">

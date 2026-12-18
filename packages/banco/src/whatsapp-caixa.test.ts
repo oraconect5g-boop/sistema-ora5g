@@ -8,7 +8,8 @@ import type { PGlite } from "@electric-sql/pglite";
 import { createHash } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import {cat,montarCatalogo} from "./cenario-catalogo";
+import { comDigitoLuhn, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 
 let db: PGlite;
@@ -475,4 +476,54 @@ describe("o histórico do cliente e a retenção (ORA-WHATS-004)", () => {
     expect(await codigo(outraRede, "select public.atendimento_ajustar($1::jsonb)", [JSON.stringify({ numero: NUMERO })])).toBe("22023");
     expect(await valor<{ numero: unknown; numeros_livres: unknown[] }>(outraRede, "select public.atendimento_ajustes() as v")).toMatchObject({ numero: null, numeros_livres: [] });
   });
+});
+
+it("visão consolidada do dono em outra loja, sem liberar atribuição ou dados entre redes", async () => {
+  await ligar({ lojaPadrao: ids.lojaA });
+  await aplicar([mensagem("Pedido da loja A", { wa_id: "5541999990003", usuario: "BR.0000ficticio3", nome: "Bia" })]);
+  const c = (await conversaDo("5541999990003"))!;
+  const dono = await naLoja(ids.dono,ids.lojaB);
+  const fora = await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg);
+  const sql = "select public.atendimento_rede(0,$1) as v";
+  expect(await valor(dono,sql,[null])).toMatchObject([{id:c.id,turno:false, mensagens:[{ texto:"Pedido da loja A" }]}]);
+  expect(await valor(dono,sql,[c.id])).toMatchObject([{id:c.id,loja:"Loja A"}]);
+  expect(await codigo(dono,"select public.atendimento_conversa($1)",[c.id])).toBe("P0002");
+  expect(await valor(fora,sql,[null])).toEqual([]);
+  expect(await codigo(fora,sql,[c.id])).toBe("P0002");
+  const enviar="select public.atendimento_responder_rede($1,$2,$3,$4) as v";
+  const args=[ids.lojaA,c.id,"Posso ajudar?","form:resposta-rede"];
+  expect(await codigo(fora,enviar,args)).toBe("42501");
+  expect(await codigo(dono,enviar,[ids.lojaB,...args.slice(1)])).toBe("P0002");
+  for(const u of [ids.gerenteB,ids.vendedorAB]) expect(await codigo(await naLoja(u,ids.lojaB),enviar,args)).toBe("42501");
+  const enviado=await valor(dono,enviar,args);
+  expect(await valor(dono,enviar,args)).toBe(enviado);
+  expect(await codigo(dono,enviar,[ids.lojaA,c.id,"Texto diferente",args[3]])).toBe("OR004");
+  expect(await valor(dono,"select public.unidade_atual() as v")).toBe(ids.lojaB);
+  expect(await valor(dono,sql,[c.id])).toMatchObject([{unidade_resposta:ids.lojaA,turno:false,janela:true}]);
+  await db.query("update privado.whatsapp_conversas set ultima_entrada_em=now()-interval '25 hours' where id=$1",[c.id]);
+  expect(await codigo(dono,enviar,[ids.lojaA,c.id,"Oi","form:outra-resposta"])).toBe("OR071");
+  expect(await codigo(dono,"select public.atendimento_rede(-1)")).toBe("22023");
+  for(const u of [ids.gerenteB,ids.vendedorAB]) expect(await codigo(await naLoja(u,ids.lojaB),sql,[null])).toBe("42501");
+});
+
+it.each(["valida","encerrada","revogada","expirada"])("aviso da encomenda com reserva %s", async (caso) => {
+  await montarCatalogo(db);
+  const dono=await ligar({lojaPadrao:ids.lojaB});
+  const vendedor=await naLoja(ids.vendedorAB,ids.lojaB);
+  const cliente=await carla(["servico"]);
+  const modelo={nome:"encomenda_disponivel",idioma:"pt_BR",id:"9876",categoria:"UTILITY",situacao:"APPROVED",formato:"NAMED",
+    corpo:"Olá {{cliente}}, {{produto}} na loja {{loja}} até {{validade}}.",parametros:["cliente","produto","loja","validade"],cabecalho:"nenhum",extras_com_variavel:false};
+  await comoWorker("select public.whatsapp_worker_modelos($1, $2::jsonb) as v",[NUMERO,JSON.stringify([modelo])]);
+  await valor(dono,"select public.atendimento_modelo_finalidade($1,'pedido') as v",[(await db.query<{id:string}>("select id from privado.whatsapp_modelos where nome='encomenda_disponivel'")).rows[0]?.id]);
+  const id=await valor(vendedor,"select public.encomenda_registrar($1,'CHI-0001',gen_random_uuid()) as v",[cliente]);
+  await db.query("select privado.registrar_item_serializado($1,$2,null,null,$3,'entrada_importacao','teste:reposicao')",[ids.lojaB,cat.chip,comDigitoLuhn("895510000000000002")]);
+  const reservar="select public.encomenda_reservar($1) as v";
+  await db.exec("set constraints all immediate");
+  expect((await db.query("select situacao from privado.whatsapp_mensagens where chave=$1",["encomenda:"+id])).rows).toEqual([{situacao:"na_fila"}]);
+  expect(await valor(vendedor,reservar,[id])).toBe("registrada");
+  if(caso==="encerrada")await valor(vendedor,"select public.encomenda_encerrar($1) as v",[id]);
+  if(caso==="revogada")await valor(vendedor,"select public.cliente_consentir($1,'whatsapp','servico',false,'loja') as v",[cliente]);
+  if(caso==="expirada")await db.query("update public.estoque_reservas set expira_em=now()-interval '1 min',criado_em=now()-interval '25 hours' where id=(select reserva_id from privado.encomendas where id=$1)",[id]);
+  const lote=await comoWorker("select public.whatsapp_worker_saidas($1,10) as v",[NUMERO]);
+  expect(lote).toHaveLength(caso==="valida"?1:0);
 });

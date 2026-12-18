@@ -11,7 +11,7 @@ const SEM_COLUNA = new Set(["42703", "PGRST204"]);
 export const POR_PAGINA = 50;
 
 // L12c: "prontas" = conserto concluído e o aparelho de volta na loja, esperando a cobrança no PDV e a entrega.
-export const VISOES = { abertas: "Abertas", na_loja: "Na loja", prontas: "Prontas para entregar", fora: "Com o técnico", encerradas: "Encerradas" } as const;
+export const VISOES = { abertas: "Abertas", na_loja: "Na loja", prontas: "Prontas para entregar", fora: "Fora da loja", tecnico: "Com o técnico", transito: "Em trânsito", encerradas: "Encerradas" } as const;
 export type Visao = keyof typeof VISOES;
 export const ehVisao = (v: unknown): v is Visao => typeof v === "string" && Object.hasOwn(VISOES, v);
 const FORA: Local[] = ["a_caminho_do_tecnico", "com_tecnico", "a_caminho_da_loja"];
@@ -37,6 +37,8 @@ export async function listarOrdens(supabase: Cliente, visao: Visao, pagina: numb
   else consulta = consulta.eq("situacao", "aberta");
   if (visao === "na_loja") consulta = consulta.eq("local", "loja");
   if (visao === "prontas") consulta = consulta.eq("local", "loja").eq("servico", "concluido");
+  if (visao === "tecnico") consulta = consulta.eq("local", "com_tecnico");
+  if (visao === "transito") consulta = consulta.in("local", ["a_caminho_do_tecnico", "a_caminho_da_loja"]);
   if (visao === "fora") consulta = consulta.in("local", FORA);
   const ordenada = visao === "encerradas"
     ? consulta.order("encerrada_em", { ascending: false }).order("id")

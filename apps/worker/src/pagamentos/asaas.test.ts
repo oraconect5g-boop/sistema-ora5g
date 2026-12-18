@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import { ambienteDaChaveDaAsaas } from "@ora5g/dominio/integracoes";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { conferirAvisoPix, enviarPixCarteira, processarAdesaoTeste } from "./pix-carteira.ts";
 import { transporteHttp } from "../connect/transporte.ts";
 import { centavosDe, ClienteAsaas, EVENTOS_DO_AVISO, lerPagamentoDaAsaas, situacaoDaAsaas } from "./asaas.ts";
 
@@ -212,22 +213,66 @@ describe("o Pix do caixa na Asaas (PAY-015a)", () => {
     expect(await cliente().criarQrEstatico(QR)).toEqual({ tipo: "desconhecido", motivo: "resposta da Asaas fora da forma" });
   });
 
-  it("as cobranças do QR (o filtro pixQrCodeId): paga, estornada, nenhuma (ou só pendente), e o fora do normal como desconhecida", async () => {
+  it("aceita imagem ou payload sozinho; recusa os dois ausentes ou qualquer formato fornecido inválido",async()=>{
+    for (const [corpo,esperado] of [
+      [{id:"qr_payload",payload:COPIA},{id:"qr_payload",copiaECola:COPIA,imagem:null}],
+      [{id:"qr_imagem",encodedImage:IMAGEM},{id:"qr_imagem",copiaECola:null,imagem:IMAGEM}],
+    ]) {responder=json(200,corpo);expect(await cliente().criarQrEstatico(QR)).toEqual({tipo:"criado",qr:esperado});}
+    for(const corpo of [{id:"qr_vazio"},{id:"qr_vazio",payload:null,encodedImage:null},
+      {id:"qr_ruim",payload:COPIA,encodedImage:"!"},{id:"qr_ruim",encodedImage:IMAGEM,payload:"x"},
+      {id:"qr_ruim",payload:""},{id:"qr_ruim",payload:123}]){
+      responder=json(200,corpo);expect((await cliente().criarQrEstatico(QR)).tipo).toBe("desconhecido");
+    }
+  });
+
+  it("as cobranças do QR: paga, estornada, nenhuma, pendente e divergências", async () => {
     const cobranca = (id: string, status: string, value = 79.9) => ({ object: "payment", id, status, value, billingType: "PIX", pixQrCodeId: "qr1", deleted: false });
-    responder = json(200, { object: "list", hasMore: false, totalCount: 1, data: [cobranca("pay_1", "RECEIVED")] });
-    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao: "pago", id_no_provedor: "pay_1", valor_centavos: 7_990 });
-    expect(recebidos[0]).toMatchObject({ metodo: "GET", caminho: "/v3/payments?pixQrCodeId=qr1&limit=10" });
-    responder = json(200, { data: [cobranca("pay_1", "REFUNDED")] });
-    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao: "estornado", id_no_provedor: "pay_1", valor_centavos: 7_990 });
-    responder = json(200, { data: [] });
+    const lista = (data: unknown[]) => json(200,{ object:"list",hasMore:false,totalCount:data.length,data });
+    responder = lista([cobranca("pay_1","RECEIVED")]);
+    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao:"pago",id_no_provedor:"pay_1",valor_centavos:7_990 });
+    expect(recebidos[0]).toMatchObject({ metodo:"GET",caminho:"/v3/payments?pixQrCodeId=qr1&limit=10" });
+    responder = lista([cobranca("pay_1","REFUNDED")]);
+    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao:"estornado",id_no_provedor:"pay_1",valor_centavos:7_990 });
+    responder = lista([]);
     expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao: "nenhum" });
-    responder = json(200, { data: [cobranca("pay_1", "PENDING"), { ...cobranca("pay_9", "RECEIVED"), pixQrCodeId: "outro" }] });
-    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao: "nenhum" });
-    responder = json(200, { data: [cobranca("pay_1", "RECEIVED"), cobranca("pay_2", "RECEIVED")] });
-    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao: "desconhecida" });
-    responder = json(200, { data: [cobranca("pay_1", "CHARGEBACK_REQUESTED")] });
-    expect(await cliente().cobrancasDoQr("qr1")).toEqual({ situacao: "desconhecida" });
-    responder = json(503, {});
+    responder = lista([cobranca("pay_1", "PENDING")]);
+    expect(await cliente().cobrancasDoQr("qr1")).toBe("pendente");
+    for (const data of [
+      [cobranca("pay_1","PENDING"),{...cobranca("pay_9","RECEIVED"),pixQrCodeId:"outro"}],
+      [cobranca("pay_1","RECEIVED"),cobranca("pay_2","RECEIVED")],
+      [cobranca("pay_1","CHARGEBACK_REQUESTED")],
+      [null],[{...cobranca("pay_1","RECEIVED"),id:"ruim com espaço"}],
+    ]) {responder=lista(data);expect(await cliente().cobrancasDoQr("qr1")).toEqual({situacao:"desconhecida"});}
+    responder=json(503,{});expect(await cliente().cobrancasDoQr("qr1")).toBe("falha");
+  });
+
+  it("consulta a segunda página antes de afirmar ausência ou pagamento único", async () => {
+    const cobranca=(i:number,status="PENDING")=>({id:"pay_"+i,status,value:79.9,pixQrCodeId:"qr1",deleted:false});
+    const primeira=Array.from({length:10},(_,i)=>cobranca(i));
+    responder=(req,res)=>req.url?.includes("offset=10")
+      ?json(200,{data:[cobranca(10,"RECEIVED")],totalCount:11,hasMore:false,limit:10,offset:10})(req,res)
+      :json(200,{data:primeira,totalCount:11,hasMore:true,limit:10,offset:0})(req,res);
+    expect(await cliente().cobrancasDoQr("qr1")).toEqual({situacao:"pago",id_no_provedor:"pay_10",valor_centavos:7990});
+    expect(recebidos.map(r=>r.caminho)).toEqual(["/v3/payments?pixQrCodeId=qr1&limit=10","/v3/payments?pixQrCodeId=qr1&limit=10&offset=10"]);
+    primeira[0]=cobranca(0,"RECEIVED");
+    expect(await cliente().cobrancasDoQr("qr1")).toEqual({situacao:"desconhecida"});
+  });
+
+  it("página incompleta, total instável ou identidade repetida nunca significam ausência",async()=>{
+    const primeira=Array.from({length:10},(_,i)=>({id:"pay_"+i,status:"PENDING",value:79.9,pixQrCodeId:"qr1",deleted:false}));
+    for(const corpo of [
+      {data:[]},{data:[],totalCount:1,hasMore:false},{data:[],totalCount:11,hasMore:true},
+      {data:primeira,totalCount:11,hasMore:false},{data:[],totalCount:0,hasMore:"false"},
+    ]){responder=json(200,corpo);expect(await cliente().cobrancasDoQr("qr1")).toEqual({situacao:"desconhecida"});}
+    for(const segunda of [
+      {data:[primeira[0]],totalCount:11,hasMore:false},
+      {data:[],totalCount:10,hasMore:false},
+      {data:[{...primeira[0],id:"pay_10"}],totalCount:11,hasMore:false,offset:0},
+    ]) {
+      responder=(req,res)=>json(200,req.url?.includes("offset=10")?segunda:{data:primeira,totalCount:11,hasMore:true})(req,res);
+      expect(await cliente().cobrancasDoQr("qr1")).toEqual({situacao:"desconhecida"});
+    }
+    responder=(req,res)=>req.url?.includes("offset=10")?json(503,{})(req,res):json(200,{data:primeira,totalCount:11,hasMore:true})(req,res);
     expect(await cliente().cobrancasDoQr("qr1")).toBe("falha");
   });
 
@@ -330,3 +375,125 @@ describe("a assinatura no cartão na Asaas (PAY-015c)", () => {
   });
 });
 
+
+describe("Pix Automático com prazo e valor fixo",()=>{
+  const p={contrato:"LOJA-42",cliente:"cus_000000000001",inicio:"2026-12-21",fim:"2027-12-21",
+    frequencia:"MONTHLY",centavos:9990,inicialCentavos:5000,validadeSegundos:3600} as const;
+  const resposta={id:"aut_01",customerId:p.cliente,contractId:p.contrato,frequency:p.frequencia,startDate:p.inicio,
+    finishDate:p.fim,paymentCreationMode:"SUBSCRIPTION",value:99.9,payload:"000201FICTICIO",status:"CREATED"};
+  it("separa a primeira cobrança da mensalidade e só apresenta QR na criação",async()=>{
+    responder=json(200,resposta);
+    expect(await cliente().criarPixAutomatico(p)).toMatchObject({tipo:"autorizacao",estado:"CREATED",codigo:resposta.payload});
+    expect(recebidos[0]).toMatchObject({metodo:"POST",caminho:"/v3/pix/automatic/authorizations",
+      corpo:{value:99.9,paymentCreationMode:"SUBSCRIPTION",immediateQrCode:{originalValue:50,expirationSeconds:3600}}});
+    responder=json(200,{...resposta,status:"ACTIVE",subscriptionId:"sub_02"});
+    expect(await cliente().consultarPixAutomatico(resposta.id,p)).toMatchObject({estado:"ACTIVE",assinatura:"sub_02",codigo:null});
+    expect(recebidos[1]).toMatchObject({metodo:"GET",caminho:"/v3/pix/automatic/authorizations/aut_01"});
+  });
+  it("recusa de recorrência não muda a classificação do primeiro pagamento",async()=>{
+    responder=json(200,{...resposta,status:"REFUSED"});
+    expect(await cliente().consultarPixAutomatico(resposta.id,p)).toMatchObject({estado:"REFUSED",codigo:null});
+    expect(situacaoDaAsaas("RECEIVED",false)).toBe("pago");
+  });
+  it("não repete criação inconclusiva nem aceita autorização divergente",async()=>{
+    responder=json(503,{});
+    expect(await cliente().criarPixAutomatico(p)).toEqual({tipo:"desconhecido"});
+    expect(recebidos).toHaveLength(1);
+    for(const x of [{id:"outra"},{customerId:"cus_2"},{contractId:"outro"},{value:99.91},{status:"INVALID"},{paymentCreationMode:"MANUAL"}]){
+      responder=json(200,{...resposta,...x});
+      expect(await cliente().consultarPixAutomatico(resposta.id,p)).toEqual({tipo:"desconhecido"});
+    }
+  });
+  it("não chama o provedor com valores ou datas inválidos",async()=>{
+    for(const x of [{centavos:0},{inicialCentavos:0},{fim:"2027-02-30"},{fim:p.inicio},{validadeSegundos:-1}]){
+      expect(await cliente().criarPixAutomatico({...p,...x})).toEqual({tipo:"invalido"});
+    }
+    expect(recebidos).toHaveLength(0);
+  });
+});
+
+describe("Pix da carteira da Ora",()=>{
+  const base={contratoId:"f4870b26-7aa0-49e3-aa3d-d751c341c3bb",cliente:"cus_42",ativo:true,jaVinculado:false,
+    hoje:"2027-01-03",validadeSegundos:600};
+  const parcelas=["2026-12-03","2027-01-03","2027-02-03"].map((vencimento,i)=>({
+    id:String(i),numero:i+1,vencimento,centavos:4900,situacao:i?"aberta":"paga",tipo:"mensalidade"
+  }));
+  it.each(["locacao","credito"] as const)("deriva o valor do contrato de %s e separa as referências",async carteira=>{
+    const contractId=(carteira==="credito"?"C":"L")+base.contratoId.replaceAll("-","");
+    responder=json(200,{id:"aut_42",customerId:base.cliente,contractId,frequency:"MONTHLY",startDate:base.hoje,
+      finishDate:"2027-02-03",paymentCreationMode:"SUBSCRIPTION",value:49,status:"CREATED"});
+    const lista=carteira==="credito"?parcelas.map(x=>({...x,tipo:"credito"})):parcelas;
+    expect(await cliente().autorizarCarteiraPix({...base,carteira,parcelas:lista})).toMatchObject({tipo:"autorizacao"});
+    expect(recebidos[0]?.corpo).toMatchObject({contractId,value:49,immediateQrCode:{originalValue:49}});
+  });
+  it("adesão de teste só envia no sandbox e confere o documento antes de reservar",async()=>{
+    const chamadas:string[]=[];
+    const banco={
+      proximo:async()=>{chamadas.push("fila");return {...base,carteira:"locacao" as const,unidade:"loja",clienteLocal:"local",parcelas,pedido:"pedido"};},
+      reservar:async(_:unknown,doc:string)=>{chamadas.push(doc==="52998224725"?"documento":"erro");return "t";},
+      responder:async()=>{chamadas.push("salvou");return true;},
+      resultado:async(_:string,estado:string)=>{chamadas.push(estado);return true;},
+    };
+    await processarAdesaoTeste(banco,cliente(),"producao");
+    expect(chamadas).toEqual([]);
+    responder=(req,res)=>(req.method==="GET"?json(200,{id:base.cliente,deleted:false,cpfCnpj:"529.982.247-25"}):json(400,{}))(req,res);
+    await processarAdesaoTeste(banco,cliente(),"sandbox");
+    expect(chamadas).toEqual(["fila","documento","salvou","recusado"]);
+  });
+  it("duas tentativas e uma resposta perdida não repetem o POST",async()=>{
+    const p={...base,unidade:"loja",clienteLocal:"cliente",carteira:"locacao" as const,parcelas};
+    const registros:unknown[]=[];
+    let livre=true;
+    const banco={reservar:async()=>{if(!livre)return null;livre=false;return "id";},
+      responder:async(...args:unknown[])=>{registros.push(args);return true;}};
+    responder=(req,res)=>(req.method==="GET"?json(200,{id:base.cliente,deleted:false,cpfCnpj:"529.982.247-25"}):json(500,{}))(req,res);
+    const resultados=await Promise.all([enviarPixCarteira(banco,cliente(),p),enviarPixCarteira(banco,cliente(),p)]);
+    expect(recebidos.filter(x=>x.metodo==="POST")).toHaveLength(1);
+    expect(registros).toEqual([["id","conferir",null]]);
+    expect(resultados.map(x=>x.tipo).sort()).toEqual(["desconhecido","indisponivel"]);
+  });
+  it("não envia contrato inativo, vinculado, antecipado ou vencido",async()=>{
+    for(const x of [{ativo:false},{jaVinculado:true},{hoje:"2027-01-02"},{hoje:"2027-01-04"},{contratoId:""}]){
+      expect(await cliente().autorizarCarteiraPix({...base,carteira:"locacao",parcelas,...x})).toEqual({tipo:"invalido"});
+    }
+    expect(recebidos).toHaveLength(0);
+  });
+});
+
+describe("conferência de Pix sem link",()=>{
+  const v={id:"t1",autorizacao:"aut_01",cliente:"cus_01",contrato:"C012",centavos:1500,
+    frequencia:"MONTHLY" as const,inicio:"2027-01-03",fim:"2027-05-03"};
+  const a={id:v.autorizacao,customerId:v.cliente,contractId:v.contrato,frequency:v.frequencia,startDate:v.inicio,
+    finishDate:v.fim,paymentCreationMode:"SUBSCRIPTION",value:15,status:"ACTIVE",subscriptionId:"sub_1",
+    immediateQrCode:{conciliationIdentifier:"QR123"}};
+  const pagamento={id:"pay_1",billingType:"PIX",customer:v.cliente,value:15,status:"RECEIVED",dueDate:v.inicio,pixTransaction:"tx_1"};
+  it.each([
+    [{}, "pix_conferido","pago"],
+    [{status:"REFUNDED"},"pix_conferido","estornado"],
+    [{status:"PENDING"},"pix_conferido","pendente"],
+    [{dueDate:"2027-02-03",subscription:"sub_1"},"pix_conferido","pago"],
+    [{dueDate:"2027-02-03",subscription:"sub_2"},"sem_link",null],
+    [{pixTransaction:"tx_errada"},"sem_link",null],
+    [{customer:"cus_99"},"sem_link",null],
+    [{id:"pay_outra"},"reconsultar",null],
+    [{billingType:"CREDIT_CARD"},"sem_link",null],
+  ] as const)("confere parcelas e vínculo %j",async(mudanca,resultado,estado)=>{
+    const registro:unknown[]=[];
+    const p={...pagamento,...mudanca};
+    responder=(req,res)=>{
+      const dados=req.url==="/v3/payments/pay_1"?p:req.url==="/v3/pix/automatic/authorizations/aut_01"?a:
+        {id:p.pixTransaction,conciliationIdentifier:p.pixTransaction==="tx_1"?"QR123":"outro"};
+      json(200,dados)(req,res);
+    };
+    const banco={buscar:async()=>[v],conferir:async(...args:unknown[])=>{registro.push(args);return true;}};
+    expect(await conferirAvisoPix(banco,cliente(),"pay_1")).toBe(resultado);
+    expect(registro).toEqual(estado?[[v.id,p.id,p.dueDate,1500,estado]]:[]);
+    expect(recebidos.every(x=>x.metodo==="GET")).toBe(true);
+  });
+  it("rejeita cadastro removido, divergente ou incompleto",async()=>{
+    for(const x of [{deleted:true},{id:"cus_02"},{cpfCnpj:""}]){
+      responder=json(200,{id:"cus_01",deleted:false,cpfCnpj:"52998224725",...x});
+      expect(await cliente().documentoPix("cus_01")).toBeNull();
+    }
+  });
+});

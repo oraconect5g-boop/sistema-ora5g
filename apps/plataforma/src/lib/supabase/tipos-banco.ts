@@ -5,6 +5,15 @@
 // Depois de gerar, reaplique o "| null" destes 3 parâmetros, que o SQL aceita nulos e o gerador não
 // marca (o typecheck acusa se faltar): assinatura_pedir.p_linha, ia_ajustar.p_orcamento_centavos e
 // financeira_registrar_repasse.p_tarifa.
+// As 3 tabelas e as 11 funções locacao_* (migration 20261218100813_locacao_base) entraram à mão a
+// partir do esquema local, antes de a migration ser aplicada: gere de novo depois de aplicar.
+// As 2 funções equipe_mover_vendedor e equipe_vendedores_da_loja (migration 20261218101637_equipe_mover_vendedor,
+// T5e) também entraram à mão, antes de a migration ser aplicada: gere de novo depois de aplicar.
+// LOC-c (locacao_recebimento_agrupado): assinatura conferida na migration local; regenerar após aplicação.
+// LOC-d (locacao_recebimento_compensar): assinatura local; regenerar após aplicação.
+// LOC-e (locacao_caucao_restituir): assinatura local; regenerar após aplicação.
+// LOC-f (locacao_relatorio_financeiro): assinatura local; regenerar após aplicação.
+// LOC-g: termos e assinatura de compra locais; regenerar após aplicação.
 export type Json =
   | string
   | number
@@ -4751,6 +4760,386 @@ export type Database = {
           },
         ]
       }
+      locacao_contratos: {
+        Row: {
+          compra_modalidade: string | null
+          compra_centavos: number | null
+          assinatura_referencia: string | null
+          atualizado_em: string
+          cancelado_em: string | null
+          cancelado_por: string | null
+          caucao_centavos: number
+          chave: string
+          cliente_id: string
+          condicao_devolucao: string | null
+          criado_em: string
+          criado_por: string
+          devolvido_em: string | null
+          devolvido_na_unidade_id: string | null
+          devolvido_por: string | null
+          dia_vencimento: number
+          entregue_em: string | null
+          entregue_por: string | null
+          id: string
+          inicio: string | null
+          item_serializado_id: string
+          juros_mes_bp: number
+          motivo: string | null
+          movimento_retorno_id: number | null
+          movimento_saida_id: number | null
+          multa_bp: number
+          numero: number
+          organizacao_id: string
+          plano_id: string
+          prazo_meses: number
+          situacao: string
+          unidade_id: string
+          valor_mensal_centavos: number
+          variante_id: string
+          versao_contrato: string
+        }
+        ComputedFields: never
+        Insert: {
+          compra_modalidade?: string | null
+          compra_centavos?: number | null
+          assinatura_referencia?: string | null
+          atualizado_em?: string
+          cancelado_em?: string | null
+          cancelado_por?: string | null
+          caucao_centavos: number
+          chave: string
+          cliente_id: string
+          condicao_devolucao?: string | null
+          criado_em?: string
+          criado_por: string
+          devolvido_em?: string | null
+          devolvido_na_unidade_id?: string | null
+          devolvido_por?: string | null
+          dia_vencimento: number
+          entregue_em?: string | null
+          entregue_por?: string | null
+          id?: string
+          inicio?: string | null
+          item_serializado_id: string
+          juros_mes_bp: number
+          motivo?: string | null
+          movimento_retorno_id?: number | null
+          movimento_saida_id?: number | null
+          multa_bp: number
+          numero?: never
+          organizacao_id: string
+          plano_id: string
+          prazo_meses: number
+          situacao?: string
+          unidade_id: string
+          valor_mensal_centavos: number
+          variante_id: string
+          versao_contrato: string
+        }
+        Update: {
+          compra_modalidade?: string | null
+          compra_centavos?: number | null
+          assinatura_referencia?: string | null
+          atualizado_em?: string
+          cancelado_em?: string | null
+          cancelado_por?: string | null
+          caucao_centavos?: number
+          chave?: string
+          cliente_id?: string
+          condicao_devolucao?: string | null
+          criado_em?: string
+          criado_por?: string
+          devolvido_em?: string | null
+          devolvido_na_unidade_id?: string | null
+          devolvido_por?: string | null
+          dia_vencimento?: number
+          entregue_em?: string | null
+          entregue_por?: string | null
+          id?: string
+          inicio?: string | null
+          item_serializado_id?: string
+          juros_mes_bp?: number
+          motivo?: string | null
+          movimento_retorno_id?: number | null
+          movimento_saida_id?: number | null
+          multa_bp?: number
+          numero?: never
+          organizacao_id?: string
+          plano_id?: string
+          prazo_meses?: number
+          situacao?: string
+          unidade_id?: string
+          valor_mensal_centavos?: number
+          variante_id?: string
+          versao_contrato?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "locacao_contratos_cancelado_por_fkey"
+            columns: ["cancelado_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "locacao_contratos_cliente_id_organizacao_id_fkey"
+            columns: ["cliente_id", "organizacao_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id", "organizacao_id"]
+          },
+          {
+            foreignKeyName: "locacao_contratos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "locacao_contratos_devolvido_na_unidade_id_fkey"
+            columns: ["devolvido_na_unidade_id"]
+            isOneToOne: false
+            referencedRelation: "unidades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "locacao_contratos_devolvido_por_fkey"
+            columns: ["devolvido_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "locacao_contratos_entregue_por_fkey"
+            columns: ["entregue_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "locacao_contratos_item_serializado_id_organizacao_id_fkey"
+            columns: ["item_serializado_id", "organizacao_id"]
+            isOneToOne: false
+            referencedRelation: "itens_serializados"
+            referencedColumns: ["id", "organizacao_id"]
+          },
+          {
+            foreignKeyName: "locacao_contratos_movimento_retorno_id_fkey"
+            columns: ["movimento_retorno_id"]
+            isOneToOne: false
+            referencedRelation: "estoque_movimentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "locacao_contratos_movimento_saida_id_fkey"
+            columns: ["movimento_saida_id"]
+            isOneToOne: false
+            referencedRelation: "estoque_movimentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "locacao_contratos_organizacao_id_fkey"
+            columns: ["organizacao_id"]
+            isOneToOne: false
+            referencedRelation: "organizacoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "locacao_contratos_plano_id_fkey"
+            columns: ["plano_id"]
+            isOneToOne: false
+            referencedRelation: "locacao_planos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "locacao_contratos_unidade_id_organizacao_id_fkey"
+            columns: ["unidade_id", "organizacao_id"]
+            isOneToOne: false
+            referencedRelation: "unidades"
+            referencedColumns: ["id", "organizacao_id"]
+          },
+          {
+            foreignKeyName: "locacao_contratos_variante_id_organizacao_id_fkey"
+            columns: ["variante_id", "organizacao_id"]
+            isOneToOne: false
+            referencedRelation: "variantes"
+            referencedColumns: ["id", "organizacao_id"]
+          },
+        ]
+      }
+      locacao_parcelas: {
+        Row: {
+          atualizado_em: string
+          baixa_em: string | null
+          baixa_por: string | null
+          contrato_id: string
+          criado_em: string
+          id: string
+          id_no_provedor: string | null
+          meio: string | null
+          numero: number
+          organizacao_id: string
+          pago_em: string | null
+          referencia: string | null
+          situacao: string
+          tipo: string
+          valor_centavos: number
+          valor_pago_centavos: number | null
+          vencimento: string
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          baixa_em?: string | null
+          baixa_por?: string | null
+          contrato_id: string
+          criado_em?: string
+          id?: string
+          id_no_provedor?: string | null
+          meio?: string | null
+          numero: number
+          organizacao_id: string
+          pago_em?: string | null
+          referencia?: string | null
+          situacao?: string
+          tipo: string
+          valor_centavos: number
+          valor_pago_centavos?: number | null
+          vencimento: string
+        }
+        Update: {
+          atualizado_em?: string
+          baixa_em?: string | null
+          baixa_por?: string | null
+          contrato_id?: string
+          criado_em?: string
+          id?: string
+          id_no_provedor?: string | null
+          meio?: string | null
+          numero?: number
+          organizacao_id?: string
+          pago_em?: string | null
+          referencia?: string | null
+          situacao?: string
+          tipo?: string
+          valor_centavos?: number
+          valor_pago_centavos?: number | null
+          vencimento?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "locacao_parcelas_baixa_por_fkey"
+            columns: ["baixa_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "locacao_parcelas_contrato_id_fkey"
+            columns: ["contrato_id"]
+            isOneToOne: false
+            referencedRelation: "locacao_contratos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "locacao_parcelas_organizacao_id_fkey"
+            columns: ["organizacao_id"]
+            isOneToOne: false
+            referencedRelation: "organizacoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      locacao_planos: {
+        Row: {
+          compra_modalidade: string | null
+          compra_centavos: number | null
+          ativo: boolean
+          atualizado_em: string
+          atualizado_por: string
+          caucao_centavos: number
+          criado_em: string
+          criado_por: string
+          id: string
+          juros_mes_bp: number
+          multa_bp: number
+          nome: string
+          organizacao_id: string
+          prazo_meses: number
+          valor_mensal_centavos: number
+          variante_id: string
+          versao_contrato: string
+        }
+        ComputedFields: never
+        Insert: {
+          compra_modalidade?: string | null
+          compra_centavos?: number | null
+          ativo?: boolean
+          atualizado_em?: string
+          atualizado_por: string
+          caucao_centavos?: number
+          criado_em?: string
+          criado_por: string
+          id?: string
+          juros_mes_bp?: number
+          multa_bp?: number
+          nome: string
+          organizacao_id: string
+          prazo_meses: number
+          valor_mensal_centavos: number
+          variante_id: string
+          versao_contrato: string
+        }
+        Update: {
+          compra_modalidade?: string | null
+          compra_centavos?: number | null
+          ativo?: boolean
+          atualizado_em?: string
+          atualizado_por?: string
+          caucao_centavos?: number
+          criado_em?: string
+          criado_por?: string
+          id?: string
+          juros_mes_bp?: number
+          multa_bp?: number
+          nome?: string
+          organizacao_id?: string
+          prazo_meses?: number
+          valor_mensal_centavos?: number
+          variante_id?: string
+          versao_contrato?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "locacao_planos_atualizado_por_fkey"
+            columns: ["atualizado_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "locacao_planos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "locacao_planos_organizacao_id_fkey"
+            columns: ["organizacao_id"]
+            isOneToOne: false
+            referencedRelation: "organizacoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "locacao_planos_variante_id_organizacao_id_fkey"
+            columns: ["variante_id", "organizacao_id"]
+            isOneToOne: false
+            referencedRelation: "variantes"
+            referencedColumns: ["id", "organizacao_id"]
+          },
+        ]
+      }
       loja_devolucao_unidades: {
         Row: {
           condicao: string | null
@@ -9110,6 +9499,22 @@ export type Database = {
         Args: { p_atendente: string; p_conversa: string; p_motivo: string }
         Returns: boolean
       }
+      encomenda_registrar: { Args: { p_cliente: string; p_sku: string; p_chave: string }; Returns: string }
+      encomenda_atender: { Args: {p_id:string}; Returns:string }
+      encomenda_reservar: { Args: {p_id:string}; Returns:string }
+      encomenda_encerrar: { Args: { p_id: string }; Returns: undefined }
+      encomendas_da_loja: {
+        Args: { p_pagina?: number }
+        Returns: { id: string; cliente_id: string; cliente: string; sku: string; produto: string; criada_em: string; disponivel: boolean; reservada_ate:string|null; estado:string|null; aviso:string|null }[]
+      }
+      atendimento_responder_rede: {
+        Args: {p_unidade:string;p_conversa:string;p_texto:string;p_chave:string}
+        Returns:number
+      }
+      atendimento_rede: {
+        Args: { p_pagina?: number; p_conversa?: string }
+        Returns: Json
+      }
       atendimento_caixa: {
         Args: { p_cliente: string; p_filtro: string }
         Returns: Json
@@ -9181,6 +9586,7 @@ export type Database = {
         Args: { p_atividade: string; p_feita: boolean; p_resultado: string }
         Returns: boolean
       }
+      avaria_encaminhar: { Args: { p_motivo: string; p_reserva: string }; Returns: string }
       aviso_cancelar: { Args: { p_endpoint: string }; Returns: boolean }
       aviso_inscrever: {
         Args: {
@@ -9497,6 +9903,10 @@ export type Database = {
         Returns: boolean
       }
       connect_cancelar: {
+        Args: { p_motivo: string; p_operacao: string }
+        Returns: boolean
+      }
+      connect_encerrar_recarga_nao_paga: {
         Args: { p_motivo: string; p_operacao: string }
         Returns: boolean
       }
@@ -9868,11 +10278,33 @@ export type Database = {
           unidade_id: string
         }[]
       }
+      disponibilidade_na_rede_em_lote: {
+        Args: { p_variantes: string[] }
+        Returns: {
+          disponivel: number
+          unidade: string
+          unidade_id: string
+          variante_id: string
+        }[]
+      }
       encerrar_vinculo: {
         Args: { p_motivo: string; p_vinculo: string }
         Returns: boolean
       }
+      equipe_mover_vendedor: {
+        Args: { p_motivo: string; p_unidade_destino: string; p_vinculo: string }
+        Returns: string
+      }
       equipe_por_papel: { Args: { p_organizacao: string }; Returns: Json }
+      equipe_vendedores_da_loja: {
+        Args: { p_unidade: string }
+        Returns: {
+          desde: string
+          nome: string
+          usuario_id: string
+          vinculo_id: string
+        }[]
+      }
       erros_do_servidor_relatar: {
         Args: { p_relato: Json; p_segredo: string }
         Returns: Json
@@ -10307,6 +10739,159 @@ export type Database = {
         Returns: boolean
       }
       liberar_reserva: { Args: { p_reserva: string }; Returns: boolean }
+      credito_cadastrar: {Args:{p_cliente:string;p_referencia:string;p_assinatura:string;p_parcelas:Json};Returns:string}
+      // Assinaturas das migrações locais. Regenerar após aplicar no banco autorizado.
+      pix_adesao_teste: {Args:{p_carteira:string;p_contrato:string;p_unidade:string;p_asaas:string|null};Returns:Json}
+      pix_teste_proximo: {Args:Record<never,never>;Returns:Json}
+      pix_teste_resultado: {Args:{p_id:string;p_estado:string;p_codigo:string|null};Returns:boolean}
+      pix_carteira_reservar: {Args:{p_carteira:string;p_contrato:string;p_unidade:string;p_cliente:string;p_parcelas:Json};Returns:string|null}
+      pix_carteira_responder: {Args:{p_id:string;p_estado:string;p_autorizacao:string|null};Returns:boolean}
+      pix_carteira_vincular: {Args:{p_carteira:string;p_contrato:string;p_unidade:string;p_cliente:string;p_parcelas:Json;p_asaas:string;p_documento:string;p_ciclo:string};Returns:string|null}
+      pix_carteira_buscar: {Args:{p_cliente:string;p_dia:string};Returns:Json}
+      pix_carteira_conferir: {Args:{p_tentativa:string;p_pagamento:string;p_dia:string;p_valor:number;p_situacao:string};Returns:boolean}
+      pix_carteira_da_loja: {Args:{p_carteira:string;p_contrato:string};Returns:{vencimento:string;situacao:string}[]}
+      credito_do_cliente: {Args:{p_cliente:string};Returns:{contrato:string;referencia:string;assinatura:string;parcela:string;numero:number;vencimento:string;centavos:number;quitada:string|null}[]}
+      credito_confirmar_quitacao: {Args:{p_cliente:string;p_parcela:string;p_data:string;p_comprovante:string};Returns:undefined}
+      cobranca_fila: {
+        Args: { p_pagina: number }
+        Returns: {origem:string;parcela:string;contrato:string;referencia:string;cliente_id:string;cliente:string;numero:number;vencimento:string;principal:number;atualizado:number;ultimo:string|null;retorno:string|null;aguardar:boolean;contatos:number}[]
+      }
+      cobranca_registrar: {
+        Args: {p_origem:string;p_parcela:string;p_resultado:string;p_retorno:string;p_chave:string;p_contatos:number}
+        Returns: number
+      }
+      locacao_carteira: {
+        Args: { p_unidade?: string }
+        Returns: {
+          grupo: string
+          quantidade: number
+          unidade_id: string
+          unidade_nome: string
+          valor_centavos: number
+        }[]
+      }
+      locacao_contrato: { Args: { p_contrato: string }; Returns: Json }
+      locacao_contrato_cancelar: {
+        Args: { p_contrato: string; p_motivo: string }
+        Returns: string
+      }
+      locacao_contrato_criar: {
+        Args: {
+          p_chave: string
+          p_cliente: string
+          p_dia_vencimento: number
+          p_item: string
+          p_plano: string
+        }
+        Returns: Json
+      }
+      locacao_contrato_devolver: {
+        Args: { p_condicao: string; p_contrato: string; p_motivo: string }
+        Returns: Json
+      }
+      locacao_contrato_entregar: {
+        Args: {
+          p_assinatura_referencia: string
+          p_contrato: string
+          p_pagamento: Json
+        }
+        Returns: Json
+      }
+      locacao_contratos: {
+        Args: { p_situacao?: string }
+        Returns: {
+          cliente_id: string
+          cliente_nome: string
+          em_atraso_centavos: number
+          id: string
+          imei: string
+          inicio: string
+          numero: number
+          parcelas_em_atraso: number
+          proximo_vencimento: string
+          situacao: string
+          valor_mensal_centavos: number
+          variante_nome: string
+        }[]
+      }
+      locacao_parcela_baixar: {
+        Args: {
+          p_meio: string
+          p_pago_em: string
+          p_parcela: string
+          p_referencia: string
+          p_valor_centavos: number
+        }
+        Returns: string
+      }
+      locacao_parcela_desfazer: {
+        Args: { p_motivo: string; p_parcela: string }
+        Returns: string
+      }
+      locacao_plano_salvar: {
+        Args: { p_dados: Json; p_motivo: string; p_plano: string }
+        Returns: string
+      }
+      locacao_planos: {
+        Args: { p_somente_ativos?: boolean }
+        Returns: {
+          ativo: boolean
+          caucao_centavos: number
+          compra_centavos: number | null
+          compra_modalidade: string | null
+          id: string
+          juros_mes_bp: number
+          multa_bp: number
+          nome: string
+          prazo_meses: number
+          valor_mensal_centavos: number
+          variante_id: string
+          variante_nome: string
+          versao_contrato: string
+        }[]
+      }
+      locacao_compra_solicitar: {
+        Args: { p_contrato: string; p_manifestacao: string }
+        Returns: Json
+      }
+      locacao_recebimento_agrupado: {
+        Args: {
+          p_contrato: string
+          p_meio: string
+          p_pago_em: string
+          p_parcelas: string[]
+          p_referencia: string
+          p_valor_centavos: number
+        }
+        Returns: Json
+      }
+      locacao_recebimento_compensar: {
+        Args: {
+          p_comprovante: string
+          p_contrato: string
+          p_motivo: string
+          p_recebimento: string
+          p_tipo: string
+        }
+        Returns: Json
+      }
+      locacao_caucao_restituir: {
+        Args: {
+          p_autorizacao: string
+          p_chave: string
+          p_contrato: string
+          p_meio: string
+          p_motivo: string
+          p_referencia: string
+          p_restituido_em: string
+          p_valor_centavos: number
+        }
+        Returns: Json
+      }
+      locacao_relatorio_financeiro: {
+        Args: { p_inicio: string; p_fim: string; p_unidade?: string }
+        Returns: Json
+      }
       loja_arrependimento_consultar: {
         Args: { p_codigo: string; p_organizacao: string; p_whatsapp: string }
         Returns: Json
@@ -10793,6 +11378,22 @@ export type Database = {
           p_protocolo: string
         }
         Returns: boolean
+      }
+      notas_classificar: {
+        Args:{p_pedido:string;p_variante:string;p_versao:number;p_ncm:string;p_unidade:string}
+        Returns:number
+      }
+      notas_mercadorias: {
+        Args:{p_pedido:string}
+        Returns:{variante:string;sku:string;produto:string;versao:number;ncm:string|null;unidade:string|null}[]
+      }
+      notas_incidente: {
+        Args:{p_pedido:string;p_etapa:string;p_motivo:string;p_anterior:number}
+        Returns:number
+      }
+      notas_incidentes: {
+        Args:{p_pedidos:string[]}
+        Returns:{pedido:string;evento:number;etapa:string;motivo:string;registrado_em:string}[]
       }
       notas_registrar_emissao: {
         Args: { p_chave_acesso: string; p_observacao: string; p_pedido: string }
@@ -11295,6 +11896,15 @@ export type Database = {
       venda_vincular_cliente: {
         Args: { p_cliente: string; p_motivo: string; p_venda: string }
         Returns: boolean
+      }
+      vendas_mais_vendidos: {
+        Args: {
+          p_fim: string
+          p_inicio: string
+          p_limite?: number
+          p_unidade?: string
+        }
+        Returns: Json
       }
       vendas_painel: {
         Args: {

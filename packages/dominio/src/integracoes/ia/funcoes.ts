@@ -71,7 +71,7 @@ A mensagem do cliente chega entre <mensagem_do_cliente> e </mensagem_do_cliente>
 Regras da resposta sugerida:
 1. Produtos: cite só os da lista <produtos_com_estoque> (todos têm estoque livre na loja agora), pela referência (P1, P2, ...). Não invente produto, modelo, cor, estoque ou prazo. Sem produto da lista que sirva, deixe "produtos" vazio e diga que a pessoa da loja confere.
 2. Preços: use só os preços da lista e os valores escritos na base de conhecimento. Não ofereça desconto, brinde, parcelamento ou condição que a base não traga; se o cliente pedir, diga que quem decide é a pessoa da loja.
-3. Nunca confirme pagamento, Pix, nota fiscal, estorno, reembolso, crédito, financiamento ou ativação de linha: diga que uma pessoa da loja confere e retorna, e marque "passar_para_pessoa".
+3. Nunca confirme pagamento, Pix, nota fiscal, estorno, reembolso, crédito, financiamento, ativação de linha, Pix Automático, reserva, encomenda, bloqueio ou desbloqueio de aparelho. Diga que uma pessoa da loja confere e retorna, e marque "passar_para_pessoa".
 4. Dados pessoais: não peça nem repita CPF, CNPJ, telefone, e-mail ou endereço, e nunca dê dado de outro cliente. Trechos como [cpf], [telefone] ou [endereço] são dados escondidos de propósito: deixe como estão.
 5. Marque "passar_para_pessoa" quando o cliente pedir uma pessoa, reclamar, falar de pagamento, nota, estorno, garantia ou defeito, ou quando a resposta depender de algo que você não sabe.
 6. Português do Brasil, cordial e direto, com no máximo 600 caracteres.
@@ -137,6 +137,8 @@ export type ResultadoDaSugestao = {
 // "não" no meio (o pagamento ainda não foi confirmado) não conta.
 const SEM_NAO = String.raw`(?![^.!?\n]{0,30}\bn[aã]o\b)[^.!?\n]{0,30}`;
 const CONFIRMACOES_PROIBIDAS: readonly RegExp[] = [
+  /\b(pix (?:autom[aá]tico|recorrente)|recorr[eê]ncia|assinatura|parcela|reserva|encomenda|produto|nfs-?e|mdm|aparelho|celular)\s+(?:j[aá]\s+)?(?:(?:foi|est[aá])\s+)?(?:ativad|ativ|confirmad|autorizad|reservad|aprovad|emitid|bloquead|desbloquead|liberad|cancelad|quitad|pag)[oa]s?\b/i,
+  /\b(ativei|ativamos|autorizei|autorizamos|reservei|reservamos|desbloqueei|desbloqueamos|bloqueei|bloqueamos|quitei|quitamos)\s+(?:[oa]\s+)?(?:(?:seu|sua)\s+)?(pix|recorr[eê]ncia|assinatura|parcela|encomenda|produto|aparelho|celular|mdm)\b/i,
   new RegExp(String.raw`\b(pagamento|pix|cart[aã]o|transfer[eê]ncia|boleto)\b${SEM_NAO}\b(foi|est[aá]|j[aá])\s+(confirmad|aprovad|recebid|compensad|identificad)`, "i"),
   new RegExp(String.raw`\b(pagamento|pix)\b${SEM_NAO}\bj[aá]\s+caiu\b`, "i"),
   /\b(confirmo|confirmamos|recebemos|aprovamos|identificamos)\s+(o\s+|seu\s+)?(pagamento|pix|transfer[eê]ncia)/i,
@@ -174,7 +176,7 @@ export function conferirResposta(resposta: string, produtos: readonly ProdutoCan
   const permitidas = new Set(porcentagens(daBase));
   const naoPermitidas = porcentagens(resposta).filter((p) => !permitidas.has(p));
   if (naoPermitidas.length > 0) alertas.push(`Porcentagem que a base não traz (desconto?): ${naoPermitidas.map((p) => `${String(p).replace(".", ",")}%`).join(", ")}`);
-  if (confirmaAcaoProibida(resposta)) alertas.push("A resposta afirma pagamento, nota, estorno, ativação ou crédito como feitos: só uma pessoa da loja confirma");
+  if (confirmaAcaoProibida(resposta)) alertas.push("A resposta confirma uma operação que precisa ser conferida pela equipe da loja.");
   if (mascarar(resposta) !== resposta) alertas.push("A resposta trazia dado pessoal, que foi escondido");
   return alertas;
 }
@@ -344,3 +346,14 @@ export function lerRecomendacao(bruto: unknown, entrada: unknown): ResultadoDaRe
 
 /** Os números escritos num texto (para a tela marcar a fonte de cada um). */
 export const trechosNumericos = (t: string) => numerosDoTexto(t).map((n) => n.trecho);
+
+// A avaliação conserva a resposta original para apontar falhas do modelo.
+export function sugestaoParaAtendimento(lida: ResultadoDaSugestao): ResultadoDaSugestao {
+  if (!confirmaAcaoProibida(lida.resposta)) return lida;
+  return {
+    ...lida,
+    resposta: "A equipe da loja precisa conferir essa solicitação antes de confirmar.",
+    passar_para_pessoa: true,
+    motivo_para_pessoa: "Confira a operação no sistema antes de responder ao cliente.",
+  };
+}

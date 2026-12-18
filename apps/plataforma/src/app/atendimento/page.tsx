@@ -10,13 +10,14 @@ import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { CORES, ehCor, ehFiltro, ERROS_DO_ATENDIMENTO, FILTROS, FINALIDADES_DOS_MODELOS, haQuanto, TIPOS_DA_MENSAGEM, type Filtro } from "../../lib/atendimento/regras";
 import { agora } from "../../lib/formato";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
-import { iniciarConversa } from "./acoes";
+import { randomUUID } from "node:crypto";
+import { iniciarConversa, responderRede } from "./acoes";
 import { CamposDoModelo, consentiu, type Caixa, type ConversaDaCaixa } from "./componentes";
 
 export const metadata: Metadata = { title: "Conversas do WhatsApp" };
 export const dynamic = "force-dynamic";
 
-const OK = { encerrada: "Conversa encerrada. Ela fica na história do cliente." } as const;
+const OK = { respondida:"Resposta na fila do WhatsApp. A entrega depende do provedor.", encerrada: "Conversa encerrada. Ela fica na história do cliente." } as const;
 
 function Linha({ c, gerencia, instante }: { c: ConversaDaCaixa; gerencia: boolean; instante: number }) {
   const ultima = c.ultima ? `${c.ultima.direcao === "saida" ? "Loja: " : ""}${c.ultima.texto ?? TIPOS_DA_MENSAGEM[c.ultima.tipo] ?? "Mensagem"}` : "Sem mensagens";
@@ -49,7 +50,7 @@ function Linha({ c, gerencia, instante }: { c: ConversaDaCaixa; gerencia: boolea
 // A caixa de entrada do WhatsApp oficial (lote WHATS-b; ORA-WHATS-001 a 006), na loja do turno: quem atende vê as
 // conversas sem dono e as suas; a gerência, as da loja; o Dono, também as que chegaram sem loja. Com ?cliente=, a
 // história do cliente e o começo de uma conversa por modelo (um cliente de cada vez).
-export default async function Atendimento({ searchParams }: { searchParams: Promise<{ ver?: ValorDeParametro; cliente?: ValorDeParametro; ok?: ValorDeParametro; erro?: ValorDeParametro }> }) {
+export default async function Atendimento({ searchParams }: { searchParams: Promise<{ ver?: ValorDeParametro; pagina?: ValorDeParametro; conversa?: ValorDeParametro; cliente?: ValorDeParametro; ok?: ValorDeParametro; erro?: ValorDeParametro }> }) {
   const parametros = await searchParams;
   const ok = chaveDoCatalogo(OK, parametros.ok);
   const erro = chaveDoCatalogo(ERROS_DO_ATENDIMENTO, parametros.erro);
@@ -68,6 +69,42 @@ export default async function Atendimento({ searchParams }: { searchParams: Prom
   if (lida.error) throw new FalhaDoServico("atendimento_caixa");
   const caixa = lida.data as unknown as Caixa;
   const instante = agora().getTime();
+  if (ver === "rede" && caixa.rede && !doCliente) {
+    const pagina = Math.min(10000, Math.max(0, Number.parseInt(textoDoParametro(parametros.pagina) ?? "0", 10) || 0));
+    const id = textoDoParametro(parametros.conversa);
+    const lista = "/atendimento?ver=rede&pagina=";
+    const r = id !== undefined && !ehUuid(id) ? null : await supabase.rpc("atendimento_rede", { p_pagina: pagina, ...(id ? { p_conversa: id } : {}) });
+    type Registro = { unidade_resposta:string|null; janela:boolean; id: string; numero: number; loja: string; atendente: string | null; turno: boolean | null; aberta: boolean; humano: boolean;
+      mensagens: { id: number; direcao: string; texto: string | null; tipo: string; criado_em: string; situacao: string }[] };
+    const linhas = r && !r.error && Array.isArray(r.data) ? r.data as unknown as Registro[] : null;
+    return <MoldeReal sessao={sessao}>
+      <TituloPagina titulo="WhatsApp da rede" subtitulo="Responda pela loja indicada na conversa, sem alterar o turno." />
+      <BotaoLink href={id ? lista + pagina : "/atendimento"} variante="secundario">{id ? "Voltar à rede" : "Caixa da loja"}</BotaoLink>
+      {erro && <Aviso tom="aviso">{ERROS_DO_ATENDIMENTO[erro]}</Aviso>}
+      {ok && <Aviso tom="sucesso">{OK[ok]}</Aviso>}
+      {!linhas ? <Aviso tom="aviso">Consulta da rede indisponível ou sem acesso.</Aviso>
+        : !linhas.length ? <p>Nenhuma conversa nesta página.</p> : linhas.slice(0, 30).map(c =>
+          <Cartao key={c.id} titulo={`${c.loja} · nº ${c.numero}`} subtitulo={`${c.aberta ? "Aberta" : "Encerrada"} · ${c.atendente ?? "Sem atendente"}${c.humano ? " · Pede atendimento humano" : ""}`}>
+            {id && <p className="text-xs text-suave">Até 200 mensagens mais recentes.</p>}
+            {c.mensagens.map(m => <div key={m.id} className="border-b border-borda py-2">
+              <p className="text-xs text-suave">{m.direcao === "entrada" ? "Cliente" : "Loja"} · {new Date(m.criado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · {m.situacao}</p>
+              <p className="whitespace-pre-wrap break-words">{m.texto ?? m.tipo}</p>
+            </div>)}
+            {id && c.aberta && c.unidade_resposta && (c.janela ?
+              <form action={responderRede} className="my-3 space-y-2">
+                <input type="hidden" name="unidade" value={c.unidade_resposta}/>
+                <input type="hidden" name="conversa" value={c.id}/>
+                <input type="hidden" name="chave" value={`form:${randomUUID()}`}/>
+                <label>Resposta pela loja {c.loja}<textarea className="block w-full rounded-xl border p-2" required name="texto" maxLength={4096}/></label>
+                <Botao type="submit">Enviar por {c.loja}</Botao>
+              </form> : <Aviso tom="aviso">Janela de resposta encerrada. Use um modelo aprovado na caixa da loja.</Aviso>)}
+            {!id ? <BotaoLink tamanho="sm" href={lista + pagina + "&conversa=" + c.id}>Ler histórico</BotaoLink>
+              : c.turno && <BotaoLink href={"/atendimento/" + c.id}>Abrir na loja do turno</BotaoLink>}
+          </Cartao>)}
+      {!id && pagina > 0 && <BotaoLink href={lista + (pagina - 1)}>Anterior</BotaoLink>}
+      {!id && linhas && linhas.length > 30 && pagina < 10000 && <BotaoLink href={lista + (pagina + 1)}>Próxima</BotaoLink>}
+    </MoldeReal>;
+  }
   const { contagens } = caixa;
   const modelosDoCliente = caixa.cliente ? caixa.modelos.filter((m) => caixa.cliente !== null && consentiu(caixa.cliente, m)) : [];
   const opcoes = (Object.keys(FILTROS) as Filtro[])
@@ -82,6 +119,7 @@ export default async function Atendimento({ searchParams }: { searchParams: Prom
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo={caixa.cliente ? `Conversas de ${caixa.cliente.nome}` : "Conversas do WhatsApp"}
         subtitulo={`SLA de ${caixa.sla_minutos} min para a primeira resposta. Resposta livre só com a janela de 24 horas aberta; fora dela, um modelo aprovado. Nada de envio em massa.`}
         acao={caixa.gerencia ? <BotaoLink href="/atendimento/ajustes" tamanho="sm" variante="secundario"><Settings aria-hidden className="size-4" /> Ajustes</BotaoLink> : undefined} />
+      {caixa.rede && !doCliente && <BotaoLink href="/atendimento?ver=rede" variante="secundario">WhatsApp da rede</BotaoLink>}
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DO_ATENDIMENTO[erro]}</Aviso>}
       {!caixa.ligado && (
@@ -108,7 +146,10 @@ export default async function Atendimento({ searchParams }: { searchParams: Prom
             <Selo tom={caixa.cliente.servico ? "sucesso" : "neutro"}>{caixa.cliente.servico ? "Autorizou os avisos do pedido e da nota" : "Sem consentimento para os avisos"}</Selo>
             <Selo tom={caixa.cliente.pos_venda ? "sucesso" : "neutro"}>{caixa.cliente.pos_venda ? "Autorizou o pós-venda" : "Sem consentimento para o pós-venda"}</Selo>
           </p>
-          {caixa.ligado && caixa.cliente.ativo && modelosDoCliente.length > 0 && (
+          {caixa.ligado && caixa.cliente.ativo && !caixa.cliente.telefone && (
+            <p className="mt-3 text-sm text-aviso">Confirme o WhatsApp na ficha antes de iniciar uma conversa.</p>
+          )}
+          {caixa.ligado && caixa.cliente.ativo && caixa.cliente.telefone && modelosDoCliente.length > 0 && (
             <div className="mt-3 space-y-2">
               <p className="text-sm font-semibold">Começar uma conversa (um modelo aprovado, só para este cliente)</p>
               {modelosDoCliente.map((m) => (
@@ -126,7 +167,7 @@ export default async function Atendimento({ searchParams }: { searchParams: Prom
             </div>
           )}
           {caixa.ligado && caixa.modelos.length === 0 && <p className="mt-3 text-sm text-suave">Nenhum modelo aprovado com finalidade escolhida pelo Dono.</p>}
-          {caixa.ligado && caixa.cliente.ativo && caixa.modelos.length > 0 && modelosDoCliente.length === 0 && (
+          {caixa.ligado && caixa.cliente.ativo && caixa.cliente.telefone && caixa.modelos.length > 0 && modelosDoCliente.length === 0 && (
             <p className="mt-3 text-sm text-suave">Sem o consentimento do cliente para os modelos aprovados: registre na ficha dele antes de começar uma conversa.</p>
           )}
         </Cartao>

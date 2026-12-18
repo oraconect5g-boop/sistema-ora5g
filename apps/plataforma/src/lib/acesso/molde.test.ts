@@ -33,7 +33,7 @@ describe("as permissões pedidas ao banco numa ida só", () => {
   it("as da rede (equipe, lojas e catálogo) vão sem loja; as demais, na loja do turno", () => {
     expect(new Set(PERMISSOES_DA_REDE_NO_MOLDE)).toEqual(new Set(PERMISSOES_DA_REDE));
     for (const p of PERMISSOES_DA_REDE_NO_MOLDE) expect(PERMISSOES_DA_LOJA_NO_MOLDE).not.toContain(p);
-    expect(PERMISSOES_DA_LOJA_NO_MOLDE).toEqual(expect.arrayContaining(["venda.registrar", "caixa.abrir", "ranking.ver", "venda.ver_propria", "custo.ver"]));
+    expect(PERMISSOES_DA_LOJA_NO_MOLDE).toEqual(expect.arrayContaining(["venda.registrar", "caixa.abrir", "ranking.ver", "venda.ver_propria", "custo.ver", "locacao.vender", "locacao.gerir", "locacao.planos"]));
   });
 
   it("cabem com folga no limite de 80 por chamada que o banco impõe", () => {

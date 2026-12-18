@@ -30,6 +30,9 @@ const cenario = vi.hoisted(() => ({
   site: null as unknown,
   erroDoSite: { code: "PGRST202" } as null | { code: string },
   chamadasDoSite: [] as Record<string, unknown>[],
+  locacao: null as null | { totais: Record<string,number>; lojas: unknown[] },
+  erroDaLocacao: {code:"PGRST202"} as null | {code:string},
+  chamadasDaLocacao: [] as Record<string,unknown>[],
   /** Achado 18 (06/12): o que a nomes_da_equipe devolve quando difere dos perfis da tabela (null: os mesmos) e as tabelas lidas. */
   equipe: null as Record<string, unknown>[] | null,
   lidas: [] as string[],
@@ -73,6 +76,11 @@ const sessaoFicticia = {
         cenario.chamadasDoSite.push(argumentos);
         return cenario.erroDoSite ? { data: null, error: cenario.erroDoSite } : { data: cenario.site, error: null };
       }
+      if (nome === "locacao_relatorio_financeiro") {
+        cenario.chamadasDaLocacao.push(argumentos);
+        return cenario.erroDaLocacao ? {data:null,error:cenario.erroDaLocacao} :
+          {data:cenario.locacao && {...cenario.locacao,inicio:argumentos.p_inicio,fim:argumentos.p_fim},error:null};
+      }
       if (nome === "financeiro_conferencia") {
         cenario.chamadasDaConferencia.push(argumentos);
         return cenario.erroDaConferencia ? { data: null, error: cenario.erroDaConferencia } : { data: cenario.conferencia, error: null };
@@ -101,7 +109,7 @@ import { GET as exportar } from "./exportar/route";
 
 // Texto de toda a árvore de elementos (todas as props). Executa só os componentes de apresentação
 // desta tela (síncronos, sem estado); os de cliente e o molde ficam como elementos.
-const APRESENTACAO = new Set(["ConteudoFinanceiro", "TabelaDosRegistros", "PainelDaConciliacao", "PainelDasMaquininhas", "PainelDoSite", "ContaDoPeriodo", "Lado", "VendasComDiferenca", "ContaDasVendas", "ContaDoDesfeito", "Veredito"]);
+const APRESENTACAO = new Set(["ConteudoFinanceiro", "TabelaDosRegistros", "PainelDaConciliacao", "PainelDasMaquininhas", "PainelDoSite", "PainelDaLocacao", "ContaDoPeriodo", "Lado", "VendasComDiferenca", "ContaDasVendas", "ContaDoDesfeito", "Veredito"]);
 function texto(v: unknown): string {
   if (Array.isArray(v)) return v.map(texto).join(" ");
   if (typeof v === "string" || typeof v === "number") return String(v);
@@ -144,6 +152,9 @@ beforeEach(() => {
   cenario.site = null;
   cenario.erroDoSite = { code: "PGRST202" };
   cenario.chamadasDoSite = [];
+  cenario.locacao=null;
+  cenario.erroDaLocacao={code:"PGRST202"};
+  cenario.chamadasDaLocacao=[];
   cenario.equipe = null;
   cenario.lidas = [];
   cenario.tabelas = {
@@ -159,6 +170,19 @@ describe("/financeiro", () => {
     const t = await tela();
     expect(t).toContain("Sem permissão");
     expect(cenario.chamadas).toEqual([]);
+  });
+
+  it("reserva o resultado gerencial ao dono e não inventa lucro quando faltam custos", async () => {
+    cenario.permissoes = new Set(["venda.ver_unidade"]);
+    const dre = { receita_liquida: 165700, cmv: 113600, itens_sem_custo: 0 };
+    cenario.painel = { ...PAINEL, dre };
+    expect(await tela()).not.toContain("DRE parcial");
+    cenario.permissoes.add("resultado.ver");
+    expect(await tela()).toContain("521,00");
+    cenario.painel = { ...PAINEL, dre: { ...dre, itens_sem_custo: 1 } };
+    const incompleto = await tela();
+    expect(incompleto).toContain("Incompleto");
+    expect(incompleto).not.toContain("521,00");
   });
 
   it("gerente: loja do turno, período e o anterior, números do banco e o detalhamento", async () => {
@@ -250,13 +274,16 @@ describe("/financeiro/exportar", () => {
 // Lote G2b: situação da conciliação de cartão e Pix (P5) e os registros que a explicam
 // ---------------------------------------------------------------------------------------------
 const SEM_CONCILIACAO = { conciliados: 0, conciliado: 0, liquido: 0 };
-// O Pix de R$ 158,00 já foi conciliado (caíram R$ 154,00); os dois cartões de R$ 79,00 estão a conciliar.
+// O Pix de R$ 158,00 já foi conciliado (caíram R$ 154,00); os dois cartões de R$ 79,00 estão a conciliar, e o Pix e o
+// cartão da maquininha Mercado Pago (R$ 158,00 cada; ORA-FIN-006) também.
 const COM_CONCILIACAO = {
   ...PAINEL,
   pagamentos: [
     { meio: "cartao_picpay", situacao: "confirmado", meio_entrada: null, quantidade: 2, valor: 15_800, entrada: 0, troco: 0, ...SEM_CONCILIACAO },
     { meio: "dinheiro", situacao: "confirmado", meio_entrada: null, quantidade: 1, valor: 10_000, entrada: 0, troco: 2_100, ...SEM_CONCILIACAO },
     { meio: "pix_picpay", situacao: "confirmado", meio_entrada: null, quantidade: 1, valor: 15_800, entrada: 0, troco: 0, conciliados: 1, conciliado: 15_800, liquido: 15_400 },
+    { meio: "pix_mercado_pago", situacao: "confirmado", meio_entrada: null, quantidade: 1, valor: 15_800, entrada: 0, troco: 0, ...SEM_CONCILIACAO },
+    { meio: "cartao_mercado_pago", situacao: "confirmado", meio_entrada: null, quantidade: 1, valor: 15_800, entrada: 0, troco: 0, ...SEM_CONCILIACAO },
   ],
 };
 const PAGAMENTOS = [
@@ -266,6 +293,10 @@ const PAGAMENTOS = [
     conciliado_em: null, liquidado_em: null, valor_liquido_centavos: null, referencia_conciliacao: null, vendas: { id: "v2", numero: 102, unidade_id: LOJA } },
   { id: "p3", meio: "dinheiro", situacao: "confirmado", valor_centavos: 10_000, entrada_centavos: 0, meio_entrada: null, criado_em: "2026-11-10T15:00:00Z",
     conciliado_em: null, liquidado_em: null, valor_liquido_centavos: null, referencia_conciliacao: null, vendas: { id: "v3", numero: 103, unidade_id: LOJA } },
+  { id: "p4", meio: "pix_mercado_pago", situacao: "confirmado", valor_centavos: 15_800, entrada_centavos: 0, meio_entrada: null, criado_em: "2026-11-10T14:00:00Z",
+    conciliado_em: null, liquidado_em: null, valor_liquido_centavos: null, referencia_conciliacao: null, vendas: { id: "v4", numero: 104, unidade_id: LOJA } },
+  { id: "p5", meio: "cartao_mercado_pago", situacao: "confirmado", valor_centavos: 15_800, entrada_centavos: 0, meio_entrada: null, criado_em: "2026-11-10T13:00:00Z",
+    conciliado_em: null, liquidado_em: null, valor_liquido_centavos: null, referencia_conciliacao: null, vendas: { id: "v5", numero: 105, unidade_id: LOJA } },
 ];
 
 describe("/financeiro: conciliação de cartão e Pix (G2b)", () => {
@@ -278,7 +309,7 @@ describe("/financeiro: conciliação de cartão e Pix (G2b)", () => {
     cenario.permissoes = new Set(["venda.ver_unidade", "pagamento.conciliar"]);
     let t = await tela();
     for (const trecho of [
-      "Conciliação de cartão e Pix", "A conciliar", "R$ 158,00", "2 pagamentos sem conferência com o extrato", "Conciliado", "1 pagamento · 50% do cartão e Pix",
+      "Conciliação de cartão e Pix", "A conciliar", "R$ 474,00", "4 pagamentos sem conferência com o extrato", "Conciliado", "1 pagamento · 25% do cartão e Pix",
       "Caiu na conta (líquido)", "R$ 154,00", "Diferença observada: R$ 4,00 (2,5% do conciliado)", "Conciliar pagamentos", "/pagamentos/conciliacao",
       "Ver os pagamentos a conciliar", "/financeiro?ver=pagamentos&situacao=a_conciliar#registros", "não a taxa do contrato",
     ]) expect(t).toContain(trecho);
@@ -310,7 +341,8 @@ describe("/financeiro: conciliação de cartão e Pix (G2b)", () => {
   it("os registros explicam o número: a conciliar e conciliados como filtro, e a situação de cada pagamento", async () => {
     cenario.permissoes = new Set(["venda.ver_unidade"]);
     let t = await tela({ ver: "pagamentos", situacao: "a_conciliar" });
-    expect(t).toMatch(/Venda\s+102/);
+    // O Pix e o cartão do Mercado Pago entram no filtro (ORA-FIN-006).
+    for (const venda of [102, 104, 105]) expect(t).toMatch(new RegExp(`Venda\\s+${venda}`));
     expect(t).not.toMatch(/Venda\s+101/);
     expect(t).not.toMatch(/Venda\s+103/);
     expect(t).toContain("a conciliar");
@@ -321,7 +353,7 @@ describe("/financeiro: conciliação de cartão e Pix (G2b)", () => {
     expect(t).toMatch(/R\$ 154,00\s+em\s+10\/11/);
 
     t = await tela({ ver: "pagamentos" });
-    for (const venda of [101, 102, 103]) expect(t).toMatch(new RegExp(`Venda\\s+${venda}`));
+    for (const venda of [101, 102, 103, 104, 105]) expect(t).toMatch(new RegExp(`Venda\\s+${venda}`));
   });
 
   it("a exportação dos pagamentos leva a conciliação de cada um", async () => {
@@ -332,9 +364,11 @@ describe("/financeiro: conciliação de cartão e Pix (G2b)", () => {
     expect(linhas[1]).toMatch(/^101;.*;Pix na maquininha PicPay;158,00;0,00;;confirmado;conciliado;10\/11\/2026;154,00;EXTRATO-1$/);
     expect(linhas[2]).toMatch(/^102;.*;Cartão na maquininha PicPay;79,00;0,00;;confirmado;a conciliar;;;$/);
     expect(linhas[3]).toMatch(/^103;.*;Dinheiro;100,00;0,00;;confirmado;;;;$/);
+    expect(linhas[4]).toMatch(/^104;.*;Pix na maquininha Mercado Pago;158,00;0,00;;confirmado;a conciliar;;;$/);
+    expect(linhas[5]).toMatch(/^105;.*;Cartão na maquininha Mercado Pago;158,00;0,00;;confirmado;a conciliar;;;$/);
     // Só os a conciliar, se pedido.
     const filtrado = await exportar(new Request("http://teste/financeiro/exportar?ver=pagamentos&situacao=a_conciliar"));
-    expect(new TextDecoder().decode(new Uint8Array(await filtrado.arrayBuffer())).split("\r\n").slice(1).map((l) => l.split(";")[0])).toEqual(["102"]);
+    expect(new TextDecoder().decode(new Uint8Array(await filtrado.arrayBuffer())).split("\r\n").slice(1).map((l) => l.split(";")[0])).toEqual(["102", "104", "105"]);
   });
 });
 
@@ -605,5 +639,32 @@ describe("/financeiro: o que foi desfeito no período (FIN-001b)", () => {
     await tela({ loja: "rede" });
     expect(cenario.chamadasDoDesfeito).toHaveLength(1);
     expect("p_unidade" in (cenario.chamadasDoDesfeito[0] ?? {})).toBe(false);
+  });
+});
+
+describe("LOC-f no painel Financeiro",()=>{
+  const totais={mensalidades:39960,caucoes:20000,correcoes:9990,devolucoes:19980,restituidas:5000,
+    dinheiro_entradas:19980,dinheiro_saidas:24980,mensalidades_liquidas:9990,caucao_liquida:15000};
+  it("consulta somente com permissão, usa filtro de loja e não agrega caução como venda",async()=>{
+    cenario.permissoes=new Set(["venda.ver_unidade","caixa.conferir"]);
+    expect(await tela()).not.toContain("Locações — registros financeiros");
+    expect(cenario.chamadasDaLocacao).toEqual([]);
+    cenario.permissoes.add("locacao.gerir");
+    cenario.erroDaLocacao=null;
+    cenario.locacao={totais,lojas:[{...totais,unidade_id:LOJA,unidade_nome:"Santa Cândida (teste)"}]};
+    const t=await tela();
+    for(const x of ["Locações — registros financeiros","Mensalidades registradas","Cauções recebidas","R$ 399,60","R$ 200,00","R$ 150,00","não os some novamente","Não é liquidação bancária nem DRE"])expect(t).toContain(x);
+    expect(cenario.chamadasDaLocacao.at(-1)).toMatchObject({p_unidade:LOJA});
+  });
+  it("função ausente ou resposta inválida não mostra um falso total zero",async()=>{
+    cenario.permissoes=new Set(["venda.ver_unidade","locacao.gerir"]);
+    const ausente=await tela();
+    expect(ausente).toContain("Locações — registros financeiros");
+    expect(ausente).not.toContain("Mensalidades líquidas registradas");
+    cenario.erroDaLocacao=null;
+    cenario.locacao={totais,lojas:[]};
+    const falha=await tela();
+    expect(falha).toContain("Locações — registros financeiros");
+    expect(falha).not.toContain("Nenhum registro de locação no período");
   });
 });

@@ -1,5 +1,5 @@
 // Lote FIN-007b (23/11/2026; ORA-FIN-007, a segunda parte, e a previsão de caixa do ORA-FIN-010): o aviso do repasse
-// atrasado e da cobrança a retomar no Início e no sino, e a previsão de caixa com o vencimento das financeiras, no site no
+// atrasado e da cobrança a retomar no sino, e a previsão de caixa com o vencimento das financeiras, no site no
 // ar, num celular de 360 px, com as contas de teste. SÓ LÊ: só abre telas e lê a resposta do sino (nenhum formulário é
 // enviado: nenhum prazo, cobrança ou repasse é gravado).
 //
@@ -7,8 +7,9 @@
 //   Previsão leem: se uma delas falhasse no banco do site, o Início diria que não leu o que espera a pessoa, o sino
 //   responderia 503 e a Previsão diria que não foi possível ler.
 // - O Gerente (teste), na Santa Cândida (teste): o que a tela "A receber das financeiras" mostra como atrasado e como
-//   cobrança a retomar é o que o Início e o sino avisam, com o mesmo número; sem nada atrasado, os dois alertas não
-//   aparecem (alerta com zero não é pendência de ninguém). A previsão não é dele.
+//   cobrança a retomar é o que o sino avisa, com o mesmo número; sem nada atrasado, os dois alertas não aparecem (alerta
+//   com zero não é pendência de ninguém). A previsão não é dele. T5a (15/12/2026): o Início de quem gere tem o painel da
+//   gestão no lugar da grade "O que espera você"; as pendências do gerente ficam só no sino (a mesma leitura).
 // - O Vendedor (teste): o sino dele nunca traz esses dois alertas.
 // - O Dono (teste): a Previsão de caixa abre com os fatos; a linha das financeiras diz o que entra pelo vencimento, ou
 //   "Nada em aberto" quando a rede não tem conta em aberto (o que a tela das financeiras também diz).
@@ -38,15 +39,6 @@ async function contarNasFinanceiras(pagina: Page) {
   return { atrasadas: await pagina.getByText(/^atrasada há \d+ dias?$/).count(), aRetomar: await pagina.getByText(/^retomar a cobrança/).count() };
 }
 
-/** O número do cartão de um alerta no Início; nulo quando o cartão não está lá. */
-async function alertaNoInicio(pagina: Page, rotulo: string): Promise<number | null> {
-  const cartao = pagina.getByRole("region", { name: "O que espera você" }).getByRole("link").filter({ has: pagina.getByText(rotulo, { exact: true }) });
-  if (await cartao.count() === 0) return null;
-  const numero = /\d+/.exec(await cartao.innerText());
-  if (!numero) throw new Error(`o cartão "${rotulo}" não mostrou o número`);
-  return Number(numero[0]);
-}
-
 /** O que o sino lê (a mesma leitura do Início, pedida com a sessão da pessoa). Falha de leitura é 503: a prova reprova. */
 async function sino(pagina: Page): Promise<ItemDoSino[]> {
   const resposta = await pagina.request.get("/api/pendencias", { headers: { accept: "application/json" } });
@@ -64,20 +56,19 @@ test.describe("o aviso do repasse atrasado e a previsão com o vencimento no sit
     test.setTimeout(240_000);
   });
 
-  test("o Início e o sino avisam o mesmo que a tela das financeiras mostra; a previsão do dono abre com as financeiras pelo vencimento; as entregas mostram o lote", async ({ browser }) => {
+  test("o sino avisa o mesmo que a tela das financeiras mostra; a previsão do dono abre com as financeiras pelo vencimento; as entregas mostram o lote", async ({ browser }) => {
     await comPessoas(browser, [[GERENTE_A], [VENDEDOR], [DONO, LOJA_A]], async (p) => {
       const gerente = p[GERENTE_A] as Page;
       const vendedor = p[VENDEDOR] as Page;
       const dono = p[DONO] as Page;
 
-      await test.step(`o Gerente (teste), na ${LOJA_A}: o Início e o sino avisam o que a tela das financeiras mostra`, async () => {
+      await test.step(`o Gerente (teste), na ${LOJA_A}: o sino avisa o que a tela das financeiras mostra`, async () => {
         const nasFinanceiras = await contarNasFinanceiras(gerente);
+        // T5a: o Início do gerente tem o painel da gestão no lugar da grade; as pendências ficam no sino.
         await gerente.goto("/inicio");
-        await expect(gerente.getByRole("region", { name: "O que espera você" })).toBeVisible();
-        await expect(gerente.getByText("Não deu para ler agora o que espera você nesta loja", { exact: false })).toHaveCount(0);
+        await expect(gerente.getByRole("region", { name: "Gestão", exact: true })).toBeVisible();
+        await expect(gerente.getByRole("region", { name: "O que espera você" })).toHaveCount(0);
         // Alerta com zero não aparece; com número, é o mesmo da tela das financeiras.
-        expect(await alertaNoInicio(gerente, ATRASADOS), "os repasses atrasados no Início").toBe(nasFinanceiras.atrasadas || null);
-        expect(await alertaNoInicio(gerente, A_RETOMAR), "as cobranças a retomar no Início").toBe(nasFinanceiras.aRetomar || null);
         const itens = await sino(gerente);
         expect(itens.length, "o gerente tem filas no sino").toBeGreaterThan(0);
         expect(doSino(itens, ATRASADOS)?.quantidade ?? 0, "os repasses atrasados no sino").toBe(nasFinanceiras.atrasadas);

@@ -2,6 +2,7 @@ import { ArrowLeft, Eraser, Images, ShieldAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { Guias } from "../../../componentes/Guias";
 import { MoldeReal } from "../../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, TituloPagina } from "../../../componentes/ui";
 import { permite } from "../../../lib/acesso/molde";
@@ -46,6 +47,7 @@ export default async function FotosEmLotePagina({ searchParams }: { searchParams
     <MoldeReal sessao={sessao}>
       {voltar}
       <TituloPagina titulo="Fotos em lote" subtitulo="Várias fotos de uma vez: o nome de cada arquivo é o SKU da variação." />
+      <Guias tela="catalogo" ativa="/catalogo/lote" sessao={sessao} />
       <Cartao className="mt-4" titulo="Como funciona" icone={Images}>
         <ul className="list-disc space-y-1 pl-5 text-sm">
           <li>Dê a cada foto o nome do SKU, como <span className="numeros font-semibold">ACE-0001.jpg</span> (maiúsculas ou minúsculas tanto faz).</li>

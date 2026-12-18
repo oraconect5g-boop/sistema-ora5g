@@ -2,6 +2,7 @@
 // dos avisos), manda cada aviso a cada celular de quem decide e devolve o que aconteceu (public.avisos_resultado). O
 // celular que o serviço de envio diz que não existe mais sai da lista; a falha volta para a fila (até 5 tentativas, no
 // banco). O texto do aviso não leva nome de cliente; o log só leva contagens.
+import { comNovaTentativaSeOcupado, type Esperar } from "./banco-ocupado.ts";
 import type { DesfechoDoEnvio, Inscricao } from "./web-push.ts";
 
 export type AvisoParaEnviar = {
@@ -18,8 +19,9 @@ export type MensagemDoAviso = { titulo: string; corpo: string; endereco: string 
 export type Enviar = (inscricao: Inscricao, mensagem: MensagemDoAviso) => Promise<DesfechoDoEnvio>;
 export type ResumoDoEnvio = { avisos: number; entregues: number; expiradas: number; falhas: number };
 
-export async function enviarAvisosPendentes(banco: BancoDosAvisos, enviar: Enviar, limite = 20): Promise<ResumoDoEnvio> {
-  const lote = await banco.aEnviar(limite);
+export async function enviarAvisosPendentes(banco: BancoDosAvisos, enviar: Enviar, limite = 20, esperar?: Esperar): Promise<ResumoDoEnvio> {
+  // ORA-QUAL-006: o banco ocupado (57014) ao pegar o lote ganha uma nova tentativa; se cair de novo, o erro sobe.
+  const lote = await comNovaTentativaSeOcupado(() => banco.aEnviar(limite), esperar);
   const resultados: ResultadoDoAviso[] = [];
   for (const aviso of lote) {
     const resultado: ResultadoDoAviso = { aviso: aviso.id, entregues: [], expiradas: [], falhas: 0 };

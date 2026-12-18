@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, TituloPagina } from "../../componentes/ui";
 import { obterSessao } from "../../lib/acesso/sessao";
@@ -47,8 +48,9 @@ export default async function SaudeDaOperacao() {
     gereARede ? lerVigiaDosErros(supabase) : null,
   ]);
   return (
-    <MoldeReal sessao={sessao} largura="max-w-5xl">
-      <ConteudoDaOperacao filas={filas} hoje={hoje} rotinas={rotinas} agora={instante} estoque={estoque} erros={erros} vigia={vigia} />
+    <MoldeReal sessao={sessao} largura="max-w-6xl">
+      <ConteudoDaOperacao filas={filas} hoje={hoje} rotinas={rotinas} agora={instante} estoque={estoque} erros={erros} vigia={vigia}
+        guias={<Guias tela="financeiro" ativa="/operacao" sessao={sessao} />} />
     </MoldeReal>
   );
 }

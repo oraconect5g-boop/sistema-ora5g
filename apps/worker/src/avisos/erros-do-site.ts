@@ -5,6 +5,9 @@
 // avisa "O site não responde". No log, só a contagem: nunca a rota nem o texto de um erro.
 import { relatoDoSite, type RelatoDoSite } from "@ora5g/dominio/avisos";
 
+import { mensagemSegura } from "../identidade.ts";
+import { bancoOcupado, comNovaTentativaSeOcupado, type Esperar } from "./banco-ocupado.ts";
+
 export type RelatoParaOBanco = { respondeu: false } | ({ respondeu: true } & RelatoDoSite);
 export type BancoDoRelato = { relatar: (relato: RelatoParaOBanco) => Promise<{ alertas: number }> };
 /** O que o site respondeu (o status e, no 200, o corpo), ou null quando não respondeu (sem conexão ou tempo esgotado). */
@@ -58,5 +61,23 @@ export function linhaDoRelato(d: DesfechoDoRelato): string | null {
       return `site respondeu ${d.status} no relato dos erros; nada relatado`;
     case "fora_do_formato":
       return "relato dos erros do site fora do formato; nada relatado";
+  }
+}
+
+/** A linha do relato que o banco ocupado (57014) segurou duas vezes: o próximo minuto relata a conta acumulada. */
+export const RELATO_ADIADO = "relato dos erros do site adiado: banco ocupado (57014)";
+
+/**
+ * A vez do relato no worker dos avisos: a linha do log (ou null) e se falhou. O banco ocupado (57014) ganha uma nova
+ * tentativa (ORA-QUAL-006); se cair de novo, o relato fica adiado, sem falha: a conta é acumulada no site, e nada se
+ * perde. Outro erro é falha, com o código.
+ */
+export async function vezDoRelato(lerSite: LerOSite, banco: BancoDoRelato, esperar?: Esperar): Promise<{ linha: string | null; falhou: boolean }> {
+  const comNovaTentativa: BancoDoRelato = { relatar: (relato) => comNovaTentativaSeOcupado(() => banco.relatar(relato), esperar) };
+  try {
+    return { linha: linhaDoRelato(await relatarOsErrosDoSite(lerSite, comNovaTentativa)), falhou: false };
+  } catch (erro) {
+    if (bancoOcupado(erro)) return { linha: RELATO_ADIADO, falhou: false };
+    return { linha: `relato dos erros do site falhou: ${mensagemSegura(erro)}`, falhou: true };
   }
 }

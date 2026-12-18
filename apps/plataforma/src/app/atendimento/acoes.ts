@@ -203,3 +203,15 @@ export async function salvarResposta(dados: FormData) {
   if (error) voltar("/atendimento/ajustes", erroDoAtendimento(error));
   redirect("/atendimento/ajustes?ok=resposta");
 }
+
+export async function responderRede(dados:FormData) {
+  const conversa=daConversa(dados);
+  const unidade=dados.get("unidade");
+  const volta=destino("/atendimento",{ver:"rede",conversa});
+  const mensagem=textoDaResposta(dados);
+  if(!ehUuid(unidade)||!mensagem) voltar(volta,"resposta");
+  const {supabase}=await obterSessao({exigirLoja:true});
+  const {error}=await supabase.rpc("atendimento_responder_rede",{p_unidade:unidade,p_conversa:conversa,p_texto:mensagem,p_chave:chaveDe(dados)});
+  if(error) voltar(volta,erroDoAtendimento(error));
+  redirect(destino(volta,{ok:"respondida"}));
+}

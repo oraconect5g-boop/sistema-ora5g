@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 
+import { LerCodigo } from "../../componentes/LerCodigo";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
@@ -24,9 +25,10 @@ export const dynamic = "force-dynamic";
 const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
 const ABERTAS = new Set(["solicitada", "separada", "enviada"]);
 const OK: Record<string, string> = {
+  avaria: "Encaminhamento registrado para DEFEITOS. O produto continua reservado na loja até o envio.",
   pedida: "Pedido registrado e reservado na origem: já saiu do disponível de lá.", separada: "Separado: os itens escolhidos seguem reservados na origem.",
   enviada: "Enviado: saiu do estoque da origem e está em trânsito.", recebida: "Recebido e conferido.",
-  recusada: "Pedido recusado; a reserva voltou ao disponível.", cancelada: "Pedido cancelado; a reserva voltou ao disponível.",
+  recusada: "Pedido recusado. Avarias encaminhadas pela gerência permanecem bloqueadas.", cancelada: "Pedido cancelado. Avarias encaminhadas pela gerência permanecem bloqueadas.",
   remessa: "Remessa pedida e reservada na origem, produto por produto.",
   divergencia: "Registrado: o que faltou teve destino, e o estoque foi acertado pelo livro.",
   remessa_enviada: "Remessa enviada: o que já estava separado saiu do estoque desta loja; o resto espera a separação.",
@@ -95,11 +97,21 @@ export default async function Transferencias({ searchParams }: { searchParams: P
   const itensDasTransferencias = { data: tela.itens };
   const podeNaOrigem = (origem: string) => (local(origem)?.tipo === "excecao" ? ajusta : transfere);
   const final = (n: string | null) => (n ? `…${n.slice(-6)}` : "");
+  // T5d (ORA-INV-007): o IMEI/ICCID do que chegou (ou voltou) também entra pela câmera, como na remessa (LerCodigo): cada
+  // leitura vai para uma linha do campo, só IMEI ou ICCID (os outros códigos da caixa ficam de fora), e quem confere envia.
+  // Quem decide continua sendo o banco, no recebimento e na divergência.
+  const lidos = (id: string, rotulo: string, linhas: number, obrigatorio: boolean) => (
+    <>
+      <label className="text-xs font-medium">{rotulo}<textarea id={id} name="identificadores" rows={linhas} inputMode="numeric" required={obrigatorio} className={`${campo} py-2`} /></label>
+      <div><LerCodigo alvo={id} enviar={false} identificador /></div>
+    </>
+  );
 
   return (
     <MoldeReal sessao={sessao}>
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Transferências" />
-      <p className="text-sm text-suave">Para pedir, abra o produto no estoque e toque em &quot;na rede&quot;. Aqui a loja de origem separa e envia, e a de destino recebe e confere.</p>
+      {/* T5d: no Estoque, o nome do produto e o número "no resto da rede", ao lado do livre da loja, abrem o "Onde tem", que faz o pedido. */}
+      <p className="text-sm text-suave">Para pedir, abra o produto no estoque: toque no nome dele ou em &quot;no resto da rede&quot;, ao lado, para ver onde tem. Aqui a loja de origem separa e envia, e a de destino recebe e confere.</p>
       {/* F24-04: os passos são etapas diferentes, cada uma com o seu efeito no estoque. */}
       <p className="mt-1 text-xs text-suave">Os passos: <strong>pedir</strong> (reserva na origem: sai do disponível de lá) → <strong>separar</strong> → <strong>enviar</strong> (sai do físico da origem e fica em trânsito) → <strong>receber</strong> (entra no destino, uma vez só).</p>
       <p className="mt-2 text-sm"><Link href="/transferencias/remessa" className="font-semibold text-acao">Pedir vários produtos de uma vez (nova remessa)</Link></p>
@@ -156,7 +168,7 @@ export default async function Transferencias({ searchParams }: { searchParams: P
                       <input type="hidden" name="transferencia" value={t.id} /><input type="hidden" name="decisao" value="chegou_depois" />
                       <input type="hidden" name="serializado" value={serializado(t.variante_id) ? "sim" : "nao"} /><input type="hidden" name="chave" value={randomUUID()} />
                       {serializado(t.variante_id)
-                        ? <label className="text-xs font-medium">IMEI/ICCID lidos nos itens que chegaram (um por linha)<textarea name="identificadores" rows={2} inputMode="numeric" required className={`${campo} py-2`} /></label>
+                        ? lidos(`chegou-${t.id}`, "IMEI/ICCID lidos nos itens que chegaram (um por linha)", 2, true)
                         : <label className="text-xs font-medium">{`Quantas chegaram (até ${divergencia.pendentes})`}<input name="quantidade" inputMode="numeric" defaultValue={String(divergencia.pendentes)} required className={campo} /></label>}
                       <label className="text-xs font-medium">O que houve<input name="motivo" required minLength={MOTIVO_MINIMO_DA_DIVERGENCIA} maxLength={500} className={campo} /></label>
                       <div><Botao type="submit" tamanho="sm">Dar a entrada do que chegou</Botao></div>
@@ -169,7 +181,7 @@ export default async function Transferencias({ searchParams }: { searchParams: P
                       <input type="hidden" name="transferencia" value={t.id} /><input type="hidden" name="decisao" value="voltou_a_origem" />
                       <input type="hidden" name="serializado" value={serializado(t.variante_id) ? "sim" : "nao"} /><input type="hidden" name="chave" value={randomUUID()} />
                       {serializado(t.variante_id)
-                        ? <label className="text-xs font-medium">IMEI/ICCID lidos nos itens que estão aqui (um por linha)<textarea name="identificadores" rows={2} inputMode="numeric" required className={`${campo} py-2`} /></label>
+                        ? lidos(`voltou-${t.id}`, "IMEI/ICCID lidos nos itens que estão aqui (um por linha)", 2, true)
                         : <label className="text-xs font-medium">{`Quantas estão aqui (até ${divergencia.pendentes})`}<input name="quantidade" inputMode="numeric" defaultValue={String(divergencia.pendentes)} required className={campo} /></label>}
                       <label className="text-xs font-medium">O que houve<input name="motivo" required minLength={MOTIVO_MINIMO_DA_DIVERGENCIA} maxLength={500} className={campo} /></label>
                       <div><Botao type="submit" tamanho="sm">Dar a entrada de volta</Botao></div>
@@ -220,7 +232,7 @@ export default async function Transferencias({ searchParams }: { searchParams: P
               <form action={receberTransferencia} className="mt-3 grid gap-2">
                 <input type="hidden" name="transferencia" value={t.id} /><input type="hidden" name="serializado" value={serializado(t.variante_id) ? "sim" : "nao"} />
                 {serializado(t.variante_id)
-                  ? <label className="text-xs font-medium">IMEI/ICCID lidos nos itens que chegaram (um por linha)<textarea name="identificadores" rows={3} inputMode="numeric" className={`${campo} py-2`} /></label>
+                  ? lidos(`receber-${t.id}`, "IMEI/ICCID lidos nos itens que chegaram (um por linha)", 3, false)
                   : <label className="text-xs font-medium">Quantidade contada<input name="quantidade" inputMode="numeric" defaultValue={String(t.quantidade)} required className={campo} /></label>}
                 <label className="text-xs font-medium">Observação (obrigatória se faltar item)<input name="observacao" maxLength={500} className={campo} /></label>
                 <div><Botao type="submit" tamanho="sm">Receber e conferir</Botao></div>

@@ -15,11 +15,13 @@ import { brl, numero } from "../../lib/formato";
 import type { PaineisComDados, PaineisDoInicio } from "../../lib/inicio/consulta";
 import { enderecoDoFinanceiro, enderecoDoInicio, textosDoPeriodo, vendedoresDoPainel, type Leitura } from "../../lib/inicio/painel";
 import type { RegioesDoPainel } from "../../lib/lojas/regioes";
+import { PainelDaGestao } from "./PainelDaGestao";
 
 // Apresentação dos painéis do Início (G1), separada da leitura: recebe o que lib/inicio/consulta leu,
 // já com o estado de cada fonte. Sem acesso a dados aqui. Os painéis de vendas, recebimentos, mix e
 // lojas são os mesmos dos Relatórios e ficam em componentes/paineis-de-vendas; aqui ficam a gaveta
-// dos caixas, o ranking de vendedores e a montagem da seção na visão de quem pede.
+// dos caixas, o ranking de vendedores e a montagem da seção na visão de quem pede. Quem gere tem, logo abaixo do
+// resumo do período, o painel da gestão (T5a, ./PainelDaGestao).
 
 function indicadoresDoFinanceiro(financeiro: Leitura<ResumoFinanceiro>, conferenteDeCaixa: boolean): ItemDoResumo[] {
   const gaveta = (): ItemDoResumo => {
@@ -91,7 +93,7 @@ export function ConteudoInicio({ paineis, usuario, turno, conferenteDeCaixa, reg
   const mix = <PainelDoMix vendas={vendas} aqui={aqui} doVendedor={doVendedor} />;
 
   return (
-    <section aria-labelledby="titulo-dos-paineis" className="space-y-4">
+    <section aria-labelledby="titulo-dos-paineis" className="ora-inicio space-y-4">
       <header className="flex flex-col gap-3">
         <div>
           <h2 id="titulo-dos-paineis" className="text-lg font-bold tracking-tight">{doVendedor ? "Meus resultados" : "Acompanhamento das vendas"}</h2>
@@ -106,6 +108,7 @@ export function ConteudoInicio({ paineis, usuario, turno, conferenteDeCaixa, reg
       </header>
 
       <Indicadores itens={[...indicadoresDeVendas({ vendas, anterior, textos, doVendedor }), ...(margem ? [indicadorDaMargem(margem)] : []), ...(financeiro ? indicadoresDoFinanceiro(financeiro, conferenteDeCaixa) : []), ...(paineis.producao ? [indicadorDoConnect(paineis.producao)] : [])]} />
+      {!doVendedor && <PainelDaGestao paineis={paineis} usuario={usuario} turno={turno} aqui={aqui} />}
 
       {/* A meta do mês (G4c): sempre o mês de hoje, qualquer que seja o período escolhido acima. */}
       {paineis.metaDaGestao && (

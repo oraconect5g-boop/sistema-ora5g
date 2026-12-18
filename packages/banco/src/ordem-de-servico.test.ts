@@ -131,6 +131,26 @@ describe("abrir a ordem de serviço (L12a, ORA-OS-001)", () => {
   });
 });
 
+it("T12 por unidade — técnico não lê nem recebe OS enviada a outra assistência", async () => {
+  const outra = "b3000000-0000-4000-8000-000000000001";
+  await db.query("insert into public.unidades (id, organizacao_id, empresa_id, codigo, nome, tipo) values ($1,$2,$3,'assist2','Assistência B','assistencia')", [outra,ids.organizacao,ids.empresa]);
+  const ana = await naLoja(ids.vendedorA, ids.lojaA);
+  const c = await cliente(ana);
+  const local = await abrir(ana,c);
+  const externa = await abrir(ana,c);
+  await valor(ana,PASSO,[local.id,"enviar_ao_tecnico",ids.assistencia,null]);
+  await valor(ana,PASSO,[externa.id,"enviar_ao_tecnico",outra,null]);
+  const tecnico = await naLoja(ids.tecnico, ids.assistencia);
+  expect(await comoLinhas(tecnico,"select id from public.ordens_servico")).toEqual([{id: local.id}]);
+  expect(await comoLinhas(tecnico,"select id from public.os_eventos where os_id=$1",[externa.id])).toEqual([]);
+  // A recusa é indistinguível de uma OS inexistente.
+  for (const id of [externa.id,randomUUID()]) {
+    expect(await codigo(tecnico,PASSO,[id,"tecnico_recebeu",null,null])).toBe("P0002");
+  }
+  expect((await os(externa.id))?.local).toBe("a_caminho_do_tecnico");
+  expect(await valor(tecnico,PASSO,[local.id,"tecnico_recebeu",null,null])).toBe(true);
+});
+
 describe("custódia: loja → técnico → loja (L12a, ORA-OS-002)", () => {
   it("ida e volta com o técnico, passo repetido não muda, fora de ordem é recusado; a trilha guarda tudo; devolver encerra", async () => {
     const ana = await naLoja(ids.vendedorA, ids.lojaA);

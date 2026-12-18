@@ -5,7 +5,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comoUsuario, criarBanco, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -89,8 +89,11 @@ describe("a fila das vendas sem pedido de nota (SAUDE-a)", () => {
     const conciliacao = await valor<{ resumo: { sem_pedido: number } }>(dono, "select public.notas_conciliacao($1::date, $2::date, null) as v", [mes.inicio, mes.fim]);
     expect(conciliacao.resumo.sem_pedido).toBe(daRede.quantidade);
 
-    // A gerência da loja B vê só a dela; pedir a nota tira a venda da fila.
+    // Desde 15/12 a fila é só do dono (ORA-FISC-002: só ele aprova nota); a gerência é recusada.
     const gerenteB = await naLoja(ids.gerenteB, ids.lojaB);
+    expect(await errou(gerenteB, FILA)).toBe("42501");
+    // Um papel de loja com a permissão (o gerente de antes de 15/12, pela reversão) vê só a dela; pedir a nota tira a venda da fila.
+    await db.exec(reversao("20261218101623_nota_aprovar_so_o_dono.sql"));
     expect(await fila(gerenteB)).toMatchObject({ quantidade: 1 });
     await pedirNota(bia, daLojaB.venda);
     expect(await fila(gerenteB)).toEqual({ quantidade: 0, desde: null });

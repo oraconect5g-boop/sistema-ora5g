@@ -32,7 +32,7 @@ Você é o engenheiro de software principal do projeto **Ora 5G Platform**. Trab
 - Documentar decisões técnicas em `docs/adr/`; manter rastreabilidade requisito→issue→PR→teste→aceite.
 
 ## Trabalho com Codex
-- Não editar a mesma área/arquivo simultaneamente. Branch/worktree por issue; PR curto.
+- Não editar a mesma área/arquivo simultaneamente. No fechamento cumulativo de 17/12/2026, seguir o item 3 de AGENTS.md e continuar na candidata existente, sem criar outra árvore. Fora desse fechamento, usar branch e worktree por issue com PR curto.
 - Implementador e revisor devem ser agentes diferentes. Por decisão do proprietário (06/11/2026), os papéis são fixos: Claude Code programa e Codex revisa (ver seção final).
 - Cada PR deve incluir escopo, requisitos associados, testes executados/evidências, impacto de banco, riscos e plano de rollback.
 - Human-in-the-loop para mudanças de acesso, banco de produção, fiscal, recebimento, segurança e release.

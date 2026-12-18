@@ -284,6 +284,56 @@ const cnpjLojaA = async () => (await db.query<{ cnpj: string }>("select cnpj fro
 let chaveNotaA = "";
 
 const CASOS: Record<string, Caso> = {
+  "atendimento_rede(integer,uuid)": {
+    A:()=>["select public.atendimento_rede(0,$1)",[alvo.conversaWhatsA]], semPermissao:true,
+  },
+  "atendimento_responder_rede(uuid,uuid,text,text)": {
+    A:()=>["select public.atendimento_responder_rede($1,$2,'Resposta de teste',$3)",[ids.lojaA,alvo.conversaWhatsA,chave("teste")]],
+    B:()=>["select public.atendimento_responder_rede($1,$2,'Resposta de teste',$3)",[ids.lojaB,alvo.conversaWhatsB,chave("teste")]],semPermissao:true,
+  },
+  "cobranca_fila(integer)": {leitura:true,A:()=>["select * from public.cobranca_fila(0)",[]],semPermissao:true},
+  "cobranca_registrar(text,uuid,text,date,uuid,bigint)": {
+    A:()=>["select public.cobranca_registrar('propria',$1,'contato',current_date,gen_random_uuid(),0)",[alvo.parcelaCredito]],semPermissao:true,
+  },
+  "credito_cadastrar(uuid,text,date,jsonb)": {
+    A:()=>["select public.credito_cadastrar($1,'FICTICIO','2020-01-01',$2::jsonb)",[alvo.clienteA,JSON.stringify([{vencimento:"2020-01-20",centavos:4000}])]],semPermissao:true,
+  },
+  "credito_confirmar_quitacao(uuid,uuid,date,text)": {
+    A:()=>["select public.credito_confirmar_quitacao($1,$2,'2020-02-01','REF-001')",[alvo.clienteA,alvo.parcelaCredito]],semPermissao:true,
+  },
+  "credito_do_cliente(uuid)": {leitura:true,A:()=>["select * from public.credito_do_cliente($1)",[alvo.clienteA]],semPermissao:true},
+  "encomenda_registrar(uuid,text,uuid)": {
+    A:()=>["select public.encomenda_registrar($1,'ACE-0001',gen_random_uuid())",[alvo.clienteA]],
+  },
+  "encomendas_da_loja(integer)": {leitura:true,A:()=>["select * from public.encomendas_da_loja(0)",[]],outroVendedor:true},
+  "notas_incidente(uuid,text,text,bigint)": {
+    A:()=>["select public.notas_incidente($1,'falha','Registro inválido',0)",[alvo.notaA]],
+    B:()=>["select public.notas_incidente($1,'falha','Registro inválido',0)",[alvo.notaB]],semPermissao:true,
+  },
+  "notas_incidentes(uuid[])": {leitura:true,A:()=>["select * from public.notas_incidentes(array[$1::uuid])",[alvo.notaA]],semPermissao:true},
+  "notas_mercadorias(uuid)": {leitura:true,A:()=>["select * from public.notas_mercadorias($1)",[alvo.notaA]],semPermissao:true},
+  "notas_classificar(uuid,uuid,bigint,text,text)": {
+    A:()=>["select public.notas_classificar($1,$2,0,'12345678','UN')",[alvo.notaA,cat.capa]],semPermissao:true,
+    B:()=>["select public.notas_classificar($1,$2,0,'12345678','UN')",[alvo.notaB,cat.capa]],
+  },
+  "pix_adesao_teste(text,uuid,uuid,text)": {
+    A:()=>["select public.pix_adesao_teste('locacao',$1,$2,'cus_01')",[alvo.contratoLocacaoA,ids.lojaA]],semPermissao:true,
+    B:()=>["select public.pix_adesao_teste('locacao',$1,$2,'cus_01')",[alvo.contratoLocacaoB,ids.lojaB]],
+  },
+  "pix_carteira_da_loja(text,uuid)": {leitura:true,A:()=>["select * from public.pix_carteira_da_loja('locacao',$1)",[alvo.contratoLocacaoA]],semPermissao:true},
+  "encomenda_atender(uuid)": {
+    A:()=>["select public.encomenda_atender($1)",[alvo.encomendaA]],
+    B:()=>["select public.encomenda_atender($1)",[alvo.encomendaB]],outroVendedor:true,
+  },
+  "encomenda_encerrar(uuid)": {
+    A:()=>["select public.encomenda_encerrar($1)",[alvo.encomendaA]],
+    B:()=>["select public.encomenda_encerrar($1)",[alvo.encomendaB]],outroVendedor:true,
+  },
+  "encomenda_reservar(uuid)": {
+    A:()=>["select public.encomenda_reservar($1)",[alvo.encomendaA]],
+    B:()=>["select public.encomenda_reservar($1)",[alvo.encomendaB]],outroVendedor:true,
+  },
+
   "abrir_caixa(bigint,text)": { A: () => ["select public.abrir_caixa(10000, $1)", [chave("ataque")]], outraOrganizacao: false },
   "adicionar_item(uuid,uuid,uuid,integer,text)": {
     A: () => ["select public.adicionar_item($1, $2, null, 1, $3)", [alvo.vendaA, cat.capa, chave("ataque")]],
@@ -353,6 +403,65 @@ const CASOS: Record<string, Caso> = {
     outroVendedor: true,
   },
   "assinaturas_do_cliente(uuid)": { leitura: true, A: () => ["select public.assinaturas_do_cliente($1) as v", [alvo.clienteA]] },
+  // LOC-a: a locação de aparelhos. Planos só do dono (o vendedor da loja A é o "sem permissão"); a proposta e a entrega de
+  // quem vende na loja do turno; a baixa, o desfazer, a devolução e a carteira da gerência (o vendedor é recusado). Os
+  // contratos do mundo são do vendedorAB, um em proposta e um entregue em cada loja.
+  "locacao_plano_salvar(uuid,jsonb,text)": {
+    A: () => ["select public.locacao_plano_salvar($1, $2::jsonb, 'Tentativa')", [alvo.planoLocacao, JSON.stringify({ nome: "Plano intruso", variante_id: cat.aparelho,
+      valor_mensal_centavos: 1000, prazo_meses: 3, versao_contrato: "v9" })]], semPermissao: true,
+  },
+  "locacao_planos(boolean)": { leitura: true, A: () => ["select public.locacao_planos(false) as v", []] },
+  "locacao_contrato_criar(uuid,uuid,uuid,integer,text)": {
+    A: () => ["select public.locacao_contrato_criar($1, $2, $3, 10, $4)", [alvo.clienteA, alvo.planoLocacao, alvo.aparelhoLivreLocacaoA, chave("ataque")]],
+    B: () => ["select public.locacao_contrato_criar($1, $2, $3, 10, $4)", [alvo.clienteA, alvo.planoLocacao, alvo.aparelhoLivreLocacaoB, chave("ataque")]],
+  },
+  "locacao_contrato_entregar(uuid,text,jsonb)": {
+    A: () => ["select public.locacao_contrato_entregar($1, 'assinatura-intrusa', $2::jsonb)", [alvo.propostaLocacaoA, JSON.stringify({ meio: "pix", referencia: "intruso" })]],
+    B: () => ["select public.locacao_contrato_entregar($1, 'assinatura-intrusa', $2::jsonb)", [alvo.propostaLocacaoB, JSON.stringify({ meio: "pix", referencia: "intruso" })]],
+  },
+  "locacao_contrato_cancelar(uuid,text)": {
+    A: () => ["select public.locacao_contrato_cancelar($1, 'Tentativa')", [alvo.propostaLocacaoA]],
+    B: () => ["select public.locacao_contrato_cancelar($1, 'Tentativa')", [alvo.propostaLocacaoB]], outroVendedor: true,
+  },
+  "locacao_contrato_devolver(uuid,text,text)": {
+    A: () => ["select public.locacao_contrato_devolver($1, 'seminovo', 'Tentativa')", [alvo.contratoLocacaoA]],
+    B: () => ["select public.locacao_contrato_devolver($1, 'seminovo', 'Tentativa')", [alvo.contratoLocacaoB]], semPermissao: true,
+  },
+  "locacao_parcela_baixar(uuid,text,text,bigint,date)": {
+    A: () => ["select public.locacao_parcela_baixar($1, 'pix', 'intruso', 99900, current_date)", [alvo.parcelaAbertaLocacaoA]],
+    B: () => ["select public.locacao_parcela_baixar($1, 'pix', 'intruso', 99900, current_date)", [alvo.parcelaAbertaLocacaoB]], semPermissao: true,
+  },
+  "locacao_recebimento_agrupado(uuid,text,text,bigint,date,uuid[])": {
+    A: () => ["select public.locacao_recebimento_agrupado($1,'pix','intruso-grupo',19980,current_date,$2::uuid[])", [alvo.contratoLocacaoA,[alvo.parcelaAbertaLocacaoA,alvo.parcelaAbertaLocacao3A]]],
+    B: () => ["select public.locacao_recebimento_agrupado($1,'pix','intruso-grupo',19980,current_date,$2::uuid[])", [alvo.contratoLocacaoB,[alvo.parcelaAbertaLocacaoB,alvo.parcelaAbertaLocacao3B]]], semPermissao: true,
+  },
+  "locacao_relatorio_financeiro(date,date,uuid)": {
+    leitura: true, A: () => ["select public.locacao_relatorio_financeiro(current_date-1,current_date,$1) as v", [ids.lojaA]],
+    B: () => ["select public.locacao_relatorio_financeiro(current_date-1,current_date,$1) as v", [ids.lojaB]], semPermissao: true,
+  },
+  "locacao_compra_solicitar(uuid,text)": {
+    A: () => ["select public.locacao_compra_solicitar($1,'intruso')",[alvo.contratoLocacaoA]],
+    B: () => ["select public.locacao_compra_solicitar($1,'intruso')",[alvo.contratoLocacaoB]], semPermissao:true,
+  },
+  "locacao_caucao_restituir(uuid,bigint,text,text,date,text,text,text)": {
+    A: () => ["select public.locacao_caucao_restituir($1,100,'pix','intruso',current_date,'Tentativa','aut-intrusa','chave-intrusa')", [alvo.contratoLocacaoA]],
+    B: () => ["select public.locacao_caucao_restituir($1,100,'pix','intruso',current_date,'Tentativa','aut-intrusa','chave-intrusa')", [alvo.contratoLocacaoB]], semPermissao: true,
+  },
+  "locacao_recebimento_compensar(uuid,uuid,text,text,text)": {
+    A: () => ["select public.locacao_recebimento_compensar($1,$2,'correcao_registro','Tentativa','prova-intrusa')", [alvo.contratoLocacaoA,alvo.recebimentoLocacaoA]],
+    B: () => ["select public.locacao_recebimento_compensar($1,$2,'correcao_registro','Tentativa','prova-intrusa')", [alvo.contratoLocacaoB,alvo.recebimentoLocacaoB]], semPermissao: true,
+  },
+  "locacao_parcela_desfazer(uuid,text)": {
+    A: () => ["select public.locacao_parcela_desfazer($1, 'Tentativa')", [alvo.parcelaPagaLocacaoA]],
+    B: () => ["select public.locacao_parcela_desfazer($1, 'Tentativa')", [alvo.parcelaPagaLocacaoB]], semPermissao: true,
+  },
+  "locacao_contrato(uuid)": {
+    A: () => ["select public.locacao_contrato($1) as v", [alvo.contratoLocacaoA]], B: () => ["select public.locacao_contrato($1) as v", [alvo.contratoLocacaoB]],
+  },
+  "locacao_contratos(text)": { leitura: true, A: () => ["select public.locacao_contratos(null) as v", []] },
+  "locacao_carteira(uuid)": {
+    leitura: true, A: () => ["select public.locacao_carteira(null) as v", []], B: () => ["select public.locacao_carteira($1) as v", [ids.lojaB]], semPermissao: true,
+  },
   "cliente_revelar(uuid,text)": { A: () => ["select public.cliente_revelar($1, 'documento') as v", [alvo.clienteA]] },
   // Relatório dos dados do titular (QUAL-011a): só o dono (cliente.exportar), com a senha recente e um motivo; o
   // vendedor da loja A é recusado antes de qualquer leitura do cliente.
@@ -532,6 +641,11 @@ const CASOS: Record<string, Caso> = {
     A: () => ["select public.confirmar_estorno_externo($1, 'EST-123456', null)", [alvo.estornoA]],
     B: () => ["select public.confirmar_estorno_externo($1, 'EST-123456', null)", [alvo.estornoB]], semPermissao: true,
   },
+  "connect_encerrar_recarga_nao_paga(uuid,text)": {
+    A: () => ["select public.connect_encerrar_recarga_nao_paga($1, 'Conferência manual')", [alvo.operacaoA]],
+    B: () => ["select public.connect_encerrar_recarga_nao_paga($1, 'Conferência manual')", [alvo.operacaoB]],
+    outroVendedor: true, semPermissao: true,
+  },
   "connect_cancelar(uuid,text)": {
     A: () => ["select public.connect_cancelar($1, 'Tentativa')", [alvo.operacaoA]], B: () => ["select public.connect_cancelar($1, 'Tentativa')", [alvo.operacaoB]], outroVendedor: true,
   },
@@ -583,6 +697,15 @@ const CASOS: Record<string, Caso> = {
   },
   "disponibilidade_na_rede(uuid)": { leitura: true, A: () => ["select * from public.disponibilidade_na_rede($1)", [cat.aparelho]] },
   "encerrar_vinculo(uuid,text)": { A: () => ["select public.encerrar_vinculo($1, 'Tentativa')", [alvo.vinculoAB]], semPermissao: true },
+  // T5e (ORA-ORG-002): mudar o vendedor de loja, do dono e do gerente (o gerente, só o vendedor da loja do turno), e a lista
+  // dos vendedores da loja para a tela do gerente. O vendedor da loja A é o "sem permissão"; o dono de outra rede não alcança.
+  "equipe_mover_vendedor(uuid,uuid,text)": {
+    A: () => ["select public.equipe_mover_vendedor($1, $2, 'Tentativa')", [alvo.vinculoAB, ids.lojaC]], semPermissao: true,
+  },
+  "equipe_vendedores_da_loja(uuid)": {
+    leitura: true, A: () => ["select * from public.equipe_vendedores_da_loja($1)", [ids.lojaA]],
+    B: () => ["select * from public.equipe_vendedores_da_loja($1)", [ids.lojaB]], semPermissao: true,
+  },
   // Entrada de mercadoria (L4a): estoque.receber na loja (dono e gerente; o gerente na loja do turno).
   "estoque_estornar_entrada(uuid,text)": {
     A: () => ["select public.estoque_estornar_entrada($1, 'Tentativa')", [alvo.entradaA]], B: () => ["select public.estoque_estornar_entrada($1, 'Tentativa')", [alvo.entradaB]],
@@ -662,6 +785,10 @@ const CASOS: Record<string, Caso> = {
   },
   "inventario_enviar(uuid,text)": {
     A: () => ["select public.inventario_enviar($1, 'Tentativa')", [alvo.inventarioA]], B: () => ["select public.inventario_enviar($1, 'Tentativa')", [alvo.inventarioB]],
+  },
+  "avaria_encaminhar(uuid,text)": {
+    A: () => ["select public.avaria_encaminhar($1, 'Tentativa')", [alvo.reservaA]],
+    B: () => ["select public.avaria_encaminhar($1, 'Tentativa')", [alvo.reservaB]], semPermissao: true,
   },
   "liberar_reserva(uuid)": {
     A: () => ["select public.liberar_reserva($1)", [alvo.reservaA]], B: () => ["select public.liberar_reserva($1)", [alvo.reservaB]], outroVendedor: true,
@@ -1377,6 +1504,30 @@ beforeAll(async () => {
     "select public.assinatura_pedir($1, 'Plano do mundo', 5490, 'MONTHLY', null, 'mundo:assinatura:A') as v", [alvo.clienteA])).id;
   alvo.assinaturaB = (await valor<{ id: string }>(await naLoja(ids.vendedorAB, ids.lojaB),
     "select public.assinatura_pedir($1, 'Plano do mundo', 5490, 'MONTHLY', null, 'mundo:assinatura:B') as v", [alvo.clienteA])).id;
+  // LOC-a: um plano de locação do dono e, em cada loja, um aparelho livre, uma proposta e um contrato entregue do vendedorAB.
+  alvo.planoLocacao = await valor<string>(await naLoja(ids.dono, ids.lojaA), "select public.locacao_plano_salvar(null, $1::jsonb, 'Plano do mundo') as v",
+    [JSON.stringify({ nome: "Plano do mundo", variante_id: cat.aparelho, valor_mensal_centavos: 9990, prazo_meses: 12, caucao_centavos: 20000, versao_contrato: "v1" })]);
+  for (const [lado, loja, base] of [["A", ids.lojaA, 2001], ["B", ids.lojaB, 2011]] as const) {
+    const [livre, proposto, entregue] = await Promise.all([0, 1, 2].map(async (n) => (await db.query<{ id: string }>(
+      "select privado.registrar_item_serializado($1, $2, $3, null, null, 'entrada_importacao', $4) as id",
+      [loja, cat.aparelho, comDigitoLuhn(`3520990017${base + n}`), `mundo:locacao:${lado}:${n}`])).rows[0]?.id ?? ""));
+    alvo[`aparelhoLivreLocacao${lado}`] = livre ?? "";
+    const vab = await naLoja(ids.vendedorAB, loja);
+    alvo[`propostaLocacao${lado}`] = (await valor<{ id: string }>(vab, "select public.locacao_contrato_criar($1, $2, $3, 10, $4) as v",
+      [alvo.clienteA, alvo.planoLocacao, proposto, `mundo:locacao:proposta:${lado}`])).id;
+    const contrato = (await valor<{ id: string }>(vab, "select public.locacao_contrato_criar($1, $2, $3, 10, $4) as v",
+      [alvo.clienteA, alvo.planoLocacao, entregue, `mundo:locacao:contrato:${lado}`])).id;
+    await valor(vab, "select public.locacao_contrato_entregar($1, 'assinatura-do-mundo', $2::jsonb) as v", [contrato, JSON.stringify({ meio: "pix", referencia: "mundo-pix-"+lado, valor_centavos: 29_990 })]);
+    alvo[`contratoLocacao${lado}`] = contrato;
+    alvo[`recebimentoLocacao${lado}`] = (await db.query<{ id: string }>(
+      "select id from privado.locacao_recebimentos where contrato_id=$1 and origem='entrega'",[contrato])).rows[0]?.id ?? "";
+    alvo[`parcelaPagaLocacao${lado}`] = (await db.query<{ id: string }>(
+      "select id from public.locacao_parcelas where contrato_id = $1 and tipo = 'mensalidade' and numero = 1", [contrato])).rows[0]?.id ?? "";
+    alvo[`parcelaAbertaLocacao${lado}`] = (await db.query<{ id: string }>(
+      "select id from public.locacao_parcelas where contrato_id = $1 and tipo = 'mensalidade' and numero = 2", [contrato])).rows[0]?.id ?? "";
+    alvo[`parcelaAbertaLocacao3${lado}`] = (await db.query<{ id: string }>(
+      "select id from public.locacao_parcelas where contrato_id = $1 and tipo = 'mensalidade' and numero = 3", [contrato])).rows[0]?.id ?? "";
+  }
   // Uma ordem de serviço aberta em cada loja (L12a; gravadas pelo banco: só alvo), do cliente do mundo.
   for (const [lado, loja] of [["A", ids.lojaA], ["B", ids.lojaB]] as const) {
     alvo[`os${lado}`] = (await db.query<{ id: string }>(
@@ -1620,6 +1771,15 @@ beforeAll(async () => {
   alvo.celularA = "https://push.exemplo.invalid/mundo/vendedorAB";
   await db.query("insert into privado.avisos_inscricoes (usuario_id, endpoint, p256dh, auth) values ($1, $2, $3, $4)",
     [ids.vendedorAB, alvo.celularA, `B${"A".repeat(86)}`, "x".repeat(22)]);
+  for (const [loja,letra] of [[ids.lojaA,"A"],[ids.lojaB,"B"]] as const) {
+    alvo[`encomenda${letra}`] = (await db.query<{id:string}>(
+      "insert into privado.encomendas(unidade_id,cliente_id,variante_id,responsavel,chave) values($1,$2,$3,$4,gen_random_uuid()) returning id",
+      [loja,alvo.clienteA,cat.capa,ids.vendedorAB])).rows[0]!.id;
+  }
+  const titular=await naLoja(ids.dono,ids.lojaA);
+  const contrato=await valor<string>(titular,"select public.credito_cadastrar($1,'CONTRATO-A','2020-01-01',$2::jsonb) as v",
+    [alvo.clienteA,JSON.stringify([{vencimento:"2020-01-20",centavos:5000}])]);
+  alvo.parcelaCredito=(await db.query<{id:string}>("select id from privado.credito_parcelas where contrato_id=$1",[contrato])).rows[0]!.id;
   chaveNotaA = chaveDeAcesso(await cnpjLojaA(), 4242);
   await db.exec(`
     create schema teste;
@@ -1651,7 +1811,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(292);
+    expect(expostas).toHaveLength(330);
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

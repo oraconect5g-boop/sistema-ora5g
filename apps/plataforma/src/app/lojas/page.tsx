@@ -2,6 +2,7 @@ import { Building2, CalendarClock, History, Pencil, Plus, Power, ShieldAlert, St
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, ListaDados, Selo, TituloPagina } from "../../componentes/ui";
 import { ehUuid } from "../../lib/acesso/regras";
@@ -111,6 +112,7 @@ export default async function Lojas({ searchParams }: {
   return (
     <MoldeReal sessao={sessao}>
       <TituloPagina titulo="Lojas da rede" subtitulo="Cadastro, situação e configuração de cada loja. Toda mudança pede motivo e fica na auditoria; nada é apagado." />
+      <Guias tela="equipe" ativa="/lojas" sessao={sessao} />
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && erro !== "pendencias" && <Aviso tom="perigo" className="mt-4">{ERROS_DE_LOJAS[erro]}</Aviso>}
       {erro === "pendencias" && (
@@ -158,7 +160,7 @@ export default async function Lojas({ searchParams }: {
               {Object.entries(TIPOS_DE_LOJA).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
             </select>
           </label>
-          <label className={rotulo}>CNPJ da filial (sem ele, a loja física existe, mas não vende)
+          <label className={rotulo}>CNPJ da filial (para vender, a loja física precisa de CNPJ ou cadastro comercial válido)
             <input name="cnpj" inputMode="numeric" pattern="[0-9./\- ]{14,20}" placeholder="00.000.000/0000-00" className={campo} />
           </label>
           <label className={rotulo}>Cidade<input name="cidade" maxLength={80} className={campo} /></label>

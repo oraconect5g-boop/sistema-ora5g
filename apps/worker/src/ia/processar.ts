@@ -6,7 +6,7 @@
 // pessoa revisar. Os textos que voltam ao banco saem mascarados (as leituras do domínio mascaram).
 import { avaliarCaso, BASE_DA_AVALIACAO, CASOS_DE_ATAQUE, type CasoDeAtaque, type ResultadoDoCaso } from "@ora5g/dominio/integracoes/ia/avaliacao";
 import {
-  lerRecomendacao, lerResumo, lerSugestao, MAX_TOKENS, requisicaoDaRecomendacao, requisicaoDaSugestao, requisicaoDoResumo, RespostaForaDaForma,
+  lerRecomendacao, lerResumo, lerSugestao, sugestaoParaAtendimento, MAX_TOKENS, requisicaoDaRecomendacao, requisicaoDaSugestao, requisicaoDoResumo, RespostaForaDaForma,
   type Base, type Pergunta, type ProdutoCandidato, type Requisicao,
 } from "@ora5g/dominio/integracoes/ia/funcoes";
 import { custoDaChamada, custoMaximo, ehEsforco, tetoDeTokens, type Esforco } from "@ora5g/dominio/integracoes/ia/precos";
@@ -166,7 +166,7 @@ function preparar(p: PedidoDaFila): Preparo | null {
     if (!produtos || !p.entrada) return null;
     return {
       requisicao: requisicaoDaSugestao(p.entrada, produtos, p.base),
-      ler: (json) => ({ situacao: "concluido", resultado: lerSugestao(json, produtos, p.base), motivo: null }),
+      ler: (json) => ({ situacao: "concluido", resultado: sugestaoParaAtendimento(lerSugestao(json, produtos, p.base)), motivo: null }),
     };
   }
   if (p.funcao === "resumo" || p.funcao === "recomendacao") {

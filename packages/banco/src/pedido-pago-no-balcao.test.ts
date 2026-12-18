@@ -9,6 +9,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { cnpj, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comFinanceirasLegadas } from "./financeiras-legadas-de-teste";
 import { ids, montarCenario, RAIZ } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -228,7 +229,8 @@ describe("o pedido pago pelo site no balcão (PAY-014b)", () => {
     const ana = await vendedoraComCaixa();
     const { venda } = await atender(ana, p.pedido);
     await comoLoja(ana, "select public.adicionar_item($1, $2, null, 1, $3) as v", [venda, cat.capa, chave("item")]);
-    expect(await recusaAoConcluir(ana, venda, [{ meio: "payjoy", valor: 7_900, parcelas: 10 }])).toBe("OR009");
+    expect(await comFinanceirasLegadas(db, () => recusaAoConcluir(ana, venda, [{ meio: "payjoy", valor: 7_900, parcelas: 10 }]))).toBe("OR009");
+    expect(await recusaAoConcluir(ana, venda, [{ meio: "payjoy", valor: 7_900, parcelas: 10 }])).toBe("OR093");
     await concluir(ana, venda, [{ meio: "dinheiro", valor: 7_900 }]);
     const linha = await db.query<{ id: string }>("select id from public.venda_pagamentos where venda_id = $1 and meio = 'link_pagamento'", [venda]);
     expect(linha.rows).toHaveLength(1);

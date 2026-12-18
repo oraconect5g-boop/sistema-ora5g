@@ -27,8 +27,8 @@ export const EFEITO_NO_ESTOQUE: Record<SituacaoDaTransferencia, string> = {
   enviada: "Em trânsito: saiu do físico da origem. Entra no destino quando a loja receber e conferir.",
   recebida: "Recebida: entrou no físico do destino.",
   recebida_com_divergencia: "Recebida com divergência: entrou no destino só o que chegou. O que faltou espera um destino: chegou depois, voltou para a origem ou baixa.",
-  recusada: "Recusada: a reserva do pedido voltou ao disponível da origem.",
-  cancelada: "Cancelada: a reserva voltou ao disponível da origem.",
+  recusada: "Recusada: a reserva comum volta ao disponível da origem. Avarias continuam bloqueadas.",
+  cancelada: "Cancelada: a reserva comum volta ao disponível da origem. Avarias continuam bloqueadas.",
 };
 export const efeitoNoEstoque = (s: string) => (Object.hasOwn(EFEITO_NO_ESTOQUE, s) ? EFEITO_NO_ESTOQUE[s as SituacaoDaTransferencia] : null);
 

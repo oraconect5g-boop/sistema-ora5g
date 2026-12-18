@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../acesso/sessao", () => ({ FalhaDoServico: class extends Error {} }));
 
 import { buscarNoCatalogo, digitosParaBusca, filtroDoIdentificador, identificadorDigitado, termoDaBusca } from "./busca";
+import { identificadorDosCodigos } from "./termos";
 
 const tabelas: Record<string, Record<string, unknown>[]> = {
   produtos: [
@@ -72,6 +73,19 @@ describe("termo e identificador iguais nas três telas", () => {
     expect(identificadorDigitado("35209900170001")).toBeNull(); // 14 dígitos: o PDV antigo aceitava
     expect(identificadorDigitado("Galaxy 352099001700010")).toBeNull();
     expect(identificadorDigitado("12345")).toBeNull();
+  });
+
+  // T5d (ORA-INV-007): a câmera da conferência do que chegou numa transferência vê vários códigos na caixa do aparelho de uma
+  // vez; vale o primeiro IMEI ou ICCID (a mesma regra de cima), só os dígitos.
+  it("dos códigos que a câmera viu, o primeiro IMEI ou ICCID; o EAN, o número de série e o EID ficam de fora", () => {
+    const EAN = "7892509123456";
+    const SERIE = "R58N123ABCD";
+    const EID = "89049032004008882600012345678901";
+    expect(identificadorDosCodigos([EAN, SERIE, "352099001700010", "352099001700028"])).toBe("352099001700010");
+    expect(identificadorDosCodigos([EID, "8955 1000 0000 0000 013"])).toBe("8955100000000000013");
+    expect(identificadorDosCodigos([EAN, SERIE, EID, "35209900170001"])).toBeNull(); // 14 dígitos não é IMEI
+    expect(identificadorDosCodigos(["IMEI 352099001700010"])).toBeNull(); // com letras, não é só o número
+    expect(identificadorDosCodigos([])).toBeNull();
   });
 
   it("o filtro acha pelo IMEI, pelo segundo IMEI e pelo ICCID (o PDV antigo não via o segundo IMEI)", () => {

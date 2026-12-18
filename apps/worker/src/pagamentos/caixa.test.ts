@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { ConsultaDoQr, ResultadoDoQr } from "./asaas.ts";
 import { conferirChavePix, criarQrs, rodadaDoCaixa, type AsaasDoCaixa, type BancoDoCaixa, type QrAConferir, type QrACriar } from "./caixa.ts";
 
-function simulados(p: { chave?: string | null | "falha"; aCriar?: QrACriar[]; criar?: ResultadoDoQr[]; aConferir?: QrAConferir[]; consultas?: (ConsultaDoQr | "falha")[];
+function simulados(p: { chave?: string | null | "falha"; aCriar?: QrACriar[]; criar?: ResultadoDoQr[]; aConferir?: QrAConferir[]; consultas?: (ConsultaDoQr | "falha" | "pendente")[];
   resultados?: string[]; aExcluir?: { id: string; qr_id: string }[]; excluir?: boolean[] }) {
   const chamadas: unknown[][] = [];
   const banco: BancoDoCaixa = {
@@ -69,7 +69,7 @@ describe("o Pix do caixa no worker (PAY-015a)", () => {
         { id: "x2", qr_id: "qr2", valor_centavos: 7_990, situacao: "aguardando" },
         { id: "x3", qr_id: "qr3", valor_centavos: 1_000, situacao: "cancelando" },
       ],
-      consultas: ["falha", { situacao: "pago", id_no_provedor: "pay_2", valor_centavos: 7_990 }, { situacao: "nenhum" }],
+      consultas: ["falha", { situacao: "pago", id_no_provedor: "pay_2", valor_centavos: 7_990 }, { situacao: "nenhum" }, { situacao: "nenhum" }, { situacao: "nenhum" }, { situacao: "nenhum" }, { situacao: "nenhum" }],
       resultados: ["confirmado", "pode_excluir"],
       aExcluir: [{ id: "x4", qr_id: "qr4" }, { id: "x5", qr_id: "qr5" }],
       excluir: [true, true, false],
@@ -82,11 +82,38 @@ describe("o Pix do caixa no worker (PAY-015a)", () => {
       ["cobrancas", "qr3"],
       ["aplicar", "x3", { qr_id: "qr3", situacao: "nenhum" }],
       ["excluirQr", "qr3"],
+      ["cobrancas", "qr3"],
       ["excluido", "x3"],
+      ["cobrancas", "qr4"],
       ["excluirQr", "qr4"],
+      ["cobrancas", "qr4"],
       ["excluido", "x4"],
+      ["cobrancas", "qr5"],
       ["excluirQr", "qr5"],
     ]);
     expect(resumo).toEqual({ qr_criados: 0, qr_falhas: 0, qr_conferidos: 2, qr_pagos: 1, qr_excluidos: 2 });
+  });
+
+  it("reconcilia pagamento durante a exclusão e antes de excluir um vencido", async () => {
+    const pago = { situacao: "pago", id_no_provedor: "pay_1", valor_centavos: 1000 } as const;
+    const s = simulados({
+      aConferir: [{ id: "x", qr_id: "qr", situacao: "cancelando", valor_centavos: 1000 }],
+      aExcluir: [{ id: "y", qr_id: "qr2" }],
+      consultas: [{ situacao: "nenhum" }, pago, { ...pago, id_no_provedor: "pay_2" }],
+      resultados: ["pode_excluir", "confirmado", "divergencia"],
+    });
+    expect(await rodadaDoCaixa(s.banco, s.asaas, "chave")).toMatchObject({ qr_pagos: 1, qr_excluidos: 0 });
+    expect(s.chamadas).toContainEqual(["aplicar", "x", { qr_id: "qr", ...pago }]);
+    expect(s.chamadas).not.toContainEqual(["excluirQr", "qr2"]);
+  });
+
+  it.each(["pendente", "falha"] as const)("não encerra com consulta %s antes ou depois da exclusão", async (estado) => {
+    const s = simulados({
+      aConferir: [{ id: "z", qr_id: "qr0", situacao: "cancelando", valor_centavos: 1000 }],
+      aExcluir: [{ id: "x", qr_id: "qr" }, { id: "y", qr_id: "qr2" }],
+      consultas: [estado, estado, { situacao: "nenhum" }, estado],
+    });
+    await rodadaDoCaixa(s.banco, s.asaas, "chave");
+    expect(s.chamadas).toEqual([["cobrancas", "qr0"], ["cobrancas", "qr"], ["cobrancas", "qr2"], ["excluirQr", "qr2"], ["cobrancas", "qr2"]]);
   });
 });

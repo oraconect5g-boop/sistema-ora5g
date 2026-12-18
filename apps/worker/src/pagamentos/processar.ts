@@ -18,6 +18,7 @@ export type AvisoAProcessar = {
   pagamento: { id: string; valor_centavos: number; situacao: string; link: string } | null;
 };
 export type BancoDosPagamentos = {
+  conferirPixCarteira?(id:string):Promise<string>;
   configuracao(): Promise<ConfiguracaoDoPagamento>;
   ligar(ambiente: AmbienteDaAsaas, webhookId: string, impressao: string): Promise<void>;
   aCriar(limite: number): Promise<PagamentoACriar[]>;
@@ -87,7 +88,9 @@ export async function processarAvisos(banco: BancoDosPagamentos, asaas: Asaas, r
   for (const a of await banco.avisosAProcessar(limite)) {
     resumo.avisos += 1;
     if (!a.pagamento) {
-      await banco.avisoConcluir(a.aviso, a.link ? "link_desconhecido" : "sem_link");
+      const resultado = a.link ? "link_desconhecido" : a.id_no_provedor && banco.conferirPixCarteira
+        ? await banco.conferirPixCarteira(a.id_no_provedor) : "sem_link";
+      if(resultado!=="reconsultar")await banco.avisoConcluir(a.aviso,resultado);
       continue;
     }
     if (!a.id_no_provedor) {

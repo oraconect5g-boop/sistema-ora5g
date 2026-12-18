@@ -1,4 +1,6 @@
 // Uso (no servidor, pela rotina agendada):
+//   --somente-reconsulta consulta a fila vencida e GRAVA o retorno no banco, sem criar operações.
+//   Só usar no executável atualizado. Versões antigas ignoram opções desconhecidas e enviam a fila.
 //   node apps/worker/src/executar-connect.ts            → envia as operações registradas e consulta as pendentes
 //   node apps/worker/src/executar-connect.ts --listas   → atualiza planos, DDDs, operadoras e cidades (CONNECT_UFS); com os
 //        planos em dia, o caixa vende cada plano (recarga e ativação) pelo valor de face (CONNECT-f)
@@ -21,7 +23,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { INTEGRACOES_DA_MATRIZ } from "@ora5g/dominio/integracoes";
+import { INTEGRACOES_DA_MATRIZ, TIPOS_DA_CHAVE_DA_NOGLE } from "@ora5g/dominio/integracoes";
 import { ehTipoOperacao, type TipoOperacao } from "@ora5g/dominio/nogle";
 
 import { ClienteNogle, ehTipoDeChave } from "./connect/cliente-nogle.ts";
@@ -33,6 +35,13 @@ import { transporteHttp } from "./connect/transporte.ts";
 import { leitorOuAmbiente } from "./integracoes/leitor.ts";
 import { bancoConnect, clienteAdministrativo } from "./supabase.ts";
 
+import { conferirLoteRecargas, modoConnect } from "./connect/modo.ts";
+
+const modo = modoConnect(process.argv.slice(2));
+if (modo === null) {
+  console.error("Opções inválidas para a Ora Connect. Nenhuma fila processada.");
+  process.exit(2);
+}
 const exigir = createRequire(import.meta.url);
 const { loadEnvConfig } = exigir("@next/env") as { loadEnvConfig: (pasta: string, dev: boolean, log: { info: () => void; error: () => void }) => unknown };
 
@@ -47,25 +56,31 @@ const doAmbiente = (nome: string) => process.env[nome]?.trim() ?? "";
 const ler = await leitorOuAmbiente(doAmbiente, INTEGRACOES_DA_MATRIZ.find((i) => i.id === "nogle")?.variaveis ?? [],
   (linha) => console.error(`${new Date().toISOString()} worker da Ora Connect: ${linha}`));
 const agora = new Date().toISOString();
-const listas = process.argv.includes("--listas");
-const conciliar = process.argv.includes("--conciliar");
-const estoque = process.argv.includes("--estoque");
-const transferencias = process.argv.includes("--transferencias");
-const consultas = process.argv.includes("--consultas");
-const acoes = process.argv.includes("--acoes");
+const recargas = modo === "--reconsultar-recargas";
+const listas = modo === "--listas";
+const conciliar = modo === "--conciliar";
+const estoque = modo === "--estoque";
+const transferencias = modo === "--transferencias";
+const consultas = modo === "--consultas";
+const acoes = modo === "--acoes";
 const argumento = (nome: string) => { const i = process.argv.indexOf(nome); return i > 0 ? process.argv[i + 1] ?? "" : ""; };
 /** O dia em Brasília, deslocado em dias (AAAA-MM-DD). */
 const diaEmBrasilia = (dias: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + dias * 86_400_000));
 const tipos = ler("NOGLE_OPERACOES_HABILITADAS").split(",").map((t) => t.trim()).filter(ehTipoOperacao) as TipoOperacao[];
 const tipoDaChave = ler("NOGLE_AUTH_KEY_TYPE");
+// 15/12/2026: o tipo preenchido fora da lista aparece como tal no log (sem o valor, que pode ser uma chave colada no campo
+// errado), e não como "falta"; a chave secundária só é pedida para franquia ou pdv (com marca ela não é usada).
+const tipoForaDaLista = tipoDaChave !== "" && !ehTipoDeChave(tipoDaChave);
 const faltando = [
   !ler("NEXT_PUBLIC_SUPABASE_URL") && "NEXT_PUBLIC_SUPABASE_URL",
   !ler("SUPABASE_SECRET_KEY") && "SUPABASE_SECRET_KEY",
   !/^[0-9a-f-]{36}$/.test(ler("ORA_ORGANIZACAO_ID")) && "ORA_ORGANIZACAO_ID",
   !ler("NOGLE_API_BASE_URL") && "NOGLE_API_BASE_URL",
-  !ehTipoDeChave(tipoDaChave) && "NOGLE_AUTH_KEY_TYPE",
+  tipoDaChave === "" && "NOGLE_AUTH_KEY_TYPE",
   !ler("NOGLE_ACCESS_KEY") && "NOGLE_ACCESS_KEY",
-  tipoDaChave !== "marca" && !ler("NOGLE_SECONDARY_KEY") && "NOGLE_SECONDARY_KEY",
+  ehTipoDeChave(tipoDaChave) && tipoDaChave !== "marca" && !ler("NOGLE_SECONDARY_KEY") && "NOGLE_SECONDARY_KEY",
+  recargas && !tipos.includes("recarga") && "recarga não habilitada",
+  recargas && ler("NOGLE_GET_COM_CORPO")!=="documentado" && "GET com corpo não habilitado",
   !listas && !conciliar && !estoque && !transferencias && !consultas && !acoes && tipos.length === 0 && "NOGLE_OPERACOES_HABILITADAS",
 ].filter(Boolean);
 
@@ -77,9 +92,13 @@ if (transferencias && ler("NOGLE_TRANSFERENCIAS") !== "habilitada") {
   console.log(`${agora} transferências de chips desligadas (NOGLE_TRANSFERENCIAS)`);
   process.exit(0);
 }
-if (faltando.length > 0) {
-  console.log(`${agora} worker da Ora Connect desligado: falta ${faltando.join(", ")}`);
-  process.exit(0);
+if (faltando.length > 0 || tipoForaDaLista) {
+  const motivos = [
+    faltando.length > 0 && `falta ${faltando.join(", ")}`,
+    tipoForaDaLista && `NOGLE_AUTH_KEY_TYPE fora da lista (${TIPOS_DA_CHAVE_DA_NOGLE.join(", ")})`,
+  ].filter(Boolean);
+  console.log(`${agora} worker da Ora Connect desligado: ${motivos.join("; ")}`);
+  process.exit(recargas || modo === "--somente-reconsulta" ? 2 : 0);
 }
 if (!ler("NEXT_PUBLIC_SUPABASE_URL").startsWith("https://")) {
   console.error(`${agora} worker da Ora Connect: endereço do Supabase inválido`);
@@ -87,7 +106,8 @@ if (!ler("NEXT_PUBLIC_SUPABASE_URL").startsWith("https://")) {
 }
 
 try {
-  const banco = bancoConnect(clienteAdministrativo(ler("NEXT_PUBLIC_SUPABASE_URL"), ler("SUPABASE_SECRET_KEY")), ler("ORA_ORGANIZACAO_ID"));
+  const cliente=clienteAdministrativo(ler("NEXT_PUBLIC_SUPABASE_URL"), ler("SUPABASE_SECRET_KEY"));
+  const banco = bancoConnect(cliente, ler("ORA_ORGANIZACAO_ID"));
   const nogle = new ClienteNogle(
     { tipo: tipoDaChave as "franquia" | "marca" | "pdv", chaveAcesso: ler("NOGLE_ACCESS_KEY"), chaveSecundaria: ler("NOGLE_SECONDARY_KEY") || undefined },
     transporteHttp(ler("NOGLE_API_BASE_URL")),
@@ -152,6 +172,31 @@ try {
     console.log(`${agora} estoque de chips da Nogle: leitura nº ${l.numero}, ${l.pdvs} PDVs (${l.pdvs_lidos} lidos), ${l.chips} chips, ${l.falhas} falhas, ${r.ignorados} fora da forma; ` +
       `no estoque das lojas: ${n.entraram} chips entraram, ${n.fora_da_forma} com o ICCID fora da forma, ${n.divergentes} divergências`);
     process.exit(l.falhas > 0 ? 1 : 0);
+  }
+  if (recargas) {
+    // Confere o grupo autorizado antes da reserva e outra vez antes da primeira chamada à Nogle.
+    const quantidade=Number(process.argv[3]), lote=process.argv[4]!;
+    const {data,error}=await cliente.from("connect_operacoes").select("id")
+      .eq("organizacao_id",ler("ORA_ORGANIZACAO_ID")).eq("tipo","recarga")
+      .in("situacao",["aguardando_operadora","resultado_desconhecido"])
+      .lte("proxima_consulta_em",new Date().toISOString()).order("proxima_consulta_em").order("id").limit(quantidade);
+    if(error||!data||!conferirLoteRecargas(data.map(x=>x.id),quantidade,lote)){
+      throw new Error("Fila de recargas alterada ou indisponível. Confira o grupo antes de reconsultar.");
+    }
+    const operacoes=await banco.operacoesAConsultar(["recarga"],quantidade);
+    if(operacoes.some(x=>x.tipo!=="recarga"||x.situacao!=="aguardando_operadora")||
+      !conferirLoteRecargas(operacoes.map(x=>x.operacao_id),quantidade,lote)){
+      throw new Error("Reserva de recargas divergente. Nenhuma chamada à operadora.");
+    }
+    const r=await consultarPendentes({...banco,operacoesAConsultar:async()=>operacoes},nogle,["recarga"],quantidade,
+      {consultaPagamento:ler("NOGLE_CONSULTA_PAGAMENTO")==="habilitada"});
+    console.log("Reconsulta de recargas",r);
+    process.exit(r.falhas+r.bloqueadas>0?1:0);
+  }
+  if (modo === "--somente-reconsulta") {
+    const r = await consultarPendentes(banco, nogle, tipos, 10, { consultaPagamento: ler("NOGLE_CONSULTA_PAGAMENTO") === "habilitada" });
+    console.log(`${agora} reconsulta sem envio: ${r.consultadas} consultadas, ${r.confirmadas} confirmadas, ${r.bloqueadas} bloqueadas, ${r.falhas} falhas`);
+    process.exit(r.falhas + r.bloqueadas > 0 ? 1 : 0);
   }
   const envio = await enviarPendentes(banco, nogle, tipos);
   // Consulta pelo uuid (GET /consultaPagamento): só depois de ver a primeira resposta real com uuid.

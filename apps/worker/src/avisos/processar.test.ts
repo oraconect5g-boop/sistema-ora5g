@@ -47,6 +47,38 @@ describe("o envio do lote (PWA-b)", () => {
     expect(await enviarAvisosPendentes(banco, async () => "entregue")).toEqual({ avisos: 0, entregues: 0, expiradas: 0, falhas: 0 });
     expect(registrados).toEqual([]);
   });
+
+  it("o banco ocupado (57014) ao pegar o lote: uma nova tentativa depois de 2,5 s; se cair de novo, o erro sobe (ORA-QUAL-006)", async () => {
+    const ocupado = () => Object.assign(new Error("canceling statement due to statement timeout"), { code: "57014" });
+    const fila = (falhas: number, erro = ocupado) => {
+      const { banco, registrados, limites } = bancoSimulado(LOTE);
+      const aEnviar = banco.aEnviar;
+      banco.aEnviar = async (limite) => {
+        if (limites.length < falhas) { limites.push(limite); throw erro(); }
+        return aEnviar(limite);
+      };
+      const esperas: number[] = [];
+      return { banco, registrados, limites, esperas, esperar: async (ms: number) => { esperas.push(ms); } };
+    };
+
+    const uma = fila(1);
+    expect(await enviarAvisosPendentes(uma.banco, async () => "entregue", 20, uma.esperar)).toEqual({ avisos: 2, entregues: 4, expiradas: 0, falhas: 0 });
+    expect(uma.limites).toEqual([20, 20]);
+    expect(uma.esperas).toEqual([2_500]);
+    expect(uma.registrados).toHaveLength(1);
+
+    const duas = fila(2);
+    await expect(enviarAvisosPendentes(duas.banco, async () => "entregue", 20, duas.esperar)).rejects.toMatchObject({ code: "57014" });
+    expect(duas.limites).toEqual([20, 20]);
+    expect(duas.esperas).toEqual([2_500]);
+    expect(duas.registrados).toEqual([]);
+
+    // Outro erro sobe na hora, sem nova tentativa.
+    const outro = fila(1, () => Object.assign(new Error("sem rede"), { code: "ECONNRESET" }));
+    await expect(enviarAvisosPendentes(outro.banco, async () => "entregue", 20, outro.esperar)).rejects.toMatchObject({ code: "ECONNRESET" });
+    expect(outro.limites).toEqual([20]);
+    expect(outro.esperas).toEqual([]);
+  });
 });
 
 describe("o que o worker dos avisos precisa para ligar", () => {

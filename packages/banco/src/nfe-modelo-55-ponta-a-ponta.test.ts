@@ -232,10 +232,22 @@ describe("NFE55-b2, complemento atômico do cliente e da nota", () => {
     expect((await db.query("select situacao::text, chave_acesso from public.notas_pedidos where id=$1", [pedido])).rows[0])
       .toEqual({ situacao: "aguardando_aprovacao", chave_acesso: null });
     expect(await tentar(ana, DECIDIR, [pedido])).toMatchObject({ codigo: "P0002" });
+    // Desde 15/12 o gerente não aprova nota nenhuma (ORA-FISC-002): o pedido nem chega a ele.
+    expect(await tentar(gerente, DECIDIR, [pedido])).toMatchObject({ codigo: "P0002" });
+    // A trava do B2 continua para quem aprova nota e não é o Dono: o gerente de antes de 15/12 (pela reversão), só aqui.
     const semAlcada = { codigo: "42501", mensagem: "Só o Dono aprova ou registra a emissão de nota com complemento fiscal B2" };
+    await db.exec("savepoint gerente_aprova");
+    await db.exec(reversao("20261218101623_nota_aprovar_so_o_dono.sql"));
     expect(await tentar(gerente, DECIDIR, [pedido])).toMatchObject(semAlcada);
+    await db.exec("rollback to savepoint gerente_aprova");
+    await db.exec("release savepoint gerente_aprova");
     expect(await valor(dono, DECIDIR, [pedido])).toBe("aprovada");
+    expect(await tentar(gerente, REGISTRAR, [pedido, chaveDaNfe(955)])).toMatchObject({ codigo: "P0002" });
+    await db.exec("savepoint gerente_registra");
+    await db.exec(reversao("20261218101623_nota_aprovar_so_o_dono.sql"));
     expect(await tentar(gerente, REGISTRAR, [pedido, chaveDaNfe(955)])).toMatchObject(semAlcada);
+    await db.exec("rollback to savepoint gerente_registra");
+    await db.exec("release savepoint gerente_registra");
     expect(await valor(dono, "select public.notas_dados_para_emitir($1) as v", [pedido]))
       .toMatchObject({ cliente, documento, endereco: ENDERECO });
 

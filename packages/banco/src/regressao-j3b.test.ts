@@ -8,6 +8,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comFinanceirasLegadas } from "./financeiras-legadas-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
@@ -129,7 +130,7 @@ describe("regressão J3-b (setor 06)", () => {
       { meio: "aiva", valor: 119_900, parcelas: 10 },
       { meio: "cartao_picpay", valor: 30_000, comprovante: "NSU-J3B-C", entrada_do_financiamento: true },
     ];
-    expect(await valor<Resultado>(ana, CONCLUIR, [celular, JSON.stringify(aiva), chave("concluir")])).toMatchObject({ total: 149_900, recebido: 30_000, a_receber: 119_900 });
+    expect(await comFinanceirasLegadas(db, () => valor<Resultado>(ana, CONCLUIR, [celular, JSON.stringify(aiva), chave("concluir")]))).toMatchObject({ total: 149_900, recebido: 30_000, a_receber: 119_900 });
     expect((await pagamentos(celular)).map((p) => [p.meio, p.parcelas, p.entrada_do_financiamento])).toEqual([["aiva", 10, false], ["cartao_picpay", 1, true]]); // o cartão sem parcelas informadas é à vista
 
     // Nenhum dos dois põe dinheiro na gaveta.

@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from
 
 import { Aviso, Botao, Etapas } from "../../../componentes/ui";
 import { CAMPOS_DA_ATIVACAO } from "../../../lib/connect/cadastro-da-nogle";
-import { registrarOperacao } from "../acoes";
+import { criarConferenciaDoCep, filtrarPelaUf, type AvisoDoCep, type ConferenciaDoCep } from "../../../lib/connect/cep";
+import { lerConferenciaDoCep, pedirConferenciaDoCep, registrarOperacao } from "../acoes";
 import { BuscaNoCadastroDaNogle } from "../BuscaNoCadastroDaNogle";
 import { campo, PagamentoANogle, PlanosEmCartoes, rotulo, type OpcaoDePago, type PlanoDaNogle } from "../campos";
 import { ETAPAS, faltaNaEtapa, primeiraEtapaIncompleta, resumoDaAtivacao } from "./etapas";
@@ -17,12 +18,17 @@ import { ETAPAS, faltaNaEtapa, primeiraEtapaIncompleta, resumoDaAtivacao } from 
 // de retorno-imediato.test.ts: o botão de envio enxerga o envio do React). O servidor e o banco conferem tudo outra vez; nada
 // aqui fala com a Nogle. AUD-f: no passo do cliente, a busca do cadastro na Nogle pelo CPF ou CNPJ preenche o que veio (só o
 // campo vazio que a pessoa não mexeu); e o Enter num campo passa para o próximo passo, nunca registra sem a revisão.
+// T3d (ORA-CONNECT-007, 15/12): o CEP completo é conferido na Nogle (lib/connect/cep.ts): a cidade da lista oficial é marcada
+// pelo nome (se a pessoa não escolheu outra), rua e bairro entram só no campo vazio, e as listas de cidades e de DDDs mostram
+// só a UF do CEP, com "Ver todos os estados" para outra UF. A cidade e o DDD escolhidos nunca saem da lista.
 
 export type DddDaNogle = { codigo: string; uf: string | null };
 export type CidadeDaNogle = { codigo: string; nome: string; uf: string | null };
 export type ChipVendido = { iccid: string; venda: number };
 
 const soDigitos = (v: string) => v.replace(/\D/g, "");
+const esperar = (ms: number) => new Promise<void>((pronto) => { setTimeout(pronto, ms); });
+const botaoDosEstados = "mt-1.5 min-h-9 text-xs font-semibold text-acao hover:underline";
 
 export function AssistenteDeAtivacao({ chave, planos, ddds, cidades, pagos, chips }: {
   chave: string;
@@ -40,12 +46,64 @@ export function AssistenteDeAtivacao({ chave, planos, ddds, cidades, pagos, chip
   const [iccid, setIccid] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [resumo, setResumo] = useState<[string, string][]>([]);
+  // T3d: a cidade e o DDD escolhidos, a UF do CEP conferido (o filtro das listas) e o aviso da conferência do CEP.
+  const [cidade, setCidade] = useState("");
+  const [ddd, setDdd] = useState("");
+  const [uf, setUf] = useState<string | null>(null);
+  const [todasAsCidades, setTodasAsCidades] = useState(false);
+  const [todosOsDdds, setTodosOsDdds] = useState(false);
+  const [avisoDoCep, setAvisoDoCep] = useState<AvisoDoCep | null>(null);
+  const conferencia = useRef<ConferenciaDoCep | null>(null);
+  // A cidade de agora para a conferência (o estado do React só muda no próximo desenho) e as listas, sem recriar a conferência.
+  const cidadeAgora = useRef("");
+  const listas = useRef({ cidades, ddds });
+  useEffect(() => { listas.current = { cidades, ddds }; }, [cidades, ddds]);
   const ultima = ETAPAS.length - 1;
 
   // Ao trocar de passo, o foco vai para o título dele (o leitor de tela anuncia; no celular, a tela sobe até ele).
   useEffect(() => {
     if (andou.current) titulo.current?.focus();
   }, [etapa]);
+
+  // T3d: o CEP digitado (o evento "input" do formulário) ou posto pela busca do cadastro (aoPreencher) é conferido na Nogle.
+  useEffect(() => {
+    const f = formulario.current;
+    if (!f) return;
+    const campoDe = (nome: string) => {
+      const e = f.elements.namedItem(nome);
+      return e instanceof HTMLInputElement ? e : null;
+    };
+    const escolherCidade = (codigo: string) => { cidadeAgora.current = codigo; setCidade(codigo); };
+    const atual = criarConferenciaDoCep({
+      pedir: pedirConferenciaDoCep, ler: lerConferenciaDoCep, esperar, novaChave: () => crypto.randomUUID(),
+      campoNaTela: (nome) => { const e = campoDe(nome); return e ? { valor: e.value, maximo: e.maxLength } : null; },
+      preencher: (nome, valor) => { const e = campoDe(nome); if (e) e.value = valor; },
+      cidades: () => listas.current.cidades, ddds: () => listas.current.ddds,
+      cidadeNaTela: () => cidadeAgora.current, escolherCidade,
+      filtrar: (novaUf) => { setUf(novaUf); setTodasAsCidades(false); setTodosOsDdds(false); },
+      mostrar: setAvisoDoCep,
+    });
+    conferencia.current = atual;
+    const aoMexer = (evento: Event) => {
+      const alvo = evento.target;
+      if (!(alvo instanceof HTMLInputElement)) return;
+      if (alvo.name === "cep") void atual.conferir(alvo.value);
+      else if (alvo.name === "rua" || alvo.name === "bairro") atual.mexeu(alvo.name);
+    };
+    f.addEventListener("input", aoMexer);
+    return () => {
+      f.removeEventListener("input", aoMexer);
+      atual.sair();
+      conferencia.current = null;
+    };
+  }, []);
+  const cepDaBusca = (nome: string, valor: string) => {
+    if (nome === "cep") void conferencia.current?.conferir(valor);
+  };
+  // As listas pela UF do CEP; a escolhida fica sempre (o React marcaria outra se a escolhida sumisse da lista).
+  const cidadesNaLista = todasAsCidades ? cidades : filtrarPelaUf(cidades, uf, (c) => c.codigo === cidade);
+  const dddsNaLista = todosOsDdds ? ddds : filtrarPelaUf(ddds, uf, (d) => d.codigo === ddd);
+  const filtraAs = (lista: readonly { uf: string | null }[]) => uf !== null && lista.some((i) => i.uf === uf) && lista.some((i) => i.uf !== uf);
 
   const ir = (proxima: number) => {
     andou.current = true;
@@ -124,18 +182,32 @@ export function AssistenteDeAtivacao({ chave, planos, ddds, cidades, pagos, chip
       </div>
 
       <div hidden={etapa !== 1} className="grid gap-4 sm:grid-cols-2">
-        <label className={rotulo}>CPF ou CNPJ<input name="documento" inputMode="numeric" autoComplete="off" className={`${campo} numeros`} /></label>
-        <p className="self-end text-xs text-suave">Comece pelo documento: a Nogle pode preencher o resto, e você confere com o cliente.</p>
-        <BuscaNoCadastroDaNogle campos={CAMPOS_DA_ATIVACAO} modo="preencher" />
+        {/* T3d: o botão azul ao lado do documento (no celular, logo abaixo, na largura toda); o aviso da busca, na linha de baixo. */}
+        <div className="grid gap-2 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <label className={rotulo}>CPF ou CNPJ<input name="documento" inputMode="numeric" autoComplete="off" className={`${campo} numeros`} /></label>
+          <BuscaNoCadastroDaNogle campos={CAMPOS_DA_ATIVACAO} modo="preencher" variante="primario" tamanho="md" rotulo="Buscar pelo CPF" classe="contents" aoPreencher={cepDaBusca} />
+        </div>
+        <p className="text-xs text-suave sm:col-span-2">Comece pelo documento: a Nogle pode preencher o resto, e você confere com o cliente.</p>
         <label className={`${rotulo} sm:col-span-2`}>Nome completo do cliente<input name="nome" maxLength={120} autoComplete="off" className={campo} /></label>
         <label className={rotulo}>Nascimento (pessoa física)<input name="data_nascimento" type="date" className={campo} /></label>
         <label className={rotulo}>E-mail (se houver)<input name="email" type="email" autoComplete="off" className={campo} /></label>
         <label className={rotulo}>Telefone com DDD (se houver)<input name="telefone" inputMode="tel" autoComplete="off" className={campo} /></label>
         <p className="text-sm font-semibold sm:col-span-2">Endereço do cliente</p>
         <label className={rotulo}>CEP<input name="cep" inputMode="numeric" autoComplete="off" className={`${campo} numeros`} /></label>
-        <label className={rotulo}>Cidade
-          <select name="id_cidade" className={campo} defaultValue=""><option value="" disabled>Escolha</option>{cidades.map((c) => <option key={c.codigo} value={c.codigo}>{`${c.nome}${c.uf ? ` (${c.uf})` : ""}`}</option>)}</select>
-        </label>
+        <div>
+          <label className={rotulo}>Cidade
+            <select name="id_cidade" className={campo} value={cidade} onChange={(e) => { cidadeAgora.current = e.target.value; setCidade(e.target.value); }}>
+              <option value="" disabled>Escolha</option>
+              {cidadesNaLista.map((c) => <option key={c.codigo} value={c.codigo}>{`${c.nome}${c.uf ? ` (${c.uf})` : ""}`}</option>)}
+            </select>
+          </label>
+          {filtraAs(cidades) && (
+            <button type="button" onClick={() => setTodasAsCidades((v) => !v)} className={botaoDosEstados}>{todasAsCidades ? `Ver só ${uf}` : "Ver todos os estados"}</button>
+          )}
+        </div>
+        <div aria-live="polite" className="sm:col-span-2">
+          {avisoDoCep && <Aviso tom={avisoDoCep.tom}>{avisoDoCep.linhas.map((l) => <span key={l} className="block">{l}</span>)}</Aviso>}
+        </div>
         <label className={`${rotulo} sm:col-span-2`}>Rua<input name="rua" maxLength={120} autoComplete="off" className={campo} /></label>
         <label className={rotulo}>Número<input name="numero_endereco" maxLength={20} autoComplete="off" className={campo} /></label>
         <label className={rotulo}>Complemento (se houver)<input name="complemento" maxLength={120} autoComplete="off" className={campo} /></label>
@@ -145,9 +217,17 @@ export function AssistenteDeAtivacao({ chave, planos, ddds, cidades, pagos, chip
 
       <div hidden={etapa !== 2} className="space-y-4">
         <PlanosEmCartoes planos={planos} />
-        <label className={`${rotulo} max-w-xs`}>DDD da linha nova
-          <select name="ddd" className={campo} defaultValue=""><option value="" disabled>Escolha</option>{ddds.map((d) => <option key={d.codigo} value={d.codigo}>{`${d.codigo}${d.uf ? ` (${d.uf})` : ""}`}</option>)}</select>
-        </label>
+        <div className="max-w-xs">
+          <label className={rotulo}>DDD da linha nova
+            <select name="ddd" className={campo} value={ddd} onChange={(e) => setDdd(e.target.value)}>
+              <option value="" disabled>Escolha</option>
+              {dddsNaLista.map((d) => <option key={d.codigo} value={d.codigo}>{`${d.codigo}${d.uf ? ` (${d.uf})` : ""}`}</option>)}
+            </select>
+          </label>
+          {filtraAs(ddds) && (
+            <button type="button" onClick={() => setTodosOsDdds((v) => !v)} className={botaoDosEstados}>{todosOsDdds ? `Ver só ${uf}` : "Ver todos os estados"}</button>
+          )}
+        </div>
       </div>
 
       <div hidden={etapa !== 3}>

@@ -57,7 +57,7 @@ Convenções: identificadores UUID; datas `timestamptz` exibidas em America/Sao_
 |---|---|---|---|
 | `dono` | organização | Sim (2 pessoas) | Vê tudo, aprova descontos e notas, define metas, comissões e preços |
 | `administrador` | organização | Sim (o proprietário/desenvolvedor) | Usuários, unidades, configurações e integrações. **Não vende, não aprova desconto nem nota** (separação entre técnico e negócio) |
-| `gerente` | unidade | Previsto, sem titular | Aprova descontos e notas **da sua unidade** dentro do limite; confere caixa |
+| `gerente` | unidade | Previsto, sem titular | Aprova descontos **da sua unidade** dentro do limite; confere caixa. **Não aprova nota** desde 15/12/2026 (ORA-FISC-002): pela regra do dono de 28/11/2026, só o dono aprova nota |
 | `vendedor` | unidade | Sim | Vende, recebe, lança, consulta estoque, abre OS, solicita desconto e nota **na unidade em que está** |
 | `tecnico` | unidade `assistencia` | Previsto | Vê só as OS enviadas a ele; informa orçamento e conclusão (depende da resposta sobre o técnico) |
 
@@ -77,7 +77,7 @@ Legenda: ✅ permitido · 🏬 só na unidade atual/vinculada · 👤 só o pró
 | Dar desconto dentro do limite | ✅ | ❌ | 🏬 | 🏬 | ❌ |
 | Aprovar desconto acima do limite | ✅ | ❌ | 🏬 dentro da alçada | ❌ | ❌ |
 | Solicitar nota fiscal | ✅ | ❌ | 🏬 | 🏬 | ❌ |
-| Aprovar e emitir nota | ✅ | ❌ | 🏬 | ❌ | ❌ |
+| Aprovar e emitir nota | ✅ | ❌ | ❌ (desde 15/12/2026; regra do dono de 28/11: só o dono aprova) | ❌ | ❌ |
 | Abrir caixa / fechar o próprio | ✅ | ❌ | 🏬 | 👤 | ❌ |
 | Conferir caixa | ✅ | ❌ | 🏬 | ❌ | ❌ |
 | Consultar estoque | ✅ | ✅ | 🏬 | 🏬 (+ consulta de outras unidades sem custo) | ❌ |
@@ -91,6 +91,7 @@ Legenda: ✅ permitido · 🏬 só na unidade atual/vinculada · 👤 só o pró
 | Abrir OS | ✅ | ❌ | 🏬 | 🏬 | ❌ |
 | Orçar e concluir OS | ❌ | ❌ | ❌ | ❌ | ✅ OS dele |
 | Gerir usuários e vínculos | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Mudar um vendedor de loja, de uma vez, para outra loja física ativa da rede (T5e, 15/12/2026; `equipe.mover_vendedor`) | ✅ | ❌ (encerra e dá mais uma loja) | 🏬 (só os vendedores da loja do turno) | ❌ | ❌ |
 | Gerir unidades e configurações | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Integrações e credenciais | ❌ | ✅ | ❌ | ❌ | ❌ |
 | Ver auditoria | ✅ | ✅ | 🏬 | ❌ | ❌ |

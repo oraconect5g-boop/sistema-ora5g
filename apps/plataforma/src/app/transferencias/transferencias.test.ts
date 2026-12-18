@@ -1,7 +1,7 @@
 // A tela das transferências (ADR-007; TRF-b, 18/11: o achado F10 da auditoria do Codex de 17/11) com a sessão e o Supabase
 // SIMULADOS: nenhuma credencial, lojas e números fictícios. As regras do banco estão em packages/banco/src/transferencias.test.ts
 // e transferencia-remessa.test.ts; aqui, o que a tela diz de cada passo e o saldo de cada lado.
-import { isValidElement } from "react";
+import { isValidElement, type ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORIGEM = "00000000-0000-4000-8000-0000000000a1";
@@ -71,7 +71,8 @@ const sessaoFicticia = {
 };
 vi.mock("../../lib/acesso/sessao", () => ({ FalhaDoServico: class extends Error {}, obterSessao: async () => sessaoFicticia }));
 
-import { resolverDivergencia } from "./acoes";
+import { LerCodigo } from "../../componentes/LerCodigo";
+import { receberTransferencia, resolverDivergencia } from "./acoes";
 import Transferencias from "./page";
 
 function texto(v: unknown): string {
@@ -284,5 +285,75 @@ describe("as em andamento, o histórico e a busca pelo número (TRF-f)", () => {
     expect(limpar(await Transferencias({ searchParams: Promise.resolve({ numero: "99" }) }))).toContain("Nenhuma transferência Nº 99 saindo ou chegando nesta loja.");
     await Transferencias({ searchParams: Promise.resolve({ numero: "12a" }) });
     expect(cenario.argumentosDaTela.p_numero).toBeUndefined();
+  });
+});
+
+// T5d (ORA-INV-007): o IMEI/ICCID do que chegou (ou voltou) também entra pela câmera, como na remessa (LerCodigo): cada leitura
+// numa linha do campo, só IMEI ou ICCID, e quem confere envia. Quem decide é o banco. O acessório vai pela quantidade contada.
+describe("T5d: escanear o que chegou", () => {
+  const APARELHO = "00000000-0000-4000-8000-0000000000c2";
+  const idDe = (numero: number) => `00000000-0000-4000-9000-${String(numero).padStart(12, "0")}`;
+  type Elemento = ReactElement<Record<string, unknown>>;
+  /** Os elementos da tela, na ordem (os componentes não são executados: vale o que a página passou a cada um). */
+  function elementos(v: unknown): Elemento[] {
+    const achados: Elemento[] = [];
+    const andar = (x: unknown): void => {
+      if (Array.isArray(x)) x.forEach(andar);
+      else if (isValidElement<Record<string, unknown>>(x)) {
+        achados.push(x);
+        andar(x.props.children);
+      }
+    };
+    andar(v);
+    return achados;
+  }
+  /** O cartão da transferência de um número (o título começa pelo número dela). */
+  const cartaoDa = (arvore: unknown, numero: number) => elementos(arvore).find((e) => String(e.props.titulo ?? "").startsWith(`Nº ${numero} ·`));
+  const campos = (de: Elemento | undefined) => elementos(de).filter((e) => e.type === "textarea" || e.type === "input" || e.type === LerCodigo)
+    .map((e) => (e.type === LerCodigo ? { camera: e.props } : { campo: e.props.name, id: e.props.id ?? null, tipo: e.props.type ?? e.type }));
+  beforeEach(() => {
+    cenario.comFuncao = true;
+    cenario.tabelas.variantes = [...(cenario.tabelas.variantes ?? []), { id: APARELHO, nome: "Galaxy A15", sku: "APA-1", produtos: { tipo: "aparelho" } }];
+  });
+
+  it("receber: ao lado do campo dos IMEI/ICCID, a câmera, que lê só IMEI ou ICCID e não envia sozinha; o acessório vai pela quantidade", async () => {
+    cenario.tabelas.transferencias = [
+      { ...transferencia(5, "enviada"), origem_id: DESTINO, destino_id: ORIGEM, variante_id: APARELHO, quantidade: 1 },
+      { ...transferencia(6, "enviada"), origem_id: DESTINO, destino_id: ORIGEM },
+    ];
+    const arvore = await Transferencias({ searchParams: Promise.resolve({}) });
+    const receber = (numero: number) => elementos(cartaoDa(arvore, numero)).find((e) => e.type === "form" && e.props.action === receberTransferencia);
+    expect(campos(receber(5))).toEqual([
+      { campo: "transferencia", id: null, tipo: "hidden" }, { campo: "serializado", id: null, tipo: "hidden" },
+      { campo: "identificadores", id: `receber-${idDe(5)}`, tipo: "textarea" },
+      { camera: { alvo: `receber-${idDe(5)}`, enviar: false, identificador: true } },
+      { campo: "observacao", id: null, tipo: "input" },
+    ]);
+    expect(limpar(receber(5))).toContain("IMEI/ICCID lidos nos itens que chegaram (um por linha)");
+    expect(campos(receber(6)).map((c) => ("camera" in c ? "camera" : c.campo))).toEqual(["transferencia", "serializado", "quantidade", "observacao"]);
+  });
+
+  it("o que chegou depois e o que voltou também entram pela câmera, cada campo com a sua", async () => {
+    const comFalta = (numero: number, mudar: Record<string, unknown>) => ({ ...transferencia(numero, "recebida_com_divergencia"), variante_id: APARELHO, quantidade: 2,
+      quantidade_recebida: 1, observacao: "Faltou um aparelho na caixa", divergencia_resolvida_em: null, ...mudar });
+    cenario.tabelas.transferencias = [comFalta(7, { origem_id: DESTINO, destino_id: ORIGEM }), comFalta(8, {})];
+    cenario.tabelas.transferencia_resolucoes = [];
+    const arvore = await Transferencias({ searchParams: Promise.resolve({}) });
+    const lidos = (numero: number) => campos(cartaoDa(arvore, numero)).filter((c) => "camera" in c || c.campo === "identificadores");
+    expect(lidos(7)).toEqual([{ campo: "identificadores", id: `chegou-${idDe(7)}`, tipo: "textarea" }, { camera: { alvo: `chegou-${idDe(7)}`, enviar: false, identificador: true } }]);
+    expect(lidos(8)).toEqual([{ campo: "identificadores", id: `voltou-${idDe(8)}`, tipo: "textarea" }, { camera: { alvo: `voltou-${idDe(8)}`, enviar: false, identificador: true } }]);
+    // Os dois campos continuam obrigatórios (sem IMEI lido, nada a registrar).
+    expect(elementos(arvore).filter((e) => e.type === "textarea").map((e) => e.props.required)).toEqual([true, true]);
+  });
+});
+
+// T5d (ORA-INV-007): no Estoque, o link "na rede" virou "<M> no resto da rede" (o "na rede" só fica quando a rede não vem). O alto
+// desta tela ensina o caminho de agora: o nome do produto ou o número do resto da rede, que abrem o "Onde tem".
+describe("T5d: como pedir uma transferência", () => {
+  it("o alto da tela manda tocar no nome do produto ou em \"no resto da rede\", o texto do Estoque de agora", async () => {
+    cenario.comFuncao = true;
+    const tela = limpar(await Transferencias({ searchParams: Promise.resolve({}) }));
+    expect(tela).toContain("Para pedir, abra o produto no estoque: toque no nome dele ou em \"no resto da rede\", ao lado, para ver onde tem.");
+    expect(tela).not.toContain("toque em \"na rede\"");
   });
 });

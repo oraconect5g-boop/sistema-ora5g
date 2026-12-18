@@ -6,6 +6,7 @@
 // ONLINE-005 (lida em 04/12/2026, https://docs.asaas.com/reference/estornar-cobranca): o estorno da cobrança
 // (POST /payments/{id}/refund), o da desistência do pedido pago pelo site (ADR-032).
 // Valores em reais com centavos na Asaas; em centavos inteiros aqui. A chave nunca vai para o log nem para mensagem de erro.
+import { avaliarPix, type CarteiraPix, type ParcelaPix } from "@ora5g/dominio/pix-automatico";
 import type { RespostaHttp, Transporte } from "../connect/transporte.ts";
 
 export const ENDERECOS_DA_ASAAS = { sandbox: "https://api-sandbox.asaas.com/v3", producao: "https://api.asaas.com/v3" } as const;
@@ -99,7 +100,7 @@ export type ResultadoDoEstorno =
   | { tipo: "desconhecido"; motivo: string };
 
 /** PAY-015a: o QR Code estático criado (o id, o copia e cola e a imagem em base64). */
-export type QrDaAsaas = { id: string; copiaECola: string; imagem: string };
+export type QrDaAsaas = { id: string; copiaECola: string | null; imagem: string | null };
 export type ResultadoDoQr =
   | { tipo: "criado"; qr: QrDaAsaas }
   | { tipo: "recusado"; motivo: string }
@@ -163,6 +164,39 @@ const BASE64 = /^[A-Za-z0-9+/=]+$/;
 const motivoHttp = (status: number) => `a Asaas respondeu ${status}`;
 const corpoDe = (r: RespostaHttp) => (r.tipo === "resposta" && r.corpo && typeof r.corpo === "object" ? (r.corpo as Record<string, unknown>) : null);
 
+// Pix Automático, jornada 3. A autorização não comprova pagamento de nenhuma parcela.
+export type ContratoPix = {
+  contrato:string; cliente:string; inicio:string; fim:string;
+  frequencia:"WEEKLY"|"MONTHLY"|"QUARTERLY"|"SEMIANNUALLY"|"ANNUALLY";
+  centavos:number; inicialCentavos:number; validadeSegundos:number;
+};
+const estadosPix=["CREATED","ACTIVE","CANCELLED","REFUSED","EXPIRED"] as const;
+type EstadoPix=typeof estadosPix[number];
+export type RetornoPixAutomatico =
+  | {tipo:"autorizacao";id:string;estado:EstadoPix;codigo:string|null;assinatura:string|null;conciliacao?:string}
+  | {tipo:"invalido"|"desconhecido"|"recusado"|"indisponivel"};
+
+function contratoValido(p:ContratoPix){
+  const data=(s:string)=>DIA.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+  return /^[a-zA-Z0-9_-]{1,35}$/.test(p.contrato)&&/^cus_[a-zA-Z0-9_-]{1,76}$/.test(p.cliente)
+    && data(p.inicio)&&data(p.fim)&&p.fim>p.inicio
+    && ["WEEKLY","MONTHLY","QUARTERLY","SEMIANNUALLY","ANNUALLY"].includes(p.frequencia)
+    && [p.centavos,p.inicialCentavos].every(v=>Number.isSafeInteger(v)&&v>0&&centavosDe(v/100)===v)
+    && Number.isInteger(p.validadeSegundos)&&p.validadeSegundos>0&&p.validadeSegundos<=2147483647;
+}
+function conferirAutorizacao(r:RespostaHttp,p:ContratoPix,id?:string):RetornoPixAutomatico {
+  const c=corpoDe(r);
+  if(r.tipo!=="resposta"||r.status!==200||!c||typeof c.id!=="string"||!ID.test(c.id)||(id&&c.id!==id)
+    ||c.customerId!==p.cliente||c.contractId!==p.contrato||c.paymentCreationMode!=="SUBSCRIPTION"
+    ||c.startDate!==p.inicio||c.finishDate!==p.fim||c.frequency!==p.frequencia||centavosDe(c.value)!==p.centavos
+    ||!estadosPix.some(s=>s===c.status)) return {tipo:"desconhecido"};
+  const codigo=c.status==="CREATED"&&typeof c.payload==="string"&&c.payload.startsWith("000201")&&c.payload.length<=4096?c.payload:null;
+  const assinatura=typeof c.subscriptionId==="string"&&ID.test(c.subscriptionId)?c.subscriptionId:null;
+  const tx=ehObjeto(c.immediateQrCode)?c.immediateQrCode.conciliationIdentifier:null;
+  return {tipo:"autorizacao",id:c.id,estado:c.status as EstadoPix,codigo,assinatura,
+    ...(typeof tx==="string"&&ID.test(tx)?{conciliacao:tx}:{})};
+}
+
 export class ClienteAsaas {
   private readonly transporte: Transporte;
   private readonly chave: string;
@@ -174,6 +208,73 @@ export class ClienteAsaas {
 
   private pedir(metodo: "GET" | "POST" | "PUT" | "DELETE", caminho: string, corpo?: unknown) {
     return this.transporte({ metodo, caminho, corpo, cabecalhos: { access_token: this.chave, "User-Agent": AGENTE } });
+  }
+
+  async documentoPix(cliente:string) {
+    if(!/^cus_[a-zA-Z0-9_-]{1,76}$/.test(cliente)) return null;
+    const r=await this.pedir("GET","/customers/"+cliente);
+    const c=corpoDe(r);
+    if(r.tipo!=="resposta"||r.status!==200||c?.id!==cliente||c.deleted!==false||typeof c.cpfCnpj!=="string") return null;
+    const doc=c.cpfCnpj.replace(/[.\\/ -]/g,"");
+    return /^(?:[0-9]{11}|[0-9]{14})$/.test(doc)?doc:null;
+  }
+
+  async pagamentoPixCarteira(id:string) {
+    if(!/^pay_[a-zA-Z0-9_-]{1,76}$/.test(id))return null;
+    const r=await this.pedir("GET","/payments/"+id);
+    if(r.tipo==="resposta"&&r.status===404)return null;
+    const c=corpoDe(r);
+    if(r.tipo!=="resposta"||r.status!==200||c?.id!==id)return "falha" as const;
+    if(c.billingType!=="PIX")return null;
+    const valor=centavosDe(c.value);
+    if(valor===null||typeof c.customer!=="string"||!/^cus_[a-zA-Z0-9_-]{1,76}$/.test(c.customer)||
+      typeof c.dueDate!=="string"||!DIA.test(c.dueDate)||!Number.isFinite(Date.parse(c.dueDate))||
+      new Date(c.dueDate).toISOString().slice(0,10)!==c.dueDate)return "falha" as const;
+    const leitura=lerPagamentoDaAsaas(c);
+    return {valor,dia:c.dueDate,cliente:c.customer,situacao:leitura.situacao,
+      assinatura:typeof c.subscription==="string"&&ID.test(c.subscription)?c.subscription:null,
+      transacao:typeof c.pixTransaction==="string"&&ID.test(c.pixTransaction)?c.pixTransaction:null};
+  }
+
+  async conciliacaoPixInicial(id:string) {
+    if(!ID.test(id))return null;
+    const r=await this.pedir("GET","/pix/transactions/"+id);
+    const c=corpoDe(r);
+    return r.tipo==="resposta"&&r.status===200&&c?.id===id&&typeof c.conciliationIdentifier==="string"&&
+      ID.test(c.conciliationIdentifier)?c.conciliationIdentifier:null;
+  }
+
+  // A fila deve reservar uma única tentativa em transação antes do envio.
+  async autorizarCarteiraPix(p: {
+    carteira: CarteiraPix; contratoId: string; cliente: string; parcelas: ParcelaPix[];
+    ativo: boolean; jaVinculado: boolean; hoje: string; validadeSegundos: number;
+  }): Promise<RetornoPixAutomatico> {
+    const plano = avaliarPix(p.carteira,p.parcelas,p.hoje);
+    if (!plano.apto || !plano.hoje || p.ativo !== true || p.jaVinculado !== false ||
+      !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(p.contratoId)) return { tipo:"invalido" };
+    return this.criarPixAutomatico({
+      contrato: (p.carteira === "credito" ? "C" : "L") + p.contratoId.replaceAll("-","").toLowerCase(),
+      cliente:p.cliente, frequencia:plano.frequencia, inicio:plano.inicio, fim:plano.fim,
+      inicialCentavos:plano.centavos, centavos:plano.centavos, validadeSegundos:p.validadeSegundos,
+    });
+  }
+
+  // Não repetir o POST após resposta inconclusiva. O contrato exige datas e valor inicial explícitos.
+  async criarPixAutomatico(p:ContratoPix):Promise<RetornoPixAutomatico>{
+    if(!contratoValido(p))return {tipo:"invalido"};
+    const r=await this.pedir("POST","/pix/automatic/authorizations",{
+      contractId:p.contrato,customerId:p.cliente,frequency:p.frequencia,startDate:p.inicio,finishDate:p.fim,
+      paymentCreationMode:"SUBSCRIPTION",value:p.centavos/100,
+      immediateQrCode:{originalValue:p.inicialCentavos/100,expirationSeconds:p.validadeSegundos},
+    });
+    if(r.tipo==="falha")return {tipo:r.enviada?"desconhecido":"indisponivel"};
+    if(r.status===400||r.status===403||r.status===422)return {tipo:"recusado"};
+    return conferirAutorizacao(r,p);
+  }
+
+  async consultarPixAutomatico(id:string,p:ContratoPix):Promise<RetornoPixAutomatico>{
+    if(!ID.test(id)||!contratoValido(p))return {tipo:"invalido"};
+    return conferirAutorizacao(await this.pedir("GET",`/pix/automatic/authorizations/${id}`),p,id);
   }
 
   /** O link de pagamento de um pedido: Pix, uma venda só, até o dia do vencimento, com o NOSSO identificador. */
@@ -282,23 +383,52 @@ export class ClienteAsaas {
     if (r.status === 429) return { tipo: "falha", motivo: motivoHttp(429) };
     if (r.status >= 400 && r.status < 500) return { tipo: "recusado", motivo: motivoHttp(r.status) };
     const c = corpoDe(r);
-    if (r.status !== 200 || !c || typeof c.id !== "string" || !ID.test(c.id) || typeof c.payload !== "string" || !COPIA_E_COLA.test(c.payload)
-      || typeof c.encodedImage !== "string" || c.encodedImage.length < 100 || c.encodedImage.length > 60_000 || !BASE64.test(c.encodedImage)) {
+    // ALL continua solicitado; tolerar ausência de um formato, mas não aceitar formato fornecido inválido.
+    const payload = c?.payload ?? null, imagem = c?.encodedImage ?? null;
+    if (r.status !== 200 || !c || typeof c.id !== "string" || !ID.test(c.id)
+      || (payload === null && imagem === null)
+      || (payload !== null && (typeof payload !== "string" || !COPIA_E_COLA.test(payload)))
+      || (imagem !== null && (typeof imagem !== "string" || imagem.length < 100 || imagem.length > 60_000 || !BASE64.test(imagem)))) {
       return { tipo: "desconhecido", motivo: r.status === 200 ? "resposta da Asaas fora da forma" : motivoHttp(r.status) };
     }
-    return { tipo: "criado", qr: { id: c.id, copiaECola: c.payload, imagem: c.encodedImage } };
+    return { tipo: "criado", qr: { id: c.id, copiaECola: payload, imagem } };
   }
 
   /** PAY-015a: as cobranças criadas pelo pagamento do QR (o filtro pixQrCodeId), no formato que o banco confere. */
-  async cobrancasDoQr(qrId: string): Promise<ConsultaDoQr | "falha"> {
+  async cobrancasDoQr(qrId: string): Promise<ConsultaDoQr | "falha" | "pendente"> {
     if (!ID.test(qrId)) return "falha";
-    const r = await this.pedir("GET", `/payments?pixQrCodeId=${encodeURIComponent(qrId)}&limit=10`);
-    const c = corpoDe(r);
-    if (r.tipo !== "resposta" || r.status !== 200 || !c || !Array.isArray(c.data)) return "falha";
-    const cobrancas = (c.data as Record<string, unknown>[]).filter((x) => x && x.pixQrCodeId === qrId && x.deleted !== true);
+    // A primeira página não prova ausência de cobrança. Validar cobertura e identidade
+    // de todas as páginas; qualquer lacuna impede confirmação ou cancelamento por ausência.
+    const cobrancas: Record<string, unknown>[] = [];
+    const vistos = new Set<string>();
+    let total: number | undefined;
+    let completa = false;
+    const limite = 10;
+    for (let pagina = 0; pagina < PAGINAS_DE_COBRANCAS; pagina++) {
+      const offset = pagina * limite;
+      const r = await this.pedir("GET", `/payments?pixQrCodeId=${encodeURIComponent(qrId)}&limit=${limite}${offset ? "&offset=" + offset : ""}`);
+      const c = corpoDe(r);
+      if (r.tipo !== "resposta" || r.status !== 200 || !c || !Array.isArray(c.data)) return "falha";
+      if (typeof c.hasMore !== "boolean" || typeof c.totalCount !== "number" ||
+          !Number.isSafeInteger(c.totalCount) || c.totalCount < 0 ||
+          (total !== undefined && total !== c.totalCount) ||
+          (c.offset !== undefined && c.offset !== offset) || (c.limit !== undefined && c.limit !== limite) ||
+          c.data.length > limite || offset + c.data.length > c.totalCount ||
+          c.hasMore !== (offset + c.data.length < c.totalCount) ||
+          (c.hasMore && c.data.length !== limite)) return { situacao: "desconhecida" };
+      total = c.totalCount;
+      for (const x of c.data as Record<string, unknown>[]) {
+        if (!x || typeof x !== "object" || Array.isArray(x) || x.pixQrCodeId !== qrId ||
+            typeof x.id !== "string" || !ID.test(x.id) || vistos.has(x.id)) return { situacao: "desconhecida" };
+        vistos.add(x.id);
+        if (x.deleted !== true) cobrancas.push(x);
+      }
+      if (!c.hasMore) { completa = vistos.size === total; break; }
+    }
+    if (!completa) return { situacao: "desconhecida" };
     const contam = cobrancas.map((x) => ({ x, situacao: typeof x.status === "string" ? situacaoDaAsaas(x.status, false, x) : "desconhecida" as const }))
       .filter((y) => y.situacao !== "pendente");
-    if (contam.length === 0) return { situacao: "nenhum" };
+    if (contam.length === 0) return cobrancas.length ? "pendente" : { situacao: "nenhum" };
     const [unica] = contam;
     if (contam.length > 1 || !unica || (unica.situacao !== "pago" && unica.situacao !== "estornado")) return { situacao: "desconhecida" };
     const valor = centavosDe(unica.x.value);

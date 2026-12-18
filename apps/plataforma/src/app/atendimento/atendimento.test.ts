@@ -168,6 +168,19 @@ describe("/atendimento (a caixa de entrada)", () => {
     for (const t of ["Da loja", "Sem loja", "Ajustes", "WhatsApp oficial desligado", "Aguardando as chaves da Meta"]) expect(daGerencia).toContain(t);
   });
 
+  it("somente leitura na outra loja, sem formulários ou envio e sem consulta global pelo vendedor", async () => {
+    cenario.respostas.atendimento_caixa = { data: caixa(), error: null };
+    await Caixa(busca({ ver: "rede" }));
+    expect(ultima()?.nome).toBe("atendimento_caixa");
+    cenario.respostas.atendimento_caixa = { data: caixa({ rede: true }), error: null };
+    cenario.respostas.atendimento_rede = { data: [{ id: CONVERSA, loja: "Outra", turno: false, numero: 5, aberta: true, mensagens: [] }], error: null };
+    const tela = await Caixa(busca({ ver: "rede", conversa: CONVERSA })) as ReactElement;
+    expect(ultima()?.nome).toBe("atendimento_rede");
+    expect(limpar(tela)).toContain("Outra · nº 5");
+    expect(limpar(tela)).not.toContain("Abrir na loja do turno");
+    expect(formularios(tela)).toEqual([]);
+  });
+
   it("filtro desconhecido vira o padrão; o erro volta em português", async () => {
     cenario.respostas.atendimento_caixa = { data: caixa(), error: null };
     expect(limpar(await Caixa(busca({ ver: "todas", erro: "janela" })) as ReactElement)).toContain("A janela de 24 horas está fechada");
@@ -185,6 +198,13 @@ describe("/atendimento (a caixa de entrada)", () => {
       expect(tela).toContain(t);
     }
     expect(formularios(elemento)).toEqual([iniciarConversa]);
+
+    cenario.respostas.atendimento_caixa = { data: caixa({
+      cliente: { id: CLIENTE, numero: 31, nome: "Carla (teste)", telefone: null, ativo: true, servico: true, pos_venda: false }, modelos: [modelo()],
+    }), error: null };
+    const semTelefone = await Caixa(busca({ cliente: CLIENTE })) as ReactElement;
+    expect(limpar(semTelefone)).toContain("Confirme o WhatsApp na ficha");
+    expect(formularios(semTelefone)).toEqual([]);
 
     cenario.respostas.atendimento_caixa = { data: caixa({
       ligado: false, cliente: { id: CLIENTE, numero: 31, nome: "Carla (teste)", telefone: null, ativo: true, servico: false, pos_venda: false }, modelos: [modelo()],
@@ -246,7 +266,7 @@ describe("/atendimento/[id] (a conversa)", () => {
     expect(formularios(await Conversa({ params: Promise.resolve({ id: CONVERSA }), ...busca() }) as ReactElement)).not.toContain(enviarModelo);
 
     cenario.respostas.atendimento_caixa = { data: caixa({
-      cliente: { id: CLIENTE, numero: 31, nome: "Carla (teste)", telefone: null, ativo: true, servico: false, pos_venda: true }, modelos: [modelo(), posVenda],
+      cliente: { id: CLIENTE, numero: 31, nome: "Carla (teste)", telefone: "(41) 9****-0001", ativo: true, servico: false, pos_venda: true }, modelos: [modelo(), posVenda],
     }), error: null };
     const daCaixa = await Caixa(busca({ cliente: CLIENTE })) as ReactElement;
     expect(formularios(daCaixa)).toEqual([iniciarConversa]);

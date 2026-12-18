@@ -1,3 +1,4 @@
+import { CreditoProprio } from "./CreditoProprio";
 import { randomUUID } from "node:crypto";
 
 import { ArrowLeft, CalendarClock, CreditCard, Eye, MessageSquareHeart, MessagesSquare, PencilLine, RadioTower, ShieldCheck, ShoppingBag, Wrench } from "lucide-react";
@@ -58,7 +59,7 @@ type Ficha = {
 // Ficha do cliente (lote L5a: ORA-CRM-002, base). Abrir a ficha e mostrar um dado protegido ficam
 // registrados no banco. As compras listadas são as que a pessoa já pode ver (RLS das vendas); o total da
 // rede aparece sem detalhe.
-export default async function FichaDoCliente({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: ValorDeParametro; erro?: ValorDeParametro }> }) {
+export default async function FichaDoCliente({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ credito?: string; ok?: ValorDeParametro; erro?: ValorDeParametro }> }) {
   const { id } = await params;
   if (!ehUuid(id)) notFound();
   const parametros = await searchParams;
@@ -117,6 +118,11 @@ export default async function FichaDoCliente({ params, searchParams }: { params:
       {segmento && <p className="mt-2 text-sm text-suave">{`Segmento ${segmento.nome.toLowerCase()}: ${f.segmento.explicacao}.`}</p>}
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DO_CLIENTE[erro]}</Aviso>}
+      {atende && !f.mesclado_em && f.telefone && f.situacao === "ativo" && (
+        <BotaoLink href={`/crm/encomendas?cliente=${f.id}`} variante="secundario">Registrar encomenda</BotaoLink>
+      )}
+      {busca && ativo && !f.mesclado_em && permite(sessao,"locacao.gerir") &&
+        <CreditoProprio cliente={f.id} sessao={sessao} aviso={parametros.credito}/>}
       {/* #76: cadastro antigo sem WhatsApp continua valendo; a regularização é explícita, sem inventar número. */}
       {f.situacao === "ativo" && !f.mesclado_em && !f.telefone && (
         <Aviso tom="aviso" className="mt-4">Falta o WhatsApp deste cliente: peça o número e corrija o cadastro (em &quot;Corrigir cadastro&quot;). Sem ele, a nota não pode ser enviada pelo WhatsApp.</Aviso>

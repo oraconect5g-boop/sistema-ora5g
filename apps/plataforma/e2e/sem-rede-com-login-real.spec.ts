@@ -8,9 +8,10 @@
 // - a rede cai: a faixa vermelha avisa que nada é gravado até a conexão voltar;
 // - ele toca em "Nova venda" (ou busca um produto, se já tem uma venda em andamento): o envio não sai do aparelho, a
 //   faixa diz isso, e a tela não mostra venda nenhuma como aberta;
-// - ele tenta abrir a lista de Vendas: em vez do erro do navegador, a página "Sem internet agora";
-// - a rede volta e ele toca em "Tentar de novo": a lista abre, com a mesma venda mais recente de antes (nada foi
-//   presumido nem criado), e o PDV está como estava.
+// - ele toca em Estoque, na barra de baixo (a lista de Vendas saiu do menu do vendedor no T5c): em vez do erro do
+//   navegador, a página "Sem internet agora";
+// - a rede volta e ele toca em "Tentar de novo": o Estoque abre, a lista de vendas tem a mesma venda mais recente de antes
+//   (nada foi presumido nem criado), e o PDV está como estava.
 // As entregas do projeto (do dono) mostram o lote POS-015a.
 //
 // A prova sem login está em e2e/site-instalavel.spec.ts (roda no CI). O "sem internet" do teste é ligado alvo a alvo, e
@@ -102,20 +103,21 @@ test.describe("a internet cai com a sessão aberta: nada é presumido nem gravad
         expect(barrados, "o sistema segurou o envio antes de ele tentar sair").toEqual([]);
       });
 
-      await test.step("ele toca em Vendas, no menu de baixo: a página \"Sem internet agora\", em vez do erro do navegador", async () => {
-        // O toque de quem usa: a troca de tela pelo menu (a navegação do próprio aplicativo), e não o endereço digitado.
-        await pagina.getByRole("navigation", { name: "Atalhos" }).getByRole("link", { name: "Vendas", exact: true }).click();
+      await test.step("ele toca em Estoque, no menu de baixo: a página \"Sem internet agora\", em vez do erro do navegador", async () => {
+        // O toque de quem usa: a troca de tela pelo menu (a navegação do próprio aplicativo), e não o endereço digitado. Desde o
+        // T5c, a lista de Vendas não está no menu do vendedor; o Estoque, só de leitura, está na barra de baixo dele.
+        await pagina.getByRole("navigation", { name: "Atalhos" }).getByRole("link", { name: "Estoque", exact: true }).click();
         await expect(pagina.getByRole("heading", { name: "Sem internet agora" })).toBeVisible();
         await expect(pagina.getByText("O que já foi gravado continua no sistema.", { exact: false })).toBeVisible();
       });
 
-      await test.step("a rede volta e ele toca em \"Tentar de novo\": a lista abre com a mesma venda mais recente", async () => {
+      await test.step("a rede volta e ele toca em \"Tentar de novo\": o Estoque abre, e a lista tem a mesma venda mais recente", async () => {
         await contexto.setOffline(false);
         semRede = false;
         await expect.poll(redeDoServico, { message: "o service worker com rede de novo" }).toBe("com rede");
         await pagina.getByRole("button", { name: "Tentar de novo" }).click();
-        await expect(pagina).toHaveURL(/\/vendas(\?|$)/);
-        // A lista do menu abre no período padrão; a comparação é com a lista de 30 dias, como antes.
+        await expect(pagina).toHaveURL(/\/estoque(\?|$)/);
+        // A comparação é com a lista de 30 dias, como antes.
         await pagina.goto("/vendas?periodo=30");
         expect(await vendaMaisRecente(pagina), "nenhuma venda foi criada nem presumida").toBe(antes);
         await expect(pagina.getByRole("alert").filter({ hasText: "Sem internet" })).toHaveCount(0);

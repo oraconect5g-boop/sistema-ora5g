@@ -102,6 +102,16 @@ describe("os avisos e os links a desativar (PAY-014a)", () => {
     pagamento: { id: ITEM.id, valor_centavos: 7_990, situacao: "aguardando", link: "lnk_1" } };
   const CONSULTA: ConsultaDaAsaas = { id_no_provedor: "pay_1", link: "lnk_1", valor_centavos: 7_990, situacao: "pago", estornado_centavos: 0 };
 
+  it("Pix Automático sem link só conclui após reconsulta",async()=>{
+    const s=simulados({avisos:[{...AVISO,link:null,pagamento:null}]});
+    s.banco.conferirPixCarteira=async()=>"reconsultar";
+    await processarAvisos(s.banco,s.asaas,{...RESUMO_VAZIO});
+    expect(s.chamadas).toEqual([]);
+    s.banco.conferirPixCarteira=async id=>id==="pay_1"?"pix_conferido":"reconsultar";
+    await processarAvisos(s.banco,s.asaas,{...RESUMO_VAZIO});
+    expect(s.chamadas).toEqual([["avisoConcluir","evt_1","pix_conferido"]]);
+  });
+
   it("o aviso só faz perguntar: com a resposta, o banco aplica; sem resposta, o aviso fica para depois; sem pagamento nosso, sem link ou sem id, é concluído", async () => {
     let s = simulados({ avisos: [AVISO], consultar: CONSULTA });
     const resumo = { ...RESUMO_VAZIO };

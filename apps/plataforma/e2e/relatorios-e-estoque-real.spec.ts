@@ -10,18 +10,18 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { arquivoDasContas, noAr } from "./contas-de-teste";
 import {
-  abrirInicio, ADMINISTRADOR, CAPA, comPessoas, disponivelNaLista, escolher, GERENTE_A, GERENTE_B, indicador, inteiro, LOJA_A, LOJA_B,
-  resumoDasVendas, tabelaDoCartao, VENDEDOR,
+  abrirInicio, ADMINISTRADOR, CAPA, comPessoas, disponivelNaLista, escolher, GERENTE_A, GERENTE_B, indicador, inteiro, LINK_DA_REDE, LOJA_A,
+  LOJA_B, resumoDasVendas, tabelaDoCartao, VENDEDOR,
 } from "./telas-reais";
 
 // Um Galaxy A15 da semente de desenvolvimento (packages/banco/supabase/semente/desenvolvimento.sql) que fica na Santa
 // Cândida (teste): nenhuma outra prova o vende nem o transfere.
 const GALAXY = { imei: "352099001800032", sku: "APA-0001", nome: "Galaxy A15 128 GB Azul" };
 
-/** O "Onde tem" do produto (aberto pelo "na rede" da lista): o disponível de cada local, como a pessoa vê. */
+/** O "Onde tem" do produto (aberto pelo link da rede na lista): o disponível de cada local, como a pessoa vê. */
 async function ondeTem(pagina: Page, sku: string, nome: string): Promise<Map<string, number>> {
   await disponivelNaLista(pagina, sku);
-  await pagina.getByRole("listitem").filter({ hasText: sku }).getByRole("link", { name: "na rede" }).first().click();
+  await pagina.getByRole("listitem").filter({ hasText: sku }).getByRole("link", { name: LINK_DA_REDE }).first().click();
   const cartao = pagina.getByRole("heading", { level: 2, name: `Onde tem: ${nome}`, exact: true }).locator("xpath=ancestor::section[1]");
   await expect(cartao.locator("ul > li").first()).toBeVisible();
   const locais = new Map<string, number>();

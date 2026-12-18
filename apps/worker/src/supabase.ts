@@ -1,3 +1,4 @@
+import type { FilaPixTeste, PedidoTeste, BancoConferenciaPix, VinculoPix } from "./pagamentos/pix-carteira.ts";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { BancoDoRelato } from "./avisos/erros-do-site.ts";
@@ -326,5 +327,48 @@ export function bancoDosMarketplaces(cliente: SupabaseClient): BancoDosMarketpla
     consultaFeita: async (conta, ate) => { await rpc("marketplace_worker_consulta_feita", { p_conta: conta, p_ate: ate }); },
     anuncios: async (canal, limite) => (await rpc<AnuncioNaFila[] | null>("marketplace_worker_anuncios", { p_canal: canal, p_limite: limite })) ?? [],
     resultadoDoAnuncio: (anuncio, resultado) => rpc("marketplace_worker_anuncio_resultado", { p_anuncio: anuncio, p_resultado: resultado }),
+  };
+}
+
+export function bancoPixCarteira(cliente: SupabaseClient): FilaPixTeste {
+  return {
+    async proximo(){
+      const {data,error}=await cliente.rpc("pix_teste_proximo");
+      if(error)throw error;
+      return data as PedidoTeste|null;
+    },
+    async resultado(p_id,p_estado,p_codigo){
+      const {data,error}=await cliente.rpc("pix_teste_resultado",{p_id,p_estado,p_codigo});
+      if(error)throw error;
+      return data===true;
+    },
+    async reservar(p,documento,ciclo) {
+      const {data,error}=await cliente.rpc("pix_carteira_vincular",{
+        p_documento:documento,p_ciclo:ciclo,p_asaas:p.cliente,
+        p_carteira:p.carteira,p_contrato:p.contratoId,p_unidade:p.unidade,p_cliente:p.clienteLocal,p_parcelas:p.parcelas,
+      });
+      if(error) throw error;
+      return typeof data==="string" && data.length>0 ? data : null;
+    },
+    async responder(id,estado,autorizacao) {
+      const {data,error}=await cliente.rpc("pix_carteira_responder",{p_id:id,p_estado:estado,p_autorizacao:autorizacao});
+      if(error) throw error;
+      return data===true;
+    },
+  };
+}
+
+export function bancoConferenciaPix(cliente: SupabaseClient): BancoConferenciaPix {
+  return {
+    async buscar(p_cliente,p_dia) {
+      const {data,error}=await cliente.rpc("pix_carteira_buscar",{p_cliente,p_dia});
+      if(error)throw error;
+      return data as VinculoPix[];
+    },
+    async conferir(p_tentativa,p_pagamento,p_dia,p_valor,p_situacao) {
+      const {data,error}=await cliente.rpc("pix_carteira_conferir",{p_tentativa,p_pagamento,p_dia,p_valor,p_situacao});
+      if(error)throw error;
+      return data===true;
+    },
   };
 }

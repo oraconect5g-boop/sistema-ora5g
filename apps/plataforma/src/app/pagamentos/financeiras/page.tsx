@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { Guias } from "../../../componentes/Guias";
 import { MoldeReal } from "../../../componentes/MoldeReal";
 import { Aviso, TituloPagina } from "../../../componentes/ui";
 import { permite } from "../../../lib/acesso/molde";
@@ -46,12 +47,13 @@ export default async function Financeiras({ searchParams }: { searchParams: Prom
   const daRede = atrasados?.estado === "ok" && atrasados.dados.podeDefinirPrazo ? await consultarRepassesAtrasados(supabase, null) : null;
 
   return (
-    <MoldeReal sessao={sessao} largura="max-w-5xl">
+    <MoldeReal sessao={sessao} largura="max-w-6xl">
       <TituloPagina
         sobretitulo={situacao.unidade_nome}
         titulo="A receber das financeiras"
         subtitulo="Vendas financiadas pela PayJoy e pela Aiva: o que cada financeira ainda deve à loja e o que já caiu. Sem integração com as financeiras, o repasse é registrado à mão, conferindo o extrato."
       />
+      <Guias tela="financeiro" ativa="/pagamentos/financeiras" sessao={sessao} />
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS[erro]}</Aviso>}
 

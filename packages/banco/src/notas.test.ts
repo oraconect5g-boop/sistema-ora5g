@@ -1,6 +1,6 @@
-// ADR-006: fila fiscal interna. Pedido a partir da venda concluída, aprovação do dono/gerente que
-// nunca impede a emissão, registro da nota emitida no portal pela chave de acesso (dígito e CNPJ
-// conferidos), cancelamento ligado à venda. Dados FICTÍCIOS; nada é emitido.
+// ADR-006: fila fiscal interna. Pedido a partir da venda concluída, aprovação do dono (só o dono desde 15/12: a regra do
+// dono de 28/11, ORA-FISC-002) que nunca impede a emissão, registro da nota emitida no portal pela chave de acesso (dígito
+// e CNPJ conferidos), cancelamento ligado à venda. Dados FICTÍCIOS; nada é emitido.
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -124,6 +124,30 @@ describe("aprovação e registro da emissão", () => {
     expect(await documentoGuardado(id)).toBe(0);
     expect(await eventos(id)).toEqual(["pedida", "correcao_solicitada", "corrigida", "aprovada", "emitida"]);
     expect(await errou(dono, "select public.notas_cancelar($1, 'Desistência')", [id])).toBe("OR015");
+  });
+
+  it("só o dono aprova (ORA-FISC-002, a regra do dono de 28/11): o gerente da loja não aprova, não registra nem cancela; pede a nota das vendas dele", async () => {
+    // O gerente na loja A (o da loja B com um vínculo também na A, como no NFE55-b2).
+    await db.query("insert into public.vinculos (usuario_id, organizacao_id, papel, escopo, unidade_id, inicio) values ($1, $2, 'gerente', 'unidade', $3, now() - interval '1 day')",
+      [ids.gerenteB, ids.organizacao, ids.lojaA]);
+    const gerente = await naLoja(ids.gerenteB, ids.lojaA);
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    const id = await valor<string>(ana, SOLICITAR, [await vendaConcluida(ana), "{}", chave("nota")]);
+    expect(await errou(gerente, "select public.notas_decidir($1, true, null)", [id])).toBe("P0002");
+    expect(await errou(gerente, "select public.notas_decidir($1, false, 'CPF do cliente errado')", [id])).toBe("P0002");
+    expect(await errou(gerente, "select public.notas_registrar_emissao($1, $2, null)", [id, chaveDeAcesso(cnpjA, 700)])).toBe("P0002");
+    expect(await errou(gerente, "select public.notas_cancelar($1, 'Desistência do cliente')", [id])).toBe("P0002");
+    expect(await pedido(id)).toMatchObject({ situacao: "aguardando_aprovacao", aprovado_por: null });
+    // Pela venda de outra pessoa ele não pede mais (era pela permissão de aprovar); pela dele, pede, e o dono aprova.
+    expect(await errou(gerente, SOLICITAR, [await vendaConcluida(ana), "{}", chave("nota")])).toBe("P0002");
+    const daGerencia = await valor<string>(gerente, SOLICITAR, [await vendaConcluida(gerente), "{}", chave("nota")]);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    expect(await valor<string>(dono, "select public.notas_decidir($1, true, null) as v", [daGerencia])).toBe("aprovada");
+    expect(await valor<string>(dono, "select public.notas_decidir($1, true, null) as v", [id])).toBe("aprovada");
+    // Na matriz, só o dono aprova; a remoção ficou na auditoria com o motivo.
+    expect((await db.query("select papel from public.papel_permissoes where permissao = 'nota.aprovar' order by 1")).rows).toEqual([{ papel: "dono" }]);
+    expect((await db.query("select motivo from public.auditoria where acao = 'papel_permissoes.removido' and alvo_id = 'gerente:nota.aprovar'")).rows)
+      .toEqual([{ motivo: "Regra do dono de 28/11: só o dono aprova nota (ORA-FISC-002)" }]);
   });
 
   it("a aprovação não segura a emissão: registrar sem aprovação vale como aprovação, com evento; a mesma chave não serve a dois pedidos", async () => {
@@ -253,4 +277,48 @@ describe("documentos da nota emitida (L10a)", () => {
     const outraRede = await naLoja(ids.donoOutraOrg, ids.lojaOutraOrg);
     expect(await como(outraRede, "select name from storage.objects where bucket_id = 'notas'")).toEqual([]);
   });
+});
+
+it("falha e contingência exigem aprovação, preservam a venda e não duplicam emissão",async()=>{
+  const vendedor=await naLoja(ids.vendedorA,ids.lojaA);
+  const dono=await naLoja(ids.dono,ids.lojaA);
+  const outro=await naLoja(ids.dono,ids.lojaB);
+  const venda=await vendaConcluida(vendedor);
+  const id=await valor<string>(vendedor,SOLICITAR,[venda,"{}",chave("nota")]);
+  const sql="select public.notas_incidente($1,$2,'Portal indisponível',$3) as v";
+  expect(await errou(dono,sql,[id,"falha",0])).toBe("22023");
+  await valor(dono,"select public.notas_decidir($1,true,null) as v",[id]);
+  for(const s of [vendedor,outro])expect(await errou(s,sql,[id,"falha",0])).toBe("P0002");
+  expect(await errou(dono,sql,[id,"retomada",0])).toBe("22023");
+  const falha=await valor(dono,sql,[id,"falha",0]);
+  expect(await errou(dono,sql,[id,"falha",0])).toBe("22023");
+  const cont=await valor(dono,sql,[id,"contingencia",falha]);
+  const etapa="select etapa as v from public.notas_incidentes(array[$1::uuid])";
+  expect(await valor(dono,etapa,[id])).toBe("contingencia");
+  expect(await valor(outro,etapa,[id])).toBeUndefined();
+  const fim=await valor(dono,sql,[id,"retomada",cont]);
+  expect(await pedido(id)).toMatchObject({situacao:"aprovada",chave_acesso:null});
+  const emitir="select public.notas_registrar_emissao($1,$2,null) as v";
+  expect(await errou(dono,emitir,[id,chaveDeAcesso(cnpjB,321)])).toBe("22023");
+  await valor(dono,emitir,[id,chaveDeAcesso(cnpjA,321)]);
+  expect(await errou(dono,sql,[id,"falha",fim])).toBe("22023");
+  expect(await errou(dono,emitir,[id,chaveDeAcesso(cnpjA,322)])).toBe("22023");
+});
+
+it("classificação só para mercadoria do pedido e dono da loja, sem perder atualização concorrente",async()=>{
+  const ana=await naLoja(ids.vendedorA,ids.lojaA);
+  const dono=await naLoja(ids.dono,ids.lojaA);
+  const outra=await naLoja(ids.dono,ids.lojaB);
+  const id=await valor(ana,SOLICITAR,[await vendaConcluida(ana),"{}",chave("nota")]);
+  const sql="select public.notas_classificar($1,$2,$3,$4,'un') as v";
+  const args=[id,cat.capa,0,"12345678"];
+  for(const pessoa of [ana,outra])expect(await errou(pessoa,sql,args)).toBe("P0002");
+  expect(await errou(dono,sql,[id,cat.chip,0,"12345678"])).toBe("P0002");
+  expect(await errou(dono,sql,[id,cat.capa,0,"00000000"])).toBe("22023");
+  const v=await valor(dono,sql,args);
+  expect(await valor(dono,sql,args)).toBe(v);
+  expect(await errou(dono,sql,[id,cat.capa,0,"87654321"])).toBe("55000");
+  const ler="select row_to_json(t) as v from public.notas_mercadorias($1) t";
+  expect(await valor(dono,ler,[id])).toMatchObject({ncm:"12345678",unidade:"UN",versao:v});
+  expect(await valor(outra,ler,[id])).toBeUndefined();
 });

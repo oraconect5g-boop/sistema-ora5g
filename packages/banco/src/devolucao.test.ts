@@ -3,8 +3,9 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
-import { ids, montarCenario } from "./cenario";
+import { comoUsuario, criarBanco, reversao, type Sessao } from "./banco-de-teste";
+import { prepararPagamentosLegados } from "./financeiras-legadas-de-teste";
+import { criarDefeitos, DEFEITOS, ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
 let db: PGlite;
@@ -13,6 +14,8 @@ beforeAll(async () => {
   db = await criarBanco();
   await montarCenario(db);
   await montarCatalogo(db);
+  // A rede tem o DEFEITOS (ADR-007), como a de verdade: o item devolvido avariado vai para ele (ORA-INV-010).
+  await criarDefeitos(db);
   cnpjA = (await db.query<{ cnpj: string }>("select cnpj from public.unidades where id = $1", [ids.lojaA])).rows[0]?.cnpj ?? "";
 });
 beforeEach(async () => { await db.exec("begin"); });
@@ -49,7 +52,7 @@ const adicionar = (s: Sessao, venda: string, variante: string, item: string | nu
   valor<string>(s, "select public.adicionar_item($1, $2, $3, $4, $5) as v", [venda, variante, item, quantidade, chave("item")]);
 const CONCLUIR = "select public.concluir_venda($1, $2::jsonb, '{}'::jsonb, $3) as v";
 const concluir = (s: Sessao, venda: string, pagamentos: object[], cliente: object = {}) =>
-  valor(s, "select public.concluir_venda($1, $2::jsonb, $3::jsonb, $4) as v", [venda, JSON.stringify(pagamentos), JSON.stringify(cliente), chave("concluir")]);
+  prepararPagamentosLegados(db, pagamentos, () => valor(s, "select public.concluir_venda($1, $2::jsonb, $3::jsonb, $4) as v", [venda, JSON.stringify(pagamentos), JSON.stringify(cliente), chave("concluir")]));
 const DEVOLVER = "select public.devolver_itens($1, $2::jsonb, $3::jsonb, $4, $5) as v";
 type Devolucao = { devolucao: string; numero: number; valor: number; vale: number | null; repetida: boolean };
 const devolver = (s: Sessao, venda: string, itensDevolvidos: object[], reembolsos: object[], k = chave("dev"), motivo = "Cliente desistiu") =>
@@ -61,6 +64,16 @@ const dinheiroNoCaixa = async (caixa: string) =>
 const saldo = async (unidade: string, variante: string) =>
   (await db.query<{ quantidade: number }>("select quantidade from public.estoque_saldos where unidade_id = $1 and variante_id = $2", [unidade, variante])).rows[0]?.quantidade;
 const divergencias = async () => (await db.query("select regra from privado.divergencias_estoque()")).rows;
+const estoque = async (unidade: string, variante: string) =>
+  (await db.query<{ quantidade: number; reservado: number }>("select quantidade, reservado from public.estoque_saldos where unidade_id = $1 and variante_id = $2", [unidade, variante])).rows[0]
+  ?? { quantidade: 0, reservado: 0 };
+// ORA-INV-010: a transferência que a devolução avariada abriu para o DEFEITOS (a chave é a da devolução e do item).
+type ParaDefeitos = { origem_id: string; destino_id: string; quantidade: number; situacao: string; reserva: string | null; itens: string[] | null };
+const paraDefeitos = async (devolucao: string) => (await db.query<ParaDefeitos>(`
+  select t.origem_id, t.destino_id, t.quantidade, t.situacao, r.situacao as reserva,
+         (select array_agg(i.item_serializado_id) from public.transferencia_itens i where i.transferencia_id = t.id) as itens
+  from public.transferencias t left join public.estoque_reservas r on r.id = t.reserva_id
+  where t.chave like $1 order by t.numero`, [`devolucao:${devolucao}:avariado:%`])).rows;
 const saldoDoVale = async (numero: number) =>
   Number((await db.query<{ v: string }>("select saldo_centavos as v from public.vales_troca where numero = $1", [numero])).rows[0]?.v);
 function chaveDeAcesso(cnpj: string, numero: number) {
@@ -182,7 +195,13 @@ describe("proteções", () => {
     await abrirCaixa(dono, 50_000);
     expect(await errouDevolver(dono, venda, [{ item: capa, quantidade: 1 }], [{ meio: "dinheiro", valor: 7_900 }])).toBe("22023");
     expect(await errouDevolver(dono, venda, [{ item: capa, quantidade: 1, condicao: "" }], [{ meio: "dinheiro", valor: 7_900 }])).toBe("22023");
-    expect(await devolver(dono, venda, [{ item: capa, quantidade: 1, condicao: "avariado" }], [{ meio: "dinheiro", valor: 7_900 }])).toMatchObject({ valor: 7_900 });
+    const antes = await estoque(ids.lojaA, cat.capa);
+    const feita = await devolver(dono, venda, [{ item: capa, quantidade: 1, condicao: "avariado" }], [{ meio: "dinheiro", valor: 7_900 }]);
+    expect(feita).toMatchObject({ valor: 7_900 });
+    // Desde 15/12 o avariado não volta para a venda: o físico sobe, mas reservado na transferência para o DEFEITOS.
+    expect(await estoque(ids.lojaA, cat.capa)).toEqual({ quantidade: antes.quantidade + 1, reservado: antes.reservado + 1 });
+    expect(await paraDefeitos(feita.devolucao)).toEqual([{ origem_id: ids.lojaA, destino_id: DEFEITOS, quantidade: 1, situacao: "solicitada", reserva: "ativa", itens: null }]);
+    expect(await divergencias()).toEqual([]);
   });
 
 
@@ -254,5 +273,122 @@ describe("proteções", () => {
     const dono = await naLoja(ids.dono, ids.lojaA);
     await abrirCaixa(dono, 50_000);
     expect(await errouDevolver(dono, venda, [{ item: recarga }], [{ meio: "dinheiro", valor: 4_990 }])).toBe("OR013");
+  });
+});
+
+// ORA-INV-010 (15/12; ADR-004 e ADR-007): o item devolvido avariado não volta para a venda. Fica reservado na loja numa
+// transferência para o DEFEITOS da rede, que segue em Transferências; o novo e o seminovo voltam ao disponível.
+describe("o avariado vai para o DEFEITOS (ORA-INV-010)", () => {
+  const imeiDe = async (item: string) => (await db.query<{ imei: string }>("select imei from public.itens_serializados where id = $1", [item])).rows[0]?.imei ?? "";
+  const posicao = async (item: string) =>
+    (await db.query("select unidade_id, situacao, em_estoque, condicao from public.itens_serializados where id = $1", [item])).rows[0];
+
+  it("aparelho avariado fica reservado pelo IMEI numa transferência já separada, e a venda dele dá OR002; o seminovo da mesma devolução volta à venda", async () => {
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    await abrirCaixa(ana);
+    const venda = await novaVenda(ana);
+    const avariado = await adicionar(ana, venda, cat.aparelho, itens.a1);
+    const seminovo = await adicionar(ana, venda, cat.aparelho, itens.a2);
+    await concluir(ana, venda, [{ meio: "dinheiro", valor: 299_800 }]);
+    const antes = await estoque(ids.lojaA, cat.aparelho);
+
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    await abrirCaixa(dono, 300_000);
+    const feita = await devolver(dono, venda, [
+      { item: avariado, condicao: "avariado", identificador: await imeiDe(itens.a1) },
+      { item: seminovo, condicao: "seminovo", identificador: await imeiDe(itens.a2) },
+    ], [{ meio: "dinheiro", valor: 299_800 }]);
+
+    expect(await posicao(itens.a1)).toEqual({ unidade_id: ids.lojaA, situacao: "reservado", em_estoque: true, condicao: "avariado" });
+    expect(await posicao(itens.a2)).toEqual({ unidade_id: ids.lojaA, situacao: "disponivel", em_estoque: true, condicao: "seminovo" });
+    expect(await estoque(ids.lojaA, cat.aparelho)).toEqual({ quantidade: antes.quantidade + 2, reservado: antes.reservado + 1 });
+    // A reserva pela quantidade virou a reserva do IMEI (transferencia_separar): o reservado sobe 1, não 2.
+    expect(await paraDefeitos(feita.devolucao)).toEqual([{ origem_id: ids.lojaA, destino_id: DEFEITOS, quantidade: 1, situacao: "separada", reserva: null, itens: [itens.a1] }]);
+    // A auditoria: a transferência leva o motivo da devolução; o resto da devolução (a venda) não herda o motivo dela.
+    const motivos = async (alvo: string) =>
+      (await db.query<{ acao: string; motivo: string | null }>("select acao, motivo from public.auditoria where alvo_id = $1 order by id", [alvo])).rows;
+    const [transferencia] = (await db.query<{ id: string }>("select id from public.transferencias where chave like $1", [`devolucao:${feita.devolucao}:%`])).rows;
+    expect((await motivos(transferencia?.id ?? ""))[0]).toEqual({ acao: "transferencias.criado", motivo: `Devolução nº ${feita.numero}, item avariado para o DEFEITOS: Cliente desistiu` });
+    expect((await motivos(venda)).at(-1)).toEqual({ acao: "vendas.alterado", motivo: null });
+    const outra = await novaVenda(ana);
+    expect(await errou(ana, "select public.adicionar_item($1, $2, $3, 1, $4)", [outra, cat.aparelho, itens.a1, chave("item")])).toBe("OR002");
+    expect(await adicionar(ana, outra, cat.aparelho, itens.a2)).toEqual(expect.any(String));
+    expect(await divergencias()).toEqual([]);
+  });
+
+  it("acessório avariado: o disponível não volta, e a venda não leva a capa que vai para o DEFEITOS (OR001)", async () => {
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    await abrirCaixa(ana);
+    const venda = await novaVenda(ana);
+    const capa = await adicionar(ana, venda, cat.capa, null, 2);
+    await concluir(ana, venda, [{ meio: "dinheiro", valor: 15_800 }]);
+    const antes = await estoque(ids.lojaA, cat.capa);
+
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    await abrirCaixa(dono, 50_000);
+    const feita = await devolver(dono, venda, [{ item: capa, quantidade: 2, condicao: "avariado" }], [{ meio: "dinheiro", valor: 15_800 }]);
+    expect(await estoque(ids.lojaA, cat.capa)).toEqual({ quantidade: antes.quantidade + 2, reservado: antes.reservado + 2 });
+    expect(await paraDefeitos(feita.devolucao)).toEqual([{ origem_id: ids.lojaA, destino_id: DEFEITOS, quantidade: 2, situacao: "solicitada", reserva: "ativa", itens: null }]);
+    const livre = antes.quantidade - antes.reservado;
+    const outra = await novaVenda(ana);
+    expect(await errou(ana, "select public.adicionar_item($1, $2, null, $3, $4)", [outra, cat.capa, livre + 1, chave("item")])).toBe("OR001");
+    expect(await adicionar(ana, outra, cat.capa, null, livre)).toEqual(expect.any(String));
+    expect(await divergencias()).toEqual([]);
+  });
+
+  it("o gerente da loja também devolve avariado: ele tem estoque.transferir na loja", async () => {
+    const vendedor = await naLoja(ids.vendedorAB, ids.lojaB);
+    await abrirCaixa(vendedor);
+    const venda = await novaVenda(vendedor);
+    const capa = await adicionar(vendedor, venda, cat.capa, null, 1);
+    await concluir(vendedor, venda, [{ meio: "dinheiro", valor: 7_900 }]);
+    const gerente = await naLoja(ids.gerenteB, ids.lojaB);
+    await abrirCaixa(gerente, 50_000);
+    const feita = await devolver(gerente, venda, [{ item: capa, condicao: "avariado" }], [{ meio: "dinheiro", valor: 7_900 }]);
+    expect(await paraDefeitos(feita.devolucao)).toEqual([{ origem_id: ids.lojaB, destino_id: DEFEITOS, quantidade: 1, situacao: "solicitada", reserva: "ativa", itens: null }]);
+    expect(await divergencias()).toEqual([]);
+  });
+
+  it("sem um só DEFEITOS ativo na rede, a devolução avariada é recusada (OR080) e nada fica gravado; a seminova passa", async () => {
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    await abrirCaixa(ana);
+    const venda = await novaVenda(ana);
+    const capa = await adicionar(ana, venda, cat.capa, null, 1);
+    await concluir(ana, venda, [{ meio: "dinheiro", valor: 7_900 }]);
+    const antes = await estoque(ids.lojaA, cat.capa);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    const caixa = await abrirCaixa(dono, 50_000);
+    const avariada = [{ item: capa, condicao: "avariado" }];
+    const reembolso = [{ meio: "dinheiro", valor: 7_900 }];
+
+    // Nenhum DEFEITOS ativo.
+    await db.query("update public.unidades set status = 'inativa' where id = $1", [DEFEITOS]);
+    expect(await errouDevolver(dono, venda, avariada, reembolso)).toBe("OR080");
+    // Dois DEFEITOS ativos: a devolução não escolhe para qual vai.
+    await db.query("update public.unidades set status = 'ativa' where id = $1", [DEFEITOS]);
+    await criarDefeitos(db, "00000000-0000-4000-8000-000000000031", "defeitos-2");
+    expect(await errouDevolver(dono, venda, avariada, reembolso)).toBe("OR080");
+
+    expect((await db.query("select count(*)::int as n from public.venda_devolucoes where venda_id = $1", [venda])).rows).toEqual([{ n: 0 }]);
+    expect((await db.query("select count(*)::int as n from public.transferencias where origem_id = $1", [ids.lojaA])).rows).toEqual([{ n: 0 }]);
+    expect(await estoque(ids.lojaA, cat.capa)).toEqual(antes);
+    expect(await dinheiroNoCaixa(caixa)).toBe(50_000);
+    expect(await devolver(dono, venda, [{ item: capa, condicao: "seminovo" }], reembolso)).toMatchObject({ valor: 7_900 });
+    expect(await estoque(ids.lojaA, cat.capa)).toEqual({ quantidade: antes.quantidade + 1, reservado: antes.reservado });
+  });
+
+  it("a reversão da migration volta ao de antes: o avariado volta ao disponível, sem transferência", async () => {
+    await db.exec(reversao("20261218101628_avariado_vai_para_defeitos.sql"));
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    await abrirCaixa(ana);
+    const venda = await novaVenda(ana);
+    const capa = await adicionar(ana, venda, cat.capa, null, 1);
+    await concluir(ana, venda, [{ meio: "dinheiro", valor: 7_900 }]);
+    const antes = await estoque(ids.lojaA, cat.capa);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    await abrirCaixa(dono, 50_000);
+    const feita = await devolver(dono, venda, [{ item: capa, condicao: "avariado" }], [{ meio: "dinheiro", valor: 7_900 }]);
+    expect(await estoque(ids.lojaA, cat.capa)).toEqual({ quantidade: antes.quantidade + 1, reservado: antes.reservado });
+    expect(await paraDefeitos(feita.devolucao)).toEqual([]);
   });
 });

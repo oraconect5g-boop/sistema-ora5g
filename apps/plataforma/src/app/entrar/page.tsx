@@ -10,6 +10,7 @@ import { chaveDoCatalogo, type ValorDeParametro } from "../../lib/parametros";
 import { configuracaoSupabase } from "../../lib/supabase/configuracao";
 import { entrar } from "./acoes";
 import { CampoSenha } from "./CampoSenha";
+import { LinkDoEmail } from "./LinkDoEmail";
 
 export const metadata: Metadata = { title: "Entrar" };
 export const dynamic = "force-dynamic";
@@ -30,7 +31,9 @@ const BARRAS = [42, 58, 50, 72, 66, 84, 78, 96];
 
 export default async function Entrar({ searchParams }: { searchParams: Promise<{ erro?: ValorDeParametro }> }) {
   const erro = chaveDoCatalogo(ERROS, (await searchParams).erro);
-  const configurado = configuracaoSupabase() !== null;
+  const configuracao = configuracaoSupabase();
+  const configurado = configuracao !== null;
+  const aviso = erro && <Aviso tom="perigo" className="mt-5">{ERROS[erro]}</Aviso>;
   return (
     <main className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <EsquecerLembrancas />
@@ -39,7 +42,9 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
           <h1 className="text-3xl font-bold tracking-tight">Bem-vindo à Ora</h1>
           <p className="mt-1 text-suave">Acesse a plataforma de gestão integrada.</p>
-          {erro && <Aviso tom="perigo" className="mt-5">{ERROS[erro]}</Aviso>}
+          {/* TEC-link (ORA-ORG-006): o link do e-mail com a sessão no fragmento chega aqui com ?erro=link (a rota /auth/confirmar
+              não vê o fragmento). Só nesse caso o endereço e a chave pública do Supabase vão ao navegador. */}
+          {erro === "link" && configuracao ? <LinkDoEmail supabaseUrl={configuracao.url} chavePublica={configuracao.chavePublica}>{aviso}</LinkDoEmail> : aviso}
           {configurado ? (
             <form action={entrar} className="mt-6 space-y-4">
               <div>

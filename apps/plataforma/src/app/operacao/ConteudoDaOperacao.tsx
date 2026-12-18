@@ -1,5 +1,6 @@
 import { Activity, BellRing, CalendarClock, Hourglass, Layers, PackageMinus, ServerCrash } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { BarrasHorizontais } from "../../componentes/graficos";
 import { Aviso, Cartao, EstadoVazio, Indicador, Selo, TituloPagina } from "../../componentes/ui";
@@ -73,9 +74,11 @@ function avisoNoCelular(vigia: LeituraDoVigia, agora: number) {
 // o aviso no celular deles, QUAL-006a), à parte da página: recebe as filas, as rotinas, o estoque, os erros e o aviso já
 // lidos. O estoque é nulo para quem não consulta o estoque (ou banco sem o painel); os erros, para quem não gere a rede;
 // o aviso, para quem não o recebe.
-export function ConteudoDaOperacao({ filas, hoje, rotinas, agora, estoque = null, erros = null, vigia = null }: {
+export function ConteudoDaOperacao({ filas, hoje, rotinas, agora, estoque = null, erros = null, vigia = null, guias = null }: {
   filas: readonly LeituraDaFila[]; hoje: string; rotinas: LeituraDasRotinas; agora: number; estoque?: AlertaDoEstoque | null;
   erros?: ResumoDosErros | null; vigia?: LeituraDoVigia;
+  /** T5g: as guias do Financeiro, logo abaixo do título. */
+  guias?: ReactNode;
 }) {
   const problemas = rotinas.estado === "ok" ? rotinasComProblema(rotinas.rotinas) : [];
   const lidas = filas.flatMap((f) => (f.estado === "ok" ? [{ ...f, dias: f.desde ? diasDesde(f.desde, hoje) : null }] : []));
@@ -88,6 +91,7 @@ export function ConteudoDaOperacao({ filas, hoje, rotinas, agora, estoque = null
   return (
     <>
       <TituloPagina titulo="Saúde da operação" subtitulo="O que espera alguém nas lojas que você acompanha, fila por fila, e há quanto tempo está o mais antigo." />
+      {guias}
       {problemas.length > 0 && (
         <Aviso tom="perigo" titulo={problemas.length === 1 ? "Uma rotina automática do banco pede atenção" : `${problemas.length} rotinas automáticas do banco pedem atenção`}>
           {`${problemas.map((r) => `${r.descricao}: ${SITUACOES_DA_ROTINA[r.situacao].rotulo.toLowerCase()}`).join("; ")}. Veja o cartão "Rotinas automáticas", abaixo.`}

@@ -18,7 +18,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { arquivoDasContas, noAr } from "./contas-de-teste";
 import { CAPA, cartao, horaDeBrasilia, imeiDeTeste } from "./pdv-real";
-import { comPessoas, disponivelNaLista, DONO, GERENTE_A, LOJA_A, VENDEDOR } from "./telas-reais";
+import { comPessoas, disponivelNaLista, DONO, GERENTE_A, LIVRE_AQUI, LOJA_A, VENDEDOR } from "./telas-reais";
 
 const MARCA = "teste automático do estoque";
 const FORNECEDOR = "Fornecedor (teste)";
@@ -27,7 +27,7 @@ const APARELHO = { sku: "APA-0001", nome: "Galaxy A15 128 GB Azul" };
 /** O físico da capa na loja: o disponível da lista do Estoque mais o que está "em venda" (reservado). */
 async function fisicoNaLoja(p: Page, sku: string): Promise<number> {
   const disponivel = await disponivelNaLista(p, sku);
-  const linha = p.getByRole("listitem").filter({ hasText: sku }).filter({ hasText: "na rede" }).first();
+  const linha = p.getByRole("listitem").filter({ hasText: sku }).filter({ hasText: LIVRE_AQUI }).first();
   const reservado = /(\d+) em venda/.exec(await linha.innerText());
   return disponivel + (reservado ? Number(reservado[1]) : 0);
 }

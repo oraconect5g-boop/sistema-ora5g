@@ -5,6 +5,8 @@ import Link from "next/link";
 
 import { MEIOS } from "@ora5g/dominio";
 
+import { BarraSegmentada } from "../../../componentes/graficos";
+import { Guias } from "../../../componentes/Guias";
 import { MoldeReal } from "../../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../../componentes/ui";
 import { permite } from "../../../lib/acesso/molde";
@@ -43,10 +45,14 @@ export default async function Conciliacao({ searchParams }: { searchParams: Prom
   if (resposta.error) throw new FalhaDoServico("pagamentos_do_periodo");
   const { totais, pagamentos } = resposta.data as unknown as { totais: Partial<Record<SituacaoDoDinheiro, { quantidade: number; valor: number; liquido: number | null }>>; pagamentos: Linha[] };
   const ocultos = <><input type="hidden" name="inicio" value={inicio} /><input type="hidden" name="fim" value={fim} /></>;
+  // T5g: o gráfico do cartão e do Pix do período, conferido com o extrato × a conferir, com os mesmos totais da lista.
+  const conferido = totais.conciliado?.valor ?? 0;
+  const aConferir = totais.a_liquidar?.valor ?? 0;
 
   return (
-    <MoldeReal sessao={sessao} largura="max-w-5xl">
+    <MoldeReal sessao={sessao} largura="max-w-6xl">
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Conciliação de pagamentos" subtitulo={`Vendas concluídas de ${dataCurta(inicio)} a ${dataCurta(fim)}. Venda não é dinheiro recebido: confira cada cartão e Pix com o extrato.`} />
+      <Guias tela="financeiro" ativa="/pagamentos/conciliacao" sessao={sessao} />
       {/* EXT-a: o extrato inteiro por arquivo, com a venda sugerida para cada linha (ADR-016). */}
       <p className="mt-3 flex flex-wrap items-center gap-x-2 text-sm">
         <FileSpreadsheet className="size-4 text-acao" aria-hidden />
@@ -63,6 +69,15 @@ export default async function Conciliacao({ searchParams }: { searchParams: Prom
       </Form>
 
       <Cartao className="mt-4" titulo="Onde está o dinheiro" icone={Scale}>
+        {conferido + aConferir > 0 && (
+          <div className="mb-4">
+            <p className="mb-2 text-sm font-medium">Cartão e Pix: conferido com o extrato × a conferir</p>
+            <BarraSegmentada rotulo="Cartão e Pix" formatar={brl} partes={[
+              { nome: "Conferido com o extrato", valor: conferido, serie: 1 },
+              { nome: "A conferir", valor: aConferir, serie: 3 },
+            ]} />
+          </div>
+        )}
         <ul className="grid gap-2 text-sm sm:grid-cols-2">
           {(Object.keys(SITUACOES_DO_DINHEIRO) as SituacaoDoDinheiro[]).filter((s) => totais[s]).map((s) => {
             const t = totais[s];

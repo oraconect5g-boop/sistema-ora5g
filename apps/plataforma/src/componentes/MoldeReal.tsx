@@ -58,8 +58,15 @@ export function MoldeReal({ sessao, children, largura = "max-w-3xl" }: {
   const loja = situacao.unidade_nome ?? "Loja";
   const fim = horaDoFimDoTurno(situacao.turno_termina_em);
   const menu = montarMenu(molde.permissoes);
+  // T5h: o item de uma tela com guias soma as pendências dele e das guias que a pessoa vê (Aprovações: descontos e notas).
+  const emblema = (p: PaginaReal) => [p, ...(menu.guias[p] ?? [])].reduce<number | undefined>((soma, g) => {
+    const n = pendencias[g];
+    return n === undefined ? soma : (soma ?? 0) + n;
+  }, undefined);
+  // T5f: o item de uma tela com guias acende também nas telas das guias que a pessoa vê.
   const item = (p: PaginaReal): ItemNavegacao => ({
-    href: PAGINAS_REAIS[p].caminho, titulo: PAGINAS_REAIS[p].titulo, curto: PAGINAS_REAIS[p].curto, icone: PAGINAS_REAIS[p].icone, emblema: pendencias[p],
+    href: PAGINAS_REAIS[p].caminho, titulo: PAGINAS_REAIS[p].titulo, curto: PAGINAS_REAIS[p].curto, icone: PAGINAS_REAIS[p].icone, emblema: emblema(p),
+    ...(menu.guias[p] ? { tambem: menu.guias[p].map((g) => PAGINAS_REAIS[g].caminho) } : {}),
   });
   const gruposDoMais = menu.grupos
     .map((g) => ({ grupo: g.grupo, itens: g.paginas.filter((p) => !menu.atalhos.includes(p)).map(item) }))

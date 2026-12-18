@@ -13,17 +13,18 @@ import { IndicadoresDoConnect, OperacoesPorTipo } from "../../componentes/painei
 import { Aviso, Botao, Cartao, EstadoVazio, FiltroSegmentado, Selo } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
 import { nomesDaEquipe } from "../../lib/acesso/nomes";
+import { ehUuid } from "../../lib/acesso/regras";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { consultarProducao } from "../../lib/connect/consulta-producao";
 import { linhaFormatada } from "../../lib/connect/consultas";
-import { ERROS_DO_CONNECT, materialDoEsimNaTela, pagamentoNaNogle, podeVerMaterialDoEsim } from "../../lib/connect/regras";
+import { ERROS_DO_CONNECT, esperaOQrDaNogle, materialDoEsimNaTela, pagamentoNaNogle, podeVerMaterialDoEsim } from "../../lib/connect/regras";
 import { totalConfirmadas } from "../../lib/connect/relatorio";
 import { consultarSomas, somasDasLinhas } from "../../lib/connect/somas-do-banco";
 import { centavosDoBanco } from "../../lib/dinheiro";
 import { janelasDoPeriodo, ORDEM_DOS_PERIODOS, PERIODOS_FINANCEIROS, periodoFinanceiro, type PeriodoFinanceiro } from "../../lib/financeiro/painel";
 import { agora, brl, numero } from "../../lib/formato";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
-import { cancelarOperacao, resolverOperacao } from "./acoes";
+import { encerrarRecargaNaoPaga, resolverOperacao } from "./acoes";
 import { CabecalhoConnect, LARGURA_DA_CONNECT, permissoesDaConnect } from "./CabecalhoConnect";
 import { campo } from "./campos";
 import { ABERTAS, FILTROS_DA_LISTA, filtroDaLista, horaOuDia, naLista, quando, TOM_DA_SITUACAO, type FiltroDaLista } from "./lista";
@@ -34,12 +35,20 @@ export const dynamic = "force-dynamic";
 
 const OK = {
   registrada: "Operação registrada. O servidor envia à Nogle e acompanha a resposta; a situação aparece abaixo.",
-  cancelada: "Operação cancelada antes do envio.",
   resolvida: "Decisão registrada na operação.",
+  encerrada: "Recarga encerrada após conferência manual. Ela saiu da fila de consultas; o motivo ficou na operação e na auditoria.",
 } as const;
+// T3e (ORA-CONNECT-005, 15/12): as operações recém-registradas voltam abertas na lista, com o aviso do que vem.
+const REGISTRADA = {
+  qr: "Operação registrada. Quando a Nogle devolver o pagamento, o QR Code aparece aqui.",
+  saldo: "Operação registrada: o servidor envia à Nogle em até 1 minuto, e a situação aparece aqui.",
+  portabilidade: "Portabilidade registrada: o servidor envia à Nogle em até 1 minuto. A Nogle não cobra a portabilidade: se a loja cobrar, a cobrança é feita no Vender.",
+} as const;
+const avisoDaRegistrada = (o: { tipo: string; metodo_pagamento: string | null }) =>
+  REGISTRADA[o.tipo === "portabilidade" ? "portabilidade" : o.metodo_pagamento === "LINK" ? "qr" : "saldo"];
 const ICONES: Record<TipoOperacao, typeof Zap> = { ativacao: Smartphone, recarga: Zap, portabilidade: ArrowLeftRight };
 const TITULOS: Record<PeriodoFinanceiro, string> = { hoje: "Operações de hoje", "7": "Operações dos últimos 7 dias", "30": "Operações dos últimos 30 dias" };
-const COLUNAS = "id, numero, tipo, situacao, vendedor_id, unidade_id, metodo_pagamento, iccid, esim, linha, linha_doadora, plano_nome, valor_face_centavos, recebido_na_loja_centavos, venda_item_id, cliente_nome, documento_mascarado, id_externo, link_pagamento, pix_copia_cola, pagamento_confirmado_em, numero_ativado, mensagem_operadora, evidencia, motivo_resolucao, criado_em";
+const COLUNAS = "id, numero, tipo, situacao, vendedor_id, unidade_id, metodo_pagamento, iccid, esim, linha, linha_doadora, plano_nome, valor_face_centavos, recebido_na_loja_centavos, venda_item_id, cliente_nome, documento_mascarado, id_externo, link_pagamento, pix_copia_cola, pagamento_confirmado_em, numero_ativado, mensagem_operadora, evidencia, motivo_resolucao, proxima_consulta_em, criado_em";
 /** As do período que a tela lê (a soma por vendedor sai delas); a lista mostra as primeiras. O relatório tem todas. */
 const LIMITE_DO_PERIODO = 500;
 const LIMITE_DA_LISTA = 100;
@@ -52,7 +61,7 @@ const ehSituacao = (s: string): s is SituacaoOperacao => Object.hasOwn(SITUACOES
 // "Operações do dia" da demonstração, com os números reais: os 4 cartões da produção do período, as operações do período
 // (e as ainda abertas de antes, que esperam a Nogle ou a decisão da gerência) com os filtros, as operações por tipo, a
 // produção por vendedor e, para quem gere, o Pix da Nogle que a loja ainda paga. As outras funções ficam nas abas do topo.
-export default async function Connect({ searchParams }: { searchParams: Promise<{ erro?: ValorDeParametro; ok?: ValorDeParametro; periodo?: ValorDeParametro; filtro?: ValorDeParametro; pix?: ValorDeParametro }> }) {
+export default async function Connect({ searchParams }: { searchParams: Promise<{ erro?: ValorDeParametro; ok?: ValorDeParametro; periodo?: ValorDeParametro; filtro?: ValorDeParametro; pix?: ValorDeParametro; op?: ValorDeParametro }> }) {
   const parametros = await searchParams;
   const erro = chaveDoCatalogo(ERROS_DO_CONNECT, parametros.erro);
   const ok = chaveDoCatalogo(OK, parametros.ok);
@@ -63,6 +72,9 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
   const { supabase, usuario, situacao } = sessao;
   const unidade = situacao.unidade_id as string;
   const { opera, gere } = permissoesDaConnect(sessao);
+  // T4c (a decisão do dono de 15/12/2026): quem gere a Ora Connect na rede (só o dono) encerra a recarga pelo Pix da Nogle
+  // que não foi paga; o banco confere de novo.
+  const gereARede = gere && sessao.molde.vinculos.some((v) => v.escopo === "organizacao");
   const veCusto = permite(sessao, "custo.ver");
   const momento = agora();
   const janela = janelasDoPeriodo(periodo, momento).atual;
@@ -96,6 +108,13 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
   const totalDoPix = pixAPagar?.count ?? 0;
   const filtradas = operacoes.filter((o) => naLista(filtro, o.situacao));
   const lista = filtradas.slice(0, LIMITE_DA_LISTA);
+  // T3e: a operação recém-registrada (op, só uuid), se está na lista: aberta, com a âncora.
+  const op = textoDoParametro(parametros.op);
+  const registrada = ok === "registrada" && ehUuid(op) ? lista.find((o) => o.id === op) ?? null : null;
+  // O QR Code do Pix da Nogle chega na resposta do envio: enquanto a recarga (como antes) ou a ativação (T3e) espera, a tela se
+  // atualiza sozinha.
+  const esperaRecarga = lista.some((o) => o.tipo === "recarga" && esperaOQrDaNogle(o, momento));
+  const esperaAtivacao = lista.some((o) => o.tipo === "ativacao" && esperaOQrDaNogle(o, momento));
   // AUD-f: o material de instalação do eSIM, lido à parte e só das ativações que a pessoa pode ver (podeVerMaterialDoEsim).
   const comMaterial = lista.filter((o) => podeVerMaterialDoEsim(o, usuario.id, gere)).map((o) => o.id);
   // Débito da carteira é custo (#56): só para quem tem custo.ver, lido da tabela própria (o RLS também barra). Os nomes de
@@ -140,7 +159,7 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
             o.linha ? linhaFormatada(o.linha) : o.iccid ?? (o.esim ? "eSIM" : ""), o.plano_nome ?? "", ehSituacao(o.situacao) ? SITUACOES_OPERACAO[o.situacao].nome : o.situacao])} />
       } />
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DO_CONNECT[erro]}</Aviso>}
-      {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
+      {ok && <Aviso tom="sucesso" className="mt-4">{registrada && (registrada.situacao === "registrada" || registrada.situacao === "enviando") ? avisoDaRegistrada(registrada) : registrada ? "Operação registrada. Confira a situação atual abaixo." : OK[ok]}</Aviso>}
       {!opera && !gere && <Aviso tom="aviso" className="mt-4">Seu papel não registra operações da Ora Connect nesta loja.</Aviso>}
 
       <div className="mt-4 space-y-3">
@@ -181,26 +200,25 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
               href: enderecoDe({ filtro: x }), rotulo: FILTROS_DA_LISTA[x].rotulo, ativo: x === filtro, contagem: operacoes.filter((o) => naLista(x, o.situacao)).length,
             }))} />
           </div>
-          {lista.some((o) => o.tipo === "recarga" && o.metodo_pagamento === "LINK"
-            && (o.situacao === "registrada" || o.situacao === "enviando"
-              || (o.situacao === "aguardando_operadora" && pagamentoNaNogle(o)?.estado === "sem_meio"))) && (
-            <AtualizarEnquantoEspera aviso="Aguardando o QR Code da recarga…" />
+          {(esperaRecarga || esperaAtivacao) && (
+            <AtualizarEnquantoEspera aviso={`Aguardando o QR Code da ${esperaRecarga && esperaAtivacao ? "recarga e da ativação" : esperaRecarga ? "recarga" : "ativação"}…`} />
           )}
           {lista.length === 0 ? <div className="p-5"><EstadoVazio titulo="Nenhuma operação aqui" icone={Signal} /></div> : (
             <ul className="divide-y divide-borda">
               {lista.map((o) => {
                 const s = ehSituacao(o.situacao) ? o.situacao : "registrada";
                 const Icone = ICONES[o.tipo as TipoOperacao] ?? Zap;
-                const evidencia = o.evidencia as { mensagem?: string; consultado_em?: string } | null;
+                const evidencia = o.evidencia as { conferencia_tardia?: boolean; mensagem?: string; consultado_em?: string } | null;
                 const decide = gere && o.vendedor_id !== usuario.id && (s === "resultado_desconhecido" || s === "erro_operadora");
+                const encerra = gereARede && o.tipo === "recarga" && o.metodo_pagamento === "LINK" && s === "aguardando_operadora" && !o.pagamento_confirmado_em;
                 const pagamento = pagamentoNaNogle(o);
                 const material = materialDe(o.id);
                 const debito = debitoDe(o.id);
                 const resumo = [`Nº ${o.numero}`, ...(gere ? [nomeDe(o.vendedor_id)] : []), ...(o.plano_nome ? [o.plano_nome] : []),
                   ...(o.valor_face_centavos ? [brl(centavosDoBanco(o.valor_face_centavos))] : [])].join(" · ");
                 return (
-                  <li key={o.id} className="px-4 py-2.5 sm:px-5">
-                    <details>
+                  <li key={o.id} id={`op-${o.id}`} className="scroll-mt-24 px-4 py-2.5 sm:px-5">
+                    <details open={o.id === registrada?.id}>
                       <summary className="grid cursor-pointer list-none grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3">
                         <span className="numeros text-sm text-suave">{horaOuDia(o.criado_em, momento)}</span>
                         <span className="min-w-0 text-sm">
@@ -212,6 +230,15 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
                           <span className="numeros block break-words text-xs text-suave">{resumo}</span>
                         </span>
                         <Selo tom={TOM_DA_SITUACAO[s]} ponto className="max-w-[9.5rem] sm:max-w-none">{SITUACOES_OPERACAO[s].nome}</Selo>
+                        {s === "aguardando_operadora" && o.proxima_consulta_em && Date.parse(o.proxima_consulta_em) < momento.getTime() - 5 * 60_000 && (
+                          <span className="col-span-full text-sm text-aviso">Reconsulta em atraso. Confira na Nogle antes de repetir ou cobrar.</span>
+                        )}
+                        {s === "resultado_desconhecido" && !o.proxima_consulta_em && (
+                          <span className="col-span-full text-sm text-aviso">Resultado desconhecido sem reconsulta agendada. Confira na Nogle antes de repetir ou cobrar.</span>
+                        )}
+                        {evidencia?.conferencia_tardia === true && (
+                          <span className="col-span-full text-sm font-semibold text-perigo">Resposta positiva após encerramento. Confira a recarga na Nogle antes de repetir.</span>
+                        )}
                       </summary>
                       <div className="mt-2 space-y-1 border-l-2 border-borda pl-3 text-sm">
                         <p className="numeros text-xs text-suave">
@@ -222,6 +249,13 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
                           {o.cliente_nome ? ` · ${o.cliente_nome} (${o.documento_mascarado ?? ""})` : ""}
                         </p>
                         <p className="text-xs">{SITUACOES_OPERACAO[s].explicacao}</p>
+                        {(o.tipo === "ativacao" || o.tipo === "recarga") && o.metodo_pagamento === "LINK" && !o.pagamento_confirmado_em
+                          && (s === "registrada" || s === "enviando") && !esperaOQrDaNogle(o, momento) && (
+                          <p className="text-xs font-medium text-aviso">Espera automática encerrada. Confira esta operação antes de tentar novamente.</p>
+                        )}
+                        {o.tipo === "ativacao" && esperaOQrDaNogle(o, momento) && (s === "registrada" || s === "enviando") && (
+                          <p className="text-xs font-medium text-acao">Aguarde a resposta da Nogle antes de iniciar outro pagamento.</p>
+                        )}
                         {o.tipo === "recarga" && (
                           <p className="numeros text-xs text-suave">Valor de face {brl(centavosDoBanco(o.valor_face_centavos ?? 0))}
                             {o.recebido_na_loja_centavos !== null ? ` · recebido na loja ${brl(centavosDoBanco(o.recebido_na_loja_centavos))}` : " · pago direto à Nogle"}
@@ -233,13 +267,6 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
                         {o.mensagem_operadora && <p className="text-xs text-suave">Nogle: {o.mensagem_operadora}</p>}
                         {evidencia?.mensagem && <p className="text-xs text-suave">Última consulta{evidencia.consultado_em ? ` (${quando(evidencia.consultado_em)})` : ""}: {evidencia.mensagem}</p>}
                         {o.motivo_resolucao && <p className="text-xs text-suave">Motivo registrado: {o.motivo_resolucao}</p>}
-                        {s === "registrada" && (o.vendedor_id === usuario.id || gere) && (
-                          <form action={cancelarOperacao} className="flex flex-wrap items-end gap-2">
-                            <input type="hidden" name="operacao" value={o.id} />
-                            <label className="text-xs font-medium">Motivo<input name="motivo" required minLength={3} className={campo} /></label>
-                            <Botao type="submit" tamanho="sm" variante="secundario">Cancelar antes do envio</Botao>
-                          </form>
-                        )}
                         {decide && (
                           <form action={resolverOperacao} className="grid gap-2 rounded-botao bg-perigo-clara/40 p-2 sm:grid-cols-3">
                             <input type="hidden" name="operacao" value={o.id} />
@@ -252,6 +279,16 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
                             </label>
                             <label className="text-xs font-medium sm:col-span-2">Evidência (suporte, ERP da Nogle, consulta)<input name="motivo" required minLength={10} className={campo} /></label>
                             <div className="sm:col-span-3"><Botao type="submit" tamanho="sm" variante="perigo"><ShieldCheck aria-hidden className="size-4" /> Registrar decisão</Botao></div>
+                          </form>
+                        )}
+                        {encerra && (
+                          <form action={encerrarRecargaNaoPaga} className="grid gap-2 rounded-botao bg-aviso-clara/50 p-2">
+                            <input type="hidden" name="operacao" value={o.id} />
+                            <p className="text-xs font-semibold">Confira na Nogle que o Pix não foi pago antes de encerrar.</p>
+                            <label className="text-xs font-medium">Motivo (o que você conferiu na Nogle)
+                              <input name="motivo" required minLength={10} maxLength={300} className={campo} />
+                            </label>
+                            <div><Botao type="submit" tamanho="sm" variante="perigo">Encerrar: link não pago</Botao></div>
                           </form>
                         )}
                       </div>

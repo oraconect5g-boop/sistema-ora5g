@@ -1,3 +1,4 @@
+import { PILOTO } from "../../lib/caixa/fundo";
 import { randomUUID } from "node:crypto";
 
 import { Wallet } from "lucide-react";
@@ -10,14 +11,15 @@ import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, BotaoLink, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
+import { resumoDoCaixa } from "../../lib/caixa/resumo";
 import { ERROS_DA_SAIDA, horaDoPedido, lerNomes, lerSaidas, OK_DA_SAIDA } from "../../lib/caixa/saidas";
 import { centavosDoBanco } from "../../lib/dinheiro";
 import { brl } from "../../lib/formato";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../lib/parametros";
 import { ERROS_DA_VENDA } from "../../lib/vendas/regras";
 import { abrirCaixa } from "../vender/acoes";
-import { conferirCaixa, fecharCaixa, movimentarCaixa } from "./acoes";
-import { ContagemDoFechamento } from "./ContagemDoFechamento";
+import { conferirCaixa, movimentarCaixa } from "./acoes";
+import { FormularioDoFechamento } from "./FechamentoDoCaixa";
 import { campo, MinhasSaidas, SaidasParaAutorizar } from "./QuadrosDaSaida";
 
 export const metadata: Metadata = { title: "Caixa" };
@@ -60,9 +62,7 @@ export default async function Caixa({ searchParams }: { searchParams: Promise<Pa
     lerNomes(supabase, [...(paraAutorizar?.estado === "ok" ? paraAutorizar.dados.map((s) => s.pedidaPor) : []), ...fechados.data.map((c) => c.operador_id), ...outrosAbertos.map((c) => c.operador_id)]),
   ]);
   if (movimentos.error) throw new FalhaDoServico("caixa_detalhes");
-  const porMeio = new Map<string, number>();
-  for (const m of movimentos.data) porMeio.set(m.meio, (porMeio.get(m.meio) ?? 0) + centavosDoBanco(m.valor_centavos));
-  const naGaveta = porMeio.get("dinheiro");
+  const { porMeio, naGaveta } = resumoDoCaixa(movimentos.data);
   const meusPendentes = minhas?.estado === "ok" ? minhas.dados.filter((s) => s.situacao === "pendente").length : 0;
   // Alguém espera no balcão: o quadro de autorizar sobe para o topo.
   const urgente = paraAutorizar?.estado === "ok" && paraAutorizar.dados.some((s) => s.pedidaPor !== usuario.id);
@@ -82,7 +82,7 @@ export default async function Caixa({ searchParams }: { searchParams: Promise<Pa
         <Cartao titulo="Abrir caixa" icone={Wallet}>
           <form action={abrirCaixa} className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="chave" value={randomUUID()} /><input type="hidden" name="voltar" value="/caixa" />
-            <label className="text-sm font-medium">Fundo de troco (R$)<input name="fundo" inputMode="decimal" required defaultValue="0,00" className={campo} /></label>
+            <label className="text-sm font-medium">{unidade === PILOTO ? "Confira e digite o fundo fixo de R$ 100,00" : "Fundo de troco (R$)"}<input name="fundo" inputMode="decimal" required defaultValue={unidade === PILOTO ? "" : "0,00"} className={campo} /></label>
             <Botao type="submit">Abrir caixa</Botao>
           </form>
         </Cartao>
@@ -107,19 +107,9 @@ export default async function Caixa({ searchParams }: { searchParams: Promise<Pa
             </form>
           </Cartao>
           {minhas && <MinhasSaidas leitura={minhas} />}
+          {/* T3c: o mesmo miolo do cartão de fechar do Vender (FechamentoDoCaixa.tsx). */}
           <Cartao titulo="Fechar caixa" subtitulo="Conte o dinheiro da gaveta; diferença precisa de explicação.">
-            {meusPendentes > 0 && (
-              <Aviso tom="aviso" className="mb-3">
-                {meusPendentes === 1
-                  ? "Há 1 pedido de saída aguardando autorização: depois de fechar o caixa, ele não pode mais ser autorizado."
-                  : `Há ${meusPendentes} pedidos de saída aguardando autorização: depois de fechar o caixa, eles não podem mais ser autorizados.`}
-              </Aviso>
-            )}
-            <form action={fecharCaixa} className="grid gap-2 sm:grid-cols-3">
-              <ContagemDoFechamento esperado={naGaveta} />
-              <label className="text-xs font-medium sm:col-span-2">Observação<input name="observacao" className={campo} /></label>
-              <Botao type="submit" variante="secundario" className="sm:col-span-3">Fechar caixa</Botao>
-            </form>
+            <FormularioDoFechamento esperado={naGaveta} pendentes={meusPendentes} voltar="/caixa" />
           </Cartao>
         </>
       )}

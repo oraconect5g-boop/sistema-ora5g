@@ -4,8 +4,9 @@
 //
 // - O Gerente 2 (teste) pede 3 capas à Santa Cândida (teste); o Gerente (teste) separa e envia; o Gerente 2 (teste) recebe
 //   contando 1: faltaram 2.
-// - Enquanto o que faltou não tem destino, a transferência conta nas pendências das duas lojas (o cartão "Transferências"
-//   do Início) e aparece na Saúde da operação, na fila "Transferências com falta" (TRF-e).
+// - Enquanto o que faltou não tem destino, a transferência conta nas pendências das duas lojas (a fila "Transferências"
+//   do sino; até o T5a, de 15/12/2026, também o cartão do Início, que para quem gere virou o painel da gestão) e aparece
+//   na Saúde da operação, na fila "Transferências com falta" (TRF-e).
 // - O Gerente 2 (teste) confirma que 1 chegou depois (entra na Loja de teste 2). O Gerente (teste), na origem, vê "Voltou
 //   para esta loja", mas não a baixa: só quem ajusta estoque dá baixa. O Dono (teste) dá baixa na que sobrou, com o motivo.
 // - No fim: "Faltaram 2: 1 chegou depois e 1 com baixa", nenhum botão, as pendências de volta ao que eram, e o disponível
@@ -20,7 +21,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { arquivoDasContas, noAr } from "./contas-de-teste";
 import { horaDeBrasilia } from "./pdv-real";
-import { CAPA, comPessoas, DONO, GERENTE_A, GERENTE_B, LOJA_A, LOJA_B } from "./telas-reais";
+import { CAPA, comPessoas, DONO, GERENTE_A, GERENTE_B, LINK_DA_REDE, LOJA_A, LOJA_B } from "./telas-reais";
 
 const MARCA = "teste automático da transferência com falta";
 const QUANTIDADE = 3;
@@ -40,7 +41,7 @@ const linhaDaLoja = (pagina: Page, loja: string) => {
 };
 async function abrirNaRede(pagina: Page) {
   await pagina.goto(`/estoque?q=${CAPA.sku}`);
-  await pagina.getByRole("listitem").filter({ hasText: CAPA.sku }).getByRole("link", { name: "na rede" }).first().click();
+  await pagina.getByRole("listitem").filter({ hasText: CAPA.sku }).getByRole("link", { name: LINK_DA_REDE }).first().click();
   await expect(ondeTem(pagina)).toBeVisible();
 }
 /** O disponível da capa nas duas lojas de teste, pelo "Onde tem". */
@@ -55,13 +56,18 @@ async function disponiveis(pagina: Page): Promise<{ a: number; b: number }> {
   };
   return { a: await de(LOJA_A), b: await de(LOJA_B) };
 }
-/** Quantas transferências esperam a loja, pelo cartão do Início (TRF-e: conta a recebida com falta sem destino). */
+/**
+ * Quantas transferências esperam a loja, pela fila do sino (TRF-e: conta a recebida com falta sem destino). T5a: o Início
+ * de quem gere não tem mais a grade; o sino lê as mesmas pendências (/api/pendencias, com a sessão da pessoa).
+ */
 async function pendenciaNoInicio(pagina: Page): Promise<number> {
-  await pagina.goto("/inicio");
-  const c = pagina.getByRole("region", { name: "O que espera você" }).getByRole("link").filter({ hasText: FRASE_DA_PENDENCIA });
-  await expect(c).toHaveCount(1);
-  const numero = Number((await c.locator("span.numeros").innerText()).trim());
-  if (!Number.isInteger(numero)) throw new Error("o cartão das transferências do Início não mostrou a contagem");
+  const resposta = await pagina.request.get("/api/pendencias", { headers: { accept: "application/json" } });
+  expect(resposta.status(), "o sino leu as pendências").toBe(200);
+  const corpo = (await resposta.json()) as { pendencias?: { detalhe?: string; quantidade?: number }[] };
+  const fila = (corpo.pendencias ?? []).filter((p) => typeof p.detalhe === "string" && p.detalhe.includes(FRASE_DA_PENDENCIA));
+  expect(fila, "a fila das transferências no sino").toHaveLength(1);
+  const numero = fila[0]?.quantidade;
+  if (typeof numero !== "number" || !Number.isInteger(numero)) throw new Error("a fila das transferências do sino não trouxe a contagem");
   return numero;
 }
 /** Quantas transferências com falta a Saúde da operação mostra (zero quando a fila está entre as "sem nada esperando"). */

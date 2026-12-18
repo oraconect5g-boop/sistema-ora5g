@@ -20,8 +20,8 @@ export const dynamic = "force-dynamic";
 const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
 const dataBr = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 // Conciliação das notas (lote L10b: ORA-FISC-008 em parte): as vendas do período contra a fila de notas, o que falta
-// guardar e as divergências que não dependem de regra do contador. Só de quem aprova nota (dono e gerente), das lojas
-// onde aprova; quem decide é o banco.
+// guardar e as divergências que não dependem de regra do contador. Só de quem aprova nota (só o dono, pela regra de 28/11;
+// ORA-FISC-002), das lojas onde aprova; quem decide é o banco.
 export default async function ConciliacaoDasNotas({ searchParams }: {
   searchParams: Promise<{ periodo?: ValorDeParametro; loja?: ValorDeParametro; erro?: ValorDeParametro; ok?: ValorDeParametro }>;
 }) {
@@ -43,7 +43,7 @@ export default async function ConciliacaoDasNotas({ searchParams }: {
     return (
       <MoldeReal sessao={sessao}>
         <TituloPagina titulo="Conciliação das notas" />
-        <Aviso tom="aviso">A conciliação das notas é do dono e do gerente (das lojas onde aprovam nota).</Aviso>
+        <Aviso tom="aviso">A conciliação das notas é do dono.</Aviso>
       </MoldeReal>
     );
   }

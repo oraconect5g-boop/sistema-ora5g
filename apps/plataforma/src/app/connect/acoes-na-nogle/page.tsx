@@ -27,7 +27,7 @@ const rotulo = "text-sm font-medium";
 const quando = (iso: string) =>
   new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", " às");
 
-type Parametros = { erro?: ValorDeParametro; ok?: ValorDeParametro; numero?: ValorDeParametro };
+type Parametros = { acao?: ValorDeParametro; erro?: ValorDeParametro; ok?: ValorDeParametro; numero?: ValorDeParametro };
 
 // As funções da Nogle que mudam algo (lote CONNECT-j; a D-061 do proprietário, 25/11: "Sim, todas para dono e gerentes"). Cada
 // formulário grava um pedido no banco (connect_pedir_acao, que confere quem pode e o que cada ação pede); o worker do servidor
@@ -63,7 +63,9 @@ export default async function AcoesNaNogle({ searchParams }: { searchParams: Pro
 
   // Cada ação é um formulário com a chave do clique, o tipo e o motivo; os campos de cada uma vêm em `filhos`.
   const formulario = (tipo: keyof typeof NOMES_DAS_ACOES, filhos: ReactNode, botao = "Pedir", variante: "primario" | "perigo" = "primario") => (
-    <details className="rounded-botao border border-borda p-3">
+    <details id={tipo === "portabilidade_reenviar_sms" ? "reenviar-sms" : undefined}
+      open={tipo === "portabilidade_reenviar_sms" && textoDoParametro(parametros.acao) === "sms"}
+      className="rounded-botao border border-borda p-3">
       <summary className="cursor-pointer text-sm font-semibold">{NOMES_DAS_ACOES[tipo]}</summary>
       <form action={pedirAcao} className="mt-3 grid gap-3 sm:grid-cols-2">
         <input type="hidden" name="chave" value={randomUUID()} />

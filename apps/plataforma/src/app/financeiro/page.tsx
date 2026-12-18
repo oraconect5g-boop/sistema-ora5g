@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { BaixarPlanilha } from "../../componentes/BaixarPlanilha";
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, FiltroSegmentado, TituloPagina } from "../../componentes/ui";
 import { podeVerFinanceiro } from "../../lib/acesso/menu";
@@ -8,6 +9,7 @@ import { nomesDaEquipe } from "../../lib/acesso/nomes";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { consultarConferencia, consultarDesfeito } from "../../lib/financeiro/conferencia";
 import { consultarPainel } from "../../lib/financeiro/consulta";
+import { consultarRelatorioLocacao } from "../../lib/financeiro/locacao";
 import { escolherEscopo, opcoesDeLoja, type LojaDoFiltro } from "../../lib/financeiro/escopo";
 import { janelasDoPeriodo, ORDEM_DOS_PERIODOS, PERIODOS_FINANCEIROS, periodoFinanceiro, resumoDoPainel, seriesDoPainel, type PeriodoFinanceiro } from "../../lib/financeiro/painel";
 import { idsDosRegistros, paginaDeRegistros, situacaoDoParametro, visaoDoParametro, VISOES, type Registros } from "../../lib/financeiro/registros";
@@ -67,7 +69,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
   // REPORT-005b: os pagamentos por maquininha, lidos à parte (sem a função no banco, nulo: o cartão não aparece).
   // FIN-001a: a conferência do período (as vendas com os pagamentos, o caixa e o estoque), lida à parte do mesmo jeito.
   // PicPay (03/12/2026): o recebido pelo site, cada provedor à parte, lido à parte do mesmo jeito.
-  const [atual, anterior, maquininhas, conferencia, desfeito, site] = await Promise.all([
+  const [atual, anterior, maquininhas, conferencia, desfeito, site, locacao] = await Promise.all([
     consultarPainel(supabase, janelas.atual, escopo.unidade, janelas.porHora),
     consultarPainel(supabase, janelas.anterior, escopo.unidade, false),
     lerPagamentosPorMaquininha(supabase, janelas.atual, escopo.unidade),
@@ -75,6 +77,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
     // FIN-001b: a conferência do que foi desfeito no mesmo período (cancelamentos e devoluções), lida à parte do mesmo jeito.
     consultarDesfeito(supabase, janelas.atual, escopo.unidade),
     lerPagamentosDoSite(supabase, janelas.atual, escopo.unidade),
+    permissoes.has("locacao.gerir") ? consultarRelatorioLocacao(supabase,janelas.atual,escopo.unidade) : Promise.resolve(null),
   ]);
 
   const cabecalho = (
@@ -85,6 +88,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
         subtitulo="Vendas, pagamentos registrados e movimentação dos caixas, somados no banco. Pagamento registrado não é dinheiro liquidado: só o conciliado com o extrato foi visto cair na conta."
         acao={<BaixarPlanilha endereco={href({ pagina: undefined }, "/financeiro/exportar")} rotulo={`Exportar ${VISOES[visao].rotulo.toLowerCase()}`} />}
       />
+      <Guias tela="financeiro" ativa="/financeiro" sessao={sessao} loja={escopo.chave === turno.id ? null : escopo.chave} />
       <div className="mb-4 flex flex-col gap-3">
         <FiltroSegmentado rotulo="Período" opcoes={ORDEM_DOS_PERIODOS.map((p: PeriodoFinanceiro) => ({ href: href({ periodo: p === "hoje" ? undefined : p, pagina: undefined }), rotulo: PERIODOS_FINANCEIROS[p].rotulo, ativo: p === periodo }))} />
         {daRede && (
@@ -119,6 +123,8 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
       {cabecalho}
 
       <ConteudoFinanceiro
+        dre={permissoes.has("resultado.ver") ? r.dre : null}
+        dreAnterior={permissoes.has("resultado.ver") ? ra.dre : null}
         resumo={r}
         anterior={ra}
         series={series}
@@ -137,6 +143,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
         conferencia={conferencia}
         desfeito={desfeito}
         site={site}
+        locacao={locacao}
         nomeDaLoja={(id) => [...lojas, turno].find((l) => l.id === id)?.nome ?? "Loja"}
       />
     </MoldeReal>

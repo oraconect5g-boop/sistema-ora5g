@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { BotaoImprimir, CarimboDaImpressao } from "../../componentes/BotaoImprimir";
 import { BaixarPlanilha } from "../../componentes/BaixarPlanilha";
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, FiltroSegmentado, TituloPagina } from "../../componentes/ui";
 import { podeVerFinanceiro } from "../../lib/acesso/menu";
@@ -71,6 +72,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
           </div>
         }
       />
+      <Guias tela="financeiro" ativa="/relatorios" sessao={sessao} loja={lojaDoEndereco} />
       <CarimboDaImpressao texto={`Relatórios · ${escopo.nome} · ${PERIODOS_DOS_RELATORIOS[periodo].rotulo}. Este PDF reproduz a tela no recorte atual; tabelas paginadas incluem só a página exibida.`} />
       <div className="nao-imprimir mb-4 flex flex-col gap-3">
         <FiltroSegmentado rotulo="Período" opcoes={ORDEM_DOS_RELATORIOS.map((p) => ({ href: enderecoDosRelatorios(p, lojaDoEndereco), rotulo: PERIODOS_DOS_RELATORIOS[p].rotulo, ativo: p === periodo }))} />

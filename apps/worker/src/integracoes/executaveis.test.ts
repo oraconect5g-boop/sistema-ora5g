@@ -41,6 +41,21 @@ describe("sem credencial, os executáveis que leem o cofre dizem o que falta e t
     expect([r.status, r.stderr]).toEqual([0, ""]);
     expect(r.stdout).toMatch(/worker dos pagamentos desligado: falta NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY, NEXT_PUBLIC_APP_URL, ASAAS_API_KEY, ASAAS_EMAIL_DOS_AVISOS\n$/);
   });
+
+  it("a Ora Connect com o tipo da chave fora da lista (15/12): diz \"fora da lista\", sem o valor, e só franquia ou pdv pedem a secundária", () => {
+    const antes = "worker da Ora Connect desligado: falta NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY, ORA_ORGANIZACAO_ID, NOGLE_API_BASE_URL";
+    for (const tipo of ["Marca", "chave-colada-no-campo-errado-0123456789"]) {
+      const r = rodar("src/executar-connect.ts", { NOGLE_AUTH_KEY_TYPE: tipo });
+      expect([r.status, r.stderr], tipo).toEqual([0, ""]);
+      expect(r.stdout.endsWith(`${antes}, NOGLE_ACCESS_KEY, NOGLE_OPERACOES_HABILITADAS; NOGLE_AUTH_KEY_TYPE fora da lista (marca, franquia, pdv)\n`), r.stdout).toBe(true);
+      expect(r.stdout, tipo).not.toContain(tipo);
+    }
+    const semTipo = rodar("src/executar-connect.ts");
+    expect(semTipo.stdout.endsWith(`${antes}, NOGLE_AUTH_KEY_TYPE, NOGLE_ACCESS_KEY, NOGLE_OPERACOES_HABILITADAS\n`), semTipo.stdout).toBe(true);
+    const franquia = rodar("src/executar-connect.ts", { NOGLE_AUTH_KEY_TYPE: "franquia" });
+    expect([franquia.status, franquia.stderr]).toEqual([0, ""]);
+    expect(franquia.stdout.endsWith(`${antes}, NOGLE_ACCESS_KEY, NOGLE_SECONDARY_KEY, NOGLE_OPERACOES_HABILITADAS\n`), franquia.stdout).toBe(true);
+  });
 });
 
 // O banco do cofre num endereço local que recusa a conexão; a chave secreta e a organização FICTÍCIAS.

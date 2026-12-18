@@ -18,9 +18,9 @@ import { ehUuid, type SituacaoSessao } from "./regras";
  * turno e sem loja"). A pergunta sobre OUTRA loja (a da venda, a do inventário) continua indo ao banco.
  */
 export const PERMISSOES_ALEM_DO_MENU = [
-  "ranking.ver", "venda.ver_propria", "custo.ver",
+  "ranking.ver", "venda.ver_propria", "venda.cancelar", "custo.ver",
   "catalogo.fotos", "cliente.cadastrar", "cliente.exportar", "cliente.mesclar", "integracoes.gerir", "importacao.executar", "importacao.aprovar",
-  "estoque.receber", "estoque.conferir", "estoque.ajustar", "estoque.transferir", "preco.alterar",
+  "estoque.receber", "estoque.conferir", "estoque.ajustar", "estoque.transferir", "preco.alterar", "locacao.planos",
 ] as const;
 /** Uma permissão que o molde traz: só estas podem ser lidas com `permite`, sem outra ida ao banco. */
 export type PermissaoNoMolde = PermissaoDoMenu | (typeof PERMISSOES_ALEM_DO_MENU)[number];

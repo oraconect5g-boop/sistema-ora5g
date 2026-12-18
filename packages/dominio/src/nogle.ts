@@ -122,7 +122,7 @@ export const SITUACOES_OPERACAO = {
   negada: { nome: "Negada", explicacao: "A operadora negou (ex.: portabilidade).", final: true },
   erro_operadora: { nome: "Erro na operadora", explicacao: "A Nogle indicou erro neste chip. Fale com o suporte da Nogle; a gerência registra o desfecho.", final: false },
   nao_recebida: { nome: "Não recebida", explicacao: "A gerência confirmou que a Nogle não recebeu. Pode registrar de novo.", final: true },
-  cancelada: { nome: "Cancelada", explicacao: "Cancelada antes do envio.", final: true },
+  cancelada: { nome: "Cancelada", explicacao: "Cancelada antes do envio, ou recarga encerrada pelo dono após conferência manual na Nogle.", final: true },
 } as const;
 export type SituacaoOperacao = keyof typeof SITUACOES_OPERACAO;
 
@@ -431,8 +431,17 @@ export function interpretarConsultaPagamento(op: OperacaoParaConsultar, statusHt
   const c = objeto(corpo);
   if (statusHttp < 200 || statusHttp >= 300 || !c) return { evidencia: "falha_consulta", mensagem: `Consulta do pagamento sem sucesso (HTTP ${statusHttp}).` };
   if (c.status !== true) return { evidencia: "sem_evidencia", mensagem: textoOuNada(c.mensagem) ?? "A Nogle não encontrou o pagamento desta operação." };
+  // A Nogle nem sempre devolve o UUID. Quando presente deve ser o da consulta.
+  if (!op.uuid_externo || !FORMATO_UUID.test(op.uuid_externo) ||
+      (c.uuid !== undefined && uuidDaResposta(c, undefined)?.toLowerCase() !== op.uuid_externo.toLowerCase())) {
+    return { evidencia: "falha_consulta", mensagem: "Identificador do pagamento incompatível com a operação." };
+  }
   const pago = textoOuNada(c.data_pagamento);
   if (!pago) return { evidencia: "em_andamento", mensagem: "Ativação ou recarga ainda sem pagamento confirmado na Nogle.", dados: limpar({ uuid: op.uuid_externo }) };
+  if (!diaValido(pago.slice(0, 10)) ||
+      !/^(?:[ T](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?)?$/.test(pago.slice(10))) {
+    return { evidencia: "falha_consulta", mensagem: "Data do pagamento inválida. Confira na Nogle." };
+  }
   const dados = limpar({ uuid: op.uuid_externo, data_pagamento: pago });
   if (op.tipo === "ativacao") {
     const material = op.esim ? materialDoEsim(c) : undefined;
@@ -1329,6 +1338,30 @@ export function lerCadastroParaPreencher(documento: string, statusHttp: number, 
     cidade_na_nogle: textoQueCabe(e?.municipio, 80), uf_na_nogle: uf && /^[A-Z]{2}$/.test(uf) ? uf : undefined,
   }) as CadastroParaPreencher;
   return { situacao: "respondida", mensagem: "", resposta: campos };
+}
+
+/** A marca da resposta que veio da conferência do CPF (não do cadastro), para a tela dizer de onde vieram os dados. */
+export const ORIGEM_CONFERENCIA_DO_CPF = "conferencia_do_cpf";
+
+/**
+ * T3d (ORA-CONNECT-007, 15/12; o pedido do dono: nome e nascimento mesmo sem cadastro): quando a /cliente/buscar não acha o
+ * cadastro de um CPF, o worker confere o CPF (POST /validar/cpf, como a coleção oficial: {valido, data: {cpf, titular,
+ * nascimento, idade}}) e esta leitura tira dela SÓ o nome (o titular) e o nascimento, e só se a Nogle conferiu o MESMO CPF
+ * pedido. A idade e o resto ficam de fora. A resposta leva a origem (a tela diz que veio da conferência do CPF). As mesmas
+ * regras de falha das consultas; o CPF que a Nogle não valida, ou sem nada que sirva, vira "não encontrada".
+ */
+export function lerConferenciaDoCpfParaPreencher(cpf: string, statusHttp: number, corpo: unknown, hoje: Date): RespostaDaConsulta {
+  if (statusHttp >= 500 || statusHttp === 0) return { situacao: "falhou", mensagem: "A Nogle não respondeu agora: tente de novo em instantes." };
+  if (statusHttp === 401 || statusHttp === 403) return { situacao: "falhou", mensagem: `A Nogle recusou o acesso (HTTP ${statusHttp}).` };
+  const n = normalizarResposta(statusHttp, corpo);
+  const o = objeto(corpo);
+  if (!n.ok || o?.valido !== true) return { situacao: "nao_encontrada", mensagem: n.mensagem.slice(0, 200) || "A Nogle não tem cadastro com este documento." };
+  const d = objeto(o.data);
+  if (!d) return { situacao: "falhou", mensagem: "A resposta da Nogle veio fora da forma documentada." };
+  if (digitosOuNada(d.cpf) !== cpf) return { situacao: "falhou", mensagem: "A Nogle conferiu outro CPF: nada foi preenchido." };
+  const campos = limpar({ nome: textoQueCabe(d.titular, 120), nascimento: nascimentoDeVerdade(d.nascimento, hoje) });
+  if (Object.keys(campos).length === 0) return { situacao: "nao_encontrada", mensagem: "A Nogle não tem cadastro com este documento." };
+  return { situacao: "respondida", mensagem: "", resposta: { ...campos, origem: ORIGEM_CONFERENCIA_DO_CPF } };
 }
 
 // -----------------------------------------------------------------------------

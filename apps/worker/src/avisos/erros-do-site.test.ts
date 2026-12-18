@@ -10,7 +10,8 @@ import { ids, montarCenario } from "@ora5g/banco/src/cenario.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
-  leitorDoSite, linhaDoRelato, relatarOsErrosDoSite, SITE_LOCAL, type BancoDoRelato, type RelatoParaOBanco, type RespostaDoSite,
+  leitorDoSite, linhaDoRelato, RELATO_ADIADO, relatarOsErrosDoSite, SITE_LOCAL, vezDoRelato, type BancoDoRelato, type RelatoParaOBanco,
+  type RespostaDoSite,
 } from "./erros-do-site.ts";
 
 const SEGREDO = "segredo-ficticio-dos-avisos-para-o-teste-0123456789";
@@ -52,6 +53,56 @@ describe("o relato ao banco (QUAL-006a)", () => {
     expect(linhaDoRelato({ situacao: "sem_resposta", alertas: 1 })).toBe("site sem resposta no relato dos erros; 1 alertas na fila");
     expect(linhaDoRelato({ situacao: "sem_relato", status: 404 })).toBe("site respondeu 404 no relato dos erros; nada relatado");
     expect(linhaDoRelato({ situacao: "fora_do_formato" })).toBe("relato dos erros do site fora do formato; nada relatado");
+  });
+
+  // ORA-QUAL-006: o 57014 é o tempo-limite da consulta no banco (o banco ocupado naquele instante).
+  const ocupado = () => Object.assign(new Error("canceling statement due to statement timeout"), { code: "57014" });
+  /** O banco que cai com o 57014 nas primeiras `vezes` chamadas e depois responde; e a espera, sem esperar de verdade. */
+  function bancoOcupadoPor(vezes: number, alertas = 1) {
+    const relatos: RelatoParaOBanco[] = [];
+    const esperas: number[] = [];
+    const banco: BancoDoRelato = {
+      relatar: async (r) => {
+        relatos.push(r);
+        if (relatos.length <= vezes) throw ocupado();
+        return { alertas };
+      },
+    };
+    return { banco, relatos, esperas, esperar: async (ms: number) => { esperas.push(ms); } };
+  }
+  const SITE_COM_ERROS = site({ status: 200, corpo: { desde: DESDE, erros: 3, ultimo: ULTIMO } });
+
+  it("o banco ocupado (57014) uma vez: o mesmo relato vai de novo depois de 2,5 s, e a vez passa (ORA-QUAL-006)", async () => {
+    const { banco, relatos, esperas, esperar } = bancoOcupadoPor(1);
+    expect(await vezDoRelato(SITE_COM_ERROS, banco, esperar)).toEqual({ linha: "site: 3 erros do servidor desde que subiu; 1 alertas na fila", falhou: false });
+    expect(relatos).toEqual([{ respondeu: true, desde: DESDE, erros: 3, ultimo: ULTIMO }, { respondeu: true, desde: DESDE, erros: 3, ultimo: ULTIMO }]);
+    expect(esperas).toEqual([2_500]);
+    // O site sem resposta também ganha a nova tentativa.
+    const semResposta = bancoOcupadoPor(1, 0);
+    expect(await vezDoRelato(site(null), semResposta.banco, semResposta.esperar)).toEqual({ linha: "site sem resposta no relato dos erros", falhou: false });
+    expect(semResposta.relatos).toEqual([{ respondeu: false }, { respondeu: false }]);
+  });
+
+  it("o banco ocupado (57014) duas vezes: o relato fica adiado, sem falha, e não tenta uma terceira vez (ORA-QUAL-006)", async () => {
+    const { banco, relatos, esperas, esperar } = bancoOcupadoPor(2);
+    const vez = await vezDoRelato(SITE_COM_ERROS, banco, esperar);
+    expect(vez).toEqual({ linha: "relato dos erros do site adiado: banco ocupado (57014)", falhou: false });
+    expect(vez.linha).toBe(RELATO_ADIADO);
+    expect(vez.linha).not.toContain("falhou");
+    expect(relatos).toHaveLength(2);
+    expect(esperas).toEqual([2_500]);
+  });
+
+  it("outro erro do banco é falha na hora, com o código e sem nova tentativa", async () => {
+    const relatos: RelatoParaOBanco[] = [];
+    const esperas: number[] = [];
+    const banco: BancoDoRelato = {
+      relatar: async (r) => { relatos.push(r); throw Object.assign(new Error("Could not find the function"), { code: "PGRST202" }); },
+    };
+    expect(await vezDoRelato(SITE_COM_ERROS, banco, async (ms) => { esperas.push(ms); }))
+      .toEqual({ linha: "relato dos erros do site falhou: PGRST202: Could not find the function", falhou: true });
+    expect(relatos).toHaveLength(1);
+    expect(esperas).toEqual([]);
   });
 
   it("o endereço do site é só o de dentro do servidor", () => {

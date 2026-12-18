@@ -7,7 +7,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { conferirPagamentos, MEIOS, type MeioPagamento, type Pagamento } from "../../dominio/src/pagamento";
 import { comDigitoLuhn, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
-import { ids, montarCenario } from "./cenario";
+import { prepararPagamentosLegados } from "./financeiras-legadas-de-teste";
+import { criarDefeitos, ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
 let db: PGlite;
@@ -53,9 +54,9 @@ async function vendaCom(s: Sessao, variante = cat.aparelho, item: string | null 
 const CONCLUIR = "select public.concluir_venda($1, $2::jsonb, $3::jsonb, $4) as v";
 type Conclusao = { total: number; troco: number; recebido: number; a_receber: number };
 const concluir = (s: Sessao, venda: string, pagamentos: object[], cliente: object = { email: "cliente@exemplo.com" }) =>
-  valor<Conclusao>(s, CONCLUIR, [venda, JSON.stringify(pagamentos), JSON.stringify(cliente), chave("concluir")]);
+  prepararPagamentosLegados(db, pagamentos, () => valor<Conclusao>(s, CONCLUIR, [venda, JSON.stringify(pagamentos), JSON.stringify(cliente), chave("concluir")]));
 const errouConcluir = (s: Sessao, venda: string, pagamentos: object[]) =>
-  errou(s, CONCLUIR, [venda, JSON.stringify(pagamentos), JSON.stringify({ email: "cliente@exemplo.com" }), chave("concluir")]);
+  prepararPagamentosLegados(db, pagamentos, () => errou(s, CONCLUIR, [venda, JSON.stringify(pagamentos), JSON.stringify({ email: "cliente@exemplo.com" }), chave("concluir")]));
 const cancelar = (s: Sessao, venda: string) => valor<boolean>(s, "select public.cancelar_venda($1, 'Cliente desistiu da compra') as v", [venda]);
 const dinheiroNoCaixa = async (caixa: string) =>
   Number((await db.query<{ v: string }>("select coalesce(sum(valor_centavos), 0) as v from public.caixa_movimentos where caixa_id = $1 and meio = 'dinheiro'", [caixa])).rows[0]?.v);
@@ -68,7 +69,7 @@ const posicao = async (item: string) =>
 const imeiDe = async (item: string) => (await db.query<{ imei: string | null; iccid: string | null }>("select imei, iccid from public.itens_serializados where id = $1", [item])).rows[0];
 const divergencias = async () => (await db.query("select regra from privado.divergencias_estoque()")).rows;
 
-describe("#46 — entrada de financiamento por Pix ou cartão exige comprovante", () => {
+describe("Histórico pré-retirada #46 — entrada de financiamento por Pix ou cartão exige comprovante", () => {
   it.each(["pix_direto", "pix_picpay", "cartao_picpay", "cartao_pagseguro"])("entrada %s sem comprovante é recusada sem baixa nem conta a receber; com comprovante conclui", async (meio) => {
     const ana = await naLoja(ids.vendedorA);
     await abrirCaixa(ana);
@@ -97,7 +98,7 @@ describe("#46 — entrada de financiamento por Pix ou cartão exige comprovante"
   });
 });
 
-describe("#48 — troco só de linha em dinheiro: banco = domínio", () => {
+describe("Histórico pré-retirada #48 — troco só de linha em dinheiro: banco = domínio", () => {
   // Mesmos vetores no SQL (concluir_venda) e no TypeScript (conferirPagamentos). Preço do aparelho: 149.900.
   const vetores: { nome: string; pagamentos: (Pagamento & { meio_entrada?: string })[]; valido: boolean }[] = [
     { nome: "financiamento acima do preço com entrada em dinheiro", pagamentos: [{ meio: "aiva", valor: 150_000, entrada: 20_000, meio_entrada: "dinheiro", parcelas: 12 }], valido: false },
@@ -209,6 +210,47 @@ describe("#50 — Pix, cartão e financeira: estorno pedido não é estorno conf
 });
 
 describe("#51 — cancelamento comercial não repõe estoque sem o retorno conferido", () => {
+  it("avaria bloqueada na loja, inclusive ao repetir a operação", async () => {
+    const ana = await naLoja(ids.vendedorA);
+    await abrirCaixa(ana);
+    const { venda } = await vendaCom(ana);
+    await concluir(ana, venda, [{ meio: "pix_direto", valor: 149_900, comprovante: "VENDA-FICTICIA-1234" }]);
+    const dono = await naLoja(ids.dono);
+    await abrirCaixa(dono);
+    await cancelar(dono, venda);
+    expect(await posicao(itens.a1)).toMatchObject({ situacao: "vendido", em_estoque: false });
+    const retorno = (await db.query<{ id: string; situacao: string; quantidade: number }>("select id, situacao, quantidade from public.venda_retornos where venda_id = $1", [venda])).rows;
+    expect(retorno.map(({ situacao, quantidade }) => ({ situacao, quantidade }))).toEqual([{ situacao: "pendente", quantidade: 1 }]);
+    const id = retorno[0]?.id;
+    const imei = (await imeiDe(itens.a1))?.imei;
+
+    for (let i = 0; i < 2; i++) {
+      expect(await valor(dono, "select public.conferir_retorno($1, true, $2, 'avariado', null) as v", [id, imei])).toBe("recebido");
+    }
+    expect(await posicao(itens.a1)).toMatchObject({ situacao: "reservado", em_estoque: true });
+    const bloqueios = (await db.query<{ id: string }>("select id from public.estoque_reservas where item_serializado_id = $1 and origem = 'avaria' and situacao = 'ativa' and expira_em = 'infinity'", [itens.a1])).rows;
+    expect(bloqueios).toHaveLength(1);
+    expect(await errou(dono, "select public.liberar_reserva($1)", [bloqueios[0]?.id])).toBe("42501");
+    expect(await errou(ana, "select public.reservar_estoque($1,1,$2,'teste-avaria')", [cat.aparelho, itens.a1])).toBe("OR002");
+    const reserva = bloqueios[0]?.id;
+    const sql = "select public.avaria_encaminhar($1, $2) as v";
+    const args = [reserva, "Tela trincada"];
+    expect(await errou(ana, sql, args)).toBe("42501");
+    expect(await errou(dono, sql, [reserva, " "])).toBe("22023");
+    expect(await errou(dono, sql, args)).toBe("OR080");
+    expect(await posicao(itens.a1)).toMatchObject({ situacao: "reservado" });
+    await criarDefeitos(db);
+    const pedido = await valor(dono, sql, args);
+    expect(await valor(dono, sql, args)).toBe(pedido);
+    expect(await errou(dono, sql, [reserva, "Outro motivo"])).toBe("OR004");
+    const separada = (await db.query<{ reserva_id: string }>("select reserva_id from public.transferencia_itens where transferencia_id = $1 and item_serializado_id = $2", [pedido, itens.a1])).rows[0];
+    expect(separada).toBeDefined();
+    expect(await errou(dono, "select public.liberar_reserva($1)", [separada?.reserva_id])).toBe("42501");
+    expect(await valor(dono, "select public.transferencia_encerrar($1, 'cancelada', 'Reavaliar em loja') as v", [pedido])).toBe("cancelada");
+    expect(await posicao(itens.a1)).toMatchObject({ situacao: "reservado", em_estoque: true });
+    expect((await db.query("select origem from public.estoque_reservas where item_serializado_id = $1 and situacao = 'ativa'", [itens.a1])).rows).toEqual([{ origem: "avaria" }]);
+  });
+
   it("aparelho: fica vendido; IMEI errado é recusado; o certo volta com a condição; repetir igual não duplica", async () => {
     const ana = await naLoja(ids.vendedorA);
     await abrirCaixa(ana);

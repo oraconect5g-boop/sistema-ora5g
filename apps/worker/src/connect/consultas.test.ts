@@ -163,6 +163,56 @@ describe("os relatórios do número e do cliente, no worker (CONNECT-h)", () => 
   });
 });
 
+// T3d (ORA-CONNECT-007, 15/12): o cadastro para preencher (cliente_cadastro) sem cadastro na Nogle: com CPF, o worker confere o
+// CPF (a /validar/cpf) e grava só o nome e o nascimento do MESMO CPF, na mesma resposta. CPFs FICTÍCIOS, com o dígito.
+describe("o cadastro para preencher sem cadastro: o nome e o nascimento pela conferência do CPF (T3d)", () => {
+  const CPF = "52998224725";
+  const SEM_CADASTRO = ok({ retorno: false, mensagem: "Cliente não encontrado", cliente: [] });
+  const CONFERIDO = (cpf: string) => ok({ valido: true, data: { cpf, titular: "Cliente Fictício", nascimento: "1990-05-20", idade: 35 } });
+
+  it("CPF sem cadastro: uma /cliente/buscar e uma /validar/cpf, e grava só o nome e o nascimento, com a origem", async () => {
+    const s = simulados([[{ consulta_id: "k1", tipo: "cliente_cadastro", parametro: CPF }]], { "/cliente/buscar": SEM_CADASTRO, "/validar/cpf": CONFERIDO(CPF) });
+    expect(await responderConsultas(s.banco, s.nogle, s.opcoes)).toEqual({ respondidas: 1, nao_encontradas: 0, falhas: 0 });
+    expect(s.pedidos.map((p) => [p.metodo, p.caminho, p.corpo])).toEqual([["GET", "/cliente/buscar", { documento: CPF }], ["POST", "/validar/cpf", { cpf: CPF }]]);
+    expect(s.gravadas).toEqual([["k1", { situacao: "respondida", mensagem: "", resposta: { nome: "Cliente Fictício", nascimento: "1990-05-20", origem: "conferencia_do_cpf" } }]]);
+  });
+
+  it("a conferência de outro CPF, o CPF que a Nogle não valida e a falha: fica o \"não tem cadastro\" e nada é gravado do CPF", async () => {
+    const respostas: ResultadoChamada[] = [CONFERIDO("12345678909"), ok({ valido: false, data: null }), { tipo: "falha", enviada: false, motivo: "fora do ar" }];
+    const s = simulados([[1, 2, 3].map((i) => ({ consulta_id: `k${i}`, tipo: "cliente_cadastro", parametro: CPF }))], { "/cliente/buscar": SEM_CADASTRO });
+    const nogle = {
+      chamar: async (p: PedidoNogle) => {
+        if (p.caminho !== "/validar/cpf") return s.nogle.chamar(p);
+        s.pedidos.push(p);
+        const r = respostas.shift();
+        if (!r) throw new Error("conferência a mais");
+        return r;
+      },
+    };
+    expect(await responderConsultas(s.banco, nogle, s.opcoes)).toEqual({ respondidas: 0, nao_encontradas: 3, falhas: 0 });
+    expect(s.pedidos.filter((p) => p.caminho === "/validar/cpf")).toHaveLength(3);
+    expect(s.gravadas.map(([, r]) => r)).toEqual(Array(3).fill({ situacao: "nao_encontrada", mensagem: "Cliente não encontrado" }));
+  });
+
+  it("com o cadastro achado, com CNPJ ou com a busca que falhou, não confere o CPF", async () => {
+    const CNPJ = "11222333000181";
+    const s = simulados([[{ consulta_id: "k1", tipo: "cliente_cadastro", parametro: CPF }, { consulta_id: "k2", tipo: "cliente_cadastro", parametro: CNPJ },
+      { consulta_id: "k3", tipo: "cliente_cadastro", parametro: CPF }]], {});
+    const buscas: ResultadoChamada[] = [ok({ retorno: true, mensagem: "", cliente: { cpf: CPF, nome: "Cliente Fictício" } }), SEM_CADASTRO, { tipo: "resposta", status: 502, corpo: null }];
+    const nogle = {
+      chamar: async (p: PedidoNogle) => {
+        s.pedidos.push(p);
+        const r = buscas.shift();
+        if (p.caminho !== "/cliente/buscar" || !r) throw new Error(`rota inesperada: ${p.caminho}`);
+        return r;
+      },
+    };
+    expect(await responderConsultas(s.banco, nogle, s.opcoes)).toEqual({ respondidas: 1, nao_encontradas: 1, falhas: 1 });
+    expect(s.pedidos.map((p) => p.caminho)).toEqual(["/cliente/buscar", "/cliente/buscar", "/cliente/buscar"]);
+    expect(s.gravadas[0]).toEqual(["k1", { situacao: "respondida", mensagem: "", resposta: { nome: "Cliente Fictício" } }]);
+  });
+});
+
 // CONNECT-j (25/11/2026; a D-061): as ações que mudam algo na Nogle, enviadas uma vez pelo worker.
 
 describe("as ações que mudam algo na Nogle, no worker (CONNECT-j)", () => {

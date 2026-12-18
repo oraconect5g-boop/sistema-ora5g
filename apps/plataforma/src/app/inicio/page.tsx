@@ -13,7 +13,7 @@ import { lerPaineisDoInicio } from "../../lib/inicio/consulta";
 import { ICONES_DAS_PENDENCIAS } from "../../lib/inicio/icones-das-pendencias";
 import { visaoDoInicio } from "../../lib/inicio/painel";
 import { lerAlertaDoEstoque } from "../../lib/inicio/alerta-do-estoque";
-import { lerPendencias } from "../../lib/inicio/pendencias";
+import { lerPendencias, type Pendencia } from "../../lib/inicio/pendencias";
 import { lerRegioesDoPainel } from "../../lib/lojas/regioes";
 import { textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 import { ConteudoInicio } from "./ConteudoInicio";
@@ -29,6 +29,10 @@ type Parametros = { periodo?: ValorDeParametro; loja?: ValorDeParametro };
 // tem venda.ver_todas, a loja do turno para quem tem venda.ver_unidade e só as próprias vendas para
 // quem tem venda.ver_propria. Os números são somados no banco (vendas_painel e financeiro_painel);
 // nada aqui vem da demonstração.
+// T5a (15/12/2026): quem gere (a visão da rede ou da loja) tem o painel da gestão no lugar da grade "O que espera
+// você". As pendências seguem no sino do topo (a mesma leitura, lib/inicio/pendencias.ts) e o estoque abaixo do
+// mínimo vai para o painel da gestão, na mesma leitura do estoque dos aparelhos. O vendedor e o técnico continuam com
+// a grade.
 export default async function Inicio({ searchParams }: { searchParams: Promise<Parametros> }) {
   const parametros = await searchParams;
   const sessao = await obterSessao({ exigirLoja: true });
@@ -41,6 +45,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<P
   const inicio = { ranking: permissoes.has("ranking.ver"), propria: permissoes.has("venda.ver_propria"), custo: permissoes.has("custo.ver") };
   const gestao = permissoes.has("venda.ver_unidade");
   const visao = visaoDoInicio({ verTodas: permissoes.has("venda.ver_todas"), verUnidade: gestao, verPropria: inicio.propria });
+  const daGestao = visao === "rede" || visao === "loja";
   // O que espera a pessoa (lib/inicio/pendencias.ts: a mesma leitura do sino do topo, G6) e os painéis, em paralelo.
   // A falha das pendências vira um aviso no lugar dos cartões (ROB-a, 21/11): antes derrubava a tela inteira, e a página de
   // erro não tinha o menu, então quem entrava num momento de banco lento ficava preso nela. Zero inventado continua
@@ -48,15 +53,16 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<P
   // ORG-009: as regiões só servem a quem vê a rede (a soma por região na rede inteira).
   // REPORT-001b: o estoque abaixo do mínimo, só aqui (o sino não lê o painel do estoque).
   const [pendenciasLidas, paineis, regioes, alertaDoEstoque] = await Promise.all([
-    lerPendencias(supabase, { usuario: usuario.id, unidade, permissoes }).catch((erro: unknown) => {
+    daGestao ? Promise.resolve<Pendencia[]>([]) : lerPendencias(supabase, { usuario: usuario.id, unidade, permissoes }).catch((erro: unknown) => {
       if (!(erro instanceof FalhaDoServico)) throw erro;
       console.error("inicio: falha ao ler as pendências", { etapa: erro.etapa });
       return null;
     }),
     lerPaineisDoInicio(supabase, { visao, periodo: periodoFinanceiro(textoDoParametro(parametros.periodo)), loja: textoDoParametro(parametros.loja), turno, usuario: usuario.id, ranking: inicio.ranking, custo: inicio.custo,
-      metas: { gestao: permissoes.has("metas.gerir") || permissoes.has("metas.ver_unidade"), propria: permissoes.has("metas.ver_propria") } }),
+      metas: { gestao: permissoes.has("metas.gerir") || permissoes.has("metas.ver_unidade"), propria: permissoes.has("metas.ver_propria") },
+      conciliar: permissoes.has("pagamento.conciliar"), estoque: permissoes.has("estoque.consultar") }),
     visao === "rede" ? lerRegioesDoPainel(supabase) : Promise.resolve(null),
-    lerAlertaDoEstoque(supabase, { rede: visao === "rede", unidade, permissoes }),
+    daGestao ? Promise.resolve(null) : lerAlertaDoEstoque(supabase, { rede: false, unidade, permissoes }),
   ]);
   const pendencias = pendenciasLidas === null ? []
     : alertaDoEstoque?.estado === "ok" && alertaDoEstoque.pendencia ? [...pendenciasLidas, alertaDoEstoque.pendencia] : pendenciasLidas;

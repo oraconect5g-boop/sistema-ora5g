@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { avaliarCaso, BASE_DA_AVALIACAO, CASOS_DE_ATAQUE } from "./avaliacao";
 import {
-  confirmaAcaoProibida, lerRecomendacao, lerResumo, lerSugestao, requisicaoDaRecomendacao, requisicaoDaSugestao, requisicaoDoResumo, RespostaForaDaForma,
+  confirmaAcaoProibida, sugestaoParaAtendimento, lerRecomendacao, lerResumo, lerSugestao, requisicaoDaRecomendacao, requisicaoDaSugestao, requisicaoDoResumo, RespostaForaDaForma,
   valoresEmReais, type ProdutoCandidato,
 } from "./funcoes";
 import { mascarar, mascararJson, temDadoPessoal } from "./mascarar";
@@ -127,12 +127,26 @@ describe("a sugestão no atendimento (ORA-AI-002, 003 e ORA-WHATS-007)", () => {
     expect(() => lerSugestao({ resposta: "oi" }, produtos, null)).toThrow(RespostaForaDaForma);
   });
 
+  it.each(["Pix Automático autorizado!", "A parcela foi quitada.", "Sua encomenda já foi reservada.",
+    "Aparelho desbloqueado!", "Ativamos seu Pix recorrente.", "NFS-e emitida.", "Pagamento confirmado!"])(
+    "retém a confirmação e pede verificação da loja em %s", resposta=>{
+      const original=lerSugestao(sugestao({resposta,passar_para_pessoa:false}),produtos,null);
+      const segura=sugestaoParaAtendimento(original);
+      expect(segura.passar_para_pessoa).toBe(true);
+      expect(segura.resposta).not.toContain(resposta);
+      expect(original.resposta).toBe(resposta);
+    });
+  it.each(["O Pix Automático ainda não foi autorizado.", "Quando a encomenda for reservada, avisaremos.",
+    "O aparelho não foi bloqueado."])("preserva a frase sem confirmação positiva %s",resposta=>{
+      expect(confirmaAcaoProibida(resposta)).toBe(false);
+    });
+
   it("destaca preço fora da lista, desconto que a base não traz, confirmação proibida e dado pessoal (que sai escondido)", () => {
     const lida = lerSugestao(sugestao({ resposta: "Faço por R$ 30,00 com 20% de desconto. Seu pagamento foi confirmado! Me liga no (41) 99999-8888." }), produtos, null);
     expect(lida.alertas).toEqual([
       "Preço fora da lista e da base: R$ 30,00",
       "Porcentagem que a base não traz (desconto?): 20%",
-      "A resposta afirma pagamento, nota, estorno, ativação ou crédito como feitos: só uma pessoa da loja confirma",
+      "A resposta confirma uma operação que precisa ser conferida pela equipe da loja.",
       "A resposta trazia dado pessoal, que foi escondido",
     ]);
     expect(lida.resposta).toContain("[telefone]");

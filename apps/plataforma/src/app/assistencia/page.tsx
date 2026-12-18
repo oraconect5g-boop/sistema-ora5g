@@ -58,7 +58,7 @@ export default async function Assistencia({ searchParams }: { searchParams: Prom
         {/* L12c: conserto pronto na loja, esperando a cobrança no PDV e a entrega. */}
         <Indicador rotulo="Prontas para entregar" icone={PackageCheck} valor={contagens?.prontas != null ? numero(contagens.prontas) : "—"}
           tom={contagens?.prontas ? "atencao" : "neutro"} detalhe={contagens?.prontas != null ? "consertadas: cobrar no PDV e entregar" : "Sem número do banco agora"} />
-        <Indicador rotulo="Com o técnico" icone={Truck} valor={contagens ? numero(contagens.fora) : "—"} detalhe={contagens ? "indo, com ele ou voltando" : "Sem número do banco agora"} />
+        <Indicador rotulo="Fora da loja" icone={Truck} valor={contagens ? numero(contagens.fora) : "—"} detalhe={contagens ? "indo, com ele ou voltando" : "Sem número do banco agora"} />
         <Indicador rotulo="Atrasadas" icone={AlarmClock} valor={contagens ? numero(contagens.atrasadas) : "—"} tom={contagens && contagens.atrasadas > 0 ? "atencao" : "neutro"}
           detalhe={contagens ? "passaram do prazo combinado com o cliente" : "Sem número do banco agora"} />
       </div>

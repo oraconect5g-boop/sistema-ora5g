@@ -27,6 +27,13 @@ export const ids = {
   donoOutraOrg: id(109),
 };
 
+// O DEFEITOS da rede (ADR-007): o local de exceção, que guarda o item com problema e não vende. Fica fora do cenário de
+// sempre; o teste que precisa dele cria (ORA-INV-010: a devolução avariada vai para o DEFEITOS e pede um só, ativo).
+export const DEFEITOS = id(30);
+export const criarDefeitos = (db: ExecutorSql, unidade = DEFEITOS, codigo = "defeitos") =>
+  db.query("insert into public.unidades (id, organizacao_id, empresa_id, codigo, nome, tipo) values ($1, $2, $3, $4, 'DEFEITOS', 'excecao')",
+    [unidade, ids.organizacao, ids.empresa, codigo]);
+
 export async function montarCenario(db: ExecutorSql) {
   const i = ids;
   await db.exec(`

@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 
+import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
@@ -121,6 +122,7 @@ export default async function Produtos({ searchParams }: {
     <MoldeReal sessao={sessao}>
       <TituloPagina titulo="Cadastro de produtos" subtitulo="Categorias, marcas, produtos e variações (SKU). Toda mudança pede motivo e fica na auditoria; nada é apagado."
         acao={<Link href="/produtos/importar" className="inline-flex min-h-11 items-center gap-2 rounded-botao border border-borda bg-white px-4 text-sm font-semibold text-acao hover:bg-acao-clara"><FileUp aria-hidden className="size-4" /> Importar planilha</Link>} />
+      <Guias tela="catalogo" ativa="/produtos" sessao={sessao} />
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DO_CADASTRO[erro]}</Aviso>}
       {codigos === "falha" && <Aviso tom="perigo" className="mt-4">Não deu para ler os códigos de outros canais agora; o resto do cadastro está certo. Tente de novo em instantes.</Aviso>}
@@ -249,12 +251,12 @@ export default async function Produtos({ searchParams }: {
       {lista.length === LIMITE && <Aviso tom="info" className="mt-3">Mostrando {LIMITE} produtos{busca ? " desta busca; refine o termo" : " mais recentes; use a busca"}.</Aviso>}
 
       <section id="categorias" className="mt-6 scroll-mt-24">
-        <Cartao titulo="Categorias" subtitulo={preco ? "A política de desconto (teto e margem mínima) liga o desconto real das vendas da categoria." : "A política de desconto é definida por quem altera preços."} icone={Tags}>
+        <Cartao titulo="Categorias" subtitulo={preco ? "Sem teto, margem mínima ou custo do item, qualquer desconto exige aprovação da gerência." : "A política de desconto é definida por quem altera preços."} icone={Tags}>
           <ul className="divide-y divide-borda">
             {cats.map((c) => (
               <li key={c.id} className="space-y-1 py-2 text-sm">
                 <p className="flex flex-wrap items-center gap-2"><strong>{c.nome}</strong>{!c.ativa && <Selo tom="neutro">inativa</Selo>}{pecas?.has(c.id) && <Selo tom="info">peças da assistência</Selo>}
-                  <span className="text-xs text-suave">{c.desconto_teto_pb === null ? "desconto desligado (sem política)" : `desconto até ${percentualDosPontosBase(c.desconto_teto_pb)}%, margem mínima ${percentualDosPontosBase(c.margem_minima_pb)}%`}</span>
+                  <span className="text-xs text-suave">{c.desconto_teto_pb === null || c.margem_minima_pb === null ? "sem política · desconto exige aprovação" : `desconto até ${percentualDosPontosBase(c.desconto_teto_pb)}%, margem mínima ${percentualDosPontosBase(c.margem_minima_pb)}%`}</span>
                 </p>
                 <details>
                   <summary className={resumo}><Pencil aria-hidden className="size-4" /> Editar</summary>

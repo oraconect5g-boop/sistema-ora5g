@@ -64,7 +64,10 @@ describe("o efeito de cada passo no estoque", () => {
     for (const s of Object.keys(SITUACOES_DA_TRANSFERENCIA)) expect(efeitoNoEstoque(s), s).toBeTruthy();
     expect(efeitoNoEstoque("solicitada")).toContain("reservada na origem desde o pedido. Saiu do disponível");
     expect(efeitoNoEstoque("separada")).toContain("seguem reservados na origem; o físico continua lá até o envio");
-    expect(efeitoNoEstoque("recusada")).toContain("voltou ao disponível da origem");
+    for (const estado of ["recusada", "cancelada"] as const) {
+      expect(efeitoNoEstoque(estado)).toContain("reserva comum volta ao disponível da origem");
+      expect(efeitoNoEstoque(estado)).toContain("Avarias continuam bloqueadas");
+    }
     expect(efeitoNoEstoque("enviada")).toContain("saiu do físico da origem");
     expect(efeitoNoEstoque("recebida")).toContain("entrou no físico do destino");
     expect(efeitoNoEstoque("constructor")).toBeNull();

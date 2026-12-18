@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { oQueFaltaParaOsAvisos } from "./avisos/configuracao.ts";
-import { leitorDoSite, linhaDoRelato, relatarOsErrosDoSite, SITE_LOCAL } from "./avisos/erros-do-site.ts";
+import { leitorDoSite, SITE_LOCAL, vezDoRelato } from "./avisos/erros-do-site.ts";
 import { enviarAvisosPendentes } from "./avisos/processar.ts";
 import { enviarAviso } from "./avisos/web-push.ts";
 import { mensagemSegura } from "./identidade.ts";
@@ -39,13 +39,11 @@ try {
   let relatoFalhou = false;
   const site = ler("ORA_SITE_LOCAL");
   if (SITE_LOCAL.test(site)) {
-    try {
-      const linha = linhaDoRelato(await relatarOsErrosDoSite(leitorDoSite(site), bancoDoRelato(cliente, segredo)));
-      if (linha) console.log(`${agora} ${linha}`);
-    } catch (erro) {
-      relatoFalhou = true;
-      console.error(`${agora} relato dos erros do site falhou: ${mensagemSegura(erro)}`);
-    }
+    // ORA-QUAL-006: o banco ocupado (57014) ganha uma nova tentativa; se cair de novo, o relato fica adiado, sem falha.
+    const { linha, falhou } = await vezDoRelato(leitorDoSite(site), bancoDoRelato(cliente, segredo));
+    relatoFalhou = falhou;
+    if (falhou) console.error(`${agora} ${linha}`);
+    else if (linha) console.log(`${agora} ${linha}`);
   } else if (site) {
     console.log(`${agora} relato dos erros do site desligado: ORA_SITE_LOCAL fora do formato`);
   }
