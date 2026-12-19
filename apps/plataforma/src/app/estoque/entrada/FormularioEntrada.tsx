@@ -1,5 +1,6 @@
 "use client";
 
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { Plus, Search, Trash2 } from "lucide-react";
 import { useId, useState, useTransition } from "react";
 
@@ -8,7 +9,7 @@ import { CONDICOES, contarAparelhosNaEntrada, separarIdentificadores, TIPOS_DE_E
 import type { PedidoParaReceber } from "../../../lib/estoque/receber-do-pedido";
 import { buscarItensParaEntrada, registrarEntrada, type ItemParaEntrada } from "./acoes";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 /** `falta`: na entrada a partir do pedido de compra (INV-009b), quanto falta receber deste item do pedido. */
 type Linha = { chave: string; item: ItemParaEntrada | null; quantidade: string; identificadores: string; custo: string; condicao: string; falta?: number };
 const novaLinha = (n: number): Linha => ({ chave: `l${n}`, item: null, quantidade: "1", identificadores: "", custo: "", condicao: "novo" });

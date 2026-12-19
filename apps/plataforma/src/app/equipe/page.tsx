@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { MailPlus, ShieldAlert, UserCheck, UserX, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -38,7 +39,7 @@ const SITUACAO_DO_CONVITE: Record<string, { texto: string; tom: "aviso" | "suces
   erro: { texto: SITUACOES_DO_CONVITE.erro ?? "", tom: "perigo" },
 };
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const nomeDoPapel = (papel: string) => (Object.hasOwn(PAPEIS, papel) ? PAPEIS[papel as Papel].nome : papel);
 // DEC-U47: o técnico só entra em unidade de assistência; a tela marca quais são.
 const ehAssistencia = (u: { tipo: string }) => u.tipo === "assistencia";

@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { CreditCard, Plus } from "lucide-react";
 import type { Metadata } from "next";
 
@@ -13,7 +14,7 @@ import { alterarMaquininha, cadastrarMaquininha } from "../acoes";
 export const metadata: Metadata = { title: "Maquininhas" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const OK = { cadastrada: "Maquininha cadastrada.", alterada: "Maquininha atualizada; o motivo ficou na auditoria." } as const;
 
 // Maquininhas da loja do turno (lote L7a: ORA-PAY-012). Cada pagamento por maquininha guarda qual foi usada;

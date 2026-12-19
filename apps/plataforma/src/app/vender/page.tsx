@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { PILOTO } from "../../lib/caixa/fundo";
 import { randomUUID } from "node:crypto";
 
@@ -41,7 +42,7 @@ import { FormasDePagamento } from "./FormasDePagamento";
 export const metadata: Metadata = { title: "Vender" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const FISICOS = new Set(["aparelho", "chip", "acessorio"]);
 const final = (texto: string | null) => (texto ? `•••• ${texto.slice(-6)}` : "");
 // O link de pagamento não existe no PDV: "a compra online é que tem link de pagamento" (o proprietário, 18/11). PAY-015a: o

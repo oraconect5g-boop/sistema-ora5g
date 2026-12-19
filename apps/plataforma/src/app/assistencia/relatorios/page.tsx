@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Form from "next/form";
@@ -15,7 +16,7 @@ import { ConteudoDoRelatorio } from "./ConteudoDoRelatorio";
 export const metadata: Metadata = { title: "Relatórios da assistência" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const dataBr = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 // Relatórios da assistência (lote L12e: ORA-OS-006; seção 2C da Etapa 0, item 5): OS sem venda, por pessoa, tempo de
 // conserto e peças × serviços. Só da gerência e do dono (os.gerir), das lojas onde a pessoa gere; quem decide é o banco.

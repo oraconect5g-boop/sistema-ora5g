@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { randomUUID } from "node:crypto";
 
 import { ArrowLeft, CalendarPlus, History, ListTodo, Route, UserRoundCog } from "lucide-react";
@@ -19,7 +20,7 @@ import { anotarOportunidade, atribuirOportunidade, criarAtividade, encerrarAtivi
 export const metadata: Metadata = { title: "Oportunidade" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const caixa = "rounded-xl border border-borda bg-white px-3 py-2";
 const resumo = "flex min-h-10 cursor-pointer items-center gap-2 text-sm font-semibold text-acao";
 const quando = (iso: string | null) => (iso ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "") : "—");

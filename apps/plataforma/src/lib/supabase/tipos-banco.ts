@@ -2,9 +2,8 @@
 // migration 20261208120000_nomes_da_equipe_para_o_gerente. Não edite à mão: gere de novo a cada
 // migration aplicada (auditoria do Codex de 08/11, §7.2). O teste tipos-banco.test.ts confere
 // que funções e tabelas públicas daqui são as mesmas das migrations.
-// Depois de gerar, reaplique o "| null" destes 3 parâmetros, que o SQL aceita nulos e o gerador não
-// marca (o typecheck acusa se faltar): assinatura_pedir.p_linha, ia_ajustar.p_orcamento_centavos e
-// financeira_registrar_repasse.p_tarifa.
+// Após gerar, preserve os argumentos que aceitam null explícito no teste de contrato
+// packages/banco/src/tipos-banco.test.ts. Um argumento com default também pode ser omitido.
 // As 3 tabelas e as 11 funções locacao_* (migration 20261218100813_locacao_base) entraram à mão a
 // partir do esquema local, antes de a migration ser aplicada: gere de novo depois de aplicar.
 // As 2 funções equipe_mover_vendedor e equipe_vendedores_da_loja (migration 20261218101637_equipe_mover_vendedor,
@@ -10741,7 +10740,7 @@ export type Database = {
       liberar_reserva: { Args: { p_reserva: string }; Returns: boolean }
       credito_cadastrar: {Args:{p_cliente:string;p_referencia:string;p_assinatura:string;p_parcelas:Json};Returns:string}
       // Assinaturas das migrações locais. Regenerar após aplicar no banco autorizado.
-      pix_adesao_teste: {Args:{p_carteira:string;p_contrato:string;p_unidade:string;p_asaas:string|null};Returns:Json}
+      pix_adesao_teste: {Args:{p_carteira:string;p_contrato:string;p_unidade:string;p_asaas?:string|null};Returns:Json}
       pix_teste_proximo: {Args:Record<never,never>;Returns:Json}
       pix_teste_resultado: {Args:{p_id:string;p_estado:string;p_codigo:string|null};Returns:boolean}
       pix_carteira_reservar: {Args:{p_carteira:string;p_contrato:string;p_unidade:string;p_cliente:string;p_parcelas:Json};Returns:string|null}
@@ -10753,7 +10752,7 @@ export type Database = {
       credito_do_cliente: {Args:{p_cliente:string};Returns:{contrato:string;referencia:string;assinatura:string;parcela:string;numero:number;vencimento:string;centavos:number;quitada:string|null}[]}
       credito_confirmar_quitacao: {Args:{p_cliente:string;p_parcela:string;p_data:string;p_comprovante:string};Returns:undefined}
       cobranca_fila: {
-        Args: { p_pagina: number }
+        Args: { p_pagina?: number }
         Returns: {origem:string;parcela:string;contrato:string;referencia:string;cliente_id:string;cliente:string;numero:number;vencimento:string;principal:number;atualizado:number;ultimo:string|null;retorno:string|null;aguardar:boolean;contatos:number}[]
       }
       cobranca_registrar: {

@@ -1,5 +1,6 @@
 "use client";
 
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { useMemo, useState } from "react";
 
 import { CAMPOS_DOS_ANUNCIOS, NOMES_DOS_CAMPOS_DOS_ANUNCIOS, montarLinhasDosAnuncios, sugerirMapaDosAnuncios, type MapaDosAnuncios } from "../../../lib/anuncios/leitura";
@@ -9,7 +10,7 @@ import { descomprimirNoNavegador } from "../../../lib/importacao/descomprimir-na
 import { lerPlanilha } from "../../../lib/importacao/planilha";
 import { colunaExcel } from "../../../lib/xlsx";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const TIPOS_ACEITOS = ".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dia = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;

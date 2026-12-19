@@ -1,5 +1,6 @@
 "use client";
 
+import { classeCampo as campo } from "../../../../componentes/estilo-de-campo";
 import { Download, FileText, Printer } from "lucide-react";
 import { useActionState, type ReactNode } from "react";
 
@@ -8,7 +9,7 @@ import { ERROS_DO_RELATORIO, NOMES, rotulo, type RelatorioDoTitular as Relatorio
 import { brl } from "../../../../lib/formato";
 import { gerarRelatorioDoTitular, type EstadoDoRelatorio } from "./acoes";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const dataHora = (iso: string | null) => (iso ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)) : "—");
 const data = (iso: string | null) => (iso ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", dateStyle: "short" }).format(new Date(`${iso.slice(0, 10)}T12:00:00Z`)) : "—");
 const dinheiro = (centavos: number | null) => (centavos === null ? "—" : brl(centavos));

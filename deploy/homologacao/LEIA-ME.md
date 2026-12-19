@@ -146,3 +146,7 @@ autorização do proprietário; o banco guarda só a impressão digital SHA-256 
 
 Sem alguma das chaves, ele só registra "desligado" e o que falta no log (`~/homologacao/logs/worker-avisos.log`), e
 nada sai da fila. O log tem só contagens, nunca endereço de celular, chave ou texto do aviso.
+
+## Backup do banco e das fotos (ORA-QUAL-005)
+
+As rotinas `backup-banco.sh` e `backup-fotos.sh` estão disponíveis para execução manual na candidata. O instalador e o crontab não as agendam. O verificador `testar-restauracao.sh [banco|fotos]` restaura em um PostgreSQL de teste vazio e em uma pasta temporária de fotos. A configuração, os requisitos e o registro do ensaio estão em `docs/operacao/BACKUP_E_RESTAURACAO.md`.

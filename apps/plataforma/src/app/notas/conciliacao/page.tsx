@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Form from "next/form";
@@ -17,7 +18,7 @@ import { ConteudoDaConciliacao } from "./ConteudoDaConciliacao";
 export const metadata: Metadata = { title: "Conciliação das notas" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const dataBr = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 // Conciliação das notas (lote L10b: ORA-FISC-008 em parte): as vendas do período contra a fila de notas, o que falta
 // guardar e as divergências que não dependem de regra do contador. Só de quem aprova nota (só o dono, pela regra de 28/11;

@@ -1,12 +1,13 @@
 "use client";
 
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { useActionState, useState } from "react";
 
 import { Aviso, Botao } from "../../componentes/ui";
 import { ERROS_DO_CLIENTE, FINALIDADES, GUARDAM_ENDERECO, GUARDAM_NASCIMENTO, type Finalidade } from "../../lib/clientes/regras";
 import { salvarCliente, type EstadoDoFormulario } from "./acoes";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 export type ClienteAtual = {
   id: string; tipo: string; nome: string; finalidades: string[]; documento: string | null; telefone: string | null; email: string | null;
   nascimento_informado: boolean; endereco_informado: boolean;

@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { ArrowRightLeft, Users } from "lucide-react";
 
 import { Avatar, Botao, Cartao, EstadoVazio } from "../../componentes/ui";
@@ -9,7 +10,7 @@ import { moverVendedor } from "./acoes";
 export type LojaDeDestino = { id: string; nome: string };
 export type VendedorDaLoja = { vinculo_id: string; usuario_id: string; nome: string; desde: string };
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const dia = (iso: string) => {
   const data = new Date(iso);
   return Number.isNaN(data.getTime()) ? null : new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" }).format(data);

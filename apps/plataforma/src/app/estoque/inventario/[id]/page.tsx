@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../../componentes/estilo-de-campo";
 import { ArrowLeft, ClipboardCheck, Send, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -22,7 +23,7 @@ const OK = {
   recusado: "Inventário recusado: o estoque não mudou.",
   cancelado: "Inventário cancelado.",
 } as const;
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 
 type Item = {
   variante_id: string; tipo: string; sistema_quantidade: number | null; contado_quantidade: number | null; contados: string[] | null;

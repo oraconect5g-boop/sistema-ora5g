@@ -1,5 +1,6 @@
 "use client";
 
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { useMemo, useState } from "react";
 
 import { ErroDaPlanilha, LIMITES_DA_PLANILHA, type Planilha } from "../../../lib/importacao/csv";
@@ -11,7 +12,7 @@ import {
 import { ERROS_DOS_MARKETPLACES, textoDoProblemaDoMarketplace } from "../../../lib/marketplaces/regras";
 import { colunaExcel } from "../../../lib/xlsx";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const opcao = "flex min-h-11 items-center gap-2 rounded-xl border border-borda px-3 text-sm has-[:checked]:border-acao has-[:checked]:bg-acao-clara";
 const TIPOS_ACEITOS = ".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });

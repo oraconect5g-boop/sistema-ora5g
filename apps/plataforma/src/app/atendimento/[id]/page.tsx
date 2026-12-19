@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { randomUUID } from "node:crypto";
 
 import { ArrowLeft, CircleCheck, Clock, History, Megaphone, MessagesSquare, Store, Tag, Target, UserRound } from "lucide-react";
@@ -23,7 +24,7 @@ import { CamposDoModelo, consentiu, type ModeloDaCaixa } from "../componentes";
 export const metadata: Metadata = { title: "Conversa do WhatsApp" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const OK = {
   respondida: "Resposta na fila: o WhatsApp oficial manda em instantes.", modelo: "Modelo na fila: o WhatsApp oficial manda em instantes.",
   assumida: "A conversa agora é sua.", devolvida: "A conversa voltou para a fila da loja.", atribuida: "A conversa passou para outra pessoa.",
