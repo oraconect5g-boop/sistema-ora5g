@@ -11,12 +11,14 @@
 // O Next não escolhe o despachante do fetch (só os agentes de http e https), então trocar o global vale para
 // todo fetch do servidor. A classe vem do despachante que o próprio Node criou: o pacote "undici" não é
 // dependência do projeto.
-const DESPACHANTE_GLOBAL = Symbol.for("undici.globalDispatcher.1");
+const DESPACHANTE_LEGADO = Symbol.for("undici.globalDispatcher.1");
+const DESPACHANTE_ATUAL = Symbol.for("undici.globalDispatcher.2");
 
 /** Quanto tempo a conexão parada fica aberta: menos da metade dos 400 s em que o Supabase fecha a dele. */
 export const CONEXAO_PARADA_MS = 180_000;
 
-type ClasseDoDespachante = new (opcoes: { keepAliveTimeout: number; keepAliveMaxTimeout: number }) => object;
+type ClasseDoDespachante = new (opcoes: { keepAliveTimeout: number; keepAliveMaxTimeout: number; allowH2: boolean }) => object;
+type ClasseDoAdaptador = new (despachante: object) => object;
 
 /**
  * Troca o despachante global do fetch por outro da mesma classe, que mantém a conexão parada aberta por `ms`.
@@ -28,11 +30,21 @@ export async function manterConexoesAbertas(ms: number = CONEXAO_PARADA_MS): Pro
     // O despachante global só existe depois do primeiro fetch; "data:" não vai à rede.
     await (await fetch("data:,")).arrayBuffer();
     const global = globalThis as unknown as Record<symbol, unknown>;
-    const atual = global[DESPACHANTE_GLOBAL];
+    const chave = global[DESPACHANTE_ATUAL] === undefined ? DESPACHANTE_LEGADO : DESPACHANTE_ATUAL;
+    const atual = global[chave];
     const Classe: unknown = typeof atual === "object" && atual !== null ? atual.constructor : undefined;
     if (typeof Classe !== "function" || Classe.name !== "Agent") return false;
     // O teto (keepAliveMaxTimeout) vale se um dia o outro lado passar a sugerir um tempo maior que o nosso.
-    global[DESPACHANTE_GLOBAL] = new (Classe as ClasseDoDespachante)({ keepAliveTimeout: ms, keepAliveMaxTimeout: ms });
+    // O Undici do Node 26 negocia HTTP/2 por padrão. Mantém o HTTP/1.1 do ADR-010.
+    const novo = new (Classe as ClasseDoDespachante)({ keepAliveTimeout: ms, keepAliveMaxTimeout: ms, allowH2: false });
+    if (chave === DESPACHANTE_ATUAL) {
+      // No Node 26, o Undici mantém a interface antiga por meio de um adaptador do agente atual.
+      const legado = global[DESPACHANTE_LEGADO];
+      const Adaptador: unknown = typeof legado === "object" && legado !== null ? legado.constructor : undefined;
+      if (typeof Adaptador !== "function" || Adaptador.name !== "Dispatcher1Wrapper") return false;
+      global[DESPACHANTE_LEGADO] = new (Adaptador as ClasseDoAdaptador)(novo);
+    }
+    global[chave] = novo;
     return true;
   } catch {
     return false;
