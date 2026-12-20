@@ -244,7 +244,7 @@ async function montarMundo() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Catálogo das 109 funções. Cada chamada usa argumentos válidos, para a recusa vir do controle de
+// Catálogo das funções expostas. Cada chamada usa argumentos válidos, para a recusa vir do controle de
 // acesso e não de um parâmetro errado. "A": alvos da loja A (do vendedorAB); "B": da loja B.
 //   identidade: os 9 atacantes sem acesso válido, sempre contra os alvos da loja A;
 //   outraOrganizacao: dono de outra rede, contra a loja A (omitido onde a função só age no
@@ -1200,6 +1200,18 @@ const CASOS: Record<string, Caso> = {
   "os_abrir(jsonb,text)": {
     A: () => ["select public.os_abrir($1::jsonb, 'ataque:os:0001')", [JSON.stringify({ cliente: alvo.clienteA, aparelho: "Aparelho intruso", imei: IMEI_INTRUSO, defeito: "Defeito intruso", estado: "Estado intruso" })]],
   },
+  "os_tecnicos_disponiveis()": {
+    leitura: true, A: () => ["select * from public.os_tecnicos_disponiveis()", []],
+  },
+  "os_encaminhar(uuid,uuid,uuid,text)": {
+    A: () => ["select public.os_encaminhar($1, $2, $3, null)", [alvo.osA, ids.assistencia, ids.tecnico]],
+    B: () => ["select public.os_encaminhar($1, $2, $3, null)", [alvo.osB, ids.assistencia, ids.tecnico]],
+  },
+  "os_atribuir_tecnico(uuid,uuid)": {
+    A: () => ["select public.os_atribuir_tecnico($1, $2)", [alvo.osA, ids.tecnico]],
+    B: () => ["select public.os_atribuir_tecnico($1, $2)", [alvo.osB, ids.tecnico]],
+    semPermissao: true,
+  },
   "os_custodia(uuid,text,uuid,text)": {
     A: () => ["select public.os_custodia($1, 'enviar_ao_tecnico', $2, null)", [alvo.osA, ids.assistencia]], B: () => ["select public.os_custodia($1, 'enviar_ao_tecnico', $2, null)", [alvo.osB, ids.assistencia]],
   },
@@ -1811,7 +1823,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(330);
+    expect(expostas).toHaveLength(333);
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {
@@ -1836,6 +1848,29 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
       { f: "whatsapp_aviso_receber(text,text,text)", gatilho: false },
     ]);
   });
+});
+
+it("a lista de técnicos disponíveis mostra apenas os da rede da loja do turno", async () => {
+  const outraAssistencia = randomUUID();
+  await db.query(
+    `insert into public.unidades (id, organizacao_id, empresa_id, codigo, nome, tipo)
+     values ($1, $2, $3, 'assistencia-x', 'Assistência X', 'assistencia')`,
+    [outraAssistencia, ids.outraOrganizacao, ids.outraEmpresa],
+  );
+  const outroTecnico = ids.semVinculo;
+  await db.query(
+    `insert into public.vinculos (usuario_id, organizacao_id, papel, escopo, unidade_id, inicio)
+     values ($1, $2, 'tecnico', 'unidade', $3, now() - interval '1 day')`,
+    [outroTecnico, ids.outraOrganizacao, outraAssistencia],
+  );
+  const listar = async (usuario: string, loja: string) => {
+    const sessao = await naLoja(usuario, loja);
+    return (await comoUsuario(db, sessao, () => db.query(
+      "select assistencia_id, tecnico_id from public.os_tecnicos_disponiveis()",
+    ), { criarSessao: false })).rows;
+  };
+  expect(await listar(ids.vendedorA, ids.lojaA)).toEqual([{ assistencia_id: ids.assistencia, tecnico_id: ids.tecnico }]);
+  expect(await listar(ids.donoOutraOrg, ids.lojaOutraOrg)).toEqual([{ assistencia_id: outraAssistencia, tecnico_id: outroTecnico }]);
 });
 
 describe("cada função recusa quem não tem acesso", () => {
