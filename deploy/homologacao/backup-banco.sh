@@ -154,7 +154,7 @@ apagados=0
 for arquivo in "$PASTA"/banco-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*; do
   [ -f "$arquivo" ] || continue
   dia="${arquivo##*/banco-}"
-  if [[ "$dia" =~ ^[0-9-]+\.(dump(\.sha256)?|contagens\.tsv)$ && "${dia:0:10}" < "$limite" ]]; then
+  if [[ "$dia" =~ ^[0-9-]+\.(dump(\.sha256)?|contagens\.tsv|conjunto\.sha256)$ && "${dia:0:10}" < "$limite" ]]; then
     rm -f -- "$arquivo"
     apagados=$((apagados + 1))
   fi

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ensaio de restauração das cópias LOCAIS (ORA-QUAL-005). Nunca grava nada no Supabase nem no Storage.
-#   bash deploy/homologacao/testar-restauracao.sh [fotos|banco]      (sem argumento: as duas partes)
+#   bash deploy/homologacao/testar-restauracao.sh [fotos|banco|tudo]  (padrão: geração conjunta com inventário conciliado)
 # Fotos: confere a cópia mais recente de ~/backups/fotos contra o manifesto (o sha256 de cada arquivo), restaura numa
 # pasta temporária e compara byte a byte; a pasta temporária é apagada no fim.
 # Banco: restaura a cópia mais recente de ~/backups/banco num Postgres de TESTE, dado por ORA_RESTAURO_DB_URL (no ambiente
@@ -20,6 +20,7 @@ ARQUIVO_ENV="${ORA_BACKUP_ENV:-$HOME/homologacao/backup.env}"
 # O projeto do Supabase que o site usa (ora5g-dev; docs/ESTADO_ATUAL_E_PASSAGEM.md): nunca é alvo de restauração.
 PROJETO_DO_SITE=qgnbeuugklzzcevdzrvg
 source "$(dirname -- "$0")/backup-tabelas.sh"
+source "$(dirname -- "$0")/backup-conjunto.sh"
 PARTE="${1:-tudo}"
 LIMPAR=()
 trap 'rm -rf -- "${LIMPAR[@]}"' EXIT
@@ -64,31 +65,34 @@ achar() {
 versao_de() { "$1" --version 2>/dev/null | grep -oE '[0-9]+' | head -n 1 || true; }
 
 testar_fotos() {
-  local raiz="$BACKUP/fotos" copia="" c restauro inicio=$SECONDS
-  for c in "$raiz"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]; do
-    if [ -f "$c/manifesto.tsv" ]; then copia="$c"; fi
-  done
+  local raiz="$BACKUP/fotos" copia="${1:-}" c restauro inicio=$SECONDS
+  if [ -z "$copia" ]; then
+    for c in "$raiz"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]; do
+      if [ -f "$c/manifesto.tsv" ]; then copia="$c"; fi
+    done
+  fi
   if [ -z "$copia" ]; then
     echo "fotos: falta uma cópia em $raiz (o backup-fotos.sh grava a primeira)."
     return 2
   fi
   echo "fotos: a cópia de ${copia##*/}"
-  if ! python3 "$(dirname -- "$0")/conferir-manifesto-fotos.py" "$copia"; then
-    echo "fotos: NÃO CONFERE."
-    return 1
-  fi
   restauro="$(mktemp -d "$raiz/.restauro.XXXXXX")" || return 1
   LIMPAR+=("$restauro")
-  if ! cp -R -- "$copia/." "$restauro/" || ! diff -rq -- "$copia" "$restauro" >/dev/null; then
+  if [ -L "$copia" ] || ! cp -R -- "$copia/." "$restauro/" || ! diff -rq -- "$copia" "$restauro" >/dev/null; then
     echo "fotos: NÃO CONFERE: falha na restauração ou diferença de conteúdo."
     return 1
   fi
+  if ! python3 "$(dirname -- "$0")/conferir-manifesto-fotos.py" "$restauro"; then
+    echo "fotos: NÃO CONFERE."
+    return 1
+  fi
+  FOTOS_RESTAURADAS="$restauro"
   echo "fotos: restaurados numa pasta temporária e comparados byte a byte: 0 diferenças ($((SECONDS - inicio)) s)"
   echo "fotos: CONFERE."
 }
 
 testar_banco() {
-  local pasta="$BACKUP/banco" dump="" d url_restauro url_origem baixo p faltando=() vazio log tabela linhas restaurado diferentes=0 inicio
+  local pasta="$BACKUP/banco" dump="${1:-}" d url_restauro url_origem baixo p faltando=() vazio log tabela linhas restaurado diferentes=0 inicio
   local -A ALVO=() ORIGEM=()
   if [ -e "$ARQUIVO_ENV" ] && { [ ! -f "$ARQUIVO_ENV" ] || [ ! -O "$ARQUIVO_ENV" ] || [ "$(stat -c '%a' "$ARQUIVO_ENV")" != 600 ]; }; then
     echo "banco: nada foi feito. O $ARQUIVO_ENV guarda a senha do banco e tem de ser um arquivo só seu, com permissão 600 (chmod 600 $ARQUIVO_ENV)."
@@ -125,9 +129,7 @@ testar_banco() {
     done
   fi
 
-  for d in "$pasta"/banco-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9]*.dump; do
-    if [ -f "$d" ]; then dump="$d"; fi
-  done
+  [ -n "$dump" ] || dump="$(ultimo_dump "$pasta")"
   [ -n "$dump" ] || faltando+=("uma cópia do banco em $pasta (o backup-banco.sh grava a primeira)")
   if [ -n "$dump" ] && { [ ! -f "$dump.sha256" ] || [ ! -f "${dump%.dump}.contagens.tsv" ]; }; then
     faltando+=("o sha256 e a contagem da cópia ${dump##*/} (o backup-banco.sh grava os dois juntos)")
@@ -201,22 +203,43 @@ testar_banco() {
     fi
   done < "${dump%.dump}.contagens.tsv"
   [ -s "$log" ] || rm -f -- "$log"
-  unset PGPASSWORD
   if [ "$diferentes" -gt 0 ]; then
     echo "banco: NÃO CONFERE: $diferentes tabelas principais com a contagem diferente da cópia."
     return 1
   fi
+  if [ "$PARTE" = tudo ]; then
+    # Uma linha JSON por objeto. Caracteres especiais não podem confundir a comparação dos caminhos.
+    if ! "$PSQL" -XAtq --no-password -v ON_ERROR_STOP=1 -c "select json_build_array(bucket_id, name, metadata->>'size', to_jsonb(o)->>'updated_at') from storage.objects o" < /dev/null |
+        python3 "$(dirname -- "$0")/conferir-manifesto-fotos.py" "$FOTOS_RESTAURADAS" --objetos; then
+      echo "conjunto: NÃO CONFERE: inventário do banco e das fotos divergente ou indisponível."
+      return 1
+    fi
+  fi
+  unset PGPASSWORD
   echo "banco: CONFERE (tempo da restauração: $((SECONDS - inicio)) s)."
 }
 
 case "$PARTE" in
-  fotos | banco | tudo) ;;
-  *) echo "Uso: bash $0 [fotos|banco]   (sem argumento: as duas partes)" >&2; exit 2 ;;
+  fotos) testar_fotos ;;
+  banco) testar_banco ;;
+  tudo)
+    dump="$(ultimo_dump "$BACKUP/banco")"
+    if [ -z "$dump" ]; then echo "conjunto: falta uma cópia do banco."; exit 2; fi
+    nome="${dump##*/banco-}"
+    dia="${nome:0:10}"
+    copia="$BACKUP/fotos/$dia"
+    par="${dump%.dump}.conjunto.sha256"
+    if [ ! -f "$par" ] || [ ! -f "$copia/manifesto.tsv" ] || [ -e "$copia.parcial" ]; then
+      echo "conjunto: NÃO CONFERE: falta o par completo da geração ${dump##*/}."
+      exit 1
+    fi
+    testar_fotos "$copia"
+    if ! assinatura_conjunto "$dump" "$FOTOS_RESTAURADAS" | cmp -s -- "$par" -; then
+      echo "conjunto: NÃO CONFERE: o dump e o manifesto das fotos não pertencem ao par registrado."
+      exit 1
+    fi
+    testar_banco "$dump"
+    echo "conjunto: CONFERE (${dump##*/})."
+    ;;
+  *) echo "Uso: bash $0 [fotos|banco|tudo]" >&2; exit 2 ;;
 esac
-r_fotos=0
-r_banco=0
-if [ "$PARTE" != banco ]; then testar_fotos || r_fotos=$?; fi
-if [ "$PARTE" != fotos ]; then testar_banco || r_banco=$?; fi
-if [ "$r_fotos" = 1 ] || [ "$r_banco" = 1 ]; then exit 1; fi
-if [ "$r_fotos" = 2 ] || [ "$r_banco" = 2 ]; then exit 2; fi
-exit 0

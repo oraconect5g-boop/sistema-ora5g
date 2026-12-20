@@ -30,6 +30,8 @@ psql() {
   printf 'psql %s\n' "$sql" >> "$SIMULA_PASTA/comandos"
   case "$sql" in
     *pg_class*) echo "$SIMULA_TABELAS_NO_ALVO" ;;
+    "select json_build_array(bucket_id, name,"*" from storage.objects o")
+      cat "$SIMULA_PASTA/objetos.jsonl" ;;
     "select count(*) from "*)
       awk -F'\t' -v t="${sql#select count(\*) from }" '$1 == t { print $2; achou = 1 } END { exit !achou }' "$SIMULA_PASTA/no-alvo.tsv" ;;
     *) return 1 ;;

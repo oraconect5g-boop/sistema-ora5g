@@ -4,9 +4,10 @@
 // a contagem e a retenção de 14 dias saem certos; e que a restauração recusa o banco de origem e o projeto do site antes de
 // se conectar, exige um banco de teste vazio e confere a contagem. Nada de rede nem de banco de verdade.
 import { spawnSync } from "node:child_process";
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -196,5 +197,94 @@ describe("testar-restauracao.sh banco", () => {
     expect(mexido.status).toBe(1);
     expect(mexido.saida).toContain("cópia corrompida");
     expect(comandos()).not.toContain("--dbname");
+  }, 60_000);
+});
+
+// O executor de Storage é substituído por uma cópia de disco com os mesmos nomes de saída.
+// A gravação do vínculo, a seleção do par e a conciliação passam pelos scripts de operação.
+describe("testar-restauracao.sh tudo", () => {
+  function prepararConjunto() {
+    preparar([`ORA_BACKUP_DB_URL=${ORIGEM}`, `ORA_RESTAURO_DB_URL=${TESTE}`]);
+    const simula = join(raiz, "simula");
+    const objetos: [string, string][] = [["produtos", "azul/foto.png"], ["os", "peça.png"]];
+    const registrarObjetos = (itens: [string, string][], tamanho = 1) =>
+      writeFileSync(join(simula, "objetos.jsonl"), itens.map(([bucket, nome]) => JSON.stringify([bucket, nome, tamanho, null])).join("\n") + "\n");
+    registrarObjetos(objetos);
+    writeFileSync(join(simula, "copia.sql"), copiaSql.replace("COPY storage.objects (id, nome) FROM stdin;\n",
+      "COPY storage.objects (id, nome) FROM stdin;\n1\tum\n2\tdois\n"));
+    writeFileSync(join(simula, "no-alvo.tsv"), noAlvo({ "storage.objects": objetos.length }));
+    const banco = rodar("backup-banco.sh", []);
+    expect(banco.status, banco.saida).toBe(0);
+
+    const dia = diaDe(new Date());
+    const pasta = join(raiz, "backups", "fotos", dia);
+    const origem = join(simula, "fotos");
+    const linhas = [
+      `# Cópia das fotos e documentos do Storage (ORA-QUAL-005), feita em ${dia}T12:00:00Z: 2 arquivos, 0 falhas.`,
+      "caminho\ttamanho\tsha256\tdata",
+    ];
+    for (const [bucket, nome] of objetos) {
+      const arquivo = join(origem, bucket, nome);
+      mkdirSync(dirname(arquivo), { recursive: true });
+      writeFileSync(arquivo, "x");
+      linhas.push(`${bucket}/${nome}\t1\t${createHash("sha256").update("x").digest("hex")}\t-`);
+    }
+    writeFileSync(join(origem, "manifesto.tsv"), linhas.join("\n") + "\n");
+    const worker = join(raiz, "homologacao", "plataforma", "apps", "worker", "src");
+    mkdirSync(worker, { recursive: true });
+    writeFileSync(join(worker, "executar-backup-fotos.ts"),
+      `require("node:fs").cpSync(${JSON.stringify(origem)}, ${JSON.stringify(pasta)}, { recursive: true });`);
+    const fotos = rodar("backup-fotos.sh", []);
+    expect(fotos.status, fotos.saida).toBe(0);
+    return { pasta, registrarObjetos };
+  }
+
+  it("confere o par gravado e reprova um caminho trocado mesmo com a mesma contagem", () => {
+    const { registrarObjetos } = prepararConjunto();
+    const aprovado = rodar("testar-restauracao.sh", []);
+    expect(aprovado.status, aprovado.saida).toBe(0);
+    expect(aprovado.saida).toContain("2 objetos no banco, 2 arquivos no manifesto; 0 sem arquivo e 0 sem objeto no banco.");
+    expect(aprovado.saida).toContain("conjunto: CONFERE");
+    registrarObjetos([["produtos", "azul/foto.png"], ["os", "peça.png"]], 2);
+    const alterado = rodar("testar-restauracao.sh", ["tudo"]);
+    expect(alterado.status).toBe(1);
+    expect(alterado.saida).toContain("2 objetos com tamanho ou data diferentes");
+    registrarObjetos([["outro", "azul/foto.png"], ["os", "peça.png"]]);
+    const trocado = rodar("testar-restauracao.sh", ["tudo"]);
+    expect(trocado.status).toBe(1);
+    expect(trocado.saida).toContain("1 sem arquivo e 1 sem objeto no banco");
+  }, 60_000);
+
+  it("reprova fotos de outro dia, uma tentativa parcial e geração sem vínculo antes de restaurar o banco", () => {
+    const { pasta } = prepararConjunto();
+    renameSync(pasta, join(dirname(pasta), "2000-01-01"));
+    mkdirSync(`${pasta}.parcial`);
+    const parcial = rodar("testar-restauracao.sh", ["tudo"]);
+    expect(parcial.status).toBe(1);
+    expect(parcial.saida).toContain("falta o par completo");
+    expect(rodar("testar-restauracao.sh", ["fotos"]).status).toBe(0);
+    renameSync(join(dirname(pasta), "2000-01-01"), pasta);
+    expect(rodar("testar-restauracao.sh", ["tudo"]).status).toBe(1);
+    rmSync(`${pasta}.parcial`, { recursive: true });
+    const banco = join(raiz, "backups", "banco");
+    const [vinculo] = readdirSync(banco).filter((nome) => nome.endsWith(".conjunto.sha256"));
+    if (!vinculo) throw new Error("vínculo da cópia não foi criado");
+    rmSync(join(banco, vinculo));
+    expect(rodar("testar-restauracao.sh", ["tudo"]).status).toBe(1);
+    expect(comandos()).not.toContain("--dbname");
+    expect(rodar("testar-restauracao.sh", ["banco"]).status).toBe(0);
+  }, 60_000);
+
+  it("recusa outro manifesto completo no mesmo dia e uma consulta de objetos que falha", () => {
+    const { pasta } = prepararConjunto();
+    rmSync(join(raiz, "simula", "objetos.jsonl"));
+    const consulta = rodar("testar-restauracao.sh", ["tudo"]);
+    expect(consulta.status).toBe(1);
+    expect(consulta.saida).toContain("inventário do banco e das fotos divergente ou indisponível");
+    const manifesto = join(pasta, "manifesto.tsv");
+    writeFileSync(manifesto, readFileSync(manifesto, "utf8").replace("T12:00:00Z", "T13:00:00Z"));
+    const trocado = rodar("testar-restauracao.sh", ["tudo"]);
+    expect(trocado.status).toBe(1);
+    expect(trocado.saida).toContain("não pertencem ao par registrado");
   }, 60_000);
 });

@@ -15,7 +15,23 @@ mkdir -p "$LOGS"
 exec 9>"$BASE/.trava-backup-fotos"
 flock -n 9 || { echo "backup das fotos já em andamento" >&2; exit 1; }
 [ -f "$VERSAO/apps/worker/src/executar-backup-fotos.ts" ] || { echo "executor das fotos ausente" >&2; exit 2; }
+source "$(dirname -- "$0")/backup-conjunto.sh"
+RAIZ="$(realpath -m -- "${ORA_BACKUP_DIR:-$HOME/backups}")"
+# Fixa a geração do banco ANTES de copiar as fotos. Um dump concorrente só participa do próximo ciclo.
+dump="$(ultimo_dump "$RAIZ/banco")"
+dia="$(date +%F)"
 cd "$VERSAO"
-env -i HOME="$HOME" PATH="$HOME/.local/bin:$PATH" NODE_OPTIONS="--dns-result-order=ipv4first" \
-  NODE_EXTRA_CA_CERTS="${NODE_EXTRA_CA_CERTS:-}" ORA_PASTA_AMBIENTE="$VERSAO/apps/worker" ORA_BACKUP_DIR="${ORA_BACKUP_DIR:-$HOME/backups}" \
+ambiente_fuso=()
+if [ -n "${TZ:-}" ]; then ambiente_fuso+=("TZ=$TZ"); fi
+env -i "${ambiente_fuso[@]}" HOME="$HOME" PATH="$HOME/.local/bin:$PATH" NODE_OPTIONS="--dns-result-order=ipv4first" \
+  NODE_EXTRA_CA_CERTS="${NODE_EXTRA_CA_CERTS:-}" ORA_PASTA_AMBIENTE="$VERSAO/apps/worker" ORA_BACKUP_DIR="$RAIZ" \
   node apps/worker/src/executar-backup-fotos.ts >>"$LOGS/backup-fotos.log" 2>&1 8>&- 9>&-
+
+# Sem dump do ciclo, a cópia avulsa continua disponível no modo fotos.
+if [[ "${dump##*/}" == banco-"$dia"-* ]] && [ "$dia" = "$(date +%F)" ]; then
+  par="${dump%.dump}.conjunto.sha256"
+  temporario="$(mktemp "$RAIZ/banco/.conjunto.XXXXXXXX")"
+  trap 'rm -f -- "$temporario"' EXIT
+  assinatura_conjunto "$dump" "$RAIZ/fotos/$dia" > "$temporario"
+  mv -- "$temporario" "$par"
+fi
