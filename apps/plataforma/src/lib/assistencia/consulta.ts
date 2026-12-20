@@ -87,7 +87,7 @@ export type OrcamentoDaOs = {
 };
 /** Peça do estoque usada na OS (L12d), com o nome e o SKU da variação. */
 export type PecaDaOs = {
-  id: string; variante_id: string; nome: string; sku: string; quantidade: number; em_nome_do_tecnico: boolean; observacao: string | null;
+  id: string; unidade_id: string; variante_id: string; nome: string; sku: string; quantidade: number; em_nome_do_tecnico: boolean; observacao: string | null;
   registrado_por: string; registrado_em: string; devolvida_em: string | null; devolvida_por: string | null; motivo_devolucao: string | null;
 };
 /** A venda que cobrou o conserto (L12c). O número vem da venda, quando quem vê pode lê-la, ou da trilha da OS. */
@@ -128,7 +128,7 @@ export async function lerOrdem(supabase: Cliente, id: string, tecnico?: string):
     // L12c, lida à parte do mesmo jeito: num banco sem a cobrança, a OS continua aparecendo.
     supabase.from("ordens_servico").select("venda_id, cobrada_em").eq("id", id).maybeSingle(),
     // L12d, lida à parte do mesmo jeito.
-    supabase.from("os_pecas").select("id, variante_id, quantidade, em_nome_do_tecnico, observacao, registrado_por, registrado_em, devolvida_em, devolvida_por, motivo_devolucao")
+    supabase.from("os_pecas").select("id, unidade_id, variante_id, quantidade, em_nome_do_tecnico, observacao, registrado_por, registrado_em, devolvida_em, devolvida_por, motivo_devolucao")
       .eq("os_id", id).order("registrado_em"),
   ]);
   if (eventos.error || fotos.error) {

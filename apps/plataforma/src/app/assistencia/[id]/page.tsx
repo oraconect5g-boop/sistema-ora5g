@@ -18,6 +18,7 @@ import { assistenciasDaRede, lerOrdem, tecnicosDisponiveis, type TecnicoDisponiv
 import {
   ACESSORIOS, atrasada, CANAIS_DE_RESPOSTA, ERROS_DA_OS, EVENTOS, LINHAS_DE_PECAS, LOCAIS, PASSOS, SERVICOS, SITUACOES, SITUACOES_DO_ORCAMENTO, type Passo, type ServicoDaOs,
 } from "../../../lib/assistencia/regras";
+import { unidadesParaEstorno } from "../../../lib/assistencia/permissoes-da-os";
 import { brl } from "../../../lib/formato";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../../lib/parametros";
 import { configuracaoSupabase } from "../../../lib/supabase/configuracao";
@@ -81,9 +82,13 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
   const podeEnviar = aberta && os.local === "loja" && pela.loja && servico !== "concluido";
   const podeAtribuir = aberta && pela.gerencia && Boolean(os.assistencia_id) && !os.tecnico_responsavel_id
     && (os.local === "a_caminho_do_tecnico" || os.local === "com_tecnico");
-  const [assistencias, tecnicos] = await Promise.all([
+  const [assistencias, tecnicos, unidadesDeEstorno] = await Promise.all([
     podeEnviar ? assistenciasDaRede(supabase) : null,
     podeEnviar || podeAtribuir ? tecnicosDisponiveis(supabase) : null,
+    unidadesParaEstorno(aberta ? pecas ?? [] : [], os.assistencia_id, pela, async (unidadeDaPeca) => {
+      const { data, error } = await supabase.rpc("tem_permissao", { p_permissao: "os.gerir", p_unidade: unidadeDaPeca });
+      return !error && data === true;
+    }),
   ]);
   const configuracao = aberta && pela.loja && fotos.length < 8 ? configuracaoSupabase() : null;
 
@@ -121,7 +126,7 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
 
       {orcamentos && <CartaoDoOrcamento os={os} aberta={aberta} servico={servico} orcamentos={orcamentos} pela={pela} nomes={nomes} />}
 
-      {pecas && <CartaoDasPecas os={os} aberta={aberta} servico={servico} pecas={pecas} pela={pela} nomes={nomes} />}
+      {pecas && <CartaoDasPecas os={os} aberta={aberta} servico={servico} pecas={pecas} pela={pela} nomes={nomes} unidadesDeEstorno={unidadesDeEstorno} />}
 
       {cobranca && (pronta || cobrada || os.situacao === "entregue") && <CartaoDaCobranca os={os} cobranca={cobranca} pronta={pronta} aprovado={aprovado} pelaLoja={pela.loja} />}
 
@@ -394,12 +399,11 @@ function CartaoDaCobranca({ os, cobranca, pronta, aprovado, pelaLoja }: {
 
 // L12d (ORA-OS-006): a peça sai do estoque da assistência só ligada à OS, registrada pelo técnico (ou pela gerência em
 // nome dele) com o aparelho com ele e o conserto aprovado; a que não foi usada volta, uma vez, com o motivo.
-function CartaoDasPecas({ os, aberta, servico, pecas, pela, nomes }: {
-  os: OrdemDeServico; aberta: boolean; servico: ServicoDaOs | null; pecas: PecaDaOs[];
+function CartaoDasPecas({ os, aberta, servico, pecas, pela, nomes, unidadesDeEstorno }: {
+  os: OrdemDeServico; aberta: boolean; servico: ServicoDaOs | null; pecas: PecaDaOs[]; unidadesDeEstorno: ReadonlySet<string>;
   pela: { loja: boolean; gerencia: boolean; tecnico: boolean }; nomes: Record<string, string>;
 }) {
   const podeUsar = aberta && os.local === "com_tecnico" && (servico === "aprovado" || servico === "concluido") && (pela.tecnico || pela.gerencia);
-  const podeDevolver = aberta && (pela.tecnico || pela.gerencia);
   const emNome = !pela.tecnico;
   if (pecas.length === 0 && !podeUsar) return null;
   return (
@@ -415,7 +419,7 @@ function CartaoDasPecas({ os, aberta, servico, pecas, pela, nomes }: {
             </p>
             <p className="mt-1 text-xs text-suave">{`Registrada em ${quando(p.registrado_em)} por ${nomes[p.registrado_por] ?? "—"}${p.em_nome_do_tecnico ? " (em nome do técnico)" : ""}${p.observacao ? `: ${p.observacao}` : ""}`}</p>
             {p.devolvida_em && <p className="mt-1 text-xs text-suave">{`Devolvida em ${quando(p.devolvida_em)} por ${nomes[p.devolvida_por ?? ""] ?? "—"}: ${p.motivo_devolucao ?? ""}`}</p>}
-            {podeDevolver && !p.devolvida_em && (
+            {!p.devolvida_em && unidadesDeEstorno.has(p.unidade_id) && (
               <details className="mt-2">
                 <summary className="cursor-pointer text-xs font-semibold text-acao">Devolver ao estoque (não foi usada)</summary>
                 <form action={devolverPeca} className="mt-2 flex flex-wrap items-end gap-2">

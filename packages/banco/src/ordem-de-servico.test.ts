@@ -778,6 +778,38 @@ describe("peças da assistência ligadas à OS (L12d, ORA-OS-006)", () => {
     expect(await codigo(tecnico, DEVOLVER_PECA, [usada.id, "Sobrou"])).toBe("22023");
   });
 
+  it("após nova remessa, o estorno exige mandato sobre a assistência que forneceu a peça", async () => {
+    const loja = await naLoja(ids.vendedorAB, ids.lojaB);
+    const gerente = await naLoja(ids.gerenteB, ids.lojaB);
+    const dono = await naLoja(ids.dono, ids.lojaB);
+    const { tela } = await pecaNaAssistencia();
+    const { id, tecnico } = await aprovadaComOTecnico(loja);
+    const usada = await valor<{ id: string }>(tecnico, USAR, [id, tela, 2, null, chave("peca")]);
+    // Na remessa original a gerência da loja continua representando a assistência.
+    const outra = await valor<{ id: string }>(tecnico, USAR, [id, tela, 1, null, chave("peca")]);
+    expect(await valor(gerente, DEVOLVER_PECA, [outra.id, "Peça não utilizada"])).toBe(true);
+    const destino = randomUUID();
+    await db.query("insert into public.unidades (id, organizacao_id, empresa_id, codigo, nome, tipo) values ($1,$2,$3,'destino','Assistência de destino','assistencia')",
+      [destino, ids.organizacao, ids.empresa]);
+    await vincularTecnico(ids.semVinculo, destino);
+    const responsavel = await naLoja(ids.semVinculo, destino);
+    await valor(tecnico, PASSO, [id, "tecnico_devolveu", null, null]);
+    await valor(loja, PASSO, [id, "loja_recebeu", null, null]);
+    await valor(loja, ENCAMINHAR, [id, destino, ids.semVinculo, null]);
+    await valor(responsavel, PASSO, [id, "tecnico_recebeu", null, null]);
+    for (const sessao of [responsavel, gerente]) {
+      expect(await codigo(sessao, DEVOLVER_PECA, [usada.id, "Conferência da devolução"])).toBe("42501");
+    }
+    expect(await saldo(ids.assistencia, tela)).toBe(3);
+    expect(await saldo(destino, tela)).toBe(0);
+    expect((await db.query("select devolvida_em, estorno_movimento_id from public.os_pecas where id=$1", [usada.id])).rows)
+      .toEqual([{ devolvida_em: null, estorno_movimento_id: null }]);
+    expect(await valor(dono, DEVOLVER_PECA, [usada.id, "Devolução conferida na origem"])).toBe(true);
+    expect(await valor(dono, DEVOLVER_PECA, [usada.id, "Devolução conferida na origem"])).toBe(false);
+    expect(await saldo(ids.assistencia, tela)).toBe(5);
+    expect(await saldo(destino, tela)).toBe(0);
+  });
+
   it("recusas: o vendedor e a outra loja não registram peça; sem aprovação; quantidade; aparelho ou serviço não saem como peça", async () => {
     const { tela } = await pecaNaAssistencia();
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
