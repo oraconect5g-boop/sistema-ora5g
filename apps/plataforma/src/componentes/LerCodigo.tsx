@@ -13,7 +13,10 @@ import { identificadorDosCodigos } from "../lib/catalogo/termos";
 // aparelho tem vários códigos (o EAN do produto, o número de série): a câmera passa pelos outros até achar o IMEI, e no campo
 // entra só o número. É o que a conferência do que chegou numa transferência usa.
 type Detector = { detect: (fonte: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
-type ConstrutorDeDetector = new (opcoes: { formats: string[] }) => Detector;
+type ConstrutorDeDetector = {
+  new (opcoes: { formats: string[] }): Detector;
+  getSupportedFormats?: () => Promise<string[]>;
+};
 const FORMATOS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"];
 const construtor = () => (globalThis as unknown as { BarcodeDetector?: ConstrutorDeDetector }).BarcodeDetector;
 const SEM_SUPORTE = "Este aparelho não lê código pela câmera no navegador. Digite o número ou use um leitor USB/Bluetooth.";
@@ -28,8 +31,21 @@ export function LerCodigo({ alvo, enviar = true, identificador = false }: { alvo
     if (!aberto || aviso || !Construtor) return;
     let ativo = true;
     let fluxo: MediaStream | null = null;
-    const detector = new Construtor({ formats: FORMATOS });
     (async () => {
+      let detector: Detector;
+      try {
+        const suportados = Construtor.getSupportedFormats ? await Construtor.getSupportedFormats() : FORMATOS;
+        if (!ativo) return;
+        const formats = FORMATOS.filter((formato) => suportados.includes(formato));
+        if (!formats.length) {
+          setAviso(SEM_SUPORTE);
+          return;
+        }
+        detector = new Construtor({ formats });
+      } catch {
+        if (ativo) setAviso(SEM_SUPORTE);
+        return;
+      }
       try {
         const recebido = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
         if (!ativo || !video.current) {
@@ -56,7 +72,7 @@ export function LerCodigo({ alvo, enviar = true, identificador = false }: { alvo
           await new Promise((r) => setTimeout(r, 250));
         }
       } catch {
-        setAviso("Não deu para abrir a câmera. Confira a permissão do navegador ou digite o número.");
+        if (ativo) setAviso("Não deu para abrir a câmera. Confira a permissão do navegador ou digite o número.");
       }
     })();
     return () => { ativo = false; fluxo?.getTracks().forEach((t) => t.stop()); };
