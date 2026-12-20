@@ -129,3 +129,53 @@ it("libera a câmera concedida após fechar, sem iniciar o vídeo", async () => 
   expect(stop).toHaveBeenCalledTimes(1);
   expect(tela.video.play).not.toHaveBeenCalled();
 });
+
+it("após três erros seguidos de leitura avisa uma vez e preserva o campo", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const ler = vi.fn().mockRejectedValue(new Error("Falha do detector"));
+  const { campo, stop } = preparar(class { detect = ler; });
+  const fechar = tela.efeito();
+  try {
+    await vi.advanceTimersByTimeAsync(250);
+    expect(ler).toHaveBeenCalledTimes(2);
+    expect(tela.aviso).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(ler).toHaveBeenCalledTimes(3);
+    expect(tela.aviso).toHaveBeenCalledTimes(1);
+    expect(tela.aviso).toHaveBeenCalledWith(expect.stringContaining("Digite o código ou use um leitor USB/Bluetooth"));
+    expect(campo.value).toBe("anterior");
+    expect(campo.form.requestSubmit).not.toHaveBeenCalled();
+  } finally { fechar?.(); vi.useRealTimers(); }
+  expect(stop).toHaveBeenCalledTimes(1);
+});
+
+it("um quadro vazio lido com sucesso interrompe a sequência de falhas e permite ler o próximo código", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const falha = new Error("Falha temporária");
+  const ler = vi.fn().mockRejectedValueOnce(falha).mockRejectedValueOnce(falha).mockResolvedValueOnce([])
+    .mockRejectedValueOnce(falha).mockRejectedValueOnce(falha).mockResolvedValue([{ rawValue: "SKU-7" }]);
+  const { campo } = preparar(class { detect = ler; });
+  const fechar = tela.efeito();
+  try {
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(ler).toHaveBeenCalledTimes(6);
+    expect(tela.aviso).not.toHaveBeenCalled();
+    expect(campo.value).toBe("SKU-7");
+    expect(campo.form.requestSubmit).toHaveBeenCalledTimes(1);
+  } finally { fechar?.(); vi.useRealTimers(); }
+});
+
+it("ignora a falha da leitura em curso depois de fechar o diálogo", async () => {
+  const leitura = Promise.withResolvers<{ rawValue: string }[]>();
+  const ler = vi.fn(() => leitura.promise);
+  const { campo, stop } = preparar(class { detect = ler; });
+  const fechar = tela.efeito();
+  await setImmediate();
+  expect(ler).toHaveBeenCalledOnce();
+  fechar?.();
+  leitura.reject(new Error("Leitura cancelada"));
+  await setImmediate();
+  expect(tela.aviso).not.toHaveBeenCalled();
+  expect(campo.form.requestSubmit).not.toHaveBeenCalled();
+  expect(stop).toHaveBeenCalledOnce();
+});

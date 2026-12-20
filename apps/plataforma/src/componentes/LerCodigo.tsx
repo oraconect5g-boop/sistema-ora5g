@@ -55,8 +55,20 @@ export function LerCodigo({ alvo, enviar = true, identificador = false }: { alvo
         fluxo = recebido;
         video.current.srcObject = fluxo;
         await video.current.play();
+        let falhasSeguidas = 0;
         while (ativo && video.current) {
-          const achados = await detector.detect(video.current).catch(() => []);
+          let achados: Awaited<ReturnType<Detector["detect"]>> = [];
+          try {
+            achados = await detector.detect(video.current);
+            falhasSeguidas = 0; // Um quadro válido, mesmo sem código, mostra que a leitura voltou.
+          } catch {
+            if (!ativo) return;
+            falhasSeguidas++;
+            if (falhasSeguidas >= 3) {
+              setAviso("A câmera não conseguiu ler a imagem. Digite o código ou use um leitor USB/Bluetooth.");
+              return;
+            }
+          }
           if (!ativo) return;
           const lido = identificador ? identificadorDosCodigos(achados.map((a) => a.rawValue)) : achados[0]?.rawValue?.trim();
           if (lido) {
@@ -86,7 +98,7 @@ export function LerCodigo({ alvo, enviar = true, identificador = false }: { alvo
       </button>
       {aberto && (
         <div role="dialog" aria-modal="true" aria-label="Ler código pela câmera" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/80 p-4">
-          {aviso ? <p className="max-w-sm rounded-xl bg-white p-4 text-sm">{aviso}</p>
+          {aviso ? <p role="alert" className="max-w-sm rounded-xl bg-white p-4 text-sm">{aviso}</p>
             : <video ref={video} muted playsInline className="max-h-[60vh] w-full max-w-md rounded-xl bg-black" />}
           <p className="text-sm text-white">{aviso ? "" : identificador ? "Aponte para o código do IMEI (no chip, o do ICCID)." : "Aponte para o código de barras ou o QR."}</p>
           <button type="button" onClick={() => setAberto(false)} className="inline-flex min-h-11 items-center gap-1 rounded-botao bg-white px-4 text-sm font-semibold">
