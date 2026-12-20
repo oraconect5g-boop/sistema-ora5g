@@ -48,6 +48,7 @@ describe("abertura da OS: o formulário", () => {
     expect(erroDaOs({ code: "22023", message: "A ordem de serviço já foi ao técnico: devolva o aparelho" })).toBe("ja_foi");
     expect(erroDaOs({ code: "22023", message: "Esta ordem de serviço já tem 8 fotos" })).toBe("fotos_demais");
     expect(erroDaOs({ code: "22023", message: "Informe o motivo" })).toBe("motivo");
+    expect(erroDaOs({ code: "22023", message: "O orçamento vigente é de outro responsável: registre uma nova proposta e a aprovação do cliente" })).toBe("nova_aprovacao");
     expect(erroDaOs({ code: "57014" })).toBe("falha");
   });
 });

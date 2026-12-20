@@ -13,7 +13,7 @@ const ORG = "00000000-0000-4000-8000-00000000e103";
 
 type Linha = Record<string, unknown>;
 const cenario = vi.hoisted(() => ({
-  unidade: "", permissoes: new Set<string>(),
+  unidade: "", permissoes: new Set<string>(), permissoesPorUnidade: new Map<string, Set<string>>(),
   tabelas: {} as Record<string, Record<string, unknown>[]>,
   erros: {} as Record<string, { code: string }>,
   chamadas: [] as { nome: string; argumentos: Record<string, unknown> }[],
@@ -56,7 +56,11 @@ class Consulta {
 const supabase = {
   from: (nome: string) => new Consulta(nome),
   rpc: async (nome: string, argumentos: Record<string, unknown> = {}) => {
-    if (nome === "tem_permissao") return { data: cenario.permissoes.has(String(argumentos.p_permissao)), error: null };
+    if (nome === "tem_permissao") {
+      const unidade = String(argumentos.p_unidade ?? cenario.unidade);
+      const permissoes = unidade === cenario.unidade ? cenario.permissoes : cenario.permissoesPorUnidade.get(unidade);
+      return { data: permissoes?.has(String(argumentos.p_permissao)) ?? false, error: null };
+    }
     cenario.chamadas.push({ nome, argumentos });
     return cenario.respostas[nome] ?? { data: null, error: { code: "PGRST202" } };
   },
@@ -125,6 +129,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   cenario.unidade = LOJA;
   cenario.permissoes = new Set(["os.abrir"]);
+  cenario.permissoesPorUnidade.clear();
   cenario.erros = {};
   cenario.chamadas = [];
   cenario.respostas = { os_assistencias: { data: [{ id: ASSISTENCIA, nome: "Assistência central" }], error: null } };
@@ -387,7 +392,7 @@ describe("orçamento na OS (L12b)", () => {
     cenario.unidade = LOJA;
     cenario.permissoes = new Set(["os.abrir", "os.gerir"]);
     expect(await tela()).toContain("Registrar o orçamento (em nome do técnico)");
-    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aguardando_cliente" })];
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aguardando_cliente", orcamento_do_responsavel: true })];
     cenario.tabelas.os_orcamentos = [orcamento()];
     cenario.permissoes = new Set(["os.abrir"]);
     t = await tela();
@@ -399,7 +404,7 @@ describe("orçamento na OS (L12b)", () => {
   });
 
   it("aprovado: o técnico conclui; a resposta registrada aparece com o canal; banco sem o orçamento, o cartão some e a OS continua", async () => {
-    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aprovado" })];
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aprovado", orcamento_do_responsavel: true })];
     cenario.tabelas.os_orcamentos = [orcamento({ situacao: "aprovado", resposta_canal: "whatsapp", respondido_por: EU, respondido_em: "2026-11-14T16:00:00Z", resposta_observacao: "Pode fazer" })];
     cenario.unidade = ASSISTENCIA;
     cenario.permissoes = new Set(["os.orcar"]);
@@ -413,6 +418,48 @@ describe("orçamento na OS (L12b)", () => {
     const semTabela = await tela();
     expect(semTabela).toContain("OS nº 42");
     expect(semTabela).not.toContain("Orçamento nº");
+  });
+
+  it("orçamento pendente de outra atribuição avisa o técnico antes do formulário e permite à gerência conferir a proposta", async () => {
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aguardando_cliente", orcamento_do_responsavel: false })];
+    cenario.unidade = ASSISTENCIA;
+    cenario.permissoes = new Set(["os.orcar"]);
+    cenario.tabelas.os_orcamentos = []; // A consulta do técnico recebeu apenas o histórico a que ele tem acesso.
+    const tecnico = await tela();
+    expect(tecnico).toContain("Há um orçamento da atribuição anterior aguardando o cliente");
+    expect(tecnico).not.toContain("Nenhum orçamento ainda");
+    expect(tecnico).not.toContain("Registrar o orçamento");
+    cenario.unidade = LOJA;
+    cenario.permissoes = new Set(["os.abrir", "os.gerir"]);
+    cenario.tabelas.os_orcamentos = [orcamento()];
+    const gerencia = await tela();
+    expect(gerencia).toContain("Registrar a resposta");
+    expect(gerencia).toContain("Registrar o orçamento (em nome do técnico)");
+  });
+
+  it("a aprovação de outra atribuição permite nova proposta e mantém conclusão e consumo bloqueados", async () => {
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aprovado", orcamento_do_responsavel: false })];
+    cenario.unidade = ASSISTENCIA;
+    cenario.permissoes = new Set(["os.orcar"]);
+    // O técnico ainda lê uma aprovação sua mais antiga, cujo escopo não autoriza o trabalho vigente.
+    cenario.tabelas.os_orcamentos = [orcamento({ situacao: "aprovado" })];
+    const t = await tela();
+    expect(t).toContain("A aprovação é de um orçamento da atribuição anterior");
+    expect(t).toContain("Registrar o orçamento");
+    expect(t).not.toContain("Conserto concluído");
+    expect(t).not.toContain("Registrar peça usada");
+  });
+
+  it("banco anterior ao indicador mantém o andamento visível e informa a falta de confirmação", async () => {
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aprovado" })];
+    cenario.semColunas.add("orcamento_do_responsavel");
+    cenario.unidade = ASSISTENCIA;
+    cenario.permissoes = new Set(["os.orcar"]);
+    const t = await tela();
+    expect(t).toContain("Aprovado pelo cliente");
+    expect(t).toContain("Não foi possível confirmar a qual atribuição pertence o orçamento vigente");
+    expect(t).not.toContain("Conserto concluído");
+    expect(t).not.toContain("Registrar peça usada");
   });
 
   it("as ações do orçamento mandam ao banco o que foi lido e voltam com a mensagem certa", async () => {
@@ -562,11 +609,11 @@ describe("peças da assistência na OS (L12d)", () => {
   const CHAVE = "00000000-0000-4000-8000-00000000f401";
   const tela = async () => texto(await Detalhe({ params: Promise.resolve({ id: OS }), searchParams: Promise.resolve({}) }) as ReactElement);
   const peca = (extra: Linha = {}) => ({
-    id: PECA, os_id: OS, variante_id: TELA, quantidade: 1, em_nome_do_tecnico: false, observacao: null, registrado_por: EU, registrado_em: "2026-11-14T15:30:00Z",
+    id: PECA, os_id: OS, unidade_id: ASSISTENCIA, variante_id: TELA, quantidade: 1, em_nome_do_tecnico: false, observacao: null, registrado_por: EU, registrado_em: "2026-11-14T15:30:00Z",
     devolvida_em: null, devolvida_por: null, motivo_devolucao: null, ...extra,
   });
   const comOTecnico = () => {
-    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aprovado" })];
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aprovado", orcamento_do_responsavel: true })];
     cenario.tabelas.os_pecas = [peca()];
     cenario.tabelas.variantes = [{ id: TELA, sku: "PEC-TELA-A15", nome: "Tela A15 original" }];
   };
@@ -601,6 +648,22 @@ describe("peças da assistência na OS (L12d)", () => {
     t = await tela();
     expect(t).toContain("OS nº 42");
     expect(t).not.toContain("Peças do estoque");
+  });
+
+  it("na transferência, só a gerência com mandato na assistência anterior pode devolver a peça daquela unidade", async () => {
+    const anterior = "00000000-0000-4000-8000-0000000000de";
+    comOTecnico();
+    cenario.tabelas.os_pecas = [peca({ unidade_id: anterior })];
+    cenario.unidade = ASSISTENCIA;
+    cenario.permissoes = new Set(["os.orcar"]);
+    const tecnico = await tela();
+    expect(tecnico).toContain("1 × Tela A15 original");
+    expect(tecnico).not.toContain("Devolver ao estoque");
+    cenario.unidade = LOJA;
+    cenario.permissoes = new Set(["os.abrir", "os.gerir"]);
+    expect(await tela()).not.toContain("Devolver ao estoque");
+    cenario.permissoesPorUnidade.set(anterior, new Set(["os.gerir"]));
+    expect(await tela()).toContain("Devolver ao estoque (não foi usada)");
   });
 
   it("as ações: a peça pelo SKU (sem diferença de maiúsculas), a quantidade e os erros do banco; a devolução com o motivo", async () => {

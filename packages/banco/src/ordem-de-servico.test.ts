@@ -351,6 +351,7 @@ const orcamentos = async (id: string) =>
 
 
 const ENCAMINHAR = "select public.os_encaminhar($1,$2,$3,$4) as v";
+const ESCOPO_ORCAMENTO = "select orcamento_do_responsavel as v from public.ordens_servico where id=$1";
 const ATRIBUIR = "select public.os_atribuir_tecnico($1,$2) as v";
 
 async function vincularTecnico(usuario: string, unidade: string) {
@@ -444,6 +445,7 @@ describe("T12 individual — responsabilidade por OS e orçamento", () => {
     expect(await comoLinhas(b, "select id from public.os_eventos where tipo='orcamento'")).toEqual([]);
     expect(await comoLinhas(loja, "select id from public.os_orcamentos")).toEqual([{ id: primeira.id }]);
     await valor(b, PASSO, [id, "tecnico_recebeu", null, null]);
+    expect(await valor(b, ESCOPO_ORCAMENTO, [id])).toBe(false);
     // A nova proposta não substitui silenciosamente a pendência de outro responsável.
     expect(await codigo(b, ORCAR, [id, JSON.stringify(orcamento()), chave()])).toBe("22023");
     expect(await valor(loja, RESPONDER, [primeira.id, "recusado", "loja", "Resposta do primeiro orçamento"])).toBe(true);
@@ -451,6 +453,69 @@ describe("T12 individual — responsabilidade por OS e orçamento", () => {
     const segunda = await valor<{id: string}>(b, ORCAR, [id, JSON.stringify(orcamento()), chave()]);
     expect(await comoLinhas(b, "select id from public.os_orcamentos")).toEqual([{ id: segunda.id }]);
     expect(await comoLinhas(loja, "select id from public.os_orcamentos order by numero")).toEqual([{ id: primeira.id }, { id: segunda.id }]);
+  });
+});
+
+describe("orçamento vigente após troca de responsável", () => {
+  async function transferir(loja: Sessao, anterior: Sessao, proximo: Sessao, id: string) {
+    await valor(anterior, PASSO, [id, "tecnico_devolveu", null, null]);
+    await valor(loja, PASSO, [id, "loja_recebeu", null, null]);
+    await valor(loja, ENCAMINHAR, [id, ids.assistencia, proximo.usuario, null]);
+    await valor(proximo, PASSO, [id, "tecnico_recebeu", null, null]);
+  }
+
+  it("uma aprovação anterior não libera serviço ou peças; a proposta do responsável atual precisa de resposta", async () => {
+    const loja = await naLoja(ids.vendedorA, ids.lojaA);
+    const gerencia = await naLoja(ids.dono, ids.lojaA);
+    const { id, tecnico: primeiro } = await aprovadaComOTecnico(loja);
+    await vincularTecnico(ids.semVinculo, ids.assistencia);
+    const segundo = await naLoja(ids.semVinculo, ids.assistencia);
+    const { tela } = await pecaNaAssistencia();
+    expect(await valor(primeiro, ESCOPO_ORCAMENTO, [id])).toBe(true);
+
+    for (const [anterior, atual] of [[primeiro, segundo], [segundo, primeiro]] as const) {
+      await transferir(loja, anterior, atual, id);
+      // No retorno ao primeiro técnico já existe uma proposta histórica própria aprovada.
+      // Nenhuma das aprovações substitui a do orçamento vigente do atual responsável.
+      expect(await valor(atual, ESCOPO_ORCAMENTO, [id])).toBe(false);
+      expect(await servico(id)).toBe("aprovado");
+      for (const sessao of [atual, gerencia]) {
+        expect(await codigo(sessao, CONCLUIR, [id, "Conferido na bancada"])).toBe("22023");
+        expect(await codigo(sessao, USAR, [id, tela, 1, "Conferido na bancada", chave("peca")])).toBe("22023");
+      }
+      expect(await saldo(ids.assistencia, tela)).toBe(5);
+      const proposta = await valor<{ id: string }>(atual, ORCAR, [id, JSON.stringify(orcamento()), chave()]);
+      expect(await valor(atual, ESCOPO_ORCAMENTO, [id])).toBe(true);
+      expect(await servico(id)).toBe("aguardando_cliente");
+      expect(await codigo(atual, CONCLUIR, [id, null])).toBe("22023");
+      expect(await valor(loja, RESPONDER, [proposta.id, "aprovado", "loja", null])).toBe(true);
+    }
+    expect((await orcamentos(id)).map(o => o.situacao)).toEqual(["aprovado", "aprovado", "aprovado"]);
+    expect((await comoLinhas(primeiro, "select numero from public.os_orcamentos where os_id=$1", [id]))).toHaveLength(2);
+    expect(await valor(primeiro, USAR, [id, tela, 1, null, chave("peca")])).toMatchObject({ repetida: false });
+    expect(await saldo(ids.assistencia, tela)).toBe(4);
+    expect(await valor(primeiro, CONCLUIR, [id, null])).toBe(true);
+  });
+
+  it("a gerência pode substituir uma pendência em nome do novo técnico, sem registrar resposta fictícia do cliente", async () => {
+    const loja = await naLoja(ids.vendedorA, ids.lojaA);
+    const gerencia = await naLoja(ids.dono, ids.lojaA);
+    const { id, tecnico } = await comOTecnico(loja);
+    const antiga = await valor<{ id: string }>(tecnico, ORCAR, [id, JSON.stringify(orcamento()), chave()]);
+    await vincularTecnico(ids.semVinculo, ids.assistencia);
+    const atual = await naLoja(ids.semVinculo, ids.assistencia);
+    await transferir(loja, tecnico, atual, id);
+    expect(await valor(atual, ESCOPO_ORCAMENTO, [id])).toBe(false);
+    expect(await comoLinhas(atual, "select id from public.os_orcamentos where os_id=$1", [id])).toEqual([]);
+    const nova = await valor<{ id: string }>(gerencia, ORCAR,
+      [id, JSON.stringify(orcamento({ observacao: "Novo técnico confirmou a proposta por ligação" })), chave()]);
+    expect(await valor(atual, ESCOPO_ORCAMENTO, [id])).toBe(true);
+    expect(await comoLinhas(atual, "select id from public.os_orcamentos where os_id=$1", [id])).toEqual([{ id: nova.id }]);
+    expect(await comoLinhas(loja, "select situacao, respondido_em from public.os_orcamentos where id=$1", [antiga.id]))
+      .toEqual([{ situacao: "substituido", respondido_em: null }]);
+    expect(await codigo(atual, CONCLUIR, [id, null])).toBe("22023");
+    expect(await valor(loja, RESPONDER, [nova.id, "aprovado", "loja", null])).toBe(true);
+    expect(await valor(atual, CONCLUIR, [id, null])).toBe(true);
   });
 });
 

@@ -18,7 +18,7 @@ import { assistenciasDaRede, lerOrdem, tecnicosDisponiveis, type TecnicoDisponiv
 import {
   ACESSORIOS, atrasada, CANAIS_DE_RESPOSTA, ERROS_DA_OS, EVENTOS, LINHAS_DE_PECAS, LOCAIS, PASSOS, SERVICOS, SITUACOES, SITUACOES_DO_ORCAMENTO, type Passo, type ServicoDaOs,
 } from "../../../lib/assistencia/regras";
-import { unidadesParaEstorno } from "../../../lib/assistencia/permissoes-da-os";
+import { acoesDoOrcamento, avisoDaAtribuicao, unidadesParaEstorno } from "../../../lib/assistencia/permissoes-da-os";
 import { brl } from "../../../lib/formato";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../../lib/parametros";
 import { configuracaoSupabase } from "../../../lib/supabase/configuracao";
@@ -69,10 +69,11 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
       </MoldeReal>
     );
   }
-  const { os, eventos, fotos, nomes, servico, orcamentos, cobranca, pecas } = leitura;
+  const { os, eventos, fotos, nomes, servico, orcamentoDoResponsavel, orcamentos, cobranca, pecas } = leitura;
   const daLoja = os.unidade_id === unidade;
   const pela = { loja: daLoja && Boolean(abrir), gerencia: daLoja && Boolean(gerir), tecnico: os.assistencia_id === unidade && os.tecnico_responsavel_id === sessao.usuario.id && Boolean(orcar) };
   const aberta = os.situacao === "aberta";
+  const acoes = acoesDoOrcamento(servico, orcamentoDoResponsavel, aberta && os.local === "com_tecnico", pela);
   const voltouDoTecnico = eventos.some((e) => e.tipo === "recebida_na_loja");
   const foiAoTecnico = eventos.some((e) => e.tipo === "enviada_ao_tecnico");
   // L12c: o conserto pronto na loja é cobrado no PDV e só depois entregue; a OS cobrada só sai pela entrega.
@@ -124,9 +125,9 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
         </Cartao>
       )}
 
-      {orcamentos && <CartaoDoOrcamento os={os} aberta={aberta} servico={servico} orcamentos={orcamentos} pela={pela} nomes={nomes} />}
+      {orcamentos && <CartaoDoOrcamento os={os} aberta={aberta} servico={servico} orcamentos={orcamentos} pela={pela} nomes={nomes} acoes={acoes} aviso={avisoDaAtribuicao(servico, orcamentoDoResponsavel)} />}
 
-      {pecas && <CartaoDasPecas os={os} aberta={aberta} servico={servico} pecas={pecas} pela={pela} nomes={nomes} unidadesDeEstorno={unidadesDeEstorno} />}
+      {pecas && <CartaoDasPecas os={os} podeUsar={acoes.podeUsarPeca} pecas={pecas} pela={pela} nomes={nomes} unidadesDeEstorno={unidadesDeEstorno} />}
 
       {cobranca && (pronta || cobrada || os.situacao === "entregue") && <CartaoDaCobranca os={os} cobranca={cobranca} pronta={pronta} aprovado={aprovado} pelaLoja={pela.loja} />}
 
@@ -271,19 +272,19 @@ function ProximosPassos({ os, pela, foiAoTecnico, assistencias, tecnicos, servic
   return <div className="grid gap-3 sm:grid-cols-2">{passos}</div>;
 }
 
-function CartaoDoOrcamento({ os, aberta, servico, orcamentos, pela, nomes }: {
+function CartaoDoOrcamento({ os, aberta, servico, orcamentos, pela, nomes, acoes, aviso }: {
   os: OrdemDeServico; aberta: boolean; servico: ServicoDaOs | null; orcamentos: OrcamentoDaOs[];
+  acoes: Pick<ReturnType<typeof acoesDoOrcamento>, "podeOrcar" | "podeConcluir">; aviso: string | null;
   pela: { loja: boolean; gerencia: boolean; tecnico: boolean }; nomes: Record<string, string>;
 }) {
   const vigente = orcamentos.find((o) => o.situacao === "aguardando_cliente");
-  const comOTecnico = aberta && os.local === "com_tecnico";
-  const podeOrcar = comOTecnico && servico !== "concluido" && (pela.tecnico || pela.gerencia);
-  const podeConcluir = comOTecnico && servico === "aprovado" && (pela.tecnico || pela.gerencia);
+  const { podeOrcar, podeConcluir } = acoes;
   const emNome = !pela.tecnico;
   return (
     <Cartao className="mt-4" titulo="Orçamento" icone={ClipboardList}
       subtitulo={servico ? `${SERVICOS[servico]}: nada é consertado sem a resposta do cliente registrada` : "Nada é consertado sem a resposta do cliente registrada"}>
-      {orcamentos.length === 0 && <p className="text-sm text-suave">{`Nenhum orçamento ainda.${aberta && os.local !== "com_tecnico" ? " O orçamento é feito com o aparelho com o técnico." : ""}`}</p>}
+      {aviso && <Aviso tom="aviso">{aberta ? aviso : "O último orçamento pertence a uma atribuição anterior ou sem confirmação."}</Aviso>}
+      {!aviso && orcamentos.length === 0 && <p className="text-sm text-suave">{`Nenhum orçamento ainda.${aberta && os.local !== "com_tecnico" ? " O orçamento é feito com o aparelho com o técnico." : ""}`}</p>}
       <ul className="space-y-3">
         {orcamentos.map((o) => (
           <li key={o.id} className="rounded-xl border border-borda px-4 py-3 text-sm">
@@ -399,11 +400,10 @@ function CartaoDaCobranca({ os, cobranca, pronta, aprovado, pelaLoja }: {
 
 // L12d (ORA-OS-006): a peça sai do estoque da assistência só ligada à OS, registrada pelo técnico (ou pela gerência em
 // nome dele) com o aparelho com ele e o conserto aprovado; a que não foi usada volta, uma vez, com o motivo.
-function CartaoDasPecas({ os, aberta, servico, pecas, pela, nomes, unidadesDeEstorno }: {
-  os: OrdemDeServico; aberta: boolean; servico: ServicoDaOs | null; pecas: PecaDaOs[]; unidadesDeEstorno: ReadonlySet<string>;
+function CartaoDasPecas({ os, podeUsar, pecas, pela, nomes, unidadesDeEstorno }: {
+  os: OrdemDeServico; podeUsar: boolean; pecas: PecaDaOs[]; unidadesDeEstorno: ReadonlySet<string>;
   pela: { loja: boolean; gerencia: boolean; tecnico: boolean }; nomes: Record<string, string>;
 }) {
-  const podeUsar = aberta && os.local === "com_tecnico" && (servico === "aprovado" || servico === "concluido") && (pela.tecnico || pela.gerencia);
   const emNome = !pela.tecnico;
   if (pecas.length === 0 && !podeUsar) return null;
   return (

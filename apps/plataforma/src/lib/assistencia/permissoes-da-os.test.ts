@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { unidadesParaEstorno } from "./permissoes-da-os";
+import { acoesDoOrcamento, avisoDaAtribuicao, unidadesParaEstorno } from "./permissoes-da-os";
 
 describe("unidades de estoque que podem receber o estorno de uma OS aberta", () => {
   const pecas = [
@@ -27,5 +27,38 @@ describe("unidades de estoque que podem receber o estorno de uma OS aberta", () 
     const consulta = vi.fn(async () => true);
     expect(await unidadesParaEstorno(pecas, "atual", { tecnico: false, gerencia: false }, consulta)).toEqual(new Set());
     expect(consulta).not.toHaveBeenCalled();
+  });
+});
+
+describe("orçamento vigente após encaminhar a OS", () => {
+  const tecnico = { tecnico: true, gerencia: false };
+  const gerencia = { tecnico: false, gerencia: true };
+
+  it("uma proposta pendente de outra atribuição avisa antes de o técnico preencher o formulário", () => {
+    expect(avisoDaAtribuicao("aguardando_cliente", false)).toContain("atribuição anterior");
+    expect(acoesDoOrcamento("aguardando_cliente", false, true, tecnico)).toEqual({ podeOrcar: false, podeConcluir: false, podeUsarPeca: false });
+    expect(acoesDoOrcamento("aguardando_cliente", false, true, gerencia).podeOrcar).toBe(true);
+    expect(acoesDoOrcamento("aguardando_cliente", true, true, tecnico).podeOrcar).toBe(true);
+  });
+
+  it.each([tecnico, gerencia])("uma aprovação antiga exige nova proposta e resposta do cliente", (pela) => {
+    expect(avisoDaAtribuicao("aprovado", false)).toContain("nova aprovação");
+    expect(acoesDoOrcamento("aprovado", false, true, pela)).toEqual({ podeOrcar: true, podeConcluir: false, podeUsarPeca: false });
+    expect(acoesDoOrcamento("aprovado", true, true, pela)).toEqual({ podeOrcar: true, podeConcluir: true, podeUsarPeca: true });
+    expect(avisoDaAtribuicao("aprovado", true)).toBeNull();
+  });
+
+  it("trata recusa, conserto concluído e ausência de confirmação sem presumir aprovação", () => {
+    expect(acoesDoOrcamento("recusado", false, true, tecnico)).toEqual({ podeOrcar: true, podeConcluir: false, podeUsarPeca: false });
+    expect(acoesDoOrcamento("concluido", false, true, gerencia)).toEqual({ podeOrcar: false, podeConcluir: false, podeUsarPeca: false });
+    expect(acoesDoOrcamento("concluido", true, true, tecnico)).toEqual({ podeOrcar: false, podeConcluir: false, podeUsarPeca: true });
+    expect(acoesDoOrcamento("aprovado", null, true, tecnico)).toEqual({ podeOrcar: true, podeConcluir: false, podeUsarPeca: false });
+    expect(avisoDaAtribuicao("aprovado", null)).toContain("Não foi possível confirmar");
+  });
+
+  it("não libera trabalho fora da custódia do técnico ou sem mandato", () => {
+    const semAcoes = { podeOrcar: false, podeConcluir: false, podeUsarPeca: false };
+    expect(acoesDoOrcamento("aprovado", true, false, tecnico)).toEqual(semAcoes);
+    expect(acoesDoOrcamento("aprovado", true, true, { tecnico: false, gerencia: false })).toEqual(semAcoes);
   });
 });

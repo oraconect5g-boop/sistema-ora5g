@@ -16,6 +16,7 @@ let servidor: PostgresReal;
 let admin: pg.Client, c1: pg.Client, c2: pg.Client;
 let loja: Sessao, dono: Sessao, gerente: Sessao, tecnicoA: Sessao, tecnicoB: Sessao;
 let clienteId: string, antiga: string, semDono: string, propostaAntiga: string;
+let assinadaNoLegado: string, emNomeNoLegado: string, propostaEmNome: string;
 
 async function entrar(c: pg.Client, s: Sessao) {
   await c.query("begin");
@@ -68,12 +69,29 @@ beforeAll(async () => {
   await pela(tecnicoA,custodia,[antiga,"tecnico_recebeu",null]);
   const orcamento = {diagnostico:"Visor de teste",mao_de_obra:2500,pecas:[],prazo_dias:3};
   propostaAntiga = (await pela<{id:string}>(tecnicoA,"select public.os_orcar($1,$2::jsonb,$3) as v",[antiga,JSON.stringify(orcamento),randomUUID()])).id;
+  // Estas duas aprovações são registradas pelas RPCs antigas, quando ainda não existia
+  // tecnico_responsavel_id. A gerência só identifica o técnico da primeira OS depois da migração.
+  assinadaNoLegado = await abrirOrdem();
+  emNomeNoLegado = await abrirOrdem();
+  for (const [id, autor] of [[assinadaNoLegado, tecnicoA], [emNomeNoLegado, gerente]] as const) {
+    await pela(loja, custodia, [id, "enviar_ao_tecnico", ids.assistencia]);
+    await pela(tecnicoA, custodia, [id, "tecnico_recebeu", null]);
+    const proposta = await pela<{ id: string }>(autor, "select public.os_orcar($1,$2::jsonb,$3) as v",
+      [id, JSON.stringify({ ...orcamento, observacao: "Confirmação por ligação" }), randomUUID()]);
+    await pela(loja, "select public.os_responder_orcamento($1,'aprovado','loja',null) as v", [proposta.id]);
+    if (id === emNomeNoLegado) propostaEmNome = proposta.id;
+  }
   await admin.query("insert into public.vinculos(usuario_id,organizacao_id,papel,escopo,unidade_id,inicio) values ($1,$2,'tecnico','unidade',$3,now()-interval '1 day')",
     [ids.semVinculo,ids.organizacao,ids.assistencia]);
   tecnicoB = await naUnidade(ids.semVinculo, ids.assistencia);
   const restantes = migrations().filter(m => m.nome >= versao);
   expect(restantes[0]?.nome).toBe(versao);
-  for (const m of restantes) await admin.query(m.sql);
+  for (const m of restantes) {
+    await admin.query(m.sql);
+    if (m.nome === versao) {
+      expect(await pela(gerente, atribuir, [assinadaNoLegado, tecnicoA.usuario])).toBe(true);
+    }
+  }
 }, 120_000);
 
 afterEach(async () => {
@@ -99,6 +117,18 @@ it("mantém a proposta antiga com a loja e deixa à gerência a atribuição ind
   expect((await admin.query(
     "select registrado_por,diagnostico,mao_de_obra_centavos::int as valor from public.os_orcamentos where id=$1", [propostaAntiga])).rows)
     .toEqual([{registrado_por:tecnicoA.usuario,diagnostico:"Visor de teste",valor:2500}]);
+});
+
+it("reconhece a autoria individual demonstrada no legado e conserva a aprovação sem autoria com a loja", async () => {
+  const escopo = "select orcamento_do_responsavel as v from public.ordens_servico where id=$1";
+  expect(await pela(tecnicoA, escopo, [assinadaNoLegado])).toBe(true);
+  expect(await pela(gerente, escopo, [emNomeNoLegado])).toBe(false);
+  await expect(pela(gerente, "select public.os_concluir_servico($1,'Confirmação do serviço') as v", [emNomeNoLegado]))
+    .rejects.toMatchObject({ code: "22023" });
+  expect(await pela(gerente, atribuir, [emNomeNoLegado, tecnicoA.usuario])).toBe(true);
+  expect(await pela(tecnicoA, escopo, [emNomeNoLegado])).toBe(false);
+  expect(await pela(tecnicoA, "select count(*)::int as v from public.os_orcamentos where id=$1", [propostaEmNome])).toBe(0);
+  expect(await pela(loja, "select situacao as v from public.os_orcamentos where id=$1", [propostaEmNome])).toBe("aprovado");
 });
 
 async function disputar(sql: string, primeiro: unknown[], segundo: unknown[]) {

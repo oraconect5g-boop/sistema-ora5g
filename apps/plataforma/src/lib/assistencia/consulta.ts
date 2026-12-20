@@ -95,7 +95,7 @@ export type CobrancaDaOs = { vendaId: string | null; cobradaEm: string | null; v
 export type LeituraDaOs =
   | { estado: "ok"; os: OrdemDeServico; eventos: EventoDaOs[]; fotos: FotoDaOs[]; nomes: Record<string, string>;
       /** L12b: nulo quando o banco ainda não tem o orçamento (migration orcamento_da_os): a tela esconde o cartão, sem inventar. */
-      servico: ServicoDaOs | null; orcamentos: OrcamentoDaOs[] | null;
+      servico: ServicoDaOs | null; orcamentoDoResponsavel: boolean | null; orcamentos: OrcamentoDaOs[] | null;
       /** L12c: nulo quando o banco ainda não tem a cobrança (migration entrega_da_os): a tela esconde o cartão, sem inventar. */
       cobranca: CobrancaDaOs | null;
       /** L12d: nulo quando o banco ainda não tem as peças (migration pecas_da_os): a tela esconde o cartão. */
@@ -104,6 +104,13 @@ export type LeituraDaOs =
 
 const COLUNAS_DA_OS = "id, numero, organizacao_id, unidade_id, cliente_id, cliente_nome, contato_mascarado, aparelho, imei, numero_serie, defeito, estado_entrada, "
   + "acessorios, acessorios_obs, prazo, local, situacao, assistencia_id, tecnico_responsavel_id, aberta_por, aberta_em, atualizada_em, encerrada_em, motivo_encerramento";
+
+async function lerAndamento(supabase: Cliente, id: string) {
+  const atual = await supabase.from("ordens_servico").select("servico, orcamento_do_responsavel").eq("id", id).maybeSingle();
+  if (!atual.error || !SEM_COLUNA.has(atual.error.code)) return atual;
+  // Banco anterior ao indicador: mantém o andamento visível e deixa a autorização sem confirmação.
+  return supabase.from("ordens_servico").select("servico").eq("id", id).maybeSingle();
+}
 
 export async function lerOrdem(supabase: Cliente, id: string, tecnico?: string): Promise<LeituraDaOs> {
   let consulta = supabase.from("ordens_servico").select(COLUNAS_DA_OS).eq("id", id);
@@ -122,7 +129,7 @@ export async function lerOrdem(supabase: Cliente, id: string, tecnico?: string):
     supabase.from("os_eventos").select("id, tipo, local_de, local_para, observacao, em_nome_do_tecnico, usuario_id, ocorrido_em").eq("os_id", id).order("id"),
     supabase.from("os_fotos").select("id, caminho, enviada_em").eq("os_id", id).order("enviada_em").order("id"),
     // L12b, lidos à parte: num banco sem o orçamento, a coluna e a tabela faltam e a OS continua aparecendo.
-    supabase.from("ordens_servico").select("servico").eq("id", id).maybeSingle(),
+    lerAndamento(supabase, id),
     supabase.from("os_orcamentos").select("id, numero, diagnostico, pecas, mao_de_obra_centavos, pecas_centavos, total_centavos, prazo_dias, situacao, em_nome_do_tecnico, "
       + "observacao, registrado_por, registrado_em, resposta_canal, resposta_observacao, respondido_por, respondido_em").eq("os_id", id).order("numero", { ascending: false }),
     // L12c, lida à parte do mesmo jeito: num banco sem a cobrança, a OS continua aparecendo.
@@ -138,7 +145,8 @@ export async function lerOrdem(supabase: Cliente, id: string, tecnico?: string):
   const caminhos = fotos.data.map((f) => f.caminho);
   const assinadas = caminhos.length ? await supabase.storage.from("os").createSignedUrls(caminhos, 600) : { data: [], error: null };
   const urlDe = (caminho: string) => (assinadas.error ? null : assinadas.data?.find((a) => a.path === caminho && !a.error)?.signedUrl ?? null);
-  const daServico = servico.error ? null : (servico.data as { servico?: unknown } | null)?.servico;
+  const andamento = servico.error ? null : (servico.data as { servico?: unknown; orcamento_do_responsavel?: unknown } | null);
+  const daServico = andamento?.servico;
   const listaDeOrcamentos = orcamentos.error ? null : (orcamentos.data as unknown as OrcamentoDaOs[]);
   if ((servico.error && !SEM_COLUNA.has(servico.error.code)) || (orcamentos.error && !SEM_TABELA.has(orcamentos.error.code))) {
     console.error("assistência: falha ao ler o orçamento", { codigo: servico.error?.code ?? orcamentos.error?.code ?? null });
@@ -186,6 +194,7 @@ export async function lerOrdem(supabase: Cliente, id: string, tecnico?: string):
     estado: "ok", os: linha, eventos: eventos.data as EventoDaOs[],
     fotos: fotos.data.map((f) => ({ id: f.id, caminho: f.caminho, url: urlDe(f.caminho), enviada_em: f.enviada_em })), nomes,
     servico: ehServico(daServico) ? daServico : null, orcamentos: listaDeOrcamentos,
+    orcamentoDoResponsavel: typeof andamento?.orcamento_do_responsavel === "boolean" ? andamento.orcamento_do_responsavel : null,
     cobranca: daCobranca ? { vendaId: daCobranca.venda_id, cobradaEm: daCobranca.cobrada_em, vendaNumero, vendaVisivel } : null,
     pecas: listaDePecas,
   };

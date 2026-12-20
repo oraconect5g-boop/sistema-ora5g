@@ -6739,6 +6739,7 @@ export type Database = {
           motivo_encerramento: string | null
           numero: number
           numero_serie: string | null
+          orcamento_do_responsavel: boolean
           organizacao_id: string
           prazo: string | null
           servico: string
@@ -6771,6 +6772,7 @@ export type Database = {
           motivo_encerramento?: string | null
           numero?: never
           numero_serie?: string | null
+          orcamento_do_responsavel?: boolean
           organizacao_id: string
           prazo?: string | null
           servico?: string
@@ -6802,6 +6804,7 @@ export type Database = {
           motivo_encerramento?: string | null
           numero?: never
           numero_serie?: string | null
+          orcamento_do_responsavel?: boolean
           organizacao_id?: string
           prazo?: string | null
           servico?: string
