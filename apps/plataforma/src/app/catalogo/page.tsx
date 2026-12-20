@@ -9,6 +9,7 @@ import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { buscarNoCatalogo, filtroDoIdentificador, identificadorDigitado, termoDaBusca } from "../../lib/catalogo/busca";
+import { miniatura } from "../../lib/catalogo/foto-da-variante";
 import { nomeCurtoDoTipo } from "../../lib/catalogo/cadastro";
 import { consultarTelaDoCatalogo } from "../../lib/catalogo/tela";
 import { inteiroDoBanco } from "../../lib/dinheiro";
@@ -69,8 +70,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
   const assinadas = fotos.data.length
     ? await supabase.storage.from("produtos").createSignedUrls(fotos.data.map((f) => f.caminho), 3600)
     : { data: [], error: null };
-  if (assinadas.error) throw new FalhaDoServico("fotos");
-  const urlDe = new Map(assinadas.data.map((a) => [a.path, a.error ? null : a.signedUrl]));
+  const urlDe = new Map((assinadas.data ?? []).map((a) => [a.path, a.error ? null : a.signedUrl]));
   const fotoDe = (produto: string, variante: string | null) => fotos.data.find((f) => f.produto_id === produto && f.variante_id === variante);
   const disponivel = (variante: string) => {
     const s = saldos.data.find((x) => x.variante_id === variante);
@@ -97,7 +97,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
         {pendencias.data.length > 0 ? (
           <><ImageOff aria-hidden className="size-4 text-aviso" /> {pendencias.data.length} {pendencias.data.length === 1 ? "foto pendente" : "fotos pendentes"} ·{" "}
             <Link href={soPendentes ? "/catalogo" : "/catalogo?pendentes=1"} className="font-semibold text-acao hover:underline">{soPendentes ? "ver tudo" : "ver só os pendentes"}</Link></>
-        ) : <Selo tom="sucesso" ponto>todos os produtos com foto</Selo>}
+        ) : <Selo tom="sucesso" ponto>sem pendências de cadastro de foto</Selo>}
         {configuracao && <> · <Link href="/catalogo/lote" className="inline-flex items-center gap-1 font-semibold text-acao hover:underline"><Images aria-hidden className="size-4" /> fotos em lote</Link></>}
       </p>
       {maisProdutos && <Aviso tom="info" className="mt-3">Mostrando os primeiros {LIMITE} produtos{busca ? " desta busca; refine o termo" : "; use a busca"}.</Aviso>}
@@ -107,13 +107,13 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
           {lista.map((p) => {
             const doProduto = variantes.data.filter((v) => v.produto_id === p.id);
             const cores = new Set(doProduto.filter((v) => v.cor).map((v) => v.cor?.toLowerCase()));
-            const porCor = cores.size >= 2;
+            const comFotoPropria = doProduto.filter((v) => (cores.size >= 2 && v.cor) || fotoDe(p.id, v.id));
             const foto = fotoDe(p.id, null);
-            const rotulo = `${p.nome} (${doProduto[0]?.sku ?? "sem SKU"})`;
+            const rotulo = doProduto.length === 1 && !comFotoPropria.length ? `${p.nome} (${doProduto[0]?.sku})` : p.nome;
             return (
               <li key={p.id} className="space-y-3 py-4">
                 <div className="flex gap-3">
-                  <FotoAmpliavel url={foto ? (urlDe.get(foto.caminho) ?? null) : null} rotulo={rotulo} ilustracao={foto?.ilustracao ?? false} />
+                  <FotoAmpliavel {...miniatura(foto, urlDe)} rotulo={rotulo} />
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{p.nome}</p>
                     <p className="text-xs text-suave">{nomeCurtoDoTipo(p.tipo)}{!foto && " · sem foto do produto"}</p>
@@ -125,14 +125,14 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
                   </div>
                   {configuracao && <EnviarFoto supabaseUrl={configuracao.url} chavePublica={configuracao.chavePublica} organizacao={p.organizacao_id} produto={p.id} variante={null} rotulo={rotulo} />}
                 </div>
-                {porCor && (
+                {comFotoPropria.length > 0 && (
                   <ul className="grid gap-2 sm:grid-cols-2">
-                    {doProduto.filter((v) => v.cor).map((v) => {
+                    {comFotoPropria.map((v) => {
                       const daCor = fotoDe(p.id, v.id);
                       return (
                         <li key={v.id} className="flex items-center gap-2 rounded-xl bg-fundo p-2 text-xs">
-                          <FotoAmpliavel url={daCor ? (urlDe.get(daCor.caminho) ?? null) : null} rotulo={`${v.nome} (${v.sku})`} ilustracao={daCor?.ilustracao ?? false} />
-                          <span className="min-w-0 flex-1"><strong>{v.cor}</strong><span className="numeros block text-suave">{v.sku}</span>{!daCor && <span className="block text-aviso">cor sem foto própria</span>}</span>
+                          <FotoAmpliavel {...miniatura(daCor, urlDe)} rotulo={`${v.nome} (${v.sku})`} />
+                          <span className="min-w-0 flex-1"><strong>{v.cor || v.nome}</strong><span className="numeros block text-suave">{v.sku}</span>{!daCor && <span className="block text-aviso">cor sem foto própria</span>}</span>
                           {configuracao && <EnviarFoto supabaseUrl={configuracao.url} chavePublica={configuracao.chavePublica} organizacao={p.organizacao_id} produto={p.id} variante={v.id} rotulo={`${v.nome} (${v.sku})`} />}
                         </li>
                       );

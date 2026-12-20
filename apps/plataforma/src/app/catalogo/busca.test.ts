@@ -64,7 +64,7 @@ function catalogoTela(argumentos: { p_produtos: string[] | null; p_so_pendentes:
   const lista = achados.slice(0, argumentos.p_limite);
   const ids = new Set(lista.map((p) => p.id));
   return {
-    pendencias: [], mais: achados.length > lista.length, fotos: [], saldos: [],
+    pendencias: [], mais: achados.length > lista.length, fotos: tabelas.fotos_produto!.filter((f) => ids.has(f.produto_id)), saldos: [],
     produtos: lista.map(({ id, nome, tipo, organizacao_id }) => ({ id, nome, tipo, organizacao_id })),
     variantes: tabelas.variantes!.filter((v) => v.ativa !== false && ids.has(v.produto_id)).map(({ id, produto_id, sku, nome, cor }) => ({ id, produto_id, sku, nome, cor })),
   };
@@ -86,16 +86,18 @@ vi.mock("../../lib/acesso/sessao", () => ({
         }
         return { data: nome === "tem_permissao" ? false : [], error: null };
       },
-      storage: { from: () => ({ createSignedUrls: async () => ({ data: [], error: null }) }) },
+      storage: { from: () => ({ createSignedUrls: async () => ({ data: null, error: { message: "indisponível" } }) }) },
     },
   }),
 }));
 
+import { FotoAmpliavel } from "./FotoAmpliavel";
 import Catalogo from "./page";
 
 function texto(v: unknown): string {
   if (Array.isArray(v)) return v.map(texto).join(" ");
   if (typeof v === "string" || typeof v === "number") return String(v);
+  if (isValidElement<{ aviso?: string }>(v) && v.type === FotoAmpliavel) return v.props.aviso ?? "";
   if (isValidElement<{ children?: unknown }>(v)) return texto(v.props.children);
   return "";
 }
@@ -108,6 +110,19 @@ describe.each([["as leituras de antes", false], ["a leitura única do VEL-d", tr
     modo.consultaEstoque = true;
     modo.consultasSeriais = 0;
   });
+  it("mantém nome e SKU se a assinatura da foto própria de uma variante única falha", async () => {
+    tabelas.fotos_produto = [{ id: "f", produto_id: "p200", variante_id: "v200", caminho: "org/p200/v200/f.webp", ilustracao: false }];
+    try {
+      const resultado = await tela("ALVO-201");
+      expect(resultado).toContain("foto indisponível");
+      expect(resultado).toContain("ALVO-201");
+      expect(resultado).toContain("ZZ Produto alvo");
+      expect(resultado).toContain("sem foto do produto");
+    } finally {
+      tabelas.fotos_produto = [];
+    }
+  });
+
   it.each(["352099001700010", "35 2099.001-700028"])("IMEI inteiro principal ou secundário: %s", async (q) => {
     expect(await tela(q)).toContain("ALVO-201");
     expect(modo.consultasSeriais).toBe(1);

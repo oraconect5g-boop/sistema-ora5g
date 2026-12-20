@@ -24,6 +24,7 @@ import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../
 import { avisoDaReservaAtendida } from "../../lib/loja/reserva";
 import { soltarReservasDoSiteVencidas } from "../../lib/loja/reservas-vencidas";
 import { buscarNoCatalogo, filtroDoIdentificador, identificadorDigitado, termoDaBusca } from "../../lib/catalogo/busca";
+import { fotosDasVariantes } from "../../lib/catalogo/foto-da-variante";
 import { lerRestoDaRede } from "../../lib/estoque/rede";
 import { consultarTelaDoPdv } from "../../lib/vendas/pdv-tela";
 import { cartaoEspera, lerCartaoDaVenda, SITUACOES_DO_CARTAO, somasDoCartao } from "../../lib/vendas/cartao-asaas";
@@ -154,7 +155,11 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   const [saldos, disponiveis, fotos, precosLidos, restoDaRede] = await Promise.all([
     resultados.length ? supabase.from("estoque_saldos").select("variante_id, quantidade, reservado").eq("unidade_id", unidade).in("variante_id", resultados) : Promise.resolve({ data: [], error: null }),
     variantesDoCatalogo.length ? supabase.from("itens_serializados").select("id, variante_id, imei, iccid").eq("unidade_id", unidade).eq("situacao", "disponivel").eq("em_estoque", true).in("variante_id", variantesDoCatalogo.map((v) => v.id)).limit(40) : Promise.resolve({ data: [], error: null }),
-    produtoIds.length ? supabase.from("fotos_produto").select("produto_id, variante_id, caminho, ilustracao").in("produto_id", produtoIds).is("substituida_em", null) : Promise.resolve({ data: [], error: null }),
+    // Só os escopos exibidos: muitas cores irmãs poderiam cortar a foto certa no teto da API.
+    produtoIds.length ? supabase.from("fotos_produto").select("produto_id, variante_id, caminho, ilustracao")
+      .in("produto_id", produtoIds).is("substituida_em", null)
+      .or(["variante_id.is.null", ...variantes.map((v) => `variante_id.eq.${v.id}`)].join(","))
+      : Promise.resolve({ data: [], error: null }),
     resultados.length ? supabase.rpc("precos_vigentes", { p_variantes: resultados, p_unidade: unidade }) : Promise.resolve({ data: [], error: null }),
     fisicos.length ? lerRestoDaRede(supabase, fisicos, unidade) : Promise.resolve(null),
   ]);
@@ -164,14 +169,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   if (precosLidos.error) throw new FalhaDoServico("precos");
   const precos = new Map<string, number | null>((precosLidos.data ?? []).map((p) => [p.variante_id, centavosDoBanco(p.preco_centavos)]));
   // 4ª ida, só com foto: o endereço assinado de cada foto (o depósito das fotos é fechado).
-  const assinadas = fotos.data.length ? await supabase.storage.from("produtos").createSignedUrls(fotos.data.map((f) => f.caminho), 3600) : { data: [], error: null };
-  const urlDe = new Map((assinadas.data ?? []).map((a) => [a.path, a.error ? null : a.signedUrl]));
-
-  const fotoDaVariante = (id: string) => {
-    const v = variante(id);
-    const f = fotos.data.find((x) => x.variante_id === id) ?? fotos.data.find((x) => x.produto_id === v?.produto_id && x.variante_id === null);
-    return { url: f ? (urlDe.get(f.caminho) ?? null) : null, ilustracao: f?.ilustracao ?? false };
-  };
+  const fotoDaVariante = await fotosDasVariantes(supabase, variantes, fotos.data);
   const livre = (id: string) => {
     const s = (saldos.data ?? []).find((x) => x.variante_id === id);
     return s ? centavosDoBanco(s.quantidade) - centavosDoBanco(s.reservado) : 0;
@@ -280,13 +278,13 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                 if (!v) return null;
                 const tipo = tipoDe(id);
                 const preco = precos.get(id);
-                const foto = fotoDaVariante(id);
+                const foto = fotoDaVariante(v);
                 const itensDoNumero = porNumero.data.filter((i) => i.variante_id === id);
                 const itensLivres = itensDoNumero.length ? itensDoNumero.filter((i) => i.situacao === "disponivel") : (disponiveis.data ?? []).filter((i) => i.variante_id === id).slice(0, 6);
                 const naRede = FISICOS.has(tipo) ? restoDaRede?.get(id) : undefined;
                 return (
                   <li key={id} className="flex gap-3 rounded-xl border border-borda p-3">
-                    <FotoAmpliavel url={foto.url} rotulo={`${v.nome} (${v.sku})`} ilustracao={foto.ilustracao} />
+                    <FotoAmpliavel {...foto} rotulo={`${v.nome} (${v.sku})`} />
                     <div className="min-w-0 flex-1 text-sm">
                       <p className="font-semibold">{v.nome}</p>
                       <p className="numeros text-xs text-suave">{v.sku} · {preco === null || preco === undefined ? "sem preço nesta loja" : brl(preco)}{FISICOS.has(tipo) ? ` · ${livre(id)} livre(s) aqui` : ""}{naRede ? ` · ${naRede.total} no resto da rede` : ""}</p>

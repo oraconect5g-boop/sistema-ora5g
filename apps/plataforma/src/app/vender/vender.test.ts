@@ -107,6 +107,7 @@ class Consulta {
     const condicoes = filtro.split(",").map((c) => { const [coluna = "", operador = "", valor = ""] = c.split("."); return { coluna, operador, valor }; });
     this.linhas = this.linhas.filter((l) => condicoes.some(({ coluna, operador, valor }) => {
       const v = l[coluna];
+      if (operador === "is" && valor === "null") return v === null;
       if (typeof v !== "string") return false;
       return operador === "eq" ? v === valor : v.endsWith(valor.replace(/^\*/, ""));
     }));
@@ -130,6 +131,12 @@ const supabase = {
     // As permissões vieram com a sessão: a tela que perguntar de novo ao banco quebra o teste.
     if (nome === "tem_permissao") throw new Error("a tela do PDV perguntou a permissão ao banco");
     registrar(`funcao:${nome}`);
+    if (nome === "pendencias_de_foto") return {
+      in: (campo: string, ids: string[]) => {
+        const data = (cenario.tabelas.pendencias ?? []).filter((p) => ids.includes(String(p[campo])));
+        return responder({ data, count: data.length, error: null });
+      },
+    };
     if (nome === "pdv_tela") return responder(cenario.erroDoPdv ? { data: null, error: cenario.erroDoPdv } : { data: cenario.pdv, error: null });
     if (nome === "loja_reservas_liberar_vencidas") return responder(cenario.soltura);
     if (nome === "caixa_pix_da_venda") return responder(cenario.pix);
@@ -356,7 +363,7 @@ describe("as idas ao banco para abrir o PDV (VEL-a)", () => {
       ["tabela:variantes"], // o catálogo: as variações do produto achado pelo nome
       ["tabela:variantes"], // a tela: os oito primeiros resultados, com o tipo do produto
       ["funcao:disponibilidade_na_rede_em_lote", "funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto", "tabela:itens_serializados"],
-      ["fotos:assinar"],
+      ["fotos:assinar", "funcao:pendencias_de_foto"],
     ]);
   });
 
@@ -600,6 +607,20 @@ describe("a busca de produto dentro da venda", () => {
     const arvore = await abrir({ q: "capa" });
     expect(texto(arvore)).toContain("Nenhum disponível nesta loja.");
     expect(formularios(arvore, adicionarItem)).toEqual([]);
+  });
+
+  it("por IMEI: a cor pendente não herda a geral e a troca mantém o SKU", async () => {
+    const foto = (variante_id: string | null, caminho: string) =>
+      ({ produto_id: P_GALAXY, variante_id, caminho, ilustracao: false, substituida_em: null });
+    cenario.tabelas.fotos_produto = [foto(null, "geral"), foto("outra", "preta")];
+    cenario.tabelas.pendencias = [{ variante_id: V_AZUL }];
+    const ler = async () => elementos(await abrir({ q: "352099001700010" })).find((e) => e.type === FotoAmpliavel)?.props;
+    expect(await ler()).toMatchObject({ url: null, aviso: "cor sem foto própria" });
+    cenario.tabelas.pendencias = [];
+    cenario.tabelas.fotos_produto.push(foto(V_AZUL, "azul"));
+    expect(await ler()).toMatchObject({ url: "https://fotos.invalid/azul?assinada", rotulo: "128 GB Azul (APA-0001)" });
+    cenario.tabelas.fotos_produto = [foto(V_AZUL, "nova"), { ...foto(V_AZUL, "azul"), substituida_em: "2026-12-19" }, foto(null, "geral")];
+    expect(await ler()).toMatchObject({ url: "https://fotos.invalid/nova?assinada", rotulo: "128 GB Azul (APA-0001)" });
   });
 
   it("por nome: acessório com quantidade, aparelho com os IMEIs livres desta loja, preço, saldo livre e foto", async () => {

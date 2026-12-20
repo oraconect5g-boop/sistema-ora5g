@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comoUsuario, criarBanco, migrations, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -100,6 +100,36 @@ describe("fotos dos produtos (ORA-CAT-011)", () => {
     await como(dono, ENVIAR, [fisico, meta()]);
     expect(await errou(dono, REGISTRAR, [cat.produtoAparelho, null, fisico, true])).toBe("22023");
     expect(await errou(dono, REGISTRAR, [cat.produtoAparelho, cat.capa, caminho(cat.produtoAparelho, cat.capa), false])).toBe("22023");
+  });
+
+  it("a troca vale só para a cor escolhida nos leitores, inclusive após reverter e reaplicar", async () => {
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    await db.query("select privado.lancar_movimento($1, $2, 7, 'entrada_importacao', null, null, null, null, 'foto:capa')", [ids.lojaA, cat.capa]);
+    await db.query("update public.variantes set cor = 'Preta' where id = $1", [cat.capa]);
+    const azul = randomUUID();
+    await db.query("insert into public.variantes (id, organizacao_id, produto_id, sku, nome, cor) values ($1, $2, $3, 'ACE-0102', 'Capa azul', 'Azul')",
+      [azul, ids.organizacao, cat.produtoCapa]);
+    const geral = await enviarERegistrar(dono, cat.produtoCapa);
+    const vizinha = await enviarERegistrar(dono, cat.produtoCapa, azul);
+    type Tela = { fotos: { caminho: string }[]; pendencias_foto?: { variante_id: string }[] };
+    const estoque = async () => (await como<{ tela: Tela }>(dono, "select public.estoque_lista(1, 100) as tela"))[0]!.tela;
+    expect((await estoque()).pendencias_foto).toEqual([{ variante_id: cat.capa }]);
+    await enviarERegistrar(dono, cat.produtoCapa, cat.capa);
+    const nova = await enviarERegistrar(dono, cat.produtoCapa, cat.capa);
+    const conferir = async () => {
+      const lista = await estoque();
+      const [catalogo] = await como<{ tela: Tela }>(dono, "select public.catalogo_tela(null, false, 100) as tela");
+      for (const tela of [lista, catalogo!.tela]) {
+        expect(tela.fotos.map((f) => f.caminho).sort()).toEqual([geral.nome, vizinha.nome, nova.nome].sort());
+      }
+      return lista.pendencias_foto;
+    };
+    expect(await conferir()).toEqual([]);
+    const nome = "20261219090000_pendencias_foto_estoque.sql";
+    await db.exec(reversao(nome));
+    expect(await conferir()).toBeUndefined();
+    await db.exec(migrations().find((m) => m.nome === nome)!.sql);
+    expect(await conferir()).toEqual([]);
   });
 
   it("pendências: produto sem foto aparece; recarga aceita ilustração; produto com duas cores pede foto de cada cor", async () => {
