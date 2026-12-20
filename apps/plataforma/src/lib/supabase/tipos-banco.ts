@@ -6743,6 +6743,7 @@ export type Database = {
           prazo: string | null
           servico: string
           situacao: string
+          tecnico_responsavel_id: string | null
           unidade_id: string
           venda_id: string | null
         }
@@ -6774,6 +6775,7 @@ export type Database = {
           prazo?: string | null
           servico?: string
           situacao?: string
+          tecnico_responsavel_id?: string | null
           unidade_id: string
           venda_id?: string | null
         }
@@ -6804,6 +6806,7 @@ export type Database = {
           prazo?: string | null
           servico?: string
           situacao?: string
+          tecnico_responsavel_id?: string | null
           unidade_id?: string
           venda_id?: string | null
         }
@@ -6827,6 +6830,13 @@ export type Database = {
             columns: ["cliente_id"]
             isOneToOne: false
             referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ordens_servico_tecnico_responsavel_id_fkey"
+            columns: ["tecnico_responsavel_id"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
             referencedColumns: ["id"]
           },
           {
@@ -6877,6 +6887,7 @@ export type Database = {
           ocorrido_em: string
           organizacao_id: string
           os_id: string
+          tecnico_responsavel_id: string | null
           tipo: string
           unidade_id: string
           usuario_id: string
@@ -6891,6 +6902,7 @@ export type Database = {
           ocorrido_em?: string
           organizacao_id: string
           os_id: string
+          tecnico_responsavel_id?: string | null
           tipo: string
           unidade_id: string
           usuario_id: string
@@ -6904,6 +6916,7 @@ export type Database = {
           ocorrido_em?: string
           organizacao_id?: string
           os_id?: string
+          tecnico_responsavel_id?: string | null
           tipo?: string
           unidade_id?: string
           usuario_id?: string
@@ -6914,6 +6927,13 @@ export type Database = {
             columns: ["os_id"]
             isOneToOne: false
             referencedRelation: "ordens_servico"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "os_eventos_tecnico_responsavel_id_fkey"
+            columns: ["tecnico_responsavel_id"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
             referencedColumns: ["id"]
           },
           {
@@ -7006,6 +7026,7 @@ export type Database = {
           resposta_canal: string | null
           resposta_observacao: string | null
           situacao: string
+          tecnico_responsavel_id: string | null
           total_centavos: number
         }
         ComputedFields: never
@@ -7030,6 +7051,7 @@ export type Database = {
           resposta_canal?: string | null
           resposta_observacao?: string | null
           situacao?: string
+          tecnico_responsavel_id?: string | null
           total_centavos: number
         }
         Update: {
@@ -7053,6 +7075,7 @@ export type Database = {
           resposta_canal?: string | null
           resposta_observacao?: string | null
           situacao?: string
+          tecnico_responsavel_id?: string | null
           total_centavos?: number
         }
         Relationships: [
@@ -7073,6 +7096,13 @@ export type Database = {
           {
             foreignKeyName: "os_orcamentos_respondido_por_fkey"
             columns: ["respondido_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "os_orcamentos_tecnico_responsavel_id_fkey"
+            columns: ["tecnico_responsavel_id"]
             isOneToOne: false
             referencedRelation: "perfis_usuario"
             referencedColumns: ["id"]
@@ -11433,6 +11463,10 @@ export type Database = {
         Returns: string
       }
       os_assistencias: { Args: Record<PropertyKey, never>; Returns: Json }
+      os_atribuir_tecnico: {
+        Args: { p_os: string; p_tecnico: string }
+        Returns: boolean
+      }
       os_cobrar: {
         Args: { p_chave: string; p_os: string; p_venda: string }
         Returns: string
@@ -11458,6 +11492,10 @@ export type Database = {
         Args: { p_motivo: string; p_peca: string }
         Returns: boolean
       }
+      os_encaminhar: {
+        Args: { p_assistencia: string; p_observacao: string; p_os: string; p_tecnico: string }
+        Returns: boolean
+      }
       os_entregar: {
         Args: { p_observacao: string; p_os: string }
         Returns: boolean
@@ -11478,6 +11516,10 @@ export type Database = {
           p_resposta: string
         }
         Returns: boolean
+      }
+      os_tecnicos_disponiveis: {
+        Args: Record<PropertyKey, never>
+        Returns: { assistencia_id: string; tecnico_id: string; nome: string }[]
       }
       os_usar_peca: {
         Args: {

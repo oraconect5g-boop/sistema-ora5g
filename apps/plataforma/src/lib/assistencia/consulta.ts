@@ -31,8 +31,9 @@ function daLista(l: LinhaDaLista): OsDaLista | null {
 }
 
 /** Uma página da lista da visão escolhida, com o total contado no banco (as abertas da mais antiga para a mais nova). */
-export async function listarOrdens(supabase: Cliente, visao: Visao, pagina: number): Promise<Leitura<{ ordens: OsDaLista[]; total: number }>> {
+export async function listarOrdens(supabase: Cliente, visao: Visao, pagina: number, tecnico?: string): Promise<Leitura<{ ordens: OsDaLista[]; total: number }>> {
   let consulta = supabase.from("ordens_servico").select(COLUNAS_DA_LISTA, { count: "exact" });
+  if (tecnico) consulta = consulta.eq("tecnico_responsavel_id", tecnico);
   if (visao === "encerradas") consulta = consulta.neq("situacao", "aberta");
   else consulta = consulta.eq("situacao", "aberta");
   if (visao === "na_loja") consulta = consulta.eq("local", "loja");
@@ -55,8 +56,11 @@ export async function listarOrdens(supabase: Cliente, visao: Visao, pagina: numb
 }
 
 /** As contagens do topo (na loja, prontas, com o técnico, atrasadas). Sem número do banco, fica nulo: nunca zero. */
-export async function contarOrdens(supabase: Cliente, hoje: string): Promise<{ naLoja: number; fora: number; atrasadas: number; prontas: number | null } | null> {
-  const base = () => supabase.from("ordens_servico").select("id", { count: "exact", head: true }).eq("situacao", "aberta");
+export async function contarOrdens(supabase: Cliente, hoje: string, tecnico?: string): Promise<{ naLoja: number; fora: number; atrasadas: number; prontas: number | null } | null> {
+  const base = () => {
+    const consulta = supabase.from("ordens_servico").select("id", { count: "exact", head: true }).eq("situacao", "aberta");
+    return tecnico ? consulta.eq("tecnico_responsavel_id", tecnico) : consulta;
+  };
   const [naLoja, fora, atrasadas, prontas] = await Promise.all([
     base().eq("local", "loja"), base().in("local", FORA), base().lt("prazo", hoje), base().eq("local", "loja").eq("servico", "concluido"),
   ]);
@@ -71,7 +75,7 @@ export async function contarOrdens(supabase: Cliente, hoje: string): Promise<{ n
 export type OrdemDeServico = {
   id: string; numero: number; organizacao_id: string; unidade_id: string; cliente_id: string; cliente_nome: string; contato_mascarado: string;
   aparelho: string; imei: string | null; numero_serie: string | null; defeito: string; estado_entrada: string; acessorios: string[]; acessorios_obs: string | null;
-  prazo: string | null; local: Local; situacao: SituacaoDaOs; assistencia_id: string | null; aberta_por: string; aberta_em: string; atualizada_em: string;
+  prazo: string | null; local: Local; situacao: SituacaoDaOs; assistencia_id: string | null; tecnico_responsavel_id: string | null; aberta_por: string; aberta_em: string; atualizada_em: string;
   encerrada_em: string | null; motivo_encerramento: string | null;
 };
 export type EventoDaOs = { id: number; tipo: string; local_de: string | null; local_para: string | null; observacao: string | null; em_nome_do_tecnico: boolean; usuario_id: string; ocorrido_em: string };
@@ -99,17 +103,20 @@ export type LeituraDaOs =
   | { estado: "nao_encontrada" } | { estado: "indisponivel" } | { estado: "falha" };
 
 const COLUNAS_DA_OS = "id, numero, organizacao_id, unidade_id, cliente_id, cliente_nome, contato_mascarado, aparelho, imei, numero_serie, defeito, estado_entrada, "
-  + "acessorios, acessorios_obs, prazo, local, situacao, assistencia_id, aberta_por, aberta_em, atualizada_em, encerrada_em, motivo_encerramento";
+  + "acessorios, acessorios_obs, prazo, local, situacao, assistencia_id, tecnico_responsavel_id, aberta_por, aberta_em, atualizada_em, encerrada_em, motivo_encerramento";
 
-export async function lerOrdem(supabase: Cliente, id: string): Promise<LeituraDaOs> {
-  const os = await supabase.from("ordens_servico").select(COLUNAS_DA_OS).eq("id", id).maybeSingle();
+export async function lerOrdem(supabase: Cliente, id: string, tecnico?: string): Promise<LeituraDaOs> {
+  let consulta = supabase.from("ordens_servico").select(COLUNAS_DA_OS).eq("id", id);
+  if (tecnico) consulta = consulta.eq("tecnico_responsavel_id", tecnico);
+  const os = await consulta.maybeSingle();
   if (os.error) {
-    if (SEM_TABELA.has(os.error.code)) return { estado: "indisponivel" };
+    if (SEM_TABELA.has(os.error.code) || SEM_COLUNA.has(os.error.code)) return { estado: "indisponivel" };
     console.error("assistência: falha ao ler a ordem de serviço", { codigo: os.error.code || null });
     return { estado: "falha" };
   }
   if (!os.data) return { estado: "nao_encontrada" };
   const linha = os.data as unknown as OrdemDeServico;
+  if (tecnico && linha.tecnico_responsavel_id !== tecnico) return { estado: "nao_encontrada" };
   if (!ehLocal(linha.local) || !ehSituacao(linha.situacao)) return { estado: "falha" };
   const [eventos, fotos, servico, orcamentos, cobranca, pecas] = await Promise.all([
     supabase.from("os_eventos").select("id, tipo, local_de, local_para, observacao, em_nome_do_tecnico, usuario_id, ocorrido_em").eq("os_id", id).order("id"),
@@ -169,7 +176,7 @@ export async function lerOrdem(supabase: Cliente, id: string): Promise<LeituraDa
       vendaNumero = numero ? Number(numero) : null;
     }
   }
-  const pessoas = [...new Set([linha.aberta_por, ...eventos.data.map((e) => e.usuario_id), ...(listaDeOrcamentos ?? []).flatMap((o) => [o.registrado_por, o.respondido_por]).filter((x): x is string => Boolean(x)),
+  const pessoas = [...new Set([linha.aberta_por, ...(linha.tecnico_responsavel_id ? [linha.tecnico_responsavel_id] : []), ...eventos.data.map((e) => e.usuario_id), ...(listaDeOrcamentos ?? []).flatMap((o) => [o.registrado_por, o.respondido_por]).filter((x): x is string => Boolean(x)),
     ...(listaDePecas ?? []).flatMap((p) => [p.registrado_por, p.devolvida_por]).filter((x): x is string => Boolean(x))])];
   // Achado 18 (06/12): o gerente lê o nome da equipe da loja pela nomes_da_equipe; quem ele não pode ver fica sem nome ("—").
   const perfis = await nomesDaEquipe(supabase, pessoas);
@@ -189,4 +196,11 @@ export async function assistenciasDaRede(supabase: Cliente): Promise<{ id: strin
   const r = await supabase.rpc("os_assistencias");
   if (r.error || !Array.isArray(r.data)) return null;
   return (r.data as { id?: unknown; nome?: unknown }[]).filter((a): a is { id: string; nome: string } => typeof a.id === "string" && typeof a.nome === "string");
+}
+
+export type TecnicoDisponivel = { assistencia_id: string; tecnico_id: string; nome: string };
+
+export async function tecnicosDisponiveis(supabase: Cliente): Promise<TecnicoDisponivel[] | null> {
+  const r = await supabase.rpc("os_tecnicos_disponiveis");
+  return r.error ? null : r.data;
 }

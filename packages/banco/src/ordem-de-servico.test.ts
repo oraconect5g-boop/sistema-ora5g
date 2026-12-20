@@ -349,6 +349,111 @@ const orcamentos = async (id: string) =>
   (await db.query<{ numero: string; situacao: string; total: string; pecas: string; em_nome: boolean; canal: string | null }>(
     "select numero::text, situacao, total_centavos::text as total, pecas_centavos::text as pecas, em_nome_do_tecnico as em_nome, resposta_canal as canal from public.os_orcamentos where os_id = $1 order by numero", [id])).rows;
 
+
+const ENCAMINHAR = "select public.os_encaminhar($1,$2,$3,$4) as v";
+const ATRIBUIR = "select public.os_atribuir_tecnico($1,$2) as v";
+
+async function vincularTecnico(usuario: string, unidade: string) {
+  await db.query("insert into public.vinculos (usuario_id, organizacao_id, papel, escopo, unidade_id, inicio) values ($1,$2,'tecnico','unidade',$3,now() - interval '1 day')",
+    [usuario, ids.organizacao, unidade]);
+}
+
+describe("T12 individual — responsabilidade por OS e orçamento", () => {
+  it("cada técnico vê a própria fila, detalhe e orçamento, mesmo havendo dois técnicos na assistência", async () => {
+    const unidadeC = randomUUID();
+    const usuarioC = randomUUID();
+    await db.query("insert into public.unidades (id, organizacao_id, empresa_id, codigo, nome, tipo) values ($1,$2,$3,'t12-c','Assistência C','assistencia')",
+      [unidadeC, ids.organizacao, ids.empresa]);
+    await db.query("insert into auth.users(id,email) values ($1,'tecnico-c@teste.invalid')", [usuarioC]);
+    await db.query("insert into public.perfis_usuario(id,nome,email) values ($1,'Técnico C','tecnico-c@teste.invalid')", [usuarioC]);
+    await vincularTecnico(ids.semVinculo, ids.assistencia);
+    await vincularTecnico(usuarioC, unidadeC);
+    const loja = await naLoja(ids.vendedorA, ids.lojaA);
+    const clienteId = await cliente(loja);
+    const ordens = [];
+    for (const [usuario, unidade] of [[ids.tecnico, ids.assistencia], [ids.semVinculo, ids.assistencia], [usuarioC, unidadeC]] as const) {
+      const sessao = await naLoja(usuario, unidade);
+      expect(await comoLinhas(sessao, "select current_user as papel, auth.uid() as usuario, public.unidade_atual() as unidade"))
+        .toEqual([{ papel: "authenticated", usuario, unidade }]);
+      const { id } = await abrir(loja, clienteId);
+      expect(await valor(loja, ENCAMINHAR, [id, unidade, usuario, null])).toBe(true);
+      expect(await valor(sessao, PASSO, [id, "tecnico_recebeu", null, null])).toBe(true);
+      const proposta = await valor<{ id: string }>(sessao, ORCAR, [id, JSON.stringify(orcamento()), chave()]);
+      ordens.push({ id, usuario, sessao, proposta: proposta.id });
+    }
+    for (const ordem of ordens) {
+      expect(await comoLinhas(ordem.sessao, "select id, tecnico_responsavel_id from public.ordens_servico"))
+        .toEqual([{ id: ordem.id, tecnico_responsavel_id: ordem.usuario }]);
+      expect(await comoLinhas(ordem.sessao, "select id from public.ordens_servico where id=$1", [ordem.id])).toEqual([{ id: ordem.id }]);
+      expect(await comoLinhas(ordem.sessao, "select id, os_id from public.os_orcamentos")).toEqual([{ id: ordem.proposta, os_id: ordem.id }]);
+      expect(await comoLinhas(ordem.sessao, "select distinct os_id from public.os_eventos")).toEqual([{ os_id: ordem.id }]);
+    }
+    // A validação do comando deve manter o mesmo limite da fila e não modificar as três propostas.
+    const [primeira, segunda] = ordens;
+    if (!primeira || !segunda) throw new Error("Cenário incompleto");
+    expect(await codigo(segunda.sessao, ORCAR, [primeira.id, JSON.stringify(orcamento()), chave()])).toBe("P0002");
+    expect((await comoLinhas(loja, "select id from public.os_orcamentos")).length).toBe(3);
+    expect((await comoLinhas(loja, "select id from public.ordens_servico")).length).toBe(3);
+  });
+
+  it("o envio antigo não escolhe arbitrariamente entre dois técnicos; repetir o envio escolhido preserva o responsável", async () => {
+    await vincularTecnico(ids.semVinculo, ids.assistencia);
+    const loja = await naLoja(ids.vendedorA, ids.lojaA);
+    const { id } = await abrir(loja, await cliente(loja));
+    expect(await codigo(loja, PASSO, [id, "enviar_ao_tecnico", ids.assistencia, null])).not.toBeNull();
+    expect((await os(id))?.local).toBe("loja");
+    expect(await valor(loja, ENCAMINHAR, [id, ids.assistencia, ids.semVinculo, null])).toBe(true);
+    expect(await valor(loja, ENCAMINHAR, [id, ids.assistencia, ids.semVinculo, null])).toBe(false);
+    expect(await comoLinhas(loja, "select tecnico_responsavel_id from public.ordens_servico where id=$1", [id]))
+      .toEqual([{ tecnico_responsavel_id: ids.semVinculo }]);
+    expect((await eventos(id)).filter((linha) => linha.tipo === "enviada_ao_tecnico")).toHaveLength(1);
+  });
+
+  it("uma OS antiga sem responsável permanece com a loja até a gerência atribuí-la", async () => {
+    const loja = await naLoja(ids.vendedorA, ids.lojaA);
+    const gerente = await naLoja(ids.dono, ids.lojaA);
+    const { id } = await abrir(loja, await cliente(loja));
+    await valor(loja, PASSO, [id, "enviar_ao_tecnico", ids.assistencia, null]);
+    // Estado de uma OS já enviada antes da migração.
+    await db.query("update public.ordens_servico set tecnico_responsavel_id=null where id=$1", [id]);
+    await vincularTecnico(ids.semVinculo, ids.assistencia);
+    const a = await naLoja(ids.tecnico, ids.assistencia);
+    const b = await naLoja(ids.semVinculo, ids.assistencia);
+    expect(await comoLinhas(a, "select id from public.ordens_servico")).toEqual([]);
+    expect(await comoLinhas(b, "select id from public.ordens_servico")).toEqual([]);
+    expect(await codigo(loja, ATRIBUIR, [id, ids.semVinculo])).not.toBeNull();
+    expect(await valor(gerente, ATRIBUIR, [id, ids.semVinculo])).toBe(true);
+    expect(await comoLinhas(a, "select id from public.ordens_servico")).toEqual([]);
+    expect(await comoLinhas(b, "select id from public.ordens_servico")).toEqual([{ id }]);
+  });
+
+  it("uma nova remessa preserva o histórico da loja e isola o orçamento e a observação do técnico anterior", async () => {
+    await vincularTecnico(ids.semVinculo, ids.assistencia);
+    const loja = await naLoja(ids.vendedorA, ids.lojaA);
+    const a = await naLoja(ids.tecnico, ids.assistencia);
+    const b = await naLoja(ids.semVinculo, ids.assistencia);
+    const { id } = await abrir(loja, await cliente(loja));
+    await valor(loja, ENCAMINHAR, [id, ids.assistencia, ids.tecnico, null]);
+    await valor(a, PASSO, [id, "tecnico_recebeu", null, null]);
+    const primeira = await valor<{id: string}>(a, ORCAR, [id, JSON.stringify(orcamento({ observacao: "Orçamento individual A" })), chave()]);
+    await valor(a, PASSO, [id, "tecnico_devolveu", null, null]);
+    await valor(loja, PASSO, [id, "loja_recebeu", null, null]);
+    await valor(loja, ENCAMINHAR, [id, ids.assistencia, ids.semVinculo, null]);
+    expect(await comoLinhas(a, "select id from public.ordens_servico")).toEqual([]);
+    expect(await comoLinhas(b, "select id from public.os_orcamentos")).toEqual([]);
+    expect(await comoLinhas(b, "select id from public.os_eventos where tipo='orcamento'")).toEqual([]);
+    expect(await comoLinhas(loja, "select id from public.os_orcamentos")).toEqual([{ id: primeira.id }]);
+    await valor(b, PASSO, [id, "tecnico_recebeu", null, null]);
+    // A nova proposta não substitui silenciosamente a pendência de outro responsável.
+    expect(await codigo(b, ORCAR, [id, JSON.stringify(orcamento()), chave()])).toBe("22023");
+    expect(await valor(loja, RESPONDER, [primeira.id, "recusado", "loja", "Resposta do primeiro orçamento"])).toBe(true);
+    expect(await comoLinhas(b, "select id from public.os_eventos where tipo='resposta_do_cliente'")).toEqual([]);
+    const segunda = await valor<{id: string}>(b, ORCAR, [id, JSON.stringify(orcamento()), chave()]);
+    expect(await comoLinhas(b, "select id from public.os_orcamentos")).toEqual([{ id: segunda.id }]);
+    expect(await comoLinhas(loja, "select id from public.os_orcamentos order by numero")).toEqual([{ id: primeira.id }, { id: segunda.id }]);
+  });
+});
+
 describe("orçamento e resposta do cliente (L12b, ORA-OS-003 e ORA-OS-004)", () => {
   it("o técnico orça com o aparelho com ele; o novo substitui o que esperava; a loja registra a resposta; conserto só depois da aprovação", async () => {
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
