@@ -98,8 +98,13 @@ export async function processarAvisos(banco: BancoDosPagamentos, asaas: Asaas, r
   for (const a of await banco.avisosAProcessar(limite)) {
     resumo.avisos += 1;
     if (ehEventoDeAutorizacaoPix(a.evento)) {
-      const resultado = await banco.conferirAutorizacaoPix?.(a.aviso);
-      if (resultado === "sem_vinculo" || !resultado) await banco.avisoConcluir(a.aviso, "autorizacao_sem_vinculo");
+      try {
+        const resultado = await banco.conferirAutorizacaoPix?.(a.aviso);
+        if (resultado === "sem_vinculo" || !resultado) await banco.avisoConcluir(a.aviso, "autorizacao_sem_vinculo");
+      } catch {
+        // O aviso fica reservado para reconsulta. As cobranças seguintes têm fila e estado próprios.
+        console.warn("Pix Automático: falha ao conferir autorização. O aviso permanece na fila.");
+      }
       continue;
     }
     if (!a.pagamento) {

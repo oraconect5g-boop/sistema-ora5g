@@ -72,6 +72,15 @@ it("a autorização recebida dispara só a conferência da autorização", async
   expect(s.chamadas).toEqual([]);
 });
 
+it("uma falha de leitura da autorização deixa o aviso pendente e segue a cobrança seguinte", async () => {
+  const a: AvisoAProcessar = { aviso:"evt_pix", evento:"PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED",
+    id_no_provedor:"aut_1", link:null, pagamento:null, valor_centavos:null };
+  const s = simulados({ avisos:[a,{...a,aviso:"evt_pagamento",evento:"PAYMENT_RECEIVED",link:"lnk_1"}] });
+  s.banco.conferirAutorizacaoPix = async () => { throw new Error("falha transitória"); };
+  await processarAvisos(s.banco,s.asaas,{...RESUMO_VAZIO});
+  expect(s.chamadas).toEqual([["avisoConcluir","evt_pagamento","link_desconhecido"]]);
+});
+
 it("consulta a inscrição de Pix existente sem alterar ou duplicar o webhook", async () => {
   const s = simulados({ config:{ligado:true, ambiente:"sandbox",webhook_id:"wh_1"} });
   const config = { ambiente:"sandbox" as const, urlDoAviso:SITE+"/aviso",email:"teste@exemplo.invalid",autorizacoesPix:true };
