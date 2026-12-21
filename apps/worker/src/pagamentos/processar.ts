@@ -7,6 +7,7 @@
 //      link, o valor e a passagem da situação;
 //   4. desativar os links dos pedidos cancelados, atendidos ou vencidos sem pagamento.
 // Log só com contagens: nada de link, valor, token ou chave.
+import { ehEventoDeAutorizacaoPix } from "@ora5g/dominio/pix-automatico";
 import { createHash, randomBytes } from "node:crypto";
 
 import type { AmbienteDaAsaas, ClienteAsaas, ConsultaDaAsaas } from "./asaas.ts";
@@ -18,6 +19,7 @@ export type AvisoAProcessar = {
   pagamento: { id: string; valor_centavos: number; situacao: string; link: string } | null;
 };
 export type BancoDosPagamentos = {
+  conferirAutorizacaoPix?(aviso: string): Promise<"reconsultar" | "registrado" | "sem_vinculo">;
   conferirPixCarteira?(id:string):Promise<string>;
   configuracao(): Promise<ConfiguracaoDoPagamento>;
   ligar(ambiente: AmbienteDaAsaas, webhookId: string, impressao: string): Promise<void>;
@@ -30,20 +32,28 @@ export type BancoDosPagamentos = {
   aDesativar(limite: number): Promise<{ id: string; link: string }[]>;
   linkDesativado(pagamento: string): Promise<boolean>;
 };
-export type Asaas = Pick<ClienteAsaas, "criarLink" | "procurarLink" | "desativarLink" | "consultarPagamento" | "registrarAviso">;
+export type Asaas = Pick<ClienteAsaas, "criarLink" | "procurarLink" | "desativarLink" | "consultarPagamento" | "registrarAviso"> & Partial<Pick<ClienteAsaas, "eventosPixInscritos">>;
 
 /** O token do aviso: 48 letras (A-Z, a-z, 0-9, - e _), sem espaço; a Asaas aceita de 32 a 255. */
 export const gerarToken = () => randomBytes(36).toString("base64url");
 export const impressaoDo = (token: string) => createHash("sha256").update(token, "utf8").digest("hex");
 
 /** Passo 1. Devolve o que aconteceu (para o log). */
-export async function ligarSeFaltar(banco: BancoDosPagamentos, asaas: Asaas, p: { ambiente: AmbienteDaAsaas; urlDoAviso: string; email: string; token?: () => string }) {
+export async function ligarSeFaltar(banco: BancoDosPagamentos, asaas: Asaas, p: { ambiente: AmbienteDaAsaas; urlDoAviso: string; email: string; token?: () => string; autorizacoesPix?: boolean }) {
   const atual = await banco.configuracao();
-  if (atual.ligado && atual.ambiente === p.ambiente) return "ja_ligado" as const;
+  const conferirPix = p.ambiente === "sandbox" && p.autorizacoesPix === true;
+  if (atual.ligado && atual.ambiente === p.ambiente) {
+    if (conferirPix && (!atual.webhook_id || !await asaas.eventosPixInscritos?.(atual.webhook_id, p.urlDoAviso))) {
+      return "inscricao_pix_pendente" as const;
+    }
+    return "ja_ligado" as const;
+  }
   const token = (p.token ?? gerarToken)();
-  const r = await asaas.registrarAviso({ url: p.urlDoAviso, token, email: p.email });
+  const r = await asaas.registrarAviso({ url: p.urlDoAviso, token, email: p.email,
+    ...(conferirPix ? { autorizacoesPix: true } : {}) });
   if ("falha" in r) return { falha: r.falha };
   await banco.ligar(p.ambiente, r.id, impressaoDo(token));
+  if (conferirPix && !await asaas.eventosPixInscritos?.(r.id, p.urlDoAviso)) return "inscricao_pix_pendente" as const;
   return "ligado" as const;
 }
 
@@ -87,6 +97,11 @@ export async function criarLinks(banco: BancoDosPagamentos, asaas: Asaas, endere
 export async function processarAvisos(banco: BancoDosPagamentos, asaas: Asaas, resumo: ResumoDosPagamentos, limite = 20) {
   for (const a of await banco.avisosAProcessar(limite)) {
     resumo.avisos += 1;
+    if (ehEventoDeAutorizacaoPix(a.evento)) {
+      const resultado = await banco.conferirAutorizacaoPix?.(a.aviso);
+      if (resultado === "sem_vinculo" || !resultado) await banco.avisoConcluir(a.aviso, "autorizacao_sem_vinculo");
+      continue;
+    }
     if (!a.pagamento) {
       const resultado = a.link ? "link_desconhecido" : a.id_no_provedor && banco.conferirPixCarteira
         ? await banco.conferirPixCarteira(a.id_no_provedor) : "sem_link";

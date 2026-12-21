@@ -64,6 +64,19 @@ describe("a leitura do aviso (PAY-014a)", () => {
     }
   });
 
+  it("separa a autorização da cobrança e repassa somente o recurso e a conta", async () => {
+    const aviso = { ...EVENTO, event: "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED",
+      authorization: { id: "aut_01", status: "ACTIVE", payload: "ignorar" } };
+    const resposta = await POST(pedido(JSON.stringify(aviso)));
+    expect(resposta.status).toBe(200);
+    expect(cenario.chamadas).toEqual([["pagamento_aviso_receber", { p_token: TOKEN, p_aviso: {
+      id: aviso.id, evento: aviso.event, conta: aviso.account.id, autorizacao: "aut_01",
+      pagamento: null, link: null, situacao: null, valor: null,
+    } }]]);
+    expect(avisoDaAsaas({ ...aviso, account: null })).toBeNull();
+    expect(avisoDaAsaas({ ...aviso, authorization: null })).toBeNull();
+  });
+
   it("a resposta pelo que o banco disse: 200 só com o aviso guardado; o token, 401; o aviso, 400; o resto, 503", () => {
     expect(respostaDoAviso("guardado", null)).toEqual({ status: 200, corpo: { ok: true, aviso: "guardado" } });
     expect(respostaDoAviso("repetido", null)).toEqual({ status: 200, corpo: { ok: true, aviso: "repetido" } });

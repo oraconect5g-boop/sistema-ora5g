@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { ambienteDaChaveDaAsaas } from "@ora5g/dominio/integracoes";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { conferirAvisoPix, enviarPixCarteira, processarAdesaoTeste } from "./pix-carteira.ts";
+import { conferirAutorizacaoPix, conferirAvisoPix, enviarPixCarteira, processarAdesaoTeste } from "./pix-carteira.ts";
 import { transporteHttp } from "../connect/transporte.ts";
 import { centavosDe, ClienteAsaas, EVENTOS_DO_AVISO, lerPagamentoDaAsaas, situacaoDaAsaas } from "./asaas.ts";
 
@@ -172,6 +172,15 @@ describe("o pagamento e o aviso (PAY-014a)", () => {
       name: "Ora 5G: pagamentos do site", url: "https://ora5g.com.br/api/pagamentos/asaas", email: "pagamentos@exemplo.invalid", enabled: true,
       interrupted: false, apiVersion: 3, authToken: token, sendType: "SEQUENTIALLY", events: [...EVENTOS_DO_AVISO],
     });
+    const pix = { url: "https://ora5g.com.br/api/pagamentos/asaas", token, email: "pagamentos@exemplo.invalid", autorizacoesPix: true };
+    await cliente().registrarAviso(pix);
+    const eventos = (recebidos[1]?.corpo as { events:string[] }).events;
+    expect(eventos).toHaveLength(EVENTOS_DO_AVISO.length + 5);
+    responder = json(200,{id:"wh_1",url:pix.url,enabled:true,interrupted:false,events:eventos});
+    expect(await cliente().eventosPixInscritos("wh_1",pix.url)).toBe(true);
+    responder = json(200,{id:"wh_1",url:pix.url,enabled:true,interrupted:false,events:EVENTOS_DO_AVISO});
+    expect(await cliente().eventosPixInscritos("wh_1",pix.url)).toBe(false);
+    expect(recebidos.slice(2).every(x => x.metodo === "GET")).toBe(true);
     responder = json(400, {});
     expect(await cliente().registrarAviso({ url: "https://ora5g.com.br/api/pagamentos/asaas", token, email: "x@exemplo.invalid" })).toEqual({ falha: "a Asaas respondeu 400" });
   });
@@ -436,7 +445,13 @@ describe("Pix da carteira da Ora",()=>{
     };
     await processarAdesaoTeste(banco,cliente(),"producao");
     expect(chamadas).toEqual([]);
-    responder=(req,res)=>(req.method==="GET"?json(200,{id:base.cliente,deleted:false,cpfCnpj:"529.982.247-25"}):json(400,{}))(req,res);
+    responder=json(403,{});
+    await processarAdesaoTeste(banco,cliente(),"sandbox");
+    expect(chamadas).toEqual(["fila","aguardar_conta"]);
+    expect(recebidos.map(r => r.caminho)).toEqual(["/v3/myAccount/status/"]);
+    chamadas.length = 0;
+    responder=(req,res)=>(req.url==="/v3/myAccount/status/" ? json(200,{id:"conta_1"}) :
+      req.method==="GET"?json(200,{id:base.cliente,deleted:false,cpfCnpj:"529.982.247-25"}):json(400,{}))(req,res);
     await processarAdesaoTeste(banco,cliente(),"sandbox");
     expect(chamadas).toEqual(["fila","documento","salvou","recusado"]);
   });
@@ -511,6 +526,26 @@ describe("conferência de Pix sem link",()=>{
     expect(registros).toHaveLength(esperado === "pix_conferido" ? 1 : 0);
     expect(recebidos.every(r => r.metodo === "GET")).toBe(true);
   });
+  it("reconsulta a autorização pela conta autenticada e não produz pagamentos", async () => {
+    const vinculo = { ...v, conta: "conta_1" };
+    const registros: unknown[] = [];
+    const banco = { localizar: async () => vinculo, aplicar: async (...args: unknown[]) => { registros.push(args); return true; } };
+    for (const [conta, resposta, esperado] of [
+      ["conta_outra", a, "reconsultar"],
+      ["conta_1", { ...a, contractId: "outro" }, "reconsultar"],
+      ["conta_1", a, "registrado"],
+    ] as const) {
+      responder = (req, res) => json(200, req.url === "/v3/myAccount/status/" ? { id: conta } : resposta)(req, res);
+      expect(await conferirAutorizacaoPix(banco, cliente(), "evt_1")).toBe(esperado);
+    }
+    expect(registros).toEqual([["evt_1", v.id, "ACTIVE"]]);
+    expect(recebidos.map(r => r.caminho)).toEqual([
+      "/v3/myAccount/status/", "/v3/myAccount/status/", "/v3/pix/automatic/authorizations/aut_01",
+      "/v3/myAccount/status/", "/v3/pix/automatic/authorizations/aut_01",
+    ]);
+    expect(recebidos.every(r => r.metodo === "GET")).toBe(true);
+  });
+
   it("rejeita cadastro removido, divergente ou incompleto",async()=>{
     for(const x of [{deleted:true},{id:"cus_02"},{cpfCnpj:""}]){
       responder=json(200,{id:"cus_01",deleted:false,cpfCnpj:"52998224725",...x});

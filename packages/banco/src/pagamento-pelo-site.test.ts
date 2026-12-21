@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, reversao, type Sessao } from "./banco-de-teste";
+import { comoUsuario, criarBanco, migrations, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -96,6 +96,86 @@ type Consulta = { situacao: string; valor_centavos: number; link: string; id_no_
 const aplicar = (aviso: string, consulta: Consulta) => servico<string>("select public.pagamento_consulta_aplicar($1, $2::jsonb) as v", [aviso, JSON.stringify(consulta)]);
 const avisoDe = (id: string, link: string, evento = "PAYMENT_RECEIVED", valor: number | null = 79, pagamento = `pay_${id}`) =>
   ({ id, evento, pagamento, link, valor, situacao: evento === "PAYMENT_REFUNDED" ? "REFUNDED" : "RECEIVED" });
+
+describe("ciclo da autorização de Pix Automático (apenas estado e histórico)", () => {
+  const conta = "conta_1";
+  const autorizacao = "aut_1";
+  const entrada = (id: string, origem = conta) => ({
+    id, evento: "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED", conta: origem, autorizacao,
+  });
+  const consultar = (id: string) => servico<unknown>("select public.pix_autorizacao_do_aviso($1) as v", [id]);
+  const aplicarEstado = (id: string, tentativa: string, estado: string) =>
+    servico<boolean>("select public.pix_autorizacao_atualizar($1,$2,$3) as v", [id,tentativa,estado]);
+  async function tentativa() {
+    const r = await db.query<{id:string}>(`insert into privado.pix_carteira_tentativas
+      (carteira,contrato,unidade,cliente,inicio,fim,valor,cliente_asaas,ciclo)
+      values ('credito',gen_random_uuid(),$1,gen_random_uuid(),'2026-12-01','2027-01-01',1500,'cus_1','MONTHLY') returning id`, [ids.lojaA]);
+    return r.rows[0]!.id;
+  }
+  it("só o vínculo da mesma conta avança após consulta, mantendo avisos repetidos e terminais", async () => {
+    await ligar();
+    const t = await tentativa();
+    expect(await recusaAoVisitante(RECEBER, ["token_invalido",JSON.stringify(entrada("evt_ativou"))])).toBe("42501");
+    expect(await receber(entrada("evt_ativou"))).toBe("guardado");
+    expect(await receber(entrada("evt_ativou"))).toBe("repetido");
+    await db.query("update privado.pagamento_avisos set recebido_em=now()-interval '3 days' where id='evt_ativou'");
+    expect(await servico("select public.pagamento_avisos_a_processar(20) as v")).toEqual([]);
+    expect(await consultar("evt_ativou")).toBe("reconsultar");
+    expect(await servico("select public.pix_responder_na_conta($1,'CREATED',$2,$3,'sandbox') as v",[t,autorizacao,conta])).toBe(true);
+    expect(await servico("select public.pagamento_avisos_a_processar(20) as v")).toMatchObject([{ aviso:"evt_ativou" }]);
+    expect(await consultar("evt_ativou")).toMatchObject({ id:t,conta,autorizacao,cliente:"cus_1",centavos:1500 });
+    expect(await aplicarEstado("evt_ativou", t, "CREATED")).toBe(false);
+    await db.query("update privado.pagamento_avisos set tentativas=20,reservado_ate=now()-interval '2 hours' where id='evt_ativou'");
+    expect(await servico("select public.pagamento_avisos_a_processar(20) as v")).toMatchObject([{ aviso:"evt_ativou" }]);
+    expect(await aplicarEstado("evt_ativou", t, "ACTIVE")).toBe(true);
+    const contrato = (await db.query<{contrato:string}>("select contrato from privado.pix_carteira_tentativas where id=$1",[t])).rows[0]!.contrato;
+    await db.query(`insert into privado.pix_adesoes_teste(contrato,carteira,unidade,cliente,solicitado_por,asaas,iniciado_em,resposta)
+      select contrato,carteira,unidade,cliente,$2,cliente_asaas,now()-interval '2 hours','CREATED' from privado.pix_carteira_tentativas where id=$1`,[t,ids.dono]);
+    const gerente = await naLoja(ids.dono,ids.lojaA);
+    const consultaDaLoja = "select public.pix_adesao_teste('credito',$1,$2) as v";
+    expect((await comoUsuario(db,gerente,()=>db.query(consultaDaLoja,[contrato,ids.lojaA]))).rows).toEqual([{v:{estado:"ACTIVE",codigo:null}}]);
+    const outraLoja = await naLoja(ids.dono,ids.lojaB);
+    expect((await comoUsuario(db,outraLoja,()=>db.query(consultaDaLoja,[contrato,ids.lojaB]))).rows).toEqual([{v:null}]);
+    expect(await receber(entrada("evt_outra", "outra_conta"))).toBe("guardado");
+    expect(await consultar("evt_outra")).toBe("sem_vinculo");
+    expect(await aplicarEstado("evt_outra", t, "CANCELLED")).toBe(false);
+    expect(await receber({...entrada("evt_fim"),evento:"PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CANCELLED"})).toBe("guardado");
+    expect(await aplicarEstado("evt_fim",t,"ACTIVE")).toBe(false);
+    expect(await aplicarEstado("evt_fim",t,"CANCELLED")).toBe(true);
+    expect(await receber(entrada("evt_atrasado"))).toBe("guardado");
+    expect(await aplicarEstado("evt_atrasado",t,"ACTIVE")).toBe(true);
+    expect((await db.query<{estado:string}>("select estado from privado.pix_carteira_tentativas where id=$1",[t])).rows[0]?.estado).toBe("CANCELLED");
+    expect((await db.query<{resultado:string}>("select resultado from privado.pagamento_avisos where id='evt_atrasado'")).rows[0]?.resultado).toBe("autorizacao_estado_divergente");
+    expect((await db.query("select * from privado.pix_carteira_conferencias")).rows).toEqual([]);
+    expect(await recusaAoVisitante("select public.pix_autorizacao_atualizar($1,$2,'ACTIVE')",["evt_fim",t])).toBe("42501");
+  });
+  it("reverte e reaplica a migração quando ainda não recebeu evidências", async () => {
+    const nome = "20261221231500_pix_estado_da_autorizacao.sql";
+    await db.exec(reversao(nome));
+    expect((await db.query("select to_regprocedure('public.pix_autorizacao_do_aviso(text)') as f")).rows).toEqual([{f:null}]);
+    await db.exec(migrations().find(m => m.nome === nome)!.sql);
+    expect(await consultar("ausente")).toBe("sem_vinculo");
+  });
+  it("a falha anterior ao envio libera a solicitação para nova conferência dentro da janela", async () => {
+    await ligar();
+    const q = await db.query<{id:string}>(`insert into privado.pix_adesoes_teste(contrato,carteira,unidade,cliente,solicitado_por,asaas)
+      values(gen_random_uuid(),'credito',$1,gen_random_uuid(),$2,'cus_1') returning id`,[ids.lojaA,ids.dono]);
+    const pedido = q.rows[0]!.id;
+    expect(await servico("select public.pix_teste_proximo() as v")).toMatchObject({pedido});
+    expect(await servico("select public.pix_teste_resultado($1,'aguardar_conta',null) as v",[pedido])).toBe(true);
+    expect(await servico("select public.pix_teste_proximo() as v")).toMatchObject({pedido});
+    expect((await db.query("select * from privado.pix_carteira_tentativas")).rows).toEqual([]);
+  });
+  it("preserva tentativa antiga sem atribuir conta presumida", async () => {
+    await ligar();
+    const t = await tentativa();
+    await servico("select public.pix_carteira_responder($1,'CREATED',$2) as v", [t,autorizacao]);
+    await receber(entrada("evt_legado"));
+    expect(await consultar("evt_legado")).toBe("sem_vinculo");
+    expect(await erroDe(() => db.exec(reversao("20261221231500_pix_estado_da_autorizacao.sql")))).toBe("55000");
+    expect(await aplicarEstado("evt_legado", t, "ACTIVE")).toBe(false);
+  });
+});
 
 describe("o pagamento pelo site desligado e o ligar (PAY-014a)", () => {
   it("desligado: a visão do pedido diz que não está disponível e pedir para pagar é recusado (OR049); ligar só pelo worker e com dados válidos", async () => {

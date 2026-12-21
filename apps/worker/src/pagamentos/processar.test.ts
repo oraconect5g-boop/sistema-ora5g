@@ -61,6 +61,30 @@ describe("ligar (PAY-014a)", () => {
   });
 });
 
+it("a autorização recebida dispara só a conferência da autorização", async () => {
+  const a: AvisoAProcessar = { aviso:"evt_1", evento:"PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED",
+    id_no_provedor:"aut_1", link:null, pagamento:null, valor_centavos:null };
+  const s = simulados({ avisos: [a] });
+  const chamadas: string[] = [];
+  s.banco.conferirAutorizacaoPix = async aviso => { chamadas.push(aviso); return "registrado"; };
+  await processarAvisos(s.banco, s.asaas, {...RESUMO_VAZIO});
+  expect(chamadas).toEqual(["evt_1"]);
+  expect(s.chamadas).toEqual([]);
+});
+
+it("consulta a inscrição de Pix existente sem alterar ou duplicar o webhook", async () => {
+  const s = simulados({ config:{ligado:true, ambiente:"sandbox",webhook_id:"wh_1"} });
+  const config = { ambiente:"sandbox" as const, urlDoAviso:SITE+"/aviso",email:"teste@exemplo.invalid",autorizacoesPix:true };
+  const consultas: string[] = [];
+  let inscrito = false;
+  s.asaas.eventosPixInscritos = async (id, url) => { consultas.push(id, url); return inscrito; };
+  expect(await ligarSeFaltar(s.banco, s.asaas, config)).toBe("inscricao_pix_pendente");
+  inscrito = true;
+  expect(await ligarSeFaltar(s.banco, s.asaas, config)).toBe("ja_ligado");
+  expect(consultas).toEqual(["wh_1",config.urlDoAviso,"wh_1",config.urlDoAviso]);
+  expect(s.chamadas).toEqual([]);
+});
+
 describe("criar os links (PAY-014a)", () => {
   it("na primeira tentativa, cria com o código no nome e o retorno à página do pedido; criado, registra", async () => {
     const s = simulados({ aCriar: [ITEM] });

@@ -10779,6 +10779,9 @@ export type Database = {
       pix_carteira_reservar: {Args:{p_carteira:string;p_contrato:string;p_unidade:string;p_cliente:string;p_parcelas:Json};Returns:string|null}
       pix_carteira_responder: {Args:{p_id:string;p_estado:string;p_autorizacao:string|null};Returns:boolean}
       pix_carteira_vincular: {Args:{p_carteira:string;p_contrato:string;p_unidade:string;p_cliente:string;p_parcelas:Json;p_asaas:string;p_documento:string;p_ciclo:string};Returns:string|null}
+      pix_responder_na_conta: {Args:{p_id:string;p_estado:string;p_autorizacao:string;p_conta:string;p_ambiente:string};Returns:boolean}
+      pix_autorizacao_do_aviso: {Args:{p_aviso:string};Returns:Json}
+      pix_autorizacao_atualizar: {Args:{p_aviso:string;p_tentativa:string;p_estado:string};Returns:boolean}
       pix_carteira_buscar: {Args:{p_cliente:string;p_dia:string};Returns:Json}
       pix_carteira_conferir: {Args:{p_tentativa:string;p_pagamento:string;p_dia:string;p_valor:number;p_situacao:string};Returns:boolean}
       pix_carteira_da_loja: {Args:{p_carteira:string;p_contrato:string};Returns:{vencimento:string;situacao:string}[]}

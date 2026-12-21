@@ -6,13 +6,13 @@ type Pedido = Parameters<ClienteAsaas["autorizarCarteiraPix"]>[0] & {
 };
 export type BancoPixCarteira = {
   reservar(p: Pedido, documento: string, ciclo: ContratoPix["frequencia"]): Promise<string | null>;
-  responder(id: string, estado: string, autorizacao: string | null): Promise<boolean>;
+  responder(id: string, estado: string, autorizacao: string | null, conta?: string | null): Promise<boolean>;
 };
 
 // Executar apenas após verificar o vínculo do cliente da loja com a conta Asaas.
 // Falha depois da reserva deixa o contrato em conferência, sem reenviar o POST.
 export async function enviarPixCarteira(banco: BancoPixCarteira,
-  asaas: Pick<ClienteAsaas,"autorizarCarteiraPix"|"documentoPix">, pedido: Pedido): Promise<RetornoPixAutomatico> {
+  asaas: Pick<ClienteAsaas,"autorizarCarteiraPix"|"documentoPix">, pedido: Pedido, conta?: string | null): Promise<RetornoPixAutomatico> {
   const parcelas = pedido.parcelas.filter(x=>pedido.carteira!=="locacao" || x.tipo!=="caucao")
     .map(({id,numero,vencimento,centavos,situacao,tipo}):ParcelaPix=>({id,numero,vencimento,centavos,situacao,tipo}))
     .sort((a,b)=>a.numero-b.numero);
@@ -31,7 +31,10 @@ export async function enviarPixCarteira(banco: BancoPixCarteira,
     r={tipo:"desconhecido"};
   }
   const estado=r.tipo==="autorizacao"?r.estado:r.tipo==="recusado"?"recusado":"conferir";
-  const salvo=await banco.responder(tentativa,estado,r.tipo==="autorizacao"?r.id:null);
+  const autorizacao = r.tipo === "autorizacao" ? r.id : null;
+  const salvo = conta && autorizacao
+    ? await banco.responder(tentativa, estado, autorizacao, conta)
+    : await banco.responder(tentativa, estado, autorizacao);
   return salvo?r:{tipo:"desconhecido"};
 }
 
@@ -75,11 +78,34 @@ export type FilaPixTeste = BancoPixCarteira & {
   resultado(id:string,estado:string,codigo:string|null):Promise<boolean>;
 };
 export async function processarAdesaoTeste(banco:FilaPixTeste,
-  asaas:Pick<ClienteAsaas,"documentoPix"|"autorizarCarteiraPix">,ambiente:"sandbox"|"producao") {
+  asaas:Pick<ClienteAsaas,"documentoPix"|"autorizarCarteiraPix"|"contaDoPix">,ambiente:"sandbox"|"producao") {
   if(ambiente!=="sandbox")return;
   const p=await banco.proximo();
   if(!p)return;
-  const r=await enviarPixCarteira(banco,asaas,{...p,ativo:true,jaVinculado:false,validadeSegundos:300});
+  // Identificar a conta com a mesma credencial antes de reservar ou criar a autorização.
+  const conta = await asaas.contaDoPix();
+  if (!conta) {
+    await banco.resultado(p.pedido, "aguardar_conta", null);
+    return;
+  }
+  const r=await enviarPixCarteira(banco,asaas,{...p,ativo:true,jaVinculado:false,validadeSegundos:300},conta);
   const estado=r.tipo==="autorizacao"?r.estado:r.tipo==="desconhecido"?"conferir":r.tipo;
   await banco.resultado(p.pedido,estado,r.tipo==="autorizacao"?r.codigo:null);
+}
+
+export type VinculoDaAutorizacao = VinculoPix & { conta: string };
+export type BancoDeAutorizacoes = {
+  localizar(aviso: string): Promise<VinculoDaAutorizacao | "reconsultar" | "sem_vinculo">;
+  aplicar(aviso: string, tentativa: string, estado: string): Promise<boolean>;
+};
+export async function conferirAutorizacaoPix(
+  banco: BancoDeAutorizacoes, asaas: Pick<ClienteAsaas, "contaDoPix" | "consultarPixAutomatico">, aviso: string,
+) {
+  const v = await banco.localizar(aviso);
+  if (typeof v === "string") return v;
+  const conta = await asaas.contaDoPix();
+  if (!conta || conta !== v.conta) return "reconsultar";
+  const consulta = await asaas.consultarPixAutomatico(v.autorizacao, { ...v, inicialCentavos: v.centavos, validadeSegundos: 1 });
+  if (consulta.tipo !== "autorizacao") return "reconsultar";
+  return await banco.aplicar(aviso, v.id, consulta.estado) ? "registrado" : "reconsultar";
 }

@@ -350,10 +350,28 @@ export function bancoPixCarteira(cliente: SupabaseClient): FilaPixTeste {
       if(error) throw error;
       return typeof data==="string" && data.length>0 ? data : null;
     },
-    async responder(id,estado,autorizacao) {
-      const {data,error}=await cliente.rpc("pix_carteira_responder",{p_id:id,p_estado:estado,p_autorizacao:autorizacao});
+    async responder(id,estado,autorizacao,conta) {
+      const args = { p_id:id, p_estado:estado, p_autorizacao:autorizacao };
+      const {data,error} = conta && autorizacao
+        ? await cliente.rpc("pix_responder_na_conta",{ ...args, p_conta:conta, p_ambiente:"sandbox" })
+        : await cliente.rpc("pix_carteira_responder",args);
       if(error) throw error;
       return data===true;
+    },
+  };
+}
+
+export function bancoDeAutorizacoes(cliente: SupabaseClient): import("./pagamentos/pix-carteira.ts").BancoDeAutorizacoes {
+  return {
+    async localizar(p_aviso) {
+      const { data, error } = await cliente.rpc("pix_autorizacao_do_aviso", { p_aviso });
+      if (error) throw error;
+      return data;
+    },
+    async aplicar(p_aviso, p_tentativa, p_estado) {
+      const { data, error } = await cliente.rpc("pix_autorizacao_atualizar", { p_aviso, p_tentativa, p_estado });
+      if (error) throw error;
+      return data === true;
     },
   };
 }

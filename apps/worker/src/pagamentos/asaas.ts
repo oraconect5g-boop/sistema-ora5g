@@ -6,7 +6,7 @@
 // ONLINE-005 (lida em 04/12/2026, https://docs.asaas.com/reference/estornar-cobranca): o estorno da cobrança
 // (POST /payments/{id}/refund), o da desistência do pedido pago pelo site (ADR-032).
 // Valores em reais com centavos na Asaas; em centavos inteiros aqui. A chave nunca vai para o log nem para mensagem de erro.
-import { avaliarPix, type CarteiraPix, type ParcelaPix } from "@ora5g/dominio/pix-automatico";
+import { avaliarPix, EVENTOS_DE_AUTORIZACAO_PIX, type CarteiraPix, type ParcelaPix } from "@ora5g/dominio/pix-automatico";
 import type { RespostaHttp, Transporte } from "../connect/transporte.ts";
 
 export const ENDERECOS_DA_ASAAS = { sandbox: "https://api-sandbox.asaas.com/v3", producao: "https://api.asaas.com/v3" } as const;
@@ -208,6 +208,12 @@ export class ClienteAsaas {
 
   private pedir(metodo: "GET" | "POST" | "PUT" | "DELETE", caminho: string, corpo?: unknown) {
     return this.transporte({ metodo, caminho, corpo, cabecalhos: { access_token: this.chave, "User-Agent": AGENTE } });
+  }
+
+  async contaDoPix(): Promise<string | null> {
+    const r = await this.pedir("GET", "/myAccount/status/");
+    const conta = corpoDe(r)?.id;
+    return r.tipo === "resposta" && r.status === 200 && typeof conta === "string" && ID.test(conta) ? conta : null;
   }
 
   async documentoPix(cliente:string) {
@@ -530,11 +536,21 @@ export class ClienteAsaas {
     return r.tipo === "resposta" && (r.status === 200 || r.status === 404);
   }
 
+  async eventosPixInscritos(id: string, url: string): Promise<boolean> {
+    if (!ID.test(id)) return false;
+    const r = await this.pedir("GET", "/webhooks/" + id);
+    const dados = corpoDe(r);
+    if (r.tipo !== "resposta" || r.status !== 200 || dados?.id !== id || dados.url !== url ||
+      dados.enabled !== true || dados.interrupted !== false || !Array.isArray(dados.events)) return false;
+    const eventos = new Set<unknown>(dados.events);
+    return [...EVENTOS_DO_AVISO, ...EVENTOS_DE_AUTORIZACAO_PIX].every(nome => eventos.has(nome));
+  }
+
   /** Registra o aviso (webhook) com o token que o worker gerou; a Asaas o manda no cabeçalho asaas-access-token. */
-  async registrarAviso(p: { url: string; token: string; email: string }): Promise<{ id: string } | { falha: string }> {
+  async registrarAviso(p: { url: string; token: string; email: string; autorizacoesPix?: boolean }): Promise<{ id: string } | { falha: string }> {
     const r = await this.pedir("POST", "/webhooks", {
       name: "Ora 5G: pagamentos do site", url: p.url, email: p.email, enabled: true, interrupted: false, apiVersion: 3,
-      authToken: p.token, sendType: "SEQUENTIALLY", events: EVENTOS_DO_AVISO,
+      authToken: p.token, sendType: "SEQUENTIALLY", events: p.autorizacoesPix ? [...EVENTOS_DO_AVISO, ...EVENTOS_DE_AUTORIZACAO_PIX] : EVENTOS_DO_AVISO,
     });
     if (r.tipo === "falha") return { falha: r.motivo };
     const c = corpoDe(r);

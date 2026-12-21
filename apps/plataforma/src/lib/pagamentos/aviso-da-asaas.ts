@@ -4,6 +4,8 @@
 // "paymentLink" (o link que originou a cobrança), "value" (reais) e "status"; o token vem no cabeçalho asaas-access-token
 // e tem de 32 a 255 caracteres, sem espaço; campos novos podem aparecer (são ignorados). Nada daqui vai para log.
 
+import { ehEventoDeAutorizacaoPix } from "@ora5g/dominio/pix-automatico";
+
 /** O tamanho máximo do corpo (o evento da Asaas tem poucos kB; com divisões e estornos, mais um pouco). */
 export const TAMANHO_MAXIMO_DO_AVISO = 256 * 1024;
 
@@ -13,7 +15,7 @@ export function tokenDoAviso(valor: string | null): string | null {
 }
 
 /** O que vai para o banco (public.pagamento_aviso_receber), que confere tudo de novo. */
-export type AvisoParaOBanco = { id: string; evento: string; pagamento: string | null; link: string | null; valor: number | null; situacao: string | null };
+export type AvisoParaOBanco = { id: string; evento: string; pagamento: string | null; link: string | null; valor: number | null; situacao: string | null; conta?: string; autorizacao?: string };
 
 const objeto = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null);
 const texto = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
@@ -25,6 +27,12 @@ const texto = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
 export function avisoDaAsaas(corpo: unknown): AvisoParaOBanco | null {
   const c = objeto(corpo);
   if (!c || typeof c.id !== "string" || typeof c.event !== "string") return null;
+  if (ehEventoDeAutorizacaoPix(c.event)) {
+    const conta = texto(objeto(c.account)?.id);
+    const autorizacao = texto(objeto(c.authorization)?.id);
+    if (!conta || !autorizacao) return null;
+    return { id: c.id, evento: c.event, conta, autorizacao, pagamento: null, link: null, valor: null, situacao: null };
+  }
   const p = objeto(c.payment);
   const link = p?.paymentLink;
   return {
