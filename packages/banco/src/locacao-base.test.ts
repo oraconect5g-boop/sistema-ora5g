@@ -5,7 +5,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comDigitoLuhn, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
@@ -158,6 +158,24 @@ describe("a locação de aparelhos, fase 1 (LOC-a)", () => {
     expect(await item(itens.a2)).toMatchObject({ situacao: "disponivel", em_estoque: true });
     // Outra loja não acha o contrato.
     expect(await recusa(await naLoja(ids.vendedorAB, ids.lojaB), ENTREGAR, [c.id, "assinatura-ficticia", PAGO])).toBe("P0002");
+  });
+
+  it("na devolução o segundo IMEI identifica somente o aparelho do contrato na loja", async () => {
+    const { contrato } = await contratoAtivo();
+    const segundo = comDigitoLuhn("35209900170004");
+    const outroSegundo = comDigitoLuhn("35209900170005");
+    await db.query("update public.itens_serializados set imei2=$1 where id=$2", [segundo, itens.a1]);
+    await db.query("update public.itens_serializados set imei2=$1 where id=$2", [outroSegundo, itens.a2]);
+    const gerente = await naLoja(ids.dono, ids.lojaA);
+    const ficha = await comoLoja<{ imei: string }>(gerente, "select public.locacao_contrato($1) as v", [contrato]);
+    const conferir = (sessao: Sessao, unidade: string, imei2: string) => linhas<{ id: string }>(sessao,
+      "select id from public.itens_serializados where unidade_id=$1 and imei=$2 and imei2=$3 limit 1",
+      [unidade, ficha.imei, imei2]);
+    expect(await conferir(gerente, ids.lojaA, segundo)).toEqual([{ id: itens.a1 }]);
+    expect(await conferir(gerente, ids.lojaA, outroSegundo)).toEqual([]);
+    const outraLoja = await naLoja(ids.gerenteB, ids.lojaB);
+    expect(await conferir(outraLoja, ids.lojaB, segundo)).toEqual([]);
+    expect(await conferir(outraLoja, ids.lojaA, segundo)).toEqual([]);
   });
 
   it("a baixa e o desfazer são da gerência; a carteira separa o vencido por faixa e o recebido no mês", async () => {
