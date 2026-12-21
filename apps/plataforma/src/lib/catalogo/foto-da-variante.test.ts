@@ -31,7 +31,7 @@ describe("foto na lista do estoque", () => {
     ], fotos: [geral], pendencias_foto: [{ variante_id: variante.id }] });
     const conhecidas = new Map(lista.pendencias_foto?.map((p) => [p.variante_id, true]));
     const ler = async () => (await fotosDasVariantes(banco(), lista.linhas, lista.fotos ?? [], conhecidas))(variante);
-    expect(await ler()).toMatchObject({ url: null, aviso: "cor sem foto própria" });
+    expect(await ler()).toMatchObject({ url: null, aviso: "variante sem foto própria" });
     conhecidas.set(variante.id, false);
     expect(await ler()).toEqual({ url: "geral", ilustracao: true });
     conhecidas.clear();

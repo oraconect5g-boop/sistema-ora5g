@@ -615,7 +615,7 @@ describe("a busca de produto dentro da venda", () => {
     cenario.tabelas.fotos_produto = [foto(null, "geral"), foto("outra", "preta")];
     cenario.tabelas.pendencias = [{ variante_id: V_AZUL }];
     const ler = async () => elementos(await abrir({ q: "352099001700010" })).find((e) => e.type === FotoAmpliavel)?.props;
-    expect(await ler()).toMatchObject({ url: null, aviso: "cor sem foto própria" });
+    expect(await ler()).toMatchObject({ url: null, aviso: "variante sem foto própria" });
     cenario.tabelas.pendencias = [];
     cenario.tabelas.fotos_produto.push(foto(V_AZUL, "azul"));
     expect(await ler()).toMatchObject({ url: "https://fotos.invalid/azul?assinada", rotulo: "128 GB Azul (APA-0001)" });

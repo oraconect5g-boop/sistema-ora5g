@@ -51,7 +51,7 @@ export default async function FotosEmLotePagina({ searchParams }: { searchParams
       <Cartao className="mt-4" titulo="Como funciona" icone={Images}>
         <ul className="list-disc space-y-1 pl-5 text-sm">
           <li>Dê a cada foto o nome do SKU, como <span className="numeros font-semibold">ACE-0001.jpg</span> (maiúsculas ou minúsculas tanto faz).</li>
-          <li>Se o produto tem cores diferentes, a foto vai para a cor daquele SKU; senão, vira a foto do produto.</li>
+          <li>Confira o destino de cada SKU. Variantes com aparência diferente recebem foto própria.</li>
           <li>{`Até ${MAXIMO_DO_LOTE} fotos por vez, em JPEG, PNG ou WebP. Cada uma é reduzida no próprio aparelho antes de enviar, e a foto anterior só deixa de valer quando a nova fica registrada.`}</li>
         </ul>
       </Cartao>

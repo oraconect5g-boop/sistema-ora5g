@@ -61,6 +61,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     : termo ? await buscarNoCatalogo(supabase, termo, { limite: LIMITE, unidadeDosImeis: podeConsultarEstoque ? unidade : null }) : null;
   const tela = await consultarTelaDoCatalogo(supabase, { ids: achados ? achados.produtos : null, soPendentes, unidade, limite: LIMITE });
   const pendencias = { data: tela.pendencias };
+  const variantesPendentes = new Set(tela.pendencias.map((p) => p.variante_id));
   const produtos = { data: tela.produtos };
   const maisProdutos = tela.mais || Boolean(achados?.cortada);
   const variantes = { data: tela.variantes };
@@ -106,8 +107,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
         <ul className="divide-y divide-borda">
           {lista.map((p) => {
             const doProduto = variantes.data.filter((v) => v.produto_id === p.id);
-            const cores = new Set(doProduto.filter((v) => v.cor).map((v) => v.cor?.toLowerCase()));
-            const comFotoPropria = doProduto.filter((v) => (cores.size >= 2 && v.cor) || fotoDe(p.id, v.id));
+            const comFotoPropria = doProduto.filter((v) => variantesPendentes.has(v.id) || fotoDe(p.id, v.id));
             const foto = fotoDe(p.id, null);
             const rotulo = doProduto.length === 1 && !comFotoPropria.length ? `${p.nome} (${doProduto[0]?.sku})` : p.nome;
             return (
@@ -119,7 +119,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
                     <p className="text-xs text-suave">{nomeCurtoDoTipo(p.tipo)}{!foto && " · sem foto do produto"}</p>
                     <ul className="mt-1 space-y-0.5 text-xs">
                       {doProduto.map((v) => (
-                        <li key={v.id} className="numeros">{v.sku} · {v.nome}{["aparelho", "acessorio", "chip"].includes(p.tipo) ? ` · ${disponivel(v.id)} na loja` : ""}{["aparelho", "acessorio", "chip"].includes(p.tipo) && <> · <Link href={`/estoque?variante=${v.id}`} className="font-semibold text-acao">onde tem</Link></>}</li>
+                        <li key={v.id} className="numeros">{v.sku} · {v.nome}{!v.ativa && " · inativa com saldo"}{["aparelho", "acessorio", "chip"].includes(p.tipo) ? ` · ${disponivel(v.id)} na loja` : ""}{["aparelho", "acessorio", "chip"].includes(p.tipo) && <> · <Link href={`/estoque?variante=${v.id}`} className="font-semibold text-acao">onde tem</Link></>}</li>
                       ))}
                     </ul>
                   </div>
@@ -132,7 +132,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
                       return (
                         <li key={v.id} className="flex items-center gap-2 rounded-xl bg-fundo p-2 text-xs">
                           <FotoAmpliavel {...miniatura(daCor, urlDe)} rotulo={`${v.nome} (${v.sku})`} />
-                          <span className="min-w-0 flex-1"><strong>{v.cor || v.nome}</strong><span className="numeros block text-suave">{v.sku}</span>{!daCor && <span className="block text-aviso">cor sem foto própria</span>}</span>
+                          <span className="min-w-0 flex-1"><strong>{v.nome}</strong><span className="numeros block text-suave">{v.sku}</span>{!daCor && <span className="block text-aviso">variante sem foto própria</span>}</span>
                           {configuracao && <EnviarFoto supabaseUrl={configuracao.url} chavePublica={configuracao.chavePublica} organizacao={p.organizacao_id} produto={p.id} variante={v.id} rotulo={`${v.nome} (${v.sku})`} />}
                         </li>
                       );

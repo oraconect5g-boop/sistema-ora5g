@@ -132,6 +132,49 @@ describe("fotos dos produtos (ORA-CAT-011)", () => {
     expect(await conferir()).toEqual([]);
   });
 
+  it("conserva a geral para variações só de memória e separa acabamento e inativa com saldo apenas no turno autorizado", async () => {
+    const dona = await naLoja(ids.dono, ids.lojaA);
+    const vendedor = await naLoja(ids.vendedorA, ids.lojaA);
+    const outraLoja = await naLoja(ids.gerenteB, ids.lojaB);
+    const outraRede = await naLoja(ids.donoOutraOrg, ids.lojaOutraOrg);
+    const inserir = async (sku: string, nome: string, cor: string | null, ativa = true) =>
+      (await db.query<{ id: string }>(`insert into public.variantes (organizacao_id, produto_id, sku, nome, cor, ativa)
+        values ($1, $2, $3, $4, $5, $6) returning id`, [ids.organizacao, cat.produtoCapa, sku, nome, cor, ativa])).rows[0]!.id;
+    const pendencias = async (sessao: Sessao) =>
+      (await como<{ variante_id: string }>(sessao, "select variante_id from public.pendencias_de_foto() where produto_id = $1 and variante_id is not null", [cat.produtoCapa])).map((v) => v.variante_id).sort();
+
+    await db.query("update public.variantes set nome = 'Capa preta fosca 128 GB', cor = 'Preta' where id = $1", [cat.capa]);
+    await enviarERegistrar(dona, cat.produtoCapa);
+    const mesma = await inserir("SC-M", "CAPA PRETA FOSCA - 256GB", null);
+    expect(await pendencias(vendedor)).toEqual([]);
+    const brilhante = await inserir("SC-B", "Capa preta brilhante", "Preta");
+    await enviarERegistrar(dona, cat.produtoCapa, cat.capa);
+    expect(await pendencias(vendedor)).toEqual([mesma, brilhante].sort());
+    // Mesmo se o único acabamento divergente estiver sem cor declarada, a busca por uma só variação não herda a geral.
+    await db.query("update public.variantes set cor = null where id = $1", [brilhante]);
+    expect(await pendencias(vendedor)).toEqual([mesma, brilhante].sort());
+    const azul = await inserir("SC-I", "Capa azul", "Azul", false);
+    expect(await pendencias(vendedor)).not.toContain(azul);
+    await db.query("select privado.lancar_movimento($1, $2, 3, 'entrada_importacao', null, null, null, null, 'saldo:sc-i')", [ids.lojaA, azul]);
+    expect(await pendencias(vendedor)).toContain(azul);
+    expect(await pendencias(outraLoja)).not.toContain(azul);
+    expect(await pendencias(outraRede)).toEqual([]);
+    type Tela = { variantes: { id: string; ativa: boolean }[]; pendencias_foto: { variante_id: string }[] };
+    const catalogo = (await como<{ tela: Tela }>(vendedor, "select public.catalogo_tela(null, true, 100) as tela"))[0]!.tela;
+    expect(catalogo.variantes).toContainEqual(expect.objectContaining({ id: azul, ativa: false }));
+    const estoque = (await como<{ tela: Tela }>(vendedor, "select public.estoque_lista(1, 100) as tela"))[0]!.tela;
+    expect(estoque.pendencias_foto).toContainEqual({ variante_id: azul });
+    const migracao = "20261221193000_fotos_variantes_visuais.sql";
+    await db.exec(reversao(migracao));
+    expect(await pendencias(vendedor)).not.toContain(azul);
+    expect(await pendencias(vendedor)).not.toContain(brilhante);
+    await db.exec(migrations().find((m) => m.nome === migracao)!.sql);
+    expect(await pendencias(vendedor)).toContain(azul);
+    expect(await pendencias(vendedor)).toContain(brilhante);
+    await enviarERegistrar(dona, cat.produtoCapa, azul);
+    expect(await pendencias(vendedor)).not.toContain(azul);
+  });
+
   it("pendências: produto sem foto aparece; recarga aceita ilustração; produto com duas cores pede foto de cada cor", async () => {
     const dono = await naLoja(ids.dono, null);
     const pendentes = async () => (await como<{ sku: string; motivo: string }>(dono, "select sku, motivo from public.pendencias_de_foto()")).map((p) => `${p.sku}:${p.motivo}`);

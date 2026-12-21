@@ -51,7 +51,7 @@ class Consulta {
   }
 }
 vi.mock("../../../lib/acesso/sessao", () => ({
-  FalhaDoServico: class extends Error {},
+  FalhaDoServico: class extends Error { constructor(readonly etapa: string) { super(etapa); } },
   obterSessao: async () => ({
     // VEL-b: as permissões vêm no molde da sessão, pela mesma regra do rpc simulado.
     molde: { permissoes: { has: () => Boolean(cenario.pode) }, nome: null, vinculos: [], pendencias: { aprovacoes: 0, notas: 0 } },
@@ -101,7 +101,8 @@ beforeEach(() => {
   cenario.pode = true;
   cenario.erros = {};
   cenario.pedidos = [];
-  cenario.respostas = {};
+  cenario.respostas = { pendencias_de_foto: { data: [{ produto_id: CAPA, variante_id: V(2), sku: "ACE-0002", nome: "Capa preta", motivo: "cor sem foto própria" },
+    { produto_id: CAPA, variante_id: V(3), sku: "ACE-0003", nome: "Capa sem cor", motivo: "variante sem foto própria" }], error: null } };
   cenario.apagadosPeloStorage = [];
   cenario.falhaDoStorageNaVez = 0;
   cenario.tabelas = {
@@ -132,8 +133,8 @@ describe("/catalogo/lote: para onde vai cada foto (CAT-010)", () => {
   it("a cor quando o produto tem cores diferentes; o produto quando não; sem diferença de maiúsculas e com a foto atual", async () => {
     const r = await localizarDestinos(["ace-0001", "ACE-0003", "APA_0001", "OLD-0001", "ACE-0009", "NAO-EXISTE"]);
     expect(r).toEqual({ ok: true, destinos: [
-      { sku: "ACE-0001", organizacao: ORG, produto: CAPA, variante: V(1), rotulo: "Capa azul: foto da cor Azul", temFoto: true },
-      { sku: "ACE-0003", organizacao: ORG, produto: CAPA, variante: null, rotulo: "Capa de proteção: foto do produto", temFoto: false },
+      { sku: "ACE-0001", organizacao: ORG, produto: CAPA, variante: V(1), rotulo: "Capa azul: foto da variante", temFoto: true },
+      { sku: "ACE-0003", organizacao: ORG, produto: CAPA, variante: V(3), rotulo: "Capa sem cor: foto da variante", temFoto: false },
       // o aparelho tem "Azul" e "azul": uma cor só, então a foto é do produto (que já tem foto)
       { sku: "APA_0001", organizacao: ORG, produto: APARELHO, variante: null, rotulo: "Galaxy A15: foto do produto", temFoto: true },
     ] });
@@ -141,6 +142,23 @@ describe("/catalogo/lote: para onde vai cada foto (CAT-010)", () => {
     // do APA_0001 também casa APAX0001, que fica de fora na conferência
     expect(cenario.pedidos.some((p) => p.startsWith("rpc tem_permissao"))).toBe(false);
     expect(cenario.pedidos[0]).toBe("variantes sku ilike(any) ace-0001,ace-0003,apa_0001,old-0001,ace-0009,nao-existe");
+  });
+
+  it("usa a pendência oficial do acabamento e do SKU inativo com saldo, e mantém o destino próprio após o envio", async () => {
+    const fosca = { id: V(1), produto_id: CAPA, sku: "SC-F", nome: "Capa preta fosca", cor: "Preta", ativa: true };
+    const brilhante = { ...fosca, id: V(2), sku: "SC-B", nome: "Capa preta brilhante" };
+    const azul = { ...fosca, id: V(3), sku: "SC-I", nome: "Capa azul", cor: "Azul", ativa: false };
+    cenario.tabelas.variantes = [fosca, brilhante, azul];
+    cenario.respostas.catalogo_tela = { error: null, data: {
+      produtos: [{ id: CAPA, nome: "Capa", tipo: "acessorio", organizacao_id: ORG }], mais: false,
+      variantes: [fosca, brilhante, azul], saldos: [{ variante_id: azul.id, quantidade: 3, reservado: 0 }],
+      fotos: [{ id: "f", produto_id: CAPA, variante_id: fosca.id, caminho: "fosca.webp", ilustracao: false }],
+      pendencias: [brilhante, azul].map((v) => ({ produto_id: CAPA, variante_id: v.id, nome: v.nome, sku: v.sku, motivo: "variante sem foto própria" })),
+    } };
+    const r = await localizarDestinos(["SC-B", "SC-F", "SC-I"]);
+    expect(r.ok && r.destinos.map((d) => [d.sku, d.variante, d.temFoto])).toEqual([
+      ["SC-B", brilhante.id, false], ["SC-F", fosca.id, true], ["SC-I", azul.id, false],
+    ]);
   });
 
   it("sem permissão, nome fora do padrão ou lote grande demais: recusa sem procurar; falha de leitura é falha", async () => {
@@ -158,7 +176,7 @@ describe("/catalogo/lote: para onde vai cada foto (CAT-010)", () => {
     delete cenario.erros.variantes;
     cenario.erros.fotos_produto = { code: "57014" };
     expect(await localizarDestinos(["ACE-0001"])).toEqual({ ok: false, erro: "falha" });
-    expect(vi.mocked(console.error).mock.calls).toContainEqual(["catálogo: falha ao ler os produtos das fotos em lote", { codigo: "57014" }]);
+    expect(vi.mocked(console.error).mock.calls).toContainEqual(["catálogo: falha ao ler os produtos das fotos em lote", { etapa: "catalogo" }]);
     delete cenario.erros.fotos_produto;
     expect(await localizarDestinos(["NAO-EXISTE"])).toEqual({ ok: true, destinos: [] });
   });

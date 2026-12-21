@@ -10,7 +10,7 @@ export function miniatura(foto: Foto | undefined, urls: ReadonlyMap<string | nul
   return { url, ilustracao: foto?.ilustracao ?? false, ...(foto && !url && { aviso: "foto indisponível" }) };
 }
 
-// fotos_uma_em_uso garante uma principal por escopo. Uma cor pendente nunca herda a geral.
+// fotos_uma_em_uso garante uma principal por escopo. Uma variante visual pendente nunca herda a geral.
 // A busca e o IMEI podem trazer só uma das cores, mesmo quando há outras sem saldo.
 export async function fotosDasVariantes(
   banco: Cliente, variantes: Variante[], fotos: Foto[], conhecidas = new Map<string, boolean>(),
@@ -30,7 +30,7 @@ export async function fotosDasVariantes(
     const foto = propria(v);
     if (foto) return miniatura(foto, urls);
     if (incompleta && consultar.includes(v.id)) return { url: null, ilustracao: false, aviso: "foto indisponível" };
-    if (conhecidas.get(v.id) || pendentes.has(v.id)) return { url: null, ilustracao: false, aviso: "cor sem foto própria" };
+    if (conhecidas.get(v.id) || pendentes.has(v.id)) return { url: null, ilustracao: false, aviso: "variante sem foto própria" };
     return miniatura(geral(v), urls);
   };
 }
