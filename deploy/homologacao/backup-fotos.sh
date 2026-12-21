@@ -23,9 +23,10 @@ dia="$(date +%F)"
 cd "$VERSAO"
 ambiente_fuso=()
 if [ -n "${TZ:-}" ]; then ambiente_fuso+=("TZ=$TZ"); fi
+# O worker herda a trava 9 até terminar, inclusive se o shell for interrompido.
 env -i "${ambiente_fuso[@]}" HOME="$HOME" PATH="$HOME/.local/bin:$PATH" NODE_OPTIONS="--dns-result-order=ipv4first" \
   NODE_EXTRA_CA_CERTS="${NODE_EXTRA_CA_CERTS:-}" ORA_PASTA_AMBIENTE="$VERSAO/apps/worker" ORA_BACKUP_DIR="$RAIZ" \
-  node apps/worker/src/executar-backup-fotos.ts >>"$LOGS/backup-fotos.log" 2>&1 8>&- 9>&-
+  node apps/worker/src/executar-backup-fotos.ts >>"$LOGS/backup-fotos.log" 2>&1 8>&-
 
 # Sem dump do ciclo, a cópia avulsa continua disponível no modo fotos.
 if [[ "${dump##*/}" == banco-"$dia"-* ]] && [ "$dia" = "$(date +%F)" ]; then

@@ -6,9 +6,11 @@
 // O manifesto.tsv de cada cópia tem o caminho, o tamanho, o sha256 e a data de cada arquivo; o
 // deploy/homologacao/testar-restauracao.sh confere a cópia contra ele. Depois de uma cópia SEM falhas, apaga só as cópias
 // LOCAIS com mais de 14 dias. Os arquivos copiados ficam só para leitura (os links ligam os dias entre si).
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { mensagemSegura } from "../identidade.ts";
 
@@ -102,7 +104,7 @@ async function listarBucket(storage: StorageSoLeitura, bucket: string, porPagina
 function ligar(origem: string, destino: string, antes: ArquivoDaCopia): boolean {
   try {
     const info = lstatSync(origem);
-    if (!info.isFile() || info.size !== antes.tamanho) return false;
+    if (!info.isFile() || info.size !== antes.tamanho || realpathSync(origem) !== origem) return false;
     if (createHash("sha256").update(readFileSync(origem)).digest("hex") !== antes.sha256) return false;
     linkSync(origem, destino);
     return true;
@@ -111,10 +113,49 @@ function ligar(origem: string, destino: string, antes: ArquivoDaCopia): boolean 
   }
 }
 
-/** Copia o Storage inteiro para <raiz>/AAAA-MM-DD; devolve o resumo. Sem a lista dos buckets, nada é feito (erro). */
+function temManifesto(pasta: string): boolean {
+  return lstatSync(join(pasta, MANIFESTO), { throwIfNoEntry: false })?.isFile() ?? false;
+}
+
+// Uma interrupção durante a remoção recursiva deixa apenas uma .parcial descartável.
+function descartarReserva(final: string) {
+  const parcial = `${final}.parcial`;
+  if (lstatSync(parcial, { throwIfNoEntry: false })) throw new Error("etapa ocupada; reserva preservada");
+  renameSync(`${final}.anterior`, parcial);
+  rmSync(parcial, { recursive: true });
+}
+
+// Há duas janelas entre as renomeações: só a reserva existe ou a nova cópia já está no nome final.
+// O verificador da restauração confere todos os bytes sem seguir links. Só roda na recuperação.
+function recuperarReservas(raiz: string) {
+  const info = lstatSync(raiz, { throwIfNoEntry: false });
+  if (!info) return;
+  if (!info.isDirectory()) throw new Error("a raiz da cópia das fotos não é um diretório");
+
+  const verificador = fileURLToPath(new URL("../../../../deploy/homologacao/conferir-manifesto-fotos.py", import.meta.url));
+  for (const entrada of readdirSync(raiz, { withFileTypes: true })) {
+    const dia = entrada.name.replace(/\.anterior$/, "");
+    if (dia === entrada.name || !DIA.test(dia) || !entrada.isDirectory()) continue;
+    const reserva = join(raiz, entrada.name);
+    if (!temManifesto(reserva)) continue;
+    const final = join(raiz, dia);
+    const destino = lstatSync(final, { throwIfNoEntry: false });
+    if (destino && !destino.isDirectory()) throw new Error(`destino irregular da cópia de ${dia}; reserva preservada`);
+    for (const pasta of destino ? [reserva, final] : [reserva]) {
+      if (!temManifesto(pasta) || spawnSync("python3", [verificador, pasta], { stdio: "ignore" }).status !== 0) {
+        throw new Error(`a recuperação da cópia de ${dia} requer conferência; reserva preservada`);
+      }
+    }
+    if (destino) descartarReserva(final);
+    else renameSync(reserva, final);
+  }
+}
+
+/** Recupera promoções interrompidas e copia o Storage para <raiz>/AAAA-MM-DD. Uma listagem falha impede a nova cópia. */
 export async function copiarFotos(storage: StorageSoLeitura, raiz: string, opcoes: { hoje?: Date; porPagina?: number } = {}): Promise<ResumoDaCopia> {
   const hoje = opcoes.hoje ?? new Date();
   const dia = diaDe(hoje);
+  recuperarReservas(raiz);
   const lista = await storage.listBuckets();
   if (lista.error || !lista.data) throw new Error(`o Storage não listou os buckets (${mensagemSegura(lista.error)}); nada foi copiado`);
   const falhas: FalhaDaCopia[] = [];
@@ -133,12 +174,19 @@ export async function copiarFotos(storage: StorageSoLeitura, raiz: string, opcoe
   mkdirSync(raiz, { recursive: true, mode: 0o700 });
   const final = join(raiz, dia);
   const reserva = `${final}.anterior`;
-  if (existsSync(reserva) && !existsSync(final)) renameSync(reserva, final);
-  const anteriores = readdirSync(raiz).filter((nome) => DIA.test(nome) && existsSync(join(raiz, nome, MANIFESTO))).sort();
+  const atual = lstatSync(final, { throwIfNoEntry: false });
+  if ((atual && (!atual.isDirectory() || !temManifesto(final))) || lstatSync(reserva, { throwIfNoEntry: false })) {
+    throw new Error(`nome ocupado na cópia de ${dia}; arquivos preservados`);
+  }
+  const anteriores = readdirSync(raiz, { withFileTypes: true })
+    .filter((entrada) => entrada.isDirectory() && DIA.test(entrada.name) && temManifesto(join(raiz, entrada.name)))
+    .map((entrada) => entrada.name).sort();
   const nomeAnterior = anteriores.at(-1);
-  const anterior = nomeAnterior ? { pasta: join(raiz, nomeAnterior), arquivos: lerManifesto(join(raiz, nomeAnterior)) } : null;
+  const anterior = nomeAnterior ? { pasta: realpathSync(join(raiz, nomeAnterior)), arquivos: lerManifesto(join(raiz, nomeAnterior)) } : null;
   const parcial = join(raiz, `${dia}.parcial`);
-  rmSync(parcial, { recursive: true, force: true });
+  const tentativa = lstatSync(parcial, { throwIfNoEntry: false });
+  if (tentativa && !tentativa.isDirectory()) throw new Error(`etapa irregular da cópia de ${dia}; arquivo preservado`);
+  if (tentativa) rmSync(parcial, { recursive: true });
   mkdirSync(parcial, { mode: 0o700 });
 
   const copiados: ArquivoDaCopia[] = [];
@@ -182,15 +230,14 @@ export async function copiarFotos(storage: StorageSoLeitura, raiz: string, opcoe
     return { pasta: parcial, buckets: buckets.length, arquivos: copiados.length, baixados, ligados, bytesBaixados, falhas, apagadas: [] };
   }
   // Uma tentativa incompleta nunca substitui uma cópia boa do mesmo dia.
-  if (existsSync(reserva)) rmSync(reserva, { recursive: true });
-  if (existsSync(final)) renameSync(final, reserva);
+  if (atual) renameSync(final, reserva);
   try {
     renameSync(parcial, final);
   } catch (erro) {
-    if (existsSync(reserva)) renameSync(reserva, final);
+    if (atual) renameSync(reserva, final);
     throw erro;
   }
-  if (existsSync(reserva)) rmSync(reserva, { recursive: true });
+  if (atual) descartarReserva(final);
 
   const apagadas: string[] = [];
   const limite = diaDe(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - DIAS_GUARDADOS));

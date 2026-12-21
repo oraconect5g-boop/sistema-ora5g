@@ -5,7 +5,7 @@
 // se conectar, exige um banco de teste vazio e confere a contagem. Nada de rede nem de banco de verdade.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -122,6 +122,61 @@ describe("backup-banco.sh", () => {
     }
   }, 60_000);
 
+  it("recolhe a etapa interrompida só após uma cópia boa, preservando arquivos estranhos e links", () => {
+    preparar([`ORA_BACKUP_DB_URL=${ORIGEM}`]);
+    const pasta = join(raiz, "backups", "banco");
+    const dump = "banco-2026-12-15-033000000000000.dump";
+    const etapa = join(pasta, ".etapa.a1234567");
+    mkdirSync(etapa, { recursive: true });
+    writeFileSync(join(etapa, dump), Buffer.alloc(1024));
+    const alheia = join(pasta, ".etapa.b1234567");
+    mkdirSync(alheia);
+    writeFileSync(join(alheia, "guardar.txt"), "guardar");
+    symlinkSync(alheia, join(pasta, ".etapa.c1234567"));
+    symlinkSync(join(etapa, dump), join(alheia, dump));
+    expect(rodar("backup-banco.sh", [], { SIMULA_FALHA: "1" }).status).toBe(1);
+    expect(readFileSync(join(etapa, dump))).toHaveLength(1024);
+    const r = rodar("backup-banco.sh", []);
+    expect(r.status, r.saida).toBe(0);
+    expect(existsSync(etapa)).toBe(false);
+    expect(readFileSync(join(pasta, ".etapa.c1234567", "guardar.txt"), "utf8")).toBe("guardar");
+    expect(readdirSync(alheia).sort()).toEqual([dump, "guardar.txt"]);
+  }, 60_000);
+
+  it("termina a publicação de uma etapa assinada interrompida após mover as contagens", () => {
+    preparar([`ORA_BACKUP_DB_URL=${ORIGEM}`]);
+    expect(rodar("backup-banco.sh", []).status).toBe(0);
+    const pasta = join(raiz, "backups", "banco");
+    const nome = readdirSync(pasta).find((item) => item.endsWith(".dump"));
+    if (!nome) throw new Error("dump ausente");
+    const etapa = join(pasta, ".etapa.a1234567");
+    mkdirSync(etapa);
+    renameSync(join(pasta, nome), join(etapa, nome));
+    renameSync(join(pasta, `${nome}.sha256`), join(etapa, `${nome}.sha256`));
+    const r = rodar("backup-banco.sh", []);
+    expect(r.status, r.saida).toBe(0);
+    expect(existsSync(etapa)).toBe(false);
+    expect(readdirSync(pasta).filter((item) => item.endsWith(".dump"))).toHaveLength(2);
+    expect(spawnSync("sha256sum", ["--check", `${nome}.sha256`], { cwd: pasta }).status).toBe(0);
+  }, 60_000);
+
+  it("conserva uma etapa assinada divergente sem expor o dump danificado como cópia completa", () => {
+    preparar([`ORA_BACKUP_DB_URL=${ORIGEM}`]);
+    expect(rodar("backup-banco.sh", []).status).toBe(0);
+    const pasta = join(raiz, "backups", "banco");
+    const nome = readdirSync(pasta).find((item) => item.endsWith(".dump"));
+    if (!nome) throw new Error("dump ausente");
+    const etapa = join(pasta, ".etapa.a1234567");
+    mkdirSync(etapa);
+    renameSync(join(pasta, nome), join(etapa, nome));
+    appendFileSync(join(etapa, nome), "interrompido");
+    const r = rodar("backup-banco.sh", []);
+    expect(r.status, r.saida).toBe(0);
+    expect(r.saida).toContain("etapa com assinatura divergente preservada");
+    expect(existsSync(join(pasta, nome))).toBe(false);
+    expect(existsSync(join(etapa, nome))).toBe(true);
+  }, 60_000);
+
   it("o pg_dump que falha não deixa cópia, nem pela metade, e as antigas ficam", () => {
     preparar([`ORA_BACKUP_DB_URL=${ORIGEM}`]);
     const pasta = join(raiz, "backups", "banco");
@@ -233,7 +288,7 @@ describe("testar-restauracao.sh tudo", () => {
     const worker = join(raiz, "homologacao", "plataforma", "apps", "worker", "src");
     mkdirSync(worker, { recursive: true });
     writeFileSync(join(worker, "executar-backup-fotos.ts"),
-      `require("node:fs").cpSync(${JSON.stringify(origem)}, ${JSON.stringify(pasta)}, { recursive: true });`);
+      `if (!require("node:fs").fstatSync(9).isFile()) throw Error("trava não herdada"); require("node:fs").cpSync(${JSON.stringify(origem)}, ${JSON.stringify(pasta)}, { recursive: true });`);
     const fotos = rodar("backup-fotos.sh", []);
     expect(fotos.status, fotos.saida).toBe(0);
     return { pasta, registrarObjetos };

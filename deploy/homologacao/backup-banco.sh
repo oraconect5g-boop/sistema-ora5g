@@ -149,6 +149,61 @@ fi
 mv -- "$ETAPA/$NOME.contagens.tsv" "$ETAPA/$NOME.dump.sha256" "$PASTA/"
 mv -- "$PARCIAL" "$PASTA/"
 
+# Sob a trava e com uma nova cópia já publicada, recolhe apenas etapas do formato do mktemp.
+# Uma etapa selada antes da interrupção ainda é um ponto de restauração: completa a sua publicação.
+reconciliar_etapa() (
+  local etapa="$1" item nome sufixo origem destino
+  [[ "${etapa##*/}" =~ ^\.etapa\.[[:alnum:]]{8}$ && -d "$etapa" && ! -L "$etapa" ]] || return 0
+  shopt -s nullglob dotglob
+  local itens=("$etapa"/*)
+  if (( ${#itens[@]} == 0 )); then rmdir -- "$etapa"; return; fi
+  [[ "${itens[0]##*/}" =~ ^(banco-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{15})\.(dump(\.sha256)?|contagens\.tsv)$ ]] || return 0
+  nome="${BASH_REMATCH[1]}"
+  for item in "${itens[@]}"; do
+    [[ -f "$item" && ! -L "$item" ]] || return 0
+    case "${item##*/}" in "$nome.dump"|"$nome.contagens.tsv"|"$nome.dump.sha256") ;; *) return 0 ;; esac
+  done
+  if [[ -e "$PASTA/$nome.dump" || -L "$PASTA/$nome.dump" ]]; then
+    # Uma retomada anterior já publicou o dump e foi interrompida ao remover os links da etapa.
+    for item in "${itens[@]}"; do
+      destino="$PASTA/${item##*/}"
+      [[ -f "$destino" && ! -L "$destino" && "$destino" -ef "$item" ]] || return 0
+    done
+    rm -- "${itens[@]}"
+    rmdir -- "$etapa"
+    return
+  fi
+  [[ -f "$etapa/$nome.dump" ]] || return 0
+
+  # A interrupção pode ter ocorrido depois de mover uma das assinaturas para junto do destino.
+  for sufixo in contagens.tsv dump.sha256; do
+    origem="$etapa/$nome.$sufixo"
+    destino="$PASTA/$nome.$sufixo"
+    [[ ! -L "$destino" ]] || return 0
+    if [[ -e "$destino" ]]; then
+      [[ -f "$destino" ]] || return 0
+      if [[ -e "$origem" ]]; then cmp -s -- "$origem" "$destino" || return 0
+      else ln -- "$destino" "$origem"; fi
+    fi
+  done
+  if [[ -f "$etapa/$nome.dump.sha256" ]]; then
+    if [[ ! -f "$etapa/$nome.contagens.tsv" ]] ||
+       ! (cd "$etapa" && sha256sum -- "$nome.dump" "$nome.contagens.tsv" | cmp -s - "$nome.dump.sha256"); then
+      echo "backup do banco: etapa com assinatura divergente preservada: $nome." >&2
+      return 0
+    fi
+    for sufixo in contagens.tsv dump.sha256; do
+      [[ -f "$PASTA/$nome.$sufixo" ]] || ln -- "$etapa/$nome.$sufixo" "$PASTA/$nome.$sufixo"
+    done
+    ln -- "$etapa/$nome.dump" "$PASTA/$nome.dump"
+  fi
+  rm -f -- "$etapa/$nome.contagens.tsv" "$etapa/$nome.dump.sha256" "$etapa/$nome.dump"
+  rmdir -- "$etapa"
+)
+for abandonada in "$PASTA"/.etapa.*; do
+  if [[ "$abandonada" != "$ETAPA" ]]; then reconciliar_etapa "$abandonada"; fi
+done
+
 limite="$(date -d "-$DIAS days" +%F)"
 apagados=0
 for arquivo in "$PASTA"/banco-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*; do

@@ -6,7 +6,7 @@
 // Dados FICTÍCIOS; nada de rede.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -136,6 +136,51 @@ describe("a cópia das fotos (ORA-QUAL-005)", () => {
     expect(readdirSync(raiz)).toEqual(["2026-12-15"]);
     expect(statSync(join(raiz, "2026-12-15/produtos/org-1/prod-1/a.webp")).nlink).toBe(1);
     expect(readFileSync(join(raiz, "2026-12-15/produtos/org-1/prod-1/a.webp"), "utf8")).toBe("foto a");
+  });
+
+  it("recupera a cópia do dia anterior mesmo com o Storage indisponível e reaproveita seus arquivos", async () => {
+    const raiz = pastaTemporaria();
+    const boa = await copiarFotos(storageFalso(fotos()).storage, raiz, { hoje: DIA1 });
+    const manifesto = readFileSync(join(boa.pasta, MANIFESTO));
+    renameSync(boa.pasta, `${boa.pasta}.anterior`);
+    mkdirSync(`${boa.pasta}.parcial`);
+    await expect(copiarFotos(storageFalso({}).storage, raiz, { hoje: DIA2 })).rejects.toThrow("nenhum bucket");
+    expect(readFileSync(join(boa.pasta, MANIFESTO))).toEqual(manifesto);
+    const seguinte = await copiarFotos(storageFalso(fotos()).storage, raiz, { hoje: DIA2 });
+    expect(seguinte).toMatchObject({ ligados: 4, baixados: 0, falhas: [], apagadas: ["2026-12-15.parcial"] });
+    expect(readdirSync(raiz).sort()).toEqual(["2026-12-15", "2026-12-16"]);
+  });
+
+  it("reconhece a promoção concluída e remove a reserva só depois de conferir o conteúdo", async () => {
+    const raiz = pastaTemporaria();
+    const boa = await copiarFotos(storageFalso(fotos()).storage, raiz, { hoje: DIA1 });
+    cpSync(boa.pasta, `${boa.pasta}.anterior`, { recursive: true });
+    await expect(copiarFotos(storageFalso({}).storage, raiz, { hoje: DIA2 })).rejects.toThrow("nenhum bucket");
+    expect(readdirSync(raiz)).toEqual(["2026-12-15"]);
+    expect(readFileSync(join(boa.pasta, "produtos/org-1/prod-2/c.webp"), "utf8")).toBe("foto c");
+  });
+
+  it("interrompe a retenção se uma reserva sem destino tiver um manifesto inválido", async () => {
+    const raiz = pastaTemporaria();
+    const antiga = await copiarFotos(storageFalso(fotos()).storage, raiz, { hoje: new Date(2026, 10, 25) });
+    const reserva = join(raiz, "2026-11-26.anterior");
+    mkdirSync(reserva);
+    writeFileSync(join(reserva, MANIFESTO), "incompleto");
+    await expect(copiarFotos(storageFalso(fotos()).storage, raiz, { hoje: DIA2 })).rejects.toThrow("reserva preservada");
+    expect(readFileSync(join(antiga.pasta, "produtos/org-1/prod-2/c.webp"), "utf8")).toBe("foto c");
+    expect(readdirSync(raiz).sort()).toEqual(["2026-11-25", "2026-11-26.anterior"]);
+  });
+
+  it("conserva a reserva se a cópia promovida estiver danificada e ignora um link com nome de reserva", async () => {
+    const raiz = pastaTemporaria();
+    const boa = await copiarFotos(storageFalso(fotos()).storage, raiz, { hoje: DIA1 });
+    renameSync(boa.pasta, `${boa.pasta}.anterior`);
+    symlinkSync(`${boa.pasta}.anterior`, join(raiz, "2026-12-14.anterior"));
+    mkdirSync(boa.pasta);
+    writeFileSync(join(boa.pasta, MANIFESTO), readFileSync(join(`${boa.pasta}.anterior`, MANIFESTO)));
+    await expect(copiarFotos(storageFalso(fotos()).storage, raiz, { hoje: DIA2 })).rejects.toThrow("reserva preservada");
+    expect(readFileSync(join(`${boa.pasta}.anterior`, "produtos/org-1/prod-2/c.webp"), "utf8")).toBe("foto c");
+    expect(readdirSync(raiz).sort()).toEqual(["2026-12-14.anterior", "2026-12-15", "2026-12-15.anterior"]);
   });
 
   it("a falha de um arquivo ou de uma pasta não para os outros e aparece no resumo e no manifesto", async () => {
