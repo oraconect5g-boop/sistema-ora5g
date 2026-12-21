@@ -7,7 +7,7 @@
 //      link, o valor e a passagem da situação;
 //   4. desativar os links dos pedidos cancelados, atendidos ou vencidos sem pagamento.
 // Log só com contagens: nada de link, valor, token ou chave.
-import { ehEventoDeAutorizacaoPix } from "@ora5g/dominio/pix-automatico";
+import { ehEventoDeAutorizacaoPix, ehEventoDeInstrucaoPix } from "@ora5g/dominio/pix-automatico";
 import { createHash, randomBytes } from "node:crypto";
 
 import type { AmbienteDaAsaas, ClienteAsaas, ConsultaDaAsaas } from "./asaas.ts";
@@ -19,6 +19,7 @@ export type AvisoAProcessar = {
   pagamento: { id: string; valor_centavos: number; situacao: string; link: string } | null;
 };
 export type BancoDosPagamentos = {
+  conferirInstrucaoPix?(aviso: string): Promise<"reconsultar" | "registrado">;
   conferirAutorizacaoPix?(aviso: string): Promise<"reconsultar" | "registrado" | "sem_vinculo">;
   conferirPixCarteira?(id:string):Promise<string>;
   configuracao(): Promise<ConfiguracaoDoPagamento>;
@@ -43,8 +44,10 @@ export async function ligarSeFaltar(banco: BancoDosPagamentos, asaas: Asaas, p: 
   const atual = await banco.configuracao();
   const conferirPix = p.ambiente === "sandbox" && p.autorizacoesPix === true;
   if (atual.ligado && atual.ambiente === p.ambiente) {
-    if (conferirPix && (!atual.webhook_id || !await asaas.eventosPixInscritos?.(atual.webhook_id, p.urlDoAviso))) {
-      return "inscricao_pix_pendente" as const;
+    if (conferirPix) {
+      const cobertura = atual.webhook_id && await asaas.eventosPixInscritos?.(atual.webhook_id, p.urlDoAviso);
+      if (!cobertura) return "inscricao_pix_pendente" as const;
+      if (cobertura === "faltam_instrucoes") return "inscricao_instrucoes_pendente" as const;
     }
     return "ja_ligado" as const;
   }
@@ -53,7 +56,11 @@ export async function ligarSeFaltar(banco: BancoDosPagamentos, asaas: Asaas, p: 
     ...(conferirPix ? { autorizacoesPix: true } : {}) });
   if ("falha" in r) return { falha: r.falha };
   await banco.ligar(p.ambiente, r.id, impressaoDo(token));
-  if (conferirPix && !await asaas.eventosPixInscritos?.(r.id, p.urlDoAviso)) return "inscricao_pix_pendente" as const;
+  if (conferirPix) {
+    const cobertura = await asaas.eventosPixInscritos?.(r.id, p.urlDoAviso);
+    if (!cobertura) return "inscricao_pix_pendente" as const;
+    if (cobertura === "faltam_instrucoes") return "inscricao_instrucoes_pendente" as const;
+  }
   return "ligado" as const;
 }
 
@@ -97,6 +104,14 @@ export async function criarLinks(banco: BancoDosPagamentos, asaas: Asaas, endere
 export async function processarAvisos(banco: BancoDosPagamentos, asaas: Asaas, resumo: ResumoDosPagamentos, limite = 20) {
   for (const a of await banco.avisosAProcessar(limite)) {
     resumo.avisos += 1;
+    if (ehEventoDeInstrucaoPix(a.evento)) {
+      try {
+        await banco.conferirInstrucaoPix?.(a.aviso);
+      } catch {
+        console.warn("Pix Automático: falha ao conferir instrução. O aviso permanece na fila.");
+      }
+      continue;
+    }
     if (ehEventoDeAutorizacaoPix(a.evento)) {
       try {
         const resultado = await banco.conferirAutorizacaoPix?.(a.aviso);

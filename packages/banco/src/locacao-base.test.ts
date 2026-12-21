@@ -837,6 +837,28 @@ it("Pix Automático reserva só uma vez com ficha exata, sem baixar crédito",as
   expect(await linhas(s,"select parcela,numero,vencimento::text,centavos,quitada from public.credito_do_cliente($1)",[cliente])).toEqual(ficha);
 });
 
+it("instrução do Pix verifica a mensalidade original, preserva o ID prévio e não movimenta a locação", async () => {
+  const { contrato,cliente } = await contratoAtivo();
+  const lista = await parcelas(contrato);
+  const p=lista.find(x=>x.tipo==="mensalidade" && x.numero===2)!;
+  const inicio=lista.find(x=>x.tipo==="mensalidade" && x.numero===1)!.vencimento;
+  await db.query("select public.pagamento_ligar('sandbox','wh_1',repeat('a',64))");
+  const t=(await um<{id:string}>(`insert into privado.pix_carteira_tentativas
+    (carteira,contrato,unidade,cliente,inicio,fim,valor,cliente_asaas,ciclo,estado,autorizacao,conta_pix,ambiente_pix)
+    values ('locacao',$1,$2,$3,$4,$5,$6,'cus_1','MONTHLY','ACTIVE','aut','conta','sandbox') returning id`,
+    [contrato,ids.lojaA,cliente,inicio,p.vencimento,p.valor_centavos])).id;
+  await db.query(`insert into privado.pagamento_avisos(id,evento,conta_pix,ambiente_pix,instrucao_pix,autorizacao_da_instrucao,cobranca_da_instrucao)
+    values('evt','PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_CREATED','conta','sandbox','inst','aut','pay_1')`);
+  const aplicar=()=>um<{v:boolean}>("select public.pix_instrucao_atualizar('evt',$1,$2::jsonb) as v",
+    [t,JSON.stringify({vencimento:p.vencimento,data:p.vencimento,centavos:p.valor_centavos,estado:"DONE"})]);
+  await db.query("update public.locacao_parcelas set id_no_provedor='pay_outra' where id=$1",[p.id]);
+  expect((await aplicar()).v).toBe(false);
+  await db.query("update public.locacao_parcelas set id_no_provedor='pay_1' where id=$1",[p.id]);
+  expect((await aplicar()).v).toBe(true);
+  expect((await parcelas(contrato))).toEqual(lista);
+  expect((await db.query("select parcela,estado from privado.pix_carteira_instrucoes")).rows).toEqual([{parcela:p.id,estado:"DONE"}]);
+});
+
 it("Pix de locação desconsidera caução e barra mensalidade já vinculada a um provedor",async()=>{
   const {contrato,cliente}=await contratoAtivo();
   await db.query("update public.locacao_parcelas set vencimento=privado.locacao_hoje()+make_interval(months=>numero-2) where contrato_id=$1 and numero>=2",[contrato]);

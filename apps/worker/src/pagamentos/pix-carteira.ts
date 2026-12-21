@@ -109,3 +109,30 @@ export async function conferirAutorizacaoPix(
   if (consulta.tipo !== "autorizacao") return "reconsultar";
   return await banco.aplicar(aviso, v.id, consulta.estado) ? "registrado" : "reconsultar";
 }
+
+export type OrigemDaInstrucao = VinculoDaAutorizacao & { instrucao: string; cobranca: string };
+export type LeituraDaInstrucao = {
+  vencimento: string; data: string; estado: string; motivo: string | null; centavos: number; retentativa: number | null;
+};
+export type BancoDeInstrucoes = {
+  localizar(aviso: string): Promise<OrigemDaInstrucao | null>;
+  aplicar(aviso: string, tentativa: string, leitura: LeituraDaInstrucao): Promise<boolean>;
+};
+
+// A data de uma nova instrução pode ser posterior à da parcela. O ID da cobrança permanece o mesmo.
+export async function conferirInstrucaoPix(
+  banco: BancoDeInstrucoes, asaas: Pick<ClienteAsaas, "contaDoPix" | "instrucaoPix" | "pagamentoPixCarteira" | "consultarPixAutomatico">,
+  aviso: string,
+) {
+  const v = await banco.localizar(aviso);
+  if (!v || await asaas.contaDoPix() !== v.conta) return "reconsultar";
+  const i = await asaas.instrucaoPix(v.instrucao);
+  if (!i || i.autorizacao !== v.autorizacao || i.cobranca !== v.cobranca || (i.cliente !== null && i.cliente !== v.cliente)) return "reconsultar";
+  const p = await asaas.pagamentoPixCarteira(i.cobranca);
+  if (!p || p === "falha" || !p.assinatura || p.cliente !== v.cliente || p.valor !== v.centavos ||
+    p.dia <= v.inicio || p.dia > v.fim || (i.retentativa ? i.data <= p.dia : i.data !== p.dia)) return "reconsultar";
+  const a = await asaas.consultarPixAutomatico(v.autorizacao, { ...v, inicialCentavos: v.centavos, validadeSegundos: 1 });
+  if (a.tipo !== "autorizacao" || a.assinatura !== p.assinatura) return "reconsultar";
+  const leitura = { vencimento: p.dia, data: i.data, estado: i.estado, motivo: i.motivo, centavos: p.valor, retentativa: i.retentativa };
+  return await banco.aplicar(aviso, v.id, leitura) ? "registrado" : "reconsultar";
+}

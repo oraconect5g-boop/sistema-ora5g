@@ -4,7 +4,7 @@
 // "paymentLink" (o link que originou a cobrança), "value" (reais) e "status"; o token vem no cabeçalho asaas-access-token
 // e tem de 32 a 255 caracteres, sem espaço; campos novos podem aparecer (são ignorados). Nada daqui vai para log.
 
-import { ehEventoDeAutorizacaoPix } from "@ora5g/dominio/pix-automatico";
+import { ehEventoDeAutorizacaoPix, ehEventoDeInstrucaoPix } from "@ora5g/dominio/pix-automatico";
 
 /** O tamanho máximo do corpo (o evento da Asaas tem poucos kB; com divisões e estornos, mais um pouco). */
 export const TAMANHO_MAXIMO_DO_AVISO = 256 * 1024;
@@ -15,7 +15,7 @@ export function tokenDoAviso(valor: string | null): string | null {
 }
 
 /** O que vai para o banco (public.pagamento_aviso_receber), que confere tudo de novo. */
-export type AvisoParaOBanco = { id: string; evento: string; pagamento: string | null; link: string | null; valor: number | null; situacao: string | null; conta?: string; autorizacao?: string };
+export type AvisoParaOBanco = { id: string; evento: string; pagamento: string | null; link: string | null; valor: number | null; situacao: string | null; conta?: string; autorizacao?: string; instrucao?: string; cobranca?: string };
 
 const objeto = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null);
 const texto = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
@@ -32,6 +32,16 @@ export function avisoDaAsaas(corpo: unknown): AvisoParaOBanco | null {
     const autorizacao = texto(objeto(c.authorization)?.id);
     if (!conta || !autorizacao) return null;
     return { id: c.id, evento: c.event, conta, autorizacao, pagamento: null, link: null, valor: null, situacao: null };
+  }
+  if (ehEventoDeInstrucaoPix(c.event)) {
+    const recurso = objeto(c.paymentInstruction);
+    const conta = texto(objeto(c.account)?.id);
+    const instrucao = texto(recurso?.id);
+    const autorizacao = texto(objeto(recurso?.authorization)?.id);
+    const cobranca = texto(recurso?.paymentId);
+    if (!conta || !instrucao || !autorizacao || !cobranca) return null;
+    return { id: c.id, evento: c.event, conta, autorizacao, instrucao, cobranca,
+      pagamento: null, link: null, valor: null, situacao: null };
   }
   const p = objeto(c.payment);
   const link = p?.paymentLink;
@@ -50,8 +60,12 @@ export type RespostaDoAviso = { status: 200 | 400 | 401 | 413 | 429 | 503; corpo
  * uma vez"). O token que não confere é 401; o aviso fora do formato, 400; o resto (banco fora do ar, função ausente), 503,
  * para a Asaas mandar de novo depois.
  */
-export function respostaDoAviso(data: unknown, erro: { code?: string } | null): RespostaDoAviso {
-  if (!erro && (data === "guardado" || data === "repetido")) return { status: 200, corpo: { ok: true, aviso: data } };
+export function respostaDoAviso(data: unknown, erro: { code?: string } | null, instrucao = false): RespostaDoAviso {
+  // O recibo da versão anterior não comprova que o banco preservou a identidade da instrução.
+  const guardado = instrucao ? "instrucao_guardada" : "guardado";
+  const repetido = instrucao ? "instrucao_repetida" : "repetido";
+  if (!erro && data === guardado) return { status: 200, corpo: { ok:true, aviso:"guardado" } };
+  if (!erro && data === repetido) return { status: 200, corpo: { ok:true, aviso:"repetido" } };
   if (erro?.code === "42501") return { status: 401, corpo: { erro: "token" } };
   if (erro?.code === "22023") return { status: 400, corpo: { erro: "aviso" } };
   return { status: 503, corpo: { erro: "indisponivel" } };

@@ -81,6 +81,15 @@ it("uma falha de leitura da autorização deixa o aviso pendente e segue a cobra
   expect(s.chamadas).toEqual([["avisoConcluir","evt_pagamento","link_desconhecido"]]);
 });
 
+it("a falha de uma instrução mantém a reconsulta sem parar a cobrança seguinte", async () => {
+  const a: AvisoAProcessar = { aviso:"evt_inst", evento:"PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_REFUSED",
+    id_no_provedor:null,link:null,pagamento:null,valor_centavos:null };
+  const s=simulados({avisos:[a,{...a,aviso:"evt_site",evento:"PAYMENT_RECEIVED",link:"lnk_1"}]});
+  s.banco.conferirInstrucaoPix=async()=>{ throw new Error("indisponível"); };
+  await processarAvisos(s.banco,s.asaas,{...RESUMO_VAZIO});
+  expect(s.chamadas).toEqual([["avisoConcluir","evt_site","link_desconhecido"]]);
+});
+
 it("consulta a inscrição de Pix existente sem alterar ou duplicar o webhook", async () => {
   const s = simulados({ config:{ligado:true, ambiente:"sandbox",webhook_id:"wh_1"} });
   const config = { ambiente:"sandbox" as const, urlDoAviso:SITE+"/aviso",email:"teste@exemplo.invalid",autorizacoesPix:true };
@@ -91,6 +100,8 @@ it("consulta a inscrição de Pix existente sem alterar ou duplicar o webhook", 
   inscrito = true;
   expect(await ligarSeFaltar(s.banco, s.asaas, config)).toBe("ja_ligado");
   expect(consultas).toEqual(["wh_1",config.urlDoAviso,"wh_1",config.urlDoAviso]);
+  s.asaas.eventosPixInscritos = async () => "faltam_instrucoes";
+  expect(await ligarSeFaltar(s.banco,s.asaas,config)).toBe("inscricao_instrucoes_pendente");
   expect(s.chamadas).toEqual([]);
 });
 

@@ -34,7 +34,7 @@ export async function POST(requisicao: Request) {
   const supabase = await clienteSupabaseServidor();
   if (!supabase) return responder(503, { erro: "indisponivel" });
   const { data, error } = await supabase.rpc("pagamento_aviso_receber", { p_token: token, p_aviso: aviso });
-  const r = respostaDoAviso(data, error);
+  const r = respostaDoAviso(data, error, aviso.instrucao !== undefined);
   if (r.status === 503) console.error("aviso da Asaas: o banco não guardou", { codigo: error?.code ?? null });
   else if (r.status !== 200) console.warn("aviso da Asaas recusado", { status: r.status });
   return responder(r.status, r.corpo);

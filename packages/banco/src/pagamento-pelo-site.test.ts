@@ -177,6 +177,104 @@ describe("ciclo da autorização de Pix Automático (apenas estado e histórico)
   });
 });
 
+describe("instruções do Pix Automático", () => {
+  const nome = "20261221234500_pix_instrucoes_de_pagamento.sql";
+  const aviso = (id:string, etapa:string, instrucao="inst", cobranca="pay_01") => ({
+    id, evento:"PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_"+etapa,
+    conta:"conta_01", autorizacao:"aut_01", instrucao, cobranca,
+  });
+  const leitura = {vencimento:"2027-02-01",data:"2027-02-01",centavos:1500,estado:"SCHEDULED",retentativa:null,motivo:null};
+  const aplicarInstrucao = (id:string,t:string,mudanca:Record<string,unknown>={}) =>
+    servico<boolean>("select public.pix_instrucao_atualizar($1,$2,$3::jsonb) as v",[id,t,JSON.stringify({...leitura,...mudanca})]);
+  async function contrato() {
+    const loja=await naLoja(ids.dono,ids.lojaA);
+    const cliente=(await comoUsuario(db,loja,()=>db.query<{v:{id:string}}>(
+      "select public.cliente_salvar(null,$1::jsonb,null,$2) as v",
+      [JSON.stringify({tipo:"pessoa_fisica",nome:"Cliente fictício",telefone:"41987659999"}),chave("cliente")]))).rows[0]!.v.id;
+    const contrato=(await comoUsuario(db,loja,()=>db.query<{v:string}>(
+      "select public.credito_cadastrar($1,'PIX-I','2020-01-01',$2::jsonb) as v",
+      [cliente,JSON.stringify(["2027-01-01","2027-02-01","2027-02-08"].map(vencimento=>({vencimento,centavos:1500}))) ]))).rows[0]!.v;
+    const t=(await db.query<{id:string}>(`insert into privado.pix_carteira_tentativas
+      (carteira,contrato,unidade,cliente,inicio,fim,valor,cliente_asaas,ciclo)
+      values ('credito',$1,$2,$3,'2027-01-01','2027-02-08',1500,'cus_01','MONTHLY') returning id`,[contrato,ids.lojaA,cliente])).rows[0]!.id;
+    expect(await servico("select public.pix_responder_na_conta($1,'ACTIVE','aut_01','conta_01','sandbox') as v",[t])).toBe(true);
+    return {loja,contrato,t};
+  }
+  it("uma reentrega autenticada preserva o aviso e recupera a identidade ignorada pela versão antiga",async()=>{
+    await ligar();
+    const e=aviso("legado","CREATED");
+    await db.query(`insert into privado.pagamento_avisos(id,evento,processado_em,resultado)
+      values($1,$2,now(),'sem_link')`,[e.id,e.evento]);
+    expect(await recusaAoVisitante(RECEBER,["sem_token",JSON.stringify(e)])).toBe("42501");
+    expect(await receber(e)).toBe("instrucao_guardada");
+    expect(await receber(e)).toBe("instrucao_repetida");
+    expect(await recusaAoVisitante(RECEBER,[TOKEN,JSON.stringify({...e,cobranca:"pay_outra"})])).toBe("22023");
+    expect((await db.query("select instrucao_ignorada_em is not null as historico,processado_em from privado.pagamento_avisos")).rows)
+      .toEqual([{historico:true,processado_em:null}]);
+    expect(await servico("select public.pagamento_avisos_a_processar(20) as v")).toEqual([]);
+    await contrato();
+    expect(await servico("select public.pagamento_avisos_a_processar(20) as v")).toMatchObject([{aviso:e.id,id_no_provedor:null}]);
+    expect(await servico("select public.pagamento_aviso_concluir($1,'sem_link') as v",[e.id])).toBe(false);
+    expect(await servico("select public.pix_instrucao_do_aviso($1) as v",[e.id])).toMatchObject({instrucao:"inst",autorizacao:"aut_01",cobranca:"pay_01",conta:"conta_01"});
+    await receber({...aviso("outra","CREATED"),conta:"conta_alheia"});
+    expect(await servico("select public.pix_instrucao_do_aviso('outra') as v")).toBeNull();
+    expect(await recusaAoVisitante("select public.pix_instrucao_do_aviso('legado')",[])).toBe("42501");
+    expect(await erroDe(()=>db.exec(reversao(nome)))).toBe("55000");
+  });
+  it("reconcilia recusa, cancelamento e retentativa em ordem invertida sem quitar",async()=>{
+    await ligar();
+    const {loja,t,contrato:id}=await contrato();
+    await receber(aviso("recusa","REFUSED"));
+    expect(await aplicarInstrucao("recusa",t)).toBe(false);
+    expect(await aplicarInstrucao("recusa",t,{estado:"REFUSED",motivo:"ACCOUNT_CLOSED"})).toBe(true);
+    expect(await aplicarInstrucao("recusa",t,{estado:"REFUSED"})).toBe(true);
+    await receber(aviso("atrasado","CREATED"));
+    expect(await aplicarInstrucao("atrasado",t,{estado:"AWAITING_REQUEST"})).toBe(true);
+    await receber(aviso("retry","CANCELLED","inst_retry"));
+    expect(await aplicarInstrucao("retry",t,{estado:"CANCELLED",data:"2027-02-08",retentativa:1})).toBe(false);
+    expect(await aplicarInstrucao("retry",t,{estado:"CANCELLED",data:"2027-02-03",retentativa:1})).toBe(true);
+    await receber(aviso("duplicada","CREATED","inst_outra"));
+    expect(await aplicarInstrucao("duplicada",t)).toBe(false);
+    await receber(aviso("outra_cobranca","CREATED","i2","pay_outro"));
+    expect(await aplicarInstrucao("outra_cobranca",t)).toBe(false);
+    await receber(aviso("retry_duplicado","SCHEDULED","retry_2"));
+    expect(await aplicarInstrucao("retry_duplicado",t,{data:"2027-02-03",retentativa:1})).toBe(false);
+    await receber(aviso("retry_mesmo_dia","SCHEDULED","retry_3"));
+    expect(await aplicarInstrucao("retry_mesmo_dia",t,{data:"2027-02-03",retentativa:2})).toBe(false);
+    const sql="select estado,motivo_recusa,data_instrucao::text,retentativa from public.pix_instrucoes_da_loja('credito',$1)";
+    expect((await comoUsuario(db,loja,()=>db.query(sql,[id]))).rows).toEqual([
+      {estado:"REFUSED",motivo_recusa:"ACCOUNT_CLOSED",data_instrucao:"2027-02-01",retentativa:null},
+      {estado:"CANCELLED",motivo_recusa:null,data_instrucao:"2027-02-03",retentativa:1},
+    ]);
+    const outra=await naLoja(ids.dono,ids.lojaB);
+    expect((await comoUsuario(db,outra,()=>db.query(sql,[id]))).rows).toEqual([]);
+    expect(await recusaAoVisitante(sql,[id])).toBe("42501");
+    expect((await db.query<{quitada_em:string|null}>("select quitada_em from privado.credito_parcelas where contrato_id=$1",[id])).rows.every(p=>p.quitada_em===null)).toBe(true);
+    expect((await db.query("select * from privado.pix_carteira_conferencias")).rows).toEqual([]);
+  });
+  it("parcela ambígua, valor divergente ou contrato de outra unidade preservam a pendência",async()=>{
+    await ligar();
+    const {t,contrato:id}=await contrato();
+    await receber(aviso("aviso","CREATED"));
+    expect(await aplicarInstrucao("aviso",t,{centavos:1000})).toBe(false);
+    await db.query("update privado.pix_carteira_tentativas set unidade=$1 where id=$2",[ids.lojaB,t]);
+    expect(await aplicarInstrucao("aviso",t)).toBe(false);
+    await db.query("update privado.pix_carteira_tentativas set unidade=$1 where id=$2",[ids.lojaA,t]);
+    await db.query("insert into privado.credito_parcelas(contrato_id,numero,vencimento,principal) values($1,4,'2027-02-01',1500)",[id]);
+    expect(await aplicarInstrucao("aviso",t)).toBe(false);
+    expect((await db.query("select * from privado.pix_carteira_instrucoes")).rows).toEqual([]);
+    expect((await db.query("select processado_em from privado.pagamento_avisos where id='aviso'")).rows).toEqual([{processado_em:null}]);
+  });
+  it("reverte e reaplica sem evidências e sem modificar a fila de pagamentos",async()=>{
+    await db.exec(reversao(nome));
+    expect((await db.query("select to_regclass('privado.pix_carteira_instrucoes') as t")).rows).toEqual([{t:null}]);
+    await db.exec(migrations().find(m=>m.nome===nome)!.sql);
+    await ligar();
+    expect(await receber(avisoDe("site","link_1"))).toBe("guardado");
+    expect(await receber(aviso("i","SCHEDULED"))).toBe("instrucao_guardada");
+  });
+});
+
 describe("o pagamento pelo site desligado e o ligar (PAY-014a)", () => {
   it("desligado: a visão do pedido diz que não está disponível e pedir para pagar é recusado (OR049); ligar só pelo worker e com dados válidos", async () => {
     const p = await pedido();

@@ -6,7 +6,7 @@
 // ONLINE-005 (lida em 04/12/2026, https://docs.asaas.com/reference/estornar-cobranca): o estorno da cobrança
 // (POST /payments/{id}/refund), o da desistência do pedido pago pelo site (ADR-032).
 // Valores em reais com centavos na Asaas; em centavos inteiros aqui. A chave nunca vai para o log nem para mensagem de erro.
-import { avaliarPix, EVENTOS_DE_AUTORIZACAO_PIX, type CarteiraPix, type ParcelaPix } from "@ora5g/dominio/pix-automatico";
+import { avaliarPix, EVENTOS_DE_AUTORIZACAO_PIX, EVENTOS_DE_INSTRUCAO_PIX, type CarteiraPix, type ParcelaPix } from "@ora5g/dominio/pix-automatico";
 import type { RespostaHttp, Transporte } from "../connect/transporte.ts";
 
 export const ENDERECOS_DA_ASAAS = { sandbox: "https://api-sandbox.asaas.com/v3", producao: "https://api.asaas.com/v3" } as const;
@@ -197,6 +197,17 @@ function conferirAutorizacao(r:RespostaHttp,p:ContratoPix,id?:string):RetornoPix
     ...(typeof tx==="string"&&ID.test(tx)?{conciliacao:tx}:{})};
 }
 
+// Códigos documentados em docs.asaas.com/docs/motivos-de-recusa. Texto livre fica no provedor.
+const MOTIVOS_DE_RECUSA_PIX = new Set([
+  "PAYMENT_OVERDUE", "EXTERNAL_INSTITUTION_ERROR", "ACCOUNT_CLOSED", "ACCOUNT_BLOCKED",
+  "SAME_INSTITUTION_ERROR", "MAXIMUM_AMOUNT_EXCEEDED", "AMOUNT_MISMATCH", "RECEIVER_CPF_CNPJ_MISMATCH",
+  "PAYER_CPF_CNPJ_MISMATCH", "PARTICIPANT_NOT_REGISTERED", "DUE_DATE_MISMATCH", "POST_DUE_DATE_ATTEMPT_NOT_ALLOWED",
+  "RECEIVED_TOO_EARLY", "RECEIVED_TOO_LATE", "OTHER", "OUT_OF_TIME_FRAME_FOR_RETRY",
+  "INVALID_RECURRING_PAYMENT_ID", "RECURRING_PAYMENT_NOT_CONFIRMED", "PAYMENT_ALREADY_SCHEDULED", "PAYMENT_ALREADY_DONE",
+  "PAYMENT_INSTRUCTION_WITHOUT_AUTHORIZATION", "EXCEEDED_MAXIMUM_RETRY_ATTEMPTS", "PARTICIPANT_ISPB_INVALID", "INVALID_CUSTOMER_CPF_CNPJ",
+  "INCORRECT_CUSTOMER_CPF_CNPJ",
+]);
+
 export class ClienteAsaas {
   private readonly transporte: Transporte;
   private readonly chave: string;
@@ -214,6 +225,29 @@ export class ClienteAsaas {
     const r = await this.pedir("GET", "/myAccount/status/");
     const conta = corpoDe(r)?.id;
     return r.tipo === "resposta" && r.status === 200 && typeof conta === "string" && ID.test(conta) ? conta : null;
+  }
+
+  async instrucaoPix(id: string) {
+    if (!ID.test(id)) return null;
+    const resposta = await this.pedir("GET", "/pix/automatic/paymentInstructions/" + id);
+    const i = corpoDe(resposta);
+    if (resposta.tipo !== "resposta" || resposta.status !== 200 || i?.id !== id || !ehObjeto(i.authorization)) return null;
+    const estados = ["AWAITING_REQUEST", "SCHEDULED", "REFUSED", "CANCELLED", "DONE"];
+    if (typeof i.status !== "string" || !estados.includes(i.status) || typeof i.paymentId !== "string" ||
+      !/^pay_[A-Za-z0-9_-]{1,76}$/.test(i.paymentId) || typeof i.authorization.id !== "string" || !ID.test(i.authorization.id) ||
+      typeof i.dueDate !== "string" || !DIA.test(i.dueDate) || !Number.isFinite(Date.parse(i.dueDate)) ||
+      new Date(i.dueDate).toISOString().slice(0, 10) !== i.dueDate) return null;
+    const cliente = i.authorization.customerId;
+    if (cliente != null && (typeof cliente !== "string" || !/^cus_[A-Za-z0-9_-]{1,76}$/.test(cliente))) return null;
+    if (i.purpose != null && i.purpose !== "SCHEDULE" && i.purpose !== "RETRY_AFTER_DUE_DATE") return null;
+    const retentativa = i.purpose === "RETRY_AFTER_DUE_DATE" ? i.retryAttempt : null;
+    if (i.purpose === "RETRY_AFTER_DUE_DATE" &&
+      (typeof retentativa !== "number" || !Number.isInteger(retentativa) || retentativa < 1 || retentativa > 3)) return null;
+    const motivo = i.refusalReason;
+    const codigo = typeof motivo === "string" && MOTIVOS_DE_RECUSA_PIX.has(motivo) ? motivo : null;
+    return { id, autorizacao: i.authorization.id, cobranca: i.paymentId, cliente: cliente ?? null,
+      data: i.dueDate, estado: i.status, retentativa: typeof retentativa === "number" ? retentativa : null,
+      motivo: i.status === "REFUSED" ? codigo : null };
   }
 
   async documentoPix(cliente:string) {
@@ -536,21 +570,22 @@ export class ClienteAsaas {
     return r.tipo === "resposta" && (r.status === 200 || r.status === 404);
   }
 
-  async eventosPixInscritos(id: string, url: string): Promise<boolean> {
+  async eventosPixInscritos(id: string, url: string): Promise<boolean | "faltam_instrucoes"> {
     if (!ID.test(id)) return false;
     const r = await this.pedir("GET", "/webhooks/" + id);
     const dados = corpoDe(r);
     if (r.tipo !== "resposta" || r.status !== 200 || dados?.id !== id || dados.url !== url ||
       dados.enabled !== true || dados.interrupted !== false || !Array.isArray(dados.events)) return false;
     const eventos = new Set<unknown>(dados.events);
-    return [...EVENTOS_DO_AVISO, ...EVENTOS_DE_AUTORIZACAO_PIX].every(nome => eventos.has(nome));
+    if (![...EVENTOS_DO_AVISO, ...EVENTOS_DE_AUTORIZACAO_PIX].every(nome => eventos.has(nome))) return false;
+    return EVENTOS_DE_INSTRUCAO_PIX.every(nome => eventos.has(nome)) || "faltam_instrucoes";
   }
 
   /** Registra o aviso (webhook) com o token que o worker gerou; a Asaas o manda no cabeçalho asaas-access-token. */
   async registrarAviso(p: { url: string; token: string; email: string; autorizacoesPix?: boolean }): Promise<{ id: string } | { falha: string }> {
     const r = await this.pedir("POST", "/webhooks", {
       name: "Ora 5G: pagamentos do site", url: p.url, email: p.email, enabled: true, interrupted: false, apiVersion: 3,
-      authToken: p.token, sendType: "SEQUENTIALLY", events: p.autorizacoesPix ? [...EVENTOS_DO_AVISO, ...EVENTOS_DE_AUTORIZACAO_PIX] : EVENTOS_DO_AVISO,
+      authToken: p.token, sendType: "SEQUENTIALLY", events: p.autorizacoesPix ? [...EVENTOS_DO_AVISO, ...EVENTOS_DE_AUTORIZACAO_PIX, ...EVENTOS_DE_INSTRUCAO_PIX] : EVENTOS_DO_AVISO,
     });
     if (r.tipo === "falha") return { falha: r.motivo };
     const c = corpoDe(r);

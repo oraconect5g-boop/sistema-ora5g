@@ -376,6 +376,21 @@ export function bancoDeAutorizacoes(cliente: SupabaseClient): import("./pagament
   };
 }
 
+export function bancoDeInstrucoes(cliente: SupabaseClient): import("./pagamentos/pix-carteira.ts").BancoDeInstrucoes {
+  return {
+    async localizar(p_aviso) {
+      const { data, error } = await cliente.rpc("pix_instrucao_do_aviso", { p_aviso });
+      if (error) throw error;
+      return data;
+    },
+    async aplicar(p_aviso, p_tentativa, p_leitura) {
+      const { data, error } = await cliente.rpc("pix_instrucao_atualizar", { p_aviso, p_tentativa, p_leitura });
+      if (error) throw error;
+      return data === true;
+    },
+  };
+}
+
 export function bancoConferenciaPix(cliente: SupabaseClient): BancoConferenciaPix {
   return {
     async buscar(p_cliente,p_dia) {

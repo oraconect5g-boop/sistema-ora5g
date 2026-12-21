@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { ambienteDaChaveDaAsaas } from "@ora5g/dominio/integracoes";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { conferirAutorizacaoPix, conferirAvisoPix, enviarPixCarteira, processarAdesaoTeste } from "./pix-carteira.ts";
+import { conferirAutorizacaoPix, conferirInstrucaoPix, conferirAvisoPix, enviarPixCarteira, processarAdesaoTeste } from "./pix-carteira.ts";
 import { transporteHttp } from "../connect/transporte.ts";
 import { centavosDe, ClienteAsaas, EVENTOS_DO_AVISO, lerPagamentoDaAsaas, situacaoDaAsaas } from "./asaas.ts";
 
@@ -175,9 +175,12 @@ describe("o pagamento e o aviso (PAY-014a)", () => {
     const pix = { url: "https://ora5g.com.br/api/pagamentos/asaas", token, email: "pagamentos@exemplo.invalid", autorizacoesPix: true };
     await cliente().registrarAviso(pix);
     const eventos = (recebidos[1]?.corpo as { events:string[] }).events;
-    expect(eventos).toHaveLength(EVENTOS_DO_AVISO.length + 5);
+    expect(eventos).toHaveLength(EVENTOS_DO_AVISO.length + 9);
     responder = json(200,{id:"wh_1",url:pix.url,enabled:true,interrupted:false,events:eventos});
     expect(await cliente().eventosPixInscritos("wh_1",pix.url)).toBe(true);
+    responder = json(200, { id:"wh_1", url:pix.url, enabled:true, interrupted:false,
+      events:eventos.filter(e => !e.includes("PAYMENT_INSTRUCTION")) });
+    expect(await cliente().eventosPixInscritos("wh_1",pix.url)).toBe("faltam_instrucoes");
     responder = json(200,{id:"wh_1",url:pix.url,enabled:true,interrupted:false,events:EVENTOS_DO_AVISO});
     expect(await cliente().eventosPixInscritos("wh_1",pix.url)).toBe(false);
     expect(recebidos.slice(2).every(x => x.metodo === "GET")).toBe(true);
@@ -526,6 +529,64 @@ describe("conferência de Pix sem link",()=>{
     expect(registros).toHaveLength(esperado === "pix_conferido" ? 1 : 0);
     expect(recebidos.every(r => r.metodo === "GET")).toBe(true);
   });
+  it.each([
+    ["REFUSED", { refusalReason:"ACCOUNT_CLOSED" }, "registrado", "ACCOUNT_CLOSED"],
+    ["REFUSED", { refusalReason:"A instituição recusou o débito" }, "registrado", null],
+    ["CANCELLED", {}, "registrado", null],
+    ["DONE", {}, "registrado", null],
+    ["SCHEDULED", { dueDate:"2027-02-06", purpose:"RETRY_AFTER_DUE_DATE", retryAttempt:1 }, "registrado", null],
+    ["SCHEDULED", { dueDate:"2027-02-06", purpose:"SCHEDULE" }, "reconsultar", null],
+    ["SCHEDULED", { purpose:"RETRY_AFTER_DUE_DATE" }, "reconsultar", null],
+    ["SCHEDULED", { authorization:{id:"aut_errada"} }, "reconsultar", null],
+    ["SCHEDULED", { authorization:{id:"aut_01",customerId:"cus_2"} }, "reconsultar", null],
+    ["SCHEDULED", { paymentId:"pay_outra" }, "reconsultar", null],
+    ["SCHEDULED", { id:"outra" }, "reconsultar", null],
+    ["DESCONHECIDO", {}, "reconsultar", null],
+  ] as const)("confere instrução %s, autorização, assinatura e cobrança por GET %j", async (status, diferenca, esperado, motivo) => {
+    const original = "2027-02-03";
+    const instrucao = { id:"inst_1", paymentId:"pay_1", authorization:{id:v.autorizacao}, dueDate:original, status, ...diferenca };
+    responder = (req, res) => {
+      const recursos: Record<string, unknown> = {
+        "/v3/myAccount/status/": {id:"conta_1"}, "/v3/pix/automatic/paymentInstructions/inst_1": instrucao,
+        "/v3/payments/pay_1": {...pagamento,dueDate:original,subscription:"sub_1"},
+        "/v3/pix/automatic/authorizations/aut_01": a,
+      };
+      json(200,recursos[req.url ?? ""])(req,res);
+    };
+    const registros: unknown[] = [];
+    const banco = { localizar:async () => ({...v,instrucao:"inst_1",cobranca:"pay_1",conta:"conta_1"}),
+      aplicar:async (...args:unknown[]) => { registros.push(args); return true; } };
+    expect(await conferirInstrucaoPix(banco,cliente(),"aviso")).toBe(esperado);
+    if (esperado === "registrado") {
+      expect(registros).toEqual([["aviso",v.id,{vencimento:original,data:instrucao.dueDate,estado:status,
+        motivo,centavos:1500,retentativa:"retryAttempt" in diferenca ? 1 : null}]]);
+      expect(recebidos.map(r => r.caminho)).toContain("/v3/pix/automatic/authorizations/aut_01");
+    } else expect(registros).toEqual([]);
+    expect(recebidos.every(r => r.metodo === "GET")).toBe(true);
+  });
+
+  it.each([
+    ["origem", "outra", {}, {}],
+    ["sem assinatura", "conta_1", {subscription:null}, {}],
+    ["assinatura divergente", "conta_1", {subscription:"sub_2"}, {}],
+    ["cliente divergente", "conta_1", {customer:"cus_2"}, {}],
+    ["valor divergente", "conta_1", {value:12}, {}],
+    ["contrato divergente", "conta_1", {}, {contractId:"outro"}],
+  ] as const)("deixa instrução em conferência para %s", async (_caso, conta, mudancaPagamento, mudancaAutorizacao) => {
+    responder = (req,res) => {
+      const recursos:Record<string, unknown> = {
+        "/v3/myAccount/status/":{id:conta},
+        "/v3/pix/automatic/paymentInstructions/i":{id:"i",paymentId:"pay_1",authorization:{id:v.autorizacao},dueDate:"2027-02-03",status:"REFUSED"},
+        "/v3/payments/pay_1":{...pagamento,subscription:"sub_1",dueDate:"2027-02-03",...mudancaPagamento},
+        "/v3/pix/automatic/authorizations/aut_01":{...a,...mudancaAutorizacao},
+      };
+      json(200, recursos[req.url ?? ""])(req,res);
+    };
+    const banco={localizar:async()=>({...v,conta:"conta_1",instrucao:"i",cobranca:"pay_1"}),
+      aplicar:async()=>{throw new Error("vínculo incorreto");}};
+    expect(await conferirInstrucaoPix(banco,cliente(),"aviso")).toBe("reconsultar");
+  });
+
   it("reconsulta a autorização pela conta autenticada e não produz pagamentos", async () => {
     const vinculo = { ...v, conta: "conta_1" };
     const registros: unknown[] = [];

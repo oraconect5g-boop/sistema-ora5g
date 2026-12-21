@@ -25,8 +25,8 @@ import { rodadaDoCaixa, RESUMO_DO_CAIXA_VAZIO, situacaoDoPix, type ResumoDoCaixa
 import { rodadaDoCartao, RESUMO_DO_CARTAO_VAZIO, situacaoDoCartao, type ResumoDoCartao } from "./pagamentos/cartao.ts";
 import { rodadaDasAssinaturas, RESUMO_DAS_ASSINATURAS_VAZIO, type ResumoDasAssinaturas } from "./pagamentos/assinaturas.ts";
 import { ligarSeFaltar, rodada, RESUMO_VAZIO, type ResumoDosPagamentos } from "./pagamentos/processar.ts";
-import { conferirAutorizacaoPix, conferirAvisoPix, processarAdesaoTeste } from "./pagamentos/pix-carteira.ts";
-import { bancoDeAutorizacoes, bancoPixCarteira, bancoConferenciaPix, bancoDosPagamentos, clienteAdministrativo } from "./supabase.ts";
+import { conferirAutorizacaoPix, conferirInstrucaoPix, conferirAvisoPix, processarAdesaoTeste } from "./pagamentos/pix-carteira.ts";
+import { bancoDeAutorizacoes, bancoDeInstrucoes, bancoPixCarteira, bancoConferenciaPix, bancoDosPagamentos, clienteAdministrativo } from "./supabase.ts";
 
 const exigir = createRequire(import.meta.url);
 const { loadEnvConfig } = exigir("@next/env") as { loadEnvConfig: (pasta: string, dev: boolean, log: { info: () => void; error: () => void }) => unknown };
@@ -63,6 +63,8 @@ try {
   if(ambiente==="sandbox") {
     const autorizacoes = bancoDeAutorizacoes(cliente);
     banco.conferirAutorizacaoPix = aviso => conferirAutorizacaoPix(autorizacoes, asaas, aviso);
+    const instrucoes = bancoDeInstrucoes(cliente);
+    banco.conferirInstrucaoPix = aviso => conferirInstrucaoPix(instrucoes, asaas, aviso);
     const conferencia=bancoConferenciaPix(cliente);
     banco.conferirPixCarteira=id=>conferirAvisoPix(conferencia,asaas,id);
   }
@@ -70,7 +72,8 @@ try {
   // Sem o aviso registrado, o pagamento pelo site espera (ele depende do aviso); o Pix do caixa segue (ele confere sozinho).
   const siteLigado = typeof ligado !== "object";
   if (!siteLigado) console.error(`${agora()} pagamentos: não deu para registrar o aviso na Asaas (${ligado.falha})`);
-  if (ligado === "inscricao_pix_pendente") console.warn("Pagamentos: inscrição dos eventos de autorização Pix pendente de conferência.");
+  if (ligado === "inscricao_pix_pendente") console.warn("Pagamentos: inscrição dos eventos de autorização e instrução Pix pendente de conferência.");
+  if (ligado === "inscricao_instrucoes_pendente") console.warn("Pagamentos: faltam eventos de instrução Pix no webhook existente.");
   if (ligado === "ligado") console.log(`${agora()} pagamentos: aviso registrado na Asaas (${ambiente})`);
   // PAY-015a: a chave Pix da conta, uma vez por execução (o banco desliga o Pix no caixa sem ela). PAY-015b: a mesma resposta
   // diz se a Asaas está respondendo (o cartão no caixa, que não precisa da chave Pix).

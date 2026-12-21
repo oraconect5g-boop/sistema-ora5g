@@ -7,6 +7,14 @@ export const EVENTOS_DE_AUTORIZACAO_PIX = [
 ] as const;
 export const ehEventoDeAutorizacaoPix = (evento: string) => EVENTOS_DE_AUTORIZACAO_PIX.some(nome => nome === evento);
 
+export const EVENTOS_DE_INSTRUCAO_PIX = [
+  "PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_CREATED",
+  "PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_SCHEDULED",
+  "PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_REFUSED",
+  "PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_CANCELLED",
+] as const;
+export const ehEventoDeInstrucaoPix = (evento: string) => EVENTOS_DE_INSTRUCAO_PIX.some(nome => nome === evento);
+
 export type ParcelaPix = {
   id: string;
   numero: number;
