@@ -236,12 +236,18 @@ export class ClienteAsaas {
       transacao:typeof c.pixTransaction==="string"&&ID.test(c.pixTransaction)?c.pixTransaction:null};
   }
 
-  async conciliacaoPixInicial(id:string) {
-    if(!ID.test(id))return null;
-    const r=await this.pedir("GET","/pix/transactions/"+id);
-    const c=corpoDe(r);
-    return r.tipo==="resposta"&&r.status===200&&c?.id===id&&typeof c.conciliationIdentifier==="string"&&
-      ID.test(c.conciliationIdentifier)?c.conciliationIdentifier:null;
+  async conciliacaoPixInicial(transacao: string, pagamento: string): Promise<string | null> {
+    if (!ID.test(transacao)) return null;
+    const resposta = await this.pedir("GET", "/pix/transactions/" + transacao);
+    const dados = corpoDe(resposta);
+    if (resposta.tipo !== "resposta" || resposta.status !== 200 || dados?.id !== transacao) return null;
+    if (dados.payment != null && dados.payment !== pagamento) return null;
+
+    const naTransacao = dados.conciliationIdentifier;
+    const noQr = ehObjeto(dados.qrCode) ? dados.qrCode.conciliationIdentifier : null;
+    if (naTransacao != null && noQr != null && naTransacao !== noQr) return null;
+    const identificador = naTransacao ?? noQr;
+    return typeof identificador === "string" && ID.test(identificador) ? identificador : null;
   }
 
   // A fila deve reservar uma única tentativa em transação antes do envio.

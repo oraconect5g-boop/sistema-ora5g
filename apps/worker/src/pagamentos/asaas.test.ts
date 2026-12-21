@@ -490,6 +490,27 @@ describe("conferência de Pix sem link",()=>{
     expect(registro).toEqual(estado?[[v.id,p.id,p.dueDate,1500,estado]]:[]);
     expect(recebidos.every(x=>x.metodo==="GET")).toBe(true);
   });
+  it.each([
+    [{ payment: "pay_1", qrCode: { conciliationIdentifier: "QR123" } }, "pix_conferido"],
+    [{ payment: "pay_1", conciliationIdentifier: "QR123", qrCode: { conciliationIdentifier: "QR123" } }, "pix_conferido"],
+    [{ payment: "pay_outra", conciliationIdentifier: "QR123" }, "reconsultar"],
+    [{ payment: "pay_1", conciliationIdentifier: "QR123", qrCode: { conciliationIdentifier: "QR999" } }, "reconsultar"],
+    [{ payment: "pay_1", qrCode: {} }, "reconsultar"],
+  ] as const)("confere a cobrança e os identificadores da transação inicial %j", async (transacao, esperado) => {
+    responder = (req, res) => {
+      const rotas: Record<string, unknown> = {
+        "/v3/payments/pay_1": pagamento,
+        "/v3/pix/automatic/authorizations/aut_01": a,
+        "/v3/pix/transactions/tx_1": { id: "tx_1", ...transacao },
+      };
+      json(200, rotas[req.url ?? ""])(req, res);
+    };
+    const registros: unknown[] = [];
+    const banco = { buscar: async () => [v], conferir: async (...args: unknown[]) => { registros.push(args); return true; } };
+    expect(await conferirAvisoPix(banco, cliente(), pagamento.id)).toBe(esperado);
+    expect(registros).toHaveLength(esperado === "pix_conferido" ? 1 : 0);
+    expect(recebidos.every(r => r.metodo === "GET")).toBe(true);
+  });
   it("rejeita cadastro removido, divergente ou incompleto",async()=>{
     for(const x of [{deleted:true},{id:"cus_02"},{cpfCnpj:""}]){
       responder=json(200,{id:"cus_01",deleted:false,cpfCnpj:"52998224725",...x});

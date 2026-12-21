@@ -57,7 +57,7 @@ export async function conferirAvisoPix(banco:BancoConferenciaPix,
     const a=await asaas.consultarPixAutomatico(v.autorizacao,{...v,inicialCentavos:v.centavos,validadeSegundos:1});
     if(a.tipo!=="autorizacao")return "reconsultar";
     if(inicial&&p.transacao){
-      tx??=await asaas.conciliacaoPixInicial(p.transacao);
+      tx??=await asaas.conciliacaoPixInicial(p.transacao, id);
       if(!tx||!a.conciliacao)return "reconsultar";
       if(tx!==a.conciliacao)continue;
     }else if(!a.assinatura||p.assinatura!==a.assinatura)continue;
