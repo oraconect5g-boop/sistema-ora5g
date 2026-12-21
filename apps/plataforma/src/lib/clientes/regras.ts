@@ -8,7 +8,7 @@ import { cnpjValido, cpfValido, normalizarTelefone } from "@ora5g/dominio";
 export const FINALIDADES = {
   nota_fiscal: { nome: "Nota fiscal no nome do cliente", pede: "CPF ou CNPJ e o endereço completo" },
   ora_connect: { nome: "Ora Connect (chip e linha)", pede: "documento, telefone e, para pessoa física, a data de nascimento" },
-  financiamento: { nome: "Financiamento (PayJoy e outros)", pede: "CPF, telefone e data de nascimento (e-mail opcional)" },
+  financiamento: { nome: "Financiamento", pede: "CPF, telefone e data de nascimento (e-mail opcional)" },
   assistencia: { nome: "Assistência técnica", pede: "telefone para avisar o cliente" },
   entrega: { nome: "Entrega no endereço", pede: "endereço completo" },
 } as const;
