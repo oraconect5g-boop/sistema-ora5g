@@ -142,7 +142,8 @@ describe("/notas/[id]/emitir: quem emite e a venda pela leitura do comprovante (
     vendaDeTeste();
     const { t, copia } = await abrir();
     for (const trecho of [
-      "Mercadorias para o Base ERP", "12345678 / UN", "Salvar classificação",
+      "Classificação fiscal das mercadorias", "A emissão é feita no emissor externo.", "12345678 / UN", "Salvar classificação",
+      "NF-e (modelo 55)", "NFC-e (modelo 65)",
       "Quem emite", "11.222.333/0001-81", "1234567890", "Rua do Teste, 100 · Santa Cândida · Curitiba/PR · CEP 82000-000",
       "Venda nº 31", "0042 · 1 × R$ 79,00 − desconto R$ 5,00", "R$ 158,00", "R$ 153,00",
       "Dinheiro: R$ 33,00", "Pix direto: R$ 20,00 · comprovante E2E-PIX-1", "Cartão na maquininha PicPay: R$ 100,00 em 3x · crédito · Visa · comprovante NSU-1",
