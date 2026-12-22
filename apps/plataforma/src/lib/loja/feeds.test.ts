@@ -10,13 +10,14 @@ const ORG = "00000000-0000-4000-8000-000000000001";
 const APARELHO = "00000000-0000-4000-9000-000000000020";
 const VARIACAO = "00000000-0000-4000-9000-000000000030";
 const CAPA = "00000000-0000-4000-9000-000000000021";
+const LOJA = "00000000-0000-4000-8000-000000000020";
 const VARIACAO_DA_CAPA = "00000000-0000-4000-9000-000000000031";
 const foto = (produto: string, n: number) => ({ caminho: `${ORG}/${produto}/produto/1111111${n}-1111-4111-8111-111111111111.webp`, tipo: "image/webp", largura: 800, altura: 800 });
 const DO_BANCO = [
   { id: VARIACAO_DA_CAPA, produto: CAPA, nome: "Capa de proteção", variacao: "Capa de proteção", cor: null, capacidade: null, modelo: null, descricao: null,
     tipo: "acessorio", marca: null, categoria: "Acessórios", gtin: null, preco_centavos: 7_900, fotos: [foto(CAPA, 1)] },
   { id: VARIACAO, produto: APARELHO, nome: "Galaxy A15", variacao: "Galaxy A15 128 GB Azul", cor: "Azul", capacidade: "128 GB", modelo: "SM-A155", descricao: "Tela de 6,5\" & bateria <grande>",
-    tipo: "aparelho", marca: "Samsung", categoria: "Celulares", gtin: "4006381333931", preco_centavos: 139_900, fotos: [foto(APARELHO, 2), foto(APARELHO, 3)] },
+    tipo: "aparelho", marca: "Samsung", categoria: "Celulares", gtin: "4006381333931", preco_centavos: 139_900, loja: LOJA, fotos: [foto(APARELHO, 2), foto(APARELHO, 3)] },
   { id: "00000000-0000-4000-9000-000000000032", produto: APARELHO, nome: "Galaxy A15", variacao: "256 GB", cor: null, capacidade: null, modelo: null, descricao: null,
     tipo: "aparelho", marca: "Samsung", categoria: "Celulares", gtin: null, preco_centavos: 159_900, fotos: [] },
 ];
@@ -47,7 +48,7 @@ describe("o feed do Google Merchant Center (RSS 2.0)", () => {
       `<g:id>${VARIACAO}</g:id>`,
       "<g:title>Galaxy A15 128 GB Azul</g:title>",
       "<g:description>Tela de 6,5&quot; &amp; bateria &lt;grande&gt;</g:description>",
-      `<g:link>${SITE}/loja/${APARELHO}</g:link>`,
+      `<g:link>${SITE}/loja/${APARELHO}?variante=${VARIACAO}&amp;loja=${LOJA}</g:link>`,
       `<g:image_link>${SITE}/loja/foto/${foto(APARELHO, 2).caminho}</g:image_link>`,
       `<g:additional_image_link>${SITE}/loja/foto/${foto(APARELHO, 3).caminho}</g:additional_image_link>`,
       "<g:availability>in_stock</g:availability>",
@@ -64,6 +65,7 @@ describe("o feed do Google Merchant Center (RSS 2.0)", () => {
 
   it("o acessório sem marca nem GTIN: o atributo vazio não sai; a descrição vem do que se sabe; a variação sem foto fica de fora", () => {
     const item = feed.split("<item>")[1]?.split("</item>")[0] ?? "";
+    expect(item).toContain(`<g:link>${SITE}/loja/${CAPA}?variante=${VARIACAO_DA_CAPA}</g:link>`);
     expect(item).toContain("<g:title>Capa de proteção</g:title>");
     expect(item).toContain("<g:description>Capa de proteção.</g:description>");
     expect(item).toContain("<g:price>79.00 BRL</g:price>");
@@ -81,7 +83,7 @@ describe("o feed do catálogo da Meta (CSV)", () => {
     expect(linhas).toHaveLength(4);
     expect(linhas[3]).toBe("");
     expect(linhas[2]).toBe([
-      VARIACAO, "Galaxy A15 128 GB Azul", 'Tela de 6,5"" & bateria <grande>', "in stock", "new", "1399.00 BRL", `${SITE}/loja/${APARELHO}`,
+      VARIACAO, "Galaxy A15 128 GB Azul", 'Tela de 6,5"" & bateria <grande>', "in stock", "new", "1399.00 BRL", `${SITE}/loja/${APARELHO}?variante=${VARIACAO}&loja=${LOJA}`,
       `${SITE}/loja/foto/${foto(APARELHO, 2).caminho}`, `${SITE}/loja/foto/${foto(APARELHO, 3).caminho}`, "Samsung", "4006381333931", "", APARELHO, "Azul", "267", "Celulares",
     ].map((v) => `"${v}"`).join(","));
   });

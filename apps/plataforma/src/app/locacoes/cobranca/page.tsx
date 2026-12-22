@@ -7,6 +7,9 @@ import {obterSessao} from "../../../lib/acesso/sessao";
 import {brl} from "../../../lib/formato";
 import {dataLocacao} from "../../../lib/locacao/consulta";
 
+// A fila depende da sessão e da unidade em cada acesso, inclusive em builds sem credenciais.
+export const dynamic = "force-dynamic";
+
 const rota="/locacoes/cobranca";
 const resultados:Record<string,string>={contato:"Contato realizado",sem_resposta:"Sem resposta",promessa:"Promessa de pagamento",contestacao:"Dívida contestada"};
 

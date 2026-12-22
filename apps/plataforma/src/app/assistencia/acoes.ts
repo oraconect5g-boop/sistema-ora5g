@@ -38,17 +38,36 @@ export async function passoDaOrdem(dados: FormData) {
   const passo = dados.get("passo");
   if (!ehUuid(os)) redirect("/assistencia");
   if (!ehPasso(passo)) redirect(`/assistencia/${os}?erro=dados`);
-  const assistencia = dados.get("assistencia");
   const observacao = textoDo(dados.get("observacao"));
   if (observacao.length > 300) redirect(`/assistencia/${os}?erro=dados`);
   if ((passo === "devolver_ao_cliente" || passo === "cancelar") && (observacao.length < 3 || observacao.length > 200)) redirect(`/assistencia/${os}?erro=motivo`);
   const { supabase } = await obterSessao({ exigirLoja: true });
-  const { data, error } = await supabase.rpc("os_custodia", {
-    p_os: os, p_passo: passo, p_assistencia: (ehUuid(assistencia) ? assistencia : null) as string, p_observacao: (observacao || null) as string,
-  });
+  const obs = (observacao || null) as string;
+  let resultado;
+  if (passo === "enviar_ao_tecnico") {
+    const destino = textoDo(dados.get("destino")).split(":");
+    const [assistencia, tecnico] = destino;
+    if (destino.length !== 2 || !ehUuid(assistencia) || (tecnico && !ehUuid(tecnico))) redirect(`/assistencia/${os}?erro=tecnico`);
+    resultado = await supabase.rpc("os_encaminhar", { p_os: os, p_assistencia: assistencia, p_tecnico: (tecnico || null) as string, p_observacao: obs });
+  } else {
+    resultado = await supabase.rpc("os_custodia", { p_os: os, p_passo: passo, p_assistencia: null as unknown as string, p_observacao: obs });
+  }
+  const { data, error } = resultado;
   if (error) redirect(`/assistencia/${os}?erro=${erroDaOs(error)}`);
   revalidatePath("/assistencia");
   redirect(`/assistencia/${os}?ok=${data ? passo : "sem_mudanca"}`);
+}
+
+export async function atribuirTecnico(dados: FormData) {
+  const os = dados.get("os");
+  const tecnico = dados.get("tecnico");
+  if (!ehUuid(os)) redirect("/assistencia");
+  if (!ehUuid(tecnico)) redirect(`/assistencia/${os}?erro=tecnico`);
+  const { supabase } = await obterSessao({ exigirLoja: true });
+  const { data, error } = await supabase.rpc("os_atribuir_tecnico", { p_os: os, p_tecnico: tecnico });
+  if (error) redirect(`/assistencia/${os}?erro=${erroDaOs(error)}`);
+  revalidatePath("/assistencia");
+  redirect(`/assistencia/${os}?ok=${data ? "atribuida" : "sem_mudanca"}`);
 }
 
 /** Pega o WhatsApp do cliente (fica registrado) e abre a conversa com a mensagem pronta (clique para conversar). */

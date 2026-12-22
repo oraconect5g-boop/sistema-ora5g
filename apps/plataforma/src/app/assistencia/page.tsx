@@ -32,7 +32,8 @@ export default async function Assistencia({ searchParams }: { searchParams: Prom
   const gerir = permite(sessao, "os.gerir");
   const orcar = permite(sessao, "os.orcar");
   if (!abrir && !gerir && !orcar) return <MoldeReal sessao={sessao}><TituloPagina titulo="Assistência" /><Aviso tom="aviso">A assistência é de quem recebe aparelhos na loja e do técnico.</Aviso></MoldeReal>;
-  const [lista, contagens] = await Promise.all([listarOrdens(supabase, visao, pagina), contarOrdens(supabase, hoje)]);
+  const tecnico = orcar && !abrir && !gerir ? sessao.usuario.id : undefined;
+  const [lista, contagens] = await Promise.all([listarOrdens(supabase, visao, pagina, tecnico), contarOrdens(supabase, hoje, tecnico)]);
   const endereco = (v: Visao, p = 0) => `/assistencia${v === "abertas" && p === 0 ? "" : `?ver=${v}${p > 0 ? `&pagina=${p}` : ""}`}`;
 
   return (

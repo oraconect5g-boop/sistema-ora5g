@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { BadgePercent } from "lucide-react";
 import type { Metadata } from "next";
 
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: "Aprovações de desconto" };
 export const dynamic = "force-dynamic";
 
 const OK = { aprovar: "Desconto aprovado: o vendedor já pode concluir.", negar: "Desconto negado.", vencido: "O pedido venceu ou o item mudou; o vendedor precisa pedir de novo." } as const;
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 
 // Pedidos de desconto da loja do turno (ADR-004). Só quem tem desconto.aprovar; nunca o próprio pedido.
 export default async function Aprovacoes({ searchParams }: { searchParams: Promise<{ erro?: ValorDeParametro; ok?: ValorDeParametro }> }) {

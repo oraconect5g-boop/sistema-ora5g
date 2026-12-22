@@ -4,11 +4,13 @@ import Form from "next/form";
 import Link from "next/link";
 
 import { Guias } from "../../componentes/Guias";
+import { LerCodigo } from "../../componentes/LerCodigo";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { buscarNoCatalogo, filtroDoIdentificador, identificadorDigitado, termoDaBusca } from "../../lib/catalogo/busca";
+import { miniatura } from "../../lib/catalogo/foto-da-variante";
 import { nomeCurtoDoTipo } from "../../lib/catalogo/cadastro";
 import { consultarTelaDoCatalogo } from "../../lib/catalogo/tela";
 import { inteiroDoBanco } from "../../lib/dinheiro";
@@ -60,6 +62,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     : termo ? await buscarNoCatalogo(supabase, termo, { limite: LIMITE, unidadeDosImeis: podeConsultarEstoque ? unidade : null }) : null;
   const tela = await consultarTelaDoCatalogo(supabase, { ids: achados ? achados.produtos : null, soPendentes, unidade, limite: LIMITE });
   const pendencias = { data: tela.pendencias };
+  const variantesPendentes = new Set(tela.pendencias.map((p) => p.variante_id));
   const produtos = { data: tela.produtos };
   const maisProdutos = tela.mais || Boolean(achados?.cortada);
   const variantes = { data: tela.variantes };
@@ -69,8 +72,8 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
   const assinadas = fotos.data.length
     ? await supabase.storage.from("produtos").createSignedUrls(fotos.data.map((f) => f.caminho), 3600)
     : { data: [], error: null };
-  if (assinadas.error) throw new FalhaDoServico("fotos");
-  const urlDe = new Map(assinadas.data.map((a) => [a.path, a.error ? null : a.signedUrl]));
+  if (assinadas.error || assinadas.data?.some(a => a.error)) console.error("catálogo: falha ao obter miniaturas do Storage");
+  const urlDe = new Map((assinadas.data ?? []).map((a) => [a.path, a.error ? null : a.signedUrl]));
   const fotoDe = (produto: string, variante: string | null) => fotos.data.find((f) => f.produto_id === produto && f.variante_id === variante);
   const disponivel = (variante: string) => {
     const s = saldos.data.find((x) => x.variante_id === variante);
@@ -86,18 +89,24 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
       <p className="text-sm text-suave">Loja do turno: <strong>{situacao.unidade_nome}</strong>. Toque na foto para ampliar.</p>
 
       {/* next/form: a busca troca só o endereço, sem recarregar; a lista fica na tela até o resultado chegar. */}
-      <Form action="/catalogo" prefetch={false} className="mt-4 flex flex-wrap gap-2" role="search">
-        <label className="min-w-0 flex-1 text-sm font-medium">{podeConsultarEstoque ? "Buscar por nome, marca, SKU, código de barras, IMEI ou ICCID" : "Buscar por nome, marca, SKU ou código de barras"}
-          <input key={busca} name="q" defaultValue={busca} className="mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20" />
+      <Form action="/catalogo" prefetch={false} className="mt-4 flex flex-wrap items-end gap-2" role="search">
+        <label className="min-w-0 grow basis-56 text-sm font-medium">{podeConsultarEstoque ? "Buscar por nome, marca, SKU, código de barras, IMEI ou ICCID" : "Buscar por nome, marca, SKU ou código de barras"}
+          <input key={busca} id="busca-catalogo" name="q" defaultValue={busca} className="mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20" />
         </label>
         {soPendentes && <input type="hidden" name="pendentes" value="1" />}
-        <Botao type="submit" enquanto="Buscando…" className="mt-6">Buscar</Botao>
+        <LerCodigo alvo="busca-catalogo" />
+        <Botao type="submit" enquanto="Buscando…">Buscar</Botao>
       </Form>
       <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
         {pendencias.data.length > 0 ? (
-          <><ImageOff aria-hidden className="size-4 text-aviso" /> {pendencias.data.length} {pendencias.data.length === 1 ? "foto pendente" : "fotos pendentes"} ·{" "}
-            <Link href={soPendentes ? "/catalogo" : "/catalogo?pendentes=1"} className="font-semibold text-acao hover:underline">{soPendentes ? "ver tudo" : "ver só os pendentes"}</Link></>
-        ) : <Selo tom="sucesso" ponto>todos os produtos com foto</Selo>}
+          <><ImageOff aria-hidden className="size-4 text-aviso" /> {pendencias.data.length} {pendencias.data.length === 1 ? "foto pendente" : "fotos pendentes"}</>
+        ) : <Selo tom="sucesso" ponto>sem pendências de cadastro de foto</Selo>}
+        {(soPendentes || pendencias.data.length > 0) && (
+          <Link href={{ pathname: "/catalogo", query: { ...(busca && { q: busca }), ...(!soPendentes && { pendentes: "1" }) } }}
+            className="inline-flex min-h-11 items-center font-semibold text-acao hover:underline">
+            {soPendentes ? "ver tudo" : "ver só os pendentes"}
+          </Link>
+        )}
         {configuracao && <> · <Link href="/catalogo/lote" className="inline-flex items-center gap-1 font-semibold text-acao hover:underline"><Images aria-hidden className="size-4" /> fotos em lote</Link></>}
       </p>
       {maisProdutos && <Aviso tom="info" className="mt-3">Mostrando os primeiros {LIMITE} produtos{busca ? " desta busca; refine o termo" : "; use a busca"}.</Aviso>}
@@ -106,33 +115,32 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
         <ul className="divide-y divide-borda">
           {lista.map((p) => {
             const doProduto = variantes.data.filter((v) => v.produto_id === p.id);
-            const cores = new Set(doProduto.filter((v) => v.cor).map((v) => v.cor?.toLowerCase()));
-            const porCor = cores.size >= 2;
+            const comFotoPropria = doProduto.filter((v) => variantesPendentes.has(v.id) || fotoDe(p.id, v.id));
             const foto = fotoDe(p.id, null);
-            const rotulo = `${p.nome} (${doProduto[0]?.sku ?? "sem SKU"})`;
+            const rotulo = doProduto.length === 1 && !comFotoPropria.length ? `${p.nome} (${doProduto[0]?.sku})` : p.nome;
             return (
               <li key={p.id} className="space-y-3 py-4">
                 <div className="flex gap-3">
-                  <FotoAmpliavel url={foto ? (urlDe.get(foto.caminho) ?? null) : null} rotulo={rotulo} ilustracao={foto?.ilustracao ?? false} />
+                  <FotoAmpliavel {...miniatura(foto, urlDe)} rotulo={rotulo} />
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{p.nome}</p>
                     <p className="text-xs text-suave">{nomeCurtoDoTipo(p.tipo)}{!foto && " · sem foto do produto"}</p>
                     <ul className="mt-1 space-y-0.5 text-xs">
                       {doProduto.map((v) => (
-                        <li key={v.id} className="numeros">{v.sku} · {v.nome}{["aparelho", "acessorio", "chip"].includes(p.tipo) ? ` · ${disponivel(v.id)} na loja` : ""}{["aparelho", "acessorio", "chip"].includes(p.tipo) && <> · <Link href={`/estoque?variante=${v.id}`} className="font-semibold text-acao">onde tem</Link></>}</li>
+                        <li key={v.id} className="numeros">{v.sku} · {v.nome}{!v.ativa && " · inativa com saldo"}{["aparelho", "acessorio", "chip"].includes(p.tipo) ? ` · ${disponivel(v.id)} na loja` : ""}{["aparelho", "acessorio", "chip"].includes(p.tipo) && <> · <Link href={`/estoque?variante=${v.id}`} className="font-semibold text-acao">onde tem</Link></>}</li>
                       ))}
                     </ul>
                   </div>
                   {configuracao && <EnviarFoto supabaseUrl={configuracao.url} chavePublica={configuracao.chavePublica} organizacao={p.organizacao_id} produto={p.id} variante={null} rotulo={rotulo} />}
                 </div>
-                {porCor && (
+                {comFotoPropria.length > 0 && (
                   <ul className="grid gap-2 sm:grid-cols-2">
-                    {doProduto.filter((v) => v.cor).map((v) => {
+                    {comFotoPropria.map((v) => {
                       const daCor = fotoDe(p.id, v.id);
                       return (
                         <li key={v.id} className="flex items-center gap-2 rounded-xl bg-fundo p-2 text-xs">
-                          <FotoAmpliavel url={daCor ? (urlDe.get(daCor.caminho) ?? null) : null} rotulo={`${v.nome} (${v.sku})`} ilustracao={daCor?.ilustracao ?? false} />
-                          <span className="min-w-0 flex-1"><strong>{v.cor}</strong><span className="numeros block text-suave">{v.sku}</span>{!daCor && <span className="block text-aviso">cor sem foto própria</span>}</span>
+                          <FotoAmpliavel {...miniatura(daCor, urlDe)} rotulo={`${v.nome} (${v.sku})`} />
+                          <span className="min-w-0 flex-1"><strong>{v.nome}</strong><span className="numeros block text-suave">{v.sku}</span>{!daCor && <span className="block text-aviso">variante sem foto própria</span>}</span>
                           {configuracao && <EnviarFoto supabaseUrl={configuracao.url} chavePublica={configuracao.chavePublica} organizacao={p.organizacao_id} produto={p.id} variante={v.id} rotulo={`${v.nome} (${v.sku})`} />}
                         </li>
                       );

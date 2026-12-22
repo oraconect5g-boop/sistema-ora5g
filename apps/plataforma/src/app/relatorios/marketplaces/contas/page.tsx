@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../../componentes/estilo-de-campo";
 import { ArrowLeft, PlugZap, Radio, Store, Tag } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -15,7 +16,7 @@ import { encerrarAnuncio, salvarAnuncio } from "./acoes";
 export const metadata: Metadata = { title: "Contas dos marketplaces" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "");
 const NOMES = { mercado_livre: "Mercado Livre", shopee: "Shopee", tiktok_shop: "TikTok Shop" } as const;
 const SITUACOES: Record<AnuncioNoPainel["situacao"], [string, Tom]> = {
@@ -74,14 +75,14 @@ export default async function ContasDosMarketplaces({ searchParams }: { searchPa
       {ok && <Aviso tom="sucesso" className="mt-4">{OK_DAS_CONTAS[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DAS_CONTAS[erro]}</Aviso>}
 
-      <Cartao className="mt-4" titulo="Canais" subtitulo="Cada canal liga sozinho quando as variáveis dele estão no servidor e o contrato da API foi conferido na documentação oficial." icone={Radio}>
+      <Cartao className="mt-4" titulo="Canais" subtitulo="A configuração do site permite conectar contas e receber avisos. A sincronização de pedidos e anúncios depende do worker." icone={Radio}>
         <ul className="divide-y divide-borda text-sm">
           {canais.map((c) => (
             <li key={c.canal} className="flex flex-wrap items-center justify-between gap-2 py-3">
               <span className="min-w-0">
                 <span className="font-semibold">{c.nome}</span>
                 <span className="block text-xs text-suave">
-                  {c.faltam.length > 0 ? `Aguardando chave: falta ${c.faltam.join(", ")}.` : c.contrato ? `Aguardando ${c.contrato}.` : "Ligado: o servidor lê os pedidos e manda os anúncios."}
+                  {c.faltam.length > 0 ? `Aguardando chave: falta ${c.faltam.join(", ")}.` : c.contrato ? `Aguardando ${c.contrato}.` : "Configuração do site pronta para conectar a conta."}
                   {" "}<a href={c.documentacao} className="font-semibold text-acao" target="_blank" rel="noreferrer">Documentação oficial</a>
                 </span>
               </span>

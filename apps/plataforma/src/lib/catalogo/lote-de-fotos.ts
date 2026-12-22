@@ -1,5 +1,5 @@
 // Fotos em lote (lote CAT-010: ORA-CAT-010, "importação assistida em lote de fotos"). O nome de cada arquivo é o SKU
-// ("ACE-0001.jpg"); a foto vai para a COR daquela variação quando o produto tem cores diferentes, senão vira a foto do
+// ("ACE-0001.jpg"); a foto vai para a variante se precisar de identificação visual própria, ou para o
 // PRODUTO: a mesma regra do catálogo e das pendências de foto (ORA-CAT-011). Aqui ficam as regras puras: o SKU do nome,
 // o plano do lote e o envio um a um. A redução no aparelho, o envio ao Storage e o registro no banco chegam por
 // parâmetro (a tela usa os mesmos da foto avulsa), e o banco confere tudo de novo ao registrar.
@@ -23,7 +23,7 @@ export type ArquivoDoLote = { nome: string; tipo: string };
 export const MOTIVOS_DE_FICAR_DE_FORA = {
   tipo: "Não é foto JPEG, PNG ou WebP.",
   nome: "O nome do arquivo não é um SKU (só letras, números, ponto, hífen e sublinhado, como ACE-0001.jpg).",
-  nao_encontrado: "Nenhuma variação ativa com este SKU no catálogo.",
+  nao_encontrado: "Nenhuma variação disponível com este SKU no catálogo da loja.",
   repetida: "Outra foto deste lote já vai para o mesmo lugar.",
   excesso: `Passou de ${MAXIMO_DO_LOTE} fotos: envie esta no próximo lote.`,
 } as const;

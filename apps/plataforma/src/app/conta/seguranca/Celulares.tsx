@@ -1,5 +1,6 @@
 "use client";
 
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 // O cadastro e a retirada dos celulares do segundo fator (lote ORG-007a: ORA-ORG-007), no navegador, pela API do
 // Supabase Auth (mfa.enroll, mfa.challengeAndVerify, mfa.unenroll): o segredo do QR vai do Supabase direto para o
 // aparelho da pessoa, sem passar pelo servidor da Ora. As regras e as mensagens estão em lib/acesso/segundo-fator.ts.
@@ -13,7 +14,7 @@ import {
 } from "../../../lib/acesso/segundo-fator";
 import { clienteDoNavegador } from "../../../lib/supabase/navegador";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 type Configuracao = { supabaseUrl: string; chavePublica: string };
 const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short" }).format(new Date(iso));
 

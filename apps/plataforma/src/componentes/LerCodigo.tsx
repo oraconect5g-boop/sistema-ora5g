@@ -1,8 +1,9 @@
 "use client";
 
-import { Camera, X } from "lucide-react";
+import { Camera } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { Dialogo } from "./Dialogo";
 import { identificadorDosCodigos } from "../lib/catalogo/termos";
 
 // Leitura de código de barras e QR pela câmera do celular (lote L6a: ORA-POS-016), sem biblioteca externa: usa o
@@ -13,7 +14,10 @@ import { identificadorDosCodigos } from "../lib/catalogo/termos";
 // aparelho tem vários códigos (o EAN do produto, o número de série): a câmera passa pelos outros até achar o IMEI, e no campo
 // entra só o número. É o que a conferência do que chegou numa transferência usa.
 type Detector = { detect: (fonte: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
-type ConstrutorDeDetector = new (opcoes: { formats: string[] }) => Detector;
+type ConstrutorDeDetector = {
+  new (opcoes: { formats: string[] }): Detector;
+  getSupportedFormats?: () => Promise<string[]>;
+};
 const FORMATOS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"];
 const construtor = () => (globalThis as unknown as { BarcodeDetector?: ConstrutorDeDetector }).BarcodeDetector;
 const SEM_SUPORTE = "Este aparelho não lê código pela câmera no navegador. Digite o número ou use um leitor USB/Bluetooth.";
@@ -28,8 +32,21 @@ export function LerCodigo({ alvo, enviar = true, identificador = false }: { alvo
     if (!aberto || aviso || !Construtor) return;
     let ativo = true;
     let fluxo: MediaStream | null = null;
-    const detector = new Construtor({ formats: FORMATOS });
     (async () => {
+      let detector: Detector;
+      try {
+        const suportados = Construtor.getSupportedFormats ? await Construtor.getSupportedFormats() : FORMATOS;
+        if (!ativo) return;
+        const formats = FORMATOS.filter((formato) => suportados.includes(formato));
+        if (!formats.length) {
+          setAviso(SEM_SUPORTE);
+          return;
+        }
+        detector = new Construtor({ formats });
+      } catch {
+        if (ativo) setAviso(SEM_SUPORTE);
+        return;
+      }
       try {
         const recebido = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
         if (!ativo || !video.current) {
@@ -39,8 +56,20 @@ export function LerCodigo({ alvo, enviar = true, identificador = false }: { alvo
         fluxo = recebido;
         video.current.srcObject = fluxo;
         await video.current.play();
+        let falhasSeguidas = 0;
         while (ativo && video.current) {
-          const achados = await detector.detect(video.current).catch(() => []);
+          let achados: Awaited<ReturnType<Detector["detect"]>> = [];
+          try {
+            achados = await detector.detect(video.current);
+            falhasSeguidas = 0; // Um quadro válido, mesmo sem código, mostra que a leitura voltou.
+          } catch {
+            if (!ativo) return;
+            falhasSeguidas++;
+            if (falhasSeguidas >= 3) {
+              setAviso("A câmera não conseguiu ler a imagem. Digite o código ou use um leitor USB/Bluetooth.");
+              return;
+            }
+          }
           if (!ativo) return;
           const lido = identificador ? identificadorDosCodigos(achados.map((a) => a.rawValue)) : achados[0]?.rawValue?.trim();
           if (lido) {
@@ -56,7 +85,7 @@ export function LerCodigo({ alvo, enviar = true, identificador = false }: { alvo
           await new Promise((r) => setTimeout(r, 250));
         }
       } catch {
-        setAviso("Não deu para abrir a câmera. Confira a permissão do navegador ou digite o número.");
+        if (ativo) setAviso("Não deu para abrir a câmera. Confira a permissão do navegador ou digite o número.");
       }
     })();
     return () => { ativo = false; fluxo?.getTracks().forEach((t) => t.stop()); };
@@ -68,16 +97,11 @@ export function LerCodigo({ alvo, enviar = true, identificador = false }: { alvo
         className="inline-flex min-h-11 items-center gap-1 rounded-botao border border-borda bg-white px-3 text-sm font-semibold text-acao">
         <Camera aria-hidden className="size-4" /> Câmera
       </button>
-      {aberto && (
-        <div role="dialog" aria-modal="true" aria-label="Ler código pela câmera" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/80 p-4">
-          {aviso ? <p className="max-w-sm rounded-xl bg-white p-4 text-sm">{aviso}</p>
-            : <video ref={video} muted playsInline className="max-h-[60vh] w-full max-w-md rounded-xl bg-black" />}
-          <p className="text-sm text-white">{aviso ? "" : identificador ? "Aponte para o código do IMEI (no chip, o do ICCID)." : "Aponte para o código de barras ou o QR."}</p>
-          <button type="button" onClick={() => setAberto(false)} className="inline-flex min-h-11 items-center gap-1 rounded-botao bg-white px-4 text-sm font-semibold">
-            <X aria-hidden className="size-4" /> Fechar
-          </button>
-        </div>
-      )}
+      <Dialogo aberto={aberto} aoFechar={() => setAberto(false)} titulo="Ler código pela câmera"
+        descricao={aviso ? undefined : identificador ? "Aponte para o código do IMEI (no chip, o do ICCID)." : "Aponte para o código de barras ou o QR."}>
+        {aviso ? <p role="alert" className="text-sm">{aviso}</p>
+          : <video ref={video} muted playsInline className="max-h-[60vh] w-full rounded-xl bg-black" />}
+      </Dialogo>
     </>
   );
 }

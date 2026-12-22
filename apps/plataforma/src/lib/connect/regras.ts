@@ -1,7 +1,7 @@
 // Regras puras da tela da Ora Connect (ADR-005): ler o formulário e escolher a mensagem. O banco
 // valida tudo de novo; o servidor web nunca fala com a Nogle (só o worker do servidor).
-import { cpfValido } from "@ora5g/dominio";
-import { linhaValida, pixCopiaECola, type TipoOperacao } from "@ora5g/dominio/nogle";
+import { documentoParaBuscar } from "./cadastro-da-nogle";
+import { diaValido, linhaValida, pixCopiaECola, type TipoOperacao } from "@ora5g/dominio/nogle";
 
 export const ERROS_DO_CONNECT = {
   nao_habilitada: "Esta operação ainda não foi liberada: falta a homologação com a Nogle.",
@@ -12,6 +12,14 @@ export const ERROS_DO_CONNECT = {
   nao_encontrado: "Não encontrado: plano fora da lista da Nogle, serviço não pago nesta loja ou operação já alterada.",
   dados: "Confira os dados digitados.",
   cancelamento_nao_confirmado: "O cancelamento não foi confirmado. Confira a situação do pedido original antes de registrar outro pedido ou pagar o Pix.",
+  nome: "Informe o nome completo do cliente, como no documento.",
+  nascimento_obrigatorio: "Informe a data de nascimento do cliente (obrigatória para CPF).",
+  nascimento: "Confira a data de nascimento. Informe uma data válida, entre 1900 e ontem.",
+  email: "Confira o e-mail (ou deixe em branco).",
+  telefone: "Telefone com DDD: informe 11 dígitos ou deixe em branco.",
+  cep: "CEP com 8 dígitos (a Nogle confere o endereço).",
+  cidade: "Escolha a cidade do endereço.",
+  endereco: "Informe a rua, o número e o bairro.",
   documento: "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.",
   linha: "Linha com DDD: 11 dígitos (ex.: 51 99999-9999).",
   motivo: "Informe o motivo (fica na auditoria).",
@@ -45,6 +53,27 @@ const ehUuid = (valor: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 
 export type Pedido = Record<string, unknown>;
 
+/** Regras comuns ao passo Cliente e à ação que registra a ativação; o banco valida novamente. */
+export function erroDoTitularParaAtivar(dados: Formulario, hoje = new Date().toISOString().slice(0, 10)): ErroDoConnect | null {
+  if (texto(dados, "nome").length < 3) return "nome";
+  const informado = dados.get("documento");
+  const documento = typeof informado === "string" && /^[\d. /-]+$/.test(informado) ? documentoParaBuscar(informado) : null;
+  if (!documento) return "documento";
+  if (documento.length === 11) {
+    const data = texto(dados, "data_nascimento");
+    if (!data) return "nascimento_obrigatorio";
+    if (!diaValido(data) || data < "1900-01-01" || data >= hoje) return "nascimento";
+  }
+  const email = texto(dados, "email", 201);
+  if (email && (email.length > 200 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) return "email";
+  const telefone = texto(dados, "telefone");
+  if (telefone && (!/^[\d ().+-]+$/.test(telefone) || !/^[1-9]{2}\d{9}$/.test(digitos(telefone)))) return "telefone";
+  if (!/^\d{5}-?\d{3}$/.test(texto(dados, "cep"))) return "cep";
+  if (!/^\d{1,9}$/.test(texto(dados, "id_cidade"))) return "cidade";
+  if (!texto(dados, "rua") || !texto(dados, "numero_endereco") || !texto(dados, "bairro")) return "endereco";
+  return null;
+}
+
 /**
  * Pedido no formato de connect_registrar. Plano, DDD, cidade e operadora são códigos das listas
  * oficiais (o valor nunca vem da tela). O serviço pago no caixa é o item da venda concluída (obrigatório no SALDO;
@@ -77,9 +106,10 @@ export function lerPedido(tipo: TipoOperacao, dados: Formulario): { ok: true; pe
   const esim = dados.get("esim") === "on";
   const iccid = digitos(texto(dados, "iccid", 30));
   const ddd = texto(dados, "ddd", 2);
-  const documento = digitos(texto(dados, "documento", 20));
+  const documento = digitos(texto(dados, "documento"));
   if (!/^[1-9]{2}$/.test(ddd) || (!esim && !iccid)) return { ok: false, erro: "dados" };
-  if (!(documento.length === 11 && cpfValido(documento)) && documento.length !== 14) return { ok: false, erro: "documento" };
+  const erro = erroDoTitularParaAtivar(dados);
+  if (erro) return { ok: false, erro };
   const opcional = (nome: string, maximo = 120) => texto(dados, nome, maximo) || undefined;
   const cidade = texto(dados, "id_cidade", 9);
   const cliente = {

@@ -108,7 +108,7 @@ export default async function Carrinho({ searchParams }: { searchParams: Promise
             <li key={l.indice} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
               <span className="min-w-0"><span className="block font-medium">{l.nome}</span>{l.variacao && l.variacao !== l.nome && <span className="block text-xs text-suave">{l.variacao}</span>}</span>
               <span className="flex items-center gap-2">
-                {!l.disponivel && <Selo tom="neutro">sem estoque agora</Selo>}
+                {!l.disponivel && <Selo tom="neutro">sem estoque confirmado para reserva</Selo>}
                 <span className="numeros font-bold">{brl(l.preco_centavos)}</span>
                 {tirar(l.indice, "Tirar")}
               </span>
@@ -123,8 +123,8 @@ export default async function Carrinho({ searchParams }: { searchParams: Promise
         </ul>
         <p className="mt-2 text-xs text-suave">{`Até ${UNIDADES_NO_CARRINHO} unidades de uma loja. Os preços são os do balcão hoje.`}</p>
       </section>
-      {linhas.length > 0 && fora.length === 0 ? <FormularioDoPedido key="pedido" chave={randomUUID()} pagamentoPeloSite={pagamentoPeloSite} /> : (
-        <Aviso tom="aviso">Tire do carrinho o que não está mais à venda nesta loja para reservar o pedido.</Aviso>
+      {linhas.length > 0 && fora.length === 0 && linhas.every((linha) => linha.disponivel) ? <FormularioDoPedido key="pedido" chave={randomUUID()} pagamentoPeloSite={pagamentoPeloSite} /> : (
+        <Aviso tom="aviso">Para reservar o pedido, tire os itens que saíram de venda ou estão sem estoque confirmado nesta loja.</Aviso>
       )}
       <p className="text-sm"><Link href="/loja" className="font-semibold text-acao">Continuar escolhendo</Link> · <Link href="/loja/pedido" className="font-semibold text-acao">Meu pedido</Link></p>
     </div>

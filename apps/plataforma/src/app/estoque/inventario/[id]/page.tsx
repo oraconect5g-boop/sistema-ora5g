@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../../componentes/estilo-de-campo";
 import { ArrowLeft, ClipboardCheck, Send, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -7,6 +8,7 @@ import { MoldeReal } from "../../../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../../../componentes/ui";
 import { ehUuid } from "../../../../lib/acesso/regras";
 import { FalhaDoServico, obterSessao } from "../../../../lib/acesso/sessao";
+import { lerHistoricoDoInventario, type ContagemDoInventario } from "../../../../lib/estoque/historico-do-inventario";
 import { ERROS_DO_INVENTARIO, SITUACOES_DO_INVENTARIO } from "../../../../lib/estoque/inventario";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../../../lib/parametros";
 import { cancelarInventario, contarItem, decidirInventario, enviarInventario } from "../acoes";
@@ -22,23 +24,19 @@ const OK = {
   recusado: "Inventário recusado: o estoque não mudou.",
   cancelado: "Inventário cancelado.",
 } as const;
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 
 type Item = {
   variante_id: string; tipo: string; sistema_quantidade: number | null; contado_quantidade: number | null; contados: string[] | null;
   contado_por: string | null; contado_em: string | null; ajuste_quantidade: number | null; nao_baixados: string[] | null; encontrados_fora: string[] | null;
   variantes: { sku: string; nome: string } | null;
 };
-// Trilha das contagens (correção de 14/11/2026, #78 e #79): cada contagem, com quem contou e os alertas da leitura.
-type Contagem = {
-  numero: number; variante_id: string; contado_por: string; desconhecidos: string[] | null; fora_da_loja: string[] | null; outra_variacao: string[] | null;
-};
 const ALERTAS_DA_LEITURA = [
   ["desconhecidos", "sem cadastro na rede (confira se foi digitado certo)"],
   ["fora_da_loja", "cadastrado(s) em outra loja ou fora do estoque (vendido, em trânsito ou baixado)"],
   ["outra_variacao", "desta loja, mas de outra variação"],
 ] as const;
-function alertasDaLeitura(contagem: Contagem | undefined) {
+function alertasDaLeitura(contagem: ContagemDoInventario | undefined) {
   if (!contagem) return null;
   const alertas = ALERTAS_DA_LEITURA.map(([campo, texto]) => ({ codigos: contagem[campo] ?? [], texto })).filter((a) => a.codigos.length > 0);
   if (alertas.length === 0) return null;
@@ -69,16 +67,14 @@ export default async function Inventario({ params, searchParams }: { params: Pro
   const sessao = await obterSessao({ exigirLoja: true });
   const { supabase, usuario } = sessao;
 
-  const [inventario, itens, contagens] = await Promise.all([
+  const [inventario, itens, historico] = await Promise.all([
     supabase.from("inventarios").select("id, numero, descricao, situacao, unidade_id, criado_por, enviado_por, criado_em, motivo_envio, motivo_decisao").eq("id", id).maybeSingle(),
     supabase.from("inventario_itens").select("variante_id, tipo, sistema_quantidade, contado_quantidade, contados, contado_por, contado_em, ajuste_quantidade, nao_baixados, encontrados_fora, variantes(sku, nome)").eq("inventario_id", id),
-    // Sem a migration da trilha (20261114145334), a leitura falha e a tela segue sem os alertas: o banco decide igual.
-    supabase.from("inventario_contagens").select("numero, variante_id, contado_por, desconhecidos, fora_da_loja, outra_variacao").eq("inventario_id", id).order("numero").limit(5000),
+    lerHistoricoDoInventario((de, ate) => supabase.from("inventario_contagens")
+      .select("numero, variante_id, contado_por, desconhecidos, fora_da_loja, outra_variacao")
+      .eq("inventario_id", id).order("numero").order("id").range(de, ate), usuario.id),
   ]);
   if (inventario.error || itens.error) throw new FalhaDoServico("inventario");
-  const trilha = contagens.error ? [] : (contagens.data as unknown as Contagem[]);
-  const ultimaContagem = new Map(trilha.map((c) => [c.variante_id, c]));
-  const vezesContado = (variante: string) => trilha.filter((c) => c.variante_id === variante).length;
   if (!inventario.data) notFound();
   const inv = inventario.data;
   const lista = (itens.data as unknown as Item[]).sort((a, b) => (a.variantes?.sku ?? "").localeCompare(b.variantes?.sku ?? ""));
@@ -93,7 +89,7 @@ export default async function Inventario({ params, searchParams }: { params: Pro
   const faltam = lista.filter((i) => !i.contado_em).length;
   // Quem abriu, contou (em qualquer contagem, mesmo refeita por outra pessoa) ou enviou não decide (#78). O banco confere de novo.
   const souParte = usuario.id === inv.criado_por || usuario.id === inv.enviado_por
-    || lista.some((i) => i.contado_por === usuario.id) || trilha.some((c) => c.contado_por === usuario.id);
+    || lista.some((i) => i.contado_por === usuario.id) || historico?.contou === true;
   const s = SITUACOES_DO_INVENTARIO[inv.situacao as keyof typeof SITUACOES_DO_INVENTARIO];
 
   return (
@@ -102,18 +98,20 @@ export default async function Inventario({ params, searchParams }: { params: Pro
       <TituloPagina titulo={`Inventário nº ${inv.numero}`} subtitulo={<span className="flex flex-wrap items-center gap-2">{inv.descricao}<Selo tom={s?.tom ?? "neutro"}>{s?.texto ?? inv.situacao}</Selo></span>} />
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DO_INVENTARIO[erro]}</Aviso>}
+      {!historico && <Aviso tom="aviso" className="mt-4">Não foi possível carregar o histórico de contagens. Atualize a página para conferir as recontagens e os alertas de leitura.</Aviso>}
       {inv.motivo_envio && <p className="mt-2 text-sm text-suave">Enviado com o motivo: {inv.motivo_envio}{inv.motivo_decisao ? ` · Decisão: ${inv.motivo_decisao}` : ""}</p>}
 
       <Cartao className="mt-4" titulo={emContagem ? `Contagem (${lista.length - faltam} de ${lista.length} itens contados)` : "Resultado da contagem"} icone={ClipboardCheck}>
         <ul className="divide-y divide-borda text-sm">
           {lista.map((i) => {
+            const registro = historico?.porVariante.get(i.variante_id);
             const diferenca = i.contado_quantidade !== null && i.sistema_quantidade !== null ? i.contado_quantidade - i.sistema_quantidade : null;
             return (
               <li key={i.variante_id} className="space-y-2 py-3">
                 <p className="flex flex-wrap items-center gap-2"><span className="numeros font-semibold">{i.variantes?.sku}</span> {i.variantes?.nome}
                   {i.contado_em ? <Selo tom="sucesso">contado</Selo> : <Selo tom="aviso">falta contar</Selo>}
-                  {vezesContado(i.variante_id) > 1 && <span className="text-xs text-suave">contado {vezesContado(i.variante_id)} vezes (vale a última)</span>}</p>
-                {i.tipo !== "acessorio" && alertasDaLeitura(ultimaContagem.get(i.variante_id))}
+                  {registro && registro.vezes > 1 && <span className="text-xs text-suave">contado {registro.vezes} vezes (vale a última)</span>}</p>
+                {i.tipo !== "acessorio" && alertasDaLeitura(registro?.ultima)}
                 {mostraSistema && (
                   <p className="text-xs text-suave">
                     Sistema: {i.sistema_quantidade ?? "—"} · Contado: {i.contado_quantidade ?? "—"}
@@ -154,7 +152,7 @@ export default async function Inventario({ params, searchParams }: { params: Pro
             </form>
           </details>
         )}
-        {inv.situacao === "enviado" && ajusta.data && (souParte
+        {inv.situacao === "enviado" && ajusta.data && historico && (souParte
           ? <Aviso tom="info">Você abriu, contou ou enviou este inventário: outra pessoa com permissão de ajuste decide.</Aviso>
           : (
             <details className="rounded-xl border border-borda bg-white px-3 py-2" open>

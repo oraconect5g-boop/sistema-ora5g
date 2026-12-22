@@ -94,7 +94,7 @@ const tela = async (parametros: Record<string, string> = {}) =>
 function doTipo(v: unknown, tipo: string, achados: Linha[] = []): Linha[] {
   if (Array.isArray(v)) for (const x of v) doTipo(x, tipo, achados);
   else if (isValidElement<Linha>(v)) {
-    if (typeof v.type === "function" && v.type.name === tipo) achados.push(v.props);
+    if (v.type === tipo || (typeof v.type === "function" && v.type.name === tipo)) achados.push(v.props);
     for (const x of Object.values(v.props)) doTipo(x, tipo, achados);
   } else if (v && typeof v === "object") for (const x of Object.values(v)) doTipo(x, tipo, achados);
   return achados;
@@ -113,6 +113,15 @@ beforeEach(() => {
 });
 
 describe("conferência do dia (#80)", () => {
+  it("a câmera preenche o IMEI ou ICCID e deixa o envio da conferência com o operador", async () => {
+    const pagina = await Estoque({ searchParams: Promise.resolve({ aba: "conferencia" }) });
+    const formulario = doTipo(pagina, "form").find(f => doTipo(f.children, "input").some(i => i.name === "identificador"));
+    const campos = doTipo(formulario?.children, "input").filter(i => i.name === "identificador");
+    expect(campos).toHaveLength(1);
+    expect(campos[0]?.id).toBe("conferir-identificador");
+    expect(doTipo(formulario?.children, "LerCodigo")).toEqual([{ alvo: campos[0]?.id, enviar: false, identificador: true }]);
+  });
+
   it("501 itens, os 500 primeiros conferidos e o último pendente: nunca 'Tudo conferido'", async () => {
     cenario.itens = Array.from({ length: 501 }, (_, n) => item(n + 1, n === 500 ? { conferido_em: null } : {}));
     const t = await tela();

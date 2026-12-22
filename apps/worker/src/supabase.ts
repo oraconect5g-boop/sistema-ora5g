@@ -1,4 +1,5 @@
-import type { FilaPixTeste, PedidoTeste, BancoConferenciaPix, VinculoPix } from "./pagamentos/pix-carteira.ts";
+import { contaPixValida, type FilaPixTeste, type PedidoTeste, type BancoConferenciaPix, type VinculoPix } from "./pagamentos/pix-carteira.ts";
+import type { AmbienteDaAsaas } from "./pagamentos/asaas.ts";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { BancoDoRelato } from "./avisos/erros-do-site.ts";
@@ -330,7 +331,8 @@ export function bancoDosMarketplaces(cliente: SupabaseClient): BancoDosMarketpla
   };
 }
 
-export function bancoPixCarteira(cliente: SupabaseClient): FilaPixTeste {
+export function bancoPixCarteira(cliente: SupabaseClient, ambiente: AmbienteDaAsaas): FilaPixTeste {
+  if (ambiente !== "sandbox") throw new Error("Adesão de teste disponível somente no sandbox.");
   return {
     async proximo(){
       const {data,error}=await cliente.rpc("pix_teste_proximo");
@@ -350,10 +352,47 @@ export function bancoPixCarteira(cliente: SupabaseClient): FilaPixTeste {
       if(error) throw error;
       return typeof data==="string" && data.length>0 ? data : null;
     },
-    async responder(id,estado,autorizacao) {
-      const {data,error}=await cliente.rpc("pix_carteira_responder",{p_id:id,p_estado:estado,p_autorizacao:autorizacao});
+    async responder(id,estado,autorizacao,conta) {
+      if (!contaPixValida(conta)) return false;
+      const desfechoLocal = estado === "conferir" || estado === "recusado";
+      if (desfechoLocal !== (autorizacao === null)) return false;
+      const args = { p_id:id, p_estado:estado, p_autorizacao:autorizacao };
+      // A RPC antiga recebe apenas o desfecho da tentativa local, sem atribuir autorização do provedor.
+      const {data,error} = desfechoLocal
+        ? await cliente.rpc("pix_carteira_responder",args)
+        : await cliente.rpc("pix_responder_na_conta",{ ...args, p_conta:conta, p_ambiente:ambiente });
       if(error) throw error;
       return data===true;
+    },
+  };
+}
+
+export function bancoDeAutorizacoes(cliente: SupabaseClient): import("./pagamentos/pix-carteira.ts").BancoDeAutorizacoes {
+  return {
+    async localizar(p_aviso) {
+      const { data, error } = await cliente.rpc("pix_autorizacao_do_aviso", { p_aviso });
+      if (error) throw error;
+      return data;
+    },
+    async aplicar(p_aviso, p_tentativa, p_estado) {
+      const { data, error } = await cliente.rpc("pix_autorizacao_atualizar", { p_aviso, p_tentativa, p_estado });
+      if (error) throw error;
+      return data === true;
+    },
+  };
+}
+
+export function bancoDeInstrucoes(cliente: SupabaseClient): import("./pagamentos/pix-carteira.ts").BancoDeInstrucoes {
+  return {
+    async localizar(p_aviso) {
+      const { data, error } = await cliente.rpc("pix_instrucao_do_aviso", { p_aviso });
+      if (error) throw error;
+      return data;
+    },
+    async aplicar(p_aviso, p_tentativa, p_leitura) {
+      const { data, error } = await cliente.rpc("pix_instrucao_atualizar", { p_aviso, p_tentativa, p_leitura });
+      if (error) throw error;
+      return data === true;
     },
   };
 }

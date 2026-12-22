@@ -59,8 +59,11 @@ export function TelaDaDesistencia({ pedido, whatsapp, estado, enviar, enviando }
   }
   const a = estado.situacao === "inicio" ? null : estado.arrependimento;
   const erro = estado.situacao === "erro" ? estado.erro : null;
-  // Sem a desistência no banco (a migration ainda não aplicada), nada aparece.
-  if (erro === "indisponivel" && !a) return null;
+  if (erro === "indisponivel" && !a) {
+    return pedido.pagamento.situacao === "pago"
+      ? <div aria-live="polite"><Aviso tom="aviso">{ERROS_DA_DESISTENCIA.indisponivel}</Aviso></div>
+      : <div aria-live="polite"><Aviso tom="info">O pagamento foi estornado. Não foi possível consultar o histórico de devolução. Fale com a loja se precisar do protocolo.</Aviso></div>;
+  }
   if (!a) {
     return erro ? (
       <div className="space-y-2" aria-live="polite">

@@ -3,7 +3,8 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, comDigitoLuhn, cpf, criarBanco, type Sessao } from "./banco-de-teste";
+import { comoUsuario, comDigitoLuhn, cpf, criarBanco, reversao, type Sessao } from "./banco-de-teste";
+import { montarHistoricoDoFunil, pausaDoFunil } from "./cenario-funil";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -74,7 +75,9 @@ async function clienteDe(s: Sessao, nome: string, base: string) {
 const lead = (extra: object = {}) => JSON.stringify({ origem: "whatsapp", campanha: "Black Friday", interesse: "Galaxy A15 e chip", valor_estimado: 149_900,
   proximo_passo: "Ligar para mostrar o aparelho", proximo_passo_em: amanha(), ...extra });
 
-describe("oportunidades (ORA-CRM-004)", () => {
+describe("contrato anterior à pausa do Funil (ORA-CRM-004)", () => {
+  beforeEach(async () => { await db.exec(reversao(pausaDoFunil)); });
+
   it("quem atende registra do cliente da rede; chave repetida devolve a mesma; o funil mostra a cada um o que é seu e à gerência a loja", async () => {
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
     const cliente = await clienteDe(ana, "Maria Teste", "529982247");
@@ -177,14 +180,112 @@ describe("oportunidades (ORA-CRM-004)", () => {
   });
 });
 
+it("a pausa impede criar e mover pela loja, WhatsApp e gerência, e preserva o histórico e as notas autorizadas", async () => {
+  const ana = await naLoja(ids.vendedorA, ids.lojaA);
+  const dono = await naLoja(ids.dono, ids.lojaA);
+  const cliente = await clienteDe(ana, "Maria Teste", "529982247");
+  const [aberta, fechada] = await montarHistoricoDoFunil(db, async () => {
+    const a = await valor<Registrada>(ana, REGISTRAR, [cliente, lead(), chave()]);
+    const f = await valor<Registrada>(ana, REGISTRAR, [cliente, lead(), chave()]);
+    await valor(ana, MOVER, [f.id, "perdida", JSON.stringify({ motivo_perda: "sem_resposta" })]);
+    return [a, f] as const;
+  });
+  const cartoes = () => db.query("select * from public.oportunidades order by id");
+  const eventos = () => db.query("select * from public.oportunidade_eventos order by id");
+  const anteriores = (await cartoes()).rows;
+  const historico = (await eventos()).rows;
+  for (const origem of ["loja", "whatsapp"]) {
+    expect(await tentar(ana, REGISTRAR, [cliente, lead({ origem }), chave()]))
+      .toMatchObject({ codigo: "42501", mensagem: expect.stringContaining("Funil pausado") });
+  }
+  expect(await codigo(ana, MOVER, [aberta.id, "contato", "{}"])).toBe("42501");
+  expect(await codigo(ana, MOVER, [aberta.id, "novo", JSON.stringify({
+    proximo_passo: "Novo retorno", proximo_passo_em: amanha(),
+  })])).toBe("42501");
+  expect(await codigo(dono, MOVER, [fechada.id, "novo", JSON.stringify({ motivo: "Cliente voltou" })])).toBe("42501");
+  expect(await codigo(dono, ATRIBUIR, [aberta.id, ids.vendedorAB, "Mudança de turno"])).toBe("42501");
+
+  // A API autenticada tem apenas leitura nas tabelas. Uma chamada interna das
+  // mesmas RPCs também recebe a pausa; os privilégios de manutenção não mudam.
+  expect(await codigo(dono, "update public.oportunidades set etapa = 'negociacao' where id = $1", [aberta.id])).toBe("42501");
+  const viaTabelas = await db.query(`select papel, tabela from
+    (values ('anon'), ('authenticated')) p(papel)
+    cross join (values ('public.oportunidades'), ('public.oportunidade_eventos')) t(tabela)
+    where has_table_privilege(papel::name, tabela, 'INSERT, UPDATE, DELETE, TRUNCATE')
+       or has_any_column_privilege(papel::name, tabela, 'INSERT, UPDATE')`);
+  expect(viaTabelas.rows).toEqual([]);
+  const outraLoja = await naLoja(ids.gerenteB, ids.lojaB);
+  const recusa = { codigo: "42501", mensagem: "Funil pausado: criação e movimentação de oportunidades suspensas" };
+  expect(await tentar(outraLoja, MOVER, [aberta.id, "contato", "{}"])).toEqual(recusa);
+  expect(await tentar(outraLoja, MOVER, [ids.lojaB, "contato", "{}"])).toEqual(recusa);
+  const internas: [string, unknown[]][] = [
+    [REGISTRAR, [cliente, lead(), chave()]],
+    [MOVER, [aberta.id, "contato", "{}"]],
+    [ATRIBUIR, [aberta.id, ids.vendedorAB, "Mudança de turno"]],
+  ];
+  for (const [sql, params] of internas) {
+    await db.exec("savepoint interna; set local role service_role");
+    await expect(db.query(sql, params)).rejects.toMatchObject({ code: "42501", message: expect.stringContaining("Funil pausado") });
+    await db.exec("rollback to savepoint interna; release savepoint interna");
+  }
+  expect((await cartoes()).rows).toEqual(anteriores);
+  expect((await eventos()).rows).toEqual(historico);
+  expect((await valor<Funil>(ana, FUNIL)).oportunidades.map(o => o.id).sort()).toEqual([aberta.id, fechada.id].sort());
+  expect(await valor(ana, ANOTAR, [aberta.id, "Nota do atendimento"])).toBe(true);
+  expect((await valor<Detalhe>(ana, DETALHE, [aberta.id])).eventos[0]).toMatchObject({ tipo: "nota", texto: "Nota do atendimento" });
+  expect(await codigo(outraLoja, ANOTAR, [aberta.id, "Fora da loja"])).toBe("P0002");
+  expect(await codigo(outraLoja, DETALHE, [aberta.id])).toBe("P0002");
+  expect((await cartoes()).rows).toEqual(anteriores);
+});
+
+it("inventaria as funções do banco que consultam o cartão, chamam as portas pausadas ou gravam seu histórico", async () => {
+  // Catálogo efetivo depois de aplicar as migrations, sem contar versões antigas de uma função.
+  const { rows } = await db.query<{ nome: string; corpo: string }>(`
+    select n.nspname || '.' || p.proname as nome, p.prosrc as corpo
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in ('public', 'privado')
+      and (p.prosrc ~* 'oportunidade|crm_evento' or p.proname in ('oportunidade_registrar', 'oportunidade_mover', 'oportunidade_atribuir'))
+    order by 1`);
+  const funcoes = rows.map(({ nome, corpo }) => ({
+    nome, corpo: corpo.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, " ").replace(/"/g, "").replace(/\s+/g, " ").toLowerCase(),
+  }));
+  const nomes = (expressao: RegExp) => funcoes.filter(f => expressao.test(f.corpo)).map(f => f.nome);
+  const consultas = /\b(?:from|join) (?:only )?(?:public\s*\.\s*)?oportunidades\b/;
+  expect(nomes(consultas)).toEqual([
+    "public.anuncios_painel", "public.atendimento_conversa", "public.atividade_criar",
+    "public.cliente_dados_do_titular", "public.crm_agenda", "public.crm_funil", "public.oportunidade_anotar", "public.oportunidade_detalhe",
+  ]);
+  // A venda não movimenta cartão; anúncios e WhatsApp apenas o consultam.
+  expect(nomes(/\boportunidade_(?:registrar|mover|atribuir)\s*\(/)).toEqual([]);
+  const portas = funcoes.filter(f => /\.oportunidade_(?:registrar|mover|atribuir)$/.test(f.nome));
+  expect(portas).toHaveLength(3);
+  expect(portas.every(f => f.corpo.includes("raise exception 'funil pausado:"))).toBe(true);
+  const escrita = /\b(?:insert into|update|delete from|merge into|truncate(?: table)?) (?:only )?(?:public\s*\.\s*)?oportunidades\b[^;]*/g;
+  expect(funcoes.flatMap(f => [...f.corpo.matchAll(escrita)].map(m => [f.nome, m[0]]))).toEqual([
+    ["public.clientes_mesclar", "update public.oportunidades o set cliente_id = v_fica.id where o.cliente_id = v_sai.id"],
+  ]);
+  expect(nomes(/\b(?:insert into|update|delete from|merge into|truncate(?: table)?) (?:only )?(?:public\s*\.\s*)?oportunidade_eventos\b/))
+    .toEqual(["privado.crm_evento"]);
+  expect(nomes(/\bcrm_evento\s*\(/)).toEqual(["public.atividade_criar", "public.atividade_encerrar", "public.oportunidade_anotar"]);
+});
+
 describe("agenda de atividades (ORA-CRM-005)", () => {
   it("cada um vê a sua agenda e a gerência a da loja; concluir e cancelar pedem o resultado; a oportunidade guarda o que foi feito", async () => {
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
     const cliente = await clienteDe(ana, "Maria Teste", "529982247");
-    const op = await valor<Registrada>(ana, REGISTRAR, [cliente, lead(), chave()]);
+    const [op, fechada] = await montarHistoricoDoFunil(db, async () => {
+      const aberta = await valor<Registrada>(ana, REGISTRAR, [cliente, lead(), chave()]);
+      const encerrada = await valor<Registrada>(ana, REGISTRAR, [cliente, lead(), chave()]);
+      await valor(ana, MOVER, [encerrada.id, "perdida", JSON.stringify({ motivo_perda: "desistiu" })]);
+      return [aberta, encerrada] as const;
+    });
     const k = chave();
+    const lerCartao = async () => (await db.query("select * from public.oportunidades where id = $1", [op.id])).rows;
+    const cartaoAnterior = await lerCartao();
+    expect(cartaoAnterior).toHaveLength(1);
     const atividade = JSON.stringify({ tipo: "ligacao", descricao: "Ligar sobre a proposta", vence_em: ontem(), oportunidade: op.id });
     const ligar = await valor<{ id: string; repetida: boolean }>(ana, CRIAR, [atividade, k]);
+    expect(await lerCartao()).toEqual(cartaoAnterior);
     expect(await valor(ana, CRIAR, [atividade, k])).toEqual({ ...ligar, repetida: true });
     await valor(ana, CRIAR, [JSON.stringify({ tipo: "mensagem", descricao: "Mandar foto da capa", vence_em: amanha(), cliente }), chave()]);
     await valor(ana, CRIAR, [JSON.stringify({ tipo: "tarefa", descricao: "Conferir vitrine", vence_em: amanha() }), chave()]);
@@ -207,6 +308,7 @@ describe("agenda de atividades (ORA-CRM-005)", () => {
 
     expect(await codigo(ana, ENCERRAR, [ligar.id, true, ""])).toBe("22023");
     expect(await valor(ana, ENCERRAR, [ligar.id, true, "Cliente vem amanhã"])).toBe(true);
+    expect(await lerCartao()).toEqual(cartaoAnterior);
     expect(await valor(ana, ENCERRAR, [ligar.id, true, "Cliente vem amanhã"])).toBe(false);
     expect(await codigo(ana, ENCERRAR, [ligar.id, false, "Cancelar a feita"])).toBe("22023");
     expect((await db.query("select situacao, resultado, encerrada_por from public.atividades where id = $1", [ligar.id])).rows[0])
@@ -217,8 +319,7 @@ describe("agenda de atividades (ORA-CRM-005)", () => {
       [null, "aberta", "Ligar sobre a proposta", "vendedor.a"], [null, "aberta", "Visitar a cliente", "dono"], ["aberta", "feita", "Ligar sobre a proposta: Cliente vem amanhã", "vendedor.a"],
     ]);
     // Oportunidade encerrada não recebe atividade nova.
-    await valor(ana, MOVER, [op.id, "perdida", JSON.stringify({ motivo_perda: "desistiu" })]);
-    expect(await codigo(ana, CRIAR, [JSON.stringify({ tipo: "ligacao", descricao: "Tentar de novo", vence_em: amanha(), oportunidade: op.id }), chave()])).toBe("22023");
+    expect(await codigo(ana, CRIAR, [JSON.stringify({ tipo: "ligacao", descricao: "Tentar de novo", vence_em: amanha(), oportunidade: fechada.id }), chave()])).toBe("22023");
   });
 });
 

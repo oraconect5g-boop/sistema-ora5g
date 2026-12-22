@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { randomUUID } from "node:crypto";
 
 import { PackagePlus, Search } from "lucide-react";
@@ -21,7 +22,7 @@ import { TirarDaRemessa } from "./TirarDaRemessa";
 export const metadata: Metadata = { title: "Nova remessa" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 type Parametros = { origem?: ValorDeParametro; destino?: ValorDeParametro; linhas?: ValorDeParametro; busca?: ValorDeParametro; erro?: ValorDeParametro };
 
 // Montar a remessa (lote TRF-a; ORA-INV-007, #60): vários produtos pedidos de uma vez entre as mesmas duas lojas. As

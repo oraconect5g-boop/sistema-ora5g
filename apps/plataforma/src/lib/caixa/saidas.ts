@@ -42,6 +42,19 @@ function converter(l: Record<string, unknown>): SaidaDoCaixa | null {
   };
 }
 
+/** O fechamento precisa do total deste caixa, inclusive pedidos fora da página de histórico. */
+export async function contarSaidasPendentes(supabase: Cliente, caixa: string): Promise<Leitura<number>> {
+  // O GET conserva o código de erro do PostgREST. O corpo traz no máximo um identificador e o total cobre todo o filtro.
+  const { count, error } = await supabase.from("caixa_saidas").select("id", { count: "exact" })
+    .eq("caixa_id", caixa).eq("situacao", "pendente").limit(1);
+  if (tabelaAusente(error)) return { estado: "indisponivel" };
+  if (error || count === null || !Number.isSafeInteger(count) || count < 0) {
+    console.error("caixa: falha ao contar as saídas pendentes", { codigo: error?.code ?? null });
+    return { estado: "falha" };
+  }
+  return { estado: "ok", dados: count };
+}
+
 /** Os pedidos de um caixa (o meu, aberto) ou os pendentes da loja (para quem autoriza). Falha nunca vira lista vazia. */
 export async function lerSaidas(supabase: Cliente, filtro: { caixa: string } | { pendentesDaLoja: string }): Promise<Leitura<SaidaDoCaixa[]>> {
   const consulta = supabase.from("caixa_saidas").select(COLUNAS);

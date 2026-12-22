@@ -227,6 +227,31 @@ describe("a reserva no pedido (TRF-c; achado F18-05 da reanálise de 18/11 e a D
 });
 
 describe("pedido interno de aparelho", () => {
+  it("localiza a remessa pelos dois IMEIs do mesmo item e recebe apenas esse aparelho entre os dois enviados", async () => {
+    const origem = await naLoja(ids.dono, ids.lojaA);
+    const destino = await naLoja(ids.gerenteB, ids.lojaB);
+    const terceira = await naLoja(ids.dono, ids.lojaC);
+    const segundo = comDigitoLuhn("35209900455555");
+    await db.query("update public.itens_serializados set imei2=$1 where id=$2", [segundo, itens.a1]);
+    const t = await solicitar(destino, ids.lojaA, ids.lojaB, cat.aparelho, 2);
+    await separar(origem, t, [itens.a1, itens.a2]);
+    await enviar(origem, t);
+    const primeiro = await imeiDe(itens.a1);
+    const buscar = (s: Sessao, termo: string) => comoUsuario(db, s, async () =>
+      (await db.query<{ numero: number }>("select numero from public.transferencias_buscar($1)", [termo])).rows);
+    const localizadas = await buscar(destino, primeiro);
+    expect(localizadas).toHaveLength(1);
+    const numero = String(localizadas[0]!.numero);
+    for (const termo of [numero, segundo, "Galaxy"]) expect(await buscar(destino, termo)).toEqual(localizadas);
+    expect(await buscar(destino, "a")).toEqual([]);
+    expect(await buscar(terceira, segundo)).toEqual([]);
+    const antes = await saldo(ids.lojaB, cat.aparelho);
+    for (let repeticao = 0; repeticao < 2; repeticao++) {
+      expect(await receber(destino, t, [primeiro, segundo], null, "Somente um aparelho chegou")).toBe("recebida_com_divergencia");
+    }
+    expect((await saldo(ids.lojaB, cat.aparelho)).quantidade).toBe(antes.quantidade + 1);
+    expect(await posicao(itens.a2)).toMatchObject({ situacao: "em_transito", em_estoque: false });
+  });
   it("o IMEI separado fica reservado (venda não pega); em trânsito sai do estoque; só o IMEI enviado é recebido", async () => {
     const pedinte = await naLoja(ids.gerenteB, ids.lojaB);
     const origem = await naLoja(ids.dono, ids.lojaA);

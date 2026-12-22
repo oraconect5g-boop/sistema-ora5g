@@ -10,11 +10,12 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-function rodar(executavel: string, ambiente: Record<string, string> = {}) {
+function rodar(executavel: string, ambiente: Record<string, string> = {}, opcoes: { argumentos?: string[]; antes?: string } = {}) {
   const pastaVazia = mkdtempSync(join(tmpdir(), "ora5g-integracoes-"));
   try {
     const raiz = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-    return spawnSync(process.execPath, [executavel], {
+    const carregar = opcoes.antes ? ["--import", "data:text/javascript," + encodeURIComponent(opcoes.antes)] : [];
+    return spawnSync(process.execPath, [...carregar, executavel, ...(opcoes.argumentos ?? [])], {
       cwd: raiz, encoding: "utf8", timeout: 60_000,
       env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ORA_PASTA_AMBIENTE: pastaVazia, ...ambiente },
     });
@@ -63,7 +64,7 @@ const CHAVE_FICTICIA = "chave-secreta-ficticia-do-teste-0123456789";
 const COFRE_FORA_DO_AR = { NEXT_PUBLIC_SUPABASE_URL: "https://127.0.0.1:9", SUPABASE_SECRET_KEY: CHAVE_FICTICIA, ORA_ORGANIZACAO_ID: "00000000-0000-4000-8000-000000000001" };
 const AVISO_DO_COFRE = /aviso: o cofre das integrações não abriu \(.+\); seguindo com as chaves do ambiente/;
 
-describe("com o cofre fora do ar, os workers em uso seguem com as chaves do ambiente, sem parar", () => {
+describe("com o cofre fora do ar, Ora Connect e pagamentos usam o ambiente com aviso", () => {
   it("a Ora Connect: avisa e lê do ambiente (o endereço e o tipo da chave da Nogle vêm de lá)", () => {
     const r = rodar("src/executar-connect.ts", { ...COFRE_FORA_DO_AR, NOGLE_API_BASE_URL: "https://nogle.exemplo.invalid", NOGLE_AUTH_KEY_TYPE: "marca" });
     expect(r.status).toBe(0);
@@ -78,5 +79,65 @@ describe("com o cofre fora do ar, os workers em uso seguem com as chaves do ambi
     expect(r.stderr).toMatch(new RegExp(`worker dos pagamentos: ${AVISO_DO_COFRE.source}`));
     expect(r.stdout).toMatch(/worker dos pagamentos desligado: falta ASAAS_API_KEY, ASAAS_EMAIL_DOS_AVISOS\n$/);
     expect(r.stdout + r.stderr).not.toContain(CHAVE_FICTICIA);
+  });
+});
+
+describe("as novas filas consultam somente as chaves do próprio canal", () => {
+  it.each(["medicao", "whatsapp", "marketplaces"])("%s interrompe a rodada em falha do cofre", arquivo => {
+    const antes = `globalThis.fetch = async () => new Response("", {status: 503})`;
+    const r = rodar("src/executar-" + arquivo + ".ts", COFRE_FORA_DO_AR, { antes });
+    expect(r.status).toBe(1);
+    expect(r.stderr.trim()).toBe("Cofre das integrações indisponível. A fila não foi processada.");
+    expect(r.stderr).not.toContain(CHAVE_FICTICIA);
+  });
+
+  it.each([
+    { arquivo: "medicao", nome: "GA4_MEASUREMENT_ID", faltante: "GA4_API_SECRET" },
+    { arquivo: "whatsapp", nome: "WHATSAPP_GRAPH_API_VERSION", faltante: "WHATSAPP_ACCESS_TOKEN" },
+    { arquivo: "marketplaces", nome: "MERCADOLIVRE_APP_ID", faltante: "MERCADOLIVRE_CLIENT_SECRET" },
+  ])("$arquivo consulta o cofre e conserva uma configuração parcial parada", ({ arquivo, nome, faltante }) => {
+    const antes = `globalThis.fetch = async (url, opcoes) => {
+      if (new URL(url).pathname !== "/rest/v1/rpc/integracoes_cofre_ler") {
+        console.error("Operação inesperada na conferência");
+        return new Response("", {status: 503});
+      }
+      const { p_nomes } = JSON.parse(opcoes.body);
+      console.log("Nomes consultados:", p_nomes.join(","));
+      return Response.json({[${JSON.stringify(nome)}]: "fora do formato!"});
+    }`;
+    const r = rodar("src/executar-" + arquivo + ".ts", COFRE_FORA_DO_AR, { argumentos: ["--conferir"], antes });
+    expect([r.status, r.stderr]).toEqual([0, ""]);
+    const [consultados] = r.stdout.split("\n");
+    expect(consultados).toContain(nome);
+    expect(consultados).not.toContain("ASAAS_API_KEY");
+    expect(r.stdout).toContain(faltante);
+    expect(r.stdout).not.toContain("fora do formato!");
+  });
+
+  it.each([
+    { arquivo: "medicao", canal: "google", texto: "Google Analytics", valores: { GA4_MEASUREMENT_ID: "G-TEST1", GA4_API_SECRET: "apenas-fixture" } },
+    { arquivo: "whatsapp", canal: "whatsapp", texto: "WhatsApp", valores: {
+      WHATSAPP_GRAPH_API_VERSION: "v23.0", WHATSAPP_BUSINESS_ACCOUNT_ID: "12345", WHATSAPP_PHONE_NUMBER_ID: "123456",
+      WHATSAPP_ACCESS_TOKEN: "token-ficticio-conferencia", WHATSAPP_APP_SECRET: "segredo-ficticio-conferencia", WHATSAPP_WEBHOOK_VERIFY_TOKEN: "verificacao-ficticia-sem-uso",
+    } },
+    { arquivo: "marketplaces", canal: "mercado_livre", texto: "mercado_livre", valores: {
+      MERCADOLIVRE_APP_ID: "12345", MERCADOLIVRE_CLIENT_SECRET: "apenas-fixture", MERCADOLIVRE_REDIRECT_URI: "https://exemplo.invalid/api/marketplaces/mercadolivre/retorno",
+    } },
+  ])("$arquivo com configuração completa do cofre mantém a fila parada por padrão", ({ arquivo, canal, texto, valores }) => {
+    const antes = `globalThis.fetch = async (url) => {
+      if (new URL(url).pathname !== "/rest/v1/rpc/integracoes_cofre_ler") {
+        console.error("Fila ou provedor alcançado sem autorização");
+        return new Response("", {status: 503});
+      }
+      return Response.json(${JSON.stringify(valores)});
+    }`;
+    const env = { ...COFRE_FORA_DO_AR, APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64") };
+    const r = rodar("src/executar-" + arquivo + ".ts", env, { antes });
+    expect(r.status).toBe(0);
+    expect(r.stderr.trim()).toBe(`FILA_PAUSADA_CENTRAL canal=${canal} motivo=processamento_sem_liberacao`);
+    expect(r.stdout).toContain(texto + ": configuração conferida, fila parada.");
+    const previa = rodar("src/executar-" + arquivo + ".ts", env, { antes, argumentos: ["--conferir"] });
+    expect([previa.status, previa.stderr]).toEqual([0, ""]);
+    expect(previa.stdout).toContain(texto + ": configuração conferida, fila parada.");
   });
 });

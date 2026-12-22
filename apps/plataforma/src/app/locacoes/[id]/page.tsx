@@ -10,7 +10,7 @@ import { permite } from "../../../lib/acesso/molde";
 import { ehUuid } from "../../../lib/acesso/regras";
 import { obterSessao } from "../../../lib/acesso/sessao";
 import { MEIOS } from "../../../lib/locacao/formularios";
-import { brl } from "../../../lib/formato";
+import { brl, dataCurta } from "../../../lib/formato";
 import { consultarFicha,dataLocacao,SITUACOES,podeSolicitarCompra } from "../../../lib/locacao/consulta";
 import { FormularioDevolucao,FormularioEntrega,FormularioRecebimento,FormularioCancelarProposta,FormularioManifestacaoCompra,FormularioCompensacao,FormularioRestituicao } from "../Formularios";
 export const metadata:Metadata={title:"Contrato de locação"};
@@ -43,7 +43,9 @@ export default async function ContratoLocacao({params}:{params:Promise<{id:strin
   return <MoldeReal sessao={sessao}>
     <TituloPagina titulo={"Locação nº "+f.numero} subtitulo={f.cliente} acao={<BotaoLink href="/locacoes" variante="secundario">Voltar às locações</BotaoLink>}/>
     <div className="mt-4 grid gap-4">
-      <Cartao titulo="Contrato" icone={Smartphone}><ListaDados itens={[["Aparelho",f.aparelho],["IMEI",f.imei],["Situação",<Selo key="situacao" tom="neutro">{SITUACOES[f.situacao]}</Selo>],["Mensalidade",brl(f.mensalidade)],["Prazo",f.prazo+" meses"],["Dia de vencimento",f.diaVencimento],["Multa por atraso",(f.multa/100).toFixed(2).replace(".",",")+"%"],["Juros mensais",(f.juros/100).toFixed(2).replace(".",",")+"%"],["Versão do contrato",f.versao],["Caução contratada",brl(f.caucao)],["Opção de compra",f.modalidade===null?"Não contratada":f.modalidade==="incluido_na_ultima"?"Incluída na última mensalidade":"Residual separado"],["Valor de exercício",f.preco===null?"—":brl(f.preco)]]}/></Cartao>
+      <Cartao titulo="Contrato" icone={Smartphone}><ListaDados itens={[["Aparelho",f.aparelho],["IMEI",f.imei],["Situação",<Selo key="situacao" tom="neutro">{SITUACOES[f.situacao]}</Selo>],["Mensalidade",brl(f.mensalidade)],["Prazo",f.prazo+" meses"],["Dia de vencimento",f.diaVencimento],["Multa por atraso",(f.multa/100).toFixed(2).replace(".",",")+"%"],["Juros mensais",(f.juros/100).toFixed(2).replace(".",",")+"%"],["Versão do contrato",f.versao],
+        ["Referência do contrato assinado",f.entregueEm ? `Registrada na entrega em ${dataCurta(new Date(f.entregueEm))}` : "Sem entrega registrada"],
+        ["Caução contratada",brl(f.caucao)],["Opção de compra",f.modalidade===null?"Não contratada":f.modalidade==="incluido_na_ultima"?"Incluída na última mensalidade":"Residual separado"],["Valor de exercício",f.preco===null?"—":brl(f.preco)]]}/></Cartao>
       {f.situacao==="proposta"&&permite(sessao,"locacao.vender")&&<Cartao titulo="Registrar entrega"><FormularioEntrega contrato={f.id} total={f.caucao+f.mensalidade}/></Cartao>}
       {f.situacao==="proposta"&&(gerencia||permite(sessao,"locacao.vender"))&&<Cartao titulo="Cancelar proposta"><FormularioCancelarProposta contrato={f.id}/></Cartao>}
       {gerencia && <Cartao titulo="Vínculo do aparelho para MDM" subtitulo="Conferência local, sem consulta ou comando remoto.">

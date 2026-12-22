@@ -23,6 +23,11 @@ describe("pedido da Ora Connect lido do formulário", () => {
     expect(esim.ok && "iccid" in esim.pedido).toBe(false);
     expect(lerPedido("ativacao", formulario({ ...ATIVACAO, documento: "123.456.789-00" }))).toEqual({ ok: false, erro: "documento" });
     expect(lerPedido("ativacao", formulario({ ...ATIVACAO, iccid: "" }))).toEqual({ ok: false, erro: "dados" });
+    for (const [campos, erro] of [
+      [{ documento: "11.222.333/0001-82" }, "documento"], [{ data_nascimento: "2001-02-29" }, "nascimento"],
+      [{ data_nascimento: "2999-01-01" }, "nascimento"], [{ telefone: "11 3333-4444" }, "telefone"],
+      [{ id_cidade: "cidade" }, "cidade"], [{ cep: "80000-001x" }, "cep"],
+    ] as const) expect(lerPedido("ativacao", formulario({ ...ATIVACAO, ...campos }))).toEqual({ ok: false, erro });
     const empresa = lerPedido("ativacao", formulario({ ...ATIVACAO, documento: "11.222.333/0001-81" }));
     expect(empresa.ok && empresa.pedido.cliente).toMatchObject({ cnpj: "11222333000181" });
   });

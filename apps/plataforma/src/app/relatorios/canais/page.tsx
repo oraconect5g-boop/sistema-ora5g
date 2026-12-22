@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { ArrowLeft, Layers, Sigma } from "lucide-react";
 import type { Metadata } from "next";
 import Form from "next/form";
@@ -22,7 +23,7 @@ import { textoDoParametro, type ValorDeParametro } from "../../../lib/parametros
 export const metadata: Metadata = { title: "Canais" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const dataCurta = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const plural = (n: number, um: string, varios: string) => `${numero(n)} ${n === 1 ? um : varios}`;
 /** O começo do dia em São Paulo (sem horário de verão desde 2019), mais `somar` dias. */

@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { amrDaSenha, cnpj, comDigitoLuhn, comoUsuario, cpf, criarBanco, type Sessao } from "./banco-de-teste";
+import { montarHistoricoDoFunil } from "./cenario-funil";
 import { ids, montarCenario, RAIZ } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
@@ -244,7 +245,7 @@ async function montarMundo() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Catálogo das 109 funções. Cada chamada usa argumentos válidos, para a recusa vir do controle de
+// Catálogo das funções expostas. Cada chamada usa argumentos válidos, para a recusa vir do controle de
 // acesso e não de um parâmetro errado. "A": alvos da loja A (do vendedorAB); "B": da loja B.
 //   identidade: os 9 atacantes sem acesso válido, sempre contra os alvos da loja A;
 //   outraOrganizacao: dono de outra rede, contra a loja A (omitido onde a função só age no
@@ -320,6 +321,7 @@ const CASOS: Record<string, Caso> = {
     A:()=>["select public.pix_adesao_teste('locacao',$1,$2,'cus_01')",[alvo.contratoLocacaoA,ids.lojaA]],semPermissao:true,
     B:()=>["select public.pix_adesao_teste('locacao',$1,$2,'cus_01')",[alvo.contratoLocacaoB,ids.lojaB]],
   },
+  "pix_instrucoes_da_loja(text,uuid)": {leitura:true,A:()=>["select * from public.pix_instrucoes_da_loja('locacao',$1)",[alvo.contratoLocacaoA]],semPermissao:true},
   "pix_carteira_da_loja(text,uuid)": {leitura:true,A:()=>["select * from public.pix_carteira_da_loja('locacao',$1)",[alvo.contratoLocacaoA]],semPermissao:true},
   "encomenda_atender(uuid)": {
     A:()=>["select public.encomenda_atender($1)",[alvo.encomendaA]],
@@ -641,6 +643,15 @@ const CASOS: Record<string, Caso> = {
     A: () => ["select public.confirmar_estorno_externo($1, 'EST-123456', null)", [alvo.estornoA]],
     B: () => ["select public.confirmar_estorno_externo($1, 'EST-123456', null)", [alvo.estornoB]], semPermissao: true,
   },
+  "connect_condicao_do_plano(uuid,text,text)": {
+    leitura: true, A: () => ["select * from public.connect_condicao_do_plano($1,'99999','mensal')", [ids.lojaA]],
+    B: () => ["select * from public.connect_condicao_do_plano($1,'99999','mensal')", [ids.lojaB]],
+  },
+  "connect_definir_condicao(uuid,text,text,bigint,date,date,text,uuid)": {
+    A: () => ["select public.connect_definir_condicao($1,'99999','mensal',100,current_date,null,'Condição de teste',gen_random_uuid())", [ids.lojaA]],
+    B: () => ["select public.connect_definir_condicao($1,'99999','mensal',100,current_date,null,'Condição de teste',gen_random_uuid())", [ids.lojaB]],
+    semPermissao: true,
+  },
   "connect_encerrar_recarga_nao_paga(uuid,text)": {
     A: () => ["select public.connect_encerrar_recarga_nao_paga($1, 'Conferência manual')", [alvo.operacaoA]],
     B: () => ["select public.connect_encerrar_recarga_nao_paga($1, 'Conferência manual')", [alvo.operacaoB]],
@@ -697,7 +708,7 @@ const CASOS: Record<string, Caso> = {
   },
   "disponibilidade_na_rede(uuid)": { leitura: true, A: () => ["select * from public.disponibilidade_na_rede($1)", [cat.aparelho]] },
   "encerrar_vinculo(uuid,text)": { A: () => ["select public.encerrar_vinculo($1, 'Tentativa')", [alvo.vinculoAB]], semPermissao: true },
-  // T5e (ORA-ORG-002): mudar o vendedor de loja, do dono e do gerente (o gerente, só o vendedor da loja do turno), e a lista
+  // ORA-ORG-002: mudar o vendedor de loja exige Dono da organização. A gerência mantém a consulta
   // dos vendedores da loja para a tela do gerente. O vendedor da loja A é o "sem permissão"; o dono de outra rede não alcança.
   "equipe_mover_vendedor(uuid,uuid,text)": {
     A: () => ["select public.equipe_mover_vendedor($1, $2, 'Tentativa')", [alvo.vinculoAB, ids.lojaC]], semPermissao: true,
@@ -1200,6 +1211,18 @@ const CASOS: Record<string, Caso> = {
   "os_abrir(jsonb,text)": {
     A: () => ["select public.os_abrir($1::jsonb, 'ataque:os:0001')", [JSON.stringify({ cliente: alvo.clienteA, aparelho: "Aparelho intruso", imei: IMEI_INTRUSO, defeito: "Defeito intruso", estado: "Estado intruso" })]],
   },
+  "os_tecnicos_disponiveis()": {
+    leitura: true, A: () => ["select * from public.os_tecnicos_disponiveis()", []],
+  },
+  "os_encaminhar(uuid,uuid,uuid,text)": {
+    A: () => ["select public.os_encaminhar($1, $2, $3, null)", [alvo.osA, ids.assistencia, ids.tecnico]],
+    B: () => ["select public.os_encaminhar($1, $2, $3, null)", [alvo.osB, ids.assistencia, ids.tecnico]],
+  },
+  "os_atribuir_tecnico(uuid,uuid)": {
+    A: () => ["select public.os_atribuir_tecnico($1, $2)", [alvo.osA, ids.tecnico]],
+    B: () => ["select public.os_atribuir_tecnico($1, $2)", [alvo.osB, ids.tecnico]],
+    semPermissao: true,
+  },
   "os_custodia(uuid,text,uuid,text)": {
     A: () => ["select public.os_custodia($1, 'enviar_ao_tecnico', $2, null)", [alvo.osA, ids.assistencia]], B: () => ["select public.os_custodia($1, 'enviar_ao_tecnico', $2, null)", [alvo.osB, ids.assistencia]],
   },
@@ -1393,6 +1416,7 @@ const CASOS: Record<string, Caso> = {
     B: () => ["select public.transferencia_solicitar_remessa($1, $2, $3::jsonb, 'Tentativa', $4)", [ids.lojaB, ids.lojaC, JSON.stringify([{ variante: cat.capa, quantidade: 1 }]), chave("ataque")]],
   },
   // As lojas para escolher a origem e o destino (TRF-a): a outra rede recebe as dela, nunca uma da rede atacada.
+  "transferencias_buscar(text)": { leitura: true, A: () => ["select * from public.transferencias_buscar($1)", ["Galaxy"]], semPermissao: true },
   "transferencia_lojas()": { leitura: true, A: () => ["select * from public.transferencia_lojas()", []] },
   "transferencia_remessa_enviar(uuid)": {
     A: () => ["select public.transferencia_remessa_enviar($1)", [alvo.remessaA]], B: () => ["select public.transferencia_remessa_enviar($1)", [alvo.remessaB]], semPermissao: true,
@@ -1561,8 +1585,8 @@ beforeAll(async () => {
   // Uma oportunidade e uma atividade do vendedorAB em cada loja (pelas funções, como na tela).
   for (const [lado, loja] of [["A", ids.lojaA], ["B", ids.lojaB]] as const) {
     const s = await naLoja(ids.vendedorAB, loja);
-    alvo[`oportunidade${lado}`] = (await valor<{ id: string }>(s, "select public.oportunidade_registrar($1, $2::jsonb, $3) as v",
-      [alvo.clienteA, JSON.stringify({ origem: "loja", interesse: `Mundo ${lado}` }), `mundo:oportunidade:${lado}`])).id;
+    alvo[`oportunidade${lado}`] = (await montarHistoricoDoFunil(db, () => valor<{ id: string }>(s, "select public.oportunidade_registrar($1, $2::jsonb, $3) as v",
+      [alvo.clienteA, JSON.stringify({ origem: "loja", interesse: `Mundo ${lado}` }), `mundo:oportunidade:${lado}`]))).id;
     alvo[`atividade${lado}`] = (await valor<{ id: string }>(s, "select public.atividade_criar($1::jsonb, $2) as v",
       [JSON.stringify({ tipo: "ligacao", descricao: `Mundo ${lado}`, vence_em: AMANHA, oportunidade: alvo[`oportunidade${lado}`] }), `mundo:atividade:${lado}`])).id;
   }
@@ -1811,7 +1835,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(330);
+    expect(expostas).toHaveLength(337);
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {
@@ -1836,6 +1860,29 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
       { f: "whatsapp_aviso_receber(text,text,text)", gatilho: false },
     ]);
   });
+});
+
+it("a lista de técnicos disponíveis mostra apenas os da rede da loja do turno", async () => {
+  const outraAssistencia = randomUUID();
+  await db.query(
+    `insert into public.unidades (id, organizacao_id, empresa_id, codigo, nome, tipo)
+     values ($1, $2, $3, 'assistencia-x', 'Assistência X', 'assistencia')`,
+    [outraAssistencia, ids.outraOrganizacao, ids.outraEmpresa],
+  );
+  const outroTecnico = ids.semVinculo;
+  await db.query(
+    `insert into public.vinculos (usuario_id, organizacao_id, papel, escopo, unidade_id, inicio)
+     values ($1, $2, 'tecnico', 'unidade', $3, now() - interval '1 day')`,
+    [outroTecnico, ids.outraOrganizacao, outraAssistencia],
+  );
+  const listar = async (usuario: string, loja: string) => {
+    const sessao = await naLoja(usuario, loja);
+    return (await comoUsuario(db, sessao, () => db.query(
+      "select assistencia_id, tecnico_id from public.os_tecnicos_disponiveis()",
+    ), { criarSessao: false })).rows;
+  };
+  expect(await listar(ids.vendedorA, ids.lojaA)).toEqual([{ assistencia_id: ids.assistencia, tecnico_id: ids.tecnico }]);
+  expect(await listar(ids.donoOutraOrg, ids.lojaOutraOrg)).toEqual([{ assistencia_id: outraAssistencia, tecnico_id: outroTecnico }]);
 });
 
 describe("cada função recusa quem não tem acesso", () => {

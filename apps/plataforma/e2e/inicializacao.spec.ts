@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { conferirEsperaDoLogin, conferirVisibilidadeDaSenha } from "./comportamento-do-login";
 import { iniciarServidor } from "./servidor-auxiliar";
 
 test.describe.configure({ mode: "serial" });
@@ -33,7 +34,7 @@ test("REV-004: o sistema recusa iniciar com chave privilegiada no campo público
   expect(servidor.saida()).not.toContain(conteudo);
 });
 
-test("CONFIG-001: com só o par público, o sistema sobe e oferece o login, sem chave secreta nem banco", async () => {
+test("CONFIG-001: com só o par público, o sistema sobe e oferece o login, sem chave secreta nem banco", async ({ page }) => {
   test.skip(test.info().project.name !== "computador", "basta rodar uma vez");
 
   // Endereço .invalid e chave FICTÍCIA: nada é autenticado; só a configuração exigida na subida importa.
@@ -52,6 +53,12 @@ test("CONFIG-001: com só o par público, o sistema sobe e oferece o login, sem 
     expect(entrada).toContain("Entrar na plataforma");
     expect(entrada).not.toContain("O login ainda não está configurado");
     expect(servidor.saida()).not.toMatch(/SUPABASE_SECRET_KEY|DATABASE_URL/);
+    // O CI já sobe este servidor com configuração fictícia. O envio vazio volta antes de autenticar.
+    // Em ambiente com login configurado, entrar.spec.ts cobre as duas interações.
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+      await test.step("mostrar e ocultar a senha na fixture", () => conferirVisibilidadeDaSenha(page, `${servidor.url}/entrar`));
+      await test.step("aguardar o envio vazio e recuperar o botão", () => conferirEsperaDoLogin(page, `${servidor.url}/entrar`));
+    }
   } finally {
     await servidor.parar();
   }

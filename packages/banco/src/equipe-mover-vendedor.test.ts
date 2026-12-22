@@ -1,6 +1,6 @@
-// T5e (ORA-ORG-002, decisões do proprietário de 15/12/2026): só o dono ou o gerente muda a loja de um vendedor, de uma
-// vez (a loja de agora fecha e a nova abre na mesma transação, com quem, quando e o motivo na auditoria). O gerente muda
-// só o vendedor da loja do turno, para outra loja física ativa da rede; o dono, o de qualquer loja. Recusa com o caixa do
+// ORA-ORG-002: o Dono muda a loja do vendedor; o gerente consulta a equipe da loja. A mudança é feita de uma
+// vez (a loja de agora fecha e a nova abre na mesma transação, com quem, quando e o motivo na auditoria). A loja de destino
+// deve ser uma loja física ativa da rede do Dono. Recusa com o caixa do
 // vendedor aberto na loja de agora. Banco em memória com todas as migrations; pessoas e lojas fictícias. Cada teste roda
 // numa transação desfeita no fim.
 import type { PGlite } from "@electric-sql/pglite";
@@ -62,9 +62,9 @@ const darVinculo = (usuario: string, papel: string, unidade: string) => db.query
   [usuario, ids.organizacao, papel, unidade]);
 
 describe("mudar o vendedor de loja (T5e: ORA-ORG-002)", () => {
-  it("a permissão nova é só do dono e do gerente; o administrador continua com encerrar e dar mais uma loja", async () => {
+  it("a permissão de alocar vendedor é só do Dono", async () => {
     const { rows } = await db.query<{ papel: string }>("select papel from public.papel_permissoes where permissao = 'equipe.mover_vendedor' order by papel");
-    expect(rows.map((r) => r.papel)).toEqual(["dono", "gerente"]);
+    expect(rows.map((r) => r.papel)).toEqual(["dono"]);
   });
 
   it("o dono muda de uma vez: a loja de agora fecha e a nova abre na mesma ação, com quem fez e o motivo na auditoria", async () => {
@@ -113,28 +113,28 @@ describe("mudar o vendedor de loja (T5e: ORA-ORG-002)", () => {
     expect(await lojasDe(ids.vendedorAB)).toEqual([ids.lojaA, ids.lojaC].sort());
   });
 
-  it("o gerente muda o vendedor da loja do turno; o de outra loja, não", async () => {
+  it("o gerente consulta a equipe e não altera vendedor em nenhuma loja", async () => {
     const gerente = await naLoja(ids.gerenteB, ids.lojaB);
     expect(await errou(gerente, MOVER, [await vinculo(ids.vendedorA, ids.lojaA), ids.lojaC, MOTIVO])).toBe("42501");
     expect(await lojasDe(ids.vendedorA)).toEqual([ids.lojaA]);
-    await valor(gerente, MOVER, [await vinculo(ids.vendedorAB, ids.lojaB), ids.lojaC, MOTIVO]);
-    expect(await lojasDe(ids.vendedorAB)).toEqual([ids.lojaA, ids.lojaC].sort());
+    expect(await errou(gerente, MOVER, [await vinculo(ids.vendedorAB, ids.lojaB), ids.lojaC, MOTIVO])).toBe("42501");
+    expect(await lojasDe(ids.vendedorAB)).toEqual([ids.lojaA, ids.lojaB].sort());
   });
 
-  it("o gerente de duas lojas muda só o vendedor da loja em que está agora", async () => {
+  it("o gerente de duas lojas não aloca nem na loja do turno", async () => {
     await darVinculo(ids.gerenteB, "gerente", ids.lojaA);
     const naB = await naLoja(ids.gerenteB, ids.lojaB);
     expect(await errou(naB, MOVER, [await vinculo(ids.vendedorA, ids.lojaA), ids.lojaC, MOTIVO])).toBe("42501");
     const naA = await naLoja(ids.gerenteB, ids.lojaA);
-    expect(await errou(naA, MOVER, [await vinculo(ids.vendedorA, ids.lojaA), ids.lojaC, MOTIVO])).toBeNull();
+    expect(await errou(naA, MOVER, [await vinculo(ids.vendedorA, ids.lojaA), ids.lojaC, MOTIVO])).toBe("42501");
   });
 
   it("quem soma papéis segue a regra de cada vínculo, a mesma da tela (correções da revisão)", async () => {
-    // O administrador que também gerencia a loja A, no turno da A: só o vendedor da A.
+    // Acumular administração e gerência não torna a pessoa Dono.
     await darVinculo(ids.administrador, "gerente", ids.lojaA);
     const administradorGerente = await naLoja(ids.administrador, ids.lojaA);
     expect(await errou(administradorGerente, MOVER, [await vinculo(ids.vendedorAB, ids.lojaB), ids.lojaC, MOTIVO])).toBe("42501");
-    expect(await errou(administradorGerente, MOVER, [await vinculo(ids.vendedorA, ids.lojaA), ids.lojaC, MOTIVO])).toBeNull();
+    expect(await errou(administradorGerente, MOVER, [await vinculo(ids.vendedorA, ids.lojaA), ids.lojaC, MOTIVO])).toBe("42501");
 
     // O dono desta rede que também é administrador da outra (onde há um vendedor): só o vendedor da rede de que é dono, com o
     // turno numa loja de qualquer das duas.
@@ -154,8 +154,8 @@ describe("mudar o vendedor de loja (T5e: ORA-ORG-002)", () => {
     const antes = await abertos();
     const gerente = await naLoja(ids.gerenteB, ids.lojaB);
     expect(await errou(gerente, MOVER, [await vinculo(ids.gerenteB, ids.lojaB), ids.lojaC, MOTIVO])).toBe("42501");
-    expect(await errou(gerente, MOVER, [await vinculo(ids.gerenteB, ids.lojaB, "gerente"), ids.lojaC, MOTIVO])).toBe("22023");
-    expect(await errou(gerente, MOVER, [await vinculo(ids.vendedorA, ids.lojaB, "gerente"), ids.lojaC, MOTIVO])).toBe("22023");
+    expect(await errou(gerente, MOVER, [await vinculo(ids.gerenteB, ids.lojaB, "gerente"), ids.lojaC, MOTIVO])).toBe("42501");
+    expect(await errou(gerente, MOVER, [await vinculo(ids.vendedorA, ids.lojaB, "gerente"), ids.lojaC, MOTIVO])).toBe("42501");
 
     const alvo = await vinculo(ids.vendedorAB, ids.lojaA);
     for (const s of [await naLoja(ids.vendedorA, ids.lojaA), await naLoja(ids.tecnico, ids.assistencia), await naLoja(ids.administrador, ids.lojaA),
@@ -184,9 +184,9 @@ describe("mudar o vendedor de loja (T5e: ORA-ORG-002)", () => {
   it("com o caixa do vendedor aberto na loja de agora, não muda; fechado o caixa, muda (o caixa de outra loja não segura)", async () => {
     const vendedorNaB = await naLoja(ids.vendedorAB, ids.lojaB);
     await valor(vendedorNaB, "select public.abrir_caixa(0, 'teste:caixa-do-vendedor') as v");
-    const gerente = await naLoja(ids.gerenteB, ids.lojaB);
+    const donoNaB = await naLoja(ids.dono, ids.lojaB);
     const naB = await vinculo(ids.vendedorAB, ids.lojaB);
-    expect(await errou(gerente, MOVER, [naB, ids.lojaC, MOTIVO])).toBe("55000");
+    expect(await errou(donoNaB, MOVER, [naB, ids.lojaC, MOTIVO])).toBe("55000");
     expect(await lojasDe(ids.vendedorAB)).toEqual([ids.lojaA, ids.lojaB].sort());
 
     // O caixa aberto na loja B não segura a mudança da loja A.
@@ -194,7 +194,7 @@ describe("mudar o vendedor de loja (T5e: ORA-ORG-002)", () => {
     expect(await errou(dono, MOVER, [await vinculo(ids.vendedorAB, ids.lojaA), ids.lojaC, MOTIVO])).toBeNull();
 
     await como(vendedorNaB, "select * from public.fechar_caixa(0, 'Fechamento antes de mudar de loja')");
-    expect(await errou(gerente, MOVER, [naB, ids.lojaA, MOTIVO])).toBeNull();
+    expect(await errou(donoNaB, MOVER, [naB, ids.lojaA, MOTIVO])).toBeNull();
     expect(await lojasDe(ids.vendedorAB)).toEqual([ids.lojaA, ids.lojaC].sort());
   });
 

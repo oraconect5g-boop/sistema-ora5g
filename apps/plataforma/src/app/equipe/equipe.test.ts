@@ -47,7 +47,8 @@ class Consulta {
   select() { return this; }
   eq() { return this; }
   in() { return this; }
-  is() { return this; }
+  lte() { return this; }
+  or() { return this; }
   order() { return this; }
   limit() { return this; }
   then(resolver: (r: Resposta) => unknown) {

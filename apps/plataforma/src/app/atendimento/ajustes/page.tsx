@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { ArrowLeft, BadgeCheck, MessageSquareQuote, Phone, ShieldCheck, Tag, Timer, TrendingUp } from "lucide-react";
 import type { Metadata } from "next";
 
@@ -11,7 +12,7 @@ import { ajustar, definirFinalidade, salvarEtiqueta, salvarResposta } from "../a
 export const metadata: Metadata = { title: "Ajustes do WhatsApp" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const OK = {
   ligado: "Número ligado à rede: as conversas começam a chegar.", desligado: "Número desligado: nada mais sai nem entra até ligar de novo.",
   ajustado: "Ajustes salvos.", modelo: "Finalidade do modelo salva.", etiqueta: "Etiqueta salva.", resposta: "Resposta rápida salva.",

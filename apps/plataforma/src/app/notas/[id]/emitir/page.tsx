@@ -127,7 +127,7 @@ export default async function DadosParaEmitirANota({ params,searchParams }: { pa
               <dt className="text-suave">Endereço</dt><dd>{fatos.emitente.endereco ?? "não configurado"}</dd>
             </dl>
           </Cartao>
-          {produtos&&<Cartao id="mercadorias" className="mt-4" titulo="Mercadorias para o Base ERP" subtitulo="Cadastro por produto e loja. Confira a classificação com a contabilidade. Salvar aqui não transmite dados ao emissor.">
+          {produtos&&<Cartao id="mercadorias" className="mt-4" titulo="Classificação fiscal das mercadorias" subtitulo="Confira a classificação e a tributação de cada produto com a contabilidade. Esta tela salva a classificação por loja. A emissão é feita no emissor externo.">
             {cadastro==="ok"&&<Aviso tom="sucesso">Classificação registrada.</Aviso>}
             {cadastro==="erro"&&<Aviso tom="aviso">Revise os dados atuais antes de salvar novamente.</Aviso>}
             {produtos.error||!Array.isArray(produtos.data)||!produtos.data.length?

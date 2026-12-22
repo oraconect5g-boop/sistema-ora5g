@@ -129,11 +129,11 @@ describe("abrir o caixa e mudar o vendedor de loja ao mesmo tempo, num PostgreSQ
 
   it("o caixa grava primeiro: a mudança espera e encontra o caixa aberto na loja de agora (55000); o vendedor fica lá", async () => {
     const vendedor = await naLoja(VENDEDOR_B, ids.lojaB);
-    const gerente = await naLoja(ids.gerenteB, ids.lojaB);
+    const dono = await naLoja(ids.dono, ids.lojaB);
     const naB = await vinculo(VENDEDOR_B, ids.lojaB);
     await abrir(b, vendedor);
     await b.query(ABRIR_CAIXA, ["conc:mover-caixa:3"]);
-    await abrir(a, gerente);
+    await abrir(a, dono);
     expect(await disputa(b, a, a.query(MOVER, [naB, ids.lojaC, MOTIVO]))).toBe("55000");
     expect(await caixasAbertos(VENDEDOR_B, ids.lojaB)).toBe(1);
     expect(await vinculo(VENDEDOR_B, ids.lojaB)).toBe(naB);

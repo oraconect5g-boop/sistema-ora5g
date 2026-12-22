@@ -4,6 +4,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { comoUsuario, cpf, criarBanco, type Sessao } from "./banco-de-teste";
+import { montarHistoricoDoFunil } from "./cenario-funil";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -107,8 +108,8 @@ describe("mesclagem (ORA-CRM-006)", () => {
     const fica = await cadastrar(ana, { tipo: "pessoa_fisica", nome: "Maria Teste", documento: cpf("529982247"), telefone: "41987650001" });
     const sai = await cadastrar(ana, { tipo: "pessoa_fisica", nome: "Maria T.", telefone: "41987650001", telefone_compartilhado: true, email: "maria@exemplo.com" });
     await vender(ana, sai.id);
-    const op = await valor<{ id: string }>(ana, "select public.oportunidade_registrar($1, $2::jsonb, $3) as v",
-      [sai.id, JSON.stringify({ origem: "loja", interesse: "Capa nova" }), chave("form:op")]);
+    const op = await montarHistoricoDoFunil(db, () => valor<{ id: string }>(ana, "select public.oportunidade_registrar($1, $2::jsonb, $3) as v",
+      [sai.id, JSON.stringify({ origem: "loja", interesse: "Capa nova" }), chave("form:op")]));
     await valor(ana, "select public.atividade_criar($1::jsonb, $2) as v",
       [JSON.stringify({ tipo: "ligacao", descricao: "Ligar", vence_em: new Date(Date.now() + 86_400_000).toISOString(), oportunidade: op.id }), chave("form:at")]);
     await valor(ana, "select public.cliente_consentir($1, 'whatsapp', 'ofertas', true, 'loja') as v", [sai.id]);

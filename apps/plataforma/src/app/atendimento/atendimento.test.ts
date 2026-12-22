@@ -238,7 +238,7 @@ describe("/atendimento/[id] (a conversa)", () => {
     expect(acoes).toContain(etiquetar);
     expect(acoes).toContain(atribuir);
     expect(acoes).toContain(encerrar);
-    expect(acoes).toContain(registrarOportunidade);
+    expect(acoes).not.toContain(registrarOportunidade);
     expect(acoes).not.toContain(transferir);
   });
 
@@ -413,13 +413,18 @@ describe("as ações da caixa de entrada", () => {
     expect(await destinoDe(vincularCliente(formulario({ conversa: CONVERSA, cliente_id: CLIENTE })))).toBe(`/atendimento/${CONVERSA}?erro=outro_cliente`);
   });
 
-  it("a oportunidade no funil (ORA-WHATS-003): origem WhatsApp e a campanha do anúncio, do cliente da conversa", async () => {
-    cenario.respostas.atendimento_conversa = { data: conversa({ origem: "anuncio", campanha: { headline: "Galaxy com chip", utm_campaign: "natal-2026" } }), error: null };
-    cenario.respostas.oportunidade_registrar = { data: { id: OPORTUNIDADE }, error: null };
-    expect(await destinoDe(registrarOportunidade(formulario({ conversa: CONVERSA, interesse: "Galaxy A15", chave: CHAVE })))).toBe(`/crm/${OPORTUNIDADE}?ok=registrada`);
-    expect(ultima()).toEqual({ nome: "oportunidade_registrar", argumentos: { p_cliente: CLIENTE, p_dados: { origem: "whatsapp", interesse: "Galaxy A15", campanha: "natal-2026" }, p_chave: CHAVE } });
-    cenario.respostas.atendimento_conversa = { data: conversa({ cliente: null }), error: null };
-    expect(await destinoDe(registrarOportunidade(formulario({ conversa: CONVERSA, interesse: "Galaxy A15" })))).toBe(`/atendimento/${CONVERSA}?erro=cliente`);
+  it("o WhatsApp exibe a oportunidade histórica e a campanha; formulários antigos não criam oportunidades", async () => {
+    const dados = formulario({ conversa: CONVERSA, interesse: "Galaxy A15", chave: CHAVE });
+    expect(await destinoDe(registrarOportunidade(dados))).toBe(`/atendimento/${CONVERSA}?erro=funil_pausado`);
+    expect(cenario.chamadas).toEqual([]);
+
+    cenario.respostas.atendimento_conversa = { data: conversa({ origem: "anuncio", campanha: { utm_campaign: "natal-2026" },
+      oportunidades: [{ id: OPORTUNIDADE, numero: 17, etapa: "proposta", interesse: "Galaxy anterior" }] }), error: null };
+    const elemento = await Conversa({ params: Promise.resolve({ id: CONVERSA }), ...busca({ erro: "funil_pausado" }) }) as ReactElement;
+    const tela = limpar(elemento);
+    for (const trecho of ["natal-2026", "Galaxy anterior", "Proposta", `/crm/${OPORTUNIDADE}`, "A criação de oportunidades"]) expect(tela).toContain(trecho);
+    expect(formularios(elemento)).not.toContain(registrarOportunidade);
+    expect(tela).not.toContain("Registrar no funil");
   });
 
   it("os ajustes: ligar só o número no formato da Meta, desligar, e as regras dentro dos limites", async () => {

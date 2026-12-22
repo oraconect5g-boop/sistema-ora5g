@@ -1,5 +1,6 @@
 "use client";
 
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { useState } from "react";
 
 import { NOMES_CURTOS_DOS_TIPOS } from "../../../lib/catalogo/cadastro";
@@ -12,7 +13,7 @@ import { lerColunasDoArquivo, lerPlanilha } from "../../../lib/importacao/planil
 import { ERROS_DA_IMPORTACAO, MAXIMO_DE_TIPOS_POR_CATEGORIA } from "../../../lib/importacao/regras";
 import { colunaExcel } from "../../../lib/xlsx";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const ARQUIVOS_ACEITOS = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.csv,text/csv";
 
 // Lê só o cabeçalho do arquivo no aparelho, para a pessoa dizer qual coluna é cada campo (com sugestão pelo nome da

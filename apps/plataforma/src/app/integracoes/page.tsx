@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { BookOpen, KeyRound, OctagonAlert, PlugZap, ServerCog, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -22,7 +23,7 @@ import { gravarChave } from "./acoes";
 export const metadata: Metadata = { title: "Central de integrações" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const rotulo = "block text-sm font-medium";
 
 type Sessao = Awaited<ReturnType<typeof obterSessao>>;
@@ -106,7 +107,7 @@ export default async function CentralDeIntegracoes({ searchParams }: {
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Indicador rotulo="Ligadas" valor={`${contar("ligada")} de ${cartoes.length}`} icone={PlugZap} />
+        <Indicador rotulo="Com configuração conferida" valor={`${contar("ligada")} de ${cartoes.length}`} icone={PlugZap} />
         <Indicador rotulo="Aguardando chave" valor={contar("aguardando_chave")} icone={KeyRound} tom={contar("aguardando_chave") ? "atencao" : "neutro"} />
         <Indicador rotulo="Com erro" valor={contar("com_erro")} icone={OctagonAlert} tom={contar("com_erro") ? "ruim" : "neutro"} />
         <Indicador rotulo="Chaves no cofre" valor={noCofre} icone={ShieldCheck} detalhe="só o final aparece" />
@@ -136,6 +137,7 @@ export default async function CentralDeIntegracoes({ searchParams }: {
 function CartaoDaIntegracao({ cartao, emFoco, nogle }: { cartao: CartaoDaCentral; emFoco: string | null; nogle?: SituacaoDaNogle }) {
   const { item, situacao, faltando, erro, conferidaEm, aConferir } = cartao;
   const selo = SITUACOES[situacao];
+  const fiscal = item.id === "fiscal";
   const ehAsaas = item.id === "pagamento_online";
   const ehNogle = item.id === "nogle";
   // Asaas (14/12/2026): o ambiente sai da chave e o e-mail dos avisos só aparece enquanto falta ou com o cartão em erro (um
@@ -152,7 +154,7 @@ function CartaoDaIntegracao({ cartao, emFoco, nogle }: { cartao: CartaoDaCentral
   const primeira = focoNaColagem ? emFoco : (faltando.find(naColagem) ?? colaveis[0]?.nome);
   return (
     <Cartao
-      titulo={<span className="flex flex-wrap items-center gap-2">{item.nome}<Selo tom={selo.tom} ponto>{selo.texto}</Selo></span>}
+      titulo={<span className="flex flex-wrap items-center gap-2">{item.nome}<Selo tom={selo.tom} ponto>{fiscal && situacao === "ligada" ? "Configuração conferida" : selo.texto}</Selo></span>}
       subtitulo={item.quemFornece ? `Quem fornece: ${item.quemFornece}` : undefined}
       icone={PlugZap}
       className={`h-full ${focoAqui ? "ring-2 ring-acao/40" : ""}`}
@@ -181,7 +183,9 @@ function CartaoDaIntegracao({ cartao, emFoco, nogle }: { cartao: CartaoDaCentral
             <BookOpen aria-hidden className="size-4" /> Documentação oficial
           </a>
         ) : (
-          <span className="text-suave">Documentação oficial: a definir (o provedor ainda não foi escolhido).</span>
+          fiscal ? (
+            <span className="text-suave">NF-e modelo 55 de mercadorias: Base ERP. NFS-e de serviços: Asaas, conforme o enquadramento da loja. A transmissão e o retorno fiscal dependem de adaptador e habilitação do estabelecimento. <Link href="/notas" className="font-semibold underline">Abrir fila de notas</Link></span>
+          ) : <span className="text-suave">Documentação oficial ainda não vinculada.</span>
         )}
       </p>
 

@@ -4,6 +4,13 @@ import { BotaoDeEnvio } from "./BotaoDeEnvio";
 import { useRouter } from "next/navigation";
 import { pedirPixTeste } from "./acoes";
 
+const estadosDaAutorizacao: Record<string, string> = {
+  ACTIVE: "Autorização ativa. Confira o pagamento separadamente.",
+  CANCELLED: "A autorização das próximas cobranças foi cancelada.",
+  EXPIRED: "A autorização chegou ao fim da vigência.",
+  REFUSED: "A autorização foi recusada. Confira separadamente o primeiro pagamento.",
+};
+
 export function AdesaoTeste({carteira,contrato,unidade,estado,codigo,disponivel}:{
   carteira:string; contrato:string; unidade:string; estado:string; codigo:string|null; disponivel:boolean;
 }){
@@ -20,7 +27,7 @@ export function AdesaoTeste({carteira,contrato,unidade,estado,codigo,disponivel}
       <label><input required type="checkbox" name="confirmado" value="sim"/> Conferi o cliente fictício, o valor e os vencimentos.</label>
       <BotaoDeEnvio enquanto="Solicitando…" className="rounded bg-blue-700 p-2 text-white">Solicitar Pix de teste</BotaoDeEnvio>
     </form>:<>
-      <p role="status">{estado==="disponivel"?aviso:estado==="aguardando"?"Aguardando processamento. Atualize para consultar.":estado==="ACTIVE"?"Autorização ativa. Confira o pagamento separadamente.":codigo?"Pix de teste disponível por até cinco minutos.":"Confira a tentativa na Asaas antes de prosseguir."}</p>
+      <p role="status">{estado==="disponivel"?aviso:estado==="aguardando"?"Aguardando processamento. Atualize para consultar.":Object.hasOwn(estadosDaAutorizacao,estado)?estadosDaAutorizacao[estado]:codigo?"Pix de teste disponível por até cinco minutos.":"Confira a tentativa na Asaas antes de prosseguir."}</p>
       {codigo&&<label>Pix Copia e Cola de teste<textarea readOnly className="w-full rounded border p-2" value={codigo}/></label>}
       <button type="button" className="rounded border p-2" onClick={()=>router.refresh()}>Atualizar situação</button>
     </>}

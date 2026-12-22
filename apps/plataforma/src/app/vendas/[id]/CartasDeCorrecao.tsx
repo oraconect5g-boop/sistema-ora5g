@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 // FISC-009b (ORA-FISC-009): as cartas de correção da NF-e emitida, no bloco "Nota fiscal" da venda, e o registro da carta
 // feita no portal do fisco (só para quem aprova nota). Quem decide é o banco (notas_registrar_carta_de_correcao): só a
 // NF-e emitida e não cancelada, o número de 1 a 20, o protocolo de 15 dígitos e o texto de 15 a 1.000 caracteres.
@@ -7,7 +8,7 @@ import { registrarCartaDeCorrecao } from "../../notas/acoes";
 
 export type CartaDeCorrecao = { id: string; numero: number; protocolo: string; correcao: string; registrada_em: string };
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 // O limite do fisco: o número da carta (o do evento) vai de 1 a 20.
 const ULTIMA_CARTA = 20;
 

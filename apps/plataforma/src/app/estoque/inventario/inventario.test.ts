@@ -14,6 +14,7 @@ const CAPA = "00000000-0000-4000-9000-000000000031";
 
 const cenario = vi.hoisted(() => ({
   usuario: "",
+  falhaDaTrilhaEm: null as number | null,
   permissoes: new Set<string>(),
   chamadas: [] as { nome: string; argumentos: Record<string, unknown> }[],
   respostas: {} as Record<string, { data: unknown; error: null | { code: string; message?: string } }>,
@@ -28,11 +29,29 @@ vi.mock("next/navigation", () => ({
 
 class Consulta {
   linhas: Record<string, unknown>[];
-  constructor(nome: string) { this.linhas = [...(cenario.tabelas[nome] ?? [])]; }
+  private readonly ordenacoes: { coluna: string; ascendente: boolean }[] = [];
+  constructor(readonly nome: string) { this.linhas = [...(cenario.tabelas[nome] ?? [])]; }
   select() { return this; }
-  eq(coluna: string, valor: unknown) { this.linhas = this.linhas.filter((l) => l[coluna] === undefined || l[coluna] === valor); return this; }
-  order() { return this; }
-  limit() { return this; }
+  eq(coluna: string, valor: unknown) { this.linhas = this.linhas.filter((l) => l[coluna] === valor); return this; }
+  order(coluna: string, { ascending = true } = {}) {
+    this.ordenacoes.push({ coluna, ascendente: ascending });
+    this.linhas.sort((a, b) => {
+      for (const ordem of this.ordenacoes) {
+        const x = a[ordem.coluna], y = b[ordem.coluna];
+        const diferenca = typeof x === "number" && typeof y === "number" ? x - y : String(x ?? "").localeCompare(String(y ?? ""));
+        if (diferenca) return ordem.ascendente ? diferenca : -diferenca;
+      }
+      return 0;
+    });
+    return this;
+  }
+  limit(n: number) { this.linhas = this.linhas.slice(0, n); return this; }
+  range(de: number, ate: number) {
+    if (this.nome === "inventario_contagens" && de === cenario.falhaDaTrilhaEm) {
+      return Promise.resolve({ data: null, error: { code: "57014" } });
+    }
+    return Promise.resolve({ data: this.linhas.slice(de, ate + 1), error: null });
+  }
   maybeSingle() { return Promise.resolve({ data: this.linhas[0] ?? null, error: null }); }
   then(resolver: (r: { data: Record<string, unknown>[]; error: null }) => unknown) {
     return Promise.resolve({ data: this.linhas, error: null }).then(resolver);
@@ -85,6 +104,7 @@ const inventario = (mudancas: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   cenario.usuario = GERENTE;
+  cenario.falhaDaTrilhaEm = null;
   cenario.permissoes = new Set();
   cenario.chamadas = [];
   cenario.respostas = {};
@@ -186,13 +206,28 @@ describe("/estoque/inventario/[id]", () => {
     expect(await destinoDe(decidirInventario(formulario({ inventario: INV, aprovar: "sim", motivo: "Conferido" })))).toBe(`/estoque/inventario/${INV}?ok=aprovado`);
   });
 
+  it("histórico indisponível na segunda página: avisa e não oferece a decisão a quem poderia aprovar", async () => {
+    cenario.usuario = DONO;
+    cenario.permissoes = new Set(["estoque.ajustar"]);
+    cenario.tabelas.inventarios = [inventario({ situacao: "enviado", enviado_por: GERENTE })];
+    cenario.tabelas.inventario_contagens = [
+      { inventario_id: INV, numero: 1, variante_id: CAPA, contado_por: GERENTE, desconhecidos: null, fora_da_loja: null, outra_variacao: null },
+    ];
+    cenario.falhaDaTrilhaEm = 1;
+    const t = await detalhe();
+    expect(t).toContain("Não foi possível carregar o histórico de contagens");
+    expect(t).toContain("Sistema: 5 · Contado: 3");
+    expect(t).not.toContain("Registrar decisão");
+    expect(t).not.toContain("Você abriu, contou ou enviou este inventário");
+  });
+
   // Correção de 14/11/2026 (#79): os códigos lidos que não são unidades desta variação nesta loja viram alerta.
   it("#79: alertas da última leitura do aparelho, mesmo durante a contagem às cegas", async () => {
     cenario.permissoes = new Set(["estoque.conferir"]);
     const lidos = ["352099001999711", "352099001999712", "352099001999713", "352099001999714", "352099001999715", "352099001999716"];
     cenario.tabelas.inventario_contagens = [
-      { inventario_id: INV, numero: 1, variante_id: APARELHO, contado_por: GERENTE, desconhecidos: ["111"], fora_da_loja: null, outra_variacao: null },
       { inventario_id: INV, numero: 2, variante_id: APARELHO, contado_por: GERENTE, desconhecidos: lidos, fora_da_loja: ["352099001700010"], outra_variacao: ["8955100000000000771"] },
+      { inventario_id: INV, numero: 1, variante_id: APARELHO, contado_por: GERENTE, desconhecidos: ["111"], fora_da_loja: null, outra_variacao: null },
     ];
     const t = await detalhe();
     for (const trecho of [

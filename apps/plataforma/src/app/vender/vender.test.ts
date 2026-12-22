@@ -94,7 +94,18 @@ class Consulta {
   linhas: Linha[];
   comVariante = false;
   constructor(readonly nome: string) { this.linhas = [...(cenario.tabelas[nome] ?? [])]; }
-  select(colunas = "") {
+  semCorpo = false;
+  contar = false;
+  inicio = 0;
+  fim?: number;
+  range(de: number, ate: number) {
+    this.inicio = de;
+    this.fim = ate + 1;
+    return this;
+  }
+  select(colunas = "", opcoes?: { head?: boolean; count?: string }) {
+    this.semCorpo = opcoes?.head === true;
+    this.contar = opcoes?.count === "exact";
     // O aparelho pedido já com a variação dele (variantes(...)): o PostgREST embute a linha, ou nulo se quem pede não a lê.
     this.comVariante = this.nome === "itens_serializados" && colunas.includes("variantes(");
     return this;
@@ -107,21 +118,30 @@ class Consulta {
     const condicoes = filtro.split(",").map((c) => { const [coluna = "", operador = "", valor = ""] = c.split("."); return { coluna, operador, valor }; });
     this.linhas = this.linhas.filter((l) => condicoes.some(({ coluna, operador, valor }) => {
       const v = l[coluna];
+      if (operador === "is" && valor === "null") return v === null;
       if (typeof v !== "string") return false;
       return operador === "eq" ? v === valor : v.endsWith(valor.replace(/^\*/, ""));
     }));
     return this;
   }
   ilike(coluna: string, padrao: string) { const t = minusculo(padrao.replaceAll("%", "")); this.linhas = this.linhas.filter((l) => minusculo(l[coluna]).includes(t)); return this; }
-  order(coluna: string) { this.linhas = [...this.linhas].sort((a, b) => String(a[coluna]).localeCompare(String(b[coluna]))); return this; }
-  limit(n: number) { this.linhas = this.linhas.slice(0, n); return this; }
+  order(coluna: string) {
+    this.linhas.sort((a, b) => typeof a[coluna] === "number" && typeof b[coluna] === "number"
+      ? Number(a[coluna]) - Number(b[coluna]) : String(a[coluna]).localeCompare(String(b[coluna])));
+    return this;
+  }
+  limit(n: number) { this.fim = this.inicio + n; return this; }
   then<A, B>(resolver: (r: { data: Linha[] | null; error: Erro | null }) => A, rejeitar?: (motivo: unknown) => B) {
     registrar(`tabela:${this.nome}`);
     const erro = cenario.erros[this.nome];
+    // HEAD não entrega o JSON do PostgREST. A contagem exata é de todas as linhas filtradas, antes do limite.
+    if (erro) return responder({ data: null, error: this.semCorpo ? { code: "" } : erro }).then(resolver, rejeitar);
+    const pagina = this.linhas.slice(this.inicio, this.fim);
     const linhas = this.comVariante
-      ? this.linhas.map((l) => ({ ...l, variantes: (cenario.tabelas.variantes ?? []).find((v) => v.id === l.variante_id) ?? null }))
-      : this.linhas;
-    return responder(erro ? { data: null, error: erro } : { data: linhas, error: null }).then(resolver, rejeitar);
+      ? pagina.map((l) => ({ ...l, variantes: (cenario.tabelas.variantes ?? []).find((v) => v.id === l.variante_id) ?? null }))
+      : pagina;
+    const data = this.semCorpo ? null : linhas;
+    return responder({ data, error: null, ...(this.contar ? { count: this.linhas.length } : {}) }).then(resolver, rejeitar);
   }
 }
 const supabase = {
@@ -130,6 +150,12 @@ const supabase = {
     // As permissões vieram com a sessão: a tela que perguntar de novo ao banco quebra o teste.
     if (nome === "tem_permissao") throw new Error("a tela do PDV perguntou a permissão ao banco");
     registrar(`funcao:${nome}`);
+    if (nome === "pendencias_de_foto") return {
+      in: (campo: string, ids: string[]) => {
+        const data = (cenario.tabelas.pendencias ?? []).filter((p) => ids.includes(String(p[campo])));
+        return responder({ data, count: data.length, error: null });
+      },
+    };
     if (nome === "pdv_tela") return responder(cenario.erroDoPdv ? { data: null, error: cenario.erroDoPdv } : { data: cenario.pdv, error: null });
     if (nome === "loja_reservas_liberar_vencidas") return responder(cenario.soltura);
     if (nome === "caixa_pix_da_venda") return responder(cenario.pix);
@@ -356,7 +382,7 @@ describe("as idas ao banco para abrir o PDV (VEL-a)", () => {
       ["tabela:variantes"], // o catálogo: as variações do produto achado pelo nome
       ["tabela:variantes"], // a tela: os oito primeiros resultados, com o tipo do produto
       ["funcao:disponibilidade_na_rede_em_lote", "funcao:precos_vigentes", "tabela:estoque_saldos", "tabela:fotos_produto", "tabela:itens_serializados"],
-      ["fotos:assinar"],
+      ["fotos:assinar", "funcao:pendencias_de_foto"],
     ]);
   });
 
@@ -600,6 +626,20 @@ describe("a busca de produto dentro da venda", () => {
     const arvore = await abrir({ q: "capa" });
     expect(texto(arvore)).toContain("Nenhum disponível nesta loja.");
     expect(formularios(arvore, adicionarItem)).toEqual([]);
+  });
+
+  it("por IMEI: a cor pendente não herda a geral e a troca mantém o SKU", async () => {
+    const foto = (variante_id: string | null, caminho: string) =>
+      ({ produto_id: P_GALAXY, variante_id, caminho, ilustracao: false, substituida_em: null });
+    cenario.tabelas.fotos_produto = [foto(null, "geral"), foto("outra", "preta")];
+    cenario.tabelas.pendencias = [{ variante_id: V_AZUL }];
+    const ler = async () => elementos(await abrir({ q: "352099001700010" })).find((e) => e.type === FotoAmpliavel)?.props;
+    expect(await ler()).toMatchObject({ url: null, aviso: "variante sem foto própria" });
+    cenario.tabelas.pendencias = [];
+    cenario.tabelas.fotos_produto.push(foto(V_AZUL, "azul"));
+    expect(await ler()).toMatchObject({ url: "https://fotos.invalid/azul?assinada", rotulo: "128 GB Azul (APA-0001)" });
+    cenario.tabelas.fotos_produto = [foto(V_AZUL, "nova"), { ...foto(V_AZUL, "azul"), substituida_em: "2026-12-19" }, foto(null, "geral")];
+    expect(await ler()).toMatchObject({ url: "https://fotos.invalid/nova?assinada", rotulo: "128 GB Azul (APA-0001)" });
   });
 
   it("por nome: acessório com quantidade, aparelho com os IMEIs livres desta loja, preço, saldo livre e foto", async () => {
@@ -1054,7 +1094,7 @@ describe("T3c: fechar o caixa de dentro do Vender", () => {
     expect(cartao?.props).toMatchObject({ titulo: "Fechar caixa", subtitulo: "Conte o dinheiro da gaveta; diferença precisa de explicação." });
     expect(String(cartao?.props.className)).toContain("scroll-mt-24");
     // Só o dinheiro deste caixa: 100 + 138 − 8 (o cartão e o caixa de outra pessoa ficam fora); um pedido de saída deste caixa espera.
-    expect(formularioDe(arvore)).toEqual({ esperado: 23_000, pendentes: 1, voltar: "/vender" });
+    expect(formularioDe(arvore)).toEqual({ esperado: 23_000, pendentes: { estado: "ok", dados: 1 }, voltar: "/vender" });
     expect(elementos(cartao).filter((e) => typeof e.props.href === "string").map((e) => [e.props.href, e.props.prefetch, texto(e)]))
       .toEqual([["/vender", false, "Agora não"], ["/caixa", false, "Ver o caixa completo"]]);
     // Sem venda aberta, nada a avisar; o link de fechar sai enquanto o cartão está aberto; o cartão vem antes da nova venda.
@@ -1062,6 +1102,31 @@ describe("T3c: fechar o caixa de dentro do Vender", () => {
     expect(elementos(arvore).some((e) => e.props.href === LINK)).toBe(false);
     const todos = elementos(arvore);
     expect(todos.indexOf(cartao as Elemento)).toBeLessThan(todos.findIndex((e) => e.type === "form" && e.props.action === novaVenda));
+  });
+
+  it("o fechamento do PDV inclui em caixa o movimento da segunda página", async () => {
+    cenario.pdv = tela({ venda: null });
+    cenario.tabelas.caixa_movimentos = [
+      ...Array.from({ length: 501 }, (_, i) => ({ id: i + 1, caixa_id: CAIXA, meio: "cartao_picpay", valor_centavos: 100 })),
+      { id: 502, caixa_id: CAIXA, meio: "dinheiro", valor_centavos: "1500" },
+      { id: 503, caixa_id: OUTRO_CAIXA, meio: "dinheiro", valor_centavos: 7000 },
+    ];
+    expect(formularioDe(await abrir({ fechar: "1" }))).toMatchObject({ esperado: 1500, voltar: "/vender" });
+  });
+
+  it("o total considera só as pendentes do caixa e não corta em vinte", async () => {
+    cenario.pdv = tela({ venda: null });
+    cenario.tabelas.caixa_saidas = [
+      ...Array.from({ length: 23 }, (_, i) => saida(String(1000 + i), "pendente")),
+      saida("ff01", "negada"), saida("fe12", "pendente", OUTRO_CAIXA),
+    ];
+    expect(formularioDe(await abrir({ fechar: "1" }))).toMatchObject({ pendentes: { estado: "ok", dados: 23 } });
+  });
+
+  it("a falha na contagem é explícita e o caixa continua com seu formulário", async () => {
+    cenario.pdv = tela({ venda: null });
+    cenario.erros.caixa_saidas = { code: "57014" };
+    expect(formularioDe(await abrir({ fechar: "1" }))).toMatchObject({ pendentes: { estado: "falha" }, voltar: "/vender" });
   });
 
   it("fechar=1 com venda aberta: avisa sem travar (com Pix ou cartão da Asaas esperando, diz também); a venda segue embaixo e a barra fixa sai", async () => {
@@ -1098,7 +1163,7 @@ describe("T3c: fechar o caixa de dentro do Vender", () => {
     cenario.pdv = tela({ venda: null });
     cenario.tabelas.caixa_movimentos = [{ caixa_id: CAIXA, tipo: "recebimento", meio: "cartao_picpay", valor_centavos: 50_000 }];
     cenario.erros.caixa_saidas = { code: "PGRST205" };
-    expect(formularioDe(await abrir({ fechar: "1" }))).toEqual({ esperado: undefined, pendentes: 0, voltar: "/vender" });
+    expect(formularioDe(await abrir({ fechar: "1" }))).toEqual({ esperado: undefined, pendentes: { estado: "indisponivel" }, voltar: "/vender" });
     expect(vi.mocked(console.error)).not.toHaveBeenCalled();
   });
 

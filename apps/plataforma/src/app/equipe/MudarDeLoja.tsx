@@ -1,15 +1,16 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { ArrowRightLeft, Users } from "lucide-react";
 
 import { Avatar, Botao, Cartao, EstadoVazio } from "../../componentes/ui";
 import { moverVendedor } from "./acoes";
 
 // T5e (ORA-ORG-002): mudar o vendedor de loja de uma vez. O dono vê o botão em cada vínculo de vendedor da equipe; o
-// gerente, na lista dos vendedores da loja do turno. O banco confere tudo de novo (equipe_mover_vendedor).
+// gerente consulta a lista da loja do turno. O banco confere a autorização em equipe_mover_vendedor.
 
 export type LojaDeDestino = { id: string; nome: string };
 export type VendedorDaLoja = { vinculo_id: string; usuario_id: string; nome: string; desde: string };
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const dia = (iso: string) => {
   const data = new Date(iso);
   return Number.isNaN(data.getTime()) ? null : new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" }).format(data);
@@ -37,12 +38,12 @@ export function MudarDeLoja({ vinculo, destinos }: { vinculo: string; destinos: 
   );
 }
 
-/** A equipe da loja para o gerente: os vendedores da loja do turno, cada um com "Mudar de loja". */
-export function VendedoresDaLoja({ loja, vendedores, destinos }: { loja: string; vendedores: readonly VendedorDaLoja[]; destinos: readonly LojaDeDestino[] }) {
+/** A equipe da loja para consulta da gerência. */
+export function VendedoresDaLoja({ loja, vendedores }: { loja: string; vendedores: readonly VendedorDaLoja[] }) {
   return (
     <Cartao titulo={`Vendedores da loja (${vendedores.length})`} subtitulo={loja} icone={Users} className="mt-6">
       {vendedores.length === 0 ? (
-        <EstadoVazio titulo="Nenhum vendedor nesta loja agora">Quem entra numa loja nova recebe o acesso pelo dono ou pelo administrador.</EstadoVazio>
+        <EstadoVazio titulo="Nenhum vendedor nesta loja agora">O Dono define em quais lojas cada vendedor trabalha.</EstadoVazio>
       ) : (
         <ul className="divide-y divide-borda">
           {vendedores.map((v) => {
@@ -53,7 +54,6 @@ export function VendedoresDaLoja({ loja, vendedores, destinos }: { loja: string;
                   <Avatar nome={v.nome} tamanho="size-8 text-xs" />
                   <span className="min-w-0 break-words"><strong>{v.nome}</strong>{desde && <span className="block text-xs text-suave">nesta loja desde {desde}</span>}</span>
                 </div>
-                <MudarDeLoja vinculo={v.vinculo_id} destinos={destinos} />
               </li>
             );
           })}

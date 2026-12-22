@@ -1,6 +1,7 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { randomUUID } from "node:crypto";
 
-import { ArrowLeft, CalendarPlus, History, ListTodo, Route, UserRoundCog } from "lucide-react";
+import { ArrowLeft, CalendarPlus, History, ListTodo, Route } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,21 +11,19 @@ import { Aviso, Botao, Cartao, ListaDados, Selo, TituloPagina } from "../../../c
 import { ehUuid } from "../../../lib/acesso/regras";
 import { permite } from "../../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../../lib/acesso/sessao";
-import { ERROS_DO_CRM, ETAPAS, ETAPAS_ABERTAS, MOTIVOS_DE_PERDA, ORIGENS, TIPOS_DE_ATIVIDADE, ehEtapa, paraCampoLocal, type Etapa } from "../../../lib/crm/regras";
-import { centavosDoBanco } from "../../../lib/dinheiro";
+import { AVISO_FUNIL_PAUSADO, ERROS_DO_CRM, ETAPAS, ETAPAS_ABERTAS, MOTIVOS_DE_PERDA, ORIGENS, TIPOS_DE_ATIVIDADE, ehEtapa, type Etapa } from "../../../lib/crm/regras";
 import { brl } from "../../../lib/formato";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../../lib/parametros";
-import { anotarOportunidade, atribuirOportunidade, criarAtividade, encerrarAtividade, moverOportunidade } from "../acoes";
+import { anotarOportunidade, criarAtividade, encerrarAtividade } from "../acoes";
 
 export const metadata: Metadata = { title: "Oportunidade" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const caixa = "rounded-xl border border-borda bg-white px-3 py-2";
 const resumo = "flex min-h-10 cursor-pointer items-center gap-2 text-sm font-semibold text-acao";
 const quando = (iso: string | null) => (iso ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "") : "—");
 const OK = {
-  registrada: "Oportunidade registrada.", movida: "Oportunidade atualizada.", atribuida: "Responsável trocado; o motivo ficou no histórico.",
   anotada: "Anotação guardada.", agendada: "Atividade agendada.", feita: "Atividade concluída.", cancelada: "Atividade cancelada.",
 } as const;
 const EVENTOS: Record<string, string> = {
@@ -43,8 +42,7 @@ type Detalhe = {
   equipe: { id: string; nome: string }[] | null;
 };
 
-// Uma oportunidade (lote L5b): andamento, etapa e próximo passo, ganhar ou perder, responsável (gerência),
-// atividades e o histórico que só cresce.
+// Consulta do andamento, anotações, atividades e histórico da oportunidade.
 export default async function Oportunidade({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: ValorDeParametro; erro?: ValorDeParametro }> }) {
   const { id } = await params;
   if (!ehUuid(id)) notFound();
@@ -58,8 +56,6 @@ export default async function Oportunidade({ params, searchParams }: { params: P
   if (resposta.error) throw new FalhaDoServico("oportunidade_detalhe");
   const o = resposta.data as unknown as Detalhe;
   const buscaCliente = permite(sessao, "cliente.buscar");
-  const vendas = await supabase.from("vendas").select("id, numero, concluida_em, total_centavos").eq("cliente_id", o.cliente.id).eq("situacao", "concluida").order("concluida_em", { ascending: false }).limit(10);
-  if (vendas.error) throw new FalhaDoServico("oportunidade_extras");
   const aberta = ETAPAS_ABERTAS.includes(o.etapa);
 
   return (
@@ -69,7 +65,8 @@ export default async function Oportunidade({ params, searchParams }: { params: P
         {buscaCliente ? <Link href={`/clientes/${o.cliente.id}`} className="font-semibold text-acao">{o.cliente.nome}</Link> : o.cliente.nome}
         · {o.interesse}<Selo tom={ETAPAS[o.etapa].tom}>{ETAPAS[o.etapa].nome}</Selo></span>} />
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
-      {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DO_CRM[erro]}</Aviso>}
+      <Aviso tom="aviso" className="mt-4">{AVISO_FUNIL_PAUSADO}</Aviso>
+      {erro && erro !== "funil_pausado" && <Aviso tom="perigo" className="mt-4">{ERROS_DO_CRM[erro]}</Aviso>}
 
       {/* items-start: o Andamento tem a altura do que mostra; esticado até a coluna das ações, ficava com um vão branco de uns
           375 px no computador (aceite de 09/12). */}
@@ -87,69 +84,6 @@ export default async function Oportunidade({ params, searchParams }: { params: P
         </Cartao>
 
         <div className="space-y-2">
-          {aberta && (
-            <>
-              <details className={caixa} open>
-                <summary className={resumo}>Mudar etapa ou próximo passo</summary>
-                {/* Uma coluna só: na metade da tela do computador, duas colunas deixavam o "Quando" com 158 px e a hora sumia (aceite de 09/12). */}
-                <form action={moverOportunidade} className="mt-2 grid gap-2">
-                  <input type="hidden" name="oportunidade" value={o.id} />
-                  <label className="text-sm font-medium">Etapa<select name="etapa" defaultValue={o.etapa} className={campo}>
-                    {ETAPAS_ABERTAS.map((e) => <option key={e} value={e}>{ETAPAS[e].nome}</option>)}</select></label>
-                  <label className="text-sm font-medium">Próximo passo<input name="proximo_passo" maxLength={200} defaultValue={o.proximo_passo ?? ""} className={campo} /></label>
-                  <label className="text-sm font-medium">Quando<input name="proximo_passo_em" type="datetime-local" defaultValue={paraCampoLocal(o.proximo_passo_em)} className={campo} /></label>
-                  <p className="text-xs text-suave">Para tirar o próximo passo, deixe os dois em branco.</p>
-                  <Botao type="submit" tamanho="sm" className="sm:justify-self-start">Gravar</Botao>
-                </form>
-              </details>
-              <details className={caixa}>
-                <summary className={resumo}>Ganhou</summary>
-                <form action={moverOportunidade} className="mt-2 space-y-2">
-                  <input type="hidden" name="oportunidade" value={o.id} /><input type="hidden" name="etapa" value="ganha" />
-                  <label className="block text-sm font-medium">Venda (opcional)<select name="venda" defaultValue="" className={campo}>
-                    <option value="">sem venda ligada</option>
-                    {vendas.data.map((v) => <option key={v.id} value={v.id}>Venda nº {v.numero} · {quando(v.concluida_em)} · {brl(centavosDoBanco(v.total_centavos))}</option>)}
-                  </select></label>
-                  <label className="block text-sm font-medium">Observação (opcional)<input name="observacao" maxLength={300} className={campo} /></label>
-                  <Botao type="submit" tamanho="sm">Marcar como ganha</Botao>
-                </form>
-              </details>
-              <details className={caixa}>
-                <summary className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-semibold text-perigo">Perdeu</summary>
-                <form action={moverOportunidade} className="mt-2 space-y-2">
-                  <input type="hidden" name="oportunidade" value={o.id} /><input type="hidden" name="etapa" value="perdida" />
-                  <label className="block text-sm font-medium">Motivo<select name="motivo_perda" required defaultValue="" className={campo}>
-                    <option value="" disabled>escolha</option>{Object.entries(MOTIVOS_DE_PERDA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-                  <label className="block text-sm font-medium">Observação<input name="observacao" maxLength={300} className={campo} /></label>
-                  <Botao type="submit" tamanho="sm" variante="perigo">Marcar como perdida</Botao>
-                </form>
-              </details>
-            </>
-          )}
-          {!aberta && o.gerencia && (
-            <details className={caixa}>
-              <summary className={resumo}>Reabrir (gerência)</summary>
-              <form action={moverOportunidade} className="mt-2 grid gap-2 sm:grid-cols-2">
-                <input type="hidden" name="oportunidade" value={o.id} />
-                <label className="text-sm font-medium sm:col-span-2">Voltar para<select name="etapa" defaultValue="negociacao" className={campo}>
-                  {ETAPAS_ABERTAS.map((e) => <option key={e} value={e}>{ETAPAS[e].nome}</option>)}</select></label>
-                <label className="text-sm font-medium sm:col-span-2">Motivo<input name="motivo" required minLength={3} maxLength={200} className={campo} /></label>
-                <Botao type="submit" tamanho="sm" className="sm:justify-self-start">Reabrir</Botao>
-              </form>
-            </details>
-          )}
-          {aberta && o.gerencia && o.equipe && (
-            <details className={caixa}>
-              <summary className={resumo}><UserRoundCog aria-hidden className="size-4" /> Trocar o responsável</summary>
-              <form action={atribuirOportunidade} className="mt-2 space-y-2">
-                <input type="hidden" name="oportunidade" value={o.id} />
-                <label className="block text-sm font-medium">Quem assume<select name="responsavel" defaultValue={o.responsavel_id} className={campo}>
-                  {o.equipe.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
-                <label className="block text-sm font-medium">Motivo<input name="motivo" required minLength={3} maxLength={200} placeholder="Vendedor de folga" className={campo} /></label>
-                <Botao type="submit" tamanho="sm">Trocar</Botao>
-              </form>
-            </details>
-          )}
           <details className={caixa}>
             <summary className={resumo}>Anotar</summary>
             <form action={anotarOportunidade} className="mt-2 space-y-2">

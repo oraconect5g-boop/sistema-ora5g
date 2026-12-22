@@ -39,7 +39,20 @@ class Consulta {
     this.linhas = [...(cenario.tabelas[tabela] ?? [])];
     this.erro = cenario.errosDasTabelas[tabela] ?? null;
   }
-  select() { return this; }
+  semCorpo = false;
+  contar = false;
+  inicio = 0;
+  fim?: number;
+  range(de: number, ate: number) {
+    this.inicio = de;
+    this.fim = ate + 1;
+    return this;
+  }
+  select(_colunas?: string, opcoes?: { head?: boolean; count?: string }) {
+    this.semCorpo = opcoes?.head === true;
+    this.contar = opcoes?.count === "exact";
+    return this;
+  }
   eq(coluna: string, valor: unknown) {
     cenario.filtros.push(`${this.tabela} ${coluna}=${String(valor)}`);
     this.linhas = this.linhas.filter((l) => l[coluna] === valor);
@@ -50,11 +63,17 @@ class Consulta {
     this.linhas = this.linhas.filter((l) => valores.includes(l[coluna]));
     return this;
   }
-  order() { return this; }
-  limit() { return this; }
-  maybeSingle() { return Promise.resolve(this.erro ? { data: null, error: this.erro } : { data: this.linhas[0] ?? null, error: null }); }
-  then(resolver: (r: { data: Linha[] | null; error: Erro | null }) => unknown) {
-    return Promise.resolve(this.erro ? { data: null, error: this.erro } : { data: this.linhas, error: null }).then(resolver);
+  order(coluna: string) {
+    if (coluna === "id") this.linhas.sort((a, b) => Number(a.id) - Number(b.id));
+    return this;
+  }
+  limit(n: number) { this.fim = this.inicio + n; return this; }
+  maybeSingle() { return Promise.resolve(this.erro ? { data: null, error: this.erro } : { data: this.linhas.slice(this.inicio, this.fim)[0] ?? null, error: null }); }
+  then(resolver: (r: { data: Linha[] | null; error: Erro | null; count?: number }) => unknown) {
+    // HEAD não entrega o JSON do PostgREST. A contagem exata é de todas as linhas filtradas, antes do limite.
+    if (this.erro) return Promise.resolve({ data: null, error: this.semCorpo ? { code: "" } : this.erro }).then(resolver);
+    const data = this.semCorpo ? null : this.linhas.slice(this.inicio, this.fim);
+    return Promise.resolve({ data, error: null, ...(this.contar ? { count: this.linhas.length } : {}) }).then(resolver);
   }
 }
 const supabase = {
@@ -198,7 +217,34 @@ describe("/caixa: quem está com o caixa aberto pede a saída (L7c)", () => {
     expect(formularios(tela).find((f) => f.acao === "fecharCaixa")?.campos).toEqual({ voltar: "/caixa" });
     // A vendedora não autoriza: o quadro de autorizar nem é lido.
     expect(cartoes(tela)).toEqual(["Meu caixa aberto", "Suprimento ou sangria", "Saída de dinheiro", "Fechar caixa"]);
-    expect(cenario.filtros.filter((f) => f.startsWith("caixa_saidas"))).toEqual([`caixa_saidas caixa_id=${CAIXA_DA_ANA}`]);
+    expect(cenario.filtros.filter((f) => f.startsWith("caixa_saidas"))).toEqual([
+      `caixa_saidas caixa_id=${CAIXA_DA_ANA}`, `caixa_saidas caixa_id=${CAIXA_DA_ANA}`, "caixa_saidas situacao=pendente",
+    ]);
+  });
+
+  it("o resumo por meio inclui o dinheiro após a primeira página e exclui o outro caixa", async () => {
+    cenario.tabelas.caixa_movimentos = [
+      ...Array.from({ length: 501 }, (_, i) => ({ id: i + 1, caixa_id: CAIXA_DA_ANA, meio: "cartao_picpay", valor_centavos: 100 })),
+      { id: 502, caixa_id: CAIXA_DA_ANA, meio: "dinheiro", valor_centavos: "1500" },
+      { id: 503, caixa_id: CAIXA_DO_GERENTE, meio: "dinheiro", valor_centavos: 7000 },
+    ];
+    const t = visivel(await pagina());
+    expect(t).toContain("Dinheiro esperado na gaveta R$ 15,00");
+    expect(t).toContain("R$ 501,00");
+  });
+
+  it("o fechamento conta pedidos pendentes deste caixa além dos 20 exibidos", async () => {
+    const selecionar = vi.spyOn(Consulta.prototype, "select");
+    const limitar = vi.spyOn(Consulta.prototype, "limit");
+    cenario.tabelas.caixa_saidas = [
+      ...Array.from({ length: 21 }, () => saida(S1, CAIXA_DA_ANA, ANA, "negada")),
+      saida(S2, CAIXA_DA_ANA, ANA, "pendente"), saida(S3, CAIXA_DO_GERENTE, GERENTE, "pendente"),
+    ];
+    expect(visivel(await pagina())).toContain("Há 1 pedido de saída aguardando autorização");
+    const contagem = selecionar.mock.calls.findIndex(([colunas, opcoes]) => colunas === "id" && opcoes?.count === "exact" && !opcoes.head);
+    expect(contagem).toBeGreaterThanOrEqual(0);
+    const consulta = selecionar.mock.contexts[contagem];
+    expect(limitar.mock.calls.filter((_, i) => limitar.mock.contexts[i] === consulta)).toEqual([[1]]);
   });
 
   it("as mensagens das ações aparecem no topo; parâmetro desconhecido não mostra nada", async () => {
@@ -297,6 +343,7 @@ describe("/caixa: banco sem a saída autorizada ou com falha", () => {
     const tela = await pagina();
     const t = visivel(tela);
     expect(t.split(ERROS_DA_SAIDA.indisponivel).length - 1).toBe(2);
+    expect(t).toContain("A consulta de saídas pendentes ainda não está disponível");
     expect(t).toContain("Meu caixa aberto");
     expect(formularios(tela).map((f) => f.acao)).toEqual(["movimentarCaixa", "fecharCaixa"]);
     expect(vi.mocked(console.error)).not.toHaveBeenCalled();
@@ -310,6 +357,8 @@ describe("/caixa: banco sem a saída autorizada ou com falha", () => {
     const t = visivel(tela);
     expect(t.split("Não deu para ler os pedidos de saída agora").length - 1).toBe(2);
     expect(t).not.toContain("Nenhum pedido de saída esperando autorização");
+    expect(t).toContain("Não foi possível conferir as saídas pendentes");
+    expect(formularios(tela).map((f) => f.acao)).toContain("fecharCaixa");
     // Pedir continua possível: a leitura falhou, a função existe.
     expect(formularios(tela).map((f) => f.acao)).toContain("pedirSaida");
     expect(vi.mocked(console.error).mock.calls).toContainEqual(["caixa: falha ao ler os pedidos de saída", { codigo: "57014" }]);

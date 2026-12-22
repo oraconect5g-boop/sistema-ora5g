@@ -13,7 +13,7 @@ type Cliente = Awaited<ReturnType<typeof obterSessao>>["supabase"];
 const FUNCAO_AUSENTE = new Set(["PGRST202", "42883"]);
 
 export type ProdutoDaTela = { id: string; nome: string; tipo: string; organizacao_id: string };
-export type VarianteDaTela = { id: string; produto_id: string; sku: string; nome: string; cor: string | null };
+export type VarianteDaTela = { id: string; produto_id: string; sku: string; nome: string; cor: string | null; ativa: boolean };
 export type FotoDaTela = { id: string; produto_id: string; variante_id: string | null; caminho: string; ilustracao: boolean };
 export type SaldoDaTela = { variante_id: string; quantidade: number; reservado: number };
 export type PendenciaDeFoto = { produto_id: string; variante_id: string | null; sku: string | null; nome: string; motivo: string };
@@ -43,7 +43,9 @@ export function lerTelaDoCatalogo(dado: unknown): TelaDoCatalogo {
     })),
     produtos: lista(dado, "produtos").map((l) => ({ id: texto(l, "id"), nome: texto(l, "nome"), tipo: texto(l, "tipo"), organizacao_id: texto(l, "organizacao_id") })).sort(porNome),
     mais: booleano(dado, "mais"),
-    variantes: lista(dado, "variantes").map((l) => ({ id: texto(l, "id"), produto_id: texto(l, "produto_id"), sku: texto(l, "sku"), nome: texto(l, "nome"), cor: textoOuNulo(l, "cor") })).sort(porSku),
+    variantes: lista(dado, "variantes").map((l) => ({ id: texto(l, "id"), produto_id: texto(l, "produto_id"), sku: texto(l, "sku"), nome: texto(l, "nome"), cor: textoOuNulo(l, "cor"),
+      ativa: "ativa" in l ? booleano(l, "ativa") : true, // O contrato anterior só devolvia variantes ativas.
+    })).sort(porSku),
     fotos: lista(dado, "fotos").map(foto),
     saldos: lista(dado, "saldos").map((l) => ({ variante_id: texto(l, "variante_id"), quantidade: inteiro(l, "quantidade"), reservado: inteiro(l, "reservado") })),
   };
@@ -86,7 +88,7 @@ async function leiturasDeAntes(
   const produtos = ordenados.slice(0, pedido.limite);
   const produtoIds = produtos.map((p) => p.id);
   const [variantes, fotos] = await Promise.all([
-    lerPorIds(produtoIds, (lote, de, ate) => supabase.from("variantes").select("id, produto_id, sku, nome, cor").eq("ativa", true).in("produto_id", lote).order("sku").order("id").range(de, ate)),
+    lerPorIds(produtoIds, (lote, de, ate) => supabase.from("variantes").select("id, produto_id, sku, nome, cor, ativa").eq("ativa", true).in("produto_id", lote).order("sku").order("id").range(de, ate)),
     lerPorIds(produtoIds, (lote, de, ate) => supabase.from("fotos_produto").select("id, produto_id, variante_id, caminho, ilustracao").in("produto_id", lote).is("substituida_em", null).order("id").range(de, ate)),
   ]);
   if (!variantes.ok || variantes.mais || !fotos.ok || fotos.mais) throw new FalhaDoServico("catalogo");

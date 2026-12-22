@@ -8,7 +8,10 @@ export function conferirEmissor({cnpj, endereco, inscricaoEstadual}: Pick<FatosP
   const fisicos = tipos.filter(t => ["aparelho", "acessorio", "chip"].includes(t)).length;
   if (fisicos && !inscricaoEstadual?.trim()) conferir.push("Conferir a inscrição estadual ou a condição de isenção.");
   if (!tipos.length) conferir.push("Recuperar os itens da venda.");
-  if (fisicos) conferir.push("Mercadorias — conferir NF-e ou NFC-e no Base ERP da Asaas, UF, classificação e tributação por produto.");
+  if (fisicos) conferir.push(
+    "NF-e (modelo 55): confirme se a loja está habilitada a emitir pelo Base ERP.",
+    "NFC-e (modelo 65): confirme com a contabilidade qual emissor usar na UF da loja.",
+  );
   if (fisicos < tipos.length) conferir.push("Separar os demais itens e verificar com a contabilidade se cabe NFS-e de serviços na Asaas, NFCom ou outro documento.");
   return conferir;
 }

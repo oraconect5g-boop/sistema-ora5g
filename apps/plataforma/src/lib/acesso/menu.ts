@@ -12,8 +12,8 @@ export const PERMISSOES_DO_MENU = [
   "os.abrir", "os.gerir", "os.orcar", "integracoes.chaves",
   // A IA pela API da Claude (ADR-031): sugerir (quem atende), a base e as análises (dono e gerência), gerir (só o dono).
   "ia.sugerir", "ia.base", "ia.analisar", "ia.gerir",
-  // Mudar o vendedor de loja (T5e): o dono e o gerente, este na loja do turno (por isso é perguntada na loja, não na rede).
-  "equipe.mover_vendedor", "locacao.vender", "locacao.gerir",
+  // A gerência consulta sua equipe. O Dono aloca o vendedor nas lojas da própria rede.
+  "equipe.ver_vendedores", "equipe.mover_vendedor", "locacao.vender", "locacao.gerir",
 ] as const;
 export type PermissaoDoMenu = (typeof PERMISSOES_DO_MENU)[number];
 /** Conferidas para a rede inteira (sem loja): só papéis de organização as têm (dono e administrador). */
@@ -118,7 +118,7 @@ export const PAGINAS_REAIS: Record<PaginaReal, PaginaDoMenu> = {
   auditoria: { titulo: "Auditoria", curto: "Auditoria", caminho: "/auditoria", icone: "auditoria", grupo: "Gestão", liberada: (p) => p.has("auditoria.ver") },
   // T5h (pedido do dono, 14/12): a equipe e as lojas numa tela só, o item "Equipe e lojas", com as guias Equipe e acessos,
   // Lojas da rede e Central de integrações. Quem só tem uma das permissões continua com o item dela sozinho.
-  equipe: { titulo: "Equipe e lojas", curto: "Equipe", caminho: "/equipe", icone: "equipe", grupo: "Administração", liberada: (p) => p.has("usuarios.gerir") || p.has("equipe.mover_vendedor") },
+  equipe: { titulo: "Equipe e lojas", curto: "Equipe", caminho: "/equipe", icone: "equipe", grupo: "Administração", liberada: (p) => p.has("usuarios.gerir") || p.has("equipe.ver_vendedores") },
   // Lojas da rede (L2): cadastro, situação e configuração com vigência; dono e administrador.
   lojas: { titulo: "Lojas da rede", curto: "Lojas", caminho: "/lojas", icone: "lojas", grupo: "Administração", liberada: (p) => p.has("unidades.gerir"), guiaDe: "equipe" },
   // Central de integrações (INTEG-CENTRAL, ADR-026): só o Dono cola as chaves (integracoes.chaves, a pedido do proprietário).

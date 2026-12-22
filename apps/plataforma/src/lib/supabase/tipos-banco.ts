@@ -2,9 +2,8 @@
 // migration 20261208120000_nomes_da_equipe_para_o_gerente. Não edite à mão: gere de novo a cada
 // migration aplicada (auditoria do Codex de 08/11, §7.2). O teste tipos-banco.test.ts confere
 // que funções e tabelas públicas daqui são as mesmas das migrations.
-// Depois de gerar, reaplique o "| null" destes 3 parâmetros, que o SQL aceita nulos e o gerador não
-// marca (o typecheck acusa se faltar): assinatura_pedir.p_linha, ia_ajustar.p_orcamento_centavos e
-// financeira_registrar_repasse.p_tarifa.
+// Após gerar, preserve os argumentos que aceitam null explícito no teste de contrato
+// packages/banco/src/tipos-banco.test.ts. Um argumento com default também pode ser omitido.
 // As 3 tabelas e as 11 funções locacao_* (migration 20261218100813_locacao_base) entraram à mão a
 // partir do esquema local, antes de a migration ser aplicada: gere de novo depois de aplicar.
 // As 2 funções equipe_mover_vendedor e equipe_vendedores_da_loja (migration 20261218101637_equipe_mover_vendedor,
@@ -6740,10 +6739,12 @@ export type Database = {
           motivo_encerramento: string | null
           numero: number
           numero_serie: string | null
+          orcamento_do_responsavel: boolean
           organizacao_id: string
           prazo: string | null
           servico: string
           situacao: string
+          tecnico_responsavel_id: string | null
           unidade_id: string
           venda_id: string | null
         }
@@ -6771,10 +6772,12 @@ export type Database = {
           motivo_encerramento?: string | null
           numero?: never
           numero_serie?: string | null
+          orcamento_do_responsavel?: boolean
           organizacao_id: string
           prazo?: string | null
           servico?: string
           situacao?: string
+          tecnico_responsavel_id?: string | null
           unidade_id: string
           venda_id?: string | null
         }
@@ -6801,10 +6804,12 @@ export type Database = {
           motivo_encerramento?: string | null
           numero?: never
           numero_serie?: string | null
+          orcamento_do_responsavel?: boolean
           organizacao_id?: string
           prazo?: string | null
           servico?: string
           situacao?: string
+          tecnico_responsavel_id?: string | null
           unidade_id?: string
           venda_id?: string | null
         }
@@ -6828,6 +6833,13 @@ export type Database = {
             columns: ["cliente_id"]
             isOneToOne: false
             referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ordens_servico_tecnico_responsavel_id_fkey"
+            columns: ["tecnico_responsavel_id"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
             referencedColumns: ["id"]
           },
           {
@@ -6878,6 +6890,7 @@ export type Database = {
           ocorrido_em: string
           organizacao_id: string
           os_id: string
+          tecnico_responsavel_id: string | null
           tipo: string
           unidade_id: string
           usuario_id: string
@@ -6892,6 +6905,7 @@ export type Database = {
           ocorrido_em?: string
           organizacao_id: string
           os_id: string
+          tecnico_responsavel_id?: string | null
           tipo: string
           unidade_id: string
           usuario_id: string
@@ -6905,6 +6919,7 @@ export type Database = {
           ocorrido_em?: string
           organizacao_id?: string
           os_id?: string
+          tecnico_responsavel_id?: string | null
           tipo?: string
           unidade_id?: string
           usuario_id?: string
@@ -6915,6 +6930,13 @@ export type Database = {
             columns: ["os_id"]
             isOneToOne: false
             referencedRelation: "ordens_servico"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "os_eventos_tecnico_responsavel_id_fkey"
+            columns: ["tecnico_responsavel_id"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
             referencedColumns: ["id"]
           },
           {
@@ -7007,6 +7029,7 @@ export type Database = {
           resposta_canal: string | null
           resposta_observacao: string | null
           situacao: string
+          tecnico_responsavel_id: string | null
           total_centavos: number
         }
         ComputedFields: never
@@ -7031,6 +7054,7 @@ export type Database = {
           resposta_canal?: string | null
           resposta_observacao?: string | null
           situacao?: string
+          tecnico_responsavel_id?: string | null
           total_centavos: number
         }
         Update: {
@@ -7054,6 +7078,7 @@ export type Database = {
           resposta_canal?: string | null
           resposta_observacao?: string | null
           situacao?: string
+          tecnico_responsavel_id?: string | null
           total_centavos?: number
         }
         Relationships: [
@@ -7074,6 +7099,13 @@ export type Database = {
           {
             foreignKeyName: "os_orcamentos_respondido_por_fkey"
             columns: ["respondido_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "os_orcamentos_tecnico_responsavel_id_fkey"
+            columns: ["tecnico_responsavel_id"]
             isOneToOne: false
             referencedRelation: "perfis_usuario"
             referencedColumns: ["id"]
@@ -9906,6 +9938,15 @@ export type Database = {
         Args: { p_motivo: string; p_operacao: string }
         Returns: boolean
       }
+      connect_condicao_do_plano: {
+        Args: { p_unidade: string; p_plano: string; p_modalidade: string }
+        Returns: { pode_definir: boolean; valor_centavos: number | null; inicio: string | null; fim: string | null;
+          proximo_valor_centavos: number | null; proximo_inicio: string | null; proximo_fim: string | null }[]
+      }
+      connect_definir_condicao: {
+        Args: { p_unidade: string; p_plano: string; p_modalidade: string; p_valor: number; p_inicio: string; p_fim: string | null; p_motivo: string; p_chave: string }
+        Returns: string
+      }
       connect_encerrar_recarga_nao_paga: {
         Args: { p_motivo: string; p_operacao: string }
         Returns: boolean
@@ -10741,19 +10782,25 @@ export type Database = {
       liberar_reserva: { Args: { p_reserva: string }; Returns: boolean }
       credito_cadastrar: {Args:{p_cliente:string;p_referencia:string;p_assinatura:string;p_parcelas:Json};Returns:string}
       // Assinaturas das migrações locais. Regenerar após aplicar no banco autorizado.
-      pix_adesao_teste: {Args:{p_carteira:string;p_contrato:string;p_unidade:string;p_asaas:string|null};Returns:Json}
+      pix_adesao_teste: {Args:{p_carteira:string;p_contrato:string;p_unidade:string;p_asaas?:string|null};Returns:Json}
       pix_teste_proximo: {Args:Record<never,never>;Returns:Json}
       pix_teste_resultado: {Args:{p_id:string;p_estado:string;p_codigo:string|null};Returns:boolean}
       pix_carteira_reservar: {Args:{p_carteira:string;p_contrato:string;p_unidade:string;p_cliente:string;p_parcelas:Json};Returns:string|null}
       pix_carteira_responder: {Args:{p_id:string;p_estado:string;p_autorizacao:string|null};Returns:boolean}
       pix_carteira_vincular: {Args:{p_carteira:string;p_contrato:string;p_unidade:string;p_cliente:string;p_parcelas:Json;p_asaas:string;p_documento:string;p_ciclo:string};Returns:string|null}
+      pix_responder_na_conta: {Args:{p_id:string;p_estado:string;p_autorizacao:string;p_conta:string;p_ambiente:string};Returns:boolean}
+      pix_instrucao_do_aviso: {Args:{p_aviso:string};Returns:Json}
+      pix_instrucao_atualizar: {Args:{p_aviso:string;p_tentativa:string;p_leitura:Json};Returns:boolean}
+      pix_instrucoes_da_loja: {Args:{p_carteira:string;p_contrato:string};Returns:{parcela:string|null;vencimento:string|null;data_instrucao:string|null;estado:string;motivo_recusa:string|null;retentativa:number|null}[]}
+      pix_autorizacao_do_aviso: {Args:{p_aviso:string};Returns:Json}
+      pix_autorizacao_atualizar: {Args:{p_aviso:string;p_tentativa:string;p_estado:string};Returns:boolean}
       pix_carteira_buscar: {Args:{p_cliente:string;p_dia:string};Returns:Json}
       pix_carteira_conferir: {Args:{p_tentativa:string;p_pagamento:string;p_dia:string;p_valor:number;p_situacao:string};Returns:boolean}
       pix_carteira_da_loja: {Args:{p_carteira:string;p_contrato:string};Returns:{vencimento:string;situacao:string}[]}
       credito_do_cliente: {Args:{p_cliente:string};Returns:{contrato:string;referencia:string;assinatura:string;parcela:string;numero:number;vencimento:string;centavos:number;quitada:string|null}[]}
       credito_confirmar_quitacao: {Args:{p_cliente:string;p_parcela:string;p_data:string;p_comprovante:string};Returns:undefined}
       cobranca_fila: {
-        Args: { p_pagina: number }
+        Args: { p_pagina?: number }
         Returns: {origem:string;parcela:string;contrato:string;referencia:string;cliente_id:string;cliente:string;numero:number;vencimento:string;principal:number;atualizado:number;ultimo:string|null;retorno:string|null;aguardar:boolean;contatos:number}[]
       }
       cobranca_registrar: {
@@ -11434,6 +11481,10 @@ export type Database = {
         Returns: string
       }
       os_assistencias: { Args: Record<PropertyKey, never>; Returns: Json }
+      os_atribuir_tecnico: {
+        Args: { p_os: string; p_tecnico: string }
+        Returns: boolean
+      }
       os_cobrar: {
         Args: { p_chave: string; p_os: string; p_venda: string }
         Returns: string
@@ -11459,6 +11510,10 @@ export type Database = {
         Args: { p_motivo: string; p_peca: string }
         Returns: boolean
       }
+      os_encaminhar: {
+        Args: { p_assistencia: string; p_observacao: string; p_os: string; p_tecnico: string }
+        Returns: boolean
+      }
       os_entregar: {
         Args: { p_observacao: string; p_os: string }
         Returns: boolean
@@ -11479,6 +11534,10 @@ export type Database = {
           p_resposta: string
         }
         Returns: boolean
+      }
+      os_tecnicos_disponiveis: {
+        Args: Record<PropertyKey, never>
+        Returns: { assistencia_id: string; tecnico_id: string; nome: string }[]
       }
       os_usar_peca: {
         Args: {
@@ -11807,6 +11866,10 @@ export type Database = {
       transferencia_enviar: {
         Args: { p_transferencia: string }
         Returns: string
+      }
+      transferencias_buscar: {
+        Args: { p_termo: string }
+        Returns: { numero: number; remessa: number | null; produto: string; situacao: string }[]
       }
       transferencia_lojas: {
         Args: Record<PropertyKey, never>
