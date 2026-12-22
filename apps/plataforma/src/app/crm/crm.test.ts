@@ -16,7 +16,6 @@ const cenario = vi.hoisted(() => ({
   permissoes: new Set<string>(),
   chamadas: [] as { nome: string; argumentos: Record<string, unknown> }[],
   respostas: {} as Record<string, { data: unknown; error: null | { code: string; message?: string } }>,
-  tabelas: {} as Record<string, Record<string, unknown>[]>,
 }));
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
@@ -25,24 +24,12 @@ vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("não encontrado"); },
 }));
 
-class Consulta {
-  linhas: Record<string, unknown>[];
-  constructor(nome: string) { this.linhas = [...(cenario.tabelas[nome] ?? [])]; }
-  select() { return this; }
-  eq(coluna: string, valor: unknown) { this.linhas = this.linhas.filter((l) => l[coluna] === undefined || l[coluna] === valor); return this; }
-  order() { return this; }
-  limit() { return this; }
-  then(resolver: (r: { data: Record<string, unknown>[]; error: null }) => unknown) {
-    return Promise.resolve({ data: this.linhas, error: null }).then(resolver);
-  }
-}
 const sessaoFicticia = {
   // VEL-b: as permissões vêm no molde da sessão, pela mesma regra do rpc simulado.
   get molde() { return { permissoes: { has: (p: string) => Boolean(cenario.permissoes.has(p)) }, nome: null, vinculos: [], pendencias: { aprovacoes: 0, notas: 0 } }; },
   usuario: { id: EU },
   situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: LOJA, unidade_nome: "Santa Cândida (teste)", turno_termina_em: "2026-11-11T23:00:00Z" },
   supabase: {
-    from: (nome: string) => new Consulta(nome),
     rpc: async (nome: string, argumentos: Record<string, unknown> = {}) => {
       if (nome === "tem_permissao") return { data: cenario.permissoes.has(String(argumentos.p_permissao)), error: null };
       cenario.chamadas.push({ nome, argumentos });
@@ -54,6 +41,7 @@ vi.mock("../../lib/acesso/sessao", () => ({ FalhaDoServico: class extends Error 
 
 import Oportunidade from "./[id]/page";
 import { anotarOportunidade, atribuirOportunidade, criarAtividade, encerrarAtividade, moverOportunidade, registrarOportunidade } from "./acoes";
+import { atenderEncomenda, encerrarEncomenda, registrarEncomenda, reservarEncomenda } from "./encomendas/acoes";
 import Agenda from "./agenda/page";
 import Funil from "./page";
 
@@ -84,7 +72,6 @@ beforeEach(() => {
   cenario.permissoes = new Set();
   cenario.chamadas = [];
   cenario.respostas = {};
-  cenario.tabelas = { vendas: [{ id: VENDA, numero: 77, concluida_em: "2026-11-10T15:00:00Z", total_centavos: "7900", cliente_id: CLIENTE, situacao: "concluida" }] };
 });
 
 describe("/crm (funil)", () => {
@@ -99,9 +86,10 @@ describe("/crm (funil)", () => {
       oportunidade({ id: "x3", numero: 11, etapa: "perdida", motivo_perda: "preco", proximo_passo: null, encerrado_em: "2026-11-09T13:00:00Z" }),
     ] }, error: null };
     const t = limpar(await Funil({ searchParams: Promise.resolve({}) }) as ReactElement);
-    for (const trecho of ["2 em andamento, 1 com o próximo passo atrasado", "Maria Teste", "João", "R$ 1.499,00", "atrasado: Ligar", "Bia", "nº 11 · Maria Teste", "Preço", "Nova oportunidade", "Registrar oportunidade"]) {
+    for (const trecho of ["2 em andamento, 1 com o próximo passo atrasado", "Maria Teste", "João", "R$ 1.499,00", "atrasado: Ligar", "Bia", "nº 11 · Maria Teste", "Preço", "A criação de oportunidades"]) {
       expect(t).toContain(trecho);
     }
+    expect(t).not.toMatch(/Nova oportunidade|Registrar oportunidade/);
     const minhas = limpar(await Funil({ searchParams: Promise.resolve({ ver: "minhas" }) }) as ReactElement);
     expect(minhas).toContain("1 em andamento");
     expect(minhas).not.toContain("João");
@@ -119,24 +107,26 @@ describe("/crm/[id]", () => {
   });
   const abrir = () => Oportunidade({ params: Promise.resolve({ id: OP }), searchParams: Promise.resolve({ ok: "movida" }) });
 
-  it("aberta: andamento, mudar etapa com a data já preenchida, ganhar com a venda do cliente, perder, atividades e histórico", async () => {
+  it("aberta: consulta o andamento e o histórico, anota e agenda durante a pausa", async () => {
     cenario.permissoes = new Set(["cliente.buscar"]);
     cenario.respostas.oportunidade_detalhe = { data: detalhe(), error: null };
     const t = limpar(await abrir() as ReactElement);
-    for (const trecho of ["Oportunidade nº 9", "Maria Teste", "Proposta", "WhatsApp · Black Friday", "R$ 1.499,00", "Mudar etapa ou próximo passo", "2026-11-12T10:00",
-      "Venda nº 77", "Marcar como perdida", "Ligar sobre a proposta", "atrasada", "Dono trocou o responsável", "Bia → Ana", "Ana mudou a etapa", "Novo → Proposta", "Oportunidade atualizada."]) {
+    for (const trecho of ["Oportunidade nº 9", "Maria Teste", "Proposta", "WhatsApp · Black Friday", "R$ 1.499,00", "A criação de oportunidades",
+      "Ligar sobre a proposta", "atrasada", "Dono trocou o responsável", "Bia → Ana", "Ana mudou a etapa", "Novo → Proposta", "Anotar", "Agendar atividade"]) {
       expect(t).toContain(trecho);
     }
-    expect(t).not.toContain("Trocar o responsável");
-    expect(t).not.toContain("Reabrir");
+    expect(t).not.toMatch(/Mudar etapa ou próximo passo|Marcar como (perdida|ganha)|Reabrir|Trocar o responsável|Oportunidade atualizada/);
   });
 
-  it("gerência: troca o responsável e agenda para a equipe; encerrada só reabre; não encontrada: 404", async () => {
+  it("gerência agenda para a equipe e vê o motivo de perda da encerrada; sem acesso retorna 404", async () => {
     cenario.respostas.oportunidade_detalhe = { data: detalhe({ gerencia: true, equipe: [{ id: EU, nome: "Ana" }, { id: COLEGA, nome: "Bia" }] }), error: null };
-    expect(limpar(await abrir() as ReactElement)).toContain("Trocar o responsável");
+    const aberta = limpar(await abrir() as ReactElement);
+    expect(aberta).not.toMatch(/Trocar o responsável|Mudar etapa ou próximo passo|Marcar como (perdida|ganha)/);
+    expect(aberta).toContain("Agendar atividade");
+    expect(aberta).toContain("Bia");
     cenario.respostas.oportunidade_detalhe = { data: detalhe({ gerencia: true, etapa: "perdida", motivo_perda: "preco", observacao: "Mais barato", proximo_passo: null, encerrado_em: "2026-11-09T13:00:00Z" }), error: null };
     const t = limpar(await abrir() as ReactElement);
-    expect(t).toContain("Reabrir (gerência)");
+    expect(t).not.toContain("Reabrir");
     expect(t).toContain("Preço: Mais barato");
     expect(t).not.toContain("Marcar como perdida");
     cenario.respostas.oportunidade_detalhe = { data: null, error: { code: "P0002" } };
@@ -157,44 +147,38 @@ describe("/crm/agenda", () => {
 });
 
 describe("ações do funil e da agenda", () => {
-  it("registrar: exige o cliente escolhido e manda os dados lidos; volta para a oportunidade", async () => {
-    expect(await destinoDe(registrarOportunidade(formulario({ origem: "loja", interesse: "Galaxy" })))).toBe("/crm?erro=cliente");
-    expect(await destinoDe(registrarOportunidade(formulario({ cliente_id: CLIENTE, origem: "pombo", interesse: "Galaxy" })))).toBe("/crm?erro=origem");
+  it("formulários antigos de criação e reatribuição voltam com o aviso de pausa e nenhuma RPC", async () => {
+    expect(await destinoDe(registrarOportunidade(formulario({ cliente_id: CLIENTE, origem: "loja", interesse: "Galaxy" })))).toBe("/crm?erro=funil_pausado");
+    expect(await destinoDe(atribuirOportunidade(formulario({ oportunidade: OP, responsavel: COLEGA, motivo: "Folga da Ana" })))).toBe(`/crm/${OP}?erro=funil_pausado`);
     expect(cenario.chamadas).toEqual([]);
-    cenario.respostas.oportunidade_registrar = { data: { id: OP, numero: 9, repetida: false }, error: null };
-    expect(await destinoDe(registrarOportunidade(formulario({ cliente_id: CLIENTE, origem: "whatsapp", interesse: "Galaxy A15", valor_estimado: "1.499,00",
-      chave: "form:00000000-0000-4000-8000-000000000009" })))).toBe(`/crm/${OP}?ok=registrada`);
-    expect(cenario.chamadas[0]).toEqual({ nome: "oportunidade_registrar", argumentos: { p_cliente: CLIENTE, p_dados: { origem: "whatsapp", interesse: "Galaxy A15", valor_estimado: 149_900 },
-      p_chave: "form:00000000-0000-4000-8000-000000000009" } });
   });
 
-  it("mover: perdida pede motivo (outro pede observação); ganha manda a venda; etapa aberta manda o próximo passo; reabrir manda o motivo", async () => {
-    expect(await destinoDe(moverOportunidade(formulario({ oportunidade: OP, etapa: "perdida" })))).toBe(`/crm/${OP}?erro=motivo_perda`);
-    expect(await destinoDe(moverOportunidade(formulario({ oportunidade: OP, etapa: "perdida", motivo_perda: "outro", observacao: "x" })))).toBe(`/crm/${OP}?erro=motivo_perda`);
-    expect(await destinoDe(moverOportunidade(formulario({ oportunidade: OP, etapa: "perdida", motivo_perda: "preco", observacao: "Mais barato" })))).toBe(`/crm/${OP}?ok=movida`);
-    expect(await destinoDe(moverOportunidade(formulario({ oportunidade: OP, etapa: "ganha", venda: VENDA })))).toBe(`/crm/${OP}?ok=movida`);
-    expect(await destinoDe(moverOportunidade(formulario({ oportunidade: OP, etapa: "contato", proximo_passo: "Ligar", proximo_passo_em: "2026-11-12T10:00" })))).toBe(`/crm/${OP}?ok=movida`);
-    expect(await destinoDe(moverOportunidade(formulario({ oportunidade: OP, etapa: "negociacao", motivo: "Cliente voltou" })))).toBe(`/crm/${OP}?ok=movida`);
-    expect(cenario.chamadas.map((c) => [c.argumentos.p_etapa, c.argumentos.p_dados])).toEqual([
-      ["perdida", { motivo_perda: "preco", observacao: "Mais barato" }], ["ganha", { venda: VENDA }],
-      ["contato", { proximo_passo: "Ligar", proximo_passo_em: "2026-11-12T10:00:00-03:00" }], ["negociacao", { motivo: "Cliente voltou" }],
-    ]);
-    cenario.respostas.oportunidade_mover = { data: null, error: { code: "42501", message: "Reabrir oportunidade é da gerência" } };
-    expect(await destinoDe(moverOportunidade(formulario({ oportunidade: OP, etapa: "contato", voltar: "funil" })))).toBe("/crm?erro=encerrada");
-    expect(await destinoDe(moverOportunidade(formulario({ oportunidade: OP, etapa: "voando" })))).toBe("/crm?erro=dados");
+  it.each(["contato", "proposta", "negociacao", "ganha", "perdida", "novo"])("a ação antiga de etapa %s não grava nem altera o próximo passo", async (etapa) => {
+    const dados = formulario({ oportunidade: OP, etapa, venda: VENDA, motivo_perda: "preco", motivo: "Cliente voltou",
+      proximo_passo: "Ligar", proximo_passo_em: "2026-11-12T10:00" });
+    expect(await destinoDe(moverOportunidade(dados))).toBe(`/crm/${OP}?erro=funil_pausado`);
+    expect(cenario.chamadas).toEqual([]);
   });
 
-  it("atribuir, anotar, agendar e encerrar: validam antes e voltam para a tela de origem", async () => {
-    expect(await destinoDe(atribuirOportunidade(formulario({ oportunidade: OP, responsavel: COLEGA, motivo: "x" })))).toBe(`/crm/${OP}?erro=motivo`);
-    expect(await destinoDe(atribuirOportunidade(formulario({ oportunidade: OP, responsavel: COLEGA, motivo: "Folga da Ana" })))).toBe(`/crm/${OP}?ok=atribuida`);
+  it("encomendas mantêm suas quatro ações independentes do funil", async () => {
+    cenario.respostas.encomenda_reservar = { data: "reservada", error: null };
+    cenario.respostas.encomenda_atender = { data: true, error: null };
+    expect(await destinoDe(registrarEncomenda(formulario({ cliente: CLIENTE, chave: OP, sku: "SKU-TESTE" })))).toBe("/crm/encomendas?aviso=criada");
+    expect(await destinoDe(reservarEncomenda(formulario({ id: OP })))).toBe("/crm/encomendas?aviso=reservada");
+    expect(await destinoDe(atenderEncomenda(formulario({ id: OP })))).toBe("/vender");
+    expect(await destinoDe(encerrarEncomenda(formulario({ id: OP, confirmar: "sim" })))).toBe("/crm/encomendas?aviso=encerrada");
+    expect(cenario.chamadas.map((c) => c.nome)).toEqual(["encomenda_registrar", "encomenda_reservar", "encomenda_atender", "encomenda_encerrar"]);
+  });
+
+  it("anotar, agendar e encerrar validam antes e voltam para a tela de origem", async () => {
     expect(await destinoDe(anotarOportunidade(formulario({ oportunidade: OP, nota: "ok" })))).toBe(`/crm/${OP}?erro=nota`);
     expect(await destinoDe(anotarOportunidade(formulario({ oportunidade: OP, nota: "Ligar depois das 18h" })))).toBe(`/crm/${OP}?ok=anotada`);
     expect(await destinoDe(criarAtividade(formulario({ voltar: "agenda", tipo: "tarefa", descricao: "Vitrine", vence_em: "" })))).toBe("/crm/agenda?erro=atividade");
     expect(await destinoDe(criarAtividade(formulario({ oportunidade: OP, tipo: "ligacao", descricao: "Ligar", vence_em: "2026-11-12T09:00", responsavel: COLEGA })))).toBe(`/crm/${OP}?ok=agendada`);
     expect(await destinoDe(encerrarAtividade(formulario({ atividade: ATIV, voltar: "agenda", decisao: "feita", resultado: "ok" })))).toBe("/crm/agenda?erro=resultado");
     expect(await destinoDe(encerrarAtividade(formulario({ atividade: ATIV, voltar: "agenda", decisao: "cancelada", resultado: "Cliente desmarcou" })))).toBe("/crm/agenda?ok=cancelada");
-    expect(cenario.chamadas.map((c) => c.nome)).toEqual(["oportunidade_atribuir", "oportunidade_anotar", "atividade_criar", "atividade_encerrar"]);
-    expect(cenario.chamadas[2]?.argumentos.p_dados).toEqual({ tipo: "ligacao", descricao: "Ligar", vence_em: "2026-11-12T09:00:00-03:00", oportunidade: OP, responsavel: COLEGA });
-    expect(cenario.chamadas[3]?.argumentos).toEqual({ p_atividade: ATIV, p_feita: false, p_resultado: "Cliente desmarcou" });
+    expect(cenario.chamadas.map((c) => c.nome)).toEqual(["oportunidade_anotar", "atividade_criar", "atividade_encerrar"]);
+    expect(cenario.chamadas[1]?.argumentos.p_dados).toEqual({ tipo: "ligacao", descricao: "Ligar", vence_em: "2026-11-12T09:00:00-03:00", oportunidade: OP, responsavel: COLEGA });
+    expect(cenario.chamadas[2]?.argumentos).toEqual({ p_atividade: ATIV, p_feita: false, p_resultado: "Cliente desmarcou" });
   });
 });

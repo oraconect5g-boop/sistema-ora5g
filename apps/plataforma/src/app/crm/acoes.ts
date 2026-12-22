@@ -6,13 +6,10 @@ import { redirect } from "next/navigation";
 
 import { ehUuid } from "../../lib/acesso/regras";
 import { obterSessao } from "../../lib/acesso/sessao";
-import { ehEtapa, erroDoCrm, lerAtividade, lerOportunidade, lerProximoPasso, MOTIVOS_DE_PERDA, type ErroDoCrm } from "../../lib/crm/regras";
+import { erroDoCrm, lerAtividade, type ErroDoCrm } from "../../lib/crm/regras";
 import type { Json } from "../../lib/supabase/tipos-banco";
 
-// Funil e agenda (lote L5b). Cada ação chama UMA função do banco como a pessoa logada: o banco confere
-// crm.atender (o que é seu, na loja do turno) e crm.gerir (a loja inteira, trocar o responsável e reabrir)
-// e grava o histórico com autor e hora.
-
+// Agenda e anotações continuam a usar as permissões e o histórico do banco.
 const destino = (caminho: string, parametros: Record<string, string | null | undefined>) => {
   const busca = new URLSearchParams();
   for (const [k, v] of Object.entries(parametros)) if (v) busca.set(k, v);
@@ -35,62 +32,22 @@ const origemDe = (dados: FormData, oportunidade?: string) => {
   return oportunidade && ehUuid(oportunidade) ? `/crm/${oportunidade}` : "/crm";
 };
 
+// Formulários abertos antes da pausa também recebem o aviso.
+function informarPausa(dados: FormData): never {
+  const id = dados.get("oportunidade");
+  return voltar(origemDe(dados, ehUuid(id) ? id : undefined), "funil_pausado");
+}
+
 export async function registrarOportunidade(dados: FormData) {
-  const cliente = dados.get("cliente_id");
-  if (!ehUuid(cliente)) voltar("/crm", "cliente");
-  const lido = lerOportunidade(dados);
-  if (!lido.ok) voltar("/crm", lido.erro);
-  const { supabase } = await obterSessao({ exigirLoja: true });
-  const { data, error } = await supabase.rpc("oportunidade_registrar", { p_cliente: cliente, p_dados: lido.dados as unknown as Json, p_chave: chaveDe(dados) });
-  if (error) voltar("/crm", erroDoCrm(error));
-  const id = (data as { id?: string } | null)?.id;
-  redirect(id ? `/crm/${id}?ok=registrada` : "/crm");
+  return informarPausa(dados);
 }
 
 export async function moverOportunidade(dados: FormData) {
-  const oportunidade = dados.get("oportunidade");
-  const etapa = dados.get("etapa");
-  if (!ehUuid(oportunidade) || !ehEtapa(etapa)) voltar("/crm", "dados");
-  const volta = origemDe(dados, oportunidade);
-  const extra: Record<string, string> = {};
-  if (etapa === "perdida") {
-    const motivo = texto(dados.get("motivo_perda"));
-    const observacao = texto(dados.get("observacao"));
-    if (!Object.hasOwn(MOTIVOS_DE_PERDA, motivo) || (motivo === "outro" && observacao.length < 5) || observacao.length > 300) voltar(volta, "motivo_perda");
-    extra.motivo_perda = motivo;
-    if (observacao) extra.observacao = observacao;
-  } else if (etapa === "ganha") {
-    const venda = dados.get("venda");
-    if (typeof venda === "string" && venda !== "") {
-      if (!ehUuid(venda)) voltar(volta, "venda");
-      extra.venda = venda;
-    }
-    const observacao = texto(dados.get("observacao"));
-    if (observacao) extra.observacao = observacao.slice(0, 300);
-  } else {
-    const passo = lerProximoPasso(dados);
-    if (!passo.ok) voltar(volta, passo.erro);
-    Object.assign(extra, passo.passo);
-    const motivo = texto(dados.get("motivo"));
-    if (motivo) extra.motivo = motivo.slice(0, 200);
-  }
-  const { supabase } = await obterSessao({ exigirLoja: true });
-  const { error } = await supabase.rpc("oportunidade_mover", { p_oportunidade: oportunidade, p_etapa: etapa, p_dados: extra });
-  if (error) voltar(volta, erroDoCrm(error));
-  redirect(destino(volta, { ok: "movida" }));
+  return informarPausa(dados);
 }
 
 export async function atribuirOportunidade(dados: FormData) {
-  const oportunidade = dados.get("oportunidade");
-  const responsavel = dados.get("responsavel");
-  const motivo = texto(dados.get("motivo"));
-  if (!ehUuid(oportunidade)) voltar("/crm", "dados");
-  if (!ehUuid(responsavel)) voltar(`/crm/${oportunidade}`, "responsavel");
-  if (motivo.length < 3 || motivo.length > 200) voltar(`/crm/${oportunidade}`, "motivo");
-  const { supabase } = await obterSessao({ exigirLoja: true });
-  const { error } = await supabase.rpc("oportunidade_atribuir", { p_oportunidade: oportunidade, p_responsavel: responsavel, p_motivo: motivo });
-  if (error) voltar(`/crm/${oportunidade}`, erroDoCrm(error));
-  redirect(`/crm/${oportunidade}?ok=atribuida`);
+  return informarPausa(dados);
 }
 
 export async function anotarOportunidade(dados: FormData) {

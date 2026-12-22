@@ -18,7 +18,7 @@ import { agora } from "../../../lib/formato";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../../lib/parametros";
 import { BuscaDeCliente } from "../../clientes/BuscaDeCliente";
 import { SugestaoDaIa } from "../../ia/SugestaoDaIa";
-import { atribuir, encerrar, enviarModelo, etiquetar, registrarOportunidade, responder, transferir, vincularCliente } from "../acoes";
+import { atribuir, encerrar, enviarModelo, etiquetar, responder, transferir, vincularCliente } from "../acoes";
 import { CamposDoModelo, consentiu, type ModeloDaCaixa } from "../componentes";
 
 export const metadata: Metadata = { title: "Conversa do WhatsApp" };
@@ -29,7 +29,6 @@ const OK = {
   respondida: "Resposta na fila: o WhatsApp oficial manda em instantes.", modelo: "Modelo na fila: o WhatsApp oficial manda em instantes.",
   assumida: "A conversa agora é sua.", devolvida: "A conversa voltou para a fila da loja.", atribuida: "A conversa passou para outra pessoa.",
   transferida: "A conversa foi para a outra loja.", etiqueta: "Etiquetas atualizadas.", cliente: "Conversa ligada ao cadastro do cliente.",
-  oportunidade: "Oportunidade registrada no funil.",
 } as const;
 const hora = (iso: string | null) => (iso ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "") : "—");
 
@@ -275,15 +274,6 @@ export default async function ConversaDoWhatsApp({ params, searchParams }: {
               ))}
               {c.oportunidades.length === 0 && <li className="text-suave">Nenhuma oportunidade deste cliente.</li>}
             </ul>
-            {c.cliente && aberta && (
-              <form action={registrarOportunidade} className="mt-3 space-y-2">
-                {oculto("conversa", c.id)}{oculto("chave", `form:${randomUUID()}`)}
-                <label className="block text-sm font-medium">Nova oportunidade (origem WhatsApp{campanha ? ", com a campanha do anúncio" : ""})
-                  <input name="interesse" required minLength={3} maxLength={200} placeholder="Galaxy A15 e chip" className={campo} />
-                </label>
-                <Botao type="submit" variante="secundario">Registrar no funil</Botao>
-              </form>
-            )}
           </Cartao>
 
           {c.anteriores.length > 0 && (

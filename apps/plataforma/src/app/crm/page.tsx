@@ -1,25 +1,19 @@
-import { classeCampo as campo } from "../../componentes/estilo-de-campo";
-import { randomUUID } from "node:crypto";
-
-import { CalendarClock, Filter, Plus } from "lucide-react";
+import { CalendarClock, Filter } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { MoldeReal } from "../../componentes/MoldeReal";
-import { Aviso, Botao, BotaoLink, Cartao, FiltroSegmentado, Selo, TituloPagina } from "../../componentes/ui";
+import { Aviso, BotaoLink, Cartao, FiltroSegmentado, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
-import { ERROS_DO_CRM, ETAPAS, ETAPAS_ABERTAS, MOTIVOS_DE_PERDA, ORIGENS, type Etapa } from "../../lib/crm/regras";
+import { AVISO_FUNIL_PAUSADO, ERROS_DO_CRM, ETAPAS, ETAPAS_ABERTAS, MOTIVOS_DE_PERDA, ORIGENS, type Etapa } from "../../lib/crm/regras";
 import { brl } from "../../lib/formato";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
-import { BuscaDeCliente } from "../clientes/BuscaDeCliente";
-import { registrarOportunidade } from "./acoes";
 
 export const metadata: Metadata = { title: "Funil" };
 export const dynamic = "force-dynamic";
 
 
-const OK = { movida: "Oportunidade atualizada." } as const;
 const quando = (iso: string | null) => (iso ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "") : "—");
 
 type OportunidadeDoFunil = {
@@ -32,12 +26,10 @@ type OportunidadeDoFunil = {
 // filtrar as próprias). A origem do contato fica guardada para medir as campanhas.
 export default async function Funil({ searchParams }: { searchParams: Promise<{ ok?: ValorDeParametro; erro?: ValorDeParametro; ver?: ValorDeParametro }> }) {
   const parametros = await searchParams;
-  const ok = chaveDoCatalogo(OK, parametros.ok);
   const erro = chaveDoCatalogo(ERROS_DO_CRM, parametros.erro);
   const sessao = await obterSessao({ exigirLoja: true });
   const { supabase, usuario, situacao } = sessao;
   const atende = permite(sessao, "crm.atender");
-  const buscaCliente = permite(sessao, "cliente.buscar");
   if (!atende) return <MoldeReal sessao={sessao}><TituloPagina titulo="Funil de oportunidades" /><Aviso tom="aviso">Seu papel não atende clientes nesta loja.</Aviso></MoldeReal>;
   const funil = await supabase.rpc("crm_funil");
   if (funil.error) throw new FalhaDoServico("crm_funil");
@@ -53,35 +45,14 @@ export default async function Funil({ searchParams }: { searchParams: Promise<{ 
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Funil de oportunidades"
         subtitulo={`${abertas.length} em andamento${atrasadas ? `, ${atrasadas} com o próximo passo atrasado` : ""}. Cada mudança fica no histórico com quem fez e quando.`}
         acao={<BotaoLink href="/crm/agenda" tamanho="sm" variante="secundario"><CalendarClock aria-hidden className="size-4" /> Agenda</BotaoLink>} />
-      {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
-      {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DO_CRM[erro]}</Aviso>}
+      <Aviso tom="aviso" className="mt-4">{AVISO_FUNIL_PAUSADO}</Aviso>
+      {erro && erro !== "funil_pausado" && <Aviso tom="perigo" className="mt-4">{ERROS_DO_CRM[erro]}</Aviso>}
       {gerencia && (
         <div className="mt-4"><FiltroSegmentado rotulo="Mostrar" opcoes={[
           { href: "/crm", rotulo: "Da loja", ativo: !soMinhas, contagem: oportunidades.length },
           { href: "/crm?ver=minhas", rotulo: "Minhas", ativo: soMinhas },
         ]} /></div>
       )}
-
-      <details className="mt-4 rounded-xl border border-borda bg-white px-3 py-2">
-        <summary className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-semibold text-acao"><Plus aria-hidden className="size-4" /> Nova oportunidade</summary>
-        {buscaCliente ? (
-          <form action={registrarOportunidade} className="mt-2 space-y-3">
-            <input type="hidden" name="chave" value={`form:${randomUUID()}`} />
-            <div className="space-y-1"><p className="text-sm font-medium">Cliente (CPF ou telefone completos; cadastre antes se for novo)</p><BuscaDeCliente modo="escolher" /></div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-sm font-medium">De onde veio<select name="origem" required defaultValue="" className={campo}>
-                <option value="" disabled>escolha</option>{Object.entries(ORIGENS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-              <label className="block text-sm font-medium">Campanha (opcional)<input name="campanha" maxLength={120} placeholder="Black Friday" className={campo} /></label>
-              <label className="block text-sm font-medium sm:col-span-2">Interesse<input name="interesse" required minLength={3} maxLength={200} placeholder="Galaxy A15 e chip" className={campo} /></label>
-              <label className="block text-sm font-medium">Valor estimado (R$, opcional)<input name="valor_estimado" inputMode="decimal" placeholder="1.299,90" className={campo} /></label>
-              <span />
-              <label className="block text-sm font-medium">Próximo passo (opcional)<input name="proximo_passo" maxLength={200} placeholder="Ligar para mostrar o aparelho" className={campo} /></label>
-              <label className="block text-sm font-medium">Quando<input name="proximo_passo_em" type="datetime-local" className={campo} /></label>
-            </div>
-            <Botao type="submit">Registrar oportunidade</Botao>
-          </form>
-        ) : <p className="mt-2 text-sm text-suave">Seu papel não busca clientes nesta loja.</p>}
-      </details>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {ETAPAS_ABERTAS.map((etapa) => {
