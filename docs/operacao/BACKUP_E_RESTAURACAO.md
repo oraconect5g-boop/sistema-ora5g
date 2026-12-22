@@ -73,3 +73,9 @@ A decisão D-044/D-027 de 14/12 prevê uma cópia por noite e retenção local d
 **Fotos.** `ORA_HML_BASE` seleciona a base que contém `plataforma/apps/worker`. O executor lê a configuração de Storage do worker nessa cópia e aceita HTTPS. O ensaio requer Python 3 para conferir o manifesto. A restauração produz arquivos locais. O envio dos arquivos a um Storage externo e a autorização para ligar as rotinas são etapas posteriores.
 
 **Repetição do ensaio.** Use as duas rotinas de backup na ordem indicada e depois o verificador com `tudo`. Aponte todas as origens e destinos para o ambiente isolado antes da execução. O pacote de evidências de 19/12 contém os dois ensaios reproduzíveis com dados fictícios.
+
+## Localizar o último par íntegro
+
+Use `bash deploy/homologacao/testar-restauracao.sh conferir-ultimo-par` na raiz da aplicação. O comando lê os arquivos locais em `ORA_BACKUP_DIR` ou, por padrão, em `$HOME/backups`. Confere os hashes do dump, das contagens e das fotos, o manifesto conjunto e a ausência de uma cópia de fotos em andamento. O resultado identifica a geração selecionada e quantas mais recentes falharam. Cópias antigas sem hash das contagens continuam disponíveis para análise manual.
+
+O código de saída é 0 quando existe um par íntegro, 1 quando todos divergem e 2 quando falta uma geração. A restauração do banco e o confronto com os objetos do Storage continuam sendo etapas distintas do ensaio `tudo`. O comando de conferência não abre conexão com banco ou Storage e não aciona o agendamento.

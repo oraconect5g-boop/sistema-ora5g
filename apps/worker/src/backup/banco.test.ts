@@ -310,6 +310,22 @@ describe("testar-restauracao.sh tudo", () => {
     expect(trocado.saida).toContain("1 sem arquivo e 1 sem objeto no banco");
   }, 60_000);
 
+  it("confere o par local mais recente íntegro sem abrir banco e aponta geração posterior incompleta", () => {
+    const { pasta } = prepararConjunto();
+    const base = join(raiz, "backups", "banco");
+    writeFileSync(join(base, "banco-2999-01-01-101000000000000.dump"), "incompleto");
+    const antes = comandos();
+    const resultado = rodar("testar-restauracao.sh", ["conferir-ultimo-par"]);
+    expect(resultado.status, resultado.saida).toBe(0);
+    expect(resultado.saida).toContain("Gerações mais recentes descartadas: 1");
+    expect(comandos()).toBe(antes);
+    appendFileSync(join(pasta, "os", "peça.png"), "x");
+    const falha = rodar("testar-restauracao.sh", ["conferir-ultimo-par"]);
+    expect(falha.status).toBe(1);
+    expect(falha.saida).toContain("Nenhum par local íntegro");
+    expect(comandos()).toBe(antes);
+  }, 60_000);
+
   it("reprova fotos de outro dia, uma tentativa parcial e geração sem vínculo antes de restaurar o banco", () => {
     const { pasta } = prepararConjunto();
     renameSync(pasta, join(dirname(pasta), "2000-01-01"));

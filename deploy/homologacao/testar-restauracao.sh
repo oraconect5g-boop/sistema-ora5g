@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ensaio de restauração das cópias LOCAIS (ORA-QUAL-005). Nunca grava nada no Supabase nem no Storage.
-#   bash deploy/homologacao/testar-restauracao.sh [fotos|banco|tudo]  (padrão: geração conjunta com inventário conciliado)
+#   bash deploy/homologacao/testar-restauracao.sh [fotos|banco|tudo|conferir-ultimo-par]  (padrão: geração conjunta com inventário conciliado)
 # Fotos: confere a cópia mais recente de ~/backups/fotos contra o manifesto (o sha256 de cada arquivo), restaura numa
 # pasta temporária e compara byte a byte; a pasta temporária é apagada no fim.
 # Banco: restaura a cópia mais recente de ~/backups/banco num Postgres de TESTE, dado por ORA_RESTAURO_DB_URL (no ambiente
@@ -91,6 +91,32 @@ testar_fotos() {
   echo "fotos: CONFERE."
 }
 
+conferir_arquivos_do_banco() {
+  local dump="$1" pasta
+  pasta="$(dirname -- "$dump")"
+  local base_contagem
+  base_contagem="$(basename -- "${dump%.dump}.contagens.tsv")"
+  # O primeiro registro deve autenticar o dump escolhido. Cópias antigas têm apenas essa linha.
+  if ! awk -v dump="${dump##*/}" -v contagens="$base_contagem" '
+    $1 !~ /^[0-9a-f]{64}$/ { invalido=1; next }
+    NR == 1 && NF == 2 && $2 == dump { primeiro=1; next }
+    NR == 2 && NF == 2 && $2 == contagens { next }
+    { invalido=1 } END { exit (!primeiro || invalido) }
+  ' "$dump.sha256" || ! awk -F '\t' -v nomes="${PRINCIPAIS[*]}" '
+    BEGIN { total=split(nomes, lista, " "); for(i=1;i<=total;i++) falta[lista[i]]=1 }
+    NF!=2 || !($1 in falta) || $2 !~ /^[0-9]+$/ { invalido=1 }
+    { delete falta[$1] } END { exit (invalido || NR != total) }
+  ' "${dump%.dump}.contagens.tsv"; then
+    echo "banco: NÃO CONFERE: manifesto ou contagens incompletas."
+    return 1
+  fi
+  if ! (cd "$pasta" && sha256sum --check --quiet -- "${dump##*/}.sha256" > /dev/null 2>&1); then
+    echo "banco: NÃO CONFERE: o sha256 da cópia não bate com o gravado no backup (cópia corrompida)."
+    return 1
+  fi
+  echo "banco: sha256 da cópia confere."
+}
+
 testar_banco() {
   local pasta="$BACKUP/banco" dump="${1:-}" d url_restauro url_origem baixo p faltando=() vazio log tabela linhas restaurado diferentes=0 inicio
   local -A ALVO=() ORIGEM=()
@@ -153,27 +179,7 @@ testar_banco() {
   fi
 
   echo "banco: a cópia ${dump##*/}"
-  local base_contagem
-  base_contagem="$(basename -- "${dump%.dump}.contagens.tsv")"
-  # O primeiro registro deve autenticar o dump escolhido. Cópias antigas têm apenas essa linha.
-  if ! awk -v dump="${dump##*/}" -v contagens="$base_contagem" '
-    $1 !~ /^[0-9a-f]{64}$/ { invalido=1; next }
-    NR == 1 && NF == 2 && $2 == dump { primeiro=1; next }
-    NR == 2 && NF == 2 && $2 == contagens { next }
-    { invalido=1 } END { exit (!primeiro || invalido) }
-  ' "$dump.sha256" || ! awk -F '\t' -v nomes="${PRINCIPAIS[*]}" '
-    BEGIN { total=split(nomes, lista, " "); for(i=1;i<=total;i++) falta[lista[i]]=1 }
-    NF!=2 || !($1 in falta) || $2 !~ /^[0-9]+$/ { invalido=1 }
-    { delete falta[$1] } END { exit (invalido || NR != total) }
-  ' "${dump%.dump}.contagens.tsv"; then
-    echo "banco: NÃO CONFERE: manifesto ou contagens incompletas."
-    return 1
-  fi
-  if ! (cd "$pasta" && sha256sum --check --quiet -- "${dump##*/}.sha256" > /dev/null 2>&1); then
-    echo "banco: NÃO CONFERE: o sha256 da cópia não bate com o gravado no backup (cópia corrompida)."
-    return 1
-  fi
-  echo "banco: sha256 da cópia confere."
+  conferir_arquivos_do_banco "$dump" || return 1
   export PGHOST="${ALVO[PGHOST]}" PGPORT="${ALVO[PGPORT]}" PGUSER="${ALVO[PGUSER]}" PGDATABASE="${ALVO[PGDATABASE]}" PGSSLMODE="${ALVO[PGSSLMODE]}"
   if [ -n "${ALVO[PGPASSWORD]}" ]; then export PGPASSWORD="${ALVO[PGPASSWORD]}"; fi
   vazio="$("$PSQL" -XAtq --no-password -v ON_ERROR_STOP=1 -c "select (select count(*) from pg_namespace where nspname !~ '^pg_' and nspname not in ('information_schema', 'public')) + (select count(*) from pg_class where relnamespace = to_regnamespace('public')) + (select count(*) from pg_proc where pronamespace = to_regnamespace('public')) + (select count(*) from pg_type where typnamespace = to_regnamespace('public'))" 2>&1 < /dev/null || true)"
@@ -219,7 +225,43 @@ testar_banco() {
   echo "banco: CONFERE (tempo da restauração: $((SECONDS - inicio)) s)."
 }
 
+# Esta leitura pode ser feita sem credenciais nem destino de restauro. O operador vê se
+# a geração escolhida é anterior à mais recente; o ensaio padrão continua exigindo a última.
+conferir_ultimo_par() {
+  local arquivos=("$BACKUP"/banco/banco-*.dump) i dump nome dia pasta par anterior=0
+  local encontrou=0
+  for ((i=${#arquivos[@]}-1; i>=0; i--)); do
+    dump="${arquivos[i]}"
+    nome="${dump##*/}"
+    [[ "$nome" =~ ^banco-([0-9]{4}-[0-9]{2}-[0-9]{2})-[0-9]{4,15}\.dump$ ]] || continue
+    dia="${BASH_REMATCH[1]}"
+    encontrou=1
+    pasta="$BACKUP/fotos/$dia"
+    par="${dump%.dump}.conjunto.sha256"
+    if [[ -f "$dump" && ! -L "$dump" && -f "$dump.sha256" && ! -L "$dump.sha256" &&
+          -f "${dump%.dump}.contagens.tsv" && ! -L "${dump%.dump}.contagens.tsv" && -f "$par" && ! -L "$par" &&
+          -d "$pasta" && ! -L "$pasta" && -f "$pasta/manifesto.tsv" && ! -L "$pasta/manifesto.tsv" &&
+          ! -e "$pasta.parcial" ]] &&
+       assinatura_conjunto "$dump" "$pasta" | cmp -s -- "$par" - &&
+       awk 'END { exit (NR != 2) }' "$dump.sha256" &&
+       conferir_arquivos_do_banco "$dump" &&
+       python3 "$(dirname -- "$0")/conferir-manifesto-fotos.py" "$pasta" &&
+       [[ ! -e "$pasta.parcial" ]] &&
+       assinatura_conjunto "$dump" "$pasta" | cmp -s -- "$par" -; then
+      echo "Par local íntegro: $nome. Gerações mais recentes descartadas: $anterior."
+      echo "Restauração do banco e conciliação com storage.objects requerem o ensaio separado."
+      return 0
+    fi
+    echo "Geração não selecionada: $nome (incompleta ou divergente)." >&2
+    anterior=$((anterior+1))
+  done
+  if [ "$encontrou" = 0 ]; then echo "Nenhuma geração encontrada na pasta de backup."; return 2; fi
+  echo "Nenhum par local íntegro encontrado."
+  return 1
+}
+
 case "$PARTE" in
+  conferir-ultimo-par) conferir_ultimo_par ;;
   fotos) testar_fotos ;;
   banco) testar_banco ;;
   tudo)
@@ -241,5 +283,5 @@ case "$PARTE" in
     testar_banco "$dump"
     echo "conjunto: CONFERE (${dump##*/})."
     ;;
-  *) echo "Uso: bash $0 [fotos|banco|tudo]" >&2; exit 2 ;;
+  *) echo "Uso: bash $0 [fotos|banco|tudo|conferir-ultimo-par]" >&2; exit 2 ;;
 esac
