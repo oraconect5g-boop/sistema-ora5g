@@ -368,6 +368,9 @@ it("a busca superior reconsulta sem alterar estoque e distingue resultado vazio,
   dados.set("busca", "a");
   expect((await buscar()).mensagem).toContain("dois caracteres");
   expect(cenario.chamadas).toEqual([]);
+  dados.set("busca", "7");
+  expect((await buscar()).mensagem).toContain("Nenhuma transferência");
+  expect(cenario.chamadas.pop()).toEqual(["transferencias_buscar", { p_termo: "7" }]);
   dados.set("busca", "352099 001700021");
   expect((await buscar()).mensagem).toContain("Nenhuma transferência");
   expect(cenario.chamadas).toEqual([["transferencias_buscar", { p_termo: "352099001700021" }]]);

@@ -239,7 +239,11 @@ describe("pedido interno de aparelho", () => {
     const primeiro = await imeiDe(itens.a1);
     const buscar = (s: Sessao, termo: string) => comoUsuario(db, s, async () =>
       (await db.query<{ numero: number }>("select numero from public.transferencias_buscar($1)", [termo])).rows);
-    for (const termo of [primeiro, segundo, "Galaxy"]) expect(await buscar(destino, termo)).toHaveLength(1);
+    const localizadas = await buscar(destino, primeiro);
+    expect(localizadas).toHaveLength(1);
+    const numero = String(localizadas[0]!.numero);
+    for (const termo of [numero, segundo, "Galaxy"]) expect(await buscar(destino, termo)).toEqual(localizadas);
+    expect(await buscar(destino, "a")).toEqual([]);
     expect(await buscar(terceira, segundo)).toEqual([]);
     const antes = await saldo(ids.lojaB, cat.aparelho);
     for (let repeticao = 0; repeticao < 2; repeticao++) {

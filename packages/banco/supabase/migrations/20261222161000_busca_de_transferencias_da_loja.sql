@@ -11,7 +11,8 @@ language sql stable security definer set search_path = '' as $$
   join public.variantes v on v.id=t.variante_id
   join public.produtos p on p.id=v.produto_id
   left join public.transferencia_remessas r on r.id=t.remessa_id
-  where length(a.busca) between 2 and 60 and public.tem_permissao('estoque.consultar',a.unidade)
+  where public.tem_permissao('estoque.consultar',a.unidade)
+    and (length(a.busca) between 2 and 60 or (a.busca ~ '^[0-9]$' and a.busca in (t.numero::text,r.numero::text)))
     and (strpos(lower(p.nome), lower(a.busca))>0 or strpos(lower(v.nome), lower(a.busca))>0
       or lower(v.sku)=lower(a.busca) or v.codigo_barras=a.busca or t.numero::text=a.busca or r.numero::text=a.busca
       or (a.busca ~ '^([0-9]{15}|[0-9]{19,20})$' and exists (

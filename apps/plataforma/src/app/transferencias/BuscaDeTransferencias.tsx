@@ -11,8 +11,8 @@ export function BuscaDeTransferencias() {
   const [resultado, buscar, pendente] = useActionState(buscarTransferencias, { itens: [], mensagem: "" });
   return <div className="my-4">
     <form action={buscar} role="search" aria-label="Transferências por produto ou código" className="flex flex-wrap items-end gap-2">
-      <label className="text-sm font-medium" htmlFor="busca-transferencias">Produto, SKU, IMEI ou ICCID
-        <input id="busca-transferencias" name="busca" required minLength={2} maxLength={60} autoComplete="off" className={classeCampo} />
+      <label className="text-sm font-medium" htmlFor="busca-transferencias">Produto, SKU, IMEI, ICCID ou número da transferência ou remessa
+        <input id="busca-transferencias" name="busca" required maxLength={60} autoComplete="off" className={classeCampo} />
       </label>
       <button type="submit" disabled={pendente} className="min-h-11 rounded-botao border px-3 text-sm font-semibold">{pendente ? "Buscando…" : "Buscar transferências"}</button>
       <LerCodigo alvo="busca-transferencias" />

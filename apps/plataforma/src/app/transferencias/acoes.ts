@@ -29,7 +29,7 @@ export type BuscaDeTransferencias = {
 
 export async function buscarTransferencias(_anterior: BuscaDeTransferencias, dados: FormData): Promise<BuscaDeTransferencias> {
   const termo = termoDaBusca(texto(dados, "busca", 60));
-  if (termo.length < 2) return { itens: [], mensagem: "Digite ao menos dois caracteres." };
+  if (termo.length < 2 && !/^[0-9]$/.test(termo)) return { itens: [], mensagem: "Digite o número da transferência ou ao menos dois caracteres." };
   const { supabase } = await obterSessao({ exigirLoja: true });
   const { data, error } = await supabase.rpc("transferencias_buscar", { p_termo: identificadorDigitado(termo) ?? termo });
   if (error) return { itens: [], mensagem: "Busca indisponível. Tente novamente ou procure pelo número." };
