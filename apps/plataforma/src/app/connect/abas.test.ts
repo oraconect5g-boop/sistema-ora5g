@@ -709,12 +709,15 @@ describe("para onde cada formulário volta", () => {
     for (const [k, v] of Object.entries(campos)) dados.set(k, v);
     return acao(dados);
   };
+  const ATIVACAO = { tipo: "ativacao", plano: "1718", metodo: "LINK", ddd: "41", esim: "on",
+    documento: "000.000.001-91", nome: "Cliente fictício", data_nascimento: "1990-10-12", cep: "80000-000",
+    id_cidade: "4106902", rua: "Rua Fictícia", numero_endereco: "1", bairro: "Centro" };
   const RECARGA = { tipo: "recarga", linha: "(41) 99999-8888", plano: "1718", metodo: "LINK" };
 
   it("o erro volta para a aba do formulário; a operação registrada vai para Operações do dia", async () => {
     await expect(enviar(registrarOperacao, { ...RECARGA, linha: "123" })).rejects.toThrow("redirecionou para /connect/recarga?erro=linha");
     await expect(enviar(registrarOperacao, { tipo: "portabilidade", linha: "41999998888", linha_doadora: "1", operadora: "1" })).rejects.toThrow("redirecionou para /connect/portabilidade?erro=linha");
-    await expect(enviar(registrarOperacao, { tipo: "ativacao", plano: "1718", metodo: "LINK", ddd: "41", esim: "on", documento: "123" })).rejects.toThrow("redirecionou para /connect/ativar?erro=documento");
+    await expect(enviar(registrarOperacao, { tipo: "ativacao", plano: "1718", metodo: "LINK", ddd: "41", esim: "on", documento: "123", nome: "Cliente fictício" })).rejects.toThrow("redirecionou para /connect/ativar?erro=documento");
     await expect(enviar(registrarOperacao, { tipo: "outra" })).rejects.toThrow("redirecionou para /connect?erro=dados");
     expect(cenario.rpc).toEqual([]);
     cenario.erroDaRpc = { code: "OR012" };
@@ -725,7 +728,7 @@ describe("para onde cada formulário volta", () => {
   });
 
   it.each([
-    { aba: "ativar", campos: { tipo: "ativacao", plano: "1718", metodo: "LINK", ddd: "41", esim: "on", documento: "000.000.001-91", nome: "Cliente fictício" } },
+    { aba: "ativar", campos: ATIVACAO },
     { aba: "portabilidade", campos: { tipo: "portabilidade", linha: "41999998888", linha_doadora: "41999997777", operadora: "1", metodo: "LINK" } },
     { aba: "recarga", campos: RECARGA },
   ])("preserva a chave de $aba ao repetir o mesmo formulário após falha da RPC", async ({ aba, campos }) => {
@@ -746,7 +749,7 @@ describe("para onde cada formulário volta", () => {
   it("T3e: as três operações voltam abertas com âncora apenas quando o banco devolve UUID", async () => {
     const id = "00000000-0000-4000-8000-0000000000c1";
     cenario.idRegistrado = id;
-    const ativacao = { tipo: "ativacao", plano: "1718", metodo: "LINK", ddd: "41", esim: "on", documento: "000.000.001-91", nome: "Cliente fictício" };
+    const ativacao = ATIVACAO;
     const portabilidade = { tipo: "portabilidade", linha: "41999998888", linha_doadora: "41999997777", operadora: "1" };
     await expect(enviar(registrarOperacao, ativacao)).rejects.toThrow(`redirecionou para /connect?ok=registrada&op=${id}#op-${id}`);
     await expect(enviar(registrarOperacao, portabilidade)).rejects.toThrow(`redirecionou para /connect?ok=registrada&op=${id}#op-${id}`);
