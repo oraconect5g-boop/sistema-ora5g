@@ -20,6 +20,7 @@ export const dynamic = "force-dynamic";
 const OK: Record<string, string> = { posto: "Item no carrinho.", tirado: "Item tirado do carrinho." };
 const ERROS: Record<string, string> = {
   item: "Não deu para pôr este item no carrinho. Volte ao produto e tente de novo.",
+  tirar: "O item não está nessa posição. Confira o carrinho antes de tentar de novo.",
   cheio: `O carrinho leva até ${UNIDADES_NO_CARRINHO} unidades. Reserve este pedido e faça outro depois.`,
   outra_loja: "O carrinho é de uma loja só (a de retirada). Quer trocar de loja? O carrinho recomeça com este item.",
 };

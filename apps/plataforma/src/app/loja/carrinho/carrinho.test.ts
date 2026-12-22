@@ -22,7 +22,10 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (n: string) => (cenario.cookies.has(n) ? { name: n, value: cenario.cookies.get(n) } : undefined),
     set: (n: string, v: string) => { cenario.cookies.set(n, v); },
-    delete: (n: string) => { cenario.cookies.delete(n); },
+    delete: (alvo: string | { name: string; path?: string }) => {
+      // Um cookie gravado em /loja só é removido pela expiração nesse mesmo caminho.
+      if (typeof alvo !== "string" && alvo.path === "/loja") cenario.cookies.delete(alvo.name);
+    },
   }),
 }));
 vi.mock("../../../lib/supabase/servidor", () => ({
@@ -86,6 +89,18 @@ describe("o carrinho (ações)", () => {
     await expect(tirarDoCarrinho(formulario({ indice: "0" }))).rejects.toThrow("ok=tirado");
     expect(carrinho()).toBeUndefined();
     await expect(adicionarAoCarrinho(formulario({ produto: "1 or 1=1", variante: CAPA, loja: LOJA }))).rejects.toThrow("erro=item");
+  });
+
+  it("a remoção sem posição válida preserva o carrinho e informa a recusa", async () => {
+    const original = escreverCarrinho({ loja: LOJA, itens: [{ produto: PRODUTO, variante: CAPA }] });
+    cenario.cookies.set(COOKIE_DO_CARRINHO, original);
+    const posicoes = [{}, { indice: "" }, { indice: "1" }, { indice: "0.5" }, { indice: "x" }];
+    for (const posicao of posicoes) {
+      const dados = new FormData();
+      if (posicao.indice !== undefined) dados.set("indice", posicao.indice);
+      await expect(tirarDoCarrinho(dados)).rejects.toThrow("erro=tirar");
+      expect(carrinho()).toBe(original);
+    }
   });
 
   it("o pedido: o carrinho inteiro vai ao banco de uma vez e o carrinho esvazia; o erro do banco volta com o que foi digitado", async () => {

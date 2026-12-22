@@ -20,7 +20,7 @@ import { clienteSupabaseServidor } from "../../../lib/supabase/servidor";
 const DOIS_DIAS = 2 * 86_400;
 async function gravarCarrinho(valor: ReturnType<typeof lerCarrinho>) {
   const pote = await cookies();
-  if (valor.itens.length === 0) pote.delete(COOKIE_DO_CARRINHO);
+  if (valor.itens.length === 0) pote.delete({ name: COOKIE_DO_CARRINHO, path: "/loja" });
   else pote.set(COOKIE_DO_CARRINHO, escreverCarrinho(valor), { path: "/loja", sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production", maxAge: DOIS_DIAS });
 }
 
@@ -40,8 +40,12 @@ export async function adicionarAoCarrinho(dados: FormData) {
 }
 
 export async function tirarDoCarrinho(dados: FormData) {
-  const indice = Number(dados.get("indice"));
-  await gravarCarrinho(semOItem(lerCarrinho((await cookies()).get(COOKIE_DO_CARRINHO)?.value), indice));
+  const posicao = dados.get("indice");
+  if (typeof posicao !== "string" || !/^\d+$/.test(posicao)) redirect("/loja/carrinho?erro=tirar");
+  const atual = lerCarrinho((await cookies()).get(COOKIE_DO_CARRINHO)?.value);
+  const restante = semOItem(atual, Number(posicao));
+  if (restante === atual) redirect("/loja/carrinho?erro=tirar");
+  await gravarCarrinho(restante);
   redirect("/loja/carrinho?ok=tirado");
 }
 
