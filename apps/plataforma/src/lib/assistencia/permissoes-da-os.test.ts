@@ -13,19 +13,28 @@ describe("unidades de estoque que podem receber o estorno de uma OS aberta", () 
 
   it("o técnico responsável só recebe a opção para peças da assistência em que atua", async () => {
     const consulta = vi.fn(async () => true);
-    expect(await unidadesParaEstorno(pecas, "atual", { tecnico: true, gerencia: false }, consulta)).toEqual(new Set(["atual"]));
+    expect(await unidadesParaEstorno(pecas, "atual", { tecnico: true, gerencia: false }, consulta)).toEqual({ permitidas: new Set(["atual"]), indisponiveis: new Set() });
     expect(consulta).not.toHaveBeenCalled();
   });
 
   it("a gerência da OS só recebe a opção na assistência anterior se puder geri-la", async () => {
     const consulta = vi.fn(async (unidade: string) => unidade === "anterior");
-    expect(await unidadesParaEstorno(pecas, "atual", { tecnico: false, gerencia: true }, consulta)).toEqual(new Set(["atual", "anterior"]));
+    expect(await unidadesParaEstorno(pecas, "atual", { tecnico: false, gerencia: true }, consulta)).toEqual({ permitidas: new Set(["atual", "anterior"]), indisponiveis: new Set() });
     expect(consulta.mock.calls.map(([unidade]) => unidade).sort()).toEqual(["anterior", "outra"]);
+  });
+
+  it("uma consulta indisponível só bloqueia a respectiva unidade e mantém o erro distinto da recusa", async () => {
+    const avaliar = async (unidade: string) => {
+      if (unidade === "anterior") throw new Error("rede indisponível");
+      return false;
+    };
+    const consulta = await unidadesParaEstorno(pecas, "atual", { tecnico: false, gerencia: true }, avaliar);
+    expect(consulta).toEqual({ permitidas: new Set(["atual"]), indisponiveis: new Set(["anterior"]) });
   });
 
   it("um leitor não recebe opção de estorno em nenhuma unidade", async () => {
     const consulta = vi.fn(async () => true);
-    expect(await unidadesParaEstorno(pecas, "atual", { tecnico: false, gerencia: false }, consulta)).toEqual(new Set());
+    expect(await unidadesParaEstorno(pecas, "atual", { tecnico: false, gerencia: false }, consulta)).toEqual({ permitidas: new Set(), indisponiveis: new Set() });
     expect(consulta).not.toHaveBeenCalled();
   });
 });

@@ -58,6 +58,7 @@ const supabase = {
   rpc: async (nome: string, argumentos: Record<string, unknown> = {}) => {
     if (nome === "tem_permissao") {
       const unidade = String(argumentos.p_unidade ?? cenario.unidade);
+      if (cenario.respostas["permissao:" + unidade]) return cenario.respostas["permissao:" + unidade];
       const permissoes = unidade === cenario.unidade ? cenario.permissoes : cenario.permissoesPorUnidade.get(unidade);
       return { data: permissoes?.has(String(argumentos.p_permissao)) ?? false, error: null };
     }
@@ -462,6 +463,26 @@ describe("orçamento na OS (L12b)", () => {
     expect(t).not.toContain("Registrar peça usada");
   });
 
+  it("a OS encerrada da base antiga mantém o histórico sem presumir uma troca de técnico", async () => {
+    cenario.unidade = LOJA;
+    cenario.permissoes = new Set(["os.abrir", "os.gerir"]);
+    const encerrada = { situacao: "devolvida", local: "com_cliente", servico: "aprovado",
+      encerrada_em: "2026-11-15T10:00:00Z", motivo_encerramento: "Cliente desistiu", assistencia_id: ASSISTENCIA };
+    cenario.tabelas.ordens_servico = [os({ ...encerrada, tecnico_responsavel_id: null, orcamento_do_responsavel: false })];
+    cenario.tabelas.os_orcamentos = [orcamento({ situacao: "aprovado" })];
+    for (const semIndicador of [false, true]) {
+      if (semIndicador) cenario.semColunas.add("orcamento_do_responsavel");
+      const historico = await tela();
+      expect(historico).toContain("Orçamento nº 3");
+      expect(historico).not.toContain("atribuição anterior");
+      expect(historico).not.toContain("vínculo do último orçamento");
+      expect(historico).not.toContain("Registrar o orçamento");
+    }
+    cenario.semColunas.clear();
+    cenario.tabelas.ordens_servico = [os({ ...encerrada, tecnico_responsavel_id: EU, orcamento_do_responsavel: false })];
+    expect(await tela()).toContain("O histórico não confirma o vínculo do último orçamento");
+  });
+
   it("as ações do orçamento mandam ao banco o que foi lido e voltam com a mensagem certa", async () => {
     const chave = "00000000-0000-4000-8000-00000000f101";
     cenario.respostas.os_orcar = { data: { id: ORC, numero: 3, repetida: false }, error: null };
@@ -664,6 +685,22 @@ describe("peças da assistência na OS (L12d)", () => {
     expect(await tela()).not.toContain("Devolver ao estoque");
     cenario.permissoesPorUnidade.set(anterior, new Set(["os.gerir"]));
     expect(await tela()).toContain("Devolver ao estoque (não foi usada)");
+  });
+
+  it("a falha na permissão da origem é visível e não oferece devolver a peça daquela unidade", async () => {
+    const anterior = "00000000-0000-4000-8000-0000000000de";
+    comOTecnico();
+    cenario.tabelas.os_pecas = [peca({ unidade_id: anterior })];
+    cenario.unidade = LOJA;
+    cenario.permissoes = new Set(["os.abrir", "os.gerir"]);
+    cenario.respostas["permissao:" + anterior] = { data: null, error: { code: "57014" } };
+    const falha = await tela();
+    expect(falha).toContain("Não foi possível conferir a permissão de devolução desta peça");
+    expect(falha).not.toContain("Devolver ao estoque (não foi usada)");
+    delete cenario.respostas["permissao:" + anterior];
+    const negada = await tela();
+    expect(negada).not.toContain("Não foi possível conferir a permissão");
+    expect(negada).not.toContain("Devolver ao estoque (não foi usada)");
   });
 
   it("as ações: a peça pelo SKU (sem diferença de maiúsculas), a quantidade e os erros do banco; a devolução com o motivo", async () => {

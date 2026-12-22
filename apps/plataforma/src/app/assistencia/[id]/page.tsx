@@ -88,7 +88,7 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
     podeEnviar || podeAtribuir ? tecnicosDisponiveis(supabase) : null,
     unidadesParaEstorno(aberta ? pecas ?? [] : [], os.assistencia_id, pela, async (unidadeDaPeca) => {
       const { data, error } = await supabase.rpc("tem_permissao", { p_permissao: "os.gerir", p_unidade: unidadeDaPeca });
-      return !error && data === true;
+      return error || typeof data !== "boolean" ? null : data;
     }),
   ]);
   const configuracao = aberta && pela.loja && fotos.length < 8 ? configuracaoSupabase() : null;
@@ -125,7 +125,7 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
         </Cartao>
       )}
 
-      {orcamentos && <CartaoDoOrcamento os={os} aberta={aberta} servico={servico} orcamentos={orcamentos} pela={pela} nomes={nomes} acoes={acoes} aviso={avisoDaAtribuicao(servico, orcamentoDoResponsavel)} />}
+      {orcamentos && <CartaoDoOrcamento os={os} aberta={aberta} servico={servico} orcamentos={orcamentos} pela={pela} nomes={nomes} acoes={acoes} aviso={avisoDaAtribuicao(servico, os.tecnico_responsavel_id ? orcamentoDoResponsavel : null, aberta)} />}
 
       {pecas && <CartaoDasPecas os={os} podeUsar={acoes.podeUsarPeca} pecas={pecas} pela={pela} nomes={nomes} unidadesDeEstorno={unidadesDeEstorno} />}
 
@@ -283,7 +283,7 @@ function CartaoDoOrcamento({ os, aberta, servico, orcamentos, pela, nomes, acoes
   return (
     <Cartao className="mt-4" titulo="Orçamento" icone={ClipboardList}
       subtitulo={servico ? `${SERVICOS[servico]}: nada é consertado sem a resposta do cliente registrada` : "Nada é consertado sem a resposta do cliente registrada"}>
-      {aviso && <Aviso tom="aviso">{aberta ? aviso : "O último orçamento pertence a uma atribuição anterior ou sem confirmação."}</Aviso>}
+      {aviso && <Aviso tom="aviso">{aviso}</Aviso>}
       {!aviso && orcamentos.length === 0 && <p className="text-sm text-suave">{`Nenhum orçamento ainda.${aberta && os.local !== "com_tecnico" ? " O orçamento é feito com o aparelho com o técnico." : ""}`}</p>}
       <ul className="space-y-3">
         {orcamentos.map((o) => (
@@ -401,7 +401,7 @@ function CartaoDaCobranca({ os, cobranca, pronta, aprovado, pelaLoja }: {
 // L12d (ORA-OS-006): a peça sai do estoque da assistência só ligada à OS, registrada pelo técnico (ou pela gerência em
 // nome dele) com o aparelho com ele e o conserto aprovado; a que não foi usada volta, uma vez, com o motivo.
 function CartaoDasPecas({ os, podeUsar, pecas, pela, nomes, unidadesDeEstorno }: {
-  os: OrdemDeServico; podeUsar: boolean; pecas: PecaDaOs[]; unidadesDeEstorno: ReadonlySet<string>;
+  os: OrdemDeServico; podeUsar: boolean; pecas: PecaDaOs[]; unidadesDeEstorno: Awaited<ReturnType<typeof unidadesParaEstorno>>;
   pela: { loja: boolean; gerencia: boolean; tecnico: boolean }; nomes: Record<string, string>;
 }) {
   const emNome = !pela.tecnico;
@@ -419,7 +419,10 @@ function CartaoDasPecas({ os, podeUsar, pecas, pela, nomes, unidadesDeEstorno }:
             </p>
             <p className="mt-1 text-xs text-suave">{`Registrada em ${quando(p.registrado_em)} por ${nomes[p.registrado_por] ?? "—"}${p.em_nome_do_tecnico ? " (em nome do técnico)" : ""}${p.observacao ? `: ${p.observacao}` : ""}`}</p>
             {p.devolvida_em && <p className="mt-1 text-xs text-suave">{`Devolvida em ${quando(p.devolvida_em)} por ${nomes[p.devolvida_por ?? ""] ?? "—"}: ${p.motivo_devolucao ?? ""}`}</p>}
-            {!p.devolvida_em && unidadesDeEstorno.has(p.unidade_id) && (
+            {unidadesDeEstorno.indisponiveis.has(p.unidade_id) && !p.devolvida_em && (
+              <Aviso tom="aviso">Não foi possível conferir a permissão de devolução desta peça na unidade de origem. Atualize a página para tentar novamente.</Aviso>
+            )}
+            {!p.devolvida_em && unidadesDeEstorno.permitidas.has(p.unidade_id) && (
               <details className="mt-2">
                 <summary className="cursor-pointer text-xs font-semibold text-acao">Devolver ao estoque (não foi usada)</summary>
                 <form action={devolverPeca} className="mt-2 flex flex-wrap items-end gap-2">

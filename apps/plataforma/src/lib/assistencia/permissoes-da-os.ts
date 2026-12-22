@@ -5,18 +5,25 @@ export async function unidadesParaEstorno(
   pecas: ReadonlyArray<{ unidade_id: string; devolvida_em: string | null }>,
   assistenciaAtual: string | null,
   pela: { tecnico: boolean; gerencia: boolean },
-  podeGerir: (unidade: string) => Promise<boolean>,
-): Promise<Set<string>> {
-  if (!pela.tecnico && !pela.gerencia) return new Set();
-  const unidades = new Set(pecas.filter((p) => !p.devolvida_em).map((p) => p.unidade_id));
+  podeGerir: (unidade: string) => Promise<boolean | null>,
+) {
   const permitidas = new Set<string>();
+  const indisponiveis = new Set<string>();
+  if (!pela.tecnico && !pela.gerencia) return { permitidas, indisponiveis };
+  const unidades = new Set(pecas.filter((p) => !p.devolvida_em).map((p) => p.unidade_id));
   if (assistenciaAtual && unidades.delete(assistenciaAtual)) permitidas.add(assistenciaAtual);
   if (pela.gerencia) {
     await Promise.all([...unidades].map(async (unidade) => {
-      if (await podeGerir(unidade)) permitidas.add(unidade);
+      try {
+        const autorizada = await podeGerir(unidade);
+        if (autorizada === true) permitidas.add(unidade);
+        if (autorizada === null) indisponiveis.add(unidade);
+      } catch {
+        indisponiveis.add(unidade);
+      }
     }));
   }
-  return permitidas;
+  return { permitidas, indisponiveis };
 }
 
 export function acoesDoOrcamento(
@@ -32,8 +39,9 @@ export function acoesDoOrcamento(
   };
 }
 
-export function avisoDaAtribuicao(servico: ServicoDaOs | null, doResponsavel: boolean | null): string | null {
+export function avisoDaAtribuicao(servico: ServicoDaOs | null, doResponsavel: boolean | null, aberta = true): string | null {
   if (!servico || servico === "aguardando_orcamento" || doResponsavel === true) return null;
+  if (!aberta) return doResponsavel === null ? null : "O histórico não confirma o vínculo do último orçamento com o técnico responsável.";
   if (doResponsavel === null) return "Não foi possível confirmar a qual atribuição pertence o orçamento vigente. Peça à gerência que confira a OS.";
   switch (servico) {
     case "aguardando_cliente": return "Há um orçamento da atribuição anterior aguardando o cliente. A loja pode registrar a resposta ou a gerência pode substituí-lo em nome do técnico atual.";
