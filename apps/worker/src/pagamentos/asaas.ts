@@ -240,6 +240,8 @@ export class ClienteAsaas {
     const cliente = i.authorization.customerId;
     if (cliente != null && (typeof cliente !== "string" || !/^cus_[A-Za-z0-9_-]{1,76}$/.test(cliente))) return null;
     if (i.purpose != null && i.purpose !== "SCHEDULE" && i.purpose !== "RETRY_AFTER_DUE_DATE") return null;
+    // Instruções originais podem omitir o contador ou usar zero. Um número de retentativa exige sua finalidade.
+    if (i.purpose !== "RETRY_AFTER_DUE_DATE" && i.retryAttempt != null && i.retryAttempt !== 0) return null;
     const retentativa = i.purpose === "RETRY_AFTER_DUE_DATE" ? i.retryAttempt : null;
     if (i.purpose === "RETRY_AFTER_DUE_DATE" &&
       (typeof retentativa !== "number" || !Number.isInteger(retentativa) || retentativa < 1 || retentativa > 3)) return null;

@@ -537,6 +537,11 @@ describe("conferência de Pix sem link",()=>{
     ["SCHEDULED", { dueDate:"2027-02-06", purpose:"RETRY_AFTER_DUE_DATE", retryAttempt:1 }, "registrado", null],
     ["SCHEDULED", { dueDate:"2027-02-06", purpose:"SCHEDULE" }, "reconsultar", null],
     ["SCHEDULED", { purpose:"RETRY_AFTER_DUE_DATE" }, "reconsultar", null],
+    ["SCHEDULED", { purpose:"SCHEDULE", retryAttempt:1 }, "reconsultar", null],
+    ["SCHEDULED", { retryAttempt:1 }, "reconsultar", null],
+    ["SCHEDULED", { purpose:"SCHEDULE", retryAttempt:0 }, "registrado", null],
+    ["SCHEDULED", { purpose:"SCHEDULE", retryAttempt:null }, "registrado", null],
+    ["SCHEDULED", { purpose:"SCHEDULE" }, "registrado", null],
     ["SCHEDULED", { authorization:{id:"aut_errada"} }, "reconsultar", null],
     ["SCHEDULED", { authorization:{id:"aut_01",customerId:"cus_2"} }, "reconsultar", null],
     ["SCHEDULED", { paymentId:"pay_outra" }, "reconsultar", null],
@@ -559,7 +564,7 @@ describe("conferência de Pix sem link",()=>{
     expect(await conferirInstrucaoPix(banco,cliente(),"aviso")).toBe(esperado);
     if (esperado === "registrado") {
       expect(registros).toEqual([["aviso",v.id,{vencimento:original,data:instrucao.dueDate,estado:status,
-        motivo,centavos:1500,retentativa:"retryAttempt" in diferenca ? 1 : null}]]);
+        motivo,centavos:1500,retentativa:"purpose" in diferenca && diferenca.purpose === "RETRY_AFTER_DUE_DATE" ? 1 : null}]]);
       expect(recebidos.map(r => r.caminho)).toContain("/v3/pix/automatic/authorizations/aut_01");
     } else expect(registros).toEqual([]);
     expect(recebidos.every(r => r.metodo === "GET")).toBe(true);
