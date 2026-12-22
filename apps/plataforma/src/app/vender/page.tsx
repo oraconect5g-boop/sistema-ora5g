@@ -16,8 +16,8 @@ import { MoldeReal } from "../../componentes/MoldeReal";
 import { QrCode as QrCodeDoLink } from "../../componentes/QrCode";
 import { Aviso, Botao, BotaoLink, Cartao, classeBotao, Selo, TituloPagina } from "../../componentes/ui";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
-import { resumoDoCaixa } from "../../lib/caixa/resumo";
-import { horaDoPedido, lerSaidas } from "../../lib/caixa/saidas";
+import { lerResumoDoCaixa } from "../../lib/caixa/resumo";
+import { contarSaidasPendentes, horaDoPedido } from "../../lib/caixa/saidas";
 import { centavosDoBanco } from "../../lib/dinheiro";
 import { agora, brl } from "../../lib/formato";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
@@ -109,15 +109,13 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   ]);
   const { caixa, venda, itens, terminais } = tela;
   // T3c (ORA-PAY-006): fechar o caixa sem sair do Vender. Só com fechar=1 (o link "Fechar o caixa") e o caixa aberto, uma ida a
-  // mais, como no /caixa: os lançamentos do caixa (o dinheiro esperado na gaveta) e os pedidos de saída dele. Sem isso, as idas
+  // mais, como no /caixa: os lançamentos do caixa (o dinheiro esperado na gaveta) e o total de saídas pendentes dele. Sem isso, as idas
   // do Vender não mudam (VEL-a).
   const caixaAFechar = textoDoParametro(parametros.fechar) === "1" ? caixa : null;
-  const [movimentosDoCaixa, saidasDoCaixa] = caixaAFechar
-    ? await Promise.all([supabase.from("caixa_movimentos").select("meio, valor_centavos").eq("caixa_id", caixaAFechar.id), lerSaidas(supabase, { caixa: caixaAFechar.id })])
+  const [resumoDoFechamento, saidasPendentes] = caixaAFechar
+    ? await Promise.all([lerResumoDoCaixa(supabase, caixaAFechar.id), contarSaidasPendentes(supabase, caixaAFechar.id)])
     : [null, null];
-  if (movimentosDoCaixa?.error) throw new FalhaDoServico("caixa_detalhes");
-  const naGaveta = movimentosDoCaixa ? resumoDoCaixa(movimentosDoCaixa.data ?? []).naGaveta : undefined;
-  const saidasPendentes = saidasDoCaixa?.estado === "ok" ? saidasDoCaixa.dados.filter((s) => s.situacao === "pendente").length : 0;
+  const naGaveta = resumoDoFechamento?.naGaveta;
 
   // A busca só aparece dentro da venda aberta: sem venda, não há resultado a mostrar nem o que ler.
   const procurar = venda !== null && busca !== "";
