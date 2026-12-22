@@ -192,6 +192,27 @@ describe("a tela do carrinho", () => {
     expect(await tela()).toContain("[formulário do pedido, com o Pix depois]");
   });
 
+  it.each([
+    { estados: ["sem_estoque"], podeReservar: false },
+    { estados: ["disponivel", "sem_estoque"], podeReservar: false },
+    { estados: ["estado_desconhecido"], podeReservar: false },
+    { estados: ["disponivel", "ultimas_unidades"], podeReservar: true },
+  ])("oferece a reserva do pedido inteiro conforme o estoque ($estados)", async ({ estados, podeReservar }) => {
+    const variantes = estados.map((disponibilidade, i) => ({
+      id: i === 0 ? CAPA : OUTRA, nome: `Cor ${i + 1}`,
+      lojas: [{ id: LOJA, nome: "Santa Cândida", preco_centavos: 7900, disponibilidade }],
+    }));
+    cenario.cookies.set(COOKIE_DO_CARRINHO, escreverCarrinho({
+      loja: LOJA, itens: variantes.map((v) => ({ produto: PRODUTO, variante: v.id })),
+    }));
+    cenario.respostas.loja_produto = { data: { nome: "Capa", variantes }, error: null };
+    const exibido = await tela();
+    expect(exibido).toContain("Tirar");
+    expect(exibido.includes("[formulário do pedido]")).toBe(podeReservar);
+    expect(exibido.includes("Para reservar o pedido, tire os itens")).toBe(!podeReservar);
+    expect(cenario.chamadas.some((c) => c.nome === "loja_pedir")).toBe(false);
+  });
+
   it("com a loja fora do ar, o aviso é o h1 da página (o único)", async () => {
     vi.stubEnv("LOJA_ONLINE_ORGANIZACAO", "");
     expect(await titulosH1()).toEqual(["A loja online ainda não está no ar"]);

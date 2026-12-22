@@ -205,7 +205,7 @@ export function linhasDoCarrinho(c: Carrinho, detalhes: ReadonlyMap<string, { no
       return;
     }
     loja = oferta.nome;
-    linhas.push({ indice, produto: item.produto, variante: item.variante, nome: produto.nome, variacao: variante.nome, preco_centavos: oferta.preco_centavos, disponivel: oferta.disponibilidade !== "sem_estoque" });
+    linhas.push({ indice, produto: item.produto, variante: item.variante, nome: produto.nome, variacao: variante.nome, preco_centavos: oferta.preco_centavos, disponivel: oferta.disponibilidade === "disponivel" || oferta.disponibilidade === "ultimas_unidades" });
   });
   return { linhas, fora, loja };
 }
