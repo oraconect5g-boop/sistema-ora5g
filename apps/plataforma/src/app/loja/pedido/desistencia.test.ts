@@ -151,7 +151,9 @@ describe("a desistência na tela do pedido (ONLINE-005)", () => {
     const aviso = tela(pedidoCom("pago"), semConsulta);
     expect(aviso).toContain("A desistência pelo site não está disponível agora. Fale com a loja.");
     expect(aviso).not.toContain("<form");
-    expect(tela(pedidoCom("estornado"), semConsulta)).toBe("");
+    const historicoIndisponivel = tela(pedidoCom("estornado"), semConsulta);
+    expect(historicoIndisponivel).toContain("Não foi possível consultar o histórico de devolução");
+    expect(historicoIndisponivel).not.toContain("<form");
     const falha = tela(pedidoCom("pago"), { situacao: "erro", erro: "falha", arrependimento: null });
     expect(falha).toContain("Não deu para falar com a loja agora.");
     expect(falha).toContain('name="acao" value="ver"');
