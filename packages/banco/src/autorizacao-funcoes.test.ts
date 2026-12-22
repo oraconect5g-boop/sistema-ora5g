@@ -642,6 +642,15 @@ const CASOS: Record<string, Caso> = {
     A: () => ["select public.confirmar_estorno_externo($1, 'EST-123456', null)", [alvo.estornoA]],
     B: () => ["select public.confirmar_estorno_externo($1, 'EST-123456', null)", [alvo.estornoB]], semPermissao: true,
   },
+  "connect_condicao_do_plano(uuid,text,text)": {
+    leitura: true, A: () => ["select * from public.connect_condicao_do_plano($1,'99999','mensal')", [ids.lojaA]],
+    B: () => ["select * from public.connect_condicao_do_plano($1,'99999','mensal')", [ids.lojaB]],
+  },
+  "connect_definir_condicao(uuid,text,text,bigint,date,date,text,uuid)": {
+    A: () => ["select public.connect_definir_condicao($1,'99999','mensal',100,current_date,null,'Condição de teste',gen_random_uuid())", [ids.lojaA]],
+    B: () => ["select public.connect_definir_condicao($1,'99999','mensal',100,current_date,null,'Condição de teste',gen_random_uuid())", [ids.lojaB]],
+    semPermissao: true,
+  },
   "connect_encerrar_recarga_nao_paga(uuid,text)": {
     A: () => ["select public.connect_encerrar_recarga_nao_paga($1, 'Conferência manual')", [alvo.operacaoA]],
     B: () => ["select public.connect_encerrar_recarga_nao_paga($1, 'Conferência manual')", [alvo.operacaoB]],
@@ -1825,7 +1834,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(335);
+    expect(expostas).toHaveLength(337);
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

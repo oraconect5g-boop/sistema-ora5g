@@ -8,6 +8,12 @@ import { centavosDoBanco } from "../dinheiro";
 
 type Cliente = Awaited<ReturnType<typeof obterSessao>>["supabase"];
 
+export const modalidadesConnect = {
+  mensal: { nome: "Mensal recorrente", condicao: "Conferir o preço mensal contratado, o primeiro vencimento, a conta recebedora e a autorização do cliente para cobranças mensais." },
+  anual_avista: { nome: "Anual à vista", condicao: "Conferir o preço anual integral contratado e a vigência para pagamento único. Esta modalidade encerra ao fim do prazo e não inclui renovação automática." },
+  anual_renovavel: { nome: "Anual com renovação", condicao: "Conferir o preço anual contratado, a data da renovação, a conta recebedora e a autorização expressa do cliente para um novo débito anual." },
+} as const;
+
 const PREFIXO = "ATV-";
 /** public.precos_vigentes lê no máximo 40 variações por vez. */
 const POR_LEITURA = 40;

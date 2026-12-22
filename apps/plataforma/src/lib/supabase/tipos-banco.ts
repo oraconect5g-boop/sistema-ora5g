@@ -9938,6 +9938,15 @@ export type Database = {
         Args: { p_motivo: string; p_operacao: string }
         Returns: boolean
       }
+      connect_condicao_do_plano: {
+        Args: { p_unidade: string; p_plano: string; p_modalidade: string }
+        Returns: { pode_definir: boolean; valor_centavos: number | null; inicio: string | null; fim: string | null;
+          proximo_valor_centavos: number | null; proximo_inicio: string | null; proximo_fim: string | null }[]
+      }
+      connect_definir_condicao: {
+        Args: { p_unidade: string; p_plano: string; p_modalidade: string; p_valor: number; p_inicio: string; p_fim: string | null; p_motivo: string; p_chave: string }
+        Returns: string
+      }
       connect_encerrar_recarga_nao_paga: {
         Args: { p_motivo: string; p_operacao: string }
         Returns: boolean
