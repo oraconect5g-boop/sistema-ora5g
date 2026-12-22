@@ -100,6 +100,7 @@ describe("contrato dos tipos do aplicativo com as migrações", () => {
     // O catálogo fornece defaults. O tratamento de NULL depende do corpo de cada RPC.
     expect([...argumentosComNull].sort()).toEqual([
       "assinatura_pedir.p_linha",
+      "connect_definir_condicao.p_fim", // vigência aberta na modalidade desta loja
       "financeira_registrar_repasse.p_tarifa",
       "ia_ajustar.p_orcamento_centavos",
       "pix_adesao_teste.p_asaas",              // sem cliente Asaas: consultar disponibilidade
