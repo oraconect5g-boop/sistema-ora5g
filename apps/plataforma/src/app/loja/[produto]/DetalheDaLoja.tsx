@@ -6,14 +6,16 @@ import { brl } from "../../../lib/formato";
 import { DISPONIBILIDADES, type DetalheDoProduto } from "../../../lib/loja/vitrine";
 import { adicionarAoCarrinho } from "../carrinho/acoes";
 
+export type EstadoDaOferta = "variante" | "confirmada" | "indisponivel" | "sem_confirmacao";
 export type ImagemDaLoja = DetalheDoProduto["fotos"][number] & { url: string };
 
 // O desenho do produto (ONLINE-a): as fotos, a descrição e, em cada variação, o preço do balcão e o estoque de cada loja.
 // ONLINE-e (24/11, a pedido do proprietário): um caminho só para comprar, o carrinho (que reserva tudo de uma vez); a página
 // de reservar um item continua no ar para os links antigos, mas não é mais oferecida aqui. Sem foto, um espaço baixo, para o
 // preço e as lojas aparecerem logo.
-export function DetalheDaLoja({ produto, imagens, ofertaSelecionada = false }: { produto: DetalheDoProduto; imagens: ImagemDaLoja[]; ofertaSelecionada?: boolean }) {
+export function DetalheDaLoja({ produto, imagens, oferta }: { produto: DetalheDoProduto; imagens: ImagemDaLoja[]; oferta?: EstadoDaOferta }) {
   const p = produto;
+  const podeComprar = oferta !== "indisponivel" && oferta !== "sem_confirmacao";
   const comEstoque = p.variantes.some((v) => v.lojas.some((l) => l.disponibilidade !== "sem_estoque"));
 
   return (
@@ -56,12 +58,16 @@ export function DetalheDaLoja({ produto, imagens, ofertaSelecionada = false }: {
 
           <div className="rounded-cartao border border-acao/20 bg-acao-clara p-4 text-sm">
             <p className="font-semibold">Como comprar</p>
-            <p className="mt-1">{comEstoque
+            <p className="mt-1">{oferta === "sem_confirmacao"
+              ? "Confira a seleção do anúncio. Abaixo estão o preço e o estoque atuais da loja. Abra as opções da variante para escolher como comprar."
+              : oferta === "indisponivel" ? "Esta oferta está indisponível. Consulte as outras opções do produto."
+              : comEstoque
               ? "Escolha a loja e toque em \"Pôr no carrinho\". No carrinho, você reserva tudo de uma vez por 24 horas (até 3 unidades da mesma loja) e paga e retira na loja. O preço é o do balcão de cada loja."
-              : ofertaSelecionada ? "Esta oferta está indisponível. Consulte as outras opções do produto." : "No momento, nenhuma loja tem este produto em estoque. Volte em breve ou fale com a loja mais perto de você."}</p>
+              : "No momento, nenhuma loja tem este produto em estoque. Volte em breve ou fale com a loja mais perto de você."}</p>
           </div>
 
-          {ofertaSelecionada && <Link href={`/loja/${p.id}`} className="inline-flex min-h-11 items-center font-semibold text-acao">Ver todas as variantes e lojas</Link>}
+          {oferta === "sem_confirmacao" && p.variantes[0] && <Link href={`/loja/${p.id}?variante=${p.variantes[0].id}`} className="inline-flex min-h-11 items-center font-semibold text-acao">Ver opções desta variante</Link>}
+          {oferta && <Link href={`/loja/${p.id}`} className="inline-flex min-h-11 items-center font-semibold text-acao">Ver todas as variantes e lojas</Link>}
           <div className="space-y-4">
             {p.variantes.map((v) => (
               <article key={v.id} className="rounded-cartao border border-borda bg-white p-4">
@@ -77,7 +83,7 @@ export function DetalheDaLoja({ produto, imagens, ofertaSelecionada = false }: {
                       <span className="flex flex-wrap items-center justify-end gap-2">
                         <Selo tom={DISPONIBILIDADES[l.disponibilidade]?.tom ?? "neutro"} ponto={l.disponibilidade !== "sem_estoque"}>{DISPONIBILIDADES[l.disponibilidade]?.nome ?? l.disponibilidade}</Selo>
                         <span className="numeros text-base font-bold">{brl(l.preco_centavos)}</span>
-                        {l.disponibilidade !== "sem_estoque" && (
+                        {podeComprar && l.disponibilidade !== "sem_estoque" && (
                           <form action={adicionarAoCarrinho}>
                             <input type="hidden" name="produto" value={p.id} /><input type="hidden" name="variante" value={v.id} /><input type="hidden" name="loja" value={l.id} />
                             <Botao type="submit" tamanho="sm" enquanto="Pondo…">Pôr no carrinho</Botao>

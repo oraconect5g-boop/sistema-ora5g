@@ -186,7 +186,7 @@ describe("a página do produto (ONLINE-a)", () => {
   it("abre somente a oferta anunciada, assina as fotos corretas e mantém as demais opções acessíveis", async () => {
     const variante = "00000000-0000-4000-8000-000000000031";
     const loja = "00000000-0000-4000-8000-000000000021";
-    const cor = { ...DETALHE.variantes[0]!, id: variante, nome: "Galaxy vermelho",
+    const cor = { ...DETALHE.variantes[0]!, id: variante, nome: "Galaxy vermelho", foto_geral_compativel: true,
       lojas: [{ ...DETALHE.variantes[0]!.lojas[0]!, id: loja, elegivel_feed: true }] };
     const dados = { ...DETALHE, variantes: [...DETALHE.variantes, cor],
       fotos: [...DETALHE.fotos, { ...DETALHE.fotos[1]!, variante, caminho: "vermelho.webp" }] };
@@ -198,10 +198,21 @@ describe("a página do produto (ONLINE-a)", () => {
     expect(elementos(tela, p => p.name === "variante").map(p => p.value)).toEqual([variante]);
     expect(elementos(tela, p => p.name === "loja").map(p => p.value)).toEqual([loja]);
     expect(texto(tela)).toContain("Ver todas as variantes e lojas");
+    cor.foto_geral_compativel = false;
+    cenario.assinadas = [];
+    await produto(PRODUTO, { variante, loja });
+    expect(cenario.assinadas).toEqual([["vermelho.webp"]]);
     cor.lojas[0]!.elegivel_feed = false;
     const indisponivel = await produto(PRODUTO, { variante, loja });
     expect(texto(indisponivel)).toContain("Esta oferta está indisponível");
     expect(elementos(indisponivel, p => p.name === "variante")).toHaveLength(0);
+    const legada = { ...cor, lojas: [{ ...DETALHE.variantes[0]!.lojas[0]!, id: loja }] };
+    cenario.respostas.loja_produto = { data: { ...dados, variantes: [legada] }, error: null };
+    const anterior = await produto(PRODUTO, { variante, loja });
+    expect(texto(anterior)).toContain("Últimas unidades");
+    expect(texto(anterior)).toContain("Confira a seleção do anúncio");
+    expect(elementos(anterior, p => p.href === `/loja/${PRODUTO}?variante=${variante}`)).toHaveLength(1);
+    expect(elementos(anterior, p => p.name === "variante")).toHaveLength(0);
     for (const query of [{ variante: PRODUTO }, { variante, loja: PRODUTO }, { loja }, { variante: [variante, variante] }]) {
       await expect(produto(PRODUTO, query)).rejects.toThrow("não encontrada");
     }

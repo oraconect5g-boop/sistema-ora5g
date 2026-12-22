@@ -7,7 +7,7 @@ import { EstadoVazio } from "../../../componentes/ui";
 import { COOKIE_DA_MEDICAO, destinosLigados, lerDecisao } from "../../../lib/loja/medicao";
 import { ehUuidDaVitrine, linksDasFotos, organizacaoDaLoja, type DetalheDoProduto } from "../../../lib/loja/vitrine";
 import { clienteSupabaseServidor } from "../../../lib/supabase/servidor";
-import { DetalheDaLoja } from "./DetalheDaLoja";
+import { type EstadoDaOferta, DetalheDaLoja } from "./DetalheDaLoja";
 import { MedicaoDaVisita } from "./MedicaoDaVisita";
 
 export const metadata: Metadata = { title: "Produto" };
@@ -36,6 +36,7 @@ export default async function ProdutoDaLoja({ params, searchParams }: {
   }
   if (!data) notFound();
   let p = data as unknown as DetalheDoProduto;
+  let oferta: EstadoDaOferta | undefined;
   const { variante, loja } = await searchParams;
   if (variante !== undefined || loja !== undefined) {
     if (!ehUuidDaVitrine(variante) || (loja !== undefined && !ehUuidDaVitrine(loja))) notFound();
@@ -43,10 +44,14 @@ export default async function ProdutoDaLoja({ params, searchParams }: {
     if (!escolhida) notFound();
     const lojas = loja === undefined ? escolhida.lojas : escolhida.lojas.filter(l => l.id === loja);
     if (!lojas.length) notFound();
+    oferta = "variante";
+    if (loja !== undefined) {
+      const elegivel = lojas[0]?.elegivel_feed;
+      oferta = elegivel === true ? "confirmada" : elegivel === false ? "indisponivel" : "sem_confirmacao";
+    }
     p = {
-      ...p, variantes: [{ ...escolhida, lojas: lojas.map(l => loja && l.elegivel_feed !== true
-        ? { ...l, disponibilidade: "sem_estoque" as const } : l) }],
-      fotos: [...p.fotos.filter(f => f.variante === variante), ...p.fotos.filter(f => f.variante === null)],
+      ...p, variantes: [{ ...escolhida, lojas }],
+      fotos: [...p.fotos.filter(f => f.variante === variante), ...p.fotos.filter(f => f.variante === null && escolhida.foto_geral_compativel === true)],
     };
   }
   const fotos = await linksDasFotos(supabase, p.fotos.map((f) => f.caminho));
@@ -55,7 +60,7 @@ export default async function ProdutoDaLoja({ params, searchParams }: {
   const medir = destinosLigados().length > 0 && lerDecisao((await cookies()).get(COOKIE_DA_MEDICAO)?.value)?.situacao === "sim";
   return (
     <>
-      <DetalheDaLoja produto={p} imagens={imagens} ofertaSelecionada={variante !== undefined} />
+      <DetalheDaLoja produto={p} imagens={imagens} oferta={oferta} />
       {medir && <MedicaoDaVisita produto={p.id} />}
     </>
   );

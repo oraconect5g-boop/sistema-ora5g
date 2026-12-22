@@ -19,10 +19,11 @@ export async function fotosDasVariantes(
   const geral = (v: Variante) => fotos.find((f) => f.produto_id === v.produto_id && f.variante_id === null);
   const consultar = [...new Set(variantes.filter((v) => !conhecidas.has(v.id) && !propria(v) && geral(v)).map((v) => v.id))];
   const [assinadas, pendencias] = await Promise.all([
-    fotos.length ? banco.storage.from("produtos").createSignedUrls(fotos.map((f) => f.caminho), 3600) : { data: [] },
+    fotos.length ? banco.storage.from("produtos").createSignedUrls(fotos.map((f) => f.caminho), 3600) : { data: [], error: null },
     consultar.length ? banco.rpc("pendencias_de_foto", {}, { count: "exact" }).in("variante_id", consultar)
       : { data: [], count: 0, error: null },
   ]);
+  if (assinadas.error || assinadas.data?.some(a => a.error)) console.error("estoque: falha ao obter miniaturas do Storage");
   const urls = new Map((assinadas.data ?? []).map((a) => [a.path, a.error ? null : a.signedUrl]));
   const incompleta = pendencias.error || pendencias.count !== pendencias.data?.length;
   const pendentes = new Set(pendencias.data?.map((p) => p.variante_id));

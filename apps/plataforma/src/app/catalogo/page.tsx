@@ -71,6 +71,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
   const assinadas = fotos.data.length
     ? await supabase.storage.from("produtos").createSignedUrls(fotos.data.map((f) => f.caminho), 3600)
     : { data: [], error: null };
+  if (assinadas.error || assinadas.data?.some(a => a.error)) console.error("catálogo: falha ao obter miniaturas do Storage");
   const urlDe = new Map((assinadas.data ?? []).map((a) => [a.path, a.error ? null : a.signedUrl]));
   const fotoDe = (produto: string, variante: string | null) => fotos.data.find((f) => f.produto_id === produto && f.variante_id === variante);
   const disponivel = (variante: string) => {
