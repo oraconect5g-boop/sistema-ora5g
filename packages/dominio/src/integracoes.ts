@@ -31,7 +31,7 @@ export const ehNomeDaCentral = (nome: unknown): nome is string => typeof nome ==
  * As integrações da matriz que recebem chave na central (a ordem é a da matriz). A documentação é o endereço oficial:
  * conferido em 03/12/2026 (Nogle, WhatsApp, Asaas, TikTok Shop e as três da Meta), em 04/12 (a API da Claude, pela skill
  * claude-api) ou o que o repositório já citava e o portal não deixa ler de fora (Mercado Livre e Shopee, de 06/11). O
- * emissor fiscal ainda não tem documentação: o provedor da API a contratar não foi escolhido.
+ * cadastro fiscal reúne configurações técnicas; a confirmação de emissão depende do adaptador e do documento da loja.
  */
 export const INTEGRACOES_DA_MATRIZ: readonly ItemDaCentral[] = [
   {
