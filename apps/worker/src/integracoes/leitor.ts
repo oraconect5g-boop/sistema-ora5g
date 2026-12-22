@@ -62,7 +62,11 @@ export async function configurarFilasDaCentral(
       const nomes = canais[canal];
       if (!Object.hasOwn(canais, canal) || !nomes || argumentos.includes("--conferir")) return false;
       if (canaisSolicitados.length > 0) return canaisSolicitados.includes(`--processar=${canal}`);
-      return !nomes.some(nome => cofre.doCofre.has(nome));
+      if (nomes.some(nome => cofre.doCofre.has(nome))) {
+        console.warn(`FILA_PAUSADA_CENTRAL canal=${canal} motivo=processamento_sem_liberacao`);
+        return false;
+      }
+      return true;
     },
   };
 }

@@ -64,7 +64,7 @@ const CHAVE_FICTICIA = "chave-secreta-ficticia-do-teste-0123456789";
 const COFRE_FORA_DO_AR = { NEXT_PUBLIC_SUPABASE_URL: "https://127.0.0.1:9", SUPABASE_SECRET_KEY: CHAVE_FICTICIA, ORA_ORGANIZACAO_ID: "00000000-0000-4000-8000-000000000001" };
 const AVISO_DO_COFRE = /aviso: o cofre das integrações não abriu \(.+\); seguindo com as chaves do ambiente/;
 
-describe("com o cofre fora do ar, os workers em uso seguem com as chaves do ambiente, sem parar", () => {
+describe("com o cofre fora do ar, Ora Connect e pagamentos usam o ambiente com aviso", () => {
   it("a Ora Connect: avisa e lê do ambiente (o endereço e o tipo da chave da Nogle vêm de lá)", () => {
     const r = rodar("src/executar-connect.ts", { ...COFRE_FORA_DO_AR, NOGLE_API_BASE_URL: "https://nogle.exemplo.invalid", NOGLE_AUTH_KEY_TYPE: "marca" });
     expect(r.status).toBe(0);
@@ -83,6 +83,14 @@ describe("com o cofre fora do ar, os workers em uso seguem com as chaves do ambi
 });
 
 describe("as novas filas consultam somente as chaves do próprio canal", () => {
+  it.each(["medicao", "whatsapp", "marketplaces"])("%s interrompe a rodada em falha do cofre", arquivo => {
+    const antes = `globalThis.fetch = async () => new Response("", {status: 503})`;
+    const r = rodar("src/executar-" + arquivo + ".ts", COFRE_FORA_DO_AR, { antes });
+    expect(r.status).toBe(1);
+    expect(r.stderr.trim()).toBe("Cofre das integrações indisponível. A fila não foi processada.");
+    expect(r.stderr).not.toContain(CHAVE_FICTICIA);
+  });
+
   it.each([
     { arquivo: "medicao", nome: "GA4_MEASUREMENT_ID", faltante: "GA4_API_SECRET" },
     { arquivo: "whatsapp", nome: "WHATSAPP_GRAPH_API_VERSION", faltante: "WHATSAPP_ACCESS_TOKEN" },
@@ -107,15 +115,15 @@ describe("as novas filas consultam somente as chaves do próprio canal", () => {
   });
 
   it.each([
-    { arquivo: "medicao", texto: "Google Analytics", valores: { GA4_MEASUREMENT_ID: "G-TEST1", GA4_API_SECRET: "apenas-fixture" } },
-    { arquivo: "whatsapp", texto: "WhatsApp", valores: {
+    { arquivo: "medicao", canal: "google", texto: "Google Analytics", valores: { GA4_MEASUREMENT_ID: "G-TEST1", GA4_API_SECRET: "apenas-fixture" } },
+    { arquivo: "whatsapp", canal: "whatsapp", texto: "WhatsApp", valores: {
       WHATSAPP_GRAPH_API_VERSION: "v23.0", WHATSAPP_BUSINESS_ACCOUNT_ID: "12345", WHATSAPP_PHONE_NUMBER_ID: "123456",
       WHATSAPP_ACCESS_TOKEN: "token-ficticio-conferencia", WHATSAPP_APP_SECRET: "segredo-ficticio-conferencia", WHATSAPP_WEBHOOK_VERIFY_TOKEN: "verificacao-ficticia-sem-uso",
     } },
-    { arquivo: "marketplaces", texto: "mercado_livre", valores: {
+    { arquivo: "marketplaces", canal: "mercado_livre", texto: "mercado_livre", valores: {
       MERCADOLIVRE_APP_ID: "12345", MERCADOLIVRE_CLIENT_SECRET: "apenas-fixture", MERCADOLIVRE_REDIRECT_URI: "https://exemplo.invalid/api/marketplaces/mercadolivre/retorno",
     } },
-  ])("$arquivo com configuração completa do cofre mantém a fila parada por padrão", ({ arquivo, texto, valores }) => {
+  ])("$arquivo com configuração completa do cofre mantém a fila parada por padrão", ({ arquivo, canal, texto, valores }) => {
     const antes = `globalThis.fetch = async (url) => {
       if (new URL(url).pathname !== "/rest/v1/rpc/integracoes_cofre_ler") {
         console.error("Fila ou provedor alcançado sem autorização");
@@ -123,9 +131,13 @@ describe("as novas filas consultam somente as chaves do próprio canal", () => {
       }
       return Response.json(${JSON.stringify(valores)});
     }`;
-    const r = rodar("src/executar-" + arquivo + ".ts",
-      { ...COFRE_FORA_DO_AR, APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64") }, { antes });
-    expect([r.status, r.stderr]).toEqual([0, ""]);
+    const env = { ...COFRE_FORA_DO_AR, APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64") };
+    const r = rodar("src/executar-" + arquivo + ".ts", env, { antes });
+    expect(r.status).toBe(0);
+    expect(r.stderr.trim()).toBe(`FILA_PAUSADA_CENTRAL canal=${canal} motivo=processamento_sem_liberacao`);
     expect(r.stdout).toContain(texto + ": configuração conferida, fila parada.");
+    const previa = rodar("src/executar-" + arquivo + ".ts", env, { antes, argumentos: ["--conferir"] });
+    expect([previa.status, previa.stderr]).toEqual([0, ""]);
+    expect(previa.stdout).toContain(texto + ": configuração conferida, fila parada.");
   });
 });
