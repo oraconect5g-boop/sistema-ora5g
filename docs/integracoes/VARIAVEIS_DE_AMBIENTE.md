@@ -64,6 +64,12 @@ Tabela prevista: `integration_accounts` (plataforma, loja/conta, status, tokens 
 
 ---
 
+### Conferência e processamento das filas configuradas na Central
+
+O worker do WhatsApp, o de medição e o de marketplaces consultam no Vault apenas os nomes de seus canais. Para cada nome ausente no cofre, leem o ambiente oficial. Se a consulta falhar de forma inesperada, a rodada para antes de consumir a fila. Vínculo por loja, consentimento e verificações de contrato continuam aplicáveis.
+
+Com `--conferir`, o executável avalia a configuração e termina antes de consumir qualquer fila. Quando um canal usa o Vault, a execução exige `--processar=CANAL` para aquele canal. Os nomes aceitos são `whatsapp`, `google`, `meta`, `mercado_livre`, `shopee` e `tiktok_shop` nos respectivos workers. Um canal configurado exclusivamente pelo ambiente conserva o comportamento de sua chamada anterior. Para apenas conferir, use sempre `--conferir`. Agendamento ou envio depende de autorização específica.
+
 ## 4. Ordem de ativação sugerida (alinhada ao plano de 6 meses)
 
 | Mês | Credenciais necessárias |

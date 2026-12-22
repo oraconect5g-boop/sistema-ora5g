@@ -5,13 +5,15 @@
 // a rodada de processar.ts (a fila dos avisos, os códigos, a renovação dos tokens, os pedidos e os anúncios). Lê o
 // .env.local da pasta do worker (ORA_PASTA_AMBIENTE muda a pasta). Canal sem as variáveis diz "aguardando chave" e o que
 // falta (só os nomes) e não chama nada; a Shopee diz "aguardando contrato" mesmo com as variáveis. Log só com contagens.
+// Consulta primeiro o cofre da Central e depois o ambiente. Com --conferir, a fila permanece parada.
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { configuracaoDoMercadoLivre, configuracaoDoTikTokShop, segredoDoCanal } from "@ora5g/dominio/marketplaces";
+import { configuracaoDoMercadoLivre, configuracaoDoTikTokShop, DESCRICOES, segredoDoCanal } from "@ora5g/dominio/marketplaces";
 
 import { mensagemSegura } from "./identidade.ts";
+import { configurarFilasDaCentral } from "./integracoes/leitor.ts";
 import { CANAIS, oQueFaltaParaOCanal, type AdaptadorDeMarketplace, type Canal } from "./marketplaces/adaptadores.ts";
 import { chaveDaCifra, criarCifra } from "./marketplaces/cifra.ts";
 import { transporteDoCanal } from "./marketplaces/http.ts";
@@ -28,7 +30,10 @@ const pasta = process.env.ORA_PASTA_AMBIENTE ?? join(dirname(fileURLToPath(impor
 Object.assign(process.env, { NODE_ENV: "production" });
 loadEnvConfig(pasta, false, { info: () => {}, error: () => {} });
 
-const ler = (nome: string) => process.env[nome]?.trim() ?? "";
+const ambiente = (nome: string) => process.env[nome]?.trim() ?? "";
+const filas = await configurarFilasDaCentral(ambiente, Object.fromEntries(CANAIS.map(canal => [canal, DESCRICOES[canal].variaveis])), process.argv.slice(2));
+if (!filas) process.exit(1);
+const { ler } = filas;
 const agora = new Date().toISOString();
 const VARIAVEL = /^[A-Z][A-Z0-9_]+$/;
 
@@ -40,7 +45,8 @@ for (const canal of CANAIS) {
   const semContrato = contrato.length > 0 ? `aguardando contrato (${contrato.join("; ")})` : "";
   if (variaveis.length > 0) console.log(`${agora} ${canal}: aguardando chave (falta: ${variaveis.join(", ")})${semContrato ? `; ${semContrato}` : ""}`);
   else if (semContrato) console.log(`${agora} ${canal}: ${semContrato}`);
-  else ligados.push(canal);
+  else if (filas.podeProcessar(canal)) ligados.push(canal);
+  else console.log(`${agora} ${canal}: configuração conferida, fila parada.`);
 }
 if (ligados.length === 0) process.exit(0);
 

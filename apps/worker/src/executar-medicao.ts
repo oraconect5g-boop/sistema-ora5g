@@ -5,16 +5,18 @@
 // dele (packages/dominio/src/integracoes/*/descricao.ts); sem elas, diz "aguardando chave" com os nomes do que falta e não
 // chama nada. Roda até a fila do destino esvaziar (no máximo 10 rodadas de 100). Lê o .env.local da pasta do worker
 // (ORA_PASTA_AMBIENTE muda a pasta). Log só com contagens: nada de token, endereço de internet, navegador ou valor.
+// Consulta primeiro o cofre da Central e depois o ambiente. Com --conferir, a fila permanece parada.
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { configuracao as configuracaoDoGa4 } from "@ora5g/dominio/integracoes/google-ga4/descricao";
-import { configuracao as configuracaoDaMeta } from "@ora5g/dominio/integracoes/meta-conversoes/descricao";
+import { configuracao as configuracaoDoGa4, descricao as descricaoDoGa4 } from "@ora5g/dominio/integracoes/google-ga4/descricao";
+import { configuracao as configuracaoDaMeta, descricao as descricaoDaMeta } from "@ora5g/dominio/integracoes/meta-conversoes/descricao";
 
 import { transporteHttp } from "./connect/transporte.ts";
 import { ENDERECO_DO_GA4, enviarAoGa4 } from "./google/ga4.ts";
 import { mensagemSegura } from "./identidade.ts";
+import { configurarFilasDaCentral } from "./integracoes/leitor.ts";
 import type { DestinoDaMedicao } from "./medicao/fila.ts";
 import { rodadaDaMedicao, RESUMO_DA_MEDICAO_VAZIO, type EnvioDoDestino, type ResumoDaMedicao } from "./medicao/processar.ts";
 import { ENDERECO_DA_META, enviarAMeta } from "./meta/conversoes.ts";
@@ -27,19 +29,29 @@ const pasta = process.env.ORA_PASTA_AMBIENTE ?? join(dirname(fileURLToPath(impor
 Object.assign(process.env, { NODE_ENV: "production" });
 loadEnvConfig(pasta, false, { info: () => {}, error: () => {} });
 
-const ler = (nome: string) => process.env[nome]?.trim() || undefined;
+const ambiente = (nome: string) => process.env[nome]?.trim() ?? "";
+const filas = await configurarFilasDaCentral(ambiente, {
+  google: descricaoDoGa4.variaveis,
+  meta: [...descricaoDaMeta.variaveis, "META_TEST_EVENT_CODE"],
+}, process.argv.slice(2));
+if (!filas) process.exit(1);
+const { ler } = filas;
 const agora = () => new Date().toISOString();
 
 const destinos: { destino: DestinoDaMedicao; nome: string; enviar: EnvioDoDestino }[] = [];
 const meta = configuracaoDaMeta(ler);
-if (meta.ligada) {
+if (meta.ligada && filas.podeProcessar("meta")) {
   destinos.push({ destino: "meta", nome: "Meta", enviar: (eventos) => enviarAMeta(transporteHttp(ENDERECO_DA_META, 20_000, "Meta"), meta, eventos) });
+} else if (meta.ligada) {
+  console.log(`${agora()} Meta: configuração conferida, fila parada.`);
 } else {
   console.log(`${agora()} medição da Meta desligada: aguardando chave (${meta.faltando.join(", ")})`);
 }
 const ga4 = configuracaoDoGa4(ler);
-if (ga4.ligada) {
+if (ga4.ligada && filas.podeProcessar("google")) {
   destinos.push({ destino: "google", nome: "Google Analytics", enviar: (eventos) => enviarAoGa4(transporteHttp(ENDERECO_DO_GA4, 20_000, "Google"), ga4, eventos) });
+} else if (ga4.ligada) {
+  console.log(`${agora()} Google Analytics: configuração conferida, fila parada.`);
 } else {
   console.log(`${agora()} medição do Google Analytics desligada: aguardando chave (${ga4.faltando.join(", ")})`);
 }

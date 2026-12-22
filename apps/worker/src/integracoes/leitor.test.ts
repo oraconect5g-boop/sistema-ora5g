@@ -2,11 +2,11 @@
 // da sessão principal, 03/12 21:05): se o cofre não abrir, o aviso vai ao log, sem segredo, e o leitor é o do ambiente,
 // como antes da central. Banco SIMULADO; valores FICTÍCIOS.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { bancoDoCofre } from "../supabase.ts";
 import type { Cofre } from "./cofre.ts";
-import { leitorOuAmbiente } from "./leitor.ts";
+import { configurarFilasDaCentral, leitorOuAmbiente } from "./leitor.ts";
 
 const ORG = "00000000-0000-4000-8000-000000000001";
 const SEGREDO = "segredo-ficticio-que-nunca-vai-ao-log-0123456789";
@@ -51,5 +51,46 @@ describe("o cofre que não abre não para o worker em uso", () => {
   it("o cofre que abre: o leitor dele, sem aviso", async () => {
     const { ler, avisos } = await comAvisos(async () => ({ ler: ambiente({ NOGLE_ACCESS_KEY: "do-cofre" }), situacao: "lido", doCofre: new Set(["NOGLE_ACCESS_KEY"]) }));
     expect([ler("NOGLE_ACCESS_KEY"), avisos]).toEqual(["do-cofre", []]);
+  });
+});
+
+describe("a configuração da Central e a autorização de cada fila", () => {
+  const canais = { google: ["GA4_API_SECRET"], meta: ["META_PIXEL_ID"] };
+  const env = ambiente({ META_PIXEL_ID: "123" });
+  const abrir = vi.fn(async (): Promise<Cofre> => ({
+    ler: nome => nome === "GA4_API_SECRET" ? "teste" : env(nome),
+    situacao: "lido", doCofre: new Set(["GA4_API_SECRET"]),
+  }));
+
+  it("confere as duas fontes e preserva a execução do canal só no ambiente", async () => {
+    const filas = await configurarFilasDaCentral(env, canais, [], abrir);
+    expect(abrir).toHaveBeenCalledWith(env, ["GA4_API_SECRET", "META_PIXEL_ID"]);
+    expect(filas?.ler("GA4_API_SECRET")).toBe("teste");
+    expect(filas?.ler("META_PIXEL_ID")).toBe("123");
+    expect(filas?.podeProcessar("google")).toBe(false);
+    expect(filas?.podeProcessar("meta")).toBe(true);
+  });
+
+  it("libera só o canal autorizado e prioriza o modo de conferência", async () => {
+    const liberado = await configurarFilasDaCentral(env, canais, ["--processar=google"], abrir);
+    expect(liberado?.podeProcessar("google")).toBe(true);
+    expect(liberado?.podeProcessar("outro")).toBe(false);
+    expect(liberado?.podeProcessar("meta")).toBe(false);
+    const errado = await configurarFilasDaCentral(env, canais, ["--processar=meta"], abrir);
+    expect(errado?.podeProcessar("google")).toBe(false);
+    const conferir = await configurarFilasDaCentral(env, canais, ["--conferir", "--processar=google"], abrir);
+    expect(conferir?.podeProcessar("google")).toBe(false);
+    expect(conferir?.podeProcessar("meta")).toBe(false);
+  });
+
+  it("para se o cofre falha e registra só uma mensagem fixa", async () => {
+    const aviso = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const filas = await configurarFilasDaCentral(env, canais, ["--processar=google"], async () => { throw Error(SEGREDO); });
+      expect(filas).toBeNull();
+      expect(aviso.mock.calls).toEqual([["Cofre das integrações indisponível. A fila não foi processada."]]);
+    } finally {
+      aviso.mockRestore();
+    }
   });
 });
