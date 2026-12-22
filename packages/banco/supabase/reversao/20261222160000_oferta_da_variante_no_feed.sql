@@ -77,3 +77,5 @@ begin
         and exists (select 1 from privado.ofertas_da_vitrine(p_organizacao, v_produto.id) o where o.variante_id = v.id)));
 end;
 $$;
+
+drop function privado.compatibilidade_das_fotos_gerais(uuid, uuid[]);

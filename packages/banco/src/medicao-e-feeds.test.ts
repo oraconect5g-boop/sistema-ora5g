@@ -6,7 +6,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco } from "./banco-de-teste";
+import { comoUsuario, criarBanco, migrations, reversao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
@@ -342,6 +342,66 @@ describe("o feed dos produtos (Merchant Center e catálogo da Meta)", () => {
     const valido = async (codigo: string | null) => (await db.query<{ v: boolean }>("select privado.gtin_valido($1) as v", [codigo])).rows[0]?.v;
     for (const bom of ["4006381333931", "036000291452", "96385074", "10614141000415"]) expect(await valido(bom), bom).toBe(true);
     for (const ruim of ["4006381333932", "2000000000008", "0000000000000", "12345", "7890000000011", null, "40063813339 1"]) expect(await valido(ruim), String(ruim)).toBe(false);
+  });
+
+  it("uma foto geral só acompanha ofertas compatíveis em aparência entre as variantes públicas", async () => {
+    await publicar();
+    const produto = cat.produtoAparelho;
+    const variacao = uuid("9f000000");
+    const geral = "11111111-1111-4111-8111-111111111111";
+    const propria = "22222222-2222-4222-8222-222222222222";
+    await foto(produto, null, geral, 30);
+    await db.query("update public.variantes set cor='Azul' where id=$1", [cat.aparelho]);
+    await db.query(`insert into public.variantes (id,organizacao_id,produto_id,sku,nome,cor)
+      values ($1,$2,$3,'APA-0099','Galaxy A15 256 GB Azul','Preto')`, [variacao,ids.organizacao,produto]);
+    type Ficha = {fotos: {variante: string | null}[]; variantes: {id: string; foto_geral_compativel: boolean; lojas: {id: string}[]}[]};
+    const ficha = (org = ids.organizacao) => doVisitante<Ficha | null>("select public.loja_produto($1,$2) as v", [org,produto]);
+    const oferta = async () => (await feed()).find(item => item.id === cat.aparelho);
+    const caminhos = async () => (await oferta())?.fotos.map(f => f.caminho.split("/").at(-1));
+    const flags = async () => (await ficha())?.variantes.map(v => v.foto_geral_compativel);
+    // Uma variante ativa sem preço pode ser a da foto geral, mas nome, preço e fotos dela ficam fora da vitrine.
+    await foto(produto,variacao,"44444444-4444-4444-8444-444444444444",8);
+    expect(await flags()).toEqual([false]);
+    expect((await ficha())?.variantes.map(v => v.id)).toEqual([cat.aparelho]);
+    expect((await ficha())?.fotos.some(f => f.variante === variacao)).toBe(false);
+    expect(await caminhos()).toEqual([]);
+    await db.query("update public.variantes set cor='azul' where id=$1", [variacao]);
+    await db.query(`insert into public.precos (organizacao_id,variante_id,unidade_id,valor_centavos,inicio,origem)
+      values ($1,$2,$3,169900,now() - interval '1 day','importacao')`, [ids.organizacao,variacao,ids.lojaA]);
+    expect(await flags()).toEqual([true,true]);
+    expect(await caminhos()).toEqual([geral + ".webp"]);
+    expect((await ficha())?.variantes.find(v => v.id === variacao)?.lojas.map(l => l.id)).toEqual([ids.lojaA]);
+    expect((await oferta())?.loja).toBe(ids.lojaB);
+
+    // Uma outra cor pública, mesmo sem saldo hoje, torna a foto genérica ambígua.
+    await db.query("update public.variantes set cor='Preto' where id=$1", [variacao]);
+    expect(await flags()).toEqual([false,false]);
+    expect(await caminhos()).toEqual([]);
+    await foto(produto,cat.aparelho,propria,10);
+    expect(await caminhos()).toEqual([propria + ".webp"]);
+
+    // A mesma cor com acabamento diferente também pede foto própria.
+    await db.query("update public.variantes set cor='azul', nome='Galaxy A15 256 GB Azul Fosco' where id=$1", [variacao]);
+    expect(await flags()).toEqual([false,false]);
+    expect(await caminhos()).toEqual([propria + ".webp"]);
+    await db.query("update public.variantes set ativa=false where id=$1", [variacao]);
+    expect(await flags()).toEqual([true]);
+    expect(await caminhos()).toEqual([propria + ".webp",geral + ".webp"]);
+    expect(await ficha(ids.outraOrganizacao)).toBeNull();
+    expect(await feed(ids.outraOrganizacao)).toEqual([]);
+  });
+
+  it("a reversão restaura o contrato anterior e a reaplicação devolve o sinal de compatibilidade", async () => {
+    await publicar();
+    const arquivo = "20261222160000_oferta_da_variante_no_feed.sql";
+    const detalhe = () => doVisitante<{variantes: Record<string,unknown>[]}>("select public.loja_produto($1,$2) as v",[ids.organizacao,cat.produtoAparelho]);
+    await db.exec(reversao(arquivo));
+    expect((await detalhe()).variantes[0]).not.toHaveProperty("foto_geral_compativel");
+    expect((await feed())[0]).not.toHaveProperty("loja");
+    expect((await db.query<{fn:string | null}>("select to_regprocedure('privado.compatibilidade_das_fotos_gerais(uuid,uuid[])')::text as fn")).rows[0]?.fn).toBeNull();
+    await db.exec(migrations().find(m => m.nome === arquivo)!.sql);
+    expect((await detalhe()).variantes[0]?.foto_geral_compativel).toBe(true);
+    expect((await feed()).find(i => i.id === cat.aparelho)?.loja).toBe(ids.lojaB);
   });
 
   it("as fotos vigentes, a da variação primeiro; a substituída e a de outra variação ficam de fora", async () => {
