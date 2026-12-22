@@ -211,7 +211,8 @@ it("a pausa impede criar e mover pela loja, WhatsApp e gerência, e preserva o h
   const viaTabelas = await db.query(`select papel, tabela from
     (values ('anon'), ('authenticated')) p(papel)
     cross join (values ('public.oportunidades'), ('public.oportunidade_eventos')) t(tabela)
-    where has_table_privilege(papel::name, tabela, 'INSERT, UPDATE, DELETE, TRUNCATE')`);
+    where has_table_privilege(papel::name, tabela, 'INSERT, UPDATE, DELETE, TRUNCATE')
+       or has_any_column_privilege(papel::name, tabela, 'INSERT, UPDATE')`);
   expect(viaTabelas.rows).toEqual([]);
   const outraLoja = await naLoja(ids.gerenteB, ids.lojaB);
   const recusa = { codigo: "42501", mensagem: "Funil pausado: criação e movimentação de oportunidades suspensas" };
@@ -237,6 +238,37 @@ it("a pausa impede criar e mover pela loja, WhatsApp e gerência, e preserva o h
   expect((await cartoes()).rows).toEqual(anteriores);
 });
 
+it("inventaria as funções do banco que consultam o cartão, chamam as portas pausadas ou gravam seu histórico", async () => {
+  // Catálogo efetivo depois de aplicar as migrations, sem contar versões antigas de uma função.
+  const { rows } = await db.query<{ nome: string; corpo: string }>(`
+    select n.nspname || '.' || p.proname as nome, p.prosrc as corpo
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in ('public', 'privado')
+      and (p.prosrc ~* 'oportunidade|crm_evento' or p.proname in ('oportunidade_registrar', 'oportunidade_mover', 'oportunidade_atribuir'))
+    order by 1`);
+  const funcoes = rows.map(({ nome, corpo }) => ({
+    nome, corpo: corpo.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, " ").replace(/"/g, "").replace(/\s+/g, " ").toLowerCase(),
+  }));
+  const nomes = (expressao: RegExp) => funcoes.filter(f => expressao.test(f.corpo)).map(f => f.nome);
+  const consultas = /\b(?:from|join) (?:only )?(?:public\s*\.\s*)?oportunidades\b/;
+  expect(nomes(consultas)).toEqual([
+    "public.anuncios_painel", "public.atendimento_conversa", "public.atividade_criar",
+    "public.cliente_dados_do_titular", "public.crm_agenda", "public.crm_funil", "public.oportunidade_anotar", "public.oportunidade_detalhe",
+  ]);
+  // A venda não movimenta cartão; anúncios e WhatsApp apenas o consultam.
+  expect(nomes(/\boportunidade_(?:registrar|mover|atribuir)\s*\(/)).toEqual([]);
+  const portas = funcoes.filter(f => /\.oportunidade_(?:registrar|mover|atribuir)$/.test(f.nome));
+  expect(portas).toHaveLength(3);
+  expect(portas.every(f => f.corpo.includes("raise exception 'funil pausado:"))).toBe(true);
+  const escrita = /\b(?:insert into|update|delete from|merge into|truncate(?: table)?) (?:only )?(?:public\s*\.\s*)?oportunidades\b[^;]*/g;
+  expect(funcoes.flatMap(f => [...f.corpo.matchAll(escrita)].map(m => [f.nome, m[0]]))).toEqual([
+    ["public.clientes_mesclar", "update public.oportunidades o set cliente_id = v_fica.id where o.cliente_id = v_sai.id"],
+  ]);
+  expect(nomes(/\b(?:insert into|update|delete from|merge into|truncate(?: table)?) (?:only )?(?:public\s*\.\s*)?oportunidade_eventos\b/))
+    .toEqual(["privado.crm_evento"]);
+  expect(nomes(/\bcrm_evento\s*\(/)).toEqual(["public.atividade_criar", "public.atividade_encerrar", "public.oportunidade_anotar"]);
+});
+
 describe("agenda de atividades (ORA-CRM-005)", () => {
   it("cada um vê a sua agenda e a gerência a da loja; concluir e cancelar pedem o resultado; a oportunidade guarda o que foi feito", async () => {
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
@@ -248,8 +280,12 @@ describe("agenda de atividades (ORA-CRM-005)", () => {
       return [aberta, encerrada] as const;
     });
     const k = chave();
+    const lerCartao = async () => (await db.query("select * from public.oportunidades where id = $1", [op.id])).rows;
+    const cartaoAnterior = await lerCartao();
+    expect(cartaoAnterior).toHaveLength(1);
     const atividade = JSON.stringify({ tipo: "ligacao", descricao: "Ligar sobre a proposta", vence_em: ontem(), oportunidade: op.id });
     const ligar = await valor<{ id: string; repetida: boolean }>(ana, CRIAR, [atividade, k]);
+    expect(await lerCartao()).toEqual(cartaoAnterior);
     expect(await valor(ana, CRIAR, [atividade, k])).toEqual({ ...ligar, repetida: true });
     await valor(ana, CRIAR, [JSON.stringify({ tipo: "mensagem", descricao: "Mandar foto da capa", vence_em: amanha(), cliente }), chave()]);
     await valor(ana, CRIAR, [JSON.stringify({ tipo: "tarefa", descricao: "Conferir vitrine", vence_em: amanha() }), chave()]);
@@ -272,6 +308,7 @@ describe("agenda de atividades (ORA-CRM-005)", () => {
 
     expect(await codigo(ana, ENCERRAR, [ligar.id, true, ""])).toBe("22023");
     expect(await valor(ana, ENCERRAR, [ligar.id, true, "Cliente vem amanhã"])).toBe(true);
+    expect(await lerCartao()).toEqual(cartaoAnterior);
     expect(await valor(ana, ENCERRAR, [ligar.id, true, "Cliente vem amanhã"])).toBe(false);
     expect(await codigo(ana, ENCERRAR, [ligar.id, false, "Cancelar a feita"])).toBe("22023");
     expect((await db.query("select situacao, resultado, encerrada_por from public.atividades where id = $1", [ligar.id])).rows[0])

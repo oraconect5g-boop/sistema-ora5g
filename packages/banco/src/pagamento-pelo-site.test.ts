@@ -190,19 +190,20 @@ describe("instruções do Pix Automático", () => {
   const leitura = {vencimento:"2027-02-01",data:"2027-02-01",centavos:1500,estado:"SCHEDULED",retentativa:null,motivo:null};
   const aplicarInstrucao = (id:string,t:string,mudanca:Record<string,unknown>={}) =>
     servico<boolean>("select public.pix_instrucao_atualizar($1,$2,$3::jsonb) as v",[id,t,JSON.stringify({...leitura,...mudanca})]);
-  async function contrato() {
-    const loja=await naLoja(ids.dono,ids.lojaA);
-    const cliente=(await comoUsuario(db,loja,()=>db.query<{v:{id:string}}>(
+  async function contrato(vinculo = { unidade: String(ids.lojaA), autorizacao: "aut_01", conta: "conta_01", estado: "ACTIVE" }) {
+    const { unidade, autorizacao, conta, estado } = vinculo;
+    const loja = await naLoja(ids.dono, unidade);
+    const cliente = (await comoUsuario(db, loja, () => db.query<{ v: { id: string } }>(
       "select public.cliente_salvar(null,$1::jsonb,null,$2) as v",
-      [JSON.stringify({tipo:"pessoa_fisica",nome:"Cliente fictício",telefone:"41987659999"}),chave("cliente")]))).rows[0]!.v.id;
-    const contrato=(await comoUsuario(db,loja,()=>db.query<{v:string}>(
-      "select public.credito_cadastrar($1,'PIX-I','2020-01-01',$2::jsonb) as v",
-      [cliente,JSON.stringify(["2027-01-01","2027-02-01","2027-02-08"].map(vencimento=>({vencimento,centavos:1500}))) ]))).rows[0]!.v;
-    const t=(await db.query<{id:string}>(`insert into privado.pix_carteira_tentativas
+      [JSON.stringify({ tipo: "pessoa_fisica", nome: "Cliente fictício", telefone: novoWhatsapp() }), chave("cliente")]))).rows[0]!.v.id;
+    const parcelas = ["2027-01-01", "2027-02-01", "2027-02-08"].map(vencimento => ({ vencimento, centavos: 1500 }));
+    const contrato = (await comoUsuario(db, loja, () => db.query<{ v: string }>(
+      "select public.credito_cadastrar($1,$2,'2020-01-01',$3::jsonb) as v", [cliente, "PIX-" + autorizacao, JSON.stringify(parcelas)]))).rows[0]!.v;
+    const t = (await db.query<{ id: string }>(`insert into privado.pix_carteira_tentativas
       (carteira,contrato,unidade,cliente,inicio,fim,valor,cliente_asaas,ciclo)
-      values ('credito',$1,$2,$3,'2027-01-01','2027-02-08',1500,'cus_01','MONTHLY') returning id`,[contrato,ids.lojaA,cliente])).rows[0]!.id;
-    expect(await servico("select public.pix_responder_na_conta($1,'ACTIVE','aut_01','conta_01','sandbox') as v",[t])).toBe(true);
-    return {loja,contrato,t};
+      values ('credito',$1,$2,$3,'2027-01-01','2027-02-08',1500,'cus_01','MONTHLY') returning id`, [contrato, unidade, cliente])).rows[0]!.id;
+    expect(await servico("select public.pix_responder_na_conta($1,$2,$3,$4,'sandbox') as v", [t, estado, autorizacao, conta])).toBe(true);
+    return { loja, contrato, t };
   }
   it("uma reentrega autenticada preserva o aviso e recupera a identidade ignorada pela versão antiga",async()=>{
     await ligar();
@@ -254,6 +255,62 @@ describe("instruções do Pix Automático", () => {
     expect((await comoUsuario(db,outra,()=>db.query(sql,[id]))).rows).toEqual([]);
     expect(await recusaAoVisitante(sql,[id])).toBe("42501");
     expect((await db.query<{quitada_em:string|null}>("select quitada_em from privado.credito_parcelas where contrato_id=$1",[id])).rows.every(p=>p.quitada_em===null)).toBe(true);
+    expect((await db.query("select * from privado.pix_carteira_conferencias")).rows).toEqual([]);
+  });
+  it("suspende a autorização após vinte leituras divergentes e mantém o aviso em conferência somente na sua loja", async () => {
+    await ligar();
+    async function preparar(unidade: string, sufixo: string) {
+      const autorizacao = "aut_" + sufixo;
+      const conta = "conta_" + sufixo;
+      const c = await contrato({ unidade, autorizacao, conta, estado: "CREATED" });
+      const aviso = { id: "evt_" + sufixo, evento: "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED", autorizacao, conta };
+      expect(await receber(aviso)).toBe("guardado");
+      return { ...c, aviso };
+    }
+    const a = await preparar(ids.lojaA, "loja_a");
+    const b = await preparar(ids.lojaB, "loja_b");
+    const eventos = [a.aviso.id, b.aviso.id];
+    const fila = async () => (await servico<{ aviso: string }[]>("select public.pagamento_avisos_a_processar(10) as v")).map(item => item.aviso).sort();
+    const estados = async (s: Sessao, id: string) => (await comoUsuario(db, s, () => db.query(
+      "select parcela,estado,vencimento,data_instrucao from public.pix_instrucoes_da_loja('credito',$1)", [id]))).rows;
+    const atualizar = (aviso: string, t: string, estado: string) =>
+      servico<boolean>("select public.pix_autorizacao_atualizar($1,$2,$3) as v", [aviso, t, estado]);
+    for (let leitura = 1; leitura <= 20; leitura++) {
+      expect(await fila()).toEqual(eventos);
+      for (const { t, aviso } of [a, b]) {
+        expect(await servico("select public.pix_autorizacao_do_aviso($1) as v", [aviso.id]))
+          .toMatchObject({ id: t, autorizacao: aviso.autorizacao, conta: aviso.conta });
+        expect(await atualizar(aviso.id, t, "CREATED")).toBe(false);
+      }
+      expect(await fila()).toEqual([]);
+      if (leitura === 20) {
+        expect(await estados(a.loja, a.contrato)).toEqual([]);
+        expect(await estados(b.loja, b.contrato)).toEqual([]);
+      }
+      await db.query("update privado.pagamento_avisos set reservado_ate=now()-interval '1 second' where id=any($1::text[])", [eventos]);
+    }
+    const outraRede = await naLoja(ids.donoOutraOrg, ids.lojaOutraOrg);
+    for (const [atual, outra] of [[a, b], [b, a]] as const) {
+      expect(await estados(atual.loja, atual.contrato)).toEqual([
+        { parcela: null, estado: "AUTORIZACAO_EM_CONFERENCIA", vencimento: null, data_instrucao: null },
+      ]);
+      expect(await estados(outra.loja, atual.contrato)).toEqual([]);
+      expect(await estados(outraRede, atual.contrato)).toEqual([]);
+      expect(await receber(atual.aviso)).toBe("repetido");
+      expect((await db.query(`select id_no_provedor, conta_pix, ambiente_pix, instrucao_pix, tentativas, processado_em, resultado
+        from privado.pagamento_avisos where id=$1`, [atual.aviso.id])).rows).toEqual([{
+        id_no_provedor: atual.aviso.autorizacao, conta_pix: atual.aviso.conta, ambiente_pix: "sandbox",
+        instrucao_pix: null, tentativas: 20, processado_em: null, resultado: null,
+      }]);
+    }
+    expect(await fila()).toEqual([]);
+    const novo = { ...a.aviso, id: "evt_loja_a_seguinte" };
+    expect(await receber(novo)).toBe("guardado");
+    expect(await fila()).toEqual([novo.id]);
+    expect(await atualizar(novo.id, a.t, "ACTIVE")).toBe(true);
+    expect(await fila()).toEqual([]);
+    expect((await db.query(`select count(*)::int as parcelas, count(quitada_em)::int as quitadas
+      from privado.credito_parcelas where contrato_id=any($1::uuid[])`, [[a.contrato, b.contrato]])).rows).toEqual([{ parcelas: 6, quitadas: 0 }]);
     expect((await db.query("select * from privado.pix_carteira_conferencias")).rows).toEqual([]);
   });
   it("suspende uma instrução inconclusiva após vinte tentativas, sem impedir outro evento autenticado", async () => {
