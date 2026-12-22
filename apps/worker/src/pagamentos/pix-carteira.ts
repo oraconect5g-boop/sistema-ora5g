@@ -4,15 +4,19 @@ import type { ClienteAsaas, ContratoPix, RetornoPixAutomatico } from "./asaas.ts
 type Pedido = Parameters<ClienteAsaas["autorizarCarteiraPix"]>[0] & {
   unidade: string; clienteLocal: string;
 };
+export function contaPixValida(conta: unknown): conta is string {
+  return typeof conta === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(conta);
+}
 export type BancoPixCarteira = {
   reservar(p: Pedido, documento: string, ciclo: ContratoPix["frequencia"]): Promise<string | null>;
-  responder(id: string, estado: string, autorizacao: string | null, conta?: string | null): Promise<boolean>;
+  responder(id: string, estado: string, autorizacao: string | null, conta: string): Promise<boolean>;
 };
 
 // Executar apenas após verificar o vínculo do cliente da loja com a conta Asaas.
 // Falha depois da reserva deixa o contrato em conferência, sem reenviar o POST.
 export async function enviarPixCarteira(banco: BancoPixCarteira,
-  asaas: Pick<ClienteAsaas,"autorizarCarteiraPix"|"documentoPix">, pedido: Pedido, conta?: string | null): Promise<RetornoPixAutomatico> {
+  asaas: Pick<ClienteAsaas,"autorizarCarteiraPix"|"documentoPix">, pedido: Pedido, conta: string): Promise<RetornoPixAutomatico> {
+  if (!contaPixValida(conta)) return {tipo:"indisponivel"};
   const parcelas = pedido.parcelas.filter(x=>pedido.carteira!=="locacao" || x.tipo!=="caucao")
     .map(({id,numero,vencimento,centavos,situacao,tipo}):ParcelaPix=>({id,numero,vencimento,centavos,situacao,tipo}))
     .sort((a,b)=>a.numero-b.numero);
@@ -32,9 +36,7 @@ export async function enviarPixCarteira(banco: BancoPixCarteira,
   }
   const estado=r.tipo==="autorizacao"?r.estado:r.tipo==="recusado"?"recusado":"conferir";
   const autorizacao = r.tipo === "autorizacao" ? r.id : null;
-  const salvo = conta && autorizacao
-    ? await banco.responder(tentativa, estado, autorizacao, conta)
-    : await banco.responder(tentativa, estado, autorizacao);
+  const salvo = await banco.responder(tentativa, estado, autorizacao, conta);
   return salvo?r:{tipo:"desconhecido"};
 }
 
@@ -84,7 +86,7 @@ export async function processarAdesaoTeste(banco:FilaPixTeste,
   if(!p)return;
   // Identificar a conta com a mesma credencial antes de reservar ou criar a autorização.
   const conta = await asaas.contaDoPix();
-  if (!conta) {
+  if (!contaPixValida(conta)) {
     await banco.resultado(p.pedido, "aguardar_conta", null);
     return;
   }

@@ -85,7 +85,7 @@ try {
   const doCartao: ResumoDoCartao = { ...RESUMO_DO_CARTAO_VAZIO };
   const dasAssinaturas: ResumoDasAssinaturas = { ...RESUMO_DAS_ASSINATURAS_VAZIO };
   if(siteLigado && ligado !== "inscricao_pix_pendente" && ambiente==="sandbox" && process.env.ORA_PIX_AUTOMATICO_TESTE==="1"){
-    try { await processarAdesaoTeste(bancoPixCarteira(cliente),asaas,ambiente); }
+    try { await processarAdesaoTeste(bancoPixCarteira(cliente, ambiente),asaas,ambiente); }
     catch { console.error("Pix Automático de teste indisponível. Confira a tentativa antes de repetir."); }
   }
   const fim = Date.now() + DURACAO_MS;

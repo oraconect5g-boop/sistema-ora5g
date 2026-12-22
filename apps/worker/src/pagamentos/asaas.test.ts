@@ -9,6 +9,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { conferirAutorizacaoPix, conferirInstrucaoPix, conferirAvisoPix, enviarPixCarteira, processarAdesaoTeste } from "./pix-carteira.ts";
 import { transporteHttp } from "../connect/transporte.ts";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { bancoPixCarteira } from "../supabase.ts";
 import { centavosDe, ClienteAsaas, EVENTOS_DO_AVISO, lerPagamentoDaAsaas, situacaoDaAsaas } from "./asaas.ts";
 
 const CHAVE = "$aact_hmlg_000000000000ChaveFicticiaDoTeste";
@@ -458,6 +460,24 @@ describe("Pix da carteira da Ora",()=>{
     await processarAdesaoTeste(banco,cliente(),"sandbox");
     expect(chamadas).toEqual(["fila","documento","salvou","recusado"]);
   });
+  it("amarra autorização à conta e ao ambiente e só usa a RPC local para retorno sem autorização",async()=>{
+    const chamadas: unknown[] = [];
+    const banco = { rpc: async (...args: unknown[]) => { chamadas.push(args); return {data: true, error: null}; } } as unknown as SupabaseClient;
+    expect(() => bancoPixCarteira(banco, "producao")).toThrow("somente no sandbox");
+    const fila = bancoPixCarteira(banco, "sandbox");
+    expect(await fila.responder("t","CREATED","aut_42","")).toBe(false);
+    expect(await fila.responder("t","CREATED",null,"conta_1")).toBe(false);
+    expect(await fila.responder("t","conferir","aut_42","conta_1")).toBe(false);
+    expect(chamadas).toEqual([]);
+    expect(await fila.responder("t","CREATED","aut_42","conta_1")).toBe(true);
+    expect(await fila.responder("t","conferir",null,"conta_1")).toBe(true);
+    expect(await fila.responder("t","recusado",null,"conta_1")).toBe(true);
+    expect(chamadas).toEqual([
+      ["pix_responder_na_conta",{p_id:"t",p_estado:"CREATED",p_autorizacao:"aut_42",p_conta:"conta_1",p_ambiente:"sandbox"}],
+      ["pix_carteira_responder",{p_id:"t",p_estado:"conferir",p_autorizacao:null}],
+      ["pix_carteira_responder",{p_id:"t",p_estado:"recusado",p_autorizacao:null}],
+    ]);
+  });
   it("duas tentativas e uma resposta perdida não repetem o POST",async()=>{
     const p={...base,unidade:"loja",clienteLocal:"cliente",carteira:"locacao" as const,parcelas};
     const registros:unknown[]=[];
@@ -465,9 +485,12 @@ describe("Pix da carteira da Ora",()=>{
     const banco={reservar:async()=>{if(!livre)return null;livre=false;return "id";},
       responder:async(...args:unknown[])=>{registros.push(args);return true;}};
     responder=(req,res)=>(req.method==="GET"?json(200,{id:base.cliente,deleted:false,cpfCnpj:"529.982.247-25"}):json(500,{}))(req,res);
-    const resultados=await Promise.all([enviarPixCarteira(banco,cliente(),p),enviarPixCarteira(banco,cliente(),p)]);
+    expect(await enviarPixCarteira(banco,cliente(),p,"")).toEqual({tipo:"indisponivel"});
+    expect(recebidos).toHaveLength(0);
+    expect(livre).toBe(true);
+    const resultados=await Promise.all([enviarPixCarteira(banco,cliente(),p,"conta_1"),enviarPixCarteira(banco,cliente(),p,"conta_1")]);
     expect(recebidos.filter(x=>x.metodo==="POST")).toHaveLength(1);
-    expect(registros).toEqual([["id","conferir",null]]);
+    expect(registros).toEqual([["id","conferir",null,"conta_1"]]);
     expect(resultados.map(x=>x.tipo).sort()).toEqual(["desconhecido","indisponivel"]);
   });
   it("não envia contrato inativo, vinculado, antecipado ou vencido",async()=>{
