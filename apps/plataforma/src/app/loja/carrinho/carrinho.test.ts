@@ -213,6 +213,20 @@ describe("a tela do carrinho", () => {
     expect(cenario.chamadas.some((c) => c.nome === "loja_pedir")).toBe(false);
   });
 
+  it("uma variante anunciada como últimas unidades permite consultar até duas, mas não oferece reservar três", async () => {
+    const item = { produto: PRODUTO, variante: CAPA };
+    cenario.respostas.loja_produto = { data: { nome: "Capa", variantes: [
+      { id: CAPA, nome: "Azul", lojas: [{ id: LOJA, nome: "Santa Cândida", preco_centavos: 7900, disponibilidade: "ultimas_unidades" }] },
+    ] }, error: null };
+    cenario.cookies.set(COOKIE_DO_CARRINHO, escreverCarrinho({ loja: LOJA, itens: [item, item] }));
+    expect(await tela()).toContain("[formulário do pedido]");
+    cenario.cookies.set(COOKIE_DO_CARRINHO, escreverCarrinho({ loja: LOJA, itens: [item, item, item] }));
+    const exibido = await tela();
+    expect(exibido).not.toContain("[formulário do pedido]");
+    expect(exibido).toContain("Tirar");
+    expect(exibido.match(/sem estoque confirmado para reserva/g)).toHaveLength(1);
+  });
+
   it("com a loja fora do ar, o aviso é o h1 da página (o único)", async () => {
     vi.stubEnv("LOJA_ONLINE_ORGANIZACAO", "");
     expect(await titulosH1()).toEqual(["A loja online ainda não está no ar"]);

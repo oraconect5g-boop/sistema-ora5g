@@ -195,6 +195,7 @@ export function linhasDoCarrinho(c: Carrinho, detalhes: ReadonlyMap<string, { no
   { linhas: LinhaDoCarrinho[]; fora: number[]; loja: string | null } {
   const linhas: LinhaDoCarrinho[] = [];
   const fora: number[] = [];
+  const unidadesPorVariante = new Map<string, number>();
   let loja: string | null = null;
   c.itens.forEach((item, indice) => {
     const produto = detalhes.get(item.produto);
@@ -205,7 +206,11 @@ export function linhasDoCarrinho(c: Carrinho, detalhes: ReadonlyMap<string, { no
       return;
     }
     loja = oferta.nome;
-    linhas.push({ indice, produto: item.produto, variante: item.variante, nome: produto.nome, variacao: variante.nome, preco_centavos: oferta.preco_centavos, disponivel: oferta.disponibilidade === "disponivel" || oferta.disponibilidade === "ultimas_unidades" });
+    const quantidade = (unidadesPorVariante.get(item.variante) ?? 0) + 1;
+    unidadesPorVariante.set(item.variante, quantidade);
+    // loja_produto anuncia “últimas unidades” quando restam uma ou duas. O banco confirma o saldo exato ao reservar.
+    const disponivel = oferta.disponibilidade === "disponivel" || (oferta.disponibilidade === "ultimas_unidades" && quantidade <= 2);
+    linhas.push({ indice, produto: item.produto, variante: item.variante, nome: produto.nome, variacao: variante.nome, preco_centavos: oferta.preco_centavos, disponivel });
   });
   return { linhas, fora, loja };
 }
