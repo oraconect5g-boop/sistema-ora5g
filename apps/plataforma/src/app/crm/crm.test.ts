@@ -43,6 +43,7 @@ import Oportunidade from "./[id]/page";
 import { anotarOportunidade, atribuirOportunidade, criarAtividade, encerrarAtividade, moverOportunidade, registrarOportunidade } from "./acoes";
 import { atenderEncomenda, encerrarEncomenda, registrarEncomenda, reservarEncomenda } from "./encomendas/acoes";
 import Agenda from "./agenda/page";
+import Encomendas from "./encomendas/page";
 import Funil from "./page";
 
 function texto(v: unknown): string {
@@ -72,6 +73,22 @@ beforeEach(() => {
   cenario.permissoes = new Set();
   cenario.chamadas = [];
   cenario.respostas = {};
+});
+
+describe("/crm/encomendas", () => {
+  it.each([CLIENTE, "invalido", undefined])("pagina a fila sem perder um cliente válido: %s", async (cliente) => {
+    cenario.permissoes = new Set(["crm.atender", "cliente.buscar"]);
+    cenario.respostas.encomendas_da_loja = {
+      data: Array.from({ length: 31 }, (_, n) => ({ id: String(n), sku: "CAPA", cliente_id: CLIENTE, produto: "Capa" })),
+      error: null,
+    };
+    const tela = limpar(await Encomendas({ searchParams: Promise.resolve({ pagina: "1", cliente, aviso: "criada" }) }));
+    const links = tela.match(/\/crm\/encomendas\?[^ ]+/g);
+    const sufixo = cliente === CLIENTE ? "&cliente=" + CLIENTE : "";
+    expect(links).toEqual(["/crm/encomendas?pagina=0" + sufixo, "/crm/encomendas?pagina=2" + sufixo]);
+    expect(tela.includes("Registrar encomenda")).toBe(cliente === CLIENTE);
+    expect(cenario.chamadas).toEqual([{ nome: "encomendas_da_loja", argumentos: { p_pagina: 1 } }]);
+  });
 });
 
 describe("/crm (funil)", () => {
