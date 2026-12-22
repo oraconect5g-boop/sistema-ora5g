@@ -19,6 +19,14 @@ create table if not exists privado.connect_condicoes_comerciais (
 );
 create index if not exists connect_condicoes_vigencia
   on privado.connect_condicoes_comerciais(unidade_id,plano,modalidade,inicio desc,revisao desc);
+create index if not exists connect_condicoes_autor
+  on privado.connect_condicoes_comerciais(criado_por);
+create index if not exists connect_condicoes_plano
+  on privado.connect_condicoes_comerciais(organizacao_id,tipo,plano);
+create index if not exists connect_condicoes_unidade
+  on privado.connect_condicoes_comerciais(unidade_id,organizacao_id);
+comment on table privado.connect_condicoes_comerciais is
+  'Acesso só pelas funções connect_definir_condicao (Dono da organização) e connect_condicao_do_plano (loja do turno).';
 alter table privado.connect_condicoes_comerciais enable row level security;
 revoke all on privado.connect_condicoes_comerciais from public,anon,authenticated;
 

@@ -24,7 +24,7 @@ create table privado.pix_carteira_instrucoes (
 create index pix_instrucao_da_parcela on privado.pix_carteira_instrucoes(tentativa,parcela);
 alter table privado.pix_carteira_instrucoes enable row level security;
 revoke all on privado.pix_carteira_instrucoes from public,anon,authenticated;
-comment on table privado.pix_carteira_instrucoes is 'Instruções reconsultadas na conta da autorização. Nenhum estado representa quitação da parcela.';
+comment on table privado.pix_carteira_instrucoes is 'Acesso só pelas funções de atualização do worker e de consulta da gerência da loja. Instruções reconsultadas na conta da autorização. Nenhum estado representa quitação da parcela.';
 
 create or replace function public.pagamento_aviso_receber(p_token text, p_aviso jsonb)
 returns text
