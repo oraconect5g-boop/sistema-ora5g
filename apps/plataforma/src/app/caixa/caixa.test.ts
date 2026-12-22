@@ -39,17 +39,18 @@ class Consulta {
     this.linhas = [...(cenario.tabelas[tabela] ?? [])];
     this.erro = cenario.errosDasTabelas[tabela] ?? null;
   }
-  somenteContagem = false;
-  contarMesmoComDados = false;
-  totalFiltrado = 0;
+  semCorpo = false;
+  contar = false;
+  inicio = 0;
+  fim?: number;
   range(de: number, ate: number) {
-    this.totalFiltrado = this.linhas.length;
-    this.linhas = this.linhas.slice(de, ate + 1);
+    this.inicio = de;
+    this.fim = ate + 1;
     return this;
   }
   select(_colunas?: string, opcoes?: { head?: boolean; count?: string }) {
-    this.somenteContagem = opcoes?.head === true && opcoes.count === "exact";
-    this.contarMesmoComDados = opcoes?.count === "exact" && !opcoes.head;
+    this.semCorpo = opcoes?.head === true;
+    this.contar = opcoes?.count === "exact";
     return this;
   }
   eq(coluna: string, valor: unknown) {
@@ -66,12 +67,13 @@ class Consulta {
     if (coluna === "id") this.linhas.sort((a, b) => Number(a.id) - Number(b.id));
     return this;
   }
-  limit(n: number) { this.linhas = this.linhas.slice(0, n); return this; }
-  maybeSingle() { return Promise.resolve(this.erro ? { data: null, error: this.erro } : { data: this.linhas[0] ?? null, error: null }); }
+  limit(n: number) { this.fim = this.inicio + n; return this; }
+  maybeSingle() { return Promise.resolve(this.erro ? { data: null, error: this.erro } : { data: this.linhas.slice(this.inicio, this.fim)[0] ?? null, error: null }); }
   then(resolver: (r: { data: Linha[] | null; error: Erro | null; count?: number }) => unknown) {
-    if (this.erro) return Promise.resolve({ data: null, error: this.erro }).then(resolver);
-    const dados = this.somenteContagem ? { data: null, count: this.linhas.length } : { data: this.linhas };
-    return Promise.resolve({ ...dados, ...(this.contarMesmoComDados ? { count: this.totalFiltrado } : {}), error: null }).then(resolver);
+    // HEAD não entrega o JSON do PostgREST. A contagem exata é de todas as linhas filtradas, antes do limite.
+    if (this.erro) return Promise.resolve({ data: null, error: this.semCorpo ? { code: "" } : this.erro }).then(resolver);
+    const data = this.semCorpo ? null : this.linhas.slice(this.inicio, this.fim);
+    return Promise.resolve({ data, error: null, ...(this.contar ? { count: this.linhas.length } : {}) }).then(resolver);
   }
 }
 const supabase = {
@@ -232,11 +234,17 @@ describe("/caixa: quem está com o caixa aberto pede a saída (L7c)", () => {
   });
 
   it("o fechamento conta pedidos pendentes deste caixa além dos 20 exibidos", async () => {
+    const selecionar = vi.spyOn(Consulta.prototype, "select");
+    const limitar = vi.spyOn(Consulta.prototype, "limit");
     cenario.tabelas.caixa_saidas = [
       ...Array.from({ length: 21 }, () => saida(S1, CAIXA_DA_ANA, ANA, "negada")),
       saida(S2, CAIXA_DA_ANA, ANA, "pendente"), saida(S3, CAIXA_DO_GERENTE, GERENTE, "pendente"),
     ];
     expect(visivel(await pagina())).toContain("Há 1 pedido de saída aguardando autorização");
+    const contagem = selecionar.mock.calls.findIndex(([colunas, opcoes]) => colunas === "id" && opcoes?.count === "exact" && !opcoes.head);
+    expect(contagem).toBeGreaterThanOrEqual(0);
+    const consulta = selecionar.mock.contexts[contagem];
+    expect(limitar.mock.calls.filter((_, i) => limitar.mock.contexts[i] === consulta)).toEqual([[1]]);
   });
 
   it("as mensagens das ações aparecem no topo; parâmetro desconhecido não mostra nada", async () => {

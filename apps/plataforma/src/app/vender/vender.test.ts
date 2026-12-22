@@ -94,17 +94,18 @@ class Consulta {
   linhas: Linha[];
   comVariante = false;
   constructor(readonly nome: string) { this.linhas = [...(cenario.tabelas[nome] ?? [])]; }
-  somenteContagem = false;
-  contarMesmoComDados = false;
-  totalFiltrado = 0;
+  semCorpo = false;
+  contar = false;
+  inicio = 0;
+  fim?: number;
   range(de: number, ate: number) {
-    this.totalFiltrado = this.linhas.length;
-    this.linhas = this.linhas.slice(de, ate + 1);
+    this.inicio = de;
+    this.fim = ate + 1;
     return this;
   }
   select(colunas = "", opcoes?: { head?: boolean; count?: string }) {
-    this.somenteContagem = opcoes?.head === true && opcoes.count === "exact";
-    this.contarMesmoComDados = opcoes?.count === "exact" && !opcoes.head;
+    this.semCorpo = opcoes?.head === true;
+    this.contar = opcoes?.count === "exact";
     // O aparelho pedido já com a variação dele (variantes(...)): o PostgREST embute a linha, ou nulo se quem pede não a lê.
     this.comVariante = this.nome === "itens_serializados" && colunas.includes("variantes(");
     return this;
@@ -129,15 +130,18 @@ class Consulta {
       ? Number(a[coluna]) - Number(b[coluna]) : String(a[coluna]).localeCompare(String(b[coluna])));
     return this;
   }
-  limit(n: number) { this.linhas = this.linhas.slice(0, n); return this; }
+  limit(n: number) { this.fim = this.inicio + n; return this; }
   then<A, B>(resolver: (r: { data: Linha[] | null; error: Erro | null }) => A, rejeitar?: (motivo: unknown) => B) {
     registrar(`tabela:${this.nome}`);
     const erro = cenario.erros[this.nome];
-    if (this.somenteContagem && !erro) return responder({ data: null, count: this.linhas.length, error: null }).then(resolver, rejeitar);
+    // HEAD não entrega o JSON do PostgREST. A contagem exata é de todas as linhas filtradas, antes do limite.
+    if (erro) return responder({ data: null, error: this.semCorpo ? { code: "" } : erro }).then(resolver, rejeitar);
+    const pagina = this.linhas.slice(this.inicio, this.fim);
     const linhas = this.comVariante
-      ? this.linhas.map((l) => ({ ...l, variantes: (cenario.tabelas.variantes ?? []).find((v) => v.id === l.variante_id) ?? null }))
-      : this.linhas;
-    return responder(erro ? { data: null, error: erro } : { data: linhas, error: null, ...(this.contarMesmoComDados ? { count: this.totalFiltrado } : {}) }).then(resolver, rejeitar);
+      ? pagina.map((l) => ({ ...l, variantes: (cenario.tabelas.variantes ?? []).find((v) => v.id === l.variante_id) ?? null }))
+      : pagina;
+    const data = this.semCorpo ? null : linhas;
+    return responder({ data, error: null, ...(this.contar ? { count: this.linhas.length } : {}) }).then(resolver, rejeitar);
   }
 }
 const supabase = {
