@@ -15,6 +15,8 @@ const CAPA = "00000000-0000-4000-9000-000000000031";
 const cenario = vi.hoisted(() => ({
   usuario: "",
   falhaDaTrilhaEm: null as number | null,
+  falhaDosItensEm: null as number | null,
+  paginasDeItens: [] as { de: number; ordem: string[] }[],
   permissoes: new Set<string>(),
   chamadas: [] as { nome: string; argumentos: Record<string, unknown> }[],
   respostas: {} as Record<string, { data: unknown; error: null | { code: string; message?: string } }>,
@@ -50,11 +52,17 @@ class Consulta {
     if (this.nome === "inventario_contagens" && de === cenario.falhaDaTrilhaEm) {
       return Promise.resolve({ data: null, error: { code: "57014" } });
     }
+    if (this.nome === "inventario_itens") {
+      cenario.paginasDeItens.push({ de, ordem: this.ordenacoes.map((ordem) => ordem.coluna) });
+      if (de === cenario.falhaDosItensEm) return Promise.resolve({ data: null, error: { code: "57014" } });
+      ate = Math.min(ate, de + 137 - 1); // Teto simulado do servidor, menor que a página solicitada.
+    }
     return Promise.resolve({ data: this.linhas.slice(de, ate + 1), error: null });
   }
   maybeSingle() { return Promise.resolve({ data: this.linhas[0] ?? null, error: null }); }
   then(resolver: (r: { data: Record<string, unknown>[]; error: null }) => unknown) {
-    return Promise.resolve({ data: this.linhas, error: null }).then(resolver);
+    const data = this.nome === "inventario_itens" ? this.linhas.slice(0, 137) : this.linhas;
+    return Promise.resolve({ data, error: null }).then(resolver);
   }
 }
 const sessaoFicticia = {
@@ -105,6 +113,8 @@ const inventario = (mudancas: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   cenario.usuario = GERENTE;
   cenario.falhaDaTrilhaEm = null;
+  cenario.falhaDosItensEm = null;
+  cenario.paginasDeItens = [];
   cenario.permissoes = new Set();
   cenario.chamadas = [];
   cenario.respostas = {};
@@ -148,6 +158,52 @@ describe("/estoque/inventario/[id]", () => {
     }
     expect(t).not.toContain("Sistema:");
     expect(t).not.toContain("Decidir");
+  });
+
+  function itensEmVariasPaginas() {
+    const modelo = cenario.tabelas.inventario_itens![0];
+    return Array.from({ length: 1201 }, (_, numero) => ({
+      ...modelo,
+      variante_id: `00000000-0000-4000-9000-${numero.toString().padStart(12, "0")}`,
+      variantes: { sku: `SKU-${numero}`, nome: `Produto de prova ${numero}` },
+      contado_em: numero === 1200 ? null : "2026-11-11T13:10:00Z",
+      contado_por: numero === 1199 ? DONO : GERENTE,
+    })).reverse();
+  }
+
+  it("confere todos os 1.201 itens e a pendência da última página antes do envio", async () => {
+    cenario.permissoes = new Set(["estoque.solicitar_ajuste"]);
+    const itens = itensEmVariasPaginas();
+    cenario.tabelas.inventario_itens = [
+      ...itens, { ...itens[0], inventario_id: "outro-inventario", variantes: { sku: "FORA", nome: "Item de outro inventário" } },
+    ];
+    const t = await detalhe();
+    expect(t).toContain("Contagem (1200 de 1201 itens contados)");
+    expect(t).toContain("Faltam 1 item(ns) para contar");
+    expect(t).toContain("Produto de prova 1200");
+    expect(t).not.toContain("Item de outro inventário");
+    expect(cenario.paginasDeItens.map((pagina) => pagina.de)).toEqual([0, 137, 274, 411, 548, 685, 822, 959, 1096, 1201]);
+    expect(cenario.paginasDeItens.every((pagina) => pagina.ordem.join(",") === "variante_id")).toBe(true);
+  });
+
+  it("a participação na última página de itens também impede oferecer a decisão", async () => {
+    cenario.usuario = DONO;
+    cenario.permissoes = new Set(["estoque.ajustar"]);
+    cenario.tabelas.inventarios = [inventario({ situacao: "enviado", enviado_por: GERENTE })];
+    cenario.tabelas.inventario_itens = itensEmVariasPaginas().reverse();
+    const t = await detalhe();
+    expect(t).toContain("Você abriu, contou ou enviou este inventário");
+    expect(t).not.toContain("Registrar decisão");
+  });
+
+  it.each(["em_contagem", "enviado"])("falha na segunda página de itens: interrompe a tela em %s", async (situacao) => {
+    cenario.usuario = DONO;
+    cenario.permissoes = new Set(["estoque.solicitar_ajuste", "estoque.ajustar"]);
+    cenario.tabelas.inventarios = [inventario({ situacao })];
+    cenario.tabelas.inventario_itens = itensEmVariasPaginas();
+    cenario.falhaDosItensEm = 137;
+    await expect(detalhe()).rejects.toThrow("inventario");
+    expect(cenario.paginasDeItens.map((pagina) => pagina.de)).toEqual([0, 137]);
   });
 
   it("enviado: mostra sistema, contado e diferença; quem enviou não decide", async () => {

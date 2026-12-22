@@ -10,6 +10,7 @@ import { ehUuid } from "../../../../lib/acesso/regras";
 import { FalhaDoServico, obterSessao } from "../../../../lib/acesso/sessao";
 import { lerHistoricoDoInventario, type ContagemDoInventario } from "../../../../lib/estoque/historico-do-inventario";
 import { ERROS_DO_INVENTARIO, SITUACOES_DO_INVENTARIO } from "../../../../lib/estoque/inventario";
+import { lerEmPaginas } from "../../../../lib/leitura-completa";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../../../lib/parametros";
 import { cancelarInventario, contarItem, decidirInventario, enviarInventario } from "../acoes";
 
@@ -69,15 +70,22 @@ export default async function Inventario({ params, searchParams }: { params: Pro
 
   const [inventario, itens, historico] = await Promise.all([
     supabase.from("inventarios").select("id, numero, descricao, situacao, unidade_id, criado_por, enviado_por, criado_em, motivo_envio, motivo_decisao").eq("id", id).maybeSingle(),
-    supabase.from("inventario_itens").select("variante_id, tipo, sistema_quantidade, contado_quantidade, contados, contado_por, contado_em, ajuste_quantidade, nao_baixados, encontrados_fora, variantes(sku, nome)").eq("inventario_id", id),
+    // Dentro de um inventário, variante_id é único. Só a lista completa pode habilitar envio ou decisão.
+    lerEmPaginas(async (de, ate) => {
+      const resposta = await supabase.from("inventario_itens")
+        .select("variante_id, tipo, sistema_quantidade, contado_quantidade, contados, contado_por, contado_em, ajuste_quantidade, nao_baixados, encontrados_fora, variantes(sku, nome)")
+        .eq("inventario_id", id).order("variante_id").range(de, ate);
+      if (resposta.data === null && !resposta.error) throw new FalhaDoServico("inventario");
+      return resposta;
+    }, Infinity),
     lerHistoricoDoInventario((de, ate) => supabase.from("inventario_contagens")
       .select("numero, variante_id, contado_por, desconhecidos, fora_da_loja, outra_variacao")
       .eq("inventario_id", id).order("numero").order("id").range(de, ate), usuario.id),
   ]);
-  if (inventario.error || itens.error) throw new FalhaDoServico("inventario");
+  if (inventario.error || !itens.ok) throw new FalhaDoServico("inventario");
   if (!inventario.data) notFound();
   const inv = inventario.data;
-  const lista = (itens.data as unknown as Item[]).sort((a, b) => (a.variantes?.sku ?? "").localeCompare(b.variantes?.sku ?? ""));
+  const lista = (itens.linhas as unknown as Item[]).sort((a, b) => (a.variantes?.sku ?? "").localeCompare(b.variantes?.sku ?? ""));
   const [confere, pede, ajusta] = await Promise.all([
     supabase.rpc("tem_permissao", { p_permissao: "estoque.conferir", p_unidade: inv.unidade_id }),
     supabase.rpc("tem_permissao", { p_permissao: "estoque.solicitar_ajuste", p_unidade: inv.unidade_id }),
