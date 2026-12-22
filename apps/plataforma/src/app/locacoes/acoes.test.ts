@@ -82,7 +82,7 @@ const P2="00000000-0000-4000-8000-000000000005",P3="00000000-0000-4000-8000-0000
 const recebimento=(ids:string[]=[P2],extra:Record<string,string>={})=>{
   const f=form({contrato:ID,meio:"pix",referencia:"REC-MENSAL",valor:"99,90",pago_em:"2026-12-16",confirmacao:"sim",...extra});ids.forEach(id=>f.append("parcelas",id));return f;
 };
-const ficha=()=>({id:ID,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",imei:"000000000000001",valor_mensal_centavos:9990,caucao_centavos:20000,prazo_meses:3,dia_vencimento:10,multa_bp:200,juros_mes_bp:100,versao_contrato:"v1",
+const ficha=()=>({id:ID,numero:1,situacao:"ativo",entregue_em:"2026-12-01T10:00:00-03:00",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",imei:"000000000000001",valor_mensal_centavos:9990,caucao_centavos:20000,prazo_meses:3,dia_vencimento:10,multa_bp:200,juros_mes_bp:100,versao_contrato:"v1",
   opcao_compra:{modalidade:null,valor_centavos:null,transferencia_automatica:false},
   parcelas:[P2,P3].map((id,i)=>({id,tipo:"mensalidade",numero:i+2,vencimento:"2027-01-10",situacao:"aberta",valor_centavos:9990,valor_pago_centavos:null})),
   recebimentos:[],caucao_restituicoes:[],
