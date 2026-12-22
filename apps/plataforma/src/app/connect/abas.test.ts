@@ -593,6 +593,38 @@ describe("as abas dos formulários", () => {
     expect(await pagina(Recarga)).not.toContain("As recargas programadas");
   });
 
+  it("confere a recarga avulsa da unidade para cada modalidade sem iniciar cobrança ou recarga", async () => {
+    cenario.tabelas.unidades = [{id:"loja", organizacao_id:"rede"}];
+    cenario.tabelas.variantes = [
+      {id:"rec",sku:"REC-1718",ativa:true,organizacao_id:"rede"},
+      {id:"atv",sku:"ATV-1718",ativa:true,organizacao_id:"rede"},
+      {id:"outra",sku:"REC-1718",ativa:true,organizacao_id:"outra"},
+    ];
+    cenario.precos = {rec:1899, atv:999, outra:3499};
+    for (const [modalidade, frase] of [["mensal","cobranças mensais"], ["anual_avista","pagamento único"], ["anual_renovavel","novo débito anual"]] as const) {
+      const t = await pagina(Recarga, {planoConsulta:"1718", modalidade});
+      expect(t).toContain("18,99");
+      expect(t).toContain(frase);
+      expect(t).toContain("aguarda condições comerciais");
+    }
+    expect(cenario.rpc).toEqual(Array.from({length:3}, () => ({nome:"precos_vigentes", argumentos:{p_variantes:["rec"], p_unidade:"loja"}})));
+  });
+
+  it("consulta de modalidade diferencia dado inválido, falta de preço, falha e perfil sem acesso", async () => {
+    cenario.tabelas.unidades = [{id:"loja", organizacao_id:"rede"}];
+    expect(await pagina(Recarga,{modalidade:"constructor",planoConsulta:"1718"})).toContain("Selecione uma modalidade e um plano vigente");
+    expect(await pagina(Recarga,{modalidade:"mensal",planoConsulta:"desconhecido"})).toContain("Selecione uma modalidade e um plano vigente");
+    const consulta = {modalidade:"mensal", planoConsulta:"1718"};
+    expect(await pagina(Recarga,consulta)).toContain("sem preço de balcão");
+    cenario.tabelas.variantes = [{id:"rec",sku:"REC-1718",ativa:true,organizacao_id:"rede"}];
+    cenario.erroDaRpc = {code:"XX000"};
+    expect(await pagina(Recarga,consulta)).toContain("Consulta indisponível");
+    cenario.lidas = [];
+    cenario.permissoes.clear();
+    expect(await pagina(Recarga,consulta)).not.toContain("Conferir plano");
+    expect(cenario.lidas).toEqual([]);
+  });
+
   it("Portabilidade: sem liberação, o aviso; a lista da loja com os filtros", async () => {
     const t = await pagina(Portabilidade);
     emOrdem(t, "Trazer número de outra operadora", "A portabilidade ainda não foi liberada nesta rede", "Portabilidades", "(41) 98888-7777 → (41) 99999-7777", "Recusada");
