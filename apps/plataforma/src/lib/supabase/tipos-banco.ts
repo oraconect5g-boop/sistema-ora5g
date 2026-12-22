@@ -10791,7 +10791,7 @@ export type Database = {
       pix_responder_na_conta: {Args:{p_id:string;p_estado:string;p_autorizacao:string;p_conta:string;p_ambiente:string};Returns:boolean}
       pix_instrucao_do_aviso: {Args:{p_aviso:string};Returns:Json}
       pix_instrucao_atualizar: {Args:{p_aviso:string;p_tentativa:string;p_leitura:Json};Returns:boolean}
-      pix_instrucoes_da_loja: {Args:{p_carteira:string;p_contrato:string};Returns:{parcela:string;vencimento:string;data_instrucao:string;estado:string;motivo_recusa:string|null;retentativa:number|null}[]}
+      pix_instrucoes_da_loja: {Args:{p_carteira:string;p_contrato:string};Returns:{parcela:string|null;vencimento:string|null;data_instrucao:string|null;estado:string;motivo_recusa:string|null;retentativa:number|null}[]}
       pix_autorizacao_do_aviso: {Args:{p_aviso:string};Returns:Json}
       pix_autorizacao_atualizar: {Args:{p_aviso:string;p_tentativa:string;p_estado:string};Returns:boolean}
       pix_carteira_buscar: {Args:{p_cliente:string;p_dia:string};Returns:Json}

@@ -5,6 +5,7 @@ do $$ begin
     raise exception 'Há evidências de instrução Pix. Preserve-as antes de reverter.' using errcode='55000';
   end if;
   drop function public.pix_instrucoes_da_loja(text,uuid),public.pix_instrucao_atualizar(text,uuid,jsonb),public.pix_instrucao_do_aviso(text);
+drop index privado.pagamento_avisos_pix_em_conferencia;
 drop table privado.pix_carteira_instrucoes;
 alter table privado.pagamento_avisos drop constraint pix_instrucao_origem,drop column instrucao_pix,
   drop column autorizacao_da_instrucao,drop column cobranca_da_instrucao,drop column instrucao_ignorada_em;

@@ -54,6 +54,13 @@ export async function PreviaPixAutomatico({ carteira, parcelas, hoje, contrato, 
         instrucoes.data.length === 0 ? <p>Nenhuma instrução registrada para este contrato.</p> :
         <ul className="space-y-1">
           {instrucoes.data.map((instrucao, indice) => {
+            if (instrucao.estado === "INSTRUCAO_EM_CONFERENCIA" || instrucao.estado === "AUTORIZACAO_EM_CONFERENCIA") {
+              const assunto = instrucao.estado === "INSTRUCAO_EM_CONFERENCIA" ? "instrução" : "autorização";
+              return <li key={instrucao.estado}>Há aviso de {assunto} deste contrato em conferência. A consulta automática desse aviso foi suspensa após 20 tentativas. Confira o histórico na Asaas antes de cobrar.</li>;
+            }
+            if (!instrucao.parcela || !instrucao.vencimento || !instrucao.data_instrucao) {
+              return <li key={indice}>Dados da instrução incompletos. Confira o histórico na Asaas antes de cobrar.</li>;
+            }
             const numero = numerosDasParcelas.get(instrucao.parcela);
             const estado = Object.hasOwn(estadosDaInstrucao, instrucao.estado)
               ? estadosDaInstrucao[instrucao.estado] : "Situação da instrução em conferência";

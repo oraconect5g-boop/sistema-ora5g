@@ -129,7 +129,7 @@ begin
   with escolhidos as (
     select a.id from privado.pagamento_avisos a
     left join public.loja_pagamentos pg on pg.link_id = a.link_id
-    where a.processado_em is null and (a.reservado_ate is null or a.reservado_ate < now()) and (a.tentativas < 20 or a.conta_pix is not null)
+    where a.processado_em is null and (a.reservado_ate is null or a.reservado_ate < now()) and a.tentativas < 20
       and (a.conta_pix is null or (
         a.ambiente_pix='sandbox' and exists(select 1 from privado.pagamento_pelo_site cfg
           where cfg.provedor='asaas' and cfg.ligado and cfg.ambiente=a.ambiente_pix)
@@ -144,7 +144,7 @@ begin
     for update of a skip locked
   ), reservados as (
     update privado.pagamento_avisos a
-    set reservado_ate = now() + case when a.conta_pix is not null and a.tentativas >= 19 then interval '1 hour' else interval '2 minutes' end,
+    set reservado_ate = now() + interval '2 minutes',
       tentativas = least(a.tentativas + 1,20)
     from escolhidos e where a.id = e.id
     returning a.*
@@ -158,6 +158,12 @@ begin
   return lote;
 end;
 $$;
+
+-- A fila não reserva novamente um aviso que já completou as vinte tentativas.
+-- O mesmo ID é idempotente. Eventos novos mantêm seus próprios registros e limites.
+create index pagamento_avisos_pix_em_conferencia on privado.pagamento_avisos
+  (conta_pix,ambiente_pix,(coalesce(autorizacao_da_instrucao,id_no_provedor)))
+  where conta_pix is not null and processado_em is null and tentativas >= 20;
 
 -- Um worker da versão anterior pode reservar a instrução durante a atualização.
 create or replace function public.pagamento_aviso_concluir(p_aviso text, p_resultado text)
@@ -282,6 +288,23 @@ begin
     where t.unidade=u and t.contrato=p_contrato and t.carteira=p_carteira and t.conta_pix=i.conta and t.ambiente_pix=i.ambiente
       and i.ambiente='sandbox'
     order by i.vencimento,i.data_instrucao,i.retentativa nulls first,i.instrucao;
+
+  -- A última consulta ainda pode devolver uma prova válida durante sua reserva. Depois do
+  -- limite, mantemos o aviso e seus identificadores para conferência, sem uma nova reserva.
+  -- Só uma referência de autorização reconhecida no contrato permite exibir o aviso à loja.
+  return query
+    select distinct null::uuid, null::date, null::date,
+      case when a.instrucao_pix is null then 'AUTORIZACAO_EM_CONFERENCIA' else 'INSTRUCAO_EM_CONFERENCIA' end,
+      null::text, null::integer
+    from privado.pix_carteira_tentativas t
+    join privado.pagamento_avisos a on a.conta_pix=t.conta_pix and a.ambiente_pix=t.ambiente_pix
+      and coalesce(a.autorizacao_da_instrucao,a.id_no_provedor)=t.autorizacao
+    where t.unidade=u and t.contrato=p_contrato and t.carteira=p_carteira and t.ambiente_pix='sandbox'
+      and a.processado_em is null and a.tentativas >= 20 and (a.reservado_ate is null or a.reservado_ate <= now())
+      and ((t.carteira='credito' and exists(select 1 from privado.credito_assinado c
+              where c.id=t.contrato and c.unidade_id=u and c.cliente_id=t.cliente))
+        or (t.carteira='locacao' and exists(select 1 from public.locacao_contratos c
+              where c.id=t.contrato and c.unidade_id=u and c.cliente_id=t.cliente)));
 end;
 $$;
 

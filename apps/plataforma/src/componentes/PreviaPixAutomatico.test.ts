@@ -43,6 +43,18 @@ it("distingue solicitação, agendamento, cancelamento e estado desconhecido", a
   }
 });
 
+it("mostra a suspensão por contrato sem atribuir parcela, vencimento ou recebimento", async () => {
+  const itens = ["INSTRUCAO_EM_CONFERENCIA", "AUTORIZACAO_EM_CONFERENCIA"].map(estado => ({
+    estado, parcela: null, data_instrucao: null, vencimento: null, retentativa: null, motivo_recusa: null,
+  }));
+  const { html } = await abrir(consulta(itens));
+  expect(html).toContain("aviso de instrução deste contrato em conferência");
+  expect(html).toContain("aviso de autorização deste contrato em conferência");
+  expect(html).toContain("suspensa após 20 tentativas");
+  expect(html).not.toContain("Vencimento em");
+  expect(html).not.toContain("Recebimento informado");
+});
+
 it("separa consulta indisponível de contrato sem instrução", async () => {
   const falha = await abrir({ data: null, error: { code: "PGRST202" } });
   expect(falha.html).toContain("Consulta de instruções indisponível.");

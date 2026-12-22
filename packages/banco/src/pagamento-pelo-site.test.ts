@@ -126,8 +126,12 @@ describe("ciclo da autorização de Pix Automático (apenas estado e histórico)
     expect(await consultar("evt_ativou")).toMatchObject({ id:t,conta,autorizacao,cliente:"cus_1",centavos:1500 });
     expect(await aplicarEstado("evt_ativou", t, "CREATED")).toBe(false);
     await db.query("update privado.pagamento_avisos set tentativas=20,reservado_ate=now()-interval '2 hours' where id='evt_ativou'");
-    expect(await servico("select public.pagamento_avisos_a_processar(20) as v")).toMatchObject([{ aviso:"evt_ativou" }]);
-    expect(await aplicarEstado("evt_ativou", t, "ACTIVE")).toBe(true);
+    expect(await servico("select public.pagamento_avisos_a_processar(20) as v")).toEqual([]);
+    expect(await receber(entrada("evt_ativou"))).toBe("repetido");
+    expect(await servico("select public.pagamento_avisos_a_processar(20) as v")).toEqual([]);
+    expect(await receber(entrada("evt_ativacao_seguinte"))).toBe("guardado");
+    expect(await servico("select public.pagamento_avisos_a_processar(20) as v")).toMatchObject([{ aviso:"evt_ativacao_seguinte" }]);
+    expect(await aplicarEstado("evt_ativacao_seguinte", t, "ACTIVE")).toBe(true);
     const contrato = (await db.query<{contrato:string}>("select contrato from privado.pix_carteira_tentativas where id=$1",[t])).rows[0]!.contrato;
     await db.query(`insert into privado.pix_adesoes_teste(contrato,carteira,unidade,cliente,solicitado_por,asaas,iniciado_em,resposta)
       select contrato,carteira,unidade,cliente,$2,cliente_asaas,now()-interval '2 hours','CREATED' from privado.pix_carteira_tentativas where id=$1`,[t,ids.dono]);
@@ -250,6 +254,37 @@ describe("instruções do Pix Automático", () => {
     expect((await comoUsuario(db,outra,()=>db.query(sql,[id]))).rows).toEqual([]);
     expect(await recusaAoVisitante(sql,[id])).toBe("42501");
     expect((await db.query<{quitada_em:string|null}>("select quitada_em from privado.credito_parcelas where contrato_id=$1",[id])).rows.every(p=>p.quitada_em===null)).toBe(true);
+    expect((await db.query("select * from privado.pix_carteira_conferencias")).rows).toEqual([]);
+  });
+  it("suspende uma instrução inconclusiva após vinte tentativas, sem impedir outro evento autenticado", async () => {
+    await ligar();
+    const { loja, t, contrato: id } = await contrato();
+    const original = aviso("inconclusivo","REFUSED");
+    const fila = () => servico<{aviso:string}[]>("select public.pagamento_avisos_a_processar(20) as v");
+    const estados = (s: Sessao) => comoUsuario(db,s,async () => (await db.query(
+      "select parcela, estado from public.pix_instrucoes_da_loja('credito',$1)", [id])).rows);
+    await receber(original);
+    await db.query("update privado.pagamento_avisos set tentativas=19 where id=$1", [original.id]);
+    expect(await fila()).toMatchObject([{aviso: original.id}]);
+    expect(await aplicarInstrucao(original.id,t,{estado:"DONE"})).toBe(false);
+    expect(await estados(loja)).toEqual([]);
+    await db.query("update privado.pagamento_avisos set reservado_ate=now()-interval '1 minute' where id=$1", [original.id]);
+    expect(await fila()).toEqual([]);
+    expect(await receber(original)).toBe("instrucao_repetida");
+    expect(await fila()).toEqual([]);
+    expect(await estados(loja)).toEqual([{parcela:null, estado:"INSTRUCAO_EM_CONFERENCIA"}]);
+    expect(await estados(await naLoja(ids.dono,ids.lojaB))).toEqual([]);
+    const novo = aviso("instrucao-posterior","SCHEDULED");
+    await receber(novo);
+    expect(await fila()).toMatchObject([{aviso:novo.id}]);
+    expect(await aplicarInstrucao(novo.id,t)).toBe(true);
+    const apos = await estados(loja);
+    expect(apos).toHaveLength(2);
+    expect(apos).toContainEqual({parcela:null,estado:"INSTRUCAO_EM_CONFERENCIA"});
+    expect(apos).toContainEqual({parcela:expect.any(String),estado:"SCHEDULED"});
+    expect((await db.query("select tentativas,processado_em,resultado from privado.pagamento_avisos where id=$1",[original.id])).rows)
+      .toEqual([{tentativas:20,processado_em:null,resultado:null}]);
+    expect((await db.query("select * from privado.credito_parcelas where contrato_id=$1 and quitada_em is not null",[id])).rows).toEqual([]);
     expect((await db.query("select * from privado.pix_carteira_conferencias")).rows).toEqual([]);
   });
   it("parcela ambígua, valor divergente ou contrato de outra unidade preservam a pendência",async()=>{
