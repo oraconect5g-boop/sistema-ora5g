@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { amrDaSenha, cnpj, comDigitoLuhn, comoUsuario, cpf, criarBanco, type Sessao } from "./banco-de-teste";
+import { montarHistoricoDoFunil } from "./cenario-funil";
 import { ids, montarCenario, RAIZ } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
@@ -1584,8 +1585,8 @@ beforeAll(async () => {
   // Uma oportunidade e uma atividade do vendedorAB em cada loja (pelas funções, como na tela).
   for (const [lado, loja] of [["A", ids.lojaA], ["B", ids.lojaB]] as const) {
     const s = await naLoja(ids.vendedorAB, loja);
-    alvo[`oportunidade${lado}`] = (await valor<{ id: string }>(s, "select public.oportunidade_registrar($1, $2::jsonb, $3) as v",
-      [alvo.clienteA, JSON.stringify({ origem: "loja", interesse: `Mundo ${lado}` }), `mundo:oportunidade:${lado}`])).id;
+    alvo[`oportunidade${lado}`] = (await montarHistoricoDoFunil(db, () => valor<{ id: string }>(s, "select public.oportunidade_registrar($1, $2::jsonb, $3) as v",
+      [alvo.clienteA, JSON.stringify({ origem: "loja", interesse: `Mundo ${lado}` }), `mundo:oportunidade:${lado}`]))).id;
     alvo[`atividade${lado}`] = (await valor<{ id: string }>(s, "select public.atividade_criar($1::jsonb, $2) as v",
       [JSON.stringify({ tipo: "ligacao", descricao: `Mundo ${lado}`, vence_em: AMANHA, oportunidade: alvo[`oportunidade${lado}`] }), `mundo:atividade:${lado}`])).id;
   }
