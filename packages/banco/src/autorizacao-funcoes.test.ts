@@ -1406,6 +1406,7 @@ const CASOS: Record<string, Caso> = {
     B: () => ["select public.transferencia_solicitar_remessa($1, $2, $3::jsonb, 'Tentativa', $4)", [ids.lojaB, ids.lojaC, JSON.stringify([{ variante: cat.capa, quantidade: 1 }]), chave("ataque")]],
   },
   // As lojas para escolher a origem e o destino (TRF-a): a outra rede recebe as dela, nunca uma da rede atacada.
+  "transferencias_buscar(text)": { leitura: true, A: () => ["select * from public.transferencias_buscar($1)", ["Galaxy"]], semPermissao: true },
   "transferencia_lojas()": { leitura: true, A: () => ["select * from public.transferencia_lojas()", []] },
   "transferencia_remessa_enviar(uuid)": {
     A: () => ["select public.transferencia_remessa_enviar($1)", [alvo.remessaA]], B: () => ["select public.transferencia_remessa_enviar($1)", [alvo.remessaB]], semPermissao: true,
@@ -1824,7 +1825,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(334);
+    expect(expostas).toHaveLength(335);
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

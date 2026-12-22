@@ -53,6 +53,10 @@ const sessaoFicticia = {
     rpc: async (nome: string, argumentos: Record<string, unknown> = {}) => {
       if (nome === "tem_permissao") return { data: cenario.permissoes.has(argumentos.p_permissao as string), error: null };
       if (nome === "transferencia_resolver_divergencia") { cenario.chamadas.push([nome, argumentos]); return { data: null, error: cenario.erroDaResolucao }; }
+      if (nome === "transferencias_buscar") {
+        cenario.chamadas.push([nome, argumentos]);
+        return { data: cenario.tabelas.resultados ?? [], error: cenario.erroDaResolucao };
+      }
       if (nome !== "transferencias_tela") return { data: null, error: null };
       if (!cenario.comFuncao) return { data: null, error: { code: "PGRST202" } };
       // A função do banco simulada: o que as tabelas do cenário têm (o RLS simulado é o próprio cenário).
@@ -72,7 +76,7 @@ const sessaoFicticia = {
 vi.mock("../../lib/acesso/sessao", () => ({ FalhaDoServico: class extends Error {}, obterSessao: async () => sessaoFicticia }));
 
 import { LerCodigo } from "../../componentes/LerCodigo";
-import { receberTransferencia, resolverDivergencia } from "./acoes";
+import { buscarTransferencias, receberTransferencia, resolverDivergencia } from "./acoes";
 import Transferencias from "./page";
 
 function texto(v: unknown): string {
@@ -356,4 +360,21 @@ describe("T5d: como pedir uma transferência", () => {
     expect(tela).toContain("Para pedir, abra o produto no estoque: toque no nome dele ou em \"no resto da rede\", ao lado, para ver onde tem.");
     expect(tela).not.toContain("toque em \"na rede\"");
   });
+});
+
+it("a busca superior reconsulta sem alterar estoque e distingue resultado vazio, erro e limite", async () => {
+  const dados = new FormData();
+  const buscar = () => buscarTransferencias({ itens: [], mensagem: "" }, dados);
+  dados.set("busca", "a");
+  expect((await buscar()).mensagem).toContain("dois caracteres");
+  expect(cenario.chamadas).toEqual([]);
+  dados.set("busca", "352099 001700021");
+  expect((await buscar()).mensagem).toContain("Nenhuma transferência");
+  expect(cenario.chamadas).toEqual([["transferencias_buscar", { p_termo: "352099001700021" }]]);
+  cenario.tabelas.resultados = Array.from({ length: 31 }, (_, n) => ({ numero: n + 1, produto: "Cabo", situacao: "enviada", remessa: 2 }));
+  const lista = await buscar();
+  expect(lista.itens).toHaveLength(30);
+  expect(lista.mensagem).toContain("30 mais recentes");
+  cenario.erroDaResolucao = { code: "PGRST202" };
+  expect(await buscar()).toEqual({ itens: [], mensagem: "Busca indisponível. Tente novamente ou procure pelo número." });
 });

@@ -11858,6 +11858,10 @@ export type Database = {
         Args: { p_transferencia: string }
         Returns: string
       }
+      transferencias_buscar: {
+        Args: { p_termo: string }
+        Returns: { numero: number; remessa: number | null; produto: string; situacao: string }[]
+      }
       transferencia_lojas: {
         Args: Record<PropertyKey, never>
         Returns: {

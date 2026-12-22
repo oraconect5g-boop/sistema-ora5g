@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 
+import { BuscaDeTransferencias } from "./BuscaDeTransferencias";
 import { LerCodigo } from "../../componentes/LerCodigo";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../componentes/ui";
@@ -123,6 +124,7 @@ export default async function Transferencias({ searchParams }: { searchParams: P
         <Botao type="submit" tamanho="sm" variante="secundario">Achar</Botao>
         {numero !== null && <Link href="/transferencias" className="inline-flex min-h-11 items-center text-sm font-semibold text-acao">Ver todas</Link>}
       </Form>
+      <BuscaDeTransferencias />
       {remessasParaEnviar.map((r) => (
         <form key={r.id} action={enviarRemessa} className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borda bg-white px-4 py-3">
           <input type="hidden" name="remessa" value={r.id} />
