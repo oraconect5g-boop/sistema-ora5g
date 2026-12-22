@@ -305,7 +305,7 @@ describe("o feed dos produtos (Merchant Center e catálogo da Meta)", () => {
       [cat.aparelho, cat.produtoAparelho, 139_900, "aparelho"],
     ]);
     expect(lista[1]).toMatchObject({ nome: "Galaxy A15", variacao: "Galaxy A15 128 GB Azul", marca: "Samsung", categoria: "Celulares" });
-    expect(Object.keys(lista[1] ?? {}).sort()).toEqual(["capacidade", "categoria", "cor", "descricao", "fotos", "gtin", "id", "marca", "modelo", "nome", "preco_centavos", "produto", "tipo", "variacao"]);
+    expect(Object.keys(lista[1] ?? {}).sort()).toEqual(["capacidade", "categoria", "cor", "descricao", "fotos", "gtin", "id", "loja", "marca", "modelo", "nome", "preco_centavos", "produto", "tipo", "variacao"]);
     // A outra empresa não tem nada no site.
     expect(await feed(ids.outraOrganizacao)).toEqual([]);
   });
@@ -314,9 +314,17 @@ describe("o feed dos produtos (Merchant Center e catálogo da Meta)", () => {
     await publicar();
     const precoDoAparelho = async () => (await feed()).find((i) => i.id === cat.aparelho)?.preco_centavos ?? null;
     expect(await precoDoAparelho()).toBe(139_900);
+    const lojaDaOferta = async () => (await feed()).find(i => i.id === cat.aparelho)?.loja;
+    const elegivel = async (loja: string) => doVisitante<boolean>(
+      "select (l->>'elegivel_feed')::boolean as v from jsonb_array_elements(public.loja_produto($1,$2)->'variantes') v, jsonb_array_elements(v->'lojas') l where v->>'id'=$3 and l->>'id'=$4",
+      [ids.organizacao, cat.produtoAparelho, cat.aparelho, loja]);
+    expect(await lojaDaOferta()).toBe(ids.lojaB);
+    expect(await elegivel(ids.lojaB)).toBe(true);
     // A loja B (a do menor preço) com a única unidade seminova: fica o preço da loja A, que só tem unidades novas.
     await db.query("update public.itens_serializados set condicao = 'seminovo' where id = $1", [itens.b1]);
     expect(await precoDoAparelho()).toBe(149_900);
+    expect(await lojaDaOferta()).toBe(ids.lojaA);
+    expect(await elegivel(ids.lojaB)).toBe(false);
     // A loja A com uma avariada entre as novas: a variação sai do feed; o acessório (sempre novo) segue.
     await db.query("update public.itens_serializados set condicao = 'avariado' where id = $1", [itens.a1]);
     expect((await feed()).map((i) => i.id)).toEqual([cat.capa]);

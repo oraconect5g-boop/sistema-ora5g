@@ -15,7 +15,10 @@ export const dynamic = "force-dynamic";
 
 // O detalhe de um produto do site (ONLINE-a; ADR-009): as fotos, a descrição e, em cada variação, o preço do balcão e
 // a situação do estoque em cada loja. Fora do site (ou sem preço em loja nenhuma), "não encontrado".
-export default async function ProdutoDaLoja({ params }: { params: Promise<{ produto: string }> }) {
+export default async function ProdutoDaLoja({ params, searchParams }: {
+  params: Promise<{ produto: string }>;
+  searchParams: Promise<{ variante?: string | string[]; loja?: string | string[] }>;
+}) {
   const { produto } = await params;
   if (!ehUuidDaVitrine(produto)) notFound();
   const organizacao = organizacaoDaLoja();
@@ -32,14 +35,27 @@ export default async function ProdutoDaLoja({ params }: { params: Promise<{ prod
     return <EstadoVazio titulo="A loja online está fora do ar agora" icone={Store} nivelDoTitulo={1}>Tente de novo em instantes.</EstadoVazio>;
   }
   if (!data) notFound();
-  const p = data as unknown as DetalheDoProduto;
+  let p = data as unknown as DetalheDoProduto;
+  const { variante, loja } = await searchParams;
+  if (variante !== undefined || loja !== undefined) {
+    if (!ehUuidDaVitrine(variante) || (loja !== undefined && !ehUuidDaVitrine(loja))) notFound();
+    const escolhida = p.variantes.find(v => v.id === variante);
+    if (!escolhida) notFound();
+    const lojas = loja === undefined ? escolhida.lojas : escolhida.lojas.filter(l => l.id === loja);
+    if (!lojas.length) notFound();
+    p = {
+      ...p, variantes: [{ ...escolhida, lojas: lojas.map(l => loja && l.elegivel_feed !== true
+        ? { ...l, disponibilidade: "sem_estoque" as const } : l) }],
+      fotos: [...p.fotos.filter(f => f.variante === variante), ...p.fotos.filter(f => f.variante === null)],
+    };
+  }
   const fotos = await linksDasFotos(supabase, p.fotos.map((f) => f.caminho));
   const imagens = p.fotos.flatMap((f) => (fotos.get(f.caminho) ? [{ ...f, url: fotos.get(f.caminho) as string }] : []));
   // INTEG-MG: a visita vai para a medição dos anúncios só com o sim do visitante (sem ele, a página nem leva o aviso).
   const medir = destinosLigados().length > 0 && lerDecisao((await cookies()).get(COOKIE_DA_MEDICAO)?.value)?.situacao === "sim";
   return (
     <>
-      <DetalheDaLoja produto={p} imagens={imagens} />
+      <DetalheDaLoja produto={p} imagens={imagens} ofertaSelecionada={variante !== undefined} />
       {medir && <MedicaoDaVisita produto={p.id} />}
     </>
   );

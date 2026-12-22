@@ -12,7 +12,7 @@ export type ImagemDaLoja = DetalheDoProduto["fotos"][number] & { url: string };
 // ONLINE-e (24/11, a pedido do proprietário): um caminho só para comprar, o carrinho (que reserva tudo de uma vez); a página
 // de reservar um item continua no ar para os links antigos, mas não é mais oferecida aqui. Sem foto, um espaço baixo, para o
 // preço e as lojas aparecerem logo.
-export function DetalheDaLoja({ produto, imagens }: { produto: DetalheDoProduto; imagens: ImagemDaLoja[] }) {
+export function DetalheDaLoja({ produto, imagens, ofertaSelecionada = false }: { produto: DetalheDoProduto; imagens: ImagemDaLoja[]; ofertaSelecionada?: boolean }) {
   const p = produto;
   const comEstoque = p.variantes.some((v) => v.lojas.some((l) => l.disponibilidade !== "sem_estoque"));
 
@@ -58,9 +58,10 @@ export function DetalheDaLoja({ produto, imagens }: { produto: DetalheDoProduto;
             <p className="font-semibold">Como comprar</p>
             <p className="mt-1">{comEstoque
               ? "Escolha a loja e toque em \"Pôr no carrinho\". No carrinho, você reserva tudo de uma vez por 24 horas (até 3 unidades da mesma loja) e paga e retira na loja. O preço é o do balcão de cada loja."
-              : "No momento, nenhuma loja tem este produto em estoque. Volte em breve ou fale com a loja mais perto de você."}</p>
+              : ofertaSelecionada ? "Esta oferta está indisponível. Consulte as outras opções do produto." : "No momento, nenhuma loja tem este produto em estoque. Volte em breve ou fale com a loja mais perto de você."}</p>
           </div>
 
+          {ofertaSelecionada && <Link href={`/loja/${p.id}`} className="inline-flex min-h-11 items-center font-semibold text-acao">Ver todas as variantes e lojas</Link>}
           <div className="space-y-4">
             {p.variantes.map((v) => (
               <article key={v.id} className="rounded-cartao border border-borda bg-white p-4">
