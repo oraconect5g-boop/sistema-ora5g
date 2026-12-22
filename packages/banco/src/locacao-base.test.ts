@@ -119,6 +119,7 @@ describe("a locação de aparelhos, fase 1 (LOC-a)", () => {
     const k = chave("proposta");
     const c = await comoLoja<Contrato>(ana, CRIAR, [cliente, plano, itens.a1, 10, k]);
     expect(c).toMatchObject({ situacao: "proposta" });
+    expect(await comoLoja(ana,"select public.locacao_contrato($1) as v",[c.id])).toMatchObject({entregue_em:null});
     expect(await comoLoja<Contrato>(ana, CRIAR, [cliente, plano, itens.a1, 10, k])).toMatchObject({ id: c.id, repetida: true });
     expect(await recusa(ana, CRIAR, [cliente, plano, itens.a1, 15, k])).toBe("OR004");
     expect(await recusa(ana, CRIAR, [cliente, plano, itens.a1, 10, chave("proposta")])).toBe("OR002");
@@ -132,6 +133,12 @@ describe("a locação de aparelhos, fase 1 (LOC-a)", () => {
 
   it("a entrega: o aparelho sai do estoque como locado, a caução e a 1ª mensalidade ficam pagas e as outras abertas", async () => {
     const { ana, contrato } = await contratoAtivo(10);
+    const ficha = await comoLoja<{ entregue_em: string }>(ana, "select public.locacao_contrato($1) as v", [contrato]);
+    const entrega = await um<{ instante: string }>(
+      "select to_jsonb(entregue_em) as instante from public.locacao_contratos where id=$1", [contrato]);
+    expect(ficha.entregue_em).toBe(entrega.instante);
+    expect(Number.isFinite(Date.parse(ficha.entregue_em))).toBe(true);
+    expect(ficha).not.toHaveProperty("assinatura_referencia");
     expect(await item(itens.a1)).toMatchObject({ situacao: "locado", em_estoque: false, unidade_id: ids.lojaA });
     const mov = await um<{ tipo: string; quantidade: number; referencia_tipo: string }>(
       "select tipo, quantidade, referencia_tipo from public.estoque_movimentos where item_serializado_id = $1 order by id desc limit 1", [itens.a1]);
