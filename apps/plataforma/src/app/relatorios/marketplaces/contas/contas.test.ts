@@ -105,7 +105,7 @@ describe("a tela das contas dos marketplaces (MKTPL-b)", () => {
     cenario.respostas.marketplace_contas_painel = { data: PAINEL, error: null };
     const t = await tela({ ok: "anuncio_salvo" });
     expect(t).toContain("Conectar conta");
-    expect(t).toContain("Ligado: o servidor lê os pedidos e manda os anúncios.");
+    expect(t).toContain("Configuração do site pronta para conectar a conta.");
     expect(t).toContain("Mercado Livre · conta 207035636");
     expect(t).toContain("Galaxy A15 (teste) (APA-0001)");
     expect(t).toContain("2 reservada(s) no anúncio · 0 em pedido(s) · no canal: ainda não enviado");
@@ -114,6 +114,15 @@ describe("a tela das contas dos marketplaces (MKTPL-b)", () => {
     expect(t).toContain("pedido 2195160686 · pago");
     expect(t).toContain("Salvar e reservar");
     // O segredo nunca aparece na tela.
+    expect(t).not.toContain(ML.MERCADOLIVRE_CLIENT_SECRET);
+  });
+
+  it("configuração web sem conta permite conectar e não indica sincronização de pedidos", async () => {
+    for (const [k, v] of Object.entries(ML)) vi.stubEnv(k, v);
+    const t = await tela();
+    expect(t).toContain("Configuração do site pronta para conectar a conta.");
+    expect(t).toContain("Nenhuma conta conectada");
+    expect(t).not.toContain("o servidor lê os pedidos e manda os anúncios");
     expect(t).not.toContain(ML.MERCADOLIVRE_CLIENT_SECRET);
   });
 

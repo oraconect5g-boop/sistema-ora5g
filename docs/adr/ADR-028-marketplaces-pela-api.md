@@ -31,6 +31,10 @@
 | TikTok Shop | `TIKTOKSHOP_APP_KEY`, `TIKTOKSHOP_APP_SECRET`, `TIKTOKSHOP_SERVICE_ID`, `TIKTOKSHOP_REDIRECT_URI` | O app no Partner Center (partner.tiktokshop.com): o Redirect URL `https://ora5g.com.br/api/marketplaces/tiktokshop/retorno` e o webhook `https://ora5g.com.br/api/webhooks/tiktokshop` |
 | Shopee | `SHOPEE_ENVIRONMENT`, `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `SHOPEE_REDIRECT_URI` | O cadastro de parceiro na Shopee Open Platform (open.shopee.com); mesmo com elas, a Shopee espera o contrato conferido |
 
+Na plataforma, os nomes de Mercado Livre e TikTok Shop acima pertencem ao ambiente privado do servidor web. A abertura do OAuth e a verificação dos avisos usam esse ambiente. O retorno do OAuth usa a sessão do Dono e o pedido de conexão registrado para ele. A plataforma não recebe a chave administrativa do Supabase nem lê o Vault. Configuração presente na plataforma habilita a conexão, mas não comprova que o worker tenha credenciais ou esteja processando pedidos.
+
+O worker lê as credenciais da organização no Vault e usa o ambiente para os campos ausentes. Ao cadastrar ou rotacionar as credenciais de um canal, o operador responsável atualiza os dois consumidores pelos canais privados correspondentes. A leitura de conferência e a liberação do processamento estão descritas no [guia de variáveis](../integracoes/VARIAVEIS_DE_AMBIENTE.md).
+
 `MERCADOLIVRE_WEBHOOK_PATH` não é mais lida: os caminhos são fixos no código (`caminhoDoAviso` e `caminhoDoRetorno`, em `@ora5g/dominio/marketplaces`).
 
 ## Consequências

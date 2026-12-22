@@ -75,14 +75,14 @@ export default async function ContasDosMarketplaces({ searchParams }: { searchPa
       {ok && <Aviso tom="sucesso" className="mt-4">{OK_DAS_CONTAS[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DAS_CONTAS[erro]}</Aviso>}
 
-      <Cartao className="mt-4" titulo="Canais" subtitulo="Cada canal liga sozinho quando as variáveis dele estão no servidor e o contrato da API foi conferido na documentação oficial." icone={Radio}>
+      <Cartao className="mt-4" titulo="Canais" subtitulo="A configuração do site permite conectar contas e receber avisos. A sincronização de pedidos e anúncios depende do worker." icone={Radio}>
         <ul className="divide-y divide-borda text-sm">
           {canais.map((c) => (
             <li key={c.canal} className="flex flex-wrap items-center justify-between gap-2 py-3">
               <span className="min-w-0">
                 <span className="font-semibold">{c.nome}</span>
                 <span className="block text-xs text-suave">
-                  {c.faltam.length > 0 ? `Aguardando chave: falta ${c.faltam.join(", ")}.` : c.contrato ? `Aguardando ${c.contrato}.` : "Ligado: o servidor lê os pedidos e manda os anúncios."}
+                  {c.faltam.length > 0 ? `Aguardando chave: falta ${c.faltam.join(", ")}.` : c.contrato ? `Aguardando ${c.contrato}.` : "Configuração do site pronta para conectar a conta."}
                   {" "}<a href={c.documentacao} className="font-semibold text-acao" target="_blank" rel="noreferrer">Documentação oficial</a>
                 </span>
               </span>
