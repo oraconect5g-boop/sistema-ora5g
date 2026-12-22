@@ -108,20 +108,28 @@ describe("gestão da equipe: convite", () => {
     for (const s of [await naLoja(ids.vendedorA, ids.lojaA), await naLoja(ids.gerenteB, ids.lojaB), nova(ids.donoOutraOrg)]) {
       expect(await errou(s, CONVIDAR, [ids.organizacao, "Pessoa Nova", "nova@teste.invalid", "vendedor", [ids.lojaA], motivo])).toBe("42501");
     }
-    const admin = nova(ids.administrador);
-    await como(admin, CONVIDAR, [ids.organizacao, "Pessoa Nova", "nova@teste.invalid", "vendedor", [ids.lojaA], motivo]);
+    const dono = nova(ids.dono);
+    await como(dono, CONVIDAR, [ids.organizacao, "Pessoa Nova", "nova@teste.invalid", "vendedor", [ids.lojaA], motivo]);
     expect(await como(nova(ids.donoOutraOrg), "select id from public.convites")).toEqual([]);
     expect(await como(await naLoja(ids.gerenteB, ids.lojaB), "select id from public.convites")).toEqual([]);
   });
 
-  it("administrador convida vendedor para duas lojas; o pedido fica pendente e auditado com o motivo", async () => {
-    const admin = nova(ids.administrador);
-    const convite = await valor<string>(admin, CONVIDAR, [ids.organizacao, "  Bruna Teste ", "Bruna.Teste@Teste.Invalid", "vendedor", [ids.lojaA, ids.lojaB, ids.lojaA], motivo]);
+  it("dono convida vendedor para duas lojas; o pedido fica pendente e auditado com o motivo", async () => {
+    const dono = nova(ids.dono);
+    const convite = await valor<string>(dono, CONVIDAR, [ids.organizacao, "  Bruna Teste ", "Bruna.Teste@Teste.Invalid", "vendedor", [ids.lojaA, ids.lojaB, ids.lojaA], motivo]);
     const [linha] = (await db.query<{ email: string; nome: string; unidades: string[]; situacao: string; criado_por: string }>(
       "select email, nome, unidades, situacao, criado_por from public.convites where id = $1", [convite])).rows;
-    expect(linha).toMatchObject({ email: "bruna.teste@teste.invalid", nome: "Bruna Teste", situacao: "pendente", criado_por: ids.administrador });
+    expect(linha).toMatchObject({ email: "bruna.teste@teste.invalid", nome: "Bruna Teste", situacao: "pendente", criado_por: ids.dono });
     expect([...(linha?.unidades ?? [])].sort()).toEqual([ids.lojaA, ids.lojaB].sort());
-    expect(await auditoria("convites.criado", convite ?? "")).toEqual([{ usuario_id: ids.administrador, motivo, organizacao_id: ids.organizacao }]);
+    expect(await auditoria("convites.criado", convite ?? "")).toEqual([{ usuario_id: ids.dono, motivo, organizacao_id: ids.organizacao }]);
+  });
+
+  it("reserva ao Dono os caminhos de alocação de vendedor", async () => {
+    const admin = nova(ids.administrador);
+    expect(await errou(admin, CONVIDAR, [ids.organizacao, "Pessoa", "alocacao@teste.invalid", "vendedor", [ids.lojaA], motivo])).toBe("42501");
+    expect(await errou(admin, "select public.vincular_pessoa($1, $2, 'vendedor', $3, $4)", [ids.vendedorA, ids.organizacao, ids.lojaB, motivo])).toBe("42501");
+    const v = (await db.query<{id:string}>("select id from public.vinculos where usuario_id=$1 and unidade_id=$2", [ids.vendedorA, ids.lojaA])).rows[0]!.id;
+    expect(await errou(admin, "select public.encerrar_vinculo($1, $2)", [v, motivo])).toBe("42501");
   });
 
   it("só o dono convida dono ou administrador", async () => {
@@ -130,7 +138,7 @@ describe("gestão da equipe: convite", () => {
   });
 
   it("recusa loja de outra rede, papel de organização com loja, técnico fora da assistência, e-mail inválido e motivo curto", async () => {
-    const admin = nova(ids.administrador);
+    const dono = nova(ids.dono);
     const casos: [string, unknown[]][] = [
       ["loja de outra rede", [ids.organizacao, "Pessoa", "p1@teste.invalid", "vendedor", [ids.lojaOutraOrg], motivo]],
       ["vendedor sem loja", [ids.organizacao, "Pessoa", "p2@teste.invalid", "vendedor", [], motivo]],
@@ -138,16 +146,16 @@ describe("gestão da equipe: convite", () => {
       ["e-mail inválido", [ids.organizacao, "Pessoa", "sem-arroba", "vendedor", [ids.lojaA], motivo]],
       ["motivo curto", [ids.organizacao, "Pessoa", "p4@teste.invalid", "vendedor", [ids.lojaA], "ok"]],
     ];
-    for (const [, params] of casos) expect(await errou(admin, CONVIDAR, params)).toBe("22023");
+    for (const [, params] of casos) expect(await errou(dono, CONVIDAR, params)).toBe("22023");
     expect(await errou(nova(ids.dono), CONVIDAR, [ids.organizacao, "Admin", "p5@teste.invalid", "administrador", [ids.lojaA], motivo])).toBe("22023");
   });
 
   it("quem já está na equipe recebe vínculo, não convite; convite em aberto não se repete; ninguém convida a si mesmo", async () => {
-    const admin = nova(ids.administrador);
-    expect(await errou(admin, CONVIDAR, [ids.organizacao, "Vendedor A", "vendedor.a@teste.invalid", "vendedor", [ids.lojaB], motivo])).toBe("OR006");
-    await como(admin, CONVIDAR, [ids.organizacao, "Pessoa", "repetida@teste.invalid", "vendedor", [ids.lojaA], motivo]);
-    expect(await errou(admin, CONVIDAR, [ids.organizacao, "Pessoa", "repetida@teste.invalid", "vendedor", [ids.lojaB], motivo])).toBe("23505");
-    expect(await errou(admin, CONVIDAR, [ids.organizacao, "Eu", "admin@teste.invalid", "vendedor", [ids.lojaA], motivo])).toBe("42501");
+    const dono = nova(ids.dono);
+    expect(await errou(dono, CONVIDAR, [ids.organizacao, "Vendedor A", "vendedor.a@teste.invalid", "vendedor", [ids.lojaB], motivo])).toBe("OR006");
+    await como(dono, CONVIDAR, [ids.organizacao, "Pessoa", "repetida@teste.invalid", "vendedor", [ids.lojaA], motivo]);
+    expect(await errou(dono, CONVIDAR, [ids.organizacao, "Pessoa", "repetida@teste.invalid", "vendedor", [ids.lojaB], motivo])).toBe("23505");
+    expect(await errou(dono, CONVIDAR, [ids.organizacao, "Eu", "dono@teste.invalid", "vendedor", [ids.lojaA], motivo])).toBe("42501");
   });
 });
 
@@ -156,8 +164,15 @@ describe("gestão da equipe: o worker conclui o convite (só service_role)", () 
   const NOVA = "00000000-0000-4000-a000-0000000000c1";
 
   async function convidar(email = "carla@teste.invalid") {
-    return (await valor<string>(nova(ids.administrador), CONVIDAR, [ids.organizacao, "Carla Teste", email, "vendedor", [ids.lojaA, ids.lojaB], motivo])) ?? "";
+    return (await valor<string>(nova(ids.dono), CONVIDAR, [ids.organizacao, "Carla Teste", email, "vendedor", [ids.lojaA, ids.lojaB], motivo])) ?? "";
   }
+
+  it("o worker preserva e recusa um convite de vendedor criado antes da nova regra por um administrador", async () => {
+    const id = await convidar("legado@teste.invalid");
+    await db.query("update public.convites set criado_por=$2 where id=$1", [id, ids.administrador]);
+    expect(await comoServico(async () => (await db.query("select id from public.identidade_convites_a_processar(10)")).rows)).toEqual([]);
+    expect((await db.query("select situacao from public.convites where id=$1", [id])).rows).toEqual([{situacao:"cancelado"}]);
+  });
 
   it("usuário logado não chama as funções do worker", async () => {
     const admin = nova(ids.administrador);
@@ -178,7 +193,7 @@ describe("gestão da equipe: o worker conclui o convite (só service_role)", () 
     const vinculos = (await db.query<{ unidade_id: string; criado_por: string; motivo: string }>(
       "select unidade_id, criado_por, motivo from public.vinculos where usuario_id = $1 order by unidade_id", [NOVA])).rows;
     expect(vinculos.map((v) => v.unidade_id).sort()).toEqual([ids.lojaA, ids.lojaB].sort());
-    expect(vinculos.every((v) => v.criado_por === ids.administrador && v.motivo === motivo)).toBe(true);
+    expect(vinculos.every((v) => v.criado_por === ids.dono && v.motivo === motivo)).toBe(true);
     expect((await auditoria("perfis_usuario.criado", NOVA)).map((e) => e.motivo)).toEqual([motivo]);
 
     const carla = nova(NOVA);
@@ -193,7 +208,7 @@ describe("gestão da equipe: o worker conclui o convite (só service_role)", () 
     expect(await comoServico(() => erroDe(() => db.query("select public.identidade_concluir_convite($1, $2, false)", [convite, NOVA])))).toBe("22023");
     await comoServico(() => db.query("select public.identidade_falha_convite($1, 'SMTP não configurado')", [convite]));
     expect((await db.query("select situacao, erro from public.convites where id = $1", [convite])).rows).toEqual([{ situacao: "erro", erro: "SMTP não configurado" }]);
-    expect(await valor<boolean>(nova(ids.administrador), "select public.repetir_convite($1) as v", [convite])).toBe(true);
+    expect(await valor<boolean>(nova(ids.dono), "select public.repetir_convite($1) as v", [convite])).toBe(true);
     expect((await db.query("select situacao from public.convites where id = $1", [convite])).rows).toEqual([{ situacao: "pendente" }]);
   });
 
@@ -208,10 +223,10 @@ describe("gestão da equipe: o worker conclui o convite (só service_role)", () 
 
   it("cancelar: só convite pendente ou com erro, com motivo", async () => {
     const convite = await convidar("fabio@teste.invalid");
-    const admin = nova(ids.administrador);
-    expect(await errou(admin, "select public.cancelar_convite($1, 'x')", [convite])).toBe("22023");
-    expect(await valor<boolean>(admin, "select public.cancelar_convite($1, 'Desistiu da vaga') as v", [convite])).toBe(true);
-    expect(await valor<boolean>(admin, "select public.cancelar_convite($1, 'Desistiu da vaga') as v", [convite])).toBe(false);
+    const dono = nova(ids.dono);
+    expect(await errou(dono, "select public.cancelar_convite($1, 'x')", [convite])).toBe("22023");
+    expect(await valor<boolean>(dono, "select public.cancelar_convite($1, 'Desistiu da vaga') as v", [convite])).toBe(true);
+    expect(await valor<boolean>(dono, "select public.cancelar_convite($1, 'Desistiu da vaga') as v", [convite])).toBe(false);
   });
 });
 
@@ -232,9 +247,9 @@ describe("gestão da equipe: vínculos e bloqueio valem na hora", () => {
   it("vincular recusa gente de fora da equipe, a si mesmo, loja de outra rede e administrador concedendo dono", async () => {
     const admin = nova(ids.administrador);
     const VINCULAR = "select public.vincular_pessoa($1, $2, $3, $4, $5) as v";
-    expect(await errou(admin, VINCULAR, [ids.semVinculo, ids.organizacao, "vendedor", ids.lojaA, motivo])).toBe("P0002");
+    expect(await errou(nova(ids.dono), VINCULAR, [ids.semVinculo, ids.organizacao, "vendedor", ids.lojaA, motivo])).toBe("P0002");
     expect(await errou(admin, VINCULAR, [ids.administrador, ids.organizacao, "vendedor", ids.lojaA, motivo])).toBe("42501");
-    expect(await errou(admin, VINCULAR, [ids.vendedorA, ids.organizacao, "vendedor", ids.lojaOutraOrg, motivo])).toBe("22023");
+    expect(await errou(nova(ids.dono), VINCULAR, [ids.vendedorA, ids.organizacao, "vendedor", ids.lojaOutraOrg, motivo])).toBe("22023");
     expect(await errou(admin, VINCULAR, [ids.vendedorA, ids.organizacao, "dono", null, motivo])).toBe("42501");
   });
 
@@ -242,7 +257,7 @@ describe("gestão da equipe: vínculos e bloqueio valem na hora", () => {
     const vendedor = await naLoja(ids.vendedorAB, ids.lojaB);
     expect(await pode(vendedor, "venda.registrar", ids.lojaB)).toBe(true);
     const vinculo = (await db.query<{ id: string }>("select id from public.vinculos where usuario_id = $1 and unidade_id = $2", [ids.vendedorAB, ids.lojaB])).rows[0]?.id;
-    expect(await valor<boolean>(nova(ids.administrador), "select public.encerrar_vinculo($1, $2) as v", [vinculo, motivo])).toBe(true);
+    expect(await valor<boolean>(nova(ids.dono), "select public.encerrar_vinculo($1, $2) as v", [vinculo, motivo])).toBe(true);
     expect(await pode(vendedor, "venda.registrar", ids.lojaB)).toBe(false);
     expect(await valor(vendedor, "select public.unidade_atual() as v")).toBeNull();
     expect((await auditoria("vinculos.encerrado", vinculo ?? "")).map((e) => e.motivo)).toEqual([motivo]);

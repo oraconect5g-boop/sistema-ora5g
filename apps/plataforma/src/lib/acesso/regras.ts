@@ -41,7 +41,7 @@ export const PAPEIS = {
 export type Papel = keyof typeof PAPEIS;
 
 export function papeisQuePodeConceder(souDono: boolean): Papel[] {
-  return souDono ? ["dono", "administrador", "gerente", "vendedor", "tecnico"] : ["gerente", "vendedor", "tecnico"];
+  return souDono ? ["dono", "administrador", "gerente", "vendedor", "tecnico"] : ["gerente", "tecnico"];
 }
 
 export const ehPapel = (valor: unknown): valor is Papel => typeof valor === "string" && Object.hasOwn(PAPEIS, valor);

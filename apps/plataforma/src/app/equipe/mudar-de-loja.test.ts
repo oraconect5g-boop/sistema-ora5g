@@ -1,10 +1,5 @@
-// T5e (ORA-ORG-002): "Mudar de loja" em /equipe, com sessão e Supabase SIMULADOS, sem credencial nem rede. O gerente vê só
-// os vendedores da loja do turno, cada um com "Mudar de loja" para outra loja física ativa da rede; o dono vê o botão em
-// cada vínculo de vendedor; o administrador continua com encerrar e dar mais uma loja, sem o botão. Quem soma papéis segue
-// a regra do banco em cada vínculo (correções da revisão): o administrador que também é gerente, só nos vendedores da loja
-// do turno; quem é dono de uma rede e administrador de outra, só na rede de que é dono. A ação leva ao banco o vínculo, a
-// loja nova e o motivo e traduz as recusas. As regras estão provadas no banco em
-// packages/banco/src/equipe-mover-vendedor.test.ts. Dados fictícios.
+// A alocação de vendedor exige vínculo vigente de Dono na organização. A gerência consulta a equipe da loja do turno.
+// A página e a ação usam dados fictícios. As regras no banco são exercitadas em equipe-mover-vendedor.test.ts.
 import { isValidElement, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -84,7 +79,11 @@ class Consulta {
   select() { return this; }
   eq(coluna: string, valor: unknown) { return this.filtro(coluna, (x) => x === valor); }
   in(coluna: string, valores: unknown[]) { return this.filtro(coluna, (x) => valores.includes(x)); }
-  is(coluna: string, valor: unknown) { return this.filtro(coluna, (x) => x === valor); }
+  lte(coluna: string, valor: string) { return this.filtro(coluna, (x) => typeof x === "string" && x <= valor); }
+  or(expressao: string) {
+    const data = expressao.slice("fim.is.null,fim.gt.".length);
+    return this.filtro("fim", (x) => x === null || (typeof x === "string" && x > data));
+  }
   order() { return this; }
   limit() { return this; }
   then(resolver: (r: Resposta) => unknown) {
@@ -164,63 +163,26 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); });
 
-describe("/equipe para o gerente: os vendedores da loja do turno (T5e)", () => {
-  it("cada vendedor da loja com Mudar de loja, para outra loja física da rede; nada da equipe da rede", async () => {
-    cenario.permissoes = new Set(["equipe.mover_vendedor"]);
+describe("/equipe para a gerência em modo de consulta", () => {
+  it("mostra a equipe do turno sem oferecer mudança, consultar destinos ou ler a equipe da rede", async () => {
+    cenario.permissoes = new Set(["equipe.ver_vendedores"]);
     const p = await pagina();
     expect(p.chamadas("equipe_vendedores_da_loja")).toEqual([{ p_unidade: LOJA }]);
-    expect(lojasDoBotao(p.doTipo("MudarDeLoja"))).toEqual([[VINCULO, [LOJA_DOIS]]]);
-    expect(p.doTipo("form").map((f) => f.action)).toEqual([moverVendedor]);
-    expect(p.doTipo("input").filter((i) => i.type === "hidden")).toEqual([{ type: "hidden", name: "vinculo", value: VINCULO }]);
-    expect(p.doTipo("option").map((o) => o.value)).toEqual(["", LOJA_DOIS]);
-    expect(p.doTipo("select").map((s) => [s.name, s.required])).toEqual([["unidade", true]]);
-    expect(p.texto).toContain("Vendedores da loja (1)");
+    expect(p.chamadas("transferencia_lojas")).toEqual([]);
     expect(p.texto).toContain("Vendedora Teste");
     expect(p.texto).toContain("nesta loja desde 02/11/2026");
-    expect(p.texto).toContain("Mudar de loja");
-    // O gerente não lê a equipe da rede (vínculos, e-mails, convites) e não ganha as ferramentas do dono e do administrador.
-    expect(cenario.tabelas).toEqual([]);
-    expect(p.chamadas("equipe_por_papel")).toEqual([]);
-    expect(p.doTipo("BaixarPlanilha")).toEqual([]);
-    for (const fora of ["Convidar pessoa", "Bloquear", "Dar mais uma loja ou função", "Encerrar este acesso", "Sem permissão", "@teste.invalid"]) {
-      expect(p.texto, fora).not.toContain(fora);
-    }
-  });
-
-  it("sem vendedor na loja, o aviso; sem outra loja física, o botão diz que não há para onde mudar", async () => {
-    cenario.permissoes = new Set(["equipe.mover_vendedor"]);
-    cenario.respostas.equipe_vendedores_da_loja = { data: [], error: null };
-    let p = await pagina();
-    expect(p.texto).toContain("Nenhum vendedor nesta loja agora");
-    expect(p.doTipo("MudarDeLoja")).toEqual([]);
-
-    cenario.respostas.equipe_vendedores_da_loja = {
-      data: [{ vinculo_id: VINCULO, usuario_id: VENDEDORA, nome: "Vendedora Teste", desde: "2026-11-02T13:00:00Z" }], error: null,
-    };
-    cenario.respostas.transferencia_lojas = { data: [{ id: LOJA, nome: "Loja Um (teste)", tipo: "loja_fisica" }, { id: DEPOSITO, nome: "Depósito (teste)", tipo: "deposito" }], error: null };
-    p = await pagina();
-    expect(p.texto).toContain("Não há outra loja para onde mudar.");
     expect(p.doTipo("form")).toEqual([]);
+    expect(p.doTipo("MudarDeLoja")).toEqual([]);
+    expect(cenario.tabelas).toEqual([]);
   });
-
-  it("a mensagem da mudança e as recusas aparecem no alto; em falha da leitura, a tela não inventa a lista", async () => {
-    cenario.permissoes = new Set(["equipe.mover_vendedor"]);
-    expect((await pagina({ ok: "movido" })).texto).toContain("Vendedor mudou de loja. Vale na próxima ação dele.");
-    expect((await pagina({ erro: "caixa_aberto" })).texto).toContain("O caixa do vendedor está aberto na loja de agora. Ele fecha o caixa antes de mudar de loja.");
-    expect((await pagina({ erro: "ja_na_loja" })).texto).toContain("O vendedor já está nessa loja.");
+  it("separa equipe vazia, falha de leitura e papel sem acesso à lista", async () => {
+    cenario.permissoes = new Set(["equipe.ver_vendedores"]);
+    cenario.respostas.equipe_vendedores_da_loja = { data: [], error: null };
+    expect((await pagina()).texto).toContain("Nenhum vendedor nesta loja agora");
     cenario.respostas.equipe_vendedores_da_loja = { data: null, error: { code: "57014" } };
     await expect(pagina()).rejects.toThrow("equipe_da_loja");
-    cenario.respostas.equipe_vendedores_da_loja = { data: [], error: null };
-    cenario.respostas.transferencia_lojas = { data: null, error: { code: "57014" } };
-    await expect(pagina()).rejects.toThrow("equipe_da_loja");
-  });
-
-  it("sem gerir a equipe nem mudar vendedor de loja (o vendedor, o técnico): o aviso, sem ler nada", async () => {
-    const p = await pagina();
-    expect(p.texto).toContain("Sem permissão");
-    expect(p.texto).toContain("O gerente só muda de loja os vendedores da loja dele.");
-    expect(cenario.chamadas).toEqual([]);
-    expect(cenario.tabelas).toEqual([]);
+    cenario.permissoes.clear();
+    expect((await pagina()).texto).toContain("Sem permissão");
   });
 });
 
@@ -235,6 +197,16 @@ describe("/equipe para o dono e o administrador (T5e)", () => {
     expect(p.chamadas("equipe_vendedores_da_loja")).toEqual([]);
   });
 
+  it("só oferece realocação durante a vigência do vínculo de Dono", async () => {
+    cenario.permissoes = new Set(["usuarios.gerir"]);
+    cenario.meus = [EU_ADMINISTRADOR, { ...EU_DONO, inicio: "2199-01-01T00:00:00Z" }];
+    expect((await pagina({}, [])).doTipo("MudarDeLoja")).toEqual([]);
+    cenario.meus = [EU_ADMINISTRADOR, { ...EU_DONO, fim: "2000-01-01T00:00:00Z" }];
+    expect((await pagina({}, [])).doTipo("MudarDeLoja")).toEqual([]);
+    cenario.meus = [EU_ADMINISTRADOR, { ...EU_DONO, fim: "2199-01-01T00:00:00Z" }];
+    expect((await pagina({}, [])).doTipo("MudarDeLoja").length).toBeGreaterThan(0);
+  });
+
   it("o administrador continua com encerrar e dar mais uma loja, sem Mudar de loja", async () => {
     cenario.meus = [EU_ADMINISTRADOR];
     cenario.permissoes = new Set(["usuarios.gerir"]);
@@ -245,13 +217,13 @@ describe("/equipe para o dono e o administrador (T5e)", () => {
     expect(p.texto).toContain("Convidar pessoa");
   });
 
-  it("o administrador que também é gerente da loja do turno: Mudar de loja só nos vendedores dela, como o banco aceita", async () => {
+  it("o administrador que também é gerente consulta os vendedores sem poder realocar", async () => {
     cenario.meus = [EU_ADMINISTRADOR, { id: "v-eu-ger", usuario_id: EU, organizacao_id: ORG, papel: "gerente", escopo: "unidade", unidade_id: LOJA }];
-    // O molde dele traz as duas, como o do dono: a de gerir da rede (administrador) e a de mudar de loja (gerente da Loja Um).
+    // Simula uma permissão antiga ainda em cache no cliente.
     cenario.permissoes = new Set(["usuarios.gerir", "equipe.mover_vendedor"]);
     const p = await pagina({}, []);
-    // A vendedora da Loja Três, fora da loja do turno, fica sem o botão: o banco recusaria (42501).
-    expect(lojasDoBotao(p.doTipo("MudarDeLoja"))).toEqual([[VINCULO, [LOJA_DOIS]]]);
+    // A permissão antiga no molde não autoriza realocar sem vínculo de Dono.
+    expect(p.doTipo("MudarDeLoja")).toEqual([]);
     expect(p.texto).toContain("Encerrar este acesso");
   });
 

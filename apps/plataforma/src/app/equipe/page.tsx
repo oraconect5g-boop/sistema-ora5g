@@ -60,37 +60,34 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
   const { supabase, usuario } = sessao;
 
   const permitido = permite(sessao, "usuarios.gerir");
-  // T5e (ORA-ORG-002): o dono e o gerente mudam vendedor de loja; o gerente, só os vendedores da loja do turno.
-  const mudaVendedor = permite(sessao, "equipe.mover_vendedor");
-  if (!permitido && !mudaVendedor) {
+  // A gerência consulta os vendedores da loja do turno. A alocação exige vínculo de Dono na organização.
+  const veVendedores = permite(sessao, "equipe.ver_vendedores");
+  if (!permitido && !veVendedores) {
     return (
       <MoldeReal sessao={sessao}>
         <Cartao nivelDoTitulo={1} titulo="Sem permissão" icone={ShieldAlert}>
-          <p className="text-sm text-suave">Só o dono e o administrador cuidam da equipe e dos acessos. O gerente só muda de loja os vendedores da loja dele. O banco também recusa, mesmo que alguém digite o endereço.</p>
+          <p className="text-sm text-suave">Só o dono e o administrador cuidam da equipe e dos acessos. O gerente consulta a equipe da loja dele. A alocação de vendedor é do Dono. O banco também recusa, mesmo que alguém digite o endereço.</p>
         </Cartao>
       </MoldeReal>
     );
   }
   if (!permitido) {
-    // O gerente: os vendedores da loja do turno, cada um com "Mudar de loja" (para outra loja física ativa da rede).
+    // O gerente vê somente os nomes e as datas de vínculo da equipe da loja atual.
     const loja = sessao.situacao.unidade_id as string;
-    const [vendedores, lojas] = await Promise.all([
-      supabase.rpc("equipe_vendedores_da_loja", { p_unidade: loja }),
-      supabase.rpc("transferencia_lojas"),
-    ]);
-    if (vendedores.error || lojas.error) throw new FalhaDoServico("equipe_da_loja");
+    const vendedores = await supabase.rpc("equipe_vendedores_da_loja", { p_unidade: loja });
+    if (vendedores.error) throw new FalhaDoServico("equipe_da_loja");
     return (
       <MoldeReal sessao={sessao}>
-        <TituloPagina titulo="Equipe e acessos" subtitulo="Você muda um vendedor desta loja para outra. Convidar, dar acesso e bloquear são do dono e do administrador. Toda mudança fica na auditoria com o motivo." />
+        <TituloPagina titulo="Equipe e acessos" subtitulo="Consulte quem trabalha nesta loja. O Dono da organização define a loja do vendedor." />
         {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
         {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DA_EQUIPE[erro]}</Aviso>}
-        <VendedoresDaLoja loja={sessao.situacao.unidade_nome ?? "Loja do turno"} vendedores={vendedores.data}
-          destinos={lojas.data.filter((u) => u.tipo === "loja_fisica" && u.id !== loja)} />
+        <VendedoresDaLoja loja={sessao.situacao.unidade_nome ?? "Loja do turno"} vendedores={vendedores.data} />
       </MoldeReal>
     );
   }
 
-  const meus = await supabase.from("vinculos").select("organizacao_id, papel").eq("usuario_id", usuario.id).eq("escopo", "organizacao").is("fim", null);
+  const agora = new Date().toISOString();
+  const meus = await supabase.from("vinculos").select("organizacao_id, papel").eq("usuario_id", usuario.id).eq("escopo", "organizacao").lte("inicio", agora).or(`fim.is.null,fim.gt.${agora}`);
   if (meus.error) throw new FalhaDoServico("vinculos");
   const organizacoes = [...new Set(meus.data.filter((v) => v.papel === "dono" || v.papel === "administrador").map((v) => v.organizacao_id))];
   const souDono = (org: string) => meus.data.some((v) => v.organizacao_id === org && v.papel === "dono");
@@ -98,7 +95,7 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
   const [orgs, unidades, vinculos, perfis, convites, porPapel] = await Promise.all([
     supabase.from("organizacoes").select("id, nome").in("id", organizacoes),
     supabase.from("unidades").select("id, nome, tipo, organizacao_id").in("organizacao_id", organizacoes).eq("status", "ativa").order("nome"),
-    supabase.from("vinculos").select("id, usuario_id, organizacao_id, papel, unidade_id").in("organizacao_id", organizacoes).is("fim", null),
+    supabase.from("vinculos").select("id, usuario_id, organizacao_id, papel, unidade_id").in("organizacao_id", organizacoes).lte("inicio", agora).or(`fim.is.null,fim.gt.${agora}`),
     supabase.from("perfis_usuario").select("id, nome, email, status, ultimo_acesso_em").order("nome"),
     supabase.from("convites").select("id, organizacao_id, nome, email, papel, unidades, situacao, erro").in("organizacao_id", organizacoes)
       .in("situacao", ["pendente", "processando", "enviado", "erro"]).order("criado_em", { ascending: false }).limit(50),
@@ -155,8 +152,8 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
                       <p className="text-xs text-suave">{nomeDoPapel(c.papel)} · {c.unidades.length ? c.unidades.map(nomeDaLoja).join(", ") : "rede inteira"}</p>
                       {c.situacao === "erro" && <p className="text-xs text-perigo">Motivo: {c.erro ?? "sem detalhe"}</p>}
                       <div className="flex flex-wrap gap-2">
-                        {c.situacao === "erro" && <form action={repetirConvite}><input type="hidden" name="convite" value={c.id} /><Botao type="submit" tamanho="sm" variante="secundario">Tentar de novo</Botao></form>}
-                        {(c.situacao === "pendente" || c.situacao === "erro") && (
+                        {c.situacao === "erro" && (c.papel !== "vendedor" || souDono(org.id)) && <form action={repetirConvite}><input type="hidden" name="convite" value={c.id} /><Botao type="submit" tamanho="sm" variante="secundario">Tentar de novo</Botao></form>}
+                        {(c.situacao === "pendente" || c.situacao === "erro") && (c.papel !== "vendedor" || souDono(org.id)) && (
                           <details><summary className="cursor-pointer text-xs font-semibold text-perigo">Cancelar convite</summary>
                             <form action={cancelarConvite} className="mt-2 space-y-2"><input type="hidden" name="convite" value={c.id} /><Motivo /><Botao type="submit" tamanho="sm" variante="perigo">Cancelar</Botao></form>
                           </details>
@@ -184,14 +181,13 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
                         {acessos.map((v) => (
                           <li key={v.id} className="rounded-lg bg-fundo px-2 py-1 text-xs">
                             {nomeDoPapel(v.papel)} · {nomeDaLoja(v.unidade_id)}
-                            {!eu && (
+                            {!eu && (v.papel !== "vendedor" || souDono(org.id)) && (
                               <details className="mt-1"><summary className="cursor-pointer font-semibold text-perigo">Encerrar</summary>
                                 <form action={encerrarVinculo} className="mt-2 space-y-2"><input type="hidden" name="vinculo" value={v.id} /><Motivo /><Botao type="submit" tamanho="sm" variante="perigo">Encerrar este acesso</Botao></form>
                               </details>
                             )}
-                            {/* T5e: a regra do banco (equipe_mover_vendedor). O dono da rede, em qualquer loja dela; quem tem a permissão por ser
-                                gerente (o administrador que também gerencia uma loja), só na loja do turno. Destinos sem as lojas em que já vende. */}
-                            {!eu && (souDono(org.id) || (mudaVendedor && v.unidade_id === sessao.situacao.unidade_id)) && v.papel === "vendedor" && v.unidade_id && p.status === "ativo" && (
+                            {/* Somente a organização em que a pessoa é Dono, inclusive se acumula outros papéis. */}
+                            {!eu && souDono(org.id) && v.papel === "vendedor" && v.unidade_id && p.status === "ativo" && (
                               <MudarDeLoja vinculo={v.id}
                                 destinos={lojas.filter((u) => u.tipo === "loja_fisica" && !acessos.some((a) => a.papel === "vendedor" && a.unidade_id === u.id))} />
                             )}

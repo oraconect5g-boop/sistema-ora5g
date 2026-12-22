@@ -698,7 +698,7 @@ const CASOS: Record<string, Caso> = {
   },
   "disponibilidade_na_rede(uuid)": { leitura: true, A: () => ["select * from public.disponibilidade_na_rede($1)", [cat.aparelho]] },
   "encerrar_vinculo(uuid,text)": { A: () => ["select public.encerrar_vinculo($1, 'Tentativa')", [alvo.vinculoAB]], semPermissao: true },
-  // T5e (ORA-ORG-002): mudar o vendedor de loja, do dono e do gerente (o gerente, só o vendedor da loja do turno), e a lista
+  // ORA-ORG-002: mudar o vendedor de loja exige Dono da organização. A gerência mantém a consulta
   // dos vendedores da loja para a tela do gerente. O vendedor da loja A é o "sem permissão"; o dono de outra rede não alcança.
   "equipe_mover_vendedor(uuid,uuid,text)": {
     A: () => ["select public.equipe_mover_vendedor($1, $2, 'Tentativa')", [alvo.vinculoAB, ids.lojaC]], semPermissao: true,

@@ -37,7 +37,7 @@ describe("decidirSessao", () => {
 
 describe("equipe", () => {
   it("administrador não concede dono nem administrador", () => {
-    expect(papeisQuePodeConceder(false)).toEqual(["gerente", "vendedor", "tecnico"]);
+    expect(papeisQuePodeConceder(false)).toEqual(["gerente", "tecnico"]);
     expect(papeisQuePodeConceder(true)).toContain("administrador");
   });
 
