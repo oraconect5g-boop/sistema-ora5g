@@ -1,8 +1,9 @@
 "use client";
 
-import { Camera, X } from "lucide-react";
+import { Camera } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { Dialogo } from "./Dialogo";
 import { identificadorDosCodigos } from "../lib/catalogo/termos";
 
 // Leitura de código de barras e QR pela câmera do celular (lote L6a: ORA-POS-016), sem biblioteca externa: usa o
@@ -96,16 +97,11 @@ export function LerCodigo({ alvo, enviar = true, identificador = false }: { alvo
         className="inline-flex min-h-11 items-center gap-1 rounded-botao border border-borda bg-white px-3 text-sm font-semibold text-acao">
         <Camera aria-hidden className="size-4" /> Câmera
       </button>
-      {aberto && (
-        <div role="dialog" aria-modal="true" aria-label="Ler código pela câmera" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/80 p-4">
-          {aviso ? <p role="alert" className="max-w-sm rounded-xl bg-white p-4 text-sm">{aviso}</p>
-            : <video ref={video} muted playsInline className="max-h-[60vh] w-full max-w-md rounded-xl bg-black" />}
-          <p className="text-sm text-white">{aviso ? "" : identificador ? "Aponte para o código do IMEI (no chip, o do ICCID)." : "Aponte para o código de barras ou o QR."}</p>
-          <button type="button" onClick={() => setAberto(false)} className="inline-flex min-h-11 items-center gap-1 rounded-botao bg-white px-4 text-sm font-semibold">
-            <X aria-hidden className="size-4" /> Fechar
-          </button>
-        </div>
-      )}
+      <Dialogo aberto={aberto} aoFechar={() => setAberto(false)} titulo="Ler código pela câmera"
+        descricao={aviso ? undefined : identificador ? "Aponte para o código do IMEI (no chip, o do ICCID)." : "Aponte para o código de barras ou o QR."}>
+        {aviso ? <p role="alert" className="text-sm">{aviso}</p>
+          : <video ref={video} muted playsInline className="max-h-[60vh] w-full rounded-xl bg-black" />}
+      </Dialogo>
     </>
   );
 }

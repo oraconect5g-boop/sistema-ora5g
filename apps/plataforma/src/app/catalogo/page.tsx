@@ -4,6 +4,7 @@ import Form from "next/form";
 import Link from "next/link";
 
 import { Guias } from "../../componentes/Guias";
+import { LerCodigo } from "../../componentes/LerCodigo";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
@@ -88,18 +89,24 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
       <p className="text-sm text-suave">Loja do turno: <strong>{situacao.unidade_nome}</strong>. Toque na foto para ampliar.</p>
 
       {/* next/form: a busca troca só o endereço, sem recarregar; a lista fica na tela até o resultado chegar. */}
-      <Form action="/catalogo" prefetch={false} className="mt-4 flex flex-wrap gap-2" role="search">
-        <label className="min-w-0 flex-1 text-sm font-medium">{podeConsultarEstoque ? "Buscar por nome, marca, SKU, código de barras, IMEI ou ICCID" : "Buscar por nome, marca, SKU ou código de barras"}
-          <input key={busca} name="q" defaultValue={busca} className="mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20" />
+      <Form action="/catalogo" prefetch={false} className="mt-4 flex flex-wrap items-end gap-2" role="search">
+        <label className="min-w-0 grow basis-56 text-sm font-medium">{podeConsultarEstoque ? "Buscar por nome, marca, SKU, código de barras, IMEI ou ICCID" : "Buscar por nome, marca, SKU ou código de barras"}
+          <input key={busca} id="busca-catalogo" name="q" defaultValue={busca} className="mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20" />
         </label>
         {soPendentes && <input type="hidden" name="pendentes" value="1" />}
-        <Botao type="submit" enquanto="Buscando…" className="mt-6">Buscar</Botao>
+        <LerCodigo alvo="busca-catalogo" />
+        <Botao type="submit" enquanto="Buscando…">Buscar</Botao>
       </Form>
       <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
         {pendencias.data.length > 0 ? (
-          <><ImageOff aria-hidden className="size-4 text-aviso" /> {pendencias.data.length} {pendencias.data.length === 1 ? "foto pendente" : "fotos pendentes"} ·{" "}
-            <Link href={soPendentes ? "/catalogo" : "/catalogo?pendentes=1"} className="font-semibold text-acao hover:underline">{soPendentes ? "ver tudo" : "ver só os pendentes"}</Link></>
+          <><ImageOff aria-hidden className="size-4 text-aviso" /> {pendencias.data.length} {pendencias.data.length === 1 ? "foto pendente" : "fotos pendentes"}</>
         ) : <Selo tom="sucesso" ponto>sem pendências de cadastro de foto</Selo>}
+        {(soPendentes || pendencias.data.length > 0) && (
+          <Link href={{ pathname: "/catalogo", query: { ...(busca && { q: busca }), ...(!soPendentes && { pendentes: "1" }) } }}
+            className="inline-flex min-h-11 items-center font-semibold text-acao hover:underline">
+            {soPendentes ? "ver tudo" : "ver só os pendentes"}
+          </Link>
+        )}
         {configuracao && <> · <Link href="/catalogo/lote" className="inline-flex items-center gap-1 font-semibold text-acao hover:underline"><Images aria-hidden className="size-4" /> fotos em lote</Link></>}
       </p>
       {maisProdutos && <Aviso tom="info" className="mt-3">Mostrando os primeiros {LIMITE} produtos{busca ? " desta busca; refine o termo" : "; use a busca"}.</Aviso>}

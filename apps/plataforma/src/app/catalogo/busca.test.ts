@@ -2,7 +2,7 @@
 // permanente. A tela real é chamada; só a sessão e o Supabase são simulados. O simulador aplica
 // ilike/in/eq/limit NA ORDEM das chamadas, como o PostgREST: se a busca viesse depois do limite,
 // o produto 201 sumiria (era o defeito).
-import { isValidElement } from "react";
+import { isValidElement, type ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const produtos = Array.from({ length: 201 }, (_, i) => ({
@@ -91,6 +91,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
   }),
 }));
 
+import { LerCodigo } from "../../componentes/LerCodigo";
 import { FotoAmpliavel } from "./FotoAmpliavel";
 import Catalogo from "./page";
 
@@ -101,6 +102,28 @@ function texto(v: unknown): string {
   if (isValidElement<{ children?: unknown }>(v)) return texto(v.props.children);
   return "";
 }
+function elementos(v: unknown): ReactElement<Record<string, unknown>>[] {
+  if (Array.isArray(v)) return v.flatMap(elementos);
+  return isValidElement<Record<string, unknown>>(v) ? [v, ...elementos(v.props.children)] : [];
+}
+
+it("a câmera usa a busca normal do catálogo e mantém o filtro de fotos pendentes", async () => {
+  const pagina = await Catalogo({ searchParams: Promise.resolve({ q: "ALVO-201", pendentes: "1" }) });
+  const busca = elementos(pagina).find(e => e.props.role === "search");
+  expect(busca?.props.action).toBe("/catalogo");
+  const controles = elementos(busca);
+  const entrada = controles.find(e => e.type === "input" && e.props.name === "q");
+  expect(entrada?.props.id).toBe("busca-catalogo");
+  expect(controles.filter(e => e.type === LerCodigo).map(e => e.props)).toEqual([{ alvo: entrada?.props.id }]);
+  expect(controles.some(e => e.type === "input" && e.props.name === "pendentes" && e.props.value === "1")).toBe(true);
+});
+
+it("pode sair do filtro mesmo após a última foto pendente, preservando a busca", async () => {
+  const pagina = await Catalogo({ searchParams: Promise.resolve({ q: "ALVO-201", pendentes: "1" }) });
+  const voltar = elementos(pagina).find(e => texto(e) === "ver tudo" && e.props.href);
+  expect(voltar?.props.href).toEqual({ pathname: "/catalogo", query: { q: "alvo-201" } });
+});
+
 const tela = async (q?: string) => texto(await Catalogo({ searchParams: Promise.resolve(q === undefined ? {} : { q }) }));
 
 describe.each([["as leituras de antes", false], ["a leitura única do VEL-d", true]] as const)("busca do catálogo na fonte (#40), com %s", (_, comFuncao) => {

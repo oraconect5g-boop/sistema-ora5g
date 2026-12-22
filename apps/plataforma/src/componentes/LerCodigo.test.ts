@@ -1,5 +1,7 @@
 import { setImmediate } from "node:timers/promises";
+import { Children, isValidElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { Dialogo } from "./Dialogo";
 import { LerCodigo } from "./LerCodigo";
 
 // Exercita o efeito com o diálogo aberto, sem DOM nem dispositivo.
@@ -33,6 +35,15 @@ function preparar(detector: unknown, transferencia = false) {
   LerCodigo({ alvo: "campo", enviar: !transferencia, identificador: transferencia });
   return { campo, getUserMedia, stop };
 }
+
+it("a câmera usa o diálogo nativo compartilhado e seu fechamento encerra a leitura", () => {
+  const leitor = LerCodigo({ alvo: "campo" });
+  const modal = Children.toArray(leitor.props.children).find(el => isValidElement(el) && el.type === Dialogo);
+  if (!isValidElement<{ aberto: boolean; titulo: string; aoFechar(): void }>(modal)) throw new Error("Diálogo de câmera ausente");
+  expect(modal.props).toMatchObject({ aberto: true, titulo: "Ler código pela câmera" });
+  modal.props.aoFechar();
+  expect(tela.aberto).toHaveBeenCalledWith(false);
+});
 
 it("mantém a entrada manual/USB quando o construtor rejeita os formatos", async () => {
   const recebeu = vi.fn();

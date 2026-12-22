@@ -158,7 +158,8 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
           )}
           {confere ? (
             <form action={conferirPorIdentificador} className="mt-3 flex flex-wrap items-end gap-2">
-              <label className="min-w-0 flex-1 text-sm font-medium">IMEI ou ICCID do item na mão<input name="identificador" inputMode="numeric" autoComplete="off" required className={campo} /></label>
+              <label className="min-w-0 grow basis-56 text-sm font-medium">IMEI ou ICCID do item na mão<input id="conferir-identificador" name="identificador" inputMode="numeric" autoComplete="off" required className={campo} /></label>
+              <LerCodigo alvo="conferir-identificador" enviar={false} identificador />
               <Botao type="submit">Conferir</Botao>
             </form>
           ) : <p className="mt-3 text-sm text-suave">Seu papel consulta, mas não confere.</p>}
