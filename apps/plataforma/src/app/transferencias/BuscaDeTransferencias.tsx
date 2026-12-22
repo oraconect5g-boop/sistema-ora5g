@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { BotaoDeEnvio } from "../../componentes/BotaoDeEnvio";
 import { classeCampo } from "../../componentes/estilo-de-campo";
 import { LerCodigo } from "../../componentes/LerCodigo";
 import { nomeDaSituacao } from "../../lib/transferencias/regras";
@@ -14,7 +15,9 @@ export function BuscaDeTransferencias() {
       <label className="text-sm font-medium" htmlFor="busca-transferencias">Produto, SKU, IMEI, ICCID ou número da transferência ou remessa
         <input id="busca-transferencias" name="busca" required maxLength={60} autoComplete="off" className={classeCampo} />
       </label>
-      <button type="submit" disabled={pendente} className="min-h-11 rounded-botao border px-3 text-sm font-semibold">{pendente ? "Buscando…" : "Buscar transferências"}</button>
+      <BotaoDeEnvio enquanto="Buscando…" className="min-h-11 rounded-botao border px-3 text-sm font-semibold disabled:opacity-50">
+        Buscar transferências
+      </BotaoDeEnvio>
       <LerCodigo alvo="busca-transferencias" />
     </form>
     <div aria-live="polite" aria-busy={pendente}>

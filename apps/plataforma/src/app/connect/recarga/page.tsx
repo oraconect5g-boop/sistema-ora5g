@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { RefreshCw } from "lucide-react";
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 
 import { MoldeReal } from "../../../componentes/MoldeReal";
@@ -75,7 +76,7 @@ export default async function Recarga({ searchParams }: { searchParams: Promise<
         )}
       </Cartao>
       <Cartao className="mt-4" titulo="Conferir a modalidade do plano">
-        <form method="get" action="/connect/recarga#conferencia-plano" id="conferencia-plano" className="grid gap-3">
+        <Form action="/connect/recarga#conferencia-plano" prefetch={false} id="conferencia-plano" className="grid gap-3">
           <label className={rotulo}>Plano da operadora
             <select name="planoConsulta" className={campo} defaultValue={codigoValido ? codigo : ""} required>
               <option value="">Selecione o plano</option>
@@ -88,8 +89,8 @@ export default async function Recarga({ searchParams }: { searchParams: Promise<
               {Object.entries(modalidades).map(([valor, item]) => <option key={valor} value={valor}>{item.nome}</option>)}
             </select>
           </label>
-          <div><Botao type="submit" variante="secundario" disabled={planos.length === 0}>Conferir plano</Botao></div>
-        </form>
+          <div><Botao type="submit" variante="secundario" enquanto="Conferindo…" disabled={planos.length === 0}>Conferir plano</Botao></div>
+        </Form>
         {mensagem && <Aviso tom={mensagem === "salva" ? "sucesso" : "aviso"}>{estadosComerciais[mensagem]}</Aviso>}
         {tentou && (!modo || !codigoValido || cotacao?.estado === "sem_plano") &&
           <Aviso tom="aviso">Selecione uma modalidade e um plano vigente desta loja.</Aviso>}

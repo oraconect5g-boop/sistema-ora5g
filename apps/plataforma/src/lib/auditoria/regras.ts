@@ -58,6 +58,7 @@ const ESPECIAIS: Record<string, string> = {
   "cliente.documento_na_nota": "Usou o documento do cliente na nota",
   "nota.dados_para_emitir": "Abriu os dados para emitir a nota",
   "notas_pedidos.destinatario_conferido": "Confirmou o destinatário da nota",
+  "connect.definir_condicao": "Definiu a condição comercial de um plano da Ora Connect",
   "connect_operacoes.link_nao_pago_encerrada": "Encerrou a recarga pelo Pix da Nogle que não foi paga",
   "os.contato_whatsapp": "Abriu o WhatsApp do cliente da OS",
   "loja_reserva.contato_revelado": "Mostrou o contato de uma reserva do site",
@@ -80,6 +81,7 @@ const ESPECIAIS: Record<string, string> = {
 const ALVOS: Record<string, string> = {
   cliente: "Cliente", unidade: "Loja", nota: "Nota", ordem_servico: "Ordem de serviço", sessao: "Sessão", "storage.objects": "Foto",
   ia_ajustes: "Ajustes da IA", ia_base_versoes: "Base de conhecimento da IA", ia_pedidos: "Pedido à IA", ia_rascunhos: "Rascunho da IA",
+  connect_condicoes_comerciais: "Condição comercial de plano da Ora Connect",
   integracoes_chaves: "Chave de integração", loja_reservas: "Reserva do site", marketplace_anuncios: "Anúncio no marketplace",
   marketplace_autorizacoes: "Autorização do marketplace", marketplace_contas: "Conta do marketplace",
 };
