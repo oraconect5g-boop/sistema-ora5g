@@ -110,7 +110,8 @@ describe("a tela Ações na Nogle (CONNECT-j)", () => {
         motivo: "Roubo do celular", situacao: "registrada", mensagem: null, resultado: {}, pedida_em: "2026-11-25T13:05:00Z", concluida_em: null },
     ];
     const t = await abrir({ ok: "pedido", numero: "8" });
-    emOrdem(t, "Pedido nº 8 registrado: o servidor envia à Nogle em até 1 minuto, uma vez.");
+    emOrdem(t, "Pedido nº 8 registrado na fila do servidor.");
+    expect(t).not.toMatch(/1 minuto|uma vez/);
     emOrdem(t, "Nº 7", "Feita", "Comprar chip com entrega · •••.•••.789-09 · só o chip · 1 chip · pago por LINK", "Pedido nº 9172 na Nogle", "Link para o cliente pagar");
     emOrdem(t, "Nº 8", "Na fila", "Bloquear a linha · (41) 99999-8888 · motivo ROUBO", "Cancelar o pedido");
     expect(t.match(/Cancelar o pedido/g)).toHaveLength(1);

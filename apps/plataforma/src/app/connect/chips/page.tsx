@@ -143,7 +143,7 @@ export default async function ChipsDaNogle({ searchParams }: { searchParams: Pro
       {ok === "ligacao" && <Aviso tom="sucesso" className="mt-4">Ligação salva: fica na auditoria.</Aviso>}
       {ok === "transferencia" && (
         <Aviso tom="sucesso" className="mt-4">
-          {`Pedido ${numeroPedido && /^\d+$/.test(numeroPedido) ? `nº ${numeroPedido} ` : ""}registrado: o servidor envia à Nogle em até 1 minuto, uma vez, e confirma pelo estoque do PDV.`}
+          {`Pedido ${numeroPedido && /^\d+$/.test(numeroPedido) ? `nº ${numeroPedido} ` : ""}registrado na fila do servidor. A confirmação vem pelo estoque do PDV, depois da resposta da Nogle.`}
         </Aviso>
       )}
       {ok === "cancelada" && <Aviso tom="sucesso" className="mt-4">Pedido cancelado: fica na auditoria.</Aviso>}

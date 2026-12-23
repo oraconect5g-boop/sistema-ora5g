@@ -41,8 +41,8 @@ const OK = {
 // T3e (ORA-CONNECT-005, 15/12): as operações recém-registradas voltam abertas na lista, com o aviso do que vem.
 const REGISTRADA = {
   qr: "Operação registrada. Quando a Nogle devolver o pagamento, o QR Code aparece aqui.",
-  saldo: "Operação registrada: o servidor envia à Nogle em até 1 minuto, e a situação aparece aqui.",
-  portabilidade: "Portabilidade registrada: o servidor envia à Nogle em até 1 minuto. A Nogle não cobra a portabilidade: se a loja cobrar, a cobrança é feita no Vender.",
+  saldo: "Operação registrada na fila do servidor. A situação aparece aqui quando a Nogle responder.",
+  portabilidade: "Portabilidade registrada na fila do servidor; a situação aparece aqui quando a Nogle responder. A Nogle não cobra a portabilidade: se a loja cobrar, a cobrança é feita no Vender.",
 } as const;
 const avisoDaRegistrada = (o: { tipo: string; metodo_pagamento: string | null }) =>
   REGISTRADA[o.tipo === "portabilidade" ? "portabilidade" : o.metodo_pagamento === "LINK" ? "qr" : "saldo"];

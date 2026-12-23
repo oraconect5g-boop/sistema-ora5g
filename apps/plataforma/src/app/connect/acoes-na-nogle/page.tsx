@@ -124,8 +124,8 @@ export default async function AcoesNaNogle({ searchParams }: { searchParams: Pro
 
   return (
     <MoldeReal sessao={sessao} largura={LARGURA_DA_CONNECT}>
-      <CabecalhoConnect sessao={sessao} aba="atendimento" titulo="Ações na Nogle" subtitulo="O que muda algo na Nogle: o servidor envia cada pedido uma vez, em até 1 minuto, e mostra o que a Nogle respondeu" />
-      {ok === "pedido" && <Aviso tom="sucesso" className="mt-4">{`Pedido ${numero && /^\d+$/.test(numero) ? `nº ${numero} ` : ""}registrado: o servidor envia à Nogle em até 1 minuto, uma vez.`}</Aviso>}
+      <CabecalhoConnect sessao={sessao} aba="atendimento" titulo="Ações na Nogle" subtitulo="O que muda algo na Nogle: o pedido fica na fila do servidor, e aqui aparece o que a Nogle respondeu" />
+      {ok === "pedido" && <Aviso tom="sucesso" className="mt-4">{`Pedido ${numero && /^\d+$/.test(numero) ? `nº ${numero} ` : ""}registrado na fila do servidor.`}</Aviso>}
       {ok === "cancelada" && <Aviso tom="sucesso" className="mt-4">Pedido cancelado: fica na auditoria.</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ehErroDaAcao(erro) ? ERROS_DA_ACAO[erro] : ERROS_DA_ACAO.falha}</Aviso>}
       <Aviso tom="aviso" className="mt-4">

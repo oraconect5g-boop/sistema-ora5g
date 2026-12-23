@@ -437,10 +437,10 @@ describe("a aba Operações do dia", () => {
       return isValidElement<Linha>(li?.children) && li.children.props.open === true;
     });
     let arvore = await tela(saldo as string);
-    expect(limpo(texto(arvore))).toContain("Operação registrada: o servidor envia à Nogle em até 1 minuto, e a situação aparece aqui.");
+    expect(limpo(texto(arvore))).toContain("Operação registrada na fila do servidor. A situação aparece aqui quando a Nogle responder.");
     expect(abertas(arvore)).toEqual([saldo]);
     arvore = await tela(portabilidade as string);
-    expect(limpo(texto(arvore))).toContain("Portabilidade registrada: o servidor envia à Nogle em até 1 minuto. A Nogle não cobra a portabilidade: se a loja cobrar, a cobrança é feita no Vender.");
+    expect(limpo(texto(arvore))).toContain("Portabilidade registrada na fila do servidor; a situação aparece aqui quando a Nogle responder. A Nogle não cobra a portabilidade: se a loja cobrar, a cobrança é feita no Vender.");
     expect(abertas(arvore)).toEqual([portabilidade]);
     arvore = await tela(recarga as string);
     expect(abertas(arvore)).toEqual([recarga]);
