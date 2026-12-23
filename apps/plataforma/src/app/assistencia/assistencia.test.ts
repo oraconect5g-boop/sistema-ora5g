@@ -210,11 +210,11 @@ describe("a OS: passos de cada papel, fotos, aviso e trilha (L12a)", () => {
   it("na loja, quem recebe aparelho envia ao técnico, devolve sem conserto e manda o comprovante; vê as fotos e a trilha", async () => {
     const t = await tela();
     for (const trecho of ["OS nº 42", "Na loja", "Carla Cliente Teste · WhatsApp (41) •••••-0001", "352099001761481", "Capa, Carregador", "21/11/2026",
-      "Enviar ao técnico", "Devolver ao cliente sem conserto", "Motivo da devolução sem conserto", "Mandar o comprovante", "1 de até 8", "OS aberta na loja", "Vendedora Teste"]) {
+      "Enviar ao técnico", "Devolver ao cliente sem conserto", "Motivo da devolução sem conserto", "Abrir o WhatsApp com o comprovante", "1 de até 8", "a frente, o verso e cada dano", "não registra se a mensagem foi enviada ou lida", "OS aberta na loja", "Vendedora Teste"]) {
       expect(t, trecho).toContain(trecho);
     }
     expect(t).not.toContain("Cancelar (aberta por engano)"); // só a gerência
-    expect(t).not.toContain("Avisar que o aparelho chegou"); // ainda não foi e voltou
+    expect(t).not.toContain("Abrir o WhatsApp com o aviso de retirada na loja"); // ainda não foi e voltou
     cenario.permissoes = new Set(["os.abrir", "os.gerir"]);
     expect(await tela()).toContain("Cancelar (aberta por engano)");
   });
@@ -314,7 +314,7 @@ describe("a OS: passos de cada papel, fotos, aviso e trilha (L12a)", () => {
     cenario.permissoes = new Set(["os.orcar"]);
     const tecnico = await tela();
     expect(tecnico).toContain("Recebi o aparelho");
-    expect(tecnico).not.toContain("Mandar o comprovante");
+    expect(tecnico).not.toContain("Abrir o WhatsApp com o comprovante");
   });
 
   it("prévia de chegada ao técnico aparece só após recebimento e fica separada da retirada manual", async () => {
@@ -324,17 +324,17 @@ describe("a OS: passos de cada papel, fotos, aviso e trilha (L12a)", () => {
     cenario.tabelas.os_eventos = [evento("recebida_pelo_tecnico")];
     const recebido = await tela();
     expect(recebido).toContain("Prévia do aviso de recebimento");
-    expect(recebido).not.toContain("Avisar que o aparelho chegou");
+    expect(recebido).not.toContain("Abrir o WhatsApp com o aviso de retirada na loja");
     cenario.tabelas.ordens_servico = [os({ local: "loja" })];
     cenario.tabelas.os_eventos = [evento("recebida_pelo_tecnico"), evento("recebida_na_loja")];
     const voltou = await tela();
     expect(voltou).not.toContain("Prévia do aviso de recebimento");
-    expect(voltou).toContain("Avisar que o aparelho chegou");
+    expect(voltou).toContain("Abrir o WhatsApp com o aviso de retirada na loja");
   });
 
   it("de volta na loja, o aviso de chegada aparece; encerrada, mostra o motivo e nenhum passo", async () => {
     cenario.tabelas.os_eventos = [evento("aberta"), evento("enviada_ao_tecnico"), evento("recebida_na_loja")];
-    expect(await tela()).toContain("Avisar que o aparelho chegou");
+    expect(await tela()).toContain("Abrir o WhatsApp com o aviso de retirada na loja");
     cenario.tabelas.ordens_servico = [os({ situacao: "devolvida", local: "com_cliente", encerrada_em: "2026-11-15T10:00:00Z", motivo_encerramento: "Cliente desistiu" })];
     const t = await tela();
     expect(t).toContain("Devolvida ao cliente em");
@@ -398,7 +398,7 @@ describe("orçamento na OS (L12b)", () => {
     cenario.permissoes = new Set(["os.abrir"]);
     t = await tela();
     for (const trecho of ["Orçamento com o cliente", "Orçamento nº 3 · R$ 330,00", "Esperando o cliente", "Tela quebrada", "Tela: R$ 250,00", "Mão de obra: R$ 80,00",
-      "Prazo do conserto: 3 dias depois da aprovação", "Resposta do cliente ao orçamento nº 3", "Registrar a resposta", "Mandar o orçamento"]) {
+      "Prazo do conserto: 3 dias depois da aprovação", "Resposta do cliente ao orçamento nº 3", "Registrar a resposta", "Abrir o WhatsApp com o orçamento"]) {
       expect(t, trecho).toContain(trecho);
     }
     expect(t).not.toContain("Registrar o orçamento"); // o vendedor não orça
@@ -577,7 +577,7 @@ describe("cobrança no PDV e entrega (L12c)", () => {
     t = await tela();
     expect(t).toContain("Entregue e cobrada");
     expect(t).toContain("conserto cobrado na venda nº 77");
-    expect(t).toContain("Mandar o comprovante da entrega");
+    expect(t).toContain("Abrir o WhatsApp com o comprovante da entrega");
     expect(t).not.toContain("Onde está e o próximo passo");
     expect(t).not.toContain("Registrar a entrega ao cliente");
   });

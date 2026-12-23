@@ -133,26 +133,26 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
 
       {aberta && pela.loja && (
         <Cartao className="mt-4" titulo="Aviso ao cliente pelo WhatsApp" icone={MessageCircle}
-          subtitulo="Abre a conversa no WhatsApp da loja com a mensagem pronta; quem envia é você (sem envio automático até a integração oficial).">
+          subtitulo="Abre a conversa no WhatsApp da loja com a mensagem pronta; quem envia é você (sem envio automático até a integração oficial). O sistema não registra se a mensagem foi enviada ou lida.">
           {os.local === "com_tecnico" && eventos.some(e => e.tipo === "recebida_pelo_tecnico") && (
             <p className="mb-3 text-sm">Prévia do aviso de recebimento: o técnico recebeu o aparelho da OS nº {os.numero}.</p>
           )}
           <div className="flex flex-wrap gap-2">
             <form action={avisarPeloWhatsApp}><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="comprovante" />
-              <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Mandar o comprovante</BotaoConfirmar></form>
+              <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Abrir o WhatsApp com o comprovante</BotaoConfirmar></form>
             {servico === "aguardando_cliente" && (
               <form action={avisarPeloWhatsApp}><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="orcamento" />
-                <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Mandar o orçamento</BotaoConfirmar></form>
+                <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Abrir o WhatsApp com o orçamento</BotaoConfirmar></form>
             )}
             {os.local === "loja" && voltouDoTecnico && (
               <form action={avisarPeloWhatsApp}><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="na_loja" />
-                <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Avisar que o aparelho chegou</BotaoConfirmar></form>
+                <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Abrir o WhatsApp com o aviso de retirada na loja</BotaoConfirmar></form>
             )}
           </div>
         </Cartao>
       )}
 
-      <Cartao className="mt-4" titulo="Fotos do aparelho" icone={Camera} subtitulo={`${fotos.length} de até 8 · o estado em que chegou, para conferir na devolução`}>
+      <Cartao className="mt-4" titulo="Fotos do aparelho" icone={Camera} subtitulo={`${fotos.length} de até 8 · fotografe a frente, o verso e cada dano, para conferir na devolução`}>
         {fotos.length > 0 && (
           <ul className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {fotos.map((f, i) => (
@@ -366,7 +366,7 @@ function CartaoDaCobranca({ os, cobranca, pronta, aprovado, pelaLoja }: {
           <p className="text-sm">Entregue ao cliente{os.encerrada_em ? ` em ${quando(os.encerrada_em)}` : ""}; conserto cobrado na {venda}.</p>
           {pelaLoja && (
             <form action={avisarPeloWhatsApp} className="mt-3"><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="entrega" />
-              <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Mandar o comprovante da entrega</BotaoConfirmar></form>
+              <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Abrir o WhatsApp com o comprovante da entrega</BotaoConfirmar></form>
           )}
         </>
       ) : cobranca.vendaId ? (
