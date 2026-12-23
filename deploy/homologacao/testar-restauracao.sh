@@ -117,6 +117,37 @@ conferir_arquivos_do_banco() {
   echo "banco: sha256 da cópia confere."
 }
 
+# Exceção para bootstrap isolado. O operador registra, pelo provisionamento do
+# laboratório, o system_identifier do cluster e o OID do banco (separados por
+# dois-pontos), e indica o diretório do socket Unix local. A URL continua sendo
+# conferida contra a origem. O banco e a porta identificam o socket e a base.
+# Todos os dados de auth/storage devem estar no arquivo; DDL conflitante aborta
+# a transação. Não há --clean, supressão de owners/ACL ou de erros do PostgreSQL.
+restaurar_em_bootstrap() {
+  local dump="$1" log="$2" identidade="$ORA_RESTAURO_BOOTSTRAP_ID" tabelas rc=0
+  tabelas="$("$PG_RESTORE" --list -- "$dump" 2>>"$log" | awk '
+    $1 !~ /^;/ && ($4 ~ /^BLOB/ || $4=="LARGE") { objetos_grandes=1 }
+    $4=="TABLE" && $5=="DATA" && ($6=="auth" || $6=="storage") && $7~/^[a-zA-Z_][a-zA-Z_0-9]*$/ {
+      nomes[$6 "." $7]=1
+    }
+    END {
+      if (objetos_grandes) exit 3
+      if (!nomes["auth.users"] || !nomes["auth.identities"] || !nomes["storage.buckets"] || !nomes["storage.objects"]) exit 1
+      for (nome in nomes) { printf "%s%s", separador, nome; separador="," }
+    }
+  ')" || rc=$?
+  if (( rc == 3 )); then echo "banco: RECUSADO: o arquivo traz objetos grandes (BEGIN/COMMIT próprios); o bootstrap não seria atômico."; return 2; fi
+  if (( rc )); then echo "banco: RECUSADO: faltam dados de Auth/Storage no índice do arquivo, ou o índice não pôde ser lido."; return 2; fi
+  # Em falha do produtor, o EOF fecha a sessão sem COMMIT. A guarda e todos os
+  # comandos de escrita usam a mesma conexão. O SQL do arquivo não vai para disco.
+  if ! { "$PG_RESTORE" --exit-on-error --file=- -- "$dump" && printf '\nCOMMIT;\n'; } 2>>"$log" |
+    "$PSQL" -XAtq --no-password -v ON_ERROR_STOP=1 -v "identidade=$identidade" -v "tabelas=$tabelas" \
+      -f "$(dirname -- "$0")/restauro-bootstrap.sql" -f - >/dev/null 2>>"$log"; then
+    echo "banco: NÃO CONFERE: identidade, bootstrap ou restauração reprovados; consulte o registro privado."
+    return 1
+  fi
+}
+
 testar_banco() {
   local pasta="$BACKUP/banco" dump="${1:-}" d url_restauro url_origem baixo p faltando=() vazio log tabela linhas restaurado diferentes=0 inicio
   local -A ALVO=() ORIGEM=()
@@ -182,21 +213,37 @@ testar_banco() {
   conferir_arquivos_do_banco "$dump" || return 1
   export PGHOST="${ALVO[PGHOST]}" PGPORT="${ALVO[PGPORT]}" PGUSER="${ALVO[PGUSER]}" PGDATABASE="${ALVO[PGDATABASE]}" PGSSLMODE="${ALVO[PGSSLMODE]}"
   if [ -n "${ALVO[PGPASSWORD]}" ]; then export PGPASSWORD="${ALVO[PGPASSWORD]}"; fi
-  vazio="$("$PSQL" -XAtq --no-password -v ON_ERROR_STOP=1 -c "select (select count(*) from pg_namespace where nspname !~ '^pg_' and nspname not in ('information_schema', 'public')) + (select count(*) from pg_class where relnamespace = to_regnamespace('public')) + (select count(*) from pg_proc where pronamespace = to_regnamespace('public')) + (select count(*) from pg_type where typnamespace = to_regnamespace('public'))" 2>&1 < /dev/null || true)"
-  if [[ ! "$vazio" =~ ^[0-9]+$ ]]; then
-    echo "banco: nada foi feito: não consegui entrar no Postgres de teste do ORA_RESTAURO_DB_URL (${vazio%%$'\n'*})."
-    return 2
-  fi
-  if [ "$vazio" -gt 0 ]; then
-    echo "banco: nada foi feito: o banco de teste já tem $vazio objetos ou esquemas de usuário. O script nunca apaga nada nele: use um banco novo e vazio (create database ...)."
-    return 2
+  local bootstrap=0
+  if [[ -n "${ORA_RESTAURO_BOOTSTRAP_ID:-}" || -n "${ORA_RESTAURO_SOCKET:-}" ]]; then
+    if [[ ! "${ORA_RESTAURO_BOOTSTRAP_ID:-}" =~ ^[1-9][0-9]{0,19}:[1-9][0-9]{0,9}$ ||
+          ! "${ORA_RESTAURO_SOCKET:-}" =~ ^/[A-Za-z0-9._/-]+$ || ! -d "${ORA_RESTAURO_SOCKET:-}" ||
+          ! "${ALVO[PGHOST]}" =~ ^(127\.0\.0\.1|::1|localhost)$ ]]; then
+      echo "banco: RECUSADO: bootstrap exige a identidade pré-registrada do cluster e do banco e seu socket Unix local."
+      return 2
+    fi
+    export PGHOST="$ORA_RESTAURO_SOCKET"
+    bootstrap=1
+  else
+    vazio="$("$PSQL" -XAtq --no-password -v ON_ERROR_STOP=1 -c "select (select count(*) from pg_namespace where nspname !~ '^pg_' and nspname not in ('information_schema', 'public')) + (select count(*) from pg_class where relnamespace = to_regnamespace('public')) + (select count(*) from pg_proc where pronamespace = to_regnamespace('public')) + (select count(*) from pg_type where typnamespace = to_regnamespace('public'))" 2>/dev/null < /dev/null)" || vazio=""
+    if [[ ! "$vazio" =~ ^[0-9]+$ ]]; then
+      echo "banco: nada foi feito: não consegui entrar no Postgres de teste do ORA_RESTAURO_DB_URL."
+      return 2
+    fi
+    if [ "$vazio" -gt 0 ]; then
+      echo "banco: nada foi feito: o banco de teste já tem $vazio objetos ou esquemas de usuário. O script nunca apaga nada nele: use um banco novo e vazio (create database ...)."
+      return 2
+    fi
   fi
   log="$(mktemp "$pasta/.restauro-XXXXXXXX.log")" || return 1
   inicio=$SECONDS
-  # Mantém os proprietários e as ACLs e exige todos os papéis do ensaio. A transação reverte por inteiro se houver erro.
-  if ! "$PG_RESTORE" --single-transaction --exit-on-error --no-password --dbname="$PGDATABASE" -- "$dump" 2> "$log"; then
-    echo "banco: NÃO CONFERE: o pg_restore falhou; consulte o registro privado em $log."
-    return 1
+  if (( bootstrap )); then
+    restaurar_em_bootstrap "$dump" "$log" || return $?
+  else
+    # Mantém os proprietários e as ACLs e exige todos os papéis do ensaio. A transação reverte por inteiro se houver erro.
+    if ! "$PG_RESTORE" --single-transaction --exit-on-error --no-password --dbname="$PGDATABASE" -- "$dump" 2> "$log"; then
+      echo "banco: NÃO CONFERE: o pg_restore falhou; consulte o registro privado em $log."
+      return 1
+    fi
   fi
   while IFS=$'\t' read -r tabela linhas; do
     if [[ ! "$tabela" =~ ^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$ ]]; then continue; fi

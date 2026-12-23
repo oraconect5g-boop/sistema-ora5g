@@ -17,11 +17,15 @@ pg_restore() {
   printf 'pg_restore %s\n' "$*" >> "$SIMULA_PASTA/comandos"
   case " $* " in
     *" --data-only "*) cat "$SIMULA_PASTA/copia.sql" ;;
+    *" --list "*) cat "$SIMULA_PASTA/indice" ;;
+    *" --file=- "*) cat "$SIMULA_PASTA/copia.sql"; [ -z "${SIMULA_ERRO_RESTAURO:-}" ] ;;
     *) [ -z "${SIMULA_ERRO_RESTAURO:-}" ] ;;
   esac
 }
 psql() {
   if [ "$1" = --version ]; then echo "psql (PostgreSQL) $SIMULA_VERSAO"; return 0; fi
+  # -f: o psql real sai 0 se a entrada acaba sem COMMIT (desfaz); só SIMULA_ERRO_GUARDA reprova.
+  if [[ " $* " == *" -f "* ]]; then printf 'psql -f %s\n' "$*" >> "$SIMULA_PASTA/comandos"; cat > "$SIMULA_PASTA/entrada-do-psql"; [ -z "${SIMULA_ERRO_GUARDA:-}" ]; return; fi
   local a sql="" anterior=""
   for a in "$@"; do
     if [ "$anterior" = -c ]; then sql="$a"; fi
