@@ -51,6 +51,8 @@ export const SERVICOS = {
 } as const;
 export type ServicoDaOs = keyof typeof SERVICOS;
 export const ehServico = (v: unknown): v is ServicoDaOs => typeof v === "string" && Object.hasOwn(SERVICOS, v);
+/** ORA-OS-005: só o conserto pronto convida à retirada; o recusado pode receber novo orçamento e não há liberação explícita. */
+export const liberadaParaRetirada = (s: unknown) => s === "concluido";
 export const SITUACOES_DO_ORCAMENTO = { aguardando_cliente: "Esperando o cliente", aprovado: "Aprovado", recusado: "Recusado", substituido: "Substituído" } as const;
 export const CANAIS_DE_RESPOSTA = { loja: "Na loja", whatsapp: "Pelo WhatsApp", telefone: "Por telefone" } as const;
 export type CanalDeResposta = keyof typeof CANAIS_DE_RESPOSTA;
@@ -253,7 +255,7 @@ export type AvisoDaOs = "comprovante" | "na_loja" | "orcamento" | "entrega";
 export type EntregaDoAviso = { dia: string; vendaNumero: number | null };
 export type OrcamentoDoAviso = { numero: number; diagnostico: string; pecas: readonly PecaDoOrcamento[]; mao_de_obra_centavos: number; total_centavos: number; prazo_dias: number | null };
 const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/\u00a0/g, " ");
-export type OsDoAviso = { numero: number; aparelho: string; imei: string | null; numero_serie: string | null; defeito: string; acessorios: readonly string[]; prazo: string | null; cliente_nome: string };
+export type OsDoAviso = { numero: number; aparelho: string; imei: string | null; numero_serie: string | null; defeito: string; acessorios: readonly string[]; prazo: string | null; cliente_nome: string; servico?: string | null };
 const dataBr = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 const primeiroNome = (nome: string) => nome.split(" ")[0] ?? nome;
 
@@ -277,6 +279,7 @@ export function mensagemDoAviso(aviso: AvisoDaOs, os: OsDoAviso, loja: string, o
     ].filter(Boolean).join("\n");
   }
   if (aviso === "na_loja") {
+    if (!liberadaParaRetirada(os.servico)) return `Olá, ${primeiroNome(os.cliente_nome)}! Seu aparelho ${os.aparelho} (${identificacao}), da ordem de serviço nº ${os.numero}, está na loja ${loja}. Ora 5G.`;
     return `Olá, ${primeiroNome(os.cliente_nome)}! Seu aparelho ${os.aparelho} (${identificacao}), da ordem de serviço nº ${os.numero}, voltou da assistência e está na loja ${loja}. Traga este número da OS para retirar. Ora 5G.`;
   }
   const acessorios = os.acessorios.filter(ehAcessorio).map((a) => ACESSORIOS[a].toLowerCase());

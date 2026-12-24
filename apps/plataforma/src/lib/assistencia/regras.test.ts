@@ -62,7 +62,12 @@ describe("aviso pelo WhatsApp (clique para conversar)", () => {
     }
     expect(m).not.toContain(IMEI);
     expect(mensagemDoAviso("comprovante", { ...os, acessorios: [], prazo: null, imei: null, numero_serie: "SN123" }, "Centro")).toContain("Nenhum acessório deixado.");
-    expect(mensagemDoAviso("na_loja", os, "Centro")).toContain("voltou da assistência e está na loja Centro");
+    expect(mensagemDoAviso("na_loja", { ...os, servico: "concluido" }, "Centro")).toContain("voltou da assistência e está na loja Centro. Traga este número da OS para retirar.");
+    // ORA-OS-005: recusado (pode ter novo orçamento), pendente ou sem serviço: rascunho neutro, sem convite nem indisponibilidade.
+    for (const servico of ["recusado", "aguardando_cliente", "aguardando_orcamento", "aprovado", null]) {
+      const m = mensagemDoAviso("na_loja", { ...os, servico }, "Centro");
+      expect(m).toBe("Olá, Carla! Seu aparelho Galaxy A15 (IMEI final 1481), da ordem de serviço nº 42, está na loja Centro. Ora 5G.");
+    }
   });
   it("o link do WhatsApp leva o DDI do Brasil e a mensagem codificada; número fora do padrão não vira link", () => {
     expect(linkDoWhatsApp("41987650001", "Olá & até já")).toBe("https://wa.me/5541987650001?text=Ol%C3%A1%20%26%20at%C3%A9%20j%C3%A1");

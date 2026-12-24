@@ -325,7 +325,7 @@ describe("a OS: passos de cada papel, fotos, aviso e trilha (L12a)", () => {
     const recebido = await tela();
     expect(recebido).toContain("Prévia do aviso de recebimento");
     expect(recebido).not.toContain("Abrir o WhatsApp com o aviso de retirada na loja");
-    cenario.tabelas.ordens_servico = [os({ local: "loja" })];
+    cenario.tabelas.ordens_servico = [os({ local: "loja", servico: "concluido" })];
     cenario.tabelas.os_eventos = [evento("recebida_pelo_tecnico"), evento("recebida_na_loja")];
     const voltou = await tela();
     expect(voltou).not.toContain("Prévia do aviso de recebimento");
@@ -334,6 +334,14 @@ describe("a OS: passos de cada papel, fotos, aviso e trilha (L12a)", () => {
 
   it("de volta na loja, o aviso de chegada aparece; encerrada, mostra o motivo e nenhum passo", async () => {
     cenario.tabelas.os_eventos = [evento("aberta"), evento("enviada_ao_tecnico"), evento("recebida_na_loja")];
+    // ORA-OS-005: retorno intermediário (recusado, com novo orçamento possível, ou pendente) não convida à retirada.
+    for (const servico of ["recusado", "aguardando_cliente", "aguardando_orcamento"]) {
+      cenario.tabelas.ordens_servico = [os({ servico })];
+      const t = await tela();
+      expect(t).toContain("Abrir o WhatsApp com o aviso de que está na loja");
+      expect(t).not.toContain("aviso de retirada na loja");
+    }
+    cenario.tabelas.ordens_servico = [os({ servico: "concluido" })];
     expect(await tela()).toContain("Abrir o WhatsApp com o aviso de retirada na loja");
     cenario.tabelas.ordens_servico = [os({ situacao: "devolvida", local: "com_cliente", encerrada_em: "2026-11-15T10:00:00Z", motivo_encerramento: "Cliente desistiu" })];
     const t = await tela();
@@ -357,6 +365,14 @@ describe("a OS: passos de cada papel, fotos, aviso e trilha (L12a)", () => {
     const link = await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "comprovante" })));
     expect(link.startsWith("https://wa.me/5541987650001?text=")).toBe(true);
     expect(decodeURIComponent(link.split("text=")[1] ?? "")).toContain("Ordem de serviço nº 42: Galaxy A15 (IMEI final 1481)");
+    // ORA-OS-005: a ação lê o serviço gravado; o botão forjado com na_loja não convida à retirada sem conserto pronto.
+    const naLoja = async () => decodeURIComponent((await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "na_loja" })))).split("text=")[1] ?? "");
+    for (const servico of ["recusado", "aguardando_cliente"]) {
+      cenario.tabelas.ordens_servico = [os({ servico })];
+      expect(await naLoja()).not.toContain("retirar");
+    }
+    cenario.tabelas.ordens_servico = [os({ servico: "concluido" })];
+    expect(await naLoja()).toContain("Traga este número da OS para retirar.");
     cenario.respostas.os_contato_whatsapp = { data: null, error: { code: "P0002" } };
     expect(await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "comprovante" })))).toBe(`/assistencia/${OS}?erro=nao_encontrada`);
 

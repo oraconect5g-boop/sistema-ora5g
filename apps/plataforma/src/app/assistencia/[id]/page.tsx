@@ -146,7 +146,7 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
             )}
             {os.local === "loja" && voltouDoTecnico && (
               <form action={avisarPeloWhatsApp}><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="na_loja" />
-                <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Abrir o WhatsApp com o aviso de retirada na loja</BotaoConfirmar></form>
+                <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">{pronta ? "Abrir o WhatsApp com o aviso de retirada na loja" : "Abrir o WhatsApp com o aviso de que está na loja"}</BotaoConfirmar></form>
             )}
           </div>
         </Cartao>

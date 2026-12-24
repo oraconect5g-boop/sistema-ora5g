@@ -77,7 +77,7 @@ export async function avisarPeloWhatsApp(dados: FormData) {
   if (!ehUuid(os)) redirect("/assistencia");
   if (aviso !== "comprovante" && aviso !== "na_loja" && aviso !== "orcamento" && aviso !== "entrega") redirect(`/assistencia/${os}?erro=dados`);
   const { supabase, situacao } = await obterSessao({ exigirLoja: true });
-  const ordem = await supabase.from("ordens_servico").select("numero, aparelho, imei, numero_serie, defeito, acessorios, prazo, cliente_nome, encerrada_em").eq("id", os).maybeSingle();
+  const ordem = await supabase.from("ordens_servico").select("numero, aparelho, imei, numero_serie, defeito, acessorios, prazo, cliente_nome, encerrada_em, servico").eq("id", os).maybeSingle();
   if (ordem.error || !ordem.data) redirect(`/assistencia/${os}?erro=nao_encontrada`);
   // L12c: o comprovante da entrega leva o dia e o número da venda que cobrou o conserto (da trilha da OS).
   let entrega: EntregaDoAviso | undefined;
