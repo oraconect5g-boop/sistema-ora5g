@@ -380,7 +380,7 @@ describe("o que a central mostra", () => {
     const gravado = await cartaoDaNogle({ ok: "tipo", nome: "NOGLE_AUTH_KEY_TYPE" });
     expect(texto(gravado)).toContain("Trocar o tipo da chave");
     expect(elementos(gravado, (e) => e.type === "input" && e.props.type === "radio" && e.props.defaultChecked === true).map((r) => r.props.value)).toEqual(["marca"]);
-    expect(await tela({ ok: "tipo", nome: "NOGLE_AUTH_KEY_TYPE" })).toContain("Tipo gravado; a Ora Connect usa na próxima rodada, em até 1 minuto.");
+    expect(await tela({ ok: "tipo", nome: "NOGLE_AUTH_KEY_TYPE" })).toContain("Tipo gravado; a Ora Connect usa na próxima rodada da fila.");
   });
 
   it("o cartão da Nogle (15/12): se a Nogle funciona, pela última leitura do estoque; a leitura que falha não derruba a central", async () => {

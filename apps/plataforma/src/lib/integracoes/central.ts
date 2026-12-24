@@ -137,7 +137,7 @@ export const OK_DA_CENTRAL = {
   // O tipo da chave da Nogle não se cola: é a escolha fechada, que volta em marca depois da confirmação.
   confirmada_tipo: "Senha confirmada. Confira o tipo e toque em “Gravar o tipo” de novo: a escolha não fica guardada enquanto você confirma.",
   email: "E-mail de avisos gravado. Ele sai do cartão e só volta se faltar ou se o servidor apontar erro.",
-  tipo: "Tipo gravado; a Ora Connect usa na próxima rodada, em até 1 minuto. O cartão diz se a Nogle responde depois da próxima leitura do estoque (de 30 em 30 minutos, das 7h às 22h).",
+  tipo: "Tipo gravado; a Ora Connect usa na próxima rodada da fila. O cartão diz se a Nogle responde depois da próxima leitura do estoque (de 30 em 30 minutos, das 7h às 22h).",
   tipo_secundaria:
     "Tipo gravado. Franquia e pdv só funcionam com a chave secundária (NOGLE_SECONDARY_KEY, em “Colar ou trocar uma chave”): sem ela, a Ora Connect para na próxima rodada.",
 } as const;
