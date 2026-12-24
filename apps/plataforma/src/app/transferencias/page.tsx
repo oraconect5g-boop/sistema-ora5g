@@ -7,11 +7,14 @@ import Form from "next/form";
 import Link from "next/link";
 
 import { BuscaDeTransferencias } from "./BuscaDeTransferencias";
+import { FotoAmpliavel } from "../catalogo/FotoAmpliavel";
 import { LerCodigo } from "../../componentes/LerCodigo";
 import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
+import { ehUuid } from "../../lib/acesso/regras";
 import { obterSessao } from "../../lib/acesso/sessao";
+import { fotosDasVariantes } from "../../lib/catalogo/foto-da-variante";
 import { paginaDoEndereco } from "../../lib/estoque/conferencia";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 import {
@@ -60,6 +63,8 @@ export default async function Transferencias({ searchParams }: { searchParams: P
     paginaAbertas: paginaDoEndereco(textoDoParametro(parametros.abertas)), pagina: paginaDoEndereco(textoDoParametro(parametros.historico)), numero,
   });
   const lista = { data: tela.transferencias };
+  // A14/J04: só o que esta loja recebe agora (enviada, destino no turno, quem transfere) busca a foto da variante.
+  const fotoNoRecebimento = await fotosDoRecebimento(supabase, transfere ? [...new Set(lista.data.filter((t) => t.situacao === "enviada" && t.destino_id === unidade).map((t) => t.variante_id).filter(ehUuid))] : []);
   const { contas } = tela;
   const enderecoDaPagina = (mudar: { abertas?: number; historico?: number }) => {
     const p = new URLSearchParams();
@@ -234,9 +239,11 @@ export default async function Transferencias({ searchParams }: { searchParams: P
             {t.situacao === "enviada" && !saindo && transfere && (
               <form action={receberTransferencia} className="mt-3 grid gap-2">
                 <input type="hidden" name="transferencia" value={t.id} /><input type="hidden" name="serializado" value={serializado(t.variante_id) ? "sim" : "nao"} />
+                <div className="flex items-start gap-3"><MiniaturaDoRecebimento foto={fotoNoRecebimento(t.variante_id)} rotulo={`${v?.nome ?? "Produto"}${v?.sku ? ` (${v.sku})` : ""}`} /><div className="grid flex-1 gap-2">
                 {serializado(t.variante_id)
                   ? lidos(`receber-${t.id}`, "IMEI/ICCID lidos nos itens que chegaram (um por linha)", 3, false)
                   : <label className="text-xs font-medium">Quantidade contada<input name="quantidade" inputMode="numeric" defaultValue={String(t.quantidade)} required className={campo} /></label>}
+                </div></div>
                 <label className="text-xs font-medium">Observação (obrigatória se faltar item)<input name="observacao" maxLength={500} className={campo} /></label>
                 <div><Botao type="submit" tamanho="sm">Receber e conferir</Botao></div>
               </form>
@@ -267,4 +274,34 @@ export default async function Transferencias({ searchParams }: { searchParams: P
       ))}
     </MoldeReal>
   );
+}
+
+// A14/J04 (ORA-INV-007): a foto ao lado do que se confere no recebimento, pela regra do catálogo (a da própria variante,
+// senão a geral do produto; variante pendente não herda). Só as fotos vigentes desses escopos. Sem prova da foto certa ou
+// com falha de leitura, fica a ausência neutra: o formulário de recebimento nunca depende da foto. RPC, estoque e RLS iguais.
+type Cliente = Awaited<ReturnType<typeof obterSessao>>["supabase"];
+type FotoDoRecebimento = { url: string | null; ilustracao: boolean; aviso?: string };
+async function fotosDoRecebimento(supabase: Cliente, ids: string[]): Promise<(id: string) => FotoDoRecebimento | null> {
+  const nenhuma = () => null;
+  if (ids.length === 0) return nenhuma;
+  try {
+    const variantes = await supabase.from("variantes").select("id, produto_id, ativa, produtos(ativo)").in("id", ids);
+    if (variantes.error || !variantes.data?.length) return nenhuma;
+    const fotos = await supabase.from("fotos_produto").select("produto_id, variante_id, caminho, ilustracao")
+      .in("produto_id", [...new Set(variantes.data.map((v) => v.produto_id))]).is("substituida_em", null)
+      .or(["variante_id.is.null", ...ids.map((id) => `variante_id.eq.${id}`)].join(","));
+    if (fotos.error || !fotos.data) return nenhuma;
+    const daVariante = await fotosDasVariantes(supabase, variantes.data, fotos.data);
+    // A geral só vale onde a regra de pendências alcança (variante e produto ativos; 20261221193000): a inativa em trânsito,
+    // sem saldo aqui, não aparece como pendente, e a ausência de pendência não prova a geral. Sem a própria, fica neutro.
+    const propria = (id: string) => fotos.data.some((f) => f.variante_id === id);
+    const ativa = (v: (typeof variantes.data)[number]) => v.ativa === true && [v.produtos].flat().some((p) => p?.ativo === true);
+    return (id) => { const v = variantes.data.find((x) => x.id === id); return v && (propria(id) || ativa(v)) ? daVariante(v) : null; };
+  } catch {
+    return nenhuma;
+  }
+}
+function MiniaturaDoRecebimento({ foto, rotulo }: { foto: FotoDoRecebimento | null; rotulo: string }) {
+  if (foto?.url) return <FotoAmpliavel {...foto} rotulo={rotulo} />;
+  return <span className="grid size-16 shrink-0 place-items-center rounded-xl border border-dashed border-borda text-center text-[10px] leading-tight text-suave" title={rotulo}>{foto?.aviso ?? "sem foto"}</span>;
 }

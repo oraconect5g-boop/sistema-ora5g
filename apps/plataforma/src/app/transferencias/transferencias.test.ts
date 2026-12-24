@@ -20,15 +20,26 @@ const cenario = vi.hoisted(() => ({
   // TRF-f: os argumentos que a tela mandou à função e as contas que a função simulada devolve (vazio: o banco de antes).
   argumentosDaTela: {} as Record<string, unknown>,
   contas: {} as Record<string, number>,
+  // A14/J04: a tabela (ou "storage") que falha na leitura das fotos do recebimento.
+  falhas: new Set<string>(),
+  assinados: [] as string[],
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
 vi.mock("next/navigation", () => ({ redirect: (destino: string) => { throw new Error(`redirecionou para ${destino}`); } }));
 
 class Consulta {
   linhas: Record<string, unknown>[];
-  constructor(linhas: Record<string, unknown>[]) { this.linhas = [...linhas]; }
+  nome: string;
+  constructor(linhas: Record<string, unknown>[], nome = "") { this.linhas = [...linhas]; this.nome = nome; }
   select() { return this; }
-  or() { return this; }
+  // Só em fotos_produto os dois filtros são reais (A14): vigência e escopos "variante_id.is.null,variante_id.eq.X".
+  is(campo: string, valor: unknown) { if (this.nome === "fotos_produto") this.linhas = this.linhas.filter((l) => l[campo] === valor); return this; }
+  or(expressao = "") {
+    if (this.nome !== "fotos_produto") return this;
+    const condicoes = expressao.split(",").map((c) => c.split("."));
+    this.linhas = this.linhas.filter((l) => condicoes.some(([campo = "", op, valor]) => (op === "is" ? l[campo] === null : l[campo] === valor)));
+    return this;
+  }
   order() { return this; }
   limit() { return this; }
   eq() { return this; }
@@ -42,15 +53,22 @@ class Consulta {
     if (operador === "in") { const lista = valor.replace(/^\(|\)$/g, "").split(","); this.linhas = this.linhas.filter((l) => !lista.includes(String(l[campo]))); }
     return this;
   }
-  then(resolver: (r: Resposta) => unknown) { return Promise.resolve({ data: this.linhas, error: null }).then(resolver); }
+  then(resolver: (r: Resposta) => unknown) {
+    const falhou = cenario.falhas.has(this.nome);
+    return Promise.resolve(falhou ? { data: null, error: { code: "42501" } } : { data: this.linhas, error: null, count: this.linhas.length }).then(resolver);
+  }
 }
 const sessaoFicticia = {
   usuario: { id: "eu" },
   situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: ORIGEM, unidade_nome: "Santa Cândida", turno_termina_em: "2026-11-18T23:00:00Z" },
   get molde() { return { permissoes: cenario.permissoes, nome: "Gerente (fictício)", vinculos: [], pendencias: { aprovacoes: 0, notas: 0 } }; },
   supabase: {
-    from: (nome: string) => { cenario.leiturasSeparadas += 1; return new Consulta(cenario.tabelas[nome] ?? []); },
-    rpc: async (nome: string, argumentos: Record<string, unknown> = {}) => {
+    from: (nome: string) => { cenario.leiturasSeparadas += 1; return new Consulta(cenario.tabelas[nome] ?? [], nome); },
+    storage: { from: () => ({ createSignedUrls: async (caminhos: string[]) => (cenario.assinados.push(...caminhos), cenario.falhas.has("storage") ? { data: null, error: { message: "falha simulada" } }
+      : { data: caminhos.map((path) => ({ path, signedUrl: `https://fotos.invalid/${path}`, error: null })), error: null }) }) },
+    // pendencias_de_foto é encadeada (.in) pelo helper do catálogo; as demais funções seguem a simulação de antes.
+    rpc(nome: string, argumentos: Record<string, unknown> = {}) { return nome === "pendencias_de_foto" ? new Consulta(cenario.tabelas.pendencias_de_foto ?? [], nome) : this.rpcDaTela(nome, argumentos); },
+    rpcDaTela: async (nome: string, argumentos: Record<string, unknown> = {}) => {
       if (nome === "tem_permissao") return { data: cenario.permissoes.has(argumentos.p_permissao as string), error: null };
       if (nome === "transferencia_resolver_divergencia") { cenario.chamadas.push([nome, argumentos]); return { data: null, error: cenario.erroDaResolucao }; }
       if (nome === "transferencias_buscar") {
@@ -114,6 +132,8 @@ beforeEach(() => {
   cenario.contas = {};
   cenario.chamadas = [];
   cenario.erroDaResolucao = null;
+  cenario.falhas = new Set();
+  cenario.assinados = [];
   cenario.permissoes = new Set(["estoque.transferir"]);
   cenario.tabelas = {
     transferencias: [transferencia(3, "enviada"), transferencia(2, "separada"), transferencia(1, "solicitada")],
@@ -380,4 +400,96 @@ it("a busca superior reconsulta sem alterar estoque e distingue resultado vazio,
   expect(lista.mensagem).toContain("30 mais recentes");
   cenario.erroDaResolucao = { code: "PGRST202" };
   expect(await buscar()).toEqual({ itens: [], mensagem: "Busca indisponível. Tente novamente ou procure pelo número." });
+});
+
+// A14/J04 (ORA-INV-007, AD-TRANSFER-IMEIS): a foto da variante ao lado da conferência, só no que esta loja recebe agora.
+// Fotos e Storage simulados; não prova câmera física nem a conferência da remessa no balcão.
+describe("A14: a foto da variante no recebimento", () => {
+  const PRODUTO = "00000000-0000-4000-8000-0000000000d1";
+  const OUTRA = "00000000-0000-4000-8000-0000000000c9";
+  const chegando = (situacao = "enviada") => ({ ...transferencia(7, situacao), origem_id: DESTINO, destino_id: ORIGEM });
+  const foto = (variante: string | null, caminho: string, substituida_em: string | null = null) => ({ produto_id: PRODUTO, variante_id: variante, caminho, ilustracao: false, substituida_em });
+  const abrir = async () => limpar(await Transferencias({ searchParams: Promise.resolve({}) }));
+  beforeEach(() => {
+    cenario.comFuncao = true;
+    cenario.tabelas.transferencias = [chegando()];
+    cenario.tabelas.variantes = [{ id: CAPA, produto_id: PRODUTO, ativa: true, nome: "Capa de silicone", sku: "ACE-1", produtos: { tipo: "acessorio", ativo: true } }];
+    cenario.tabelas.fotos_produto = [];
+  });
+
+  it("a foto própria da variante aparece ao lado da quantidade contada", async () => {
+    cenario.tabelas.fotos_produto = [foto(CAPA, "p/capa.jpg"), foto(null, "p/geral.jpg")];
+    const t = await abrir();
+    expect(t).toContain("https://fotos.invalid/p/capa.jpg");
+    expect(t).toContain("Quantidade contada");
+    expect(t).toContain("Receber e conferir");
+  });
+
+  it("só assina a foto vigente dos escopos exibidos: a substituída (antes da vigente) e a da irmã ficam fora", async () => {
+    cenario.tabelas.fotos_produto = [foto(CAPA, "p/capa-antiga.jpg", "2026-12-01T10:00:00Z"), foto(CAPA, "p/capa.jpg"), foto(OUTRA, "p/irma.jpg")];
+    const t = await abrir();
+    expect(cenario.assinados).toEqual(["p/capa.jpg"]);
+    expect(t).toContain("https://fotos.invalid/p/capa.jpg");
+    expect(t).not.toMatch(/capa-antiga|irma\.jpg/);
+    expect(t).toContain("Receber e conferir");
+  });
+
+  it.each([
+    ["sem foto nenhuma", () => [], "sem foto"],
+    ["só a foto de outra variante do produto", () => [foto(OUTRA, "p/outra.jpg")], "sem foto"],
+  ])("%s: ausência neutra e o formulário segue", async (_caso, fotos, texto) => {
+    cenario.tabelas.fotos_produto = fotos();
+    const t = await abrir();
+    expect(t).toContain(texto);
+    expect(t).not.toContain("fotos.invalid");
+    expect(t).toContain("Receber e conferir");
+  });
+
+  it.each([
+    ["variante inativa, sem saldo no destino e sem pendência", { ativa: false }, "sem foto"],
+    ["produto inativo", { produtos: { tipo: "acessorio", ativo: false } }, "sem foto"],
+    ["variante e produto ativos, sem pendência (a regra existente alcança)", {}, "https://fotos.invalid/p/geral.jpg"],
+  ])("só a geral vigente, %s", async (_caso, mudanca, esperado) => {
+    cenario.tabelas.variantes = [{ ...cenario.tabelas.variantes![0], ...mudanca }];
+    cenario.tabelas.fotos_produto = [foto(null, "p/geral.jpg")];
+    cenario.tabelas.pendencias_de_foto = [];
+    const t = await abrir();
+    expect(t).toContain(esperado);
+    if (esperado === "sem foto") expect(t).not.toContain("p/geral.jpg");
+    for (const intacto of ["Capa de silicone (ACE-1)", "Quantidade contada", "Receber e conferir"]) expect(t).toContain(intacto);
+    expect(t).toMatch(/Capa de silicone × 2/);
+  });
+
+  it("variante pendente de foto própria não herda a geral", async () => {
+    cenario.tabelas.fotos_produto = [foto(null, "p/geral.jpg")];
+    cenario.tabelas.pendencias_de_foto = [{ produto_id: PRODUTO, variante_id: CAPA, sku: "ACE-1", nome: "Capa", motivo: "cor sem foto" }];
+    const t = await abrir();
+    expect(t).toContain("variante sem foto própria");
+    expect(t).not.toContain("p/geral.jpg");
+    expect(t).toContain("Receber e conferir");
+  });
+
+  it.each([
+    ["Storage", "foto indisponível"], ["fotos_produto", "sem foto"], ["variantes", "sem foto"],
+  ])("falha em %s: sem foto, sem erro e com o formulário", async (falha, texto) => {
+    cenario.tabelas.fotos_produto = [foto(CAPA, "p/capa.jpg")];
+    cenario.falhas = new Set([falha === "Storage" ? "storage" : falha]);
+    const t = await abrir();
+    expect(t).toContain(texto);
+    expect(t).not.toContain("fotos.invalid");
+    expect(t).toContain("Receber e conferir");
+  });
+
+  it.each([
+    ["sem permissão de transferir", () => { cenario.permissoes = new Set(); }],
+    ["chegando, mas ainda não enviada", () => { cenario.tabelas.transferencias = [chegando("separada")]; }],
+    ["enviada, mas saindo daqui", () => { cenario.tabelas.transferencias = [transferencia(7, "enviada")]; }],
+  ])("%s: nenhuma leitura de foto", async (_caso, preparar) => {
+    cenario.tabelas.fotos_produto = [foto(CAPA, "p/capa.jpg")];
+    preparar();
+    const t = await abrir();
+    expect(cenario.leiturasSeparadas).toBe(0);
+    expect(t).not.toContain("fotos.invalid");
+    expect(t).not.toContain("Quantidade contada");
+  });
 });
