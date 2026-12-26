@@ -1,6 +1,7 @@
 import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { BadgePercent } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
@@ -8,6 +9,7 @@ import { Aviso, Botao, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { centavosDoBanco } from "../../lib/dinheiro";
+import { lerEmPaginas } from "../../lib/leitura-completa";
 import { brl } from "../../lib/formato";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../lib/parametros";
 import { ERROS_DA_VENDA } from "../../lib/vendas/regras";
@@ -33,12 +35,25 @@ export default async function Aprovacoes({ searchParams }: { searchParams: Promi
         .eq("unidade_id", unidade).eq("situacao", "pendente").order("solicitado_em")
     : { data: [], error: null };
   if (pedidos.error) throw new FalhaDoServico("aprovacoes");
+  // T5 (J05): o aviso de desconto de outra loja abre esta tela; ela mostra só a loja do turno e diz onde há outros pedidos
+  // que a pessoa pode ler (o banco decide quem lê), sem trocar o turno. Ler não é poder decidir lá; falha vira aviso.
+  const deFora = pode ? await outrasLojasComPedidos(supabase, unidade, usuario.id) : null;
   return (
     <MoldeReal sessao={sessao}>
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Aprovações de desconto" />
       <Guias tela="aprovacoes" ativa="/aprovacoes" sessao={sessao} />
       {erro && <Aviso tom="perigo">{ERROS_DA_VENDA[erro]}</Aviso>}
       {ok && <Aviso tom={ok === "vencido" ? "aviso" : "sucesso"}>{OK[ok]}</Aviso>}
+      {pode && (
+        <p className="mb-3 text-sm text-suave">{`Pedidos da loja do seu turno: ${situacao.unidade_nome ?? "esta loja"}. Se o aviso era de outra loja, entre nela pela escolha de loja para ver o pedido; decidir lá depende da sua permissão naquela loja. O turno não muda sozinho.`}</p>
+      )}
+      {deFora?.estado === "ok" && deFora.lojas.length > 0 && (
+        <Aviso tom="aviso">
+          {`Também há pedidos esperando em: ${deFora.lojas.join(", ")}. `}
+          <Link href="/escolher-loja" className="font-semibold underline">Escolher a loja</Link>
+        </Aviso>
+      )}
+      {deFora?.estado === "falha" && <Aviso tom="aviso">Não foi possível conferir se há pedidos em outras lojas. A lista abaixo é só da loja do turno.</Aviso>}
       {!pode ? <Aviso tom="aviso">Só o gerente ou o dono da loja aprovam desconto.</Aviso> : (
         <Cartao titulo={`${pedidos.data.length} pedido(s) pendente(s)`} icone={BadgePercent}>
           {pedidos.data.length === 0 ? <p className="text-sm text-suave">Nada esperando aprovação.</p> : (
@@ -69,4 +84,22 @@ export default async function Aprovacoes({ searchParams }: { searchParams: Promi
       )}
     </MoldeReal>
   );
+}
+
+type Cliente = Awaited<ReturnType<typeof obterSessao>>["supabase"];
+type OutrasLojas = { estado: "ok"; lojas: string[] } | { estado: "falha" };
+
+/** Nomes das outras lojas com desconto pendente que esta pessoa lê pela RLS (sem os pedidos dela). Leitura completa
+ *  em páginas, ordenada pelo id; qualquer falha devolve "falha", nunca uma lista vazia. Sem contagem. */
+async function outrasLojasComPedidos(supabase: Cliente, unidade: string, eu: string): Promise<OutrasLojas> {
+  const fora = await lerEmPaginas<{ unidade_id: string; solicitado_por: string }>((de, ate) => supabase.from("aprovacoes_desconto")
+    .select("unidade_id, solicitado_por").neq("unidade_id", unidade).eq("situacao", "pendente").order("id").range(de, ate), Infinity);
+  if (!fora.ok) return { estado: "falha" };
+  const ids = [...new Set(fora.linhas.filter((l) => l.solicitado_por !== eu).map((l) => l.unidade_id))];
+  if (ids.length === 0) return { estado: "ok", lojas: [] };
+  const nomes = await supabase.from("unidades").select("id, nome").in("id", ids);
+  if (nomes.error || !nomes.data) return { estado: "falha" };
+  const nomeDe = new Map(nomes.data.map((u) => [u.id as string, u.nome as string]));
+  if (ids.some((id) => !nomeDe.has(id))) return { estado: "falha" };
+  return { estado: "ok", lojas: ids.map((id) => nomeDe.get(id) as string).sort((a, b) => a.localeCompare(b, "pt-BR")) };
 }
