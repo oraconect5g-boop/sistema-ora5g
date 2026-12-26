@@ -418,6 +418,11 @@ describe("orçamento na OS (L12b)", () => {
       expect(t, trecho).toContain(trecho);
     }
     expect(t).not.toContain("Registrar o orçamento"); // o vendedor não orça
+    // T3 (ORA-OS-003): com o substituído na lista, a resposta é registrada no vigente e a tela pede a conferência do número.
+    cenario.tabelas.os_orcamentos = [orcamento({ id: "orc-2", numero: 2, total_centavos: 21_000, situacao: "substituido" }), orcamento({ numero: 3 })];
+    t = await tela();
+    expect(t).toContain("confira se o cliente respondeu ao orçamento nº 3 (R$ 330,00). Resposta a um orçamento anterior não vale para este.");
+    expect(t).not.toMatch(/Resposta do cliente ao orçamento nº 2|respondeu ao orçamento nº 2/);
   });
 
   it("aprovado: o técnico conclui; a resposta registrada aparece com o canal; banco sem o orçamento, o cartão some e a OS continua", async () => {
@@ -529,6 +534,13 @@ describe("orçamento na OS (L12b)", () => {
     cenario.respostas.os_contato_whatsapp = { data: "41987650001", error: null };
     const link = await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "orcamento" })));
     expect(decodeURIComponent(link.split("text=")[1] ?? "")).toContain("Total: R$ 330,00");
+    // T3 (ORA-OS-003): dois orçamentos fictícios na mesma OS; a minuta leva só o vigente, com o número e o total dele.
+    cenario.tabelas.os_orcamentos = [orcamento({ id: "orc-2", numero: 2, total_centavos: 21_000, situacao: "substituido" }), orcamento({ numero: 3 })];
+    const minuta = decodeURIComponent((await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "orcamento" })))).split("text=")[1] ?? "");
+    expect(minuta).toContain("O orçamento nº 3 da ordem de serviço nº 42");
+    expect(minuta).toContain("Responda APROVO 3 para consertar ou NÃO 3");
+    expect(minuta).toContain("Total: R$ 330,00");
+    expect(minuta).not.toMatch(/nº 2\b|R\$ 210,00/);
     cenario.tabelas.os_orcamentos = [];
     expect(await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "orcamento" })))).toBe(`/assistencia/${OS}?erro=aviso_orcamento`);
   });

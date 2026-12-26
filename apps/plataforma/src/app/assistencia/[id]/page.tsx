@@ -311,6 +311,7 @@ function CartaoDoOrcamento({ os, aberta, servico, orcamentos, pela, nomes, acoes
           <input type="hidden" name="os" value={os.id} />
           <input type="hidden" name="orcamento" value={vigente.id} />
           <p className="text-sm font-semibold sm:col-span-4">{`Resposta do cliente ao orçamento nº ${vigente.numero}`}</p>
+          <p className="text-xs text-suave sm:col-span-4">{`Antes de registrar, confira se o cliente respondeu ao orçamento nº ${vigente.numero} (${brl(vigente.total_centavos)}). Resposta a um orçamento anterior não vale para este.`}</p>
           <label className="text-sm font-medium">Resposta<select name="resposta" required className={campo}><option value="aprovado">Aprovou</option><option value="recusado">Recusou</option></select></label>
           <label className="text-sm font-medium">Por onde<select name="canal" required className={campo}>{Object.entries(CANAIS_DE_RESPOSTA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label className="text-sm font-medium sm:col-span-2">Observação <span className="font-normal text-suave">(opcional)</span><input name="observacao" maxLength={300} className={campo} /></label>

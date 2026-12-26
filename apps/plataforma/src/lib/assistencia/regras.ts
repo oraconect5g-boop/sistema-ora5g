@@ -270,12 +270,12 @@ export function mensagemDoAviso(aviso: AvisoDaOs, os: OsDoAviso, loja: string, o
   }
   if (aviso === "orcamento" && orcamento) {
     return [
-      `Olá, ${primeiroNome(os.cliente_nome)}! O orçamento da ordem de serviço nº ${os.numero} (${os.aparelho}, ${identificacao}) ficou pronto.`,
+      `Olá, ${primeiroNome(os.cliente_nome)}! O orçamento nº ${orcamento.numero} da ordem de serviço nº ${os.numero} (${os.aparelho}, ${identificacao}) ficou pronto.`,
       `Diagnóstico: ${orcamento.diagnostico}.`,
       ...orcamento.pecas.map((p) => `Peça: ${p.descricao}${p.quantidade > 1 ? ` (${p.quantidade} unidades)` : ""}: ${reais(p.quantidade * p.valor)}.`),
       orcamento.mao_de_obra_centavos > 0 ? `Mão de obra: ${reais(orcamento.mao_de_obra_centavos)}.` : null,
       `Total: ${reais(orcamento.total_centavos)}${orcamento.prazo_dias ? `, pronto em até ${orcamento.prazo_dias} ${orcamento.prazo_dias === 1 ? "dia" : "dias"} depois da aprovação` : ""}.`,
-      `Responda APROVO para consertar ou NÃO para receber o aparelho de volta sem conserto. Loja ${loja}, Ora 5G.`,
+      `Responda APROVO ${orcamento.numero} para consertar ou NÃO ${orcamento.numero} para receber o aparelho de volta sem conserto. A resposta vale só para o orçamento nº ${orcamento.numero}. Loja ${loja}, Ora 5G.`,
     ].filter(Boolean).join("\n");
   }
   if (aviso === "na_loja") {

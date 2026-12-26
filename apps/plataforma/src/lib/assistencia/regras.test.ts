@@ -129,8 +129,9 @@ describe("orçamento (L12b)", () => {
   it("o aviso do orçamento: diagnóstico, peças, mão de obra, total, prazo e como responder", () => {
     const os = { numero: 42, aparelho: "Galaxy A15", imei: IMEI, numero_serie: null, defeito: "Tela não liga", acessorios: [], prazo: null, cliente_nome: "Carla Cliente Teste" };
     const m = mensagemDoAviso("orcamento", os, "Santa Cândida", { numero: 3, diagnostico: "Tela quebrada", pecas: [{ descricao: "Tela", quantidade: 1, valor: 25_000 }], mao_de_obra_centavos: 8_000, total_centavos: 33_000, prazo_dias: 3 });
-    for (const trecho of ["O orçamento da ordem de serviço nº 42 (Galaxy A15, IMEI final 1481) ficou pronto.", "Diagnóstico: Tela quebrada.", "Peça: Tela: R$ 250,00.",
-      "Mão de obra: R$ 80,00.", "Total: R$ 330,00, pronto em até 3 dias depois da aprovação.", "Responda APROVO"]) {
+    for (const trecho of ["O orçamento nº 3 da ordem de serviço nº 42 (Galaxy A15, IMEI final 1481) ficou pronto.", "Diagnóstico: Tela quebrada.", "Peça: Tela: R$ 250,00.",
+      "Mão de obra: R$ 80,00.", "Total: R$ 330,00, pronto em até 3 dias depois da aprovação.", "Responda APROVO 3 para consertar ou NÃO 3",
+      "A resposta vale só para o orçamento nº 3."]) {
       expect(m, trecho).toContain(trecho);
     }
   });
