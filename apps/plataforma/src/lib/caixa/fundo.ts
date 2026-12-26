@@ -1,2 +1,18 @@
-// Apenas Santa Cândida comercial. Mesma unidade da regra em abrir_caixa.
-export const PILOTO = "f0a93b43-b594-4879-b552-0079b91d7929";
+// S3 (26/12): o fundo de troco fixo é da loja (unidades.fundo_troco_centavos, R$ 100 por padrão) e vale para toda loja
+// física da rede com a regra ligada (organizacoes.fundo_troco_obrigatorio). O banco confere de novo em abrir_caixa.
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import type { Database } from "../supabase/tipos-banco";
+
+/** O rótulo do campo do fundo na abertura (as telas não fazem uma ida a mais ao banco: o campo vem vazio, para contar). */
+export const ROTULO_DO_FUNDO = "Conte e digite o fundo de troco da gaveta (R$ 100,00 nas lojas)";
+
+/** O fundo fixo da loja em centavos; null se a loja não exige; "falha" se não deu para ler (o banco decide na abertura). */
+export async function fundoFixoDaLoja(supabase: SupabaseClient<Database>, unidade: string): Promise<number | null | "falha"> {
+  const loja = await supabase.from("unidades").select("tipo, organizacao_id, fundo_troco_centavos").eq("id", unidade).maybeSingle();
+  if (loja.error || !loja.data) return "falha";
+  if (loja.data.tipo !== "loja_fisica") return null;
+  const rede = await supabase.from("organizacoes").select("fundo_troco_obrigatorio").eq("id", loja.data.organizacao_id).maybeSingle();
+  if (rede.error || !rede.data) return "falha";
+  return rede.data.fundo_troco_obrigatorio ? loja.data.fundo_troco_centavos : null;
+}

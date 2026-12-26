@@ -6861,6 +6861,7 @@ export type Database = {
       organizacoes: {
         Row: {
           criado_em: string
+          fundo_troco_obrigatorio: boolean
           id: string
           nome: string
           status: string
@@ -6868,12 +6869,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           criado_em?: string
+          fundo_troco_obrigatorio?: boolean
           id?: string
           nome: string
           status?: string
         }
         Update: {
           criado_em?: string
+          fundo_troco_obrigatorio?: boolean
           id?: string
           nome?: string
           status?: string
@@ -8180,6 +8183,7 @@ export type Database = {
           criado_em: string
           empresa_id: string
           endereco: string | null
+          fundo_troco_centavos: number
           fuso: string
           id: string
           nome: string
@@ -8199,6 +8203,7 @@ export type Database = {
           criado_em?: string
           empresa_id: string
           endereco?: string | null
+          fundo_troco_centavos?: number
           fuso?: string
           id?: string
           nome: string
@@ -8217,6 +8222,7 @@ export type Database = {
           criado_em?: string
           empresa_id?: string
           endereco?: string | null
+          fundo_troco_centavos?: number
           fuso?: string
           id?: string
           nome?: string

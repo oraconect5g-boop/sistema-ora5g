@@ -38,6 +38,8 @@ export async function montarCenario(db: ExecutorSql) {
   const i = ids;
   await db.exec(`
     insert into public.organizacoes (id, nome) values ('${i.organizacao}', 'Ora 5G (teste)'), ('${i.outraOrganizacao}', 'Outra rede (teste)');
+    -- S3: as redes fictícias abrem caixa com qualquer fundo; a regra do fundo de R$ 100 tem os próprios testes.
+    update public.organizacoes set fundo_troco_obrigatorio = false where id in ('${i.organizacao}', '${i.outraOrganizacao}');
     insert into public.empresas (id, organizacao_id, razao_social, cnpj_raiz) values
       ('${i.empresa}', '${i.organizacao}', 'Empresa Teste Ltda', '${RAIZ}'),
       ('${i.outraEmpresa}', '${i.outraOrganizacao}', 'Outra Empresa Ltda', '99888777');

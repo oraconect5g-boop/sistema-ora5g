@@ -3,14 +3,25 @@
 // a sessão, a RPC e o redirect são substituídos.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), unidade: "" }));
-vi.mock("../../lib/acesso/sessao", () => ({ obterSessao: async () => ({ situacao: { unidade_id: mocks.unidade }, supabase: { rpc: mocks.rpc } }) }));
+const mocks = vi.hoisted(() => ({
+  rpc: vi.fn(), unidade: "",
+  // S3: a loja do turno e a rede, como o banco responderia (loja física, regra ligada e R$ 100 por padrão).
+  loja: { data: { tipo: "loja_fisica", organizacao_id: "rede", fundo_troco_centavos: 10_000 } as unknown, error: null as unknown },
+  rede: { data: { fundo_troco_obrigatorio: true } as unknown, error: null as unknown },
+}));
+vi.mock("../../lib/acesso/sessao", () => ({ obterSessao: async () => ({ situacao: { unidade_id: mocks.unidade }, supabase: {
+  rpc: mocks.rpc,
+  from: (tabela: string) => ({ select: () => ({ eq: () => ({ maybeSingle: async () => (tabela === "unidades" ? mocks.loja : mocks.rede) }) }) }),
+} }) }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`redirect:${url}`); } }));
 
 import { abrirCaixa, adicionarItem, aplicarDesconto } from "./acoes";
 
 beforeEach(() => {
   mocks.unidade = "";
+  // Os controles de valor abaixo usam loja sem fundo obrigatório; o fundo fixo tem o próprio caso.
+  mocks.loja = { data: { tipo: "loja_fisica", organizacao_id: "rede", fundo_troco_centavos: 10_000 }, error: null };
+  mocks.rede = { data: { fundo_troco_obrigatorio: false }, error: null };
   mocks.rpc.mockReset();
   mocks.rpc.mockResolvedValue({ data: "dentro_do_limite", error: null });
 });
@@ -21,12 +32,23 @@ const formulario = (campos: Record<string, string>) => {
 };
 
 describe("fundo de troco", () => {
-  it("exige a contagem exata no piloto", async () => {
-    mocks.unidade = "f0a93b43-b594-4879-b552-0079b91d7929";
+  it("S3: toda loja física da rede com a regra exige a contagem exata do fundo da loja (não só o piloto)", async () => {
+    mocks.unidade = "00000000-0000-4000-8000-0000000000aa"; // qualquer loja, não o UUID do piloto
+    mocks.rede = { data: { fundo_troco_obrigatorio: true }, error: null };
     await expect(abrirCaixa(formulario({ fundo: "99,99" }))).rejects.toThrow("redirect:/vender?erro=fundo_piloto");
+    await expect(abrirCaixa(formulario({ fundo: "0,00", voltar: "/caixa" }))).rejects.toThrow("redirect:/caixa?erro=fundo_piloto");
     expect(mocks.rpc).not.toHaveBeenCalled();
     await expect(abrirCaixa(formulario({ fundo: "100,00" }))).rejects.toThrow("redirect:/vender");
     expect(mocks.rpc).toHaveBeenCalledWith("abrir_caixa", expect.objectContaining({ p_fundo: 10000 }));
+  });
+
+  it("S3: fora da loja física não há fundo fixo; leitura que falha não decide (o banco confere na abertura)", async () => {
+    mocks.rede = { data: { fundo_troco_obrigatorio: true }, error: null };
+    mocks.loja = { data: { tipo: "excecao", organizacao_id: "rede", fundo_troco_centavos: 10_000 }, error: null };
+    await expect(abrirCaixa(formulario({ fundo: "0,00" }))).rejects.toThrow("redirect:/vender");
+    mocks.loja = { data: null, error: { code: "57014" } };
+    await expect(abrirCaixa(formulario({ fundo: "12,34" }))).rejects.toThrow("redirect:/vender");
+    expect(mocks.rpc.mock.calls.map((c) => (c[1] as { p_fundo: number }).p_fundo)).toEqual([0, 1234]);
   });
 
   it("controle: valor válido chega à RPC em centavos; 0,00 é zero de propósito", async () => {
