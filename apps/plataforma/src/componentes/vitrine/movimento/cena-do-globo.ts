@@ -25,11 +25,21 @@ export function iniciarCenaDoGlobo({ raiz, canvas, tela, L, aCadaQuadro, sinal, 
   const hero = L.hero;
   if (!hero) return null;
   let coreografia: Coreografia | null = null;
+  // T7 (A35): perdido o contexto do WebGL, volta o globo parado (.ora-globo-static aparece sem .ora-webgl) até recarregar.
+  let perdeu = false;
+  canvas.addEventListener("webglcontextlost", () => {
+    perdeu = true;
+    canvas.classList.remove("is-pronto");
+    raiz.classList.remove("ora-webgl");
+    voo?.encerrar();
+    sinalOra?.pousar(true);
+  }, { signal: sinal });
   const globo = criarGlobo(canvas, {
     leve: tela.celular || (navigator.hardwareConcurrency || 8) <= 4,
     regioes: REGIOES,
     acento: getComputedStyle(raiz).getPropertyValue("--acento").trim(),
     aoFicarPronto: () => {
+      if (perdeu) return;
       canvas.classList.add("is-pronto");
       raiz.classList.add("ora-webgl");
       coreografia?.acender(performance.now() / 1000);
@@ -38,10 +48,11 @@ export function iniciarCenaDoGlobo({ raiz, canvas, tela, L, aCadaQuadro, sinal, 
   globo.medir(tela.w, tela.h);
   const roteiro = criarCoreografia(globo, tela, L, hero, REGIOES, false);
   coreografia = roteiro;
-  const voo = sinalOra ? criarVoo(raiz, globo, roteiro, sinalOra, PONTO_QUE_VOA, tela, L, false) : { quadro() {} };
+  const voo = sinalOra ? criarVoo(raiz, globo, roteiro, sinalOra, PONTO_QUE_VOA, tela, L, false) : { quadro() {}, encerrar() {} };
   const arrasto = criarArrasto(raiz, roteiro, tela, sinal);
   let visivelAntes = true;
   const tirar = aCadaQuadro((dt, t) => {
+    if (perdeu) return;
     arrasto.quadro(dt);
     roteiro.quadro(dt, t);
     voo.quadro();
