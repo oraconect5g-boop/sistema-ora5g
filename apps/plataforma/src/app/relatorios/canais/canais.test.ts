@@ -79,13 +79,31 @@ describe("a tela dos canais de venda", () => {
     const tela = limpar(await CanaisDeVenda(params({ inicio: "2026-11-17", fim: "2026-11-17" })));
     for (const trecho of ["De 17/11/2026 a 17/11/2026", "Receita da rede", "R$ 1.017,00", "R$ 271,00", "Resultado dos canais (estimado)", "R$ 106,00",
       "Lojas físicas · 5 vendas", "Vendido R$ 800,00", "devoluções e cancelamentos R$ 70,00", "receita R$ 730,00", "Taxas dos meios R$ 9,00", "(observadas em R$ 300,00 conciliados)",
-      "margem bruta R$ 200,00", "2 vieram de reserva do site: R$ 158,00 (já dentro da receita das lojas)", "Shopee · 3 pedidos", "tarifas, frete e reembolsos R$ 112,00",
+      "margem bruta R$ 200,00", "Das reservas do site criadas no período, 2 viraram venda", ": R$ 158,00 .", "Essas vendas entram na receita das lojas pela data de cada venda, que pode cair fora deste período; não é receita líquida nem é somado de novo.", "Shopee · 3 pedidos", "tarifas, frete e reembolsos R$ 112,00",
       "Lucro estimado R$ 65,00", "(fora 1 pedido sem custo)", "Anúncios (Meta)", "Valor usado R$ 150,00", "Como cada número é calculado"]) {
       expect(tela, trecho).toContain(trecho);
     }
     expect(cenario.chamadas.map((c) => c.nome).sort()).toEqual(["anuncios_painel", "financeiro_painel", "margem_painel", "marketplace_painel", "reservas_do_site_painel"]);
     expect(cenario.chamadas.find((c) => c.nome === "marketplace_painel")?.argumentos).toEqual({ p_inicio: "2026-11-17", p_fim: "2026-11-17" });
     expect(cenario.chamadas.find((c) => c.nome === "financeiro_painel")?.argumentos).toMatchObject({ p_inicio: "2026-11-17T03:00:00.000Z", p_fim: "2026-11-18T03:00:00.000Z" });
+    // T6: as reservas do site no mesmo dia de Brasília (03:00 UTC a 03:00 UTC), sem somar à receita.
+    expect(cenario.chamadas.find((c) => c.nome === "reservas_do_site_painel")?.argumentos).toMatchObject({ p_inicio: "2026-11-17T03:00:00.000Z", p_fim: "2026-11-18T03:00:00.000Z" });
+    expect(tela).not.toContain("vieram de reserva do site");
+  });
+
+  it("T6: virada do ano no dia de Brasília; período impossível ou invertido avisa e mostra os 30 dias; vazio ou válido não avisa", async () => {
+    const ultima = (nome: string) => cenario.chamadas.filter((c) => c.nome === nome).at(-1)?.argumentos;
+    let tela = limpar(await CanaisDeVenda(params({ inicio: "2026-12-31", fim: "2027-01-01" })));
+    for (const nome of ["financeiro_painel", "reservas_do_site_painel"]) {
+      expect(ultima(nome), nome).toMatchObject({ p_inicio: "2026-12-31T03:00:00.000Z", p_fim: "2027-01-02T03:00:00.000Z" });
+    }
+    expect(ultima("marketplace_painel")).toEqual({ p_inicio: "2026-12-31", p_fim: "2027-01-01" });
+    expect(tela).not.toContain("O período pedido não vale");
+    for (const pedido of [{ inicio: "2026-13-01", fim: "2026-12-31" }, { inicio: "2026-12-31", fim: "2026-12-01" }]) {
+      tela = limpar(await CanaisDeVenda(params(pedido)));
+      expect(tela, JSON.stringify(pedido)).toContain("O período pedido não vale (data impossível, fim antes do início ou mais de 400 dias). Mostrando de");
+    }
+    expect(limpar(await CanaisDeVenda(params()))).not.toContain("O período pedido não vale");
   });
 
   // GRAF-a (a orientação de 18/11: "estado vazio não pode mascarar falha de consulta").
