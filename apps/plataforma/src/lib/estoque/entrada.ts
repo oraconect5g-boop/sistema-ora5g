@@ -43,6 +43,8 @@ export const ERROS_DA_ENTRADA = {
   cnpj: "CNPJ do fornecedor inválido ou já usado em outro fornecedor.",
   nome_repetido: "Já existe outro fornecedor com este nome.",
   permissao: "Sem permissão para receber mercadoria nesta loja.",
+  // S1 (26/12): o gerente registra a entrada; estornar é só do dono.
+  estorno_dono: "Só o dono estorna a entrada: peça a ele, com o motivo.",
   // INV-009a: a ligação da entrada ao pedido de compra.
   pedido_outra_loja: "O pedido é de outra loja: a entrada só recebe pedido da mesma loja.",
   pedido_outro_fornecedor: "O pedido é de outro fornecedor.",

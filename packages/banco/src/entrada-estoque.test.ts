@@ -188,6 +188,13 @@ describe("entrada de mercadoria (L4a)", () => {
     // O vendedor da loja A não lê a entrada da loja B; o gerente da B lê.
     expect(await comoUsuario(db, vendedor, async () => (await db.query("select id from public.entradas_estoque")).rows)).toEqual([]);
     expect((await comoUsuario(db, gerente, async () => (await db.query("select id from public.entradas_estoque")).rows)).length).toBe(1);
+    // S1 (26/12): o gerente registra, mas só o dono estorna; a recusa não mexe na entrada nem no saldo.
+    expect(await codigo(gerente, ESTORNO, [e.id, "Lançada por engano"])).toBe("42501");
+    expect((await db.query("select situacao from public.entradas_estoque where id = $1", [e.id])).rows[0]).toEqual({ situacao: "registrada" });
+    const donoNaB = await naLoja(ids.dono, ids.lojaB);
+    expect(await valor<string>(donoNaB, ESTORNO, [e.id, "Lançada por engano"])).toBe("estornada");
+    expect(await codigo(gerente, ESTORNO, [e.id, "De novo"])).toBe("42501");
+    expect(await valor<string>(donoNaB, ESTORNO, [e.id, "De novo"])).toBe("ja_estornada");
     // Escrita direta continua fechada.
     expect(await codigo(gerente, "insert into public.fornecedores (organizacao_id, nome, criado_por) values ($1, 'Direto', $2)", [ids.organizacao, ids.gerenteB])).toBe("42501");
   });

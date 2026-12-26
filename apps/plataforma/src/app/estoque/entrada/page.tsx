@@ -140,7 +140,7 @@ function linhaDoDetalhe(l: LinhaDaEntrada, veCusto: boolean, estornada: boolean,
 }
 
 /** A entrada aberta: o que entrou, linha por linha, com a posição de HOJE de cada IMEI/ICCID, e o estorno. */
-function blocoDaEntrada(e: EntradaAberta, destaque: string | null, fechar: string, pedido: PedidoDaEntrada | null) {
+function blocoDaEntrada(e: EntradaAberta, destaque: string | null, fechar: string, pedido: PedidoDaEntrada | null, podeEstornar: boolean) {
   const estornada = e.situacao === "estornada";
   const impedimentos = estornada ? null : impedimentosDoEstorno(e);
   const informouCusto = e.itens.some((l) => l.custoUnitario !== null);
@@ -156,7 +156,10 @@ function blocoDaEntrada(e: EntradaAberta, destaque: string | null, fechar: strin
       <ol className="mt-2 divide-y divide-borda text-sm">
         {e.itens.map((l) => linhaDoDetalhe(l, e.veCusto, estornada, destaque))}
       </ol>
-      {impedimentos && (
+      {impedimentos && !podeEstornar && (
+        <p className="border-t border-borda pt-4 text-xs text-suave">Estornar esta entrada é só do dono: se ela foi lançada errada, peça a ele, com o motivo.</p>
+      )}
+      {impedimentos && podeEstornar && (
         <div className="border-t border-borda pt-4">
           <h3 className="text-sm font-bold">Estornar esta entrada</h3>
           <p className="mt-1 text-xs text-suave">O estorno tira do estoque tudo o que esta entrada trouxe, pelo livro e com o motivo. Só passa se cada item ainda estiver livre nesta loja (nada vendido, reservado ou transferido).</p>
@@ -404,7 +407,7 @@ export default async function EntradaDeMercadoria({ searchParams }: { searchPara
           </Aviso>
         </div>
       )}
-      {aberta && blocoDaEntrada(aberta, erro ? onde.id : null, fechar, pedidoDaEntrada)}
+      {aberta && blocoDaEntrada(aberta, erro ? onde.id : null, fechar, pedidoDaEntrada, permite(sessao, "estoque.ajustar"))}
 
       {typeof receber === "string" && <Aviso tom="aviso" className="mt-4">{AVISOS_DO_PEDIDO[receber]}</Aviso>}
       <Cartao id="nova" className="mt-4 scroll-mt-24" titulo={receber && typeof receber !== "string" ? `Nova entrada: receber o pedido nº ${receber.numero}` : "Nova entrada"} icone={PackagePlus}

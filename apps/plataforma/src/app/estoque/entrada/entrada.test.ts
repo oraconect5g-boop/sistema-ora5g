@@ -202,6 +202,7 @@ describe("/estoque/entrada: permissão e histórico", () => {
   });
 
   it("perfil sem custo.ver: o banco não manda custo e a tela diz que está oculto, sem valor e sem zero", async () => {
+    cenario.permissoes.add("estoque.ajustar"); // S1: o estorno aparece para o dono
     const semCusto = { total_custo: null, itens: [linha({ custo_unitario: null }), capa({ custo_unitario: null })] };
     cenario.respostas.estoque_entradas = historico([entrada(semCusto)], { ve_custo: false });
     cenario.respostas.estoque_entrada = aberta({
@@ -316,6 +317,7 @@ describe("/estoque/entrada: a conta a pagar de cada compra (FIN-004a)", () => {
 
 describe("/estoque/entrada: a entrada aberta", () => {
   it("abre pelo endereço: linhas, IMEI/ICCID com a posição de hoje, reentrada, saldo livre e o estorno", async () => {
+    cenario.permissoes.add("estoque.ajustar"); // S1: o estorno aparece para o dono
     cenario.respostas.estoque_entrada = aberta();
     const t = await tela({ entrada: ENTRADA });
     expect(cenario.chamadas).toEqual([
@@ -355,6 +357,7 @@ describe("/estoque/entrada: a entrada aberta", () => {
   });
 
   it("tudo livre: sem aviso de recusa, o formulário de estorno continua disponível", async () => {
+    cenario.permissoes.add("estoque.ajustar"); // S1: o estorno aparece para o dono
     cenario.respostas.estoque_entrada = aberta({
       itens: [linha({ identificadores: [{ identificador: IMEI, situacao: "disponivel", livre: true, reentrada: false }] }), capa({ saldo_livre: 20, identificadores: [] })],
     });
@@ -414,7 +417,18 @@ describe("/estoque/entrada: a entrada aberta", () => {
 });
 
 describe("/estoque/entrada: recusas apontam onde corrigir", () => {
+  it("S1: o gerente (recebe, não ajusta) vê a entrada sem o formulário de estorno; o banco que recusa com 42501 volta com a orientação", async () => {
+    cenario.respostas.estoque_entrada = aberta();
+    const t = await tela({ entrada: ENTRADA });
+    expect(t).toContain("Estornar esta entrada é só do dono: se ela foi lançada errada, peça a ele, com o motivo.");
+    expect(t).not.toContain("Motivo do estorno");
+    cenario.respostas.estoque_estornar_entrada = recusa("42501", "Só o dono estorna a entrada: peça a ele, com o motivo");
+    expect(await destinoDe(estornarEntrada(formulario({ entrada: ENTRADA, motivo: "Loja errada" })))).toBe(`/estoque/entrada?erro=estorno_dono&entrada=${ENTRADA}`);
+    expect(await tela({ erro: "estorno_dono", entrada: ENTRADA })).toContain("Só o dono estorna a entrada: peça a ele, com o motivo.");
+  });
+
   it("estorno recusado volta à MESMA entrada, mesmo fora da primeira página, com o IMEI recusado em destaque (REV-NOV-009)", async () => {
+    cenario.permissoes.add("estoque.ajustar"); // S1: o estorno aparece para o dono
     cenario.respostas.estoque_estornar_entrada = recusa("OR002", `O IMEI/ICCID ${IMEI} não está livre nesta loja (vendido, reservado ou transferido): o estorno não é possível`);
     const destino = await destinoDe(estornarEntrada(formulario({ entrada: ENTRADA, motivo: "Loja errada" })));
     expect(destino).toBe(`/estoque/entrada?erro=em_uso&entrada=${ENTRADA}&id=${IMEI}`);
