@@ -226,6 +226,37 @@ describe("entrada de mercadoria (L4a)", () => {
     expect((await valor<Registro>(dono, FORNECEDOR, [ids.organizacao, id, "Atacado Teste Ltda", "11.444.777/0001-61", "(41) 3000-0000", false, "Dados completos"])).repetida).toBe(false);
     expect(await codigo(dono, ENTRADA, [ids.lojaA, "compra", id, null, JSON.stringify([{ variante: cat.capa, quantidade: 1 }]), "form:entrada:0009", "Fornecedor inativo"])).toBe("22023");
   });
+
+  it("S2: a mesma compra com chave nova é recusada; entrega parcial do mesmo documento entra; estornada pode voltar; IMEI A+B conta um", async () => {
+    const gerente = await naLoja(ids.gerenteB, ids.lojaB);
+    const forn = await fornecedor(gerente);
+    const compra = (itens: unknown[], chave: string, documento = "NF 777") => [ids.lojaB, "compra", forn, documento, JSON.stringify(itens), chave, "Compra fictícia"];
+    const capas = [{ variante: cat.capa, quantidade: 5, custo: 1_700 }];
+    const inicial = (await saldo(ids.lojaB, cat.capa)).quantidade;
+    const primeira = await valor<Registro>(gerente, ENTRADA, compra(capas, "s2:compra:0001"));
+    expect(await valor<Registro>(gerente, ENTRADA, compra(capas, "s2:compra:0001"))).toMatchObject({ id: primeira.id, repetida: true });
+    expect(await codigo(gerente, ENTRADA, compra(capas, "s2:compra:0002"))).toBe("OR060");
+    expect((await saldo(ids.lojaB, cat.capa)).quantidade).toBe(inicial + 5);
+    // Entrega parcial do mesmo documento, com outra quantidade: entra (não é unicidade por documento).
+    await valor<Registro>(gerente, ENTRADA, compra([{ variante: cat.capa, quantidade: 3, custo: 1_700 }], "s2:compra:0003"));
+    // Mesmos itens com outro documento: outra compra, entra.
+    await valor<Registro>(gerente, ENTRADA, compra(capas, "s2:compra:0004", "NF 778"));
+    expect((await saldo(ids.lojaB, cat.capa)).quantidade).toBe(inicial + 13);
+    // A estornada (pelo dono) pode ser lançada de novo com chave nova.
+    expect(await valor<string>(await naLoja(ids.dono, ids.lojaB), ESTORNO, [primeira.id, "Lançada por engano"])).toBe("estornada");
+    await valor<Registro>(gerente, ENTRADA, compra(capas, "s2:compra:0005"));
+    expect((await saldo(ids.lojaB, cat.capa)).quantidade).toBe(inicial + 13);
+    // Aparelho com IMEI A+B: uma unidade; a mesma compra reenviada é recusada antes de olhar os IMEIs.
+    const par = [{ variante: cat.aparelho, identificadores: [{ imei: imei(771), imei2: imei(772) }], custo: 90_000 }];
+    const antes = (await saldo(ids.lojaB, cat.aparelho)).quantidade;
+    await valor<Registro>(gerente, ENTRADA, compra(par, "s2:compra:0006", "NF 779"));
+    expect(await codigo(gerente, ENTRADA, compra(par, "s2:compra:0007", "NF 779"))).toBe("OR060");
+    expect((await saldo(ids.lojaB, cat.aparelho)).quantidade).toBe(antes + 1);
+    // Carga inicial (sem documento) não muda: o mesmo conteúdo com chave nova segue como antes.
+    await cargaInicial(gerente, ids.lojaB, JSON.stringify([{ variante: cat.capa, quantidade: 1 }]), "s2:carga:0001");
+    await cargaInicial(gerente, ids.lojaB, JSON.stringify([{ variante: cat.capa, quantidade: 1 }]), "s2:carga:0002");
+    expect((await saldo(ids.lojaB, cat.capa)).quantidade).toBe(inicial + 15);
+  });
 });
 
 describe("correções do recebimento (R1)", () => {

@@ -70,6 +70,7 @@ describe("entrada de mercadoria", () => {
   it("erros do banco viram mensagens do catálogo", () => {
     expect(erroDaEntrada({ code: "42501" })).toBe("permissao");
     expect(erroDaEntrada({ code: "OR004" })).toBe("repetida");
+    expect(erroDaEntrada({ code: "OR060" })).toBe("compra_repetida");
     expect(erroDaEntrada({ code: "OR002" })).toBe("em_uso");
     expect(erroDaEntrada({ code: "OR001" })).toBe("sem_saldo");
     expect(erroDaEntrada({ code: "23505", message: "IMEI/ICCID 35... já cadastrado" })).toBe("ja_cadastrado");

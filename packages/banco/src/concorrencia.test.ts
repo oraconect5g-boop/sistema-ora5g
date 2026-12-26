@@ -647,6 +647,40 @@ describe("duas conexões ao mesmo tempo no PostgreSQL 17", () => {
     expect(await contar("select count(*) as n from public.entradas_estoque where chave = 'conc:r1:reentrada:2'")).toBe(0);
     expect(await divergencias()).toEqual([]);
   });
+
+  it("S2: a mesma compra com duas chaves ao mesmo tempo: uma entra, a outra espera a trava e recebe OR060; outra loja e outro fornecedor entram", async () => {
+    const dono = await sessaoNaLoja(ids.dono, ids.lojaA);
+    const forn = async (nome: string) => valor<string>(admin, "insert into public.fornecedores (organizacao_id, nome, criado_por) values ($1, $2, $3) returning id as v", [ids.organizacao, nome, ids.dono]);
+    const f1 = await forn("Fornecedor S2 Um");
+    const f2 = await forn("Fornecedor S2 Dois");
+    const COMPRA = "select public.estoque_registrar_entrada($1, 'compra', $2, 'NF S2-1', $3::jsonb, $4, 'Compra fictícia') as v";
+    const capas = JSON.stringify([{ variante: cat.capa, quantidade: 5, custo: 1_234 }]);
+    const antes = (await saldo(ids.lojaA, cat.capa))?.quantidade ?? 0;
+    const livro = () => contar("select count(*) as n from public.estoque_movimentos where unidade_id = $1 and variante_id = $2", [ids.lojaA, cat.capa]);
+    const livroAntes = await livro();
+
+    await abrir(a, dono);
+    await abrir(b, dono);
+    let recibo: { id: string; repetida: boolean } | undefined;
+    const final = await disputa(
+      async () => { recibo = await valor(a, COMPRA, [ids.lojaA, f1, capas, "conc:s2:1"]); },
+      () => valor(b, COMPRA, [ids.lojaA, f1, capas, "conc:s2:2"]),
+    );
+    expect(recibo?.repetida).toBe(false);
+    expect(final).toEqual({ erro: "OR060" });
+    expect(await contar("select count(*) as n from public.entradas_estoque where documento = 'NF S2-1' and unidade_id = $1", [ids.lojaA])).toBe(1);
+    expect(await contar("select count(*) as n from public.entradas_estoque where chave = 'conc:s2:2'")).toBe(0);
+    expect((await saldo(ids.lojaA, cat.capa))?.quantidade).toBe(antes + 5);
+    expect(await livro()).toBe(livroAntes + 1);
+    expect(await contar("select count(*) as n from public.custos where variante_id = $1 and valor_centavos = 1234 and origem = 'entrada'", [cat.capa])).toBe(1);
+
+    // Mesmo documento e itens em outra loja, ou de outro fornecedor: outra compra, entra.
+    await confirmada(await sessaoNaLoja(ids.dono, ids.lojaB), COMPRA, [ids.lojaB, f1, capas, "conc:s2:3"]);
+    await confirmada(dono, COMPRA, [ids.lojaA, f2, capas, "conc:s2:4"]);
+    expect((await saldo(ids.lojaA, cat.capa))?.quantidade).toBe(antes + 10);
+    expect(await contar("select count(*) as n from public.entradas_estoque where documento = 'NF S2-1'")).toBe(3);
+    expect(await divergencias()).toEqual([]);
+  });
 });
 
 // -----------------------------------------------------------------------------
