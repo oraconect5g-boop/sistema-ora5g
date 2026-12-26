@@ -22,17 +22,17 @@ export function PedidoDoSiteNaTela({ pedido: inicial, feito, whatsapp }: { pedid
     <section className="space-y-4 rounded-cartao border border-sucesso/30 bg-white p-5" aria-live="polite">
       <p className="flex items-center gap-2 font-semibold text-sucesso"><CheckCircle2 aria-hidden className="size-5" /> {feito ? "Pedido reservado" : `Pedido: ${SITUACOES[pedido.situacao]}`}</p>
       <div className="rounded-cartao bg-acao-clara px-4 py-5 text-center">
-        <p className="text-sm text-suave">Mostre este código no balcão</p>
+        <p className="text-sm text-suave">{pedido.situacao === "reservado" ? "Mostre este código no balcão" : "Código do pedido"}</p>
         <p className="numeros mt-1 text-4xl font-extrabold tracking-[0.25em] text-acao">{pedido.codigo}</p>
       </div>
       <ul className="divide-y divide-borda text-sm">
         {pedido.itens.map((i, n) => (
           <li key={n} className="flex justify-between gap-3 py-2"><span>{nomeDoItem(i.produto, i.variacao)}</span><span className="numeros shrink-0 whitespace-nowrap font-semibold">{brl(i.preco_centavos)}</span></li>
         ))}
-        <li className="flex justify-between gap-3 py-2 font-bold"><span>{pedido.pagamento.situacao === "pago" ? "Total, pago pelo site" : "Total na loja"}</span><span className="numeros">{brl(pedido.total_centavos)}</span></li>
+        <li className="flex justify-between gap-3 py-2 font-bold"><span>{pedido.pagamento.situacao === "pago" ? "Total, pago pelo site" : pedido.situacao === "reservado" ? "Total na loja" : "Total do pedido"}</span><span className="numeros">{brl(pedido.total_centavos)}</span></li>
       </ul>
       <dl className="space-y-2 text-sm">
-        <div><dt className="flex items-center gap-1 text-suave"><Store aria-hidden className="size-4" /> Retire em</dt>
+        <div><dt className="flex items-center gap-1 text-suave"><Store aria-hidden className="size-4" /> {pedido.situacao === "reservado" ? "Retire em" : "Loja do pedido"}</dt>
           <dd className="font-medium">{pedido.loja.nome}</dd>
           {(pedido.loja.endereco || pedido.loja.cidade) && <dd className="flex items-start gap-1 text-xs text-suave"><MapPin aria-hidden className="mt-0.5 size-3.5 shrink-0" />{[pedido.loja.endereco, pedido.loja.cidade].filter(Boolean).join(" · ")}</dd>}
         </div>

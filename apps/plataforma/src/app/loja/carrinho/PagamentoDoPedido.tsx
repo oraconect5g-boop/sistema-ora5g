@@ -87,11 +87,16 @@ export function PagamentoDoPedido({ pedido, whatsapp, erro, enviar, enviando }: 
   const rotuloDaForma = (forma: ProvedorDoSite) => formas.length === 1 ? `Pagar agora com Pix (${brl(pedido.total_centavos)})`
     : forma === "picpay" ? `Pix pela PicPay, aqui mesmo (${brl(pedido.total_centavos)})` : `Pix pela Asaas, em outra página (${brl(pedido.total_centavos)})`;
   let corpo: React.ReactNode = null;
-  if (pg.situacao === "pago") {
+  // T4 (J09): só o pedido reservado convida a retirar ou a pagar; retirado, cancelado ou vencido mostra o histórico.
+  const reservado = pedido.situacao === "reservado";
+  const posPago = reservado ? " Na loja, mostre o código e retire." : pedido.situacao === "atendido" ? " Pedido já retirado na loja." : "";
+  if (pg.situacao === "aguardando" && !reservado) {
+    corpo = null;
+  } else if (pg.situacao === "pago") {
     corpo = (
       <div className="rounded-cartao bg-sucesso/10 p-4 text-sm">
         <p className="flex items-center gap-2 font-semibold text-sucesso"><CheckCircle2 aria-hidden className="size-5" /> Pago pelo site</p>
-        <p className="mt-1">{`${valor} pagos com Pix${pg.pago_em ? ` em ${quando(pg.pago_em)}` : ""}. Na loja, mostre o código e retire.`}</p>
+        <p className="mt-1">{`${valor} pagos com Pix${pg.pago_em ? ` em ${quando(pg.pago_em)}` : ""}.${posPago}`}</p>
       </div>
     );
   } else if (pg.situacao === "aguardando" && pg.link) {
