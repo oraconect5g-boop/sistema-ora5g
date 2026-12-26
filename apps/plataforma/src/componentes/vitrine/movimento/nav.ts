@@ -15,13 +15,16 @@ export function iniciarNav(raiz: HTMLElement, tela: Tela, lenis: Lenis | null, s
   let ultimoY = window.scrollY;
   let acumulado = 0;
   let timer = 0;
+  // T1 (A35): o estado lógico muda na hora; a classe is-aberto só anima depois de dois quadros, que fechar cancela.
+  let aberto = false;
+  let quadros: number[] = [];
 
   function aoRolar() {
     if (!nav) return;
     const y = window.scrollY;
     const d = y - ultimoY;
     ultimoY = y;
-    if (menu?.classList.contains("is-aberto")) return;
+    if (aberto) return;
     acumulado = Math.sign(d) === Math.sign(acumulado) ? acumulado + d : d;
     if (y < 40) {
       nav.classList.remove("is-escondida", "is-solida");
@@ -38,8 +41,9 @@ export function iniciarNav(raiz: HTMLElement, tela: Tela, lenis: Lenis | null, s
   function abrir() {
     if (!menu || !botao || !nav) return;
     clearTimeout(timer);
+    aberto = true;
     menu.hidden = false;
-    requestAnimationFrame(() => requestAnimationFrame(() => menu.classList.add("is-aberto")));
+    quadros = [requestAnimationFrame(() => { quadros.push(requestAnimationFrame(() => { if (aberto) menu.classList.add("is-aberto"); })); })];
     botao.setAttribute("aria-expanded", "true");
     nav.classList.remove("is-escondida");
     raiz.classList.add("menu-aberto");
@@ -48,20 +52,23 @@ export function iniciarNav(raiz: HTMLElement, tela: Tela, lenis: Lenis | null, s
   }
   function fechar(foco = true) {
     if (!menu || !botao) return;
+    aberto = false;
+    quadros.forEach(cancelAnimationFrame);
+    quadros = [];
     menu.classList.remove("is-aberto");
     botao.setAttribute("aria-expanded", "false");
     raiz.classList.remove("menu-aberto");
     atras.forEach((el) => { el.inert = false; });
     lenis?.start();
-    timer = window.setTimeout(() => { if (!menu.classList.contains("is-aberto")) menu.hidden = true; }, 460);
+    timer = window.setTimeout(() => { if (!aberto) menu.hidden = true; }, 460);
     if (foco) botao.focus({ preventScroll: true });
   }
-  botao.addEventListener("click", () => (menu.classList.contains("is-aberto") ? fechar() : abrir()), { signal: sinal });
+  botao.addEventListener("click", () => (aberto ? fechar() : abrir()), { signal: sinal });
   menu.addEventListener("click", (e) => { if (e.target instanceof Element && e.target.closest("a")) fechar(false); }, { signal: sinal });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.classList.contains("is-aberto")) fechar(); }, { signal: sinal });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && aberto) fechar(); }, { signal: sinal });
   sinal.addEventListener("abort", () => {
+    if (aberto) fechar(false);
     clearTimeout(timer);
-    if (menu.classList.contains("is-aberto")) fechar(false);
     menu.hidden = true;
   });
 }
