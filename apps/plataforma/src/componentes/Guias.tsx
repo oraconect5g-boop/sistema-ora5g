@@ -99,6 +99,7 @@ export function Guias({ tela, ativa, sessao, loja = null }: {
   return (
     <div className="nao-imprimir">
       <FiltroSegmentado
+        holofote
         rotulo={TELAS_COM_GUIAS[tela].rotulo}
         opcoes={guias.map((g) => ({ href: destino(g), rotulo: g.rotulo, ativo: g.href === ativa, contagem: pendentes(g) }))}
       />
