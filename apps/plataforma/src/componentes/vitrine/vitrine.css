@@ -1513,8 +1513,30 @@ html:has(.ora-home)::-webkit-scrollbar {
 .ora-site .ora-store-device {
   margin: 0;
   position: relative;
-  background: radial-gradient(ellipse at 67% 52%,#53437738,transparent 68%);
-  animation: ora-vitrine-entrada 1.03s var(--ease-out) both
+  background: radial-gradient(ellipse at 67% 52%,#53437738,transparent 68%)
+}
+/* V6.1 (porte de 27/12): a entrada só quando a cena chega à tela (objeto-na-rolagem.ts põe a classe, uma vez), no
+   filho; a trajetória fica no pai. O foco do teclado estabiliza a arte; reduzir movimento desliga as duas. */
+.ora-site .ora-objeto-despertar {
+  animation: ora-objeto-entrada 1.12s var(--ease-out) both
+}
+@keyframes ora-objeto-entrada {
+  from {
+    opacity: .35;
+    translate: 0 clamp(14px,4vmin,40px);
+    scale: .97
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1
+  }
+}
+.ora-site [data-objeto-cena]:has(:focus-visible) [data-objeto] {
+  transform: none !important
+}
+.ora-site [data-objeto]:has(:focus-visible)>.ora-objeto-despertar {
+  animation: none
 }
 .ora-site .ora-store-device__link {
   display: grid;
@@ -1546,16 +1568,6 @@ html:has(.ora-home)::-webkit-scrollbar {
   color: var(--acento-claro);
   text-decoration: underline
 }
-@keyframes ora-vitrine-entrada {
-  from {
-    opacity: 0;
-    transform: translateY(12%) scale(.96)
-  }
-  to {
-    opacity: 1;
-    transform: none
-  }
-}
 @media(max-width:760px) {
   .ora-site .ora-store-showcase {
     top: 1.45rem;
@@ -1567,10 +1579,10 @@ html:has(.ora-home)::-webkit-scrollbar {
     min-height: clamp(14rem,65vw,24rem)
   }
   .ora-site .ora-store-device__link img {
-    width: 126%;
-    max-width: none;
-    justify-self: start;
-    translate: -26% 0
+    width: 100%;
+    max-width: 100%;
+    justify-self: center;
+    translate: none
   }
   .ora-site .ora-store-device__link>span {
     padding-right: .2rem
@@ -1583,8 +1595,11 @@ html:has(.ora-home)::-webkit-scrollbar {
   }
 }
 @media(prefers-reduced-motion:reduce) {
-  .ora-site .ora-store-device {
+  .ora-site .ora-objeto-despertar {
     animation: none
+  }
+  .ora-site [data-objeto] {
+    transform: none !important
   }
 }
 
