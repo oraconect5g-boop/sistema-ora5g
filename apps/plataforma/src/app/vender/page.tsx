@@ -342,7 +342,14 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                         <span className="numeros text-right font-semibold">{brl(linha - desconto)}{desconto > 0 && <span className="block text-xs font-normal text-suave">desconto {brl(desconto)}</span>}</span>
                       </div>
                       {i.pago_pelo_site ? (
-                        <p className="text-xs text-suave">Pago pelo site: sai pelo preço pago, sem desconto, e não sai da venda.</p>
+                        <div className="space-y-2">
+                          <p className="text-xs text-suave">Pago pelo site: sai pelo preço pago, sem desconto, e não sai da venda.</p>
+                          {/* J05 (27/12): o rascunho antigo com desconto só pode zerá-lo (o banco recusa desconto novo). */}
+                          {desconto > 0 && (
+                            <form action={aplicarDesconto}><input type="hidden" name="item" value={i.id} /><input type="hidden" name="desconto" value="0" />
+                              <Botao type="submit" tamanho="sm" variante="secundario" enquanto="Retirando…">Retirar desconto</Botao></form>
+                          )}
+                        </div>
                       ) : (
                       <div className="flex flex-wrap items-end gap-2">
                         <form action={aplicarDesconto} className="flex items-end gap-2">
@@ -356,7 +363,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                         {aprovacao === "negada" && <Selo tom="perigo" ponto>desconto negado</Selo>}
                       </div>
                       )}
-                      {desconto > 0 && aprovacao !== "pendente" && aprovacao !== "aprovada" && (
+                      {!i.pago_pelo_site && desconto > 0 && aprovacao !== "pendente" && aprovacao !== "aprovada" && (
                         <details><summary className="cursor-pointer text-xs font-semibold text-acao">Pedir aprovação deste desconto</summary>
                           <form action={pedirAprovacao} className="mt-2 flex flex-wrap items-end gap-2">
                             <input type="hidden" name="item" value={i.id} />

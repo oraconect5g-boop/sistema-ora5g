@@ -536,6 +536,16 @@ describe("o que o PDV mostra", () => {
     expect(formas?.props).toMatchObject({ total: 6_900, pagoPeloSite: 6_900 });
   });
 
+  it("J05: o item pago com desconto antigo só oferece Retirar desconto (zero); sem tirar e sem pedir aprovação", async () => {
+    const paga = item({ quantidade: 1, loja_reserva_id: id("c501"), desconto_centavos: 300 });
+    cenario.pdv = tela({ itens: [paga], venda: { id: VENDA, numero: 44, situacao: "rascunho", pago_pelo_site_centavos: 6_900 } });
+    const arvore = await abrir();
+    expect(formularios(arvore, aplicarDesconto).map((f) => f.escondidos)).toEqual([{ item: paga.id, desconto: "0" }]);
+    expect(formularios(arvore, removerItem)).toEqual([]);
+    expect(formularios(arvore, pedirAprovacao)).toEqual([]);
+    expect(texto(arvore)).toContain("Retirar desconto");
+  });
+
   it("sem maquininha ativa na loja: o botão das formas recebe a lista vazia", async () => {
     cenario.pdv = tela({ itens: CARRINHO });
     const formas = elementos(await abrir()).find((e) => e.type === FormasDePagamento);
