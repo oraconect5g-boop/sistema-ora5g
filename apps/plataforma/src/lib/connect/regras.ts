@@ -179,6 +179,19 @@ export function esperaOQrDaNogle(o: Parameters<typeof pagamentoNaNogle>[0] & { t
   return o.situacao === "registrada" || o.situacao === "enviando" || (o.situacao === "aguardando_operadora" && pagamentoNaNogle(o)?.estado === "sem_meio");
 }
 
+/** J10: a cada quantos segundos a tela se pede de novo enquanto espera o QR Code. */
+export const SEGUNDOS_ENTRE_ATUALIZACOES_DO_QR = 5;
+/**
+ * J10 (26/12): quantas atualizações a tela ainda faz para cobrir a espera do QR Code até o fim dos MINUTOS_DE_ESPERA_DO_QR da
+ * operação mais nova que espera. Antes o relógio parava em 90 segundos (45 × 2 s) e o QR que chegava aos 120 s só aparecia
+ * recarregando a página. Só relê a tela: não reenvia, não cancela e não reemite nada.
+ */
+export function atualizacoesAteOQr(lista: readonly (Parameters<typeof esperaOQrDaNogle>[0])[], agora: Date): number {
+  const restante = Math.max(0, ...lista.filter((o) => esperaOQrDaNogle(o, agora))
+    .map((o) => MINUTOS_DE_ESPERA_DO_QR * 60_000 - (agora.getTime() - Date.parse(o.criado_em))));
+  return Math.ceil(restante / (SEGUNDOS_ENTRE_ATUALIZACOES_DO_QR * 1000));
+}
+
 /**
  * AUD-f: o material de instalação do eSIM (o link do QR Code da Nogle e o código de ativação LPA) é só para quem registrou a
  * ativação e para quem gere a loja (o RLS das operações já é esse), e só enquanto a ativação está viva ou feita: some depois

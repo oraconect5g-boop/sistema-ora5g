@@ -378,6 +378,28 @@ describe("a aba Operações do dia", () => {
     expect(cenario.rpc.every((r) => !["connect_cancelar", "connect_registrar"].includes(r.nome))).toBe(true);
   });
 
+  it("J10: o QR que chega 120 s depois do registro ainda aparece sozinho — o relógio cobre os 10 minutos, não para em 90 s; sem cancelar nem reenviar", async () => {
+    const id = "00000000-0000-4000-8000-0000000000b1";
+    const link = "https://pix.exemplo.invalid/ativacao-120s";
+    const op = { ...OPERACAO, id, numero: 11, tipo: "ativacao", situacao: "enviando", vendedor_id: "eu", metodo_pagamento: "LINK", linha: null, esim: true,
+      plano_nome: "10 GB", valor_face_centavos: 2_000, criado_em: "2026-11-25T14:58:00Z" }; // 120 s antes de AGORA
+    const relogio = (arvore: unknown) => elementos(arvore, "AtualizarEnquantoEspera").map((e) => ({ segundos: e.segundos, vezes: e.vezes }));
+    cenario.tabelas.connect_operacoes = [op];
+    const [aos120] = relogio(await Connect({ searchParams: Promise.resolve({}) } as never));
+    // Faltam 480 s da janela: 96 atualizações de 5 s (antes eram 45 de 2 s = 90 s, contados de quando a tela abriu).
+    expect(aos120).toEqual({ segundos: 5, vezes: 96 });
+    expect(Number(aos120?.segundos) * Number(aos120?.vezes) + 120).toBeGreaterThanOrEqual(600);
+    // Quando o envio volta com o link (o QR), a espera acaba e o pagamento aparece; nada foi cancelado nem registrado de novo.
+    cenario.tabelas.connect_operacoes = [{ ...op, situacao: "aguardando_operadora", link_pagamento: link }];
+    const tela = await Connect({ searchParams: Promise.resolve({}) } as never);
+    expect(relogio(tela)).toEqual([]);
+    expect(elementos(tela, "PagamentoDaNogle").filter((p) => !p.compacto)).toEqual([expect.objectContaining({ pagamento: expect.objectContaining({ estado: "a_pagar", link }) })]);
+    // Passados os 10 minutos sem QR, o relógio não volta (a tela manda conferir na Nogle).
+    cenario.tabelas.connect_operacoes = [{ ...op, criado_em: "2026-11-25T14:50:00Z" }];
+    expect(relogio(await Connect({ searchParams: Promise.resolve({}) } as never))).toEqual([]);
+    expect(cenario.rpc.every((r) => !["connect_cancelar", "connect_registrar"].includes(r.nome))).toBe(true);
+  });
+
   it("T3e: acompanha a ativação LINK até o QR chegar, sem precisar cancelar; a registrada abre na lista, com a âncora", async () => {
     const id = "00000000-0000-4000-8000-0000000000a1";
     const link = "https://pix.exemplo.invalid/ativacao";
