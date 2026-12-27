@@ -683,6 +683,20 @@ describe("cobrança no PDV e entrega (L12c, ORA-OS-006 e ORA-OS-005)", () => {
     expect(await vendidoLiquido(ana, ids.vendedorA)).toBe(antes + TOTAL);
   });
 
+  it("achado 6 (27/12): o conserto reembolsado por inteiro é entregue sem constar como cobrado", async () => {
+    const ana = await comCaixa(await naLoja(ids.vendedorA, ids.lojaA));
+    const { id } = await prontaNaLoja(ana);
+    const venda = await valor<string>(ana, NOVA_VENDA, [chave("venda")]);
+    const item = await valor<string>(ana, COBRAR, [venda, id, chave("item")]);
+    const r = await valor<{ numero: number }>(ana, FECHAR, [venda, dinheiro(TOTAL), chave("concluir")]);
+    // A gerência devolve só a linha do conserto, com o reembolso inteiro.
+    const dono = await comCaixa(await naLoja(ids.dono, ids.lojaA), 50_000);
+    await valor(dono, "select public.devolver_itens($1, $2::jsonb, $3::jsonb, $4, $5) as v",
+      [venda, JSON.stringify([{ item, quantidade: 1 }]), JSON.stringify([{ meio: "dinheiro", valor: TOTAL }]), "Conserto não resolveu", chave("dev")]);
+    expect(await valor(ana, ENTREGAR, [id, null])).toBe(true);
+    expect(await os(id)).toMatchObject({ situacao: "entregue", motivo_encerramento: `Entregue ao cliente, sem cobrança: o conserto da venda nº ${r.numero} foi reembolsado` });
+  });
+
   it("a mesma OS em dois carrinhos: só uma venda conclui (OR032); cancelada antes da entrega, a cobrança se desfaz; depois da entrega, não", async () => {
     const ana = await comCaixa(await naLoja(ids.vendedorA, ids.lojaA));
     const { id } = await prontaNaLoja(ana);
