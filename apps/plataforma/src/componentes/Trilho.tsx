@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 import { iniciais } from "../lib/formato";
+import { seguirPonteiro } from "../lib/visual/ponteiro";
 import { Icone } from "./Icone";
 import { Emblema, hrefAtivo } from "./LinkNavegacao";
 import { SeloMarca } from "./Marca";
@@ -97,7 +98,7 @@ export function Trilho({ inicio, grupos, pessoa, papel, acoes, versao, preCarreg
         <span className="truncate opacity-0 transition-opacity trilho-aberto:opacity-100">{fixo ? "Recolher o menu" : "Fixar o menu aberto"}</span>
       </button>
 
-      <nav className="sem-barra -mr-6 mt-1 min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-2 pr-6">
+      <nav onPointerMove={seguirPonteiro} className="sem-barra -mr-6 mt-1 min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-2 pr-6">
         {grupos.map((g, indice) => (
           <div key={g.grupo} role="group" aria-label={g.grupo}>
             {indice > 0 && <div aria-hidden className="mx-auto my-2 h-px w-7 bg-white/15 transition-[width] trilho-aberto:w-[216px]" />}

@@ -7,7 +7,31 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { AberturaSinal } from "../../componentes/AberturaSinal";
-import { CHAVE_DA_ABERTURA, deveAbrir, raioDaLente, TEMPOS_DA_ABERTURA } from "./abertura";
+import { CHAVE_DA_ABERTURA, deveAbrir, programarAbertura, raioDaLente, TEMPOS_DA_ABERTURA, type FaseDaAbertura } from "./abertura";
+
+/** Relógio e sessionStorage falsos: os temporizadores só correm quando o teste manda. */
+function ambienteFalso(o: { reduzido?: boolean; ler?: "falha"; gravar?: "falha"; guardado?: string } = {}) {
+  const guardado = new Map<string, string>(o.guardado ? [[CHAVE_DA_ABERTURA, o.guardado]] : []);
+  const pendentes = new Map<number, { ms: number; f: () => void }>();
+  let proximo = 1;
+  const fases: (FaseDaAbertura | null)[] = [];
+  const ambiente = {
+    reduzido: () => Boolean(o.reduzido),
+    armazenamento: () => ({
+      getItem: (c: string) => { if (o.ler === "falha") throw new Error("SecurityError"); return guardado.get(c) ?? null; },
+      setItem: (c: string, v: string) => { if (o.gravar === "falha") throw new Error("QuotaExceededError"); guardado.set(c, v); },
+    }),
+    depois: (ms: number, f: () => void) => { pendentes.set(proximo, { ms, f }); return proximo++; },
+    cancelar: (r: number) => void pendentes.delete(r),
+    tela: () => ({ largura: 360, altura: 800 }),
+  };
+  const montar = () => programarAbertura(ambiente, (fase) => fases.push(fase));
+  /** Corre, em ordem de tempo, os temporizadores até `ate` ms. */
+  const correr = (ate = Infinity) => {
+    for (const [r, t] of [...pendentes].sort((a, b) => a[1].ms - b[1].ms)) if (t.ms <= ate) { pendentes.delete(r); t.f(); }
+  };
+  return { montar, correr, fases, guardado, pendentes };
+}
 
 const ler = (caminho: string) => readFileSync(join(__dirname, "..", "..", caminho), "utf8");
 
@@ -22,6 +46,55 @@ describe("a abertura do Sinal", () => {
     expect(raioDaLente(360, 800)).toBe("438.6px");
     const { marca, saida, lente, maximo } = TEMPOS_DA_ABERTURA;
     expect(marca + saida + lente).toBeLessThan(maximo);
+  });
+
+  it("StrictMode: a montagem desfeita antes do primeiro temporizador não grava; a segunda abre e grava ao aparecer", () => {
+    const a = ambienteFalso();
+    const limpar = a.montar();
+    limpar();
+    expect(a.pendentes.size).toBe(0);
+    expect(a.guardado.has(CHAVE_DA_ABERTURA)).toBe(false);
+    a.montar();
+    expect(a.guardado.has(CHAVE_DA_ABERTURA)).toBe(false);
+    a.correr(0);
+    expect(a.fases).toEqual(["marca"]);
+    expect(a.guardado.get(CHAVE_DA_ABERTURA)).toBe("1");
+    a.correr();
+    expect(a.fases).toEqual(["marca", "saindo", "lente", null]);
+  });
+
+  it("os tempos e as fases de antes: 0, 650, 810 e o fim em 2.060 (abaixo do teto)", () => {
+    const a = ambienteFalso();
+    a.montar();
+    expect([...a.pendentes.values()].map((t) => t.ms)).toEqual([0, 650, 810, 2_060]);
+  });
+
+  it("sair da tela no meio cancela o que falta", () => {
+    const a = ambienteFalso();
+    const limpar = a.montar();
+    a.correr(650);
+    limpar();
+    expect(a.pendentes.size).toBe(0);
+    expect(a.fases).toEqual(["marca", "saindo"]);
+  });
+
+  it("não abre nem grava: já vista nesta aba, reduzir movimento, ou armazenamento que falha ao ler", () => {
+    for (const o of [{ guardado: "1" }, { reduzido: true }, { ler: "falha" as const }]) {
+      const a = ambienteFalso(o);
+      a.montar();
+      expect(a.pendentes.size, JSON.stringify(o)).toBe(0);
+      expect(a.fases).toEqual([]);
+    }
+    const reduzido = ambienteFalso({ reduzido: true });
+    reduzido.montar();
+    expect(reduzido.guardado.has(CHAVE_DA_ABERTURA)).toBe(false);
+  });
+
+  it("só a gravação falha: a camada já apareceu e segue as fases", () => {
+    const a = ambienteFalso({ gravar: "falha" });
+    a.montar();
+    expect(() => a.correr()).not.toThrow();
+    expect(a.fases).toEqual(["marca", "saindo", "lente", null]);
   });
 
   it("no servidor não desenha nada: o conteúdo e o teclado não esperam a abertura", () => {

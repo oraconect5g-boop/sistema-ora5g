@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { CHAVE_DA_ABERTURA, deveAbrir, raioDaLente, TEMPOS_DA_ABERTURA, type FaseDaAbertura } from "../lib/visual/abertura";
+import { programarAbertura, type FaseDaAbertura } from "../lib/visual/abertura";
 import "./abertura-sinal.css";
 
 /**
@@ -14,27 +14,18 @@ export function AberturaSinal() {
   const [fase, setFase] = useState<FaseDaAbertura | null>(null);
   const [raio, setRaio] = useState<string | undefined>(undefined);
 
-  useEffect(() => {
-    let reduzido = false;
-    let jaAbriu = true;
-    try {
-      reduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      jaAbriu = sessionStorage.getItem(CHAVE_DA_ABERTURA) === "1";
-      sessionStorage.setItem(CHAVE_DA_ABERTURA, "1");
-    } catch {
-      return; // sem armazenamento ou sem matchMedia: sem abertura
-    }
-    if (!deveAbrir({ reduzido, jaAbriu })) return;
-    const { marca, saida, lente, maximo } = TEMPOS_DA_ABERTURA;
-    const relogios: number[] = [];
-    const depois = (ms: number, f: () => void) => relogios.push(window.setTimeout(f, ms));
-    // A primeira mudança de estado já num temporizador (não no corpo do efeito): a marca aparece no próximo quadro.
-    depois(0, () => { setRaio(raioDaLente(window.innerWidth, window.innerHeight)); setFase("marca"); });
-    depois(marca, () => setFase("saindo"));
-    depois(marca + saida, () => setFase("lente"));
-    depois(Math.min(maximo, marca + saida + lente + 100), () => setFase(null));
-    return () => relogios.forEach((r) => window.clearTimeout(r));
-  }, []);
+  // A primeira mudança de estado já num temporizador (não no corpo do efeito): a marca aparece no próximo quadro. A aba
+  // só fica marcada quando a camada aparece (programarAbertura): no StrictMode, a montagem desfeita não a consome.
+  useEffect(() => programarAbertura({
+    reduzido: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    armazenamento: () => window.sessionStorage,
+    depois: (ms, f) => window.setTimeout(f, ms),
+    cancelar: (r) => window.clearTimeout(r),
+    tela: () => ({ largura: window.innerWidth, altura: window.innerHeight }),
+  }, (novaFase, novoRaio) => {
+    if (novoRaio) setRaio(novoRaio);
+    setFase(novaFase);
+  }), []);
 
   if (!fase) return null;
   return (
