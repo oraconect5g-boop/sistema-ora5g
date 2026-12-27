@@ -84,6 +84,7 @@ vi.mock("../../../lib/acesso/sessao", () => ({ FalhaDoServico: class extends Err
 import Inventario from "./[id]/page";
 import { abrirInventario, cancelarInventario, contarItem, decidirInventario, enviarInventario } from "./acoes";
 import Inventarios from "./page";
+import { ERROS_DO_INVENTARIO } from "../../../lib/estoque/inventario";
 
 function texto(v: unknown): string {
   if (Array.isArray(v)) return v.map(texto).join(" ");
@@ -309,6 +310,12 @@ describe("ações do inventário", () => {
     const destino = await destinoDe(abrirInventario(formulario({ descricao: "  Capas   do balcão ", chave: "form:abc12345", variante: [CAPA, APARELHO, "não-é-uuid"] })));
     expect(destino).toBe(`/estoque/inventario/${INV}?ok=aberto`);
     expect(cenario.chamadas[0]).toEqual({ nome: "inventario_abrir", argumentos: { p_unidade: LOJA, p_variantes: [CAPA, APARELHO], p_descricao: "Capas do balcão", p_chave: "form:abc12345" } });
+  });
+
+  it("abrir com outro inventário aberto da loja com o mesmo item (achado 2, 27/12): volta com o aviso, sem abrir", async () => {
+    cenario.respostas.inventario_abrir = { data: null, error: { code: "55000", message: "Já há um inventário aberto nesta loja" } };
+    expect(await destinoDe(abrirInventario(formulario({ descricao: "Capas", chave: "form:abc12345", variante: CAPA })))).toBe("/estoque/inventario?erro=outro_aberto");
+    expect(ERROS_DO_INVENTARIO.outro_aberto).toContain("termine ou cancele aquele antes");
   });
 
   it("abrir sem itens ou sem descrição não chama o banco", async () => {
