@@ -1,0 +1,65 @@
+/* A abertura do Sinal (V6: sinal.css ".abertura", porte de 27/12). Escopo: só .ora-abertura e os filhos dela. A lente é um
+   furo de borda macia numa cortina escura presa à tela; o aro de vidro desfoca o que está atrás da borda. Sem cliques. */
+@property --ora-lente { syntax: "<length>"; inherits: true; initial-value: 0px; }
+
+.ora-abertura {
+  --lente-r: 71vmax;
+  --lente-borda: 7vmin;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: #e8eefb;
+}
+.ora-abertura__escuro,
+.ora-abertura__aro { position: absolute; inset: 0; pointer-events: none; }
+.ora-abertura__escuro { background: radial-gradient(60% 50% at 50% 46%, #0d1524 0, #05080f 70%); }
+.ora-abertura__aro {
+  opacity: 0;
+  -webkit-backdrop-filter: blur(18px) brightness(0.8) saturate(135%);
+  backdrop-filter: blur(18px) brightness(0.8) saturate(135%);
+}
+.ora-abertura[data-fase="lente"] { animation: ora-lente 1.15s linear both; }
+.ora-abertura[data-fase="lente"] .ora-abertura__escuro {
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent calc(var(--ora-lente) - 1px), #000 calc(var(--ora-lente) + var(--lente-borda)));
+  mask-image: radial-gradient(circle at 50% 50%, transparent calc(var(--ora-lente) - 1px), #000 calc(var(--ora-lente) + var(--lente-borda)));
+}
+.ora-abertura[data-fase="lente"] .ora-abertura__aro {
+  opacity: 1;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent calc(var(--ora-lente) * 0.56), #000 calc(var(--ora-lente) * 0.9), #000 calc(var(--ora-lente) + 1px), transparent calc(var(--ora-lente) + var(--lente-borda)));
+  mask-image: radial-gradient(circle at 50% 50%, transparent calc(var(--ora-lente) * 0.56), #000 calc(var(--ora-lente) * 0.9), #000 calc(var(--ora-lente) + 1px), transparent calc(var(--ora-lente) + var(--lente-borda)));
+}
+@keyframes ora-lente {
+  0% { --ora-lente: 0px; animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1); }
+  14% { --ora-lente: calc(var(--lente-r) * 0.14); animation-timing-function: linear; }
+  70% { --ora-lente: calc(var(--lente-r) * 0.66); animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.35); }
+  100% { --ora-lente: calc(var(--lente-r) * 1.1 + var(--lente-borda)); }
+}
+.ora-abertura__marca {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  transition: filter 0.5s ease-in-out, opacity 0.5s ease-in-out, transform 0.7s ease-in-out;
+}
+.ora-abertura__nome { font-weight: 700; font-size: clamp(30px, 3vw, 44px); letter-spacing: -0.03em; line-height: 1; }
+.ora-abertura__fio { position: relative; width: 120px; height: 1px; background: rgba(232, 238, 251, 0.18); overflow: hidden; }
+.ora-abertura__fio::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #3d8bff;
+  box-shadow: 0 0 10px #3d8bff;
+  transform-origin: left;
+  animation: ora-fio 0.65s ease-out both;
+}
+@keyframes ora-fio { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.ora-abertura[data-fase="saindo"] .ora-abertura__marca,
+.ora-abertura[data-fase="lente"] .ora-abertura__marca { filter: blur(14px); opacity: 0; transform: scale(1.06); }
+
+/* Quem pede menos movimento não vê a abertura (o componente nem a monta); aqui é a segunda trava. */
+@media (prefers-reduced-motion: reduce) {
+  .ora-abertura { display: none; }
+}
