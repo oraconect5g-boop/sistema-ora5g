@@ -299,8 +299,7 @@ describe("inventário: a mesma falta não vira duas perdas (achado 2)", () => {
       expect(await valor(gerente, CONTAR, [inv, cat.capa, 2, null])).toEqual({ sistema: 3, contado: 2 });
       await valor(gerente, ENVIAR, [inv, "Contagem"]);
     }
-    // O teste roda numa transação só (o now() não anda): as contagens do par ficam um minuto antes da aprovação.
-    await db.query("update public.inventario_itens set contado_em = contado_em - interval '1 minute' where inventario_id = any ($1::uuid[])", [[primeiro.id, segundo]]);
+    // J03: sem retroagir a hora; contagem e decisão gravam a hora de depois da trava (clock_timestamp), que anda na transação.
     expect(await valor(dono, DECIDIR, [primeiro.id, true, "Conferido"])).toMatchObject({ situacao: "aprovado", ajustes: 1 });
     expect(await saldo(ids.lojaB, cat.capa)).toBe(2);
     expect(await codigo(dono, DECIDIR, [segundo, true, "Conferido"])).toBe("OR001");
@@ -316,11 +315,43 @@ describe("inventário: a mesma falta não vira duas perdas (achado 2)", () => {
     expect(await saldo(ids.lojaB, cat.capa)).toBe(2);
   });
 
+  it("J03: a contagem sob a trava grava a mesma hora no item e na trilha, e a marca", async () => {
+    const gerente = await naLoja(ids.gerenteB, ids.lojaB);
+    const inv = await valor<Aberto>(gerente, ABRIR, [ids.lojaB, [cat.capa], "Capas", "form:inv:d041"]);
+    await valor(gerente, CONTAR, [inv.id, cat.capa, 3, null]);
+    const { rows } = await db.query<{ igual: boolean; marca: boolean }>(`select x.contado_em = c.contado_em as igual, x.contado_sob_trava as marca
+      from public.inventario_itens x join public.inventario_contagens c on c.inventario_id = x.inventario_id and c.variante_id = x.variante_id
+      where x.inventario_id = $1`, [inv.id]);
+    expect(rows).toEqual([{ igual: true, marca: true }]);
+  });
+
+  it("J03: contagem de antes desta versão (sem a trava) com outro aprovado da loja e item recusa, mesmo com hora anterior", async () => {
+    const gerente = await naLoja(ids.gerenteB, ids.lojaB);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    const primeiro = await valor<Aberto>(gerente, ABRIR, [ids.lojaB, [cat.capa], "Capas (1)", "form:inv:d031"]);
+    const segundo = (await db.query<{ id: string }>(`insert into public.inventarios (organizacao_id, unidade_id, descricao, chave, criado_por)
+      values ($1, $2, 'Capas (2)', 'form:inv:d032', $3) returning id`, [ids.organizacao, ids.lojaB, ids.gerenteB])).rows[0]?.id ?? "";
+    await db.query("insert into public.inventario_itens (inventario_id, organizacao_id, variante_id, tipo) values ($1, $2, $3, 'acessorio')",
+      [segundo, ids.organizacao, cat.capa]);
+    for (const inv of [primeiro.id, segundo]) {
+      await valor(gerente, CONTAR, [inv, cat.capa, 2, null]);
+      await valor(gerente, ENVIAR, [inv, "Contagem"]);
+    }
+    expect(await valor(dono, DECIDIR, [primeiro.id, true, "Conferido"])).toMatchObject({ situacao: "aprovado" });
+    // A aprovação antiga começou antes da abertura do segundo (hora anterior) e confirmou depois da contagem dele; a
+    // contagem antiga, sem a marca, com a hora "depois" da aprovação: nenhuma das horas dá a ordem.
+    await db.query("update public.inventarios set decidido_em = (select criado_em from public.inventarios where id = $2) - interval '1 hour' where id = $1", [primeiro.id, segundo]);
+    await db.query("update public.inventario_itens set contado_sob_trava = false, contado_em = clock_timestamp() + interval '1 hour' where inventario_id = $1", [segundo]);
+    expect(await codigo(dono, DECIDIR, [segundo, true, "Conferido"])).toBe("OR001");
+    expect(await saldo(ids.lojaB, cat.capa)).toBe(2);
+  });
+
   it("a reversão tira a recusa da abertura e da aprovação", async () => {
     const gerente = await naLoja(ids.gerenteB, ids.lojaB);
     await valor<Aberto>(gerente, ABRIR, [ids.lojaB, [cat.capa], "Capas (1)", "form:inv:d021"]);
     await db.exec(reversao("20261227013000_inventario_sem_perda_repetida.sql"));
     expect(await codigo(gerente, ABRIR, [ids.lojaB, [cat.capa], "Capas (2)", "form:inv:d022"])).toBeNull();
     expect((await db.query("select 1 from pg_trigger where tgname = 'inventarios_sem_ajuste_repetido'")).rows).toEqual([]);
+    expect((await db.query("select 1 from information_schema.columns where table_name = 'inventario_itens' and column_name = 'contado_sob_trava'")).rows).toEqual([]);
   });
 });
