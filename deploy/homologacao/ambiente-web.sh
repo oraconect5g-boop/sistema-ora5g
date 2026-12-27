@@ -11,6 +11,9 @@ set -euo pipefail
 # ORA_MEDIR_TEMPOS (VEL-a, ADR-010): "1" liga o log de tempos das idas ao banco; não é segredo.
 # ORA_DEMO_DESLIGADA (DEMO-a, ADR-022): "1" tira a demonstração (/demo) do ar; não é segredo.
 PERMITIDAS='APP_ENV|APP_TIMEZONE|APP_DEFAULT_CURRENCY|LOJA_ONLINE_ORGANIZACAO|ORA_MEDIR_TEMPOS|ORA_DEMO_DESLIGADA|NEXT_PUBLIC_[A-Z0-9_]+'
+# ORA_DEMO_USUARIO_ID (27/12): o UUID da conta que pode abrir a demonstração em homologação; não é segredo, mas não é
+# exibido; sem NEXT_PUBLIC_, não vai ao navegador.
+PERMITIDAS="${PERMITIDAS}|ORA_DEMO_USUARIO_ID"
 # WHATSAPP_APP_SECRET e WHATSAPP_WEBHOOK_VERIFY_TOKEN (WHATS-b, ADR-029): a rota pública dos avisos da Meta
 # (/api/whatsapp/aviso) confere a assinatura X-Hub-Signature-256 com o segredo do app e responde ao desafio da
 # verificação; só enfileira, sem a chave secreta do Supabase. O token de acesso da Meta (WHATSAPP_ACCESS_TOKEN)

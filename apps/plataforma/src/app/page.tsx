@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Movimento } from "../componentes/vitrine/Movimento";
 import { archivo } from "../componentes/vitrine/partes";
 import { Aparelhos, Barra, CamadasDoGlobo, Chips, Fecho, Hero, NavDaVitrine, OraConnect, Regioes, Rodape } from "../componentes/vitrine/secoes";
+import { portaoDaDemo } from "../lib/acesso/portao-da-demo";
 import "lenis/dist/lenis.css";
 import "../componentes/vitrine/vitrine.css";
 
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: { absolute: "Ora 5G | Celular no bole
 export const dynamic = "force-dynamic";
 
 export default function Inicio() {
-  const demonstracao = process.env.ORA_DEMO_DESLIGADA !== "1";
+  const demonstracao = portaoDaDemo().tipo !== "fechada";
   return (
     <div className={`ora-site ora-brand ora-home ${archivo.variable}`}>
       <a className="pular" href="#conteudo">Pular para o conteúdo</a>

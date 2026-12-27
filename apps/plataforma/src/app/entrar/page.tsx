@@ -6,6 +6,7 @@ import { EsquecerLembrancas } from "../../componentes/EsquecerLembrancas";
 import { Marca } from "../../componentes/Marca";
 import { RodapeVersao } from "../../componentes/RodapeVersao";
 import { Aviso, Botao } from "../../componentes/ui";
+import { portaoDaDemo } from "../../lib/acesso/portao-da-demo";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../lib/parametros";
 import { configuracaoSupabase } from "../../lib/supabase/configuracao";
 import { entrar } from "./acoes";
@@ -63,7 +64,7 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
           )}
           <p className="mt-6 flex items-start gap-2 text-xs text-suave"><Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" /> Acesso protegido por loja e perfil. Cada pessoa vê só o que o papel dela permite.</p>
           {/* D-051 (o proprietário, 18/11): com a demonstração desligada (ORA_DEMO_DESLIGADA=1), o link some, como na página inicial. */}
-          {process.env.APP_ENV !== "producao" && process.env.ORA_DEMO_DESLIGADA !== "1" && (
+          {portaoDaDemo().tipo !== "fechada" && (
             <Link href="/demo" className="mt-6 flex items-center justify-center gap-1.5 rounded-botao border border-dashed border-borda-forte px-4 py-3 text-sm font-semibold text-acao hover:bg-acao-clara/50">
               Ver a demonstração
             </Link>

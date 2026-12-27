@@ -1,12 +1,15 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { ehDaDemo, portaoDaDemo } from "./lib/acesso/portao-da-demo";
 import { cliqueDoLink, COOKIE_DO_CLIQUE, destinosLigados, OPCOES_DOS_COOKIES_DA_SESSAO } from "./lib/loja/medicao";
 import { COOKIE_DA_ORIGEM, escreverOrigem, OPCOES_DO_COOKIE_DA_ORIGEM, origemDaVisita } from "./lib/loja/origem";
 import { configuracaoSupabase } from "./lib/supabase/configuracao";
 import { medidorDeTempos, rotuloDoPedido } from "./lib/supabase/tempos";
 
 export async function proxy(requisicao: NextRequest) {
+  // A demonstração (fictícia, auxiliar) passa pelo portão antes de tudo, com falha fechada (lib/acesso/portao-da-demo.ts).
+  if (ehDaDemo(requisicao.nextUrl.pathname)) return portaDaDemo(requisicao);
   // MKT-a: a loja online é pública e não tem sessão; nela o proxy só guarda de onde o visitante chegou.
   if (ehDaLojaOnline(requisicao.nextUrl.pathname)) return guardarOrigemDaVisita(requisicao);
   return renovarSessao(requisicao);
@@ -36,12 +39,23 @@ function guardarOrigemDaVisita(requisicao: NextRequest) {
   return resposta;
 }
 
+const naoEncontrada = () => new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
+
+async function portaDaDemo(requisicao: NextRequest) {
+  const portao = portaoDaDemo();
+  if (portao.tipo === "fechada") return naoEncontrada();
+  if (portao.tipo === "livre") return NextResponse.next();
+  return renovarSessao(requisicao, portao.usuario);
+}
+
 // REV-009: renova a sessão do Supabase ANTES de renderizar as páginas com login.
 // Em componente de servidor os cookies são só leitura; aqui a renovação é gravada na resposta,
 // junto com os cabeçalhos que impedem cache de resposta com sessão (exigência do @supabase/ssr).
-async function renovarSessao(requisicao: NextRequest) {
+// Com demoUsuario (o portão da demo), só passa a sessão dessa pessoa: sem sessão vai para /entrar (caminho relativo, como
+// os demais redirecionamentos atrás do proxy do Apache); outra pessoa, erro na conferência ou sem configuração, 404.
+async function renovarSessao(requisicao: NextRequest, demoUsuario?: string) {
   const configuracao = configuracaoSupabase();
-  if (!configuracao) return NextResponse.next();
+  if (!configuracao) return demoUsuario ? naoEncontrada() : NextResponse.next();
 
   // Log de tempos (ORA_MEDIR_TEMPOS=1; desligado, é null e nada muda): uma linha diz qual pedido chegou, e a conferência
   // do token só aparece embaixo dela quando precisou ir ao Auth (token sem chave assimétrica, ou renovação).
@@ -61,9 +75,14 @@ async function renovarSessao(requisicao: NextRequest) {
   });
 
   // Valida o token (e o renova se preciso) antes de qualquer resposta ser gerada.
-  await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
+  if (demoUsuario) {
+    if (error) return naoEncontrada();
+    if (!data) return new NextResponse(null, { status: 307, headers: { Location: "/entrar", "Cache-Control": "private, no-store" } });
+    if (data.claims.role !== "authenticated" || data.claims.sub !== demoUsuario) return naoEncontrada();
+  }
   resposta.headers.set("Cache-Control", "private, no-store");
   return resposta;
 }
 
-export const config = { matcher: ["/conta/:path*", "/entrar/codigo", "/api/marketplaces/:path*", "/inicio", "/api/pendencias", "/escolher-loja", "/equipe/:path*", "/catalogo/:path*", "/vender/:path*", "/vendas/:path*", "/reservas-do-site/:path*", "/locacoes/:path*", "/caixa/:path*", "/aprovacoes/:path*", "/estoque/:path*", "/transferencias/:path*", "/connect/:path*", "/notas/:path*", "/auditoria/:path*", "/financeiro/:path*", "/relatorios/:path*", "/metas/:path*", "/lojas/:path*", "/produtos/:path*", "/clientes/:path*", "/crm/:path*", "/atendimento/:path*", "/pagamentos/:path*", "/contas-a-pagar/:path*", "/resultado/:path*", "/previsao/:path*", "/assistencia/:path*", "/operacao", "/entregas", "/integracoes/:path*", "/ia/:path*", "/loja", "/loja/:path*"] };
+export const config = { matcher: ["/demo", "/demo/:path*", "/conta/:path*", "/entrar/codigo", "/api/marketplaces/:path*", "/inicio", "/api/pendencias", "/escolher-loja", "/equipe/:path*", "/catalogo/:path*", "/vender/:path*", "/vendas/:path*", "/reservas-do-site/:path*", "/locacoes/:path*", "/caixa/:path*", "/aprovacoes/:path*", "/estoque/:path*", "/transferencias/:path*", "/connect/:path*", "/notas/:path*", "/auditoria/:path*", "/financeiro/:path*", "/relatorios/:path*", "/metas/:path*", "/lojas/:path*", "/produtos/:path*", "/clientes/:path*", "/crm/:path*", "/atendimento/:path*", "/pagamentos/:path*", "/contas-a-pagar/:path*", "/resultado/:path*", "/previsao/:path*", "/assistencia/:path*", "/operacao", "/entregas", "/integracoes/:path*", "/ia/:path*", "/loja", "/loja/:path*"] };

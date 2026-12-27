@@ -40,6 +40,10 @@ describe("a home V6 (ONLINE-001)", () => {
   it("o topo leva quem compra à loja e a equipe à entrada (A01); o link da demonstração só existe com ela no ar (DEMO-a)", () => {
     const acesso = elementos(Inicio()).find((e) => e.props["aria-label"] === "Acesso");
     expect(destinos(acesso)).toEqual([["Entrar", "/entrar"], ["Comprar", "/loja"]]);
+    // 27/12: o portão da demo é de falha fechada; a fixture diz o ambiente de desenvolvimento explicitamente.
+    vi.stubEnv("APP_ENV", "");
+    expect(texto(Inicio())).not.toContain("demonstração");
+    vi.stubEnv("APP_ENV", "development");
     expect(texto(Inicio())).toContain("Ver demonstração (dados fictícios)");
     vi.stubEnv("ORA_DEMO_DESLIGADA", "1");
     expect(texto(Inicio())).not.toContain("demonstração");
