@@ -179,6 +179,10 @@ describe("o pedido pago pelo site no balcão (PAY-014b)", () => {
     await comoLoja(ana, "select public.aplicar_desconto($1, 0) as v", [pago?.id]);
     await comoLoja(ana, "select public.adicionar_item($1, $2, null, 1, $3) as v", [venda, cat.capa, chave("item")]);
     expect(await recusaAoConcluir(ana, venda, [])).toBe("OR009"); // falta pagar a capa a mais
+    // Achado 5 (27/12): com a capa a mais no total, o desconto no item pago passava pela soma; agora é recusado por item.
+    await comoLoja(ana, "select public.aplicar_desconto($1, 300) as v", [pago?.id]);
+    expect(await recusaAoConcluir(ana, venda, [{ meio: "dinheiro", valor: 10_000 }])).toBe("OR009");
+    await comoLoja(ana, "select public.aplicar_desconto($1, 0) as v", [pago?.id]);
     const c = await concluir(ana, venda, [{ meio: "dinheiro", valor: 10_000 }]);
     expect(c).toMatchObject({ total: 15_800, troco: 2_100, recebido: 15_800, pago_pelo_site: 7_900 });
     expect((await pagamentosDa(venda)).map((x) => [x.ordem, x.meio, x.valor_centavos])).toEqual([[1, "link_pagamento", 7_900], [2, "dinheiro", 10_000]]);
