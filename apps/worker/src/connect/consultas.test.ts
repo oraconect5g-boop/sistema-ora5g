@@ -170,6 +170,25 @@ describe("o cadastro para preencher sem cadastro: o nome e o nascimento pela con
   const SEM_CADASTRO = ok({ retorno: false, mensagem: "Cliente não encontrado", cliente: [] });
   const CONFERIDO = (cpf: string) => ok({ valido: true, data: { cpf, titular: "Cliente Fictício", nascimento: "1990-05-20", idade: 35 } });
 
+  it.each([429, 503])("J10: HTTP %i na busca vira falha, sem POST de conferência", async (status) => {
+    const s = simulados([[{ consulta_id: "k1", tipo: "cliente_cadastro", parametro: CPF }]], {
+      "/cliente/buscar": { tipo: "resposta", status, corpo: { retorno: false, mensagem: "Cliente não encontrado" } },
+      "/validar/cpf": CONFERIDO(CPF),
+    });
+    expect(await responderConsultas(s.banco, s.nogle, s.opcoes)).toEqual({ respondidas: 0, nao_encontradas: 0, falhas: 1 });
+    expect(s.pedidos.map((p) => [p.metodo, p.caminho])).toEqual([["GET", "/cliente/buscar"]]);
+  });
+
+  it("J10: 404 de verdade segue ausência (com a conferência do CPF)", async () => {
+    const s = simulados([[{ consulta_id: "k1", tipo: "cliente_cadastro", parametro: CPF }]], {
+      "/cliente/buscar": { tipo: "resposta", status: 404, corpo: { erro: "Cliente não encontrado" } },
+      "/validar/cpf": ok({ valido: false, data: null }),
+    });
+    await responderConsultas(s.banco, s.nogle, s.opcoes);
+    expect(s.pedidos.map((p) => [p.metodo, p.caminho])).toEqual([["GET", "/cliente/buscar"], ["POST", "/validar/cpf"]]);
+    expect(s.gravadas.map(([, r]) => (r as { situacao: string }).situacao)).toEqual(["nao_encontrada"]);
+  });
+
   it("CPF sem cadastro: uma /cliente/buscar e uma /validar/cpf, e grava só o nome e o nascimento, com a origem", async () => {
     const s = simulados([[{ consulta_id: "k1", tipo: "cliente_cadastro", parametro: CPF }]], { "/cliente/buscar": SEM_CADASTRO, "/validar/cpf": CONFERIDO(CPF) });
     expect(await responderConsultas(s.banco, s.nogle, s.opcoes)).toEqual({ respondidas: 1, nao_encontradas: 0, falhas: 0 });

@@ -218,6 +218,28 @@ describe("o documento muda depois da busca concluída (AUD-f)", () => {
     expect([A.cpf, B.cpf].map(documentoParaBuscar)).toEqual(["12345678909", "52998224725"]);
   });
 
+  it("J10: a ausência de A chega depois da falha (limite) de B e não troca o aviso nem preenche", async () => {
+    const { busca, deps, registro, tela } = montar({ modo: "avisar" });
+    const lendoA = adiada<void>();
+    const respostaA = adiada<EstadoDoCadastro>();
+    const mensagem = "A Nogle limitou as consultas. Aguarde um pouco e tente de novo.";
+    deps.ler = async (consulta) => {
+      if (consulta !== "c1") return lerRespostaDoCadastro({ situacao: "falhou", mensagem, resposta: null });
+      lendoA.resolver(undefined);
+      return respostaA.promessa;
+    };
+    const primeira = busca.buscar(A.cpf);
+    await lendoA.promessa;
+    busca.mudouODocumento(B.cpf);
+    await busca.buscar(B.cpf);
+    expect(ultimo(registro)).toEqual({ tom: "perigo", linhas: [mensagem] });
+    const total = registro.avisos.length;
+    respostaA.resolver({ estado: "nao_encontrado", mensagem: "Cliente não encontrado" });
+    await primeira;
+    expect(registro.avisos).toHaveLength(total);
+    expect(Object.values(tela).every((c) => c.valor === "")).toBe(true);
+  });
+
   it("de A para B: sai o que veio de A e ninguém mexeu, o editado fica, a revisão não leva A; a nova busca de B preenche o que ficou vazio", async () => {
     const { tela, registro, busca } = montar({ respostas: [{ estado: "achado", cadastro: A.cadastro }, { estado: "achado", cadastro: B.cadastro }] });
     await busca.buscar(A.cpf);

@@ -862,6 +862,9 @@ describe("o cadastro do cliente na Nogle para preencher (AUD-f)", () => {
   it("não encontrado (o exemplo oficial), a falha e o acesso recusado: nada para preencher", () => {
     expect(lerCadastroParaPreencher("00000000000", 200, exemplo("/cliente/buscar", 1), HOJE)).toEqual({ situacao: "nao_encontrada", mensagem: "Cliente não encontrado" });
     expect(lerCadastroParaPreencher("00000000000", 502, null, HOJE)).toMatchObject({ situacao: "falhou" });
+    // J10 (27/12): o 429 é limite, não ausência, mesmo com corpo de "não encontrado".
+    expect(lerCadastroParaPreencher("00000000000", 429, { retorno: false, mensagem: "Cliente não encontrado" }, HOJE))
+      .toEqual({ situacao: "falhou", mensagem: "A Nogle limitou as consultas. Aguarde um pouco e tente de novo." });
     expect(lerCadastroParaPreencher("00000000000", 401, { message: "Unauthenticated." }, HOJE)).toMatchObject({ situacao: "falhou" });
     expect(lerCadastroParaPreencher("00000000000", 200, { retorno: true, mensagem: "" }, HOJE)).toMatchObject({ situacao: "falhou" });
   });
@@ -922,6 +925,7 @@ describe("o nome e o nascimento pela conferência do CPF, sem cadastro (T3d)", (
     expect(lerConferenciaDoCpfParaPreencher("00000000000", 422, { message: "CPF inválido", errors: { cpf: ["CPF inválido"] } }, HOJE))
       .toEqual({ situacao: "nao_encontrada", mensagem: "CPF inválido" });
     expect(lerConferenciaDoCpfParaPreencher("00000000000", 200, { valido: true }, HOJE)).toMatchObject({ situacao: "falhou" });
+    expect(lerConferenciaDoCpfParaPreencher("00000000000", 429, null, HOJE)).toMatchObject({ situacao: "falhou" });
     expect(lerConferenciaDoCpfParaPreencher("00000000000", 503, null, HOJE)).toMatchObject({ situacao: "falhou" });
     expect(lerConferenciaDoCpfParaPreencher("00000000000", 401, { message: "Unauthenticated." }, HOJE)).toMatchObject({ situacao: "falhou" });
   });
