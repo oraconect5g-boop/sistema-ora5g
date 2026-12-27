@@ -21,6 +21,7 @@ export const ERROS_DA_VENDA = {
   dados: "Confira os dados digitados.",
   ja_aberto: "Você já tem um caixa aberto nesta loja.",
   limite: "O valor passa do que há no caixa ou deixa o estoque negativo.",
+  fundo_indisponivel: "Não foi possível conferir o fundo de troco desta loja. O caixa não foi aberto. Tente novamente ou avise o suporte.",
   fundo_piloto: "Confira o dinheiro antes de abrir. Esta loja exige o fundo fixo de troco (R$ 100,00), que fica na gaveta de um turno para o outro.",
   valor: "Valor em reais inválido. Use, por exemplo, 1.299,90.",
   motivo: "Informe o motivo (fica na auditoria).",

@@ -30,6 +30,7 @@ export async function abrirCaixa(dados: FormData) {
   if (fundo === null) redirect(`${destino}?erro=valor`);
   const { supabase, situacao } = await obterSessao({ exigirLoja: true });
   const fixo = await fundoFixoDaLoja(supabase, situacao.unidade_id as string);
+  if (fixo === "falha") redirect(`${destino}?erro=fundo_indisponivel`);
   if (typeof fixo === "number" && fundo !== fixo) redirect(`${destino}?erro=fundo_piloto`);
   const { error }: Resultado = await supabase.rpc("abrir_caixa", { p_fundo: fundo, p_chave: chaveDe(dados) });
   voltar(destino, error);

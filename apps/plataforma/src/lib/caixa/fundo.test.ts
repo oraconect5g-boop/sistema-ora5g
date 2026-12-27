@@ -17,4 +17,9 @@ describe("fundoFixoDaLoja (S3)", () => {
     expect(await fundoFixoDaLoja(banco({ data: null, error: { code: "57014" } }, ok({ fundo_troco_obrigatorio: true })), "loja")).toBe("falha");
     expect(await fundoFixoDaLoja(banco(fisica, { data: null, error: { code: "57014" } }), "loja")).toBe("falha");
   });
+
+  it("P0 (27/12): a promessa rejeitada (rede caída) também é falha, sem lançar", async () => {
+    const rejeitado = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => { throw new Error("rede caída"); } }) }) }) } as never;
+    await expect(fundoFixoDaLoja(rejeitado, "loja")).resolves.toBe("falha");
+  });
 });
