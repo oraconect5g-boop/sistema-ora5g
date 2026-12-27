@@ -681,6 +681,21 @@ describe("duas conexões ao mesmo tempo no PostgreSQL 17", () => {
     expect(await contar("select count(*) as n from public.entradas_estoque where documento = 'NF S2-1'")).toBe(3);
     expect(await divergencias()).toEqual([]);
   });
+
+  it("S3: duas transferências da carteira Mercado Pago ao mesmo tempo, cada uma cabendo no saldo sozinha: uma passa, a outra espera e recebe OR061", async () => {
+    const dono = await sessaoNaLoja(ids.dono, ids.lojaA);
+    const REGISTRAR = "select public.carteira_registrar('mercado_pago', $1, $2, $3, '2026-12-22'::date, 'Conferido no app do Mercado Pago') as v";
+    await confirmada(dono, REGISTRAR, ["liberacao", 10_000, "conc:s3:lib"]);
+    await abrir(a, dono);
+    await abrir(b, dono);
+    const final = await disputa(
+      () => a.query(REGISTRAR, ["transferencia_banco", 8_000, "conc:s3:trf:1"]),
+      () => valor(b, REGISTRAR, ["transferencia_banco", 8_000, "conc:s3:trf:2"]),
+    );
+    expect(final).toEqual({ erro: "OR061" });
+    expect(await contar("select count(*) as n from public.carteira_movimentos where referencia like 'conc:s3:%'")).toBe(2);
+    expect(await confirmada(dono, "select public.carteira_saldo('mercado_pago') as v", [])).toMatchObject({ liberado: 10_000, transferido: 8_000, saldo: 2_000 });
+  });
 });
 
 // -----------------------------------------------------------------------------

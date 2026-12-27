@@ -371,6 +371,13 @@ const CASOS: Record<string, Caso> = {
   "catalogo_desligar_codigo(uuid,text)": { A: () => ["select public.catalogo_desligar_codigo($1, 'Tentativa')", [alvo.codigoCanal]], semPermissao: true },
   // Correção do custo (CAT-008b): catalogo.gerir e custo.ver na rede; o vendedor da loja A é recusado.
   "custo_corrigir(uuid,bigint,text)": { A: () => ["select public.custo_corrigir($1, 1234, 'Tentativa')", [cat.capa]], semPermissao: true },
+  // S3 (26/12): o livro da carteira Mercado Pago é da rede de quem concilia; o dono de outra rede usa o próprio livro (o
+  // isolamento entre redes está em carteira-mercado-pago.test.ts), então aqui ele não é atacante.
+  "carteira_registrar(text,text,bigint,text,date,text)": {
+    A: () => ["select public.carteira_registrar('mercado_pago', 'liberacao', 100, 'MP-ATAQUE', '2026-12-20'::date, 'Tentativa')", []],
+    semPermissao: true, outraOrganizacao: false,
+  },
+  "carteira_saldo(text)": { A: () => ["select public.carteira_saldo('mercado_pago')", []], semPermissao: true, outraOrganizacao: false },
   "cancelar_convite(uuid,text)": { A: () => ["select public.cancelar_convite($1, 'Tentativa')", [alvo.convite]], semPermissao: true },
   // Regiões (ORG-009): de quem gere as lojas da rede (unidades.gerir); o vendedor da loja A é recusado.
   "regiao_salvar(uuid,uuid,text,boolean,text)": {
@@ -1835,7 +1842,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(337);
+    expect(expostas).toHaveLength(339); // + 2 da carteira Mercado Pago (S3, 26/12): carteira_registrar e carteira_saldo
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

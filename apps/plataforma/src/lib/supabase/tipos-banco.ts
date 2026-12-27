@@ -1316,6 +1316,61 @@ export type Database = {
           },
         ]
       }
+      carteira_movimentos: {
+        Row: {
+          carteira: string
+          id: string
+          motivo: string
+          ocorrido_em: string
+          organizacao_id: string
+          referencia: string
+          registrado_em: string
+          registrado_por: string
+          tipo: string
+          valor_centavos: number
+        }
+        ComputedFields: never
+        Insert: {
+          carteira: string
+          id?: string
+          motivo: string
+          ocorrido_em: string
+          organizacao_id: string
+          referencia: string
+          registrado_em?: string
+          registrado_por: string
+          tipo: string
+          valor_centavos: number
+        }
+        Update: {
+          carteira?: string
+          id?: string
+          motivo?: string
+          ocorrido_em?: string
+          organizacao_id?: string
+          referencia?: string
+          registrado_em?: string
+          registrado_por?: string
+          tipo?: string
+          valor_centavos?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "carteira_movimentos_organizacao_id_fkey"
+            columns: ["organizacao_id"]
+            isOneToOne: false
+            referencedRelation: "organizacoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "carteira_movimentos_registrado_por_fkey"
+            columns: ["registrado_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       categorias: {
         Row: {
           ativa: boolean
@@ -9756,6 +9811,11 @@ export type Database = {
         Args: { p_motivo: string; p_venda: string }
         Returns: boolean
       }
+      carteira_registrar: {
+        Args: { p_carteira: string; p_motivo: string; p_ocorrido_em: string; p_referencia: string; p_tipo: string; p_valor_centavos: number }
+        Returns: Json
+      }
+      carteira_saldo: { Args: { p_carteira: string }; Returns: Json }
       catalogo_definir_peca_de_assistencia: {
         Args: {
           p_categoria: string
