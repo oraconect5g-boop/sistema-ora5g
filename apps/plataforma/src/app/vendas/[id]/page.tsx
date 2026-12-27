@@ -87,6 +87,9 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
   ]);
   if (venda.error) throw new FalhaDoServico("venda");
   if (!venda.data) notFound();
+  // Achado 7 da auditoria Codex de c6393a16 (27/12): o RLS deixa o vendedor de duas lojas ler a venda própria da outra; o
+  // comprovante é da loja do turno. Só quem vê a rede (venda.ver_todas: o dono e o administrador) abre o de outra loja.
+  if (venda.data.unidade_id !== situacao.unidade_id && !permite(sessao, "venda.ver_todas")) notFound();
   // Cliente da rede (L5a): quem busca cliente na loja do turno vê a ficha e liga a venda a um cadastro (vem no molde).
   const buscaCliente = permite(sessao, "cliente.buscar");
   if (itens.error || pagamentos.error || nota.error || devolucoes.error || notasDeDevolucao.error || estornos.error || retornos.error) throw new FalhaDoServico("comprovante");
