@@ -319,13 +319,15 @@ describe("o cartão do caixa na Asaas (PAY-015b)", () => {
 
   it("as cobranças de cartão desde o dia: página por página, só as de link, sem as removidas; do cartão, só o final e a bandeira", async () => {
     let paginas = 0;
+    // A primeira página cheia (100): as três do caso e 97 de fora de link; a segunda fecha a cobertura (101).
+    const fora = Array.from({ length: 97 }, (_, i) => ({ id: `pay_f${i}`, status: "PENDING", value: 1, paymentLink: null }));
     responder = (req, res) => {
       paginas += 1;
       const primeira = /offset=0$/.test(req.url ?? "");
-      json(200, { object: "list", hasMore: primeira, data: primeira
+      json(200, { object: "list", hasMore: primeira, totalCount: 101, limit: 100, offset: primeira ? 0 : 100, data: primeira
         ? [{ id: "pay_1", status: "CONFIRMED", value: 79.9, paymentLink: "lnk_1", creditCard: { creditCardNumber: "8829", creditCardBrand: "VISA", creditCardToken: "tok" } },
           { id: "pay_2", status: "PENDING", value: 10, paymentLink: null },
-          { id: "pay_3", status: "RECEIVED", value: 10, paymentLink: "lnk_3", deleted: true }]
+          { id: "pay_3", status: "RECEIVED", value: 10, paymentLink: "lnk_3", deleted: true }, ...fora]
         : [{ id: "pay_4", status: "REFUNDED", value: 5, paymentLink: "lnk_4", creditCard: { creditCardNumber: "12345", creditCardBrand: "visa" } }] })(req, res);
     };
     expect(await cliente().cobrancasDeCartaoDesde("2026-11-25")).toEqual([
@@ -345,6 +347,55 @@ describe("o cartão do caixa na Asaas (PAY-015b)", () => {
     expect(recebidos).toEqual([]);
     responder = json(500, {});
     expect(await cliente().cobrancasDeCartaoDesde("2026-11-25")).toBe("falha");
+  });
+
+  it("P0: as cobranças de cartão só valem completas; envelope incoerente, ID repetido ou paymentLink ausente ou fora da forma: falha", async () => {
+    const pagina = (data: unknown[], extra: object = {}) => json(200, { object: "list", hasMore: false, totalCount: data.length, limit: 100, offset: 0, data, ...extra });
+    const um = { id: "pay_1", status: "PENDING", value: 79, paymentLink: "lnk_1" };
+    responder = pagina([um]);
+    expect(await cliente().cobrancasDeCartaoDesde("2026-11-25")).toEqual([expect.objectContaining({ id: "pay_1", link: "lnk_1", situacao: "pendente" })]);
+    responder = pagina([]);
+    expect(await cliente().cobrancasDeCartaoDesde("2026-11-25")).toEqual([]);
+    for (const [caso, resposta] of [
+      ["sem totalCount", json(200, { object: "list", hasMore: false, data: [um] })],
+      ["sem hasMore", json(200, { object: "list", totalCount: 1, data: [um] })],
+      ["cobertura curta", pagina([um], { totalCount: 2 })],
+      ["hasMore sem página cheia", pagina([um], { hasMore: true, totalCount: 200 })],
+      ["offset trocado", pagina([um], { offset: 100 })],
+      ["limit trocado", pagina([um], { limit: 10 })],
+      ["ID repetido", pagina([um, um])],
+      ["paymentLink ausente", pagina([{ id: "pay_1", status: "PENDING", value: 79 }])],
+      ["paymentLink fora da forma", pagina([{ ...um, paymentLink: "lnk 1" }])],
+      ["cobrança fora da forma", pagina([um, "x"])],
+    ] as const) {
+      responder = resposta;
+      expect(await cliente().cobrancasDeCartaoDesde("2026-11-25"), caso).toBe("falha");
+    }
+    // totalCount que muda entre as páginas: falha.
+    const cheia = Array.from({ length: 100 }, (_, i) => ({ ...um, id: `pay_c${i}` }));
+    responder = (req, res) => {
+      const primeira = /offset=0$/.test(req.url ?? "");
+      json(200, primeira ? { object: "list", hasMore: true, totalCount: 101, limit: 100, offset: 0, data: cheia }
+        : { object: "list", hasMore: false, totalCount: 102, limit: 100, offset: 100, data: [{ ...um, id: "pay_x" }] })(req, res);
+    };
+    expect(await cliente().cobrancasDeCartaoDesde("2026-11-25")).toBe("falha");
+    // ID repetido entre as páginas: falha.
+    responder = (req, res) => {
+      const primeira = /offset=0$/.test(req.url ?? "");
+      json(200, primeira ? { object: "list", hasMore: true, totalCount: 101, limit: 100, offset: 0, data: cheia }
+        : { object: "list", hasMore: false, totalCount: 101, limit: 100, offset: 100, data: [{ ...um, id: "pay_c0" }] })(req, res);
+    };
+    expect(await cliente().cobrancasDeCartaoDesde("2026-11-25")).toBe("falha");
+    // Cinco páginas cheias e ainda hasMore: falha no teto, sem sexta leitura.
+    let leituras = 0;
+    responder = (req, res) => {
+      const offset = Number(/offset=(\d+)$/.exec(req.url ?? "")?.[1]);
+      leituras += 1;
+      json(200, { object: "list", hasMore: true, totalCount: 600, limit: 100, offset,
+        data: Array.from({ length: 100 }, (_, i) => ({ ...um, id: `pay_t${offset + i}` })) })(req, res);
+    };
+    expect(await cliente().cobrancasDeCartaoDesde("2026-11-25")).toBe("falha");
+    expect(leituras).toBe(5);
   });
 });
 

@@ -488,23 +488,44 @@ export class ClienteAsaas {
    * PAY-015b: as cobranças de cartão criadas desde o dia (GET /payments com billingType=CREDIT_CARD e dateCreated[ge]), página
    * por página, só as que vieram de um link (a Asaas não tem a consulta das cobranças de um link: o caixa acha a do link pelo
    * paymentLink). A cobrança removida não conta. O dia no formato das datas da Asaas (AAAA-MM-DD; a confirmar no sandbox).
+   * Como no Pix (cobrancasDoQr), só vale a leitura completa: o envelope de cada página (hasMore, totalCount estável, offset
+   * e limit quando vierem) bate com a cobertura exata; os IDs são únicos; cada cobrança traz o paymentLink (null é a de
+   * fora de link; ausente ou fora da forma, falha). Qualquer lacuna é "falha": nada de ausência por leitura parcial.
    */
   async cobrancasDeCartaoDesde(dia: string): Promise<CobrancaDeCartao[] | "falha"> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return "falha";
     const todas: CobrancaDeCartao[] = [];
+    const vistos = new Set<string>();
+    let total: number | undefined;
+    const limite = 100;
     for (let pagina = 0; pagina < PAGINAS_DE_COBRANCAS; pagina++) {
-      const r = await this.pedir("GET", `/payments?billingType=CREDIT_CARD&dateCreated%5Bge%5D=${dia}&limit=100&offset=${pagina * 100}`);
+      const offset = pagina * limite;
+      const r = await this.pedir("GET", `/payments?billingType=CREDIT_CARD&dateCreated%5Bge%5D=${dia}&limit=${limite}&offset=${offset}`);
       const c = corpoDe(r);
       if (r.tipo !== "resposta" || r.status !== 200 || !c || !Array.isArray(c.data)) return "falha";
-      for (const x of c.data as Record<string, unknown>[]) {
-        if (!x || x.deleted === true || typeof x.id !== "string" || !ID.test(x.id) || typeof x.paymentLink !== "string" || !ID.test(x.paymentLink)) continue;
+      if (typeof c.hasMore !== "boolean" || typeof c.totalCount !== "number" ||
+          !Number.isSafeInteger(c.totalCount) || c.totalCount < 0 ||
+          (total !== undefined && total !== c.totalCount) ||
+          (c.offset !== undefined && c.offset !== offset) || (c.limit !== undefined && c.limit !== limite) ||
+          c.data.length > limite || offset + c.data.length > c.totalCount ||
+          c.hasMore !== (offset + c.data.length < c.totalCount) ||
+          (c.hasMore && c.data.length !== limite)) return "falha";
+      total = c.totalCount;
+      for (const item of c.data as unknown[]) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) return "falha";
+        const x = item as Record<string, unknown>;
+        if (typeof x.id !== "string" || !ID.test(x.id) || vistos.has(x.id) || !Object.hasOwn(x, "paymentLink")) return "falha";
+        if (x.paymentLink !== null && (typeof x.paymentLink !== "string" || !ID.test(x.paymentLink))) return "falha";
+        vistos.add(x.id);
+        // a removida e a de fora de link (paymentLink null) contam na cobertura, mas não entram
+        if (x.deleted === true || typeof x.paymentLink !== "string") continue;
         todas.push({
           id: x.id, link: x.paymentLink, situacao: typeof x.status === "string" ? situacaoDaAsaas(x.status, false, x) : "desconhecida",
           valor_centavos: centavosDe(x.value), ...cartaoDe(x),
           assinatura: typeof x.subscription === "string" && ID.test(x.subscription) ? x.subscription : null,
         });
       }
-      if (c.hasMore !== true) return todas;
+      if (!c.hasMore) return vistos.size === total ? todas : "falha";
     }
     return "falha";
   }
