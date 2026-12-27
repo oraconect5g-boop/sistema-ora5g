@@ -241,5 +241,10 @@ describe("/equipe: o técnico só entra em unidade de assistência (TEC-equipe, 
     expect(await destino(encerrarVinculo(formulario({ vinculo: "00000000-0000-4000-8000-0000000000b1", motivo: MOTIVO })))).toBe("/equipe?erro=ultimo_dono");
     cenario.respostaDaAcao = { data: null, error: { code: "OR033" } };
     expect(await destino(vincular(vinculo("tecnico", ASSISTENCIA)))).toBe("/conta/confirmar?volta=%2Fequipe");
+    // J01 (27/12): encerrar com o caixa aberto (55000) tem orientação própria; OR033 segue pedindo a senha.
+    const encerrar = () => encerrarVinculo(formulario({ vinculo: "00000000-0000-4000-8000-0000000000b1", motivo: MOTIVO }));
+    expect(await destino(encerrar())).toBe("/conta/confirmar?volta=%2Fequipe");
+    cenario.respostaDaAcao = { data: null, error: { code: "55000" } };
+    expect(await destino(encerrar())).toBe("/equipe?erro=caixa_vinculo_aberto");
   });
 });

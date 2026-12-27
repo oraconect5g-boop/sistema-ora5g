@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  decidirSessao, erroDaMudancaDeLoja, erroDoBanco, horaDoFimDoTurno, lojasDoTecnico, papeisQuePodeConceder, type SituacaoSessao, validarConvite, validarSenhaNova,
+  decidirSessao, erroDaMudancaDeLoja, erroDoBanco, erroDoEncerramento, ERROS_DA_EQUIPE, horaDoFimDoTurno, lojasDoTecnico, papeisQuePodeConceder, type SituacaoSessao, validarConvite, validarSenhaNova,
 } from "./regras";
 
 const ok: SituacaoSessao = { usuario_ativo: true, sessao_no_turno: true, unidade_id: "u1", unidade_nome: "Loja", turno_termina_em: null };
@@ -83,6 +83,14 @@ describe("equipe", () => {
     expect(erroDoBanco({ code: "22023" }, "convite_de_tecnico")).toBe("tecnico_assistencia");
     expect(erroDoBanco({ code: "42501" }, "convite_de_tecnico")).toBe("sem_permissao");
     expect(erroDoBanco(null, "vinculo")).toBe("falha");
+  });
+
+  it("J01: encerrar o acesso com o caixa aberto tem mensagem própria; 23514, 42501 e o resto seguem como antes", () => {
+    expect(erroDoEncerramento({ code: "55000" })).toBe("caixa_vinculo_aberto");
+    expect(ERROS_DA_EQUIPE.caixa_vinculo_aberto).toMatch(/Feche o caixa antes de encerrar o acesso/);
+    expect(erroDoEncerramento({ code: "23514" })).toBe("ultimo_dono");
+    expect(erroDoEncerramento({ code: "42501" })).toBe("sem_permissao");
+    expect(erroDoEncerramento(null)).toBe("falha");
   });
 
   it("mudar o vendedor de loja (T5e): já está na loja e caixa aberto têm mensagem própria; o resto, como as outras ações", () => {
