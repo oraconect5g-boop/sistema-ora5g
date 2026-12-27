@@ -759,6 +759,23 @@ describe("T4c: a recarga pelo Pix da Nogle que não foi paga (a decisão do dono
     expect(cenario.rpc.some((r) => r.nome === "connect_cancelar")).toBe(false);
   });
 
+  it("P0 J10 (27/12): o serviço pago da recarga encerrada que a Nogle confirmou depois não é oferecido de novo; a encerrada sem confirmação volta a valer", async () => {
+    cenario.tabelas.venda_itens = [
+      { id: "vr1", tipo: "recarga", preco_unitario_centavos: 2_000, quantidade: 1, desconto_centavos: 0, variantes: { nome: "REC-10 GB", sku: "REC-1718" },
+        vendas: { numero: 21, situacao: "concluida", unidade_id: "loja", concluida_em: "2026-11-25T12:00:00Z" } },
+      { id: "vr2", tipo: "recarga", preco_unitario_centavos: 2_000, quantidade: 1, desconto_centavos: 0, variantes: { nome: "REC-10 GB", sku: "REC-1718" },
+        vendas: { numero: 22, situacao: "concluida", unidade_id: "loja", concluida_em: "2026-11-25T12:30:00Z" } },
+    ];
+    // O banco devolve a marca já extraída (tardia: evidencia->>conferencia_tardia).
+    cenario.tabelas.connect_operacoes = [
+      { ...OPERACOES[4], id: "c1", venda_item_id: "vr1", situacao: "cancelada", tardia: "true" },
+      { ...OPERACOES[4], id: "c2", venda_item_id: "vr2", situacao: "cancelada", tardia: null },
+    ];
+    const pagos = elementos(await Recarga({ searchParams: Promise.resolve({}) } as never), "PagamentoANogle")[0]?.pagos as { id: string }[] | undefined;
+    expect(pagos?.map((p) => p.id)).toEqual(["vr2"]);
+    expect(cenario.rpc.every((r) => !["connect_cancelar", "connect_registrar"].includes(r.nome))).toBe(true);
+  });
+
   it("sinaliza a resposta tardia sem oferecer novo pagamento", async () => {
     cenario.vinculos = DONO;
     cenario.tabelas.connect_operacoes = [{ ...OPERACOES[4], situacao: "cancelada", evidencia: { conferencia_tardia: true } }];
