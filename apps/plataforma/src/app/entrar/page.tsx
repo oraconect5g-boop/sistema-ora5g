@@ -10,6 +10,7 @@ import { portaoDaDemo } from "../../lib/acesso/portao-da-demo";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../lib/parametros";
 import { configuracaoSupabase } from "../../lib/supabase/configuracao";
 import { entrar } from "./acoes";
+import "./entrar-sinal.css";
 import { CampoSenha } from "./CampoSenha";
 import { LinkDoEmail } from "./LinkDoEmail";
 
@@ -75,11 +76,12 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
 
       <section aria-hidden className="relative hidden overflow-hidden bg-navegacao p-12 text-white lg:flex lg:flex-col lg:justify-center">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(40rem_30rem_at_70%_20%,rgba(43,89,232,0.32),transparent),radial-gradient(30rem_24rem_at_10%_100%,rgba(42,120,214,0.22),transparent)]" />
+        <div className="ora-entrada-horizonte" />
         <div className="relative max-w-lg">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-destaque">Tecnologia para crescer</p>
           <p className="mt-4 text-4xl font-bold leading-tight tracking-tight">Toda a operação da rede, <span className="text-destaque">em tempo real.</span></p>
           <p className="mt-4 text-slate-300">Vendas, estoque por IMEI, clientes, caixa e Ora Connect no mesmo sistema, do celular do vendedor ao painel da diretoria.</p>
-          <div className="mt-10 rounded-3xl bg-white/[0.06] p-6 ring-1 ring-inset ring-white/10 backdrop-blur">
+          <div className="ora-entrada-vidro mt-10 p-6">
             <div className="flex items-center justify-between text-sm"><span className="text-slate-300">Vendas da rede · 8 dias</span><span className="rounded-full bg-destaque/15 px-2.5 py-0.5 text-xs font-semibold text-destaque">ilustrativo</span></div>
             <div className="mt-5 flex h-32 items-end gap-2">
               {BARRAS.map((altura, i) => <div key={i} className="flex-1 rounded-t-md bg-gradient-to-t from-acao to-destaque" style={{ height: `${altura}%`, opacity: 0.55 + i * 0.06 }} />)}
