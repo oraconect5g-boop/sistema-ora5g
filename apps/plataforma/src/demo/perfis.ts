@@ -12,7 +12,7 @@ export const PERFIS = {
     nome: "Gerente",
     pessoaId: "marcos",
     pessoa: "Marcos Lima (fictício)",
-    descricao: "Cuida da loja: equipe inteira, metas, caixa e aprovações de desconto e nota.",
+    descricao: "Cuida da loja: equipe inteira, metas, caixa e aprovações de desconto. A nota fiscal só o dono confirma.",
   },
   dono: {
     nome: "Dono / diretoria",

@@ -1,5 +1,5 @@
 import { MEIOS, type MeioPagamento } from "@ora5g/dominio";
-import { Banknote, CalendarClock, FileText, HandCoins, Landmark, Scale, Wallet } from "lucide-react";
+import { Banknote, CalendarClock, FileText, Landmark, Scale, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 
 import { ExportarCsv } from "../../../componentes/ExportarCsv";
@@ -7,7 +7,7 @@ import { BarraSegmentada, ColunasDivergentes, TabelaDoGrafico } from "../../../c
 import { SemPermissao } from "../../../componentes/SemPermissao";
 import { Aviso, BotaoLink, Cartao, Celula, Indicador, ListaDados, Selo, Tabela, TituloPagina } from "../../../componentes/ui";
 import { lojasVisiveis, vendasVisiveis } from "../../../demo/consultas";
-import { caixaDaLoja, CONCILIACAO, CONTAS, financiadoPorFinanceira, fluxoDeCaixa, NOMES_NOTA, nomeDaLoja, recebimentosPorMeio, VENDAS_HOJE } from "../../../demo/dados";
+import { caixaDaLoja, CONCILIACAO, CONTAS, fluxoDeCaixa, NOMES_NOTA, nomeDaLoja, recebimentosPorMeio, VENDAS_HOJE } from "../../../demo/dados";
 import { REDE } from "../../../demo/perfis";
 import { acessoDaPagina } from "../../../demo/sessao";
 import { agora, brl, brlCompacto, brlEixo, diaMes, diasAntes } from "../../../lib/formato";
@@ -24,8 +24,6 @@ export default async function Financeiro() {
   const recebimentos = recebimentosPorMeio(vendas);
   const totalRecebido = [...recebimentos.values()].reduce((s, v) => s + v, 0);
   const aConciliar = [...recebimentos.entries()].filter(([meio]) => CONCILIACAO[meio].tom !== "sucesso").reduce((s, [, v]) => s + v, 0);
-  const financeiras = financiadoPorFinanceira(vendas);
-  const aReceber = financeiras.reduce((s, f) => s + f.aReceber, 0);
   const caixas = lojasVisiveis(contexto).map((l) => ({ loja: l, ...caixaDaLoja(l.codigo, VENDAS_HOJE) }));
   const divergentes = caixas.filter((c) => c.diferenca !== 0);
   const caixa = rede ? null : caixas[0];
@@ -42,7 +40,7 @@ export default async function Financeiro() {
         subtitulo="Venda, recebimento, liquidação, repasse e conciliação são números diferentes (PAY-003)"
         acao={<ExportarCsv nomeArquivo="recebimentos" colunas={["Meio de pagamento", "Valor (R$)", "Situação"]} linhas={meios.map(([meio, valor]) => [MEIOS[meio].nome, (valor / 100).toFixed(2).replace(".", ","), CONCILIACAO[meio].situacao])} />}
       />
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
         <Indicador rotulo="Recebido hoje" valor={brlCompacto(totalRecebido)} icone={Wallet} detalhe="Todos os meios, na loja" />
         {caixa ? (
           <Indicador rotulo="Dinheiro: previsto × contado" valor={brl(caixa.previsto)} icone={Banknote} detalhe={caixa.diferenca === 0 ? "Sem diferença" : `Contado ${brl(caixa.contado)} · diferença ${brl(Math.abs(caixa.diferenca))}`} tom={caixa.diferenca === 0 ? "bom" : "ruim"} />
@@ -50,7 +48,6 @@ export default async function Financeiro() {
           <Indicador rotulo="Caixas com diferença" valor={`${divergentes.length} de ${caixas.length}`} icone={Scale} detalhe={divergentes.map((c) => c.loja.nome).join(", ") || "Todos conferidos"} tom={divergentes.length > 0 ? "ruim" : "bom"} />
         )}
         <Indicador rotulo="A conciliar" valor={brlCompacto(aConciliar)} icone={Landmark} detalhe="Maquininhas e links, com o extrato" tom="atencao" />
-        <Indicador rotulo="A receber de financeiras" valor={brlCompacto(aReceber)} icone={HandCoins} detalhe="PayJoy e Aiva, sem juros" />
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
@@ -92,24 +89,13 @@ export default async function Financeiro() {
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
         {rede && (
-          <Cartao titulo="Fluxo de caixa da rede · 14 dias" subtitulo="Entradas para cima, saídas para baixo, na mesma escala" className="xl:col-span-2">
+          <Cartao titulo="Fluxo de caixa da rede · 14 dias" subtitulo="Entradas para cima, saídas para baixo, na mesma escala" className="xl:col-span-3">
             <ColunasDivergentes dados={fluxo} formatar={brl} formatarEixo={brlEixo} nomes={["Entradas", "Saídas"]} cadaRotulo={2} />
             <TabelaDoGrafico colunas={["Dia", "Entradas", "Saídas", "Saldo"]} linhas={fluxo.map((d) => [d.rotulo, brl(d.entrada), brl(d.saida), `${d.entrada - d.saida < 0 ? "−" : ""}${brl(Math.abs(d.entrada - d.saida))}`])} />
           </Cartao>
         )}
-        <Cartao titulo="Financeiras" subtitulo="Entrada paga na loja + restante a receber" icone={HandCoins} className={rede ? "" : "xl:col-span-1"}>
-          <ul className="space-y-3">
-            {financeiras.map((f) => (
-              <li key={f.meio} className="rounded-xl border border-borda p-3 text-sm">
-                <p className="flex items-center justify-between font-semibold">{f.nome}<span className="text-xs font-normal text-suave">{f.vendas} {f.vendas === 1 ? "venda" : "vendas"}</span></p>
-                <ListaDados className="mt-2" itens={[["Entradas recebidas", brl(f.entradas)], ["A receber", brl(f.aReceber)]]} />
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-suave">Prazo e taxa do repasse dependem da resposta P8.</p>
-        </Cartao>
         {!rede && (
-          <Cartao titulo="Notas fiscais da loja" subtitulo="Solicitadas, aguardando o dono e emitidas" icone={FileText} className="xl:col-span-2">
+          <Cartao titulo="Notas fiscais da loja" subtitulo="Solicitadas, aguardando o dono e emitidas" icone={FileText} className="xl:col-span-3">
             <ul className="divide-y divide-borda">
               {notas.map((v) => (
                 <li key={v.numero} className="flex items-center justify-between gap-3 py-2 text-sm">

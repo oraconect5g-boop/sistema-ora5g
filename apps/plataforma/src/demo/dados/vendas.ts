@@ -118,18 +118,18 @@ const custoDe = (itens: readonly ItemVendaDemo[]) => itens.reduce((s, i) => s + 
 
 const PARCELAS_DE_EXEMPLO = [6, 10, 12, 18, 24] as const;
 
-// D-050: a PayJoy e a Aiva financiam só o valor dos celulares, em parcelas; a entrada é um lançamento em dinheiro; o chip,
-// os acessórios e as recargas são pagos à parte. A loja não gera link de pagamento (o link é só da compra online).
+// 27/12: a PayJoy e a Aiva saíram do balcão (financeiras encerradas, como no PDV real); o celular parcelado da demonstração
+// vai no cartão PicPay (até 18x). Os sorteios continuam os mesmos, para o resto dos números fictícios não mudar. A loja não
+// gera link de pagamento (o link é só da compra online).
 function montarPagamentos(g: Gerador, total: number, valorAparelhos: number): PagamentoDemo[] {
   if (total === 0) return [];
   if (valorAparelhos > 0 && g.chance(0.14)) {
-    const meio: MeioPagamento = g.chance(0.7) ? "payjoy" : "aiva";
+    g.chance(0.7);
     const entrada = Math.round((valorAparelhos * g.entre(20, 30)) / 100 / 100) * 100;
-    const parcelas = PARCELAS_DE_EXEMPLO[(entrada / 100) % PARCELAS_DE_EXEMPLO.length] ?? 12;
+    const parcelas = Math.min(18, PARCELAS_DE_EXEMPLO[(entrada / 100) % PARCELAS_DE_EXEMPLO.length] ?? 12);
     const resto = total - valorAparelhos;
     return [
-      { meio, valor: valorAparelhos - entrada, parcelas },
-      ...(entrada > 0 ? [{ meio: "dinheiro" as const, valor: entrada, entradaDoFinanciamento: true }] : []),
+      { meio: "cartao_picpay" as const, valor: valorAparelhos, parcelas },
       ...(resto > 0 ? [{ meio: "pix_picpay" as const, valor: resto }] : []),
     ];
   }
@@ -166,7 +166,7 @@ function casosFixos(): Omit<VendaDemo, "numero">[] {
     fixo({ minutos: 9 * 60 + 48, loja: "santa-candida", vendedor: "rafael", cliente: "Carlos L.", itens: [item(redmi), item(exigir("ACE-0002"))], pagamentos: [{ meio: "dinheiro", valor: 153_890 }], situacao: "concluida", nota: "solicitada", pedido: { motivo: "Envio por WhatsApp (cliente sem e-mail)", esperaMinutos: 47 } }),
     fixo({ minutos: 10 * 60 + 5, loja: "santa-candida", vendedor: "julia", cliente: null, itens: [item(capa)], pagamentos: [{ meio: "dinheiro", valor: 7_900 }], situacao: "cancelamento_solicitado", nota: "nao_solicitada", pedido: { motivo: "Cliente desistiu da capa; justificativa anexada", esperaMinutos: 25 } }),
     fixo({ minutos: 15 * 60 + 20, loja: "loja-05", vendedor: "v07", cliente: "Jorge P.", itens: [item(exigir("APA-0005"), 1, 38_000)], pagamentos: [{ meio: "cartao_pagseguro", valor: 311_900 }], situacao: "aguardando_aprovacao", nota: "nao_solicitada", pedido: { motivo: "Troca de aparelho usado como parte do pagamento", esperaMinutos: 11 } }),
-    fixo({ minutos: 14 * 60 + 2, loja: "loja-02", vendedor: "v01", cliente: "Aline M.", itens: [item(galaxy)], pagamentos: [{ meio: "payjoy", valor: 169_900, parcelas: 12 }, { meio: "dinheiro", valor: 50_000, entradaDoFinanciamento: true }], situacao: "concluida", nota: "solicitada", pedido: { motivo: "Envio por e-mail", esperaMinutos: 9 } }),
+    fixo({ minutos: 14 * 60 + 2, loja: "loja-02", vendedor: "v01", cliente: "Aline M.", itens: [item(galaxy)], pagamentos: [{ meio: "cartao_picpay", valor: 219_900, parcelas: 12 }], situacao: "concluida", nota: "solicitada", pedido: { motivo: "Envio por e-mail", esperaMinutos: 9 } }),
   ];
 }
 

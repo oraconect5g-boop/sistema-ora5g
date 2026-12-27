@@ -122,7 +122,9 @@ export function mixPorCategoria(vendas: readonly VendaDemo[]) {
 export function aprovacoesVisiveis(escopo: Escopo) {
   if (escopo.perfil !== "gerente" && escopo.perfil !== "dono") return [];
   // Quem pediu não entra na própria fila de aprovação (REV-034, #36), como no banco real.
-  return APROVACOES.filter((a) => naLoja(escopo, a.venda.loja) && a.venda.vendedor !== escopo.pessoaId);
+  // A nota fiscal só o dono confirma (decisão do proprietário de 28/11); o gerente vê descontos e cancelamentos.
+  return APROVACOES.filter((a) => naLoja(escopo, a.venda.loja) && a.venda.vendedor !== escopo.pessoaId
+    && (a.tipo !== "nota" || escopo.perfil === "dono"));
 }
 
 export function estoqueVisivel(escopo: Escopo) {

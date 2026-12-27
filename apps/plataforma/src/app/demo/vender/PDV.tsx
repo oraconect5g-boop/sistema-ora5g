@@ -22,7 +22,8 @@ const ICONE_MEIO: Record<MeioPagamento, typeof QrCode> = {
   vale_troca: Banknote, pix_asaas: QrCode, cartao_asaas: CreditCard,
 };
 // PDV-c (o proprietário, 18/11): na loja não se gera link de pagamento; o link é só da compra online.
-const ORDEM_MEIOS: MeioPagamento[] = ["pix_picpay", "cartao_picpay", "dinheiro", "pix_direto", "cartao_pagseguro", "payjoy", "aiva"];
+// 27/12: sem a PayJoy e a Aiva (financeiras encerradas no balcão, como no PDV real).
+const ORDEM_MEIOS: MeioPagamento[] = ["pix_picpay", "cartao_picpay", "dinheiro", "pix_direto", "cartao_pagseguro"];
 const MAXIMO_DE_FORMAS = 8;
 const emailValido = (texto: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto.trim());
 const classeCampo = "min-h-11 rounded-botao border bg-white px-3 text-[15px] outline-none transition focus:border-acao focus:ring-2 focus:ring-acao/20";
