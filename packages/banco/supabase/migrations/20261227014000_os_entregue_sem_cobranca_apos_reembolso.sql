@@ -2,7 +2,8 @@
 -- Achado 6 da auditoria Codex de c6393a16 (27/12, J13/J08): devolver só a linha do conserto (reembolso integral) mantém a
 -- venda concluída e a OS ligada a ela; a entrega registrava "cobrada na venda nº N".
 --   * public.os_entregar: a entrega continua (o aparelho é do cliente); com a linha do conserto (venda_itens.os_id) devolvida
---     por inteiro, o encerramento diz "sem cobrança: o conserto da venda nº N foi reembolsado". O texto é o vigente
+--     por inteiro, o encerramento diz "sem nova cobrança: devolução integral do conserto da venda nº N registrada" (a
+--     devolução registrada, não a prova de que o estorno externo foi pago; revisão J13 de 27/12). O texto é o vigente
 --     (20261114202336) mais só esse trecho.
 -- Reversão: supabase/reversao/<mesmo nome>.sql volta o texto vigente.
 -- =============================================================================
@@ -51,7 +52,7 @@ begin
   update public.ordens_servico o set
     situacao = 'entregue', local = 'com_cliente', encerrada_em = now(),
     motivo_encerramento = case when coalesce(v_reembolsado, false)
-      then 'Entregue ao cliente, sem cobrança: o conserto da venda nº ' || v_numero || ' foi reembolsado'
+      then 'Entregue ao cliente, sem nova cobrança: devolução integral do conserto da venda nº ' || v_numero || ' registrada'
       else 'Entregue ao cliente, cobrada na venda nº ' || v_numero end,
     atualizada_em = now()
   where o.id = os.id;

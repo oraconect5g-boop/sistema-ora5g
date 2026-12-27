@@ -694,7 +694,23 @@ describe("cobrança no PDV e entrega (L12c, ORA-OS-006 e ORA-OS-005)", () => {
     await valor(dono, "select public.devolver_itens($1, $2::jsonb, $3::jsonb, $4, $5) as v",
       [venda, JSON.stringify([{ item, quantidade: 1 }]), JSON.stringify([{ meio: "dinheiro", valor: TOTAL }]), "Conserto não resolveu", chave("dev")]);
     expect(await valor(ana, ENTREGAR, [id, null])).toBe(true);
-    expect(await os(id)).toMatchObject({ situacao: "entregue", motivo_encerramento: `Entregue ao cliente, sem cobrança: o conserto da venda nº ${r.numero} foi reembolsado` });
+    expect(await os(id)).toMatchObject({ situacao: "entregue", motivo_encerramento: `Entregue ao cliente, sem nova cobrança: devolução integral do conserto da venda nº ${r.numero} registrada` });
+  });
+
+  it("J13 (27/12): com o estorno no cartão ainda pendente, entrega sem nova cobrança e sem dizer que o estorno foi pago", async () => {
+    const ana = await comCaixa(await naLoja(ids.vendedorA, ids.lojaA));
+    const { id } = await prontaNaLoja(ana);
+    const venda = await valor<string>(ana, NOVA_VENDA, [chave("venda")]);
+    const item = await valor<string>(ana, COBRAR, [venda, id, chave("item")]);
+    const cartao = JSON.stringify([{ meio: "cartao_picpay", valor: TOTAL, parcelas: 1 }]);
+    await valor(ana, FECHAR, [venda, JSON.stringify([{ meio: "cartao_picpay", valor: TOTAL, parcelas: 1, comprovante: "123456" }]), chave("concluir")]);
+    const dono = await comCaixa(await naLoja(ids.dono, ids.lojaA));
+    await valor(dono, "select public.devolver_itens($1, $2::jsonb, $3::jsonb, $4, $5) as v",
+      [venda, JSON.stringify([{ item, quantidade: 1 }]), cartao, "Conserto não resolveu", chave("dev")]);
+    expect(await valor(ana, ENTREGAR, [id, null])).toBe(true);
+    // Depois da entrega o estorno do cartão segue pendente (nada o deu por pago) e o texto não afirma reembolso.
+    expect((await db.query("select situacao from public.estornos_externos")).rows).toEqual([{ situacao: "pendente" }]);
+    expect((await os(id))?.motivo_encerramento).toMatch(/sem nova cobrança: devolução integral .* registrada$/);
   });
 
   it("a mesma OS em dois carrinhos: só uma venda conclui (OR032); cancelada antes da entrega, a cobrança se desfaz; depois da entrega, não", async () => {
