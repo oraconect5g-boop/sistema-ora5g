@@ -56,11 +56,12 @@ export function lerPixDaVenda(dados: unknown): PixDaVenda {
 /** O QR que ainda segura a conclusão (o banco recusa concluir com ele): gerando, esperando ou cancelando. */
 export const pixEspera = (p: Pick<PixDoCaixa, "situacao">) => p.situacao === "criando" || p.situacao === "aguardando" || p.situacao === "cancelando";
 
-/** Quanto já foi pago no Pix (entra sozinho na conclusão) e quanto está pedido e ainda espera. */
+/** Quanto já foi pago no Pix (entra sozinho na conclusão) e quanto está pedido e ainda espera. O QR cancelando ainda pode
+ *  ser pago até a Asaas confirmar a exclusão: conta como esperando, como no banco (privado.caixa_comprometido). */
 export function somasDoPix(pix: readonly Pick<PixDoCaixa, "situacao" | "valor_centavos">[]): { pago: number; esperando: number } {
   return {
     pago: pix.filter((p) => p.situacao === "pago").reduce((s, p) => s + p.valor_centavos, 0),
-    esperando: pix.filter((p) => p.situacao === "criando" || p.situacao === "aguardando").reduce((s, p) => s + p.valor_centavos, 0),
+    esperando: pix.filter(pixEspera).reduce((s, p) => s + p.valor_centavos, 0),
   };
 }
 

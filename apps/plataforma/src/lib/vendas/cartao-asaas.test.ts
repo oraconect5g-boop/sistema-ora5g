@@ -28,12 +28,12 @@ describe("o cartão pela Asaas na tela do caixa (PAY-015b)", () => {
     expect(lerCartaoDaVenda({ ligado: "sim", venda: "x", cartoes: "nada" })).toEqual({ ligado: false, venda: null, cartoes: [] });
   });
 
-  it("o que segura a conclusão e as somas: o pago entra; o que espera (gerando ou esperando) conta à parte; cada situação tem rótulo", () => {
+  it("o que segura a conclusão e as somas: o pago entra; o que espera (gerando, esperando ou cancelando) conta à parte; cada situação tem rótulo", () => {
     const cartoes = [
       { situacao: "pago", valor_centavos: 5_000 }, { situacao: "aguardando", valor_centavos: 2_000 }, { situacao: "criando", valor_centavos: 1_000 },
       { situacao: "cancelando", valor_centavos: 700 }, { situacao: "estornado", valor_centavos: 900 }, { situacao: "vencido", valor_centavos: 300 },
     ] as const;
-    expect(somasDoCartao(cartoes)).toEqual({ pago: 5_000, esperando: 3_000 });
+    expect(somasDoCartao(cartoes)).toEqual({ pago: 5_000, esperando: 3_700 });
     expect(cartoes.filter(cartaoEspera).map((c) => c.situacao)).toEqual(["aguardando", "criando", "cancelando"]);
     expect(Object.keys(SITUACOES_DO_CARTAO).sort()).toEqual(["aguardando", "cancelado", "cancelando", "criando", "estornado", "falhou", "pago", "vencido"]);
   });

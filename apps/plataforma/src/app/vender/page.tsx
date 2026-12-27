@@ -428,6 +428,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                             </div>
                           )}
                           {p.situacao === "criando" && <p className="mt-1 text-xs text-suave">O servidor está gerando o QR Code na Asaas: ele aparece aqui em alguns segundos.</p>}
+                          {p.situacao === "cancelando" && <p className="mt-1 text-xs">Cancelando na Asaas: até a exclusão ser confirmada o cliente ainda pode pagar este QR, então o valor dele não entra num QR ou link novo. Se for pago, entra como pago.</p>}
                           {p.situacao === "falhou" && p.ultima_falha && <p className="mt-1 text-xs">{p.ultima_falha}</p>}
                           {p.divergencia && <p className="mt-1 text-xs text-perigo">{p.divergencia}</p>}
                           {(p.situacao === "criando" || p.situacao === "aguardando") && (
@@ -485,6 +486,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                             </div>
                           )}
                           {c.situacao === "criando" && <p className="mt-1 text-xs text-suave">O servidor está gerando o link na Asaas: o QR Code aparece aqui em alguns segundos.</p>}
+                          {c.situacao === "cancelando" && <p className="mt-1 text-xs">Cancelando na Asaas: até a desativação ser confirmada o cliente ainda pode pagar este link, então o valor dele não entra num QR ou link novo. Se for pago, entra como pago.</p>}
                           {c.situacao === "falhou" && c.ultima_falha && <p className="mt-1 text-xs">{c.ultima_falha}</p>}
                           {c.divergencia && <p className="mt-1 text-xs text-perigo">{c.divergencia}</p>}
                           {(c.situacao === "criando" || c.situacao === "aguardando") && (

@@ -1027,6 +1027,21 @@ describe("PAY-015b: o cartão pela Asaas no caixa", () => {
     expect(t).toContain("Há um cartão pela Asaas esperando: espere o pagamento ou cancele o link para concluir.");
   });
 
+  it("P0: Pix e cartão cancelando seguem descontados do novo pedido, com o aviso e sem o botão de cancelar", async () => {
+    cenario.pdv = tela({ itens: [item({ quantidade: 1 })] });
+    cenario.cartao = { data: { ligado: true, venda: VENDA, cartoes: [cartao({ situacao: "cancelando" })] }, error: null };
+    cenario.pix = { data: { ligado: true, venda: VENDA, pix: [{ id: id("9a01"), numero: 1, valor_centavos: 1_000, situacao: "cancelando", copia_e_cola: null, imagem: null,
+      expira_em: null, pago_em: null, ultima_falha: null, divergencia: null }] }, error: null };
+    const arvore = await abrir();
+    const t = texto(arvore);
+    expect(t).toContain("o cliente ainda pode pagar este QR");
+    expect(t).toContain("o cliente ainda pode pagar este link");
+    // 69,00 da capa menos os 20,00 do link e os 10,00 do QR em cancelamento: 39,00, como no banco.
+    expect(formularios(arvore, pedirCartaoAsaas)[0]?.elementos.find((e) => e.type === "input" && e.props.name === "valor")?.props.defaultValue).toBe("39,00");
+    expect(formularios(arvore, cancelarCartaoAsaas)).toHaveLength(0);
+    expect(formularios(arvore, cancelarPixAsaas)).toHaveLength(0);
+  });
+
   it("pago: o total desconta o cartão (com a bandeira e o final), as formas recebem só o resto e o pago, e a venda não se cancela por aqui", async () => {
     cenario.pdv = tela({ itens: [item({ quantidade: 1 })] });
     cenario.cartao = { data: { ligado: true, venda: VENDA, cartoes: [cartao({ id: CARTAO_PAGO, valor_centavos: 5_000, situacao: "pago", link_url: null,

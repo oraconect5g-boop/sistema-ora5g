@@ -60,10 +60,11 @@ export function lerCartaoDaVenda(dados: unknown): CartaoDaVenda {
 /** O link que ainda segura a conclusão (o banco recusa concluir com ele): gerando, esperando ou cancelando. */
 export const cartaoEspera = (c: Pick<CartaoDoCaixa, "situacao">) => c.situacao === "criando" || c.situacao === "aguardando" || c.situacao === "cancelando";
 
-/** Quanto já foi pago no cartão (entra sozinho na conclusão) e quanto está pedido e ainda espera. */
+/** Quanto já foi pago no cartão (entra sozinho na conclusão) e quanto está pedido e ainda espera. O link cancelando ainda
+ *  pode ser pago até a Asaas confirmar a desativação: conta como esperando, como no banco (privado.caixa_comprometido). */
 export function somasDoCartao(cartoes: readonly Pick<CartaoDoCaixa, "situacao" | "valor_centavos">[]): { pago: number; esperando: number } {
   return {
     pago: cartoes.filter((c) => c.situacao === "pago").reduce((s, c) => s + c.valor_centavos, 0),
-    esperando: cartoes.filter((c) => c.situacao === "criando" || c.situacao === "aguardando").reduce((s, c) => s + c.valor_centavos, 0),
+    esperando: cartoes.filter(cartaoEspera).reduce((s, c) => s + c.valor_centavos, 0),
   };
 }

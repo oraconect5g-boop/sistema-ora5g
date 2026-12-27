@@ -25,12 +25,12 @@ describe("o Pix pela Asaas na tela do caixa (PAY-015a)", () => {
     expect(lerPixDaVenda({ ligado: "sim", venda: "x", pix: "nada" })).toEqual({ ligado: false, venda: null, pix: [] });
   });
 
-  it("o que segura a conclusão e as somas: o pago entra; o que espera (gerando ou esperando) conta à parte", () => {
+  it("o que segura a conclusão e as somas: o pago entra; o que espera (gerando, esperando ou cancelando) conta à parte", () => {
     const pix = [
       { situacao: "pago", valor_centavos: 5_000 }, { situacao: "aguardando", valor_centavos: 2_000 }, { situacao: "criando", valor_centavos: 1_000 },
       { situacao: "cancelando", valor_centavos: 700 }, { situacao: "vencido", valor_centavos: 300 }, { situacao: "estornado", valor_centavos: 900 },
     ] as const;
-    expect(somasDoPix(pix)).toEqual({ pago: 5_000, esperando: 3_000 });
+    expect(somasDoPix(pix)).toEqual({ pago: 5_000, esperando: 3_700 });
     expect(pix.filter(pixEspera).map((p) => p.situacao)).toEqual(["aguardando", "criando", "cancelando"]);
     expect(horaDe("2026-11-25T17:05:00Z")).toBe("14:05");
     expect(horaDe(null)).toBeNull();
