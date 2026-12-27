@@ -6,7 +6,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { amrDaSenha, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { amrDaSenha, comoUsuario, criarBanco, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 
 let db: PGlite;
@@ -240,5 +240,67 @@ describe("os vendedores da loja, a lista da tela do gerente (T5e)", () => {
     for (const s of [await naLoja(ids.vendedorA, ids.lojaA), await naLoja(ids.administrador, ids.lojaA), await naLoja(ids.donoOutraOrg, ids.lojaOutraOrg)]) {
       expect(await como(s, LISTA, [ids.lojaA]), s.usuario).toEqual([]);
     }
+  });
+});
+
+// J01/J08 (achado 3 da auditoria Codex de c6393a16, 27/12): encerrar o último vínculo que deixa a pessoa abrir caixa numa
+// loja onde o caixa dela está aberto deixaria o caixa sem quem o fechasse. Migração 20261227012000 (local).
+describe("encerrar o vínculo com o caixa da pessoa aberto (J01/J08)", () => {
+  const ENCERRAR = "select public.encerrar_vinculo($1, $2) as v";
+  const MOT = "Saiu da equipe";
+  const abrirCaixa = async (usuario: string, unidade: string) => {
+    const s = await naLoja(usuario, unidade);
+    await valor(s, "select public.abrir_caixa(0, $1) as v", [`teste:j01:${usuario}:${unidade}`]);
+    return s;
+  };
+  const caixasAbertos = async (usuario: string) => Number((await db.query<{ n: string }>(
+    "select count(*) as n from public.caixas where operador_id = $1 and situacao = 'aberto'", [usuario])).rows[0]?.n);
+
+  it("o último vínculo da loja com o caixa aberto não se encerra (55000); fechado o caixa, encerra", async () => {
+    const vendedor = await abrirCaixa(ids.vendedorA, ids.lojaA);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    const v = await vinculo(ids.vendedorA, ids.lojaA);
+    expect(await errou(dono, ENCERRAR, [v, MOT])).toBe("55000");
+    expect([await vinculo(ids.vendedorA, ids.lojaA), await caixasAbertos(ids.vendedorA)]).toEqual([v, 1]);
+    // Nenhum caixa é fechado à força: ela fecha o próprio caixa, e então o vínculo se encerra.
+    await como(vendedor, "select * from public.fechar_caixa(0, 'Fechamento antes de sair')");
+    expect(await valor<boolean>(dono, ENCERRAR, [v, MOT])).toBe(true);
+    expect([await vinculo(ids.vendedorA, ids.lojaA), await caixasAbertos(ids.vendedorA)]).toEqual(["", 0]);
+  });
+
+  it("outro escopo não é bloqueado: o vínculo da outra loja se encerra; o da loja do caixa, não", async () => {
+    await abrirCaixa(ids.vendedorAB, ids.lojaB);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    expect(await valor<boolean>(dono, ENCERRAR, [await vinculo(ids.vendedorAB, ids.lojaA), MOT])).toBe(true);
+    expect(await errou(dono, ENCERRAR, [await vinculo(ids.vendedorAB, ids.lojaB), MOT])).toBe("55000");
+    expect(await lojasDe(ids.vendedorAB)).toEqual([ids.lojaB]);
+  });
+
+  it("outro papel vigente com caixa na mesma loja libera; o da outra loja não", async () => {
+    await abrirCaixa(ids.vendedorA, ids.lojaA);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    const v = await vinculo(ids.vendedorA, ids.lojaA);
+    await darVinculo(ids.vendedorA, "gerente", ids.lojaB);
+    expect(await errou(dono, ENCERRAR, [v, MOT])).toBe("55000");
+    await darVinculo(ids.vendedorA, "gerente", ids.lojaA);
+    expect(await valor<boolean>(dono, ENCERRAR, [v, MOT])).toBe(true);
+    expect(await caixasAbertos(ids.vendedorA)).toBe(1);
+  });
+
+  it("o bloqueio de emergência da pessoa continua livre com o caixa aberto; vínculo já encerrado devolve false", async () => {
+    await abrirCaixa(ids.vendedorA, ids.lojaA);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    expect(await errou(dono, "select public.alterar_situacao_pessoa($1, 'bloqueado', 'Emergência') as v", [ids.vendedorA])).toBeNull();
+    expect((await db.query<{ status: string }>("select status from public.perfis_usuario where id = $1", [ids.vendedorA])).rows[0]?.status).toBe("bloqueado");
+    const v = await vinculo(ids.vendedorA, ids.lojaA);
+    await db.query("update public.vinculos set fim = now() - interval '1 minute' where id = $1", [v]);
+    expect(await valor<boolean>(dono, ENCERRAR, [v, MOT])).toBe(false);
+  });
+
+  it("a reversão volta o encerramento de antes (sem a recusa)", async () => {
+    await abrirCaixa(ids.vendedorA, ids.lojaA);
+    await db.exec(reversao("20261227012000_equipe_e_caixa_na_mesma_trava.sql"));
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    expect(await valor<boolean>(dono, ENCERRAR, [await vinculo(ids.vendedorA, ids.lojaA), MOT])).toBe(true);
   });
 });
