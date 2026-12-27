@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import { ShoppingCart, Store } from "lucide-react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -62,7 +60,7 @@ export default async function Carrinho({ searchParams }: { searchParams: Promise
     return (
       <div className="mx-auto max-w-2xl space-y-4">
         <h1 className="text-2xl font-bold tracking-tight">Carrinho</h1>
-        <FormularioDoPedido key="pedido" chave={randomUUID()} vazio={(
+        <FormularioDoPedido key="pedido" vazio={(
           <>
             {avisos}
             <EstadoVazio titulo="O carrinho está vazio" icone={ShoppingCart}>Escolha um produto na <Link href="/loja" className="font-semibold text-acao">loja</Link> e toque em &quot;Pôr no carrinho&quot; na loja de retirada.</EstadoVazio>
@@ -124,7 +122,7 @@ export default async function Carrinho({ searchParams }: { searchParams: Promise
         </ul>
         <p className="mt-2 text-xs text-suave">{`Até ${UNIDADES_NO_CARRINHO} unidades de uma loja. Os preços são os do balcão hoje.`}</p>
       </section>
-      {linhas.length > 0 && fora.length === 0 && linhas.every((linha) => linha.disponivel) ? <FormularioDoPedido key="pedido" chave={randomUUID()} pagamentoPeloSite={pagamentoPeloSite} /> : (
+      {linhas.length > 0 && fora.length === 0 && linhas.every((linha) => linha.disponivel) ? <FormularioDoPedido key="pedido" pagamentoPeloSite={pagamentoPeloSite} /> : (
         <Aviso tom="aviso">Para reservar o pedido, tire os itens que saíram de venda ou estão sem estoque confirmado nesta loja.</Aviso>
       )}
       <p className="text-sm"><Link href="/loja" className="font-semibold text-acao">Continuar escolhendo</Link> · <Link href="/loja/pedido" className="font-semibold text-acao">Meu pedido</Link></p>

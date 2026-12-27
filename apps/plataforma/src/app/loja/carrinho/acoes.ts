@@ -1,5 +1,7 @@
 "use server";
 
+import { createHash, randomUUID } from "node:crypto";
+
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -21,7 +23,7 @@ const DOIS_DIAS = 2 * 86_400;
 async function gravarCarrinho(valor: ReturnType<typeof lerCarrinho>) {
   const pote = await cookies();
   if (valor.itens.length === 0) pote.delete({ name: COOKIE_DO_CARRINHO, path: "/loja" });
-  else pote.set(COOKIE_DO_CARRINHO, escreverCarrinho(valor), { path: "/loja", sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production", maxAge: DOIS_DIAS });
+  else pote.set(COOKIE_DO_CARRINHO, escreverCarrinho({ ...valor, chave: randomUUID() }), { path: "/loja", sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production", maxAge: DOIS_DIAS });
 }
 
 export async function adicionarAoCarrinho(dados: FormData) {
@@ -68,10 +70,12 @@ const limitarConsultas = criarLimitador(20);
 
 export async function pedirNoSite(_anterior: EstadoDoPedido, dados: FormData): Promise<EstadoDoPedido> {
   const recusa = (erro: ErroDoPedido): EstadoDoPedido => ({ situacao: "erro", erro, digitado: digitado(dados) });
-  const chave = dados.get("chave");
-  if (typeof chave !== "string" || !/^[0-9a-f-]{36}$/.test(chave)) return recusa("falha");
-  const carrinho = lerCarrinho((await cookies()).get(COOKIE_DO_CARRINHO)?.value);
+  const doCookie = (await cookies()).get(COOKIE_DO_CARRINHO)?.value;
+  const carrinho = lerCarrinho(doCookie);
   if (carrinho.itens.length === 0 || !carrinho.loja) return recusa("vazio");
+  // A chave do pedido é a do carrinho (no cookie), não uma por tela: duas abas com o mesmo carrinho dão o mesmo pedido. O
+  // carrinho gravado antes desta versão (sem chave) usa o resumo do próprio cookie: o mesmo carrinho, a mesma chave.
+  const chave = carrinho.chave ?? `c${createHash("sha256").update(doCookie ?? "").digest("hex").slice(0, 35)}`;
   const nome = nomeDoFormulario(dados.get("nome"));
   const whatsapp = whatsappDoFormulario(dados.get("whatsapp"));
   if (!nome || !whatsapp) return recusa("dados");

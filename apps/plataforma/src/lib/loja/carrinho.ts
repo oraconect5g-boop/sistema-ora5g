@@ -7,7 +7,9 @@ export const COOKIE_DO_CARRINHO = "ora_carrinho";
 export const UNIDADES_NO_CARRINHO = 3;
 
 export type ItemDoCarrinho = { produto: string; variante: string };
-export type Carrinho = { loja: string | null; itens: ItemDoCarrinho[] };
+// chave (27/12, achado 4 da auditoria Codex de c6393a16): a chave do pedido, sorteada no servidor a cada vez que o carrinho
+// é gravado. Duas abas com o mesmo carrinho mandam a mesma chave, e o banco devolve o mesmo pedido (não dois).
+export type Carrinho = { loja: string | null; itens: ItemDoCarrinho[]; chave?: string };
 export const CARRINHO_VAZIO: Carrinho = { loja: null, itens: [] };
 
 /** Lê o cookie com rigor: forma estranha, loja ou item que não é identificador, mais de 3 unidades: carrinho vazio. */
@@ -20,18 +22,20 @@ export function lerCarrinho(valor: string | undefined): Carrinho {
     return CARRINHO_VAZIO;
   }
   if (!dado || typeof dado !== "object" || Array.isArray(dado)) return CARRINHO_VAZIO;
-  const { l, i } = dado as { l?: unknown; i?: unknown };
+  const { l, i, k } = dado as { l?: unknown; i?: unknown; k?: unknown };
+  if (k !== undefined && !ehUuidDaVitrine(k)) return CARRINHO_VAZIO;
   if (!ehUuidDaVitrine(l) || !Array.isArray(i) || i.length === 0 || i.length > UNIDADES_NO_CARRINHO) return CARRINHO_VAZIO;
   const itens: ItemDoCarrinho[] = [];
   for (const par of i) {
     if (!Array.isArray(par) || par.length !== 2 || !ehUuidDaVitrine(par[0]) || !ehUuidDaVitrine(par[1])) return CARRINHO_VAZIO;
     itens.push({ produto: par[0], variante: par[1] });
   }
-  return { loja: l, itens };
+  return k === undefined ? { loja: l, itens } : { loja: l, itens, chave: k };
 }
 
 /** O valor do cookie (curto: só os identificadores). */
-export const escreverCarrinho = (c: Carrinho) => JSON.stringify({ l: c.loja, i: c.itens.map((x) => [x.produto, x.variante]) });
+export const escreverCarrinho = (c: Carrinho) =>
+  JSON.stringify({ l: c.loja, i: c.itens.map((x) => [x.produto, x.variante]), ...(c.chave ? { k: c.chave } : {}) });
 
 export type ProblemaDoCarrinho = "outra_loja" | "cheio";
 /**
