@@ -54,13 +54,15 @@ export function PedidoDoSiteNaTela({ pedido: inicial, feito, whatsapp }: { pedid
  * manda `vazio` no lugar do formulário. ONLINE-k: o pedido feito esvazia o carrinho (o cookie), e a página volta vazia; a
  * página põe este componente com a mesma chave nos dois casos, e ele segue montado, mostrando o pedido reservado.
  */
-export function FormularioDoPedido({ pagamentoPeloSite = false, vazio }: { pagamentoPeloSite?: boolean; vazio?: ReactNode }) {
+export function FormularioDoPedido({ pagamentoPeloSite = false, vazio, revisao = "" }: { pagamentoPeloSite?: boolean; vazio?: ReactNode; revisao?: string }) {
   const [estado, pedir, pedindo] = useActionState<EstadoDoPedido, FormData>(pedirNoSite, { situacao: "vazio" });
   if (estado.situacao === "pronto") return <PedidoDoSiteNaTela pedido={estado.pedido} feito whatsapp={estado.whatsapp} />;
   if (vazio) return vazio;
   const antes = estado.situacao === "erro" ? estado.digitado : undefined;
   return (
     <form action={pedir} className="space-y-4 rounded-cartao border border-borda bg-white p-5">
+      {/* J09 (27/12): a versão do carrinho que esta tela mostra; o servidor só reserva se for a mesma do cookie. */}
+      <input type="hidden" name="revisao" value={revisao} />
       {estado.situacao === "erro" && <Aviso tom="perigo">{ERROS_DO_PEDIDO[estado.erro]}</Aviso>}
       <label className="block text-sm font-medium">Seu nome
         <input name="nome" required minLength={2} maxLength={80} autoComplete="name" defaultValue={antes?.nome} className={campo} />

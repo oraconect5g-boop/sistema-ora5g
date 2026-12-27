@@ -1,6 +1,6 @@
 "use server";
 
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -70,12 +70,17 @@ const limitarConsultas = criarLimitador(20);
 
 export async function pedirNoSite(_anterior: EstadoDoPedido, dados: FormData): Promise<EstadoDoPedido> {
   const recusa = (erro: ErroDoPedido): EstadoDoPedido => ({ situacao: "erro", erro, digitado: digitado(dados) });
-  const doCookie = (await cookies()).get(COOKIE_DO_CARRINHO)?.value;
-  const carrinho = lerCarrinho(doCookie);
+  const carrinho = lerCarrinho((await cookies()).get(COOKIE_DO_CARRINHO)?.value);
   if (carrinho.itens.length === 0 || !carrinho.loja) return recusa("vazio");
-  // A chave do pedido é a do carrinho (no cookie), não uma por tela: duas abas com o mesmo carrinho dão o mesmo pedido. O
-  // carrinho gravado antes desta versão (sem chave) usa o resumo do próprio cookie: o mesmo carrinho, a mesma chave.
-  const chave = carrinho.chave ?? `c${createHash("sha256").update(doCookie ?? "").digest("hex").slice(0, 35)}`;
+  // A chave do pedido é a do carrinho (no cookie): duas abas com a mesma versão dão o mesmo pedido. J09 (27/12): o carrinho
+  // antigo, sem chave, ganha uma agora (itens iguais) e nada é pedido neste toque; o formulário de outra versão (o carrinho
+  // mudou em outra aba) também não pede. Sem resumo do cookie: clientes diferentes têm bytes iguais.
+  if (!carrinho.chave) {
+    await gravarCarrinho(carrinho);
+    return recusa("revisao");
+  }
+  if (dados.get("revisao") !== carrinho.chave) return recusa("revisao");
+  const chave = carrinho.chave;
   const nome = nomeDoFormulario(dados.get("nome"));
   const whatsapp = whatsappDoFormulario(dados.get("whatsapp"));
   if (!nome || !whatsapp) return recusa("dados");

@@ -122,7 +122,7 @@ export default async function Carrinho({ searchParams }: { searchParams: Promise
         </ul>
         <p className="mt-2 text-xs text-suave">{`Até ${UNIDADES_NO_CARRINHO} unidades de uma loja. Os preços são os do balcão hoje.`}</p>
       </section>
-      {linhas.length > 0 && fora.length === 0 && linhas.every((linha) => linha.disponivel) ? <FormularioDoPedido key="pedido" pagamentoPeloSite={pagamentoPeloSite} /> : (
+      {linhas.length > 0 && fora.length === 0 && linhas.every((linha) => linha.disponivel) ? <FormularioDoPedido key="pedido" pagamentoPeloSite={pagamentoPeloSite} revisao={carrinho.chave ?? ""} /> : (
         <Aviso tom="aviso">Para reservar o pedido, tire os itens que saíram de venda ou estão sem estoque confirmado nesta loja.</Aviso>
       )}
       <p className="text-sm"><Link href="/loja" className="font-semibold text-acao">Continuar escolhendo</Link> · <Link href="/loja/pedido" className="font-semibold text-acao">Meu pedido</Link></p>

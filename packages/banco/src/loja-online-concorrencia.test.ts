@@ -199,3 +199,52 @@ describe("o site e o balcão disputando o mesmo aparelho no PostgreSQL 17 (ONLIN
     expect(await divergencias()).toEqual([]);
   }, 120_000);
 });
+
+// J09 (27/12): a chave do pedido é a versão do carrinho (no cookie). Duas abas na mesma versão disputam a mesma chave.
+const PEDIR = "select public.loja_pedir($1, $2, $3::jsonb, 'Cliente do Site', $4, $5) as v";
+const pedir = (cliente: pg.Client, fone: string, k: string) =>
+  cliente.query<{ v: { codigo: string } }>(PEDIR, [ids.organizacao, ids.lojaA, JSON.stringify([{ variante: cat.capa }]), fone, k]);
+const reservasDo = async (c: string) => Number((await admin.query<{ n: string }>(
+  "select count(*) as n from public.loja_reservas r join public.loja_pedidos p on p.id = r.pedido_id where p.codigo = $1", [c])).rows[0]?.n);
+
+describe("J09: o pedido do site com a chave da versão do carrinho, no PostgreSQL 17", () => {
+  beforeAll(async () => { await admin.query("update public.produtos set publicar_online = true where id = $1", [cat.produtoCapa]); });
+  it("duas abas na mesma versão: a segunda espera a trava da chave e recebe o mesmo pedido, com uma reserva", async () => {
+    const k = `pedido:${chave("aba")}`;
+    const fone = whatsapp();
+    await abrir(a);
+    await abrir(b);
+    const primeira = (await pedir(a, fone, k)).rows[0]?.v.codigo;
+    const segunda = pedir(b, fone, k);
+    await esperarTrava(b);
+    await a.query("commit");
+    const codigoB = (await segunda).rows[0]?.v.codigo;
+    await b.query("commit");
+    expect(codigoB).toBe(primeira);
+    expect(await reservasDo(primeira as string)).toBe(1);
+  });
+
+  it("clientes diferentes com os mesmos itens: chaves diferentes, dois pedidos independentes", async () => {
+    const [x, y] = await Promise.all([a, b].map((c) => chamada<{ codigo: string }>(c, undefined, PEDIR,
+      [ids.organizacao, ids.lojaA, JSON.stringify([{ variante: cat.capa }]), whatsapp(), `pedido:${chave("cliente")}`])));
+    expect(x?.codigo).not.toBe(y?.codigo);
+    expect([await reservasDo(x?.codigo as string), await reservasDo(y?.codigo as string)]).toEqual([1, 1]);
+  });
+
+  it("replay da mesma chave não cria reserva nem pagamento; o mesmo WhatsApp faz até 2 pedidos, o 3º é OR034 com estoque", async () => {
+    const fone = whatsapp();
+    const args = (k: string) => [ids.organizacao, ids.lojaA, JSON.stringify([{ variante: cat.capa }]), fone, k];
+    const pagamentos = async (c: string) => Number((await admin.query<{ n: string }>(
+      "select count(*) as n from public.loja_pagamentos g join public.loja_pedidos p on p.id = g.pedido_id where p.codigo = $1", [c])).rows[0]?.n);
+    const k1 = `pedido:${chave("replay")}`;
+    const p1 = await chamada<{ codigo: string }>(a, undefined, PEDIR, args(k1));
+    const [reservas, pagos] = [await reservasDo(p1.codigo), await pagamentos(p1.codigo)];
+    expect((await chamada<{ codigo: string }>(b, undefined, PEDIR, args(k1))).codigo).toBe(p1.codigo);
+    expect([await reservasDo(p1.codigo), await pagamentos(p1.codigo)]).toEqual([reservas, pagos]);
+    await chamada(a, undefined, PEDIR, args(`pedido:${chave("segundo")}`));
+    const livresDaCapa = Number((await admin.query<{ n: string }>(
+      "select quantidade - reservado as n from public.estoque_saldos where unidade_id = $1 and variante_id = $2", [ids.lojaA, cat.capa])).rows[0]?.n);
+    expect(livresDaCapa).toBeGreaterThan(0);
+    await expect(chamada(b, undefined, PEDIR, args(`pedido:${chave("terceiro")}`))).rejects.toMatchObject({ code: "OR034" });
+  });
+});

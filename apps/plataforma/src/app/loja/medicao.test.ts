@@ -125,7 +125,7 @@ describe("os eventos do site", () => {
   const carrinhoCheio = () => cenario.cookies.set(COOKIE_DO_CARRINHO, escreverCarrinho({ loja: LOJA, itens: [{ produto: PRODUTO, variante: VARIANTE }], chave: CHAVE }));
   const pedido = { codigo: "PED234", situacao: "reservado", expira_em: "2026-12-04T03:00:00Z", total_centavos: 7_900, unidades: 1,
     itens: [{ produto: "Capa", variacao: "Azul", preco_centavos: 7_900 }], loja: { nome: "Loja A", endereco: null, cidade: "Curitiba" } };
-  const pedir = () => pedirNoSite({ situacao: "vazio" }, formulario({ chave: CHAVE, nome: "Cliente do Site", whatsapp: "41987650001", aceite: "sim" }));
+  const pedir = () => pedirNoSite({ situacao: "vazio" }, formulario({ revisao: CHAVE, nome: "Cliente do Site", whatsapp: "41987650001", aceite: "sim" }));
 
   it("sem o sim, nada vai para a medição: nem a visita, nem o carrinho, nem o início da compra", async () => {
     vi.stubEnv("META_PIXEL_ID", "123456789012345");

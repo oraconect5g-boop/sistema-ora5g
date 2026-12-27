@@ -160,6 +160,8 @@ export function codigoDoPedido(valor: unknown): string | null {
 
 export const ERROS_DO_PEDIDO = {
   vazio: "O carrinho está vazio: escolha um produto e uma loja.",
+  // J09 (27/12): o formulário era de outra versão do carrinho (mudou em outra aba, ou carrinho antigo sem chave).
+  revisao: "Seu carrinho foi atualizado: confira os itens e toque em reservar de novo.",
   dados: "Confira o nome (de 2 a 80 letras) e o WhatsApp com DDD (11 números).",
   aceite: "Para reservar, marque que concorda com o uso do nome e do WhatsApp para este pedido.",
   limite_whatsapp: "Este WhatsApp já tem 2 reservas ou pedidos ativos. Retire um deles na loja ou espere vencer.",

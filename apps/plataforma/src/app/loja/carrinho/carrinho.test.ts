@@ -110,8 +110,8 @@ describe("o carrinho (ações)", () => {
 
   it("o pedido: o carrinho inteiro vai ao banco de uma vez e o carrinho esvazia; o erro do banco volta com o que foi digitado", async () => {
     cenario.cookies.set(COOKIE_DO_CARRINHO, escreverCarrinho({ loja: LOJA, itens: [{ produto: PRODUTO, variante: CAPA }, { produto: PRODUTO, variante: CAPA }], chave: CHAVE }));
-    // A chave do formulário (versão anterior) não vale mais: a do pedido é a do carrinho.
-    const dados = { nome: "Cliente do Site", whatsapp: "(41) 98765-0001", aceite: "sim", chave: "00000000-0000-4000-8000-0000000000ff" };
+    // A chave do pedido é a do carrinho; o formulário traz a mesma versão (revisao, J09).
+    const dados = { nome: "Cliente do Site", whatsapp: "(41) 98765-0001", aceite: "sim", revisao: CHAVE };
     cenario.respostas.loja_pedir = { data: null, error: { code: "OR001" } };
     expect(await pedirNoSite({ situacao: "vazio" }, formulario(dados))).toEqual({ situacao: "erro", erro: "sem_estoque", digitado: { nome: "Cliente do Site", whatsapp: "(41) 98765-0001", aceite: true } });
     expect(carrinho()).toBeDefined();
@@ -126,28 +126,51 @@ describe("o carrinho (ações)", () => {
   });
 
   // Achado 4 da auditoria Codex de c6393a16 (27/12): duas abas com o mesmo carrinho não fazem dois pedidos.
-  it("duas abas com o mesmo carrinho mandam a mesma chave; o carrinho de antes desta versão (sem chave) também", async () => {
-    const dados = formulario({ nome: "Cliente do Site", whatsapp: "(41) 98765-0001", aceite: "sim" });
+  it("J09: duas abas na mesma versão mandam a mesma chave; versão velha e carrinho sem chave não pedem", async () => {
+    const dados = (revisao: string) => formulario({ nome: "Cliente do Site", whatsapp: "(41) 98765-0001", aceite: "sim", revisao });
     const comChave = escreverCarrinho({ loja: LOJA, itens: [{ produto: PRODUTO, variante: CAPA }], chave: CHAVE });
-    const antigo = escreverCarrinho({ loja: LOJA, itens: [{ produto: PRODUTO, variante: CAPA }] });
     const chaves: unknown[] = [];
-    for (const cookie of [comChave, comChave, antigo, antigo]) {
-      cenario.cookies.set(COOKIE_DO_CARRINHO, cookie);
+    for (let aba = 0; aba < 2; aba++) {
+      cenario.cookies.set(COOKIE_DO_CARRINHO, comChave);
       cenario.respostas.loja_pedir = { data: PEDIDO, error: null };
-      await pedirNoSite({ situacao: "vazio" }, dados);
+      await pedirNoSite({ situacao: "vazio" }, dados(CHAVE));
       chaves.push(cenario.chamadas.at(-1)?.argumentos.p_chave);
     }
-    expect(chaves[0]).toBe(`pedido:${CHAVE}`);
-    expect(chaves[1]).toBe(chaves[0]);
-    expect(chaves[2]).toMatch(/^pedido:c[0-9a-f]{35}$/);
-    expect(chaves[3]).toBe(chaves[2]);
-    // O banco aceita de 8 a 76 letras na chave.
-    for (const chave of chaves) expect(String(chave).length).toBeLessThanOrEqual(76);
-    // Chave estranha no cookie: carrinho vazio, sem ir ao banco.
-    const antes = cenario.chamadas.length;
-    cenario.cookies.set(COOKIE_DO_CARRINHO, JSON.stringify({ l: LOJA, i: [[PRODUTO, CAPA]], k: "x" }));
-    expect(await pedirNoSite({ situacao: "vazio" }, dados)).toMatchObject({ situacao: "erro", erro: "vazio" });
+    expect(chaves).toEqual([`pedido:${CHAVE}`, `pedido:${CHAVE}`]);
+    // O formulário de outra versão (o carrinho mudou em outra aba) não pede.
+    let antes = cenario.chamadas.length;
+    cenario.cookies.set(COOKIE_DO_CARRINHO, comChave);
+    expect(await pedirNoSite({ situacao: "vazio" }, dados("00000000-0000-4000-8000-0000000000ff"))).toMatchObject({ erro: "revisao" });
     expect(cenario.chamadas.length).toBe(antes);
+    // Carrinho antigo (sem chave): o 1º toque só dá a chave, itens iguais; o seguinte, na versão nova, pede.
+    cenario.cookies.set(COOKIE_DO_CARRINHO, escreverCarrinho({ loja: LOJA, itens: [{ produto: PRODUTO, variante: CAPA }] }));
+    expect(await pedirNoSite({ situacao: "vazio" }, dados(""))).toMatchObject({ erro: "revisao" });
+    expect(cenario.chamadas.length).toBe(antes);
+    const normalizado = lerCarrinho(carrinho());
+    expect(normalizado).toMatchObject({ loja: LOJA, itens: [{ produto: PRODUTO, variante: CAPA }] });
+    await pedirNoSite({ situacao: "vazio" }, dados(normalizado.chave ?? ""));
+    expect(cenario.chamadas.at(-1)?.argumentos.p_chave).toBe(`pedido:${normalizado.chave}`);
+    // Chave estranha no cookie: carrinho vazio, sem ir ao banco.
+    antes = cenario.chamadas.length;
+    cenario.cookies.set(COOKIE_DO_CARRINHO, JSON.stringify({ l: LOJA, i: [[PRODUTO, CAPA]], k: "x" }));
+    expect(await pedirNoSite({ situacao: "vazio" }, dados(""))).toMatchObject({ situacao: "erro", erro: "vazio" });
+    expect(cenario.chamadas.length).toBe(antes);
+  });
+
+  it("J09: dois clientes com o mesmo cookie antigo ganham chaves v4 diferentes, itens intactos, sem RPC no 1º toque", async () => {
+    const antigo = escreverCarrinho({ loja: LOJA, itens: [{ produto: PRODUTO, variante: CAPA }] });
+    const antes = cenario.chamadas.length;
+    const chaves: (string | undefined)[] = [];
+    for (const whatsapp of ["(41) 98765-0011", "(41) 98765-0022"]) {
+      cenario.cookies.set(COOKIE_DO_CARRINHO, antigo);
+      expect(await pedirNoSite({ situacao: "vazio" }, formulario({ nome: "Cliente do Site", whatsapp, aceite: "sim", revisao: "" }))).toMatchObject({ erro: "revisao" });
+      const novo = lerCarrinho(carrinho());
+      expect(novo).toMatchObject({ loja: LOJA, itens: [{ produto: PRODUTO, variante: CAPA }] });
+      chaves.push(novo.chave);
+    }
+    expect(cenario.chamadas.length).toBe(antes);
+    for (const c of chaves) expect(c).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(chaves[1]).not.toBe(chaves[0]);
   });
 
   it("a consulta: o código e o WhatsApp juntos; sem o par certo, não achado; dados fora do formato, sem ir ao banco", async () => {
