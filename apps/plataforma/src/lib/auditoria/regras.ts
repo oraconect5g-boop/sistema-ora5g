@@ -5,7 +5,7 @@
 
 const ASSUNTOS: Record<string, string> = {
   vendas: "Venda", venda_itens: "Item da venda", venda_pagamentos: "Pagamento", venda_devolucoes: "Devolução", vales_troca: "Vale-troca",
-  aprovacoes_desconto: "Aprovação de desconto", caixas: "Caixa", caixa_movimentos: "Movimento de caixa", estornos_externos: "Estorno",
+  aprovacoes_desconto: "Aprovação de desconto", caixas: "Caixa", caixa_movimentos: "Movimento de caixa", carteira_movimentos: "Movimento da carteira Mercado Pago", estornos_externos: "Estorno",
   notas_pedidos: "Pedido de nota", connect_operacoes: "Operação Ora Connect", connect_habilitacoes: "Habilitação da Ora Connect",
   transferencias: "Transferência", itens_serializados: "Aparelho ou chip", estoque_reservas: "Reserva de estoque", fotos_produto: "Foto do produto",
   produtos: "Produto", variantes: "Variação do produto", precos: "Preço", custos: "Custo", categorias: "Categoria", marcas: "Marca",

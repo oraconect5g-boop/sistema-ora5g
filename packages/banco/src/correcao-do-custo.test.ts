@@ -59,8 +59,10 @@ const doFornecedor = async (s: Sessao) =>
 const ESTORNO = "select public.estoque_estornar_entrada($1, $2) as v";
 const CORRIGIR = "select public.custo_corrigir($1, $2, $3) as v";
 /** Uma compra de capas na loja A, com o custo de cada uma; devolve o id e o número. */
+// Cada compra com a própria nota: a mesma nota com as mesmas linhas é recusada como repetida (OR060, 20261226121000).
+let notas = 0;
 const compra = async (s: Sessao, custo: number, quantidade = 5) =>
-  valor<{ id: string; numero: number }>(s, ENTRADA, [ids.lojaA, "compra", await doFornecedor(s), "NF 1", JSON.stringify([{ variante: cat.capa, quantidade, custo }]), chave(), "Compra de capas"]);
+  valor<{ id: string; numero: number }>(s, ENTRADA, [ids.lojaA, "compra", await doFornecedor(s), `NF ${++notas}`, JSON.stringify([{ variante: cat.capa, quantidade, custo }]), chave(), "Compra de capas"]);
 const custoAtual = async (variante = cat.capa) =>
   Number((await db.query<{ v: string }>("select privado.custo_atual($1)::text as v", [variante])).rows[0]?.v);
 type LinhaDeCusto = { valor: number; origem: string; referencia: string | null };

@@ -49,7 +49,8 @@ test("início no celular: o menu abre e fecha pelo teclado, sem animação longa
 
 test("entrar: o formulário aparece sem animação longa e o teclado chega aos campos", async ({ page }) => {
   await page.goto("/entrar");
-  await expect(page.locator("form").first()).toBeVisible();
+  // Sem o Supabase configurado (como no CI) a entrada mostra o aviso no lugar do formulário: o título vale para os dois.
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.waitForTimeout(300);
   expect(await animacoesLongas(page)).toEqual([]);
   await semRolagemLateral(page);
