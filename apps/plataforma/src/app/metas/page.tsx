@@ -76,7 +76,8 @@ export default async function Metas({ searchParams }: { searchParams: Promise<Pa
   const [metas, equipe, ondeVendi, bonus, fechamento] = await Promise.all([
     consultarMetas(supabase, mes, loja.id),
     gestao ? consultarEquipe(supabase, mes, loja.id) : Promise.resolve(null),
-    janela ? consultarVendas(supabase, janela, { unidade: null, vendedor: usuario.id }, false) : Promise.resolve(null),
+    // J14: as próprias vendas só da loja do turno (o vendedor não escolhe loja: loja é a do turno).
+    janela ? consultarVendas(supabase, janela, { unidade: loja.id, vendedor: usuario.id }, false) : Promise.resolve(null),
     consultarBonus(supabase, mes, loja.id),
     // O fechamento (L9b) só existe para o mês que terminou: a gestão lê o da loja; o vendedor, a própria linha.
     fase === "passado" ? consultarFechamento(supabase, mes, loja.id, gestao ? undefined : usuario.id) : Promise.resolve(null),

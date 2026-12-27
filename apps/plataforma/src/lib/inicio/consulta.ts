@@ -204,7 +204,8 @@ export type PedidoDosPaineis = {
  *             gestão (T5a): os mais vendidos, o vendedor destaque do dia e, com a permissão de cada um, o a receber e
  *             os aparelhos disponíveis;
  *   loja      o mesmo, só da loja do turno;
- *   vendedor  só as próprias vendas (p_vendedor), sem recebimentos, gaveta, margem nem colegas;
+ *   vendedor  só as próprias vendas (p_vendedor) da loja do turno (p_unidade), sem recebimentos, gaveta, margem nem
+ *             colegas;
  *   nenhuma   não pergunta nada ao banco.
  */
 export async function lerPaineisDoInicio(supabase: Cliente, pedido: PedidoDosPaineis): Promise<PaineisDoInicio> {
@@ -226,7 +227,9 @@ export async function lerPaineisDoInicio(supabase: Cliente, pedido: PedidoDosPai
     };
   }
 
-  const filtro = visao === "vendedor" ? { unidade: null, vendedor: pedido.usuario } : { unidade: escopo.unidade, vendedor: null };
+  // J14 (decisão de 24/12): o vendedor vê só as próprias vendas da loja do turno, no período e na comparação; o ?loja do
+  // endereço não muda isso. A rede e a loja seguem como estavam.
+  const filtro = visao === "vendedor" ? { unidade: turno.id, vendedor: pedido.usuario } : { unidade: escopo.unidade, vendedor: null };
   // A margem só é pedida para quem tem custo.ver: sem a permissão, o banco nem é perguntado.
   // A meta é sempre a do mês de hoje (São Paulo), qualquer que seja o período escolhido.
   const mes = mesDeHoje(pedido.agora);

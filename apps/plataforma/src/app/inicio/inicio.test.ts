@@ -297,7 +297,7 @@ const ONTEM = {
   tipos: [], categorias: [], lojas: [], vendedores: [],
 };
 const SEM_VENDAS = { totais: { vendas: 0, vendido: 0, subtotal: 0, descontos: 0, vendas_com_desconto: 0, ...SEM_DESFEITOS }, periodos: [], tipos: [], categorias: [], lojas: [], vendedores: [] };
-// Só as vendas da Ana (o que o banco devolve com p_vendedor): 2 vendas, R$ 3.000,00.
+// Só as vendas da Ana na loja do turno (o que o banco devolve com p_unidade e p_vendedor): 2 vendas, R$ 3.000,00.
 const DA_ANA = {
   totais: { vendas: 2, vendido: 300_000, subtotal: 320_000, descontos: 20_000, vendas_com_desconto: 1, ...UMA_DEVOLUCAO },
   periodos: [HOJE.periodos[1]],
@@ -736,8 +736,8 @@ describe("Início: o vendedor acompanha só as próprias vendas", () => {
   it("pergunta só pelas vendas de quem está logado: sem financeiro, sem gaveta e sem nome de colega", async () => {
     const p = await pagina();
     expect(cenario.chamadas.vendas_painel).toStrictEqual([
-      { p_inicio: HOJE_DESDE, p_fim: AGORA.toISOString(), p_por_hora: true, p_vendedor: ANA },
-      { p_inicio: ONTEM_DESDE, p_fim: ONTEM_ATE, p_por_hora: true, p_vendedor: ANA },
+      { p_inicio: HOJE_DESDE, p_fim: AGORA.toISOString(), p_por_hora: true, p_unidade: LOJA, p_vendedor: ANA },
+      { p_inicio: ONTEM_DESDE, p_fim: ONTEM_ATE, p_por_hora: true, p_unidade: LOJA, p_vendedor: ANA },
     ]);
     expect(cenario.chamadas.financeiro_painel).toBeUndefined();
     expect(cenario.chamadas.margem_painel).toBeUndefined();
@@ -759,7 +759,7 @@ describe("Início: o vendedor acompanha só as próprias vendas", () => {
     const p = await pagina();
     expect(p.texto).toContain("Olá, Ana Teste");
     expect(p.texto).toContain("Meus resultados");
-    expect(p.texto).toContain("Só as suas vendas (você como vendedor de origem), nas lojas em que você trabalha · Hoje");
+    expect(p.texto).toContain("Só as suas vendas (você como vendedor de origem), nesta loja do turno · Hoje");
     expect(p.indicadores).toEqual(["Minhas vendas", "Ticket médio", "Descontos concedidos", "Devoluções e cancelamentos"]);
     expect(p.indicador("Minhas vendas")).toMatchObject({ valor: "2", detalhe: "R$ 3.000,00 vendidos" });
     expect(p.indicador("Ticket médio")).toMatchObject({ valor: "R$ 1.500,00" });
@@ -797,31 +797,22 @@ describe("Início: o vendedor acompanha só as próprias vendas", () => {
     expect(producao.doTipo("BarrasHorizontais")).toEqual([]);
   });
 
-  it("quem vendeu em mais de uma loja vê onde vendeu, sem ligação para outra loja", async () => {
-    cenario.vendas = { ...DA_ANA, lojas: [
-      { ...SANTA_CANDIDA, vendas: 1, vendido: 200_000, ...UMA_DEVOLUCAO },
-      // Loja que a pessoa não lê mais: o banco não devolve o nome.
-      { unidade_id: OUTRA, nome: null, vendas: 1, vendido: 100_000, ...SEM_DESFEITOS },
-    ] };
+  it("J14: a pergunta leva a loja do turno; a resposta da loja atual mostra o total dela, sem cartão de outras lojas", async () => {
+    // DA_ANA é o que o banco devolve com p_unidade (a loja do turno) e p_vendedor: uma loja só, com o mesmo total
+    // (2 vendas, R$ 3.000,00). O recorte por loja está provado no PGlite (vendas-painel.test.ts, J14).
     const p = await pagina();
-    expect(p.cartoes).toEqual(["Minhas vendas", "Minha produção", "Onde vendi", "Resumo da loja e ranking", "Atalhos"]);
-    const onde = p.cartao("Onde vendi");
-    expect(primeiro(onde.doTipo("BarrasHorizontais")).dados).toEqual([
-      { rotulo: "Santa Cândida (teste)", valor: 200_000, detalhe: "1 venda" },
-      { rotulo: "Loja inativa", valor: 100_000, detalhe: "1 venda" },
-    ]);
-    expect(primeiro(onde.doTipo("TabelaDoGrafico")).linhas).toEqual([
-      ["Santa Cândida (teste)", "1", "R$ 2.000,00", "R$ 300,00", "R$ 1.700,00", "R$ 2.000,00"],
-      ["Loja inativa", "1", "R$ 1.000,00", "R$ 0,00", "R$ 1.000,00", "R$ 1.000,00"],
-    ]);
+    expect(cenario.chamadas.vendas_painel?.map((c) => [c.p_unidade, c.p_vendedor])).toEqual([[LOJA, ANA], [LOJA, ANA]]);
+    expect(p.indicador("Minhas vendas")).toMatchObject({ valor: "2", detalhe: "R$ 3.000,00 vendidos" });
+    expect(p.cartoes).toEqual(["Minhas vendas", "Minha produção", "Resumo da loja e ranking", "Atalhos"]);
+    expect(p.texto).not.toMatch(/todas as lojas|lojas em que você trabalha|troque a loja/);
     expect(p.enderecos.filter((e) => e.includes("loja="))).toEqual([]);
   });
 
   it("o endereço não amplia o recorte: ?loja não muda a pergunta nem lê o cadastro de lojas", async () => {
     await pagina({ loja: OUTRA, periodo: "7" });
     expect(cenario.chamadas.vendas_painel).toStrictEqual([
-      { p_inicio: "2026-11-04T03:00:00.000Z", p_fim: AGORA.toISOString(), p_por_hora: false, p_vendedor: ANA },
-      { p_inicio: "2026-10-28T03:00:00.000Z", p_fim: "2026-11-03T18:30:00.000Z", p_por_hora: false, p_vendedor: ANA },
+      { p_inicio: "2026-11-04T03:00:00.000Z", p_fim: AGORA.toISOString(), p_por_hora: false, p_unidade: LOJA, p_vendedor: ANA },
+      { p_inicio: "2026-10-28T03:00:00.000Z", p_fim: "2026-11-03T18:30:00.000Z", p_por_hora: false, p_unidade: LOJA, p_vendedor: ANA },
     ]);
     expect(cenario.chamadas.financeiro_painel).toBeUndefined();
     expect(cenario.lidas).not.toContain("unidades");

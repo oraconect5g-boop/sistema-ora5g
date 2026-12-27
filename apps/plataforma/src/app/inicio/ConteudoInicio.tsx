@@ -98,7 +98,7 @@ export function ConteudoInicio({ paineis, usuario, turno, conferenteDeCaixa, reg
         <div>
           <h2 id="titulo-dos-paineis" className="text-lg font-bold tracking-tight">{doVendedor ? "Meus resultados" : "Acompanhamento das vendas"}</h2>
           <p className={NOTA}>
-            {doVendedor ? `Só as suas vendas (você como vendedor de origem), nas lojas em que você trabalha · ${recorte}` : `${escopo.nome} · ${recorte}`}
+            {doVendedor ? `Só as suas vendas (você como vendedor de origem), nesta loja do turno · ${recorte}` : `${escopo.nome} · ${recorte}`}
           </p>
         </div>
         <FiltroSegmentado rotulo="Período" opcoes={ORDEM_DOS_PERIODOS.map((p) => ({ href: enderecoDoInicio(p, lojaDoEndereco), rotulo: PERIODOS_FINANCEIROS[p].rotulo, ativo: p === periodo }))} />
@@ -125,7 +125,6 @@ export function ConteudoInicio({ paineis, usuario, turno, conferenteDeCaixa, reg
             <PainelDeVendas {...dasVendas} acao={<Link href="/vendas" className={LIGACAO}>Ver minhas vendas</Link>} />
             {mix}
           </div>
-          {vendas.estado === "ok" && vendas.dados.lojas.length > 1 && lojas}
           {/* Decisão pendente P3: nomes dos colegas ou só a própria posição. Até lá, nada da loja aqui. */}
           <Cartao titulo="Resumo da loja e ranking">
             <EstadoDoPainel estado="sem_permissao" motivo="O resumo da loja e o ranking com os colegas ainda não estão liberados para vendedores: dependem de uma decisão do proprietário. Por enquanto, você acompanha só as suas vendas." />
