@@ -50,6 +50,7 @@ export const ERROS_DA_VENDA = {
   pago_pelo_site: "Este pedido foi pago pelo site: os itens dele saem pelo preço pago, sem desconto, e não saem da venda. Conclua a venda; se o cliente desistir, o estorno é pelo painel da Asaas ou, se foi pela PicPay, o Dono pede em Reservas do site.",
   // ONLINE-005 (ADR-032): o cliente desistiu do pedido pago pelo site antes da retirada.
   desistencia_do_site: "O cliente desistiu deste pedido pelo site: a venda não se conclui. O gerente aprova o reembolso em Reservas do site → Devoluções do site; depois do estorno, cancele esta venda.",
+  retirada_vencida: "O prazo de retirada deste pedido pago pelo site venceu: a venda não se conclui. O cliente pede a desistência pelo site (código do pedido e WhatsApp); o gerente aprova o reembolso em Reservas do site → Devoluções do site; depois do estorno, cancele esta venda.",
   // PAY-015a: o Pix pela Asaas no caixa.
   pix_desligado: "O Pix pela Asaas está desligado agora: use o Pix direto ou a maquininha. Ele volta quando o servidor confere a conta da Asaas.",
   pix_passa: "O Pix passa do que falta pagar nesta venda: gere o QR Code com o valor que falta.",
@@ -71,7 +72,7 @@ const DO_BANCO: Record<string, ErroDaVenda> = {
   OR008: "sem_caixa", OR009: "pagamento", OR010: "aprovacao", "42501": "sem_permissao", P0002: "nao_encontrado",
   "22023": "dados", "23505": "ja_aberto", "23514": "limite", OR013: "connect", OR015: "nota_emitida", OR016: "financiada", OR017: "com_devolucao", OR018: "vale",
   OR032: "os_cobrada", OR038: "loja_sem_cnpj", OR043: "deposito", OR048: "pago_pelo_site", OR058: "pix_desligado", OR059: "pix_esperando",
-  OR075: "desistencia_do_site", OR080: "defeitos", OR093: "financeiras_encerradas",
+  OR075: "desistencia_do_site", OR080: "defeitos", OR093: "financeiras_encerradas", OR094: "retirada_vencida",
 };
 export function erroDaVenda(erro: { code?: string } | null | undefined): ErroDaVenda {
   const codigo = erro?.code;
