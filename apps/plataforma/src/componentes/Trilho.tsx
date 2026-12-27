@@ -10,6 +10,7 @@ import { Icone } from "./Icone";
 import { Emblema, hrefAtivo } from "./LinkNavegacao";
 import { SeloMarca } from "./Marca";
 import type { ItemNavegacao } from "./NavegacaoCelular";
+import "./trilho-sinal.css";
 
 // Menu lateral do computador (visual de 10/11/2026, prints de referência): trilho escuro e
 // arredondado só com ícones; o item ativo vira um círculo azul que "sai" do trilho. Ao passar o mouse
