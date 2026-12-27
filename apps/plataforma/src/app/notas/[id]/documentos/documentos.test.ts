@@ -71,7 +71,7 @@ describe("/notas/[id]/documentos (L10a)", () => {
     expect(await destino(POST(pedir(new Blob(["%PDF-1.7"])), contexto))).toBe(`/vendas/${VENDA}?erro_nota=dados`);
     cenario.nota = { ...cenario.nota, situacao: "emitida" };
     expect(await destino(POST(pedir(new Blob(["<html></html>"])), contexto))).toBe(`/vendas/${VENDA}?erro_nota=documento_tipo`);
-    expect(await destino(POST(pedir(new Blob([`<nfeProc><NFe><infNFe Id="NFe${CHAVE.replace(/1$/, "2")}"></infNFe></NFe></nfeProc>`])), contexto))).toBe(`/vendas/${VENDA}?erro_nota=documento_outra_nota`);
+    expect(await destino(POST(pedir(new Blob([`<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe${CHAVE.replace(/1$/, "2")}"></infNFe></NFe></nfeProc>`])), contexto))).toBe(`/vendas/${VENDA}?erro_nota=documento_outra_nota`);
     cenario.envio = { error: { statusCode: "403" } };
     expect(await destino(POST(pedir(new Blob(["%PDF-1.7"])), contexto))).toBe(`/vendas/${VENDA}?erro_nota=falha`);
     cenario.envio = { error: null };
@@ -86,7 +86,7 @@ describe("/notas/[id]/documentos (L10a)", () => {
 describe("/notas/[id]/documentos: vNF da NF-e 55 (T8)", () => {
   const CHAVE55 = "41261111222333000181550010000007011123456781";
   const nfe = (fin = "<finNFe>1</finNFe>", vnf = "1234.56") => new Blob([
-    `<nfeProc><NFe><infNFe Id="NFe${CHAVE55}"><ide><mod>55</mod>${fin}</ide><emit><CNPJ>11222333000181</CNPJ></emit>` +
+    `<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe${CHAVE55}"><ide><mod>55</mod>${fin}</ide><emit><CNPJ>11222333000181</CNPJ></emit>` +
     `<total><ICMSTot><vNF>${vnf}</vNF></ICMSTot></total></infNFe></NFe><protNFe><infProt><chNFe>${CHAVE55}</chNFe><nProt>141260000123456</nProt></infProt></protNFe></nfeProc>`]);
   const venda55 = (extra: Record<string, unknown> = {}) => { cenario.nota = { ...cenario.nota, chave_acesso: CHAVE55, tipo: "venda", ...extra }; };
 
@@ -111,7 +111,21 @@ describe("/notas/[id]/documentos: vNF da NF-e 55 (T8)", () => {
     for (const fin of ["2", "3", "4"]) {
       expect(await destino(POST(pedir(nfe(`<finNFe>${fin}</finNFe>`, "1.00")), contexto)), fin).toBe(`/vendas/${VENDA}?nota=documento_xml`);
     }
+    expect(cenario.enviados).toHaveLength(3);
+    for (const fin of ["5", "6"]) {
+      expect(await destino(POST(pedir(nfe(`<finNFe>${fin}</finNFe>`, "1.00")), contexto)), fin).toBe(`/vendas/${VENDA}?erro_nota=documento_finalidade_fora_fluxo`);
+    }
+    expect(cenario.enviados).toHaveLength(3);
     expect(cenario.leuVenda).toBe(0);
+  });
+
+  it("J06: vNF só em comentário não conta e XML sem o namespace oficial é recusado, antes do Storage", async () => {
+    venda55();
+    const comentado = (await nfe().text()).replace("<vNF>1234.56</vNF>", "<!-- <vNF>1234.56</vNF> -->");
+    expect(await destino(POST(pedir(new Blob([comentado])), contexto))).toBe(`/vendas/${VENDA}?erro_nota=documento_valor`);
+    const semNamespace = (await nfe().text()).replace(' xmlns="http://www.portalfiscal.inf.br/nfe"', "");
+    expect(await destino(POST(pedir(new Blob([semNamespace])), contexto))).toBe(`/vendas/${VENDA}?erro_nota=documento_tipo`);
+    expect(cenario.enviados).toHaveLength(0);
   });
 
   it("pedido de devolução não usa o total da venda; venda que não responde vira falha, sem guardar; PDF e NFC-e seguem como antes", async () => {
@@ -123,7 +137,7 @@ describe("/notas/[id]/documentos: vNF da NF-e 55 (T8)", () => {
     expect(await destino(POST(pedir(nfe()), contexto))).toBe(`/vendas/${VENDA}?erro_nota=falha`);
     expect(await destino(POST(pedir(new Blob(["%PDF-1.7 fictício"])), contexto))).toBe(`/vendas/${VENDA}?nota=documento_pdf`);
     cenario.nota = { ...cenario.nota, chave_acesso: CHAVE };
-    expect(await destino(POST(pedir(new Blob([`<nfeProc><NFe><infNFe Id="NFe${CHAVE}"></infNFe></NFe></nfeProc>`])), contexto))).toBe(`/vendas/${VENDA}?nota=documento_xml`);
+    expect(await destino(POST(pedir(new Blob([`<NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe Id="NFe${CHAVE}"></infNFe></NFe>`])), contexto))).toBe(`/vendas/${VENDA}?nota=documento_xml`);
     expect(cenario.leuVenda).toBe(1);
     expect(cenario.enviados).toHaveLength(3);
   });

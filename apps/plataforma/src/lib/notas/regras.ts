@@ -16,6 +16,7 @@ export const ERROS_DAS_NOTAS = {
   documento_outra_nota: "Este XML não é desta nota: a chave de acesso dentro dele é outra.",
   documento_valor: "O valor total deste XML (vNF) é diferente do total da venda: o arquivo não foi guardado. Confira a nota no emissor.",
   documento_finalidade: "A finalidade deste XML de NF-e (finNFe) falta, é inválida ou aparece mais de uma vez: o arquivo não foi guardado. Baixe de novo o XML no emissor.",
+  documento_finalidade_fora_fluxo: "Este XML é de uma NF-e de crédito ou de débito (finNFe 5 ou 6), que este fluxo de venda não recebe: o arquivo não foi guardado. Fale com o responsável fiscal.",
   documento_emitente: "O CNPJ do emitente neste XML não é o da chave de acesso: o arquivo não foi guardado. Confira a nota no emissor.",
   protocolo: "Protocolo de autorização inválido: são 15 dígitos.",
   protocolo_outro: "O protocolo digitado é diferente do que está no XML (ou do já registrado nesta nota): confira.",

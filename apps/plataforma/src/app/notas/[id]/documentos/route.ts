@@ -44,14 +44,16 @@ export async function POST(pedido: Request, { params }: { params: Promise<{ id: 
   const documento = (conferido as Extract<typeof conferido, { ok: true }>).documento;
   // T8: XML novo de NF-e 55 precisa de uma finalidade única e válida no ide; o normal (finNFe=1) do pedido de venda
   // (inclusive o B2 do cadastro) confere o vNF com o total da venda antes do Storage. Complementar, ajuste e devolução
-  // (2/3/4), NFC-e, NFS-e e o PDF seguem só com as guardas de antes (sem base de valor validada).
-  const texto = documento.tipo === "xml" ? new TextDecoder("utf-8").decode(bytes) : null; // já conferido como UTF-8 acima
-  const finalidade = texto && ehNfe55(daNota.chave_acesso as string) ? finalidadeDaNfe(texto) : null;
+  // (2/3/4), NFC-e, NFS-e e o PDF seguem só com as guardas de antes (sem base de valor validada). Crédito e débito
+  // (5/6) são reconhecidos, mas este fluxo não os recebe. J06: os campos vêm da leitura estrutural de conferirDocumento.
+  const nfe = (conferido as Extract<typeof conferido, { ok: true }>).nfe;
+  const finalidade = nfe && ehNfe55(daNota.chave_acesso as string) ? finalidadeDaNfe(nfe) : null;
   if (finalidade === "ambigua") volta("erro_nota=documento_finalidade");
-  if (texto && finalidade === "1" && daNota.tipo === "venda") {
+  if (finalidade === "5" || finalidade === "6") volta("erro_nota=documento_finalidade_fora_fluxo");
+  if (nfe && finalidade === "1" && daNota.tipo === "venda") {
     const venda = await supabase.from("vendas").select("total_centavos").eq("id", daNota.venda_id).maybeSingle();
     if (venda.error || typeof venda.data?.total_centavos !== "number") volta("erro_nota=falha");
-    const divergencia = conferirValorDaNfe(texto,daNota.chave_acesso as string, venda.data?.total_centavos as number);
+    const divergencia = conferirValorDaNfe(nfe, daNota.chave_acesso as string, venda.data?.total_centavos as number);
     if (divergencia) volta(`erro_nota=${divergencia}`);
   }
 
