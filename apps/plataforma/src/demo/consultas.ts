@@ -76,7 +76,8 @@ export function desempenhoDe(pessoa: Pessoa, filtroLoja?: string): Desempenho {
     ativacoes: conta("ativacao", true),
     portabilidades: conta("portabilidade", true),
     recargas: conta("recarga", true),
-    assistencias: ORDENS_SERVICO.filter((os) => os.abertaPor === pessoa.id).length,
+    // J14: as OS fictícias seguem o mesmo filtro de loja das vendas (a rede, ou sem filtro, conta todas).
+    assistencias: ORDENS_SERVICO.filter((os) => os.abertaPor === pessoa.id && (filtroLoja === undefined || filtroLoja === REDE || os.loja === filtroLoja)).length,
     porLoja: lojas.map((loja) => {
       const daLoja = vendas.filter((v) => v.loja === loja);
       return { loja, vendido: daLoja.reduce((s, v) => s + v.total, 0), vendas: daLoja.length };

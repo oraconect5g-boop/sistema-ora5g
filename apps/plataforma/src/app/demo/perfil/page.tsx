@@ -12,7 +12,7 @@ export default async function EscolherPerfil() {
   const atual = await perfilAtual();
   return (
     <>
-      <TituloPagina titulo="Escolha o perfil da demonstração" subtitulo="Cada perfil vê telas, números e permissões diferentes, como no sistema real." />
+      <TituloPagina titulo="Escolha o perfil da demonstração" subtitulo="Perfis fictícios: cada um vê telas, números e permissões de exemplo, sem acesso real." />
       <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {(Object.keys(PERFIS) as Perfil[]).map((p) => {
           const dados = PERFIS[p];
