@@ -26,20 +26,27 @@ export function iniciarCenaDoGlobo({ raiz, canvas, tela, L, aCadaQuadro, sinal, 
   if (!hero) return null;
   let coreografia: Coreografia | null = null;
   // T7 (A35): perdido o contexto do WebGL, volta o globo parado (.ora-globo-static aparece sem .ora-webgl) até recarregar.
+  // J09: a falha de uma das texturas cai do mesmo jeito, com o WebGL ainda ativo; o voo não começa e o sinal acende.
   let perdeu = false;
-  canvas.addEventListener("webglcontextlost", () => {
+  let pronto = false;
+  // declarado antes de cair(): uma falha que chegue cedo não esbarra no voo ainda por criar
+  let voo: { quadro(): void; encerrar(): void } | null = null;
+  const cair = () => {
     perdeu = true;
     canvas.classList.remove("is-pronto");
     raiz.classList.remove("ora-webgl");
     voo?.encerrar();
     sinalOra?.pousar(true);
-  }, { signal: sinal });
+  };
+  canvas.addEventListener("webglcontextlost", cair, { signal: sinal });
   const globo = criarGlobo(canvas, {
     leve: tela.celular || (navigator.hardwareConcurrency || 8) <= 4,
     regioes: REGIOES,
     acento: getComputedStyle(raiz).getPropertyValue("--acento").trim(),
+    aoFalhar: cair,
     aoFicarPronto: () => {
       if (perdeu) return;
+      pronto = true;
       canvas.classList.add("is-pronto");
       raiz.classList.add("ora-webgl");
       coreografia?.acender(performance.now() / 1000);
@@ -48,14 +55,15 @@ export function iniciarCenaDoGlobo({ raiz, canvas, tela, L, aCadaQuadro, sinal, 
   globo.medir(tela.w, tela.h);
   const roteiro = criarCoreografia(globo, tela, L, hero, REGIOES, false);
   coreografia = roteiro;
-  const voo = sinalOra ? criarVoo(raiz, globo, roteiro, sinalOra, PONTO_QUE_VOA, tela, L, false) : { quadro() {}, encerrar() {} };
+  voo = sinalOra ? criarVoo(raiz, globo, roteiro, sinalOra, PONTO_QUE_VOA, tela, L, false) : { quadro() {}, encerrar() {} };
   const arrasto = criarArrasto(raiz, roteiro, tela, sinal);
   let visivelAntes = true;
   const tirar = aCadaQuadro((dt, t) => {
     if (perdeu) return;
     arrasto.quadro(dt);
     roteiro.quadro(dt, t);
-    voo.quadro();
+    // o ponto só se solta de um globo que está na tela (as texturas podem levar segundos na rede fria)
+    if (pronto) voo?.quadro();
     // desenha enquanto o globo está na tela e mais um quadro quando ele sai (limpa o canvas)
     const visivel = roteiro.visivel();
     if (visivel || visivelAntes) globo.desenhar();

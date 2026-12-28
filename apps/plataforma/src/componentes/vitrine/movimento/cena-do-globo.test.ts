@@ -7,9 +7,13 @@ const desenhar = vi.fn();
 const vooQuadro = vi.fn();
 const vooEncerrar = vi.fn();
 let pronto: (() => void) | null = null;
+let falhar: (() => void) | null = null;
+let falharJa = false;
 vi.mock("./globo", () => ({
-  criarGlobo: (_c: unknown, op: { aoFicarPronto: () => void }) => {
+  criarGlobo: (_c: unknown, op: { aoFicarPronto: () => void; aoFalhar: () => void }) => {
     pronto = op.aoFicarPronto;
+    falhar = op.aoFalhar;
+    if (falharJa) op.aoFalhar();
     return { medir: () => undefined, desenhar, descartar: () => undefined };
   },
 }));
@@ -38,6 +42,8 @@ let quadro: ((dt: number, t: number) => void) | null;
 beforeEach(() => {
   quadro = null;
   pronto = null;
+  falhar = null;
+  falharJa = false;
   for (const f of [desenhar, vooQuadro, vooEncerrar]) f.mockClear();
   vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "#0af" }));
   vi.stubGlobal("navigator", { hardwareConcurrency: 8 });
@@ -86,5 +92,37 @@ describe("T7: o globo volta ao parado quando o WebGL cai", () => {
     pronto?.();
     expect(raiz.classList.contains("ora-webgl")).toBe(false);
     expect(canvas.classList.contains("is-pronto")).toBe(false);
+  });
+});
+
+describe("J09: as texturas do globo", () => {
+  it("enquanto as texturas não chegam, o voo não começa (o globo ainda não está na tela)", () => {
+    montar();
+    quadro?.(0.016, 1);
+    expect(vooQuadro).not.toHaveBeenCalled();
+  });
+
+  it("uma textura falha com o WebGL ativo: fica o parado, o voo não começa, o sinal acende e nada é desenhado", () => {
+    const { raiz, canvas, sinalOra } = montar();
+    falhar?.();
+    expect(raiz.classList.contains("ora-webgl")).toBe(false);
+    expect(canvas.classList.contains("is-pronto")).toBe(false);
+    expect(sinalOra.pousar).toHaveBeenLastCalledWith(true);
+    quadro?.(0.016, 1);
+    expect(desenhar).not.toHaveBeenCalled();
+    expect(vooQuadro).not.toHaveBeenCalled();
+    // um pronto atrasado depois da falha não liga o ao vivo
+    pronto?.();
+    expect(raiz.classList.contains("ora-webgl")).toBe(false);
+  });
+
+  it("falha avisada ainda dentro da criação do globo: sem erro de voo por criar, e o voo nunca anda", () => {
+    falharJa = true;
+    const { raiz, sinalOra } = montar();
+    expect(sinalOra.pousar).toHaveBeenLastCalledWith(true);
+    quadro?.(0.016, 1);
+    expect(vooQuadro).not.toHaveBeenCalled();
+    expect(desenhar).not.toHaveBeenCalled();
+    expect(raiz.classList.contains("ora-webgl")).toBe(false);
   });
 });

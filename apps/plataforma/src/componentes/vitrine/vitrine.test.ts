@@ -11,7 +11,7 @@ vi.mock("next/font/google", () => ({ Archivo: () => ({ variable: "fonte-vitrine"
 import Inicio from "../../app/page";
 import { ATENDIMENTO } from "./partes";
 import { PONTOS_DO_GLOBO_PARADO, REGIOES } from "./regioes";
-import { Aparelhos, Credito, HeroDaLoja, Modelos } from "./secoes";
+import { Aparelhos, Credito, HeroDaLoja, Modelos, Rodape } from "./secoes";
 
 type Elemento = ReactElement<Record<string, unknown>>;
 // os componentes da vitrine são funções; o Link do Next fica fechado (é um forwardRef, não uma função)
@@ -97,6 +97,15 @@ describe("a home V6 (ONLINE-001)", () => {
     const urls = [...css.matchAll(/url\('(\/vitrine\/[^']+)'\)/g)].map((m) => m[1] ?? "");
     expect(urls).toEqual(["/vitrine/texturas/globo-parado.webp"]);
     for (const url of urls) expect(existsSync(`${publico}${url}`), url).toBe(true);
+  });
+});
+
+describe("o crédito das imagens do globo (J09)", () => {
+  it("o rodapé credita a NASA e o GEBCO em texto lido na tela, sem dizer que o globo é ilustração própria nem sugerir endosso", () => {
+    const legal = texto(Rodape({ demonstracao: false }));
+    expect(legal).toContain("Globo adaptado de imagens da NASA Earth Observatory (Blue Marble, Reto Stöckli) e do GEBCO 2008 (GEBCO/BODC)");
+    expect(legal).toContain("Aparelhos em ilustração própria");
+    expect(legal).not.toMatch(/Globo e aparelhos em ilustração própria|parceri|apoio|endoss|oficial da NASA/i);
   });
 });
 
