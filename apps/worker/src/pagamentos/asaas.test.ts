@@ -11,7 +11,7 @@ import { conferirAutorizacaoPix, conferirInstrucaoPix, conferirAvisoPix, enviarP
 import { transporteHttp } from "../connect/transporte.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { bancoPixCarteira } from "../supabase.ts";
-import { centavosDe, ClienteAsaas, EVENTOS_DO_AVISO, lerPagamentoDaAsaas, situacaoDaAsaas } from "./asaas.ts";
+import { centavosDe, ClienteAsaas, EVENTOS_DO_AVISO, lerPagamentoDaAsaas, MOTIVO_DA_PROCURA, situacaoDaAsaas } from "./asaas.ts";
 
 const CHAVE = "$aact_hmlg_000000000000ChaveFicticiaDoTeste";
 type Pedido = { metodo: string; caminho: string; cabecalhos: IncomingMessage["headers"]; corpo: unknown };
@@ -117,17 +117,7 @@ describe("o link de pagamento (PAY-014a)", () => {
     expect(await semConexao.criarLink(LINK)).toMatchObject({ tipo: "falha", motivo: expect.stringContaining("sem conexão com a Asaas") });
   });
 
-  it("procura pelo identificador (o link removido não conta); desativa com active falso (o que a Asaas não acha conta como desativado)", async () => {
-    responder = json(200, { object: "list", hasMore: false, data: [
-      { id: "lnk_velho", url: "https://sandbox.asaas.com/c/1", externalReference: LINK.referencia, deleted: true },
-      { id: "lnk_certo", url: "https://sandbox.asaas.com/c/2", externalReference: LINK.referencia, deleted: false },
-    ] });
-    expect(await cliente().procurarLink(LINK.referencia)).toEqual({ id: "lnk_certo", url: "https://sandbox.asaas.com/c/2" });
-    expect(recebidos[0]).toMatchObject({ metodo: "GET", caminho: `/v3/paymentLinks?externalReference=${LINK.referencia}&limit=10` });
-    responder = json(200, { object: "list", data: [] });
-    expect(await cliente().procurarLink(LINK.referencia)).toBeNull();
-    responder = json(503, {});
-    expect(await cliente().procurarLink(LINK.referencia)).toBe("falha");
+  it("desativa com active falso (o que a Asaas não acha conta como desativado)", async () => {
     responder = json(200, { id: "lnk_certo", active: false });
     expect(await cliente().desativarLink("lnk_certo")).toBe(true);
     expect(recebidos.at(-1)).toMatchObject({ metodo: "PUT", caminho: "/v3/paymentLinks/lnk_certo", corpo: { active: false } });
@@ -136,6 +126,117 @@ describe("o link de pagamento (PAY-014a)", () => {
     responder = json(500, {});
     expect(await cliente().desativarLink("lnk_certo")).toBe(false);
     expect(await cliente().desativarLink("../x")).toBe(false);
+  });
+});
+
+describe("a procura do link pela referência, lida inteira (PAY-014, 015b e 015c)", () => {
+  const ref = LINK.referencia;
+  const exato = (id: string, extra: Record<string, unknown> = {}) =>
+    ({ id, url: `https://sandbox.asaas.com/c/${id}`, externalReference: ref, active: true, deleted: false, ...extra });
+  const outro = (id: string) => ({ id, url: `https://sandbox.asaas.com/c/${id}`, externalReference: "outra-referencia", active: true, deleted: false });
+  /** Responde cada página pelo offset pedido: `paginas[offset / 100]`, com o envelope que o teste quiser. */
+  const porPagina = (paginas: Record<string, unknown>[]) => (req: IncomingMessage, res: ServerResponse) => {
+    const offset = Number(new URL(req.url ?? "", "http://x").searchParams.get("offset"));
+    json(200, paginas[offset / 100] ?? { object: "list", hasMore: false, totalCount: 0, data: [] })(req, res);
+  };
+  const cheia = (pagina: number, total: number, extra: unknown[] = []) =>
+    ({ object: "list", hasMore: true, totalCount: total, limit: 100, offset: pagina * 100,
+      data: [...extra, ...Array.from({ length: 100 - extra.length }, (_, i) => outro(`lnk_p${pagina}_${i}`))] });
+
+  it("um link só, ativo: reutiliza; o pedido leva includeDeleted, limit 100 e offset", async () => {
+    responder = json(200, { object: "list", hasMore: false, totalCount: 2, limit: 100, offset: 0, data: [outro("lnk_outro"), exato("lnk_certo")] });
+    expect(await cliente().procurarLink(ref)).toEqual({ id: "lnk_certo", url: "https://sandbox.asaas.com/c/lnk_certo" });
+    expect(recebidos.map((p) => [p.metodo, p.caminho])).toEqual([["GET", `/v3/paymentLinks?externalReference=${ref}&includeDeleted=true&limit=100&offset=0`]]);
+  });
+
+  it("nenhum exato em todas as páginas: nulo (só então cria); o exato numa página posterior é achado", async () => {
+    responder = porPagina([cheia(0, 150), { object: "list", hasMore: false, totalCount: 150, data: Array.from({ length: 50 }, (_, i) => outro(`lnk_f${i}`)) }]);
+    expect(await cliente().procurarLink(ref)).toBeNull();
+    expect(recebidos).toHaveLength(2);
+    recebidos.length = 0;
+    responder = porPagina([cheia(0, 101), { object: "list", hasMore: false, totalCount: 101, data: [exato("lnk_depois")] }]);
+    expect(await cliente().procurarLink(ref)).toEqual({ id: "lnk_depois", url: "https://sandbox.asaas.com/c/lnk_depois" });
+    expect(recebidos.map((p) => p.caminho.endsWith("offset=100"))).toEqual([false, true]);
+  });
+
+  it("exato apagado, inativo, sem o campo, com URL fora da forma, ou dois exatos: ambíguo (não cria)", async () => {
+    for (const [nome, data] of [
+      ["apagado", [exato("lnk_a", { deleted: true })]],
+      ["inativo", [exato("lnk_a", { active: false })]],
+      ["sem deleted", [exato("lnk_a", { deleted: undefined })]],
+      ["sem active", [exato("lnk_a", { active: undefined })]],
+      ["URL insegura", [exato("lnk_a", { url: "http://inseguro.invalid/c/1" })]],
+      ["dois exatos", [exato("lnk_a"), exato("lnk_b")]],
+      ["um válido e um apagado", [exato("lnk_a"), exato("lnk_b", { deleted: true })]],
+    ] as const) {
+      responder = json(200, { object: "list", hasMore: false, totalCount: data.length, data });
+      expect(await cliente().procurarLink(ref), nome).toBe("ambiguo");
+    }
+    // dois exatos em páginas diferentes também
+    responder = porPagina([cheia(0, 101, [exato("lnk_a")]), { object: "list", hasMore: false, totalCount: 101, data: [exato("lnk_b")] }]);
+    expect(await cliente().procurarLink(ref)).toBe("ambiguo");
+  });
+
+  it("leitura incompleta ou fora da forma: falha (nunca nulo)", async () => {
+    const casos: [string, (req: IncomingMessage, res: ServerResponse) => void][] = [
+      ["HTTP 503", json(503, {})],
+      ["sem data", json(200, { object: "list", hasMore: false, totalCount: 0 })],
+      ["sem hasMore", json(200, { object: "list", totalCount: 0, data: [] })],
+      ["hasMore texto", json(200, { object: "list", hasMore: "false", totalCount: 0, data: [] })],
+      ["sem totalCount", json(200, { object: "list", hasMore: false, data: [] })],
+      ["totalCount maior que o lido", json(200, { object: "list", hasMore: false, totalCount: 3, data: [outro("lnk_1")] })],
+      ["offset errado", json(200, { object: "list", hasMore: false, totalCount: 0, offset: 100, data: [] })],
+      ["limit errado", json(200, { object: "list", hasMore: false, totalCount: 0, limit: 10, data: [] })],
+      ["item sem id", json(200, { object: "list", hasMore: false, totalCount: 1, data: [{ externalReference: ref }] })],
+      ["item que não é objeto", json(200, { object: "list", hasMore: false, totalCount: 1, data: ["lnk_1"] })],
+      ["ID repetido na página", json(200, { object: "list", hasMore: false, totalCount: 2, data: [outro("lnk_1"), outro("lnk_1")] })],
+      ["página do meio vazia", porPagina([cheia(0, 250), { object: "list", hasMore: true, totalCount: 250, data: [] }])],
+      ["página do meio curta", porPagina([cheia(0, 250), { object: "list", hasMore: true, totalCount: 250, data: [outro("lnk_x")] }])],
+      ["totalCount muda", porPagina([cheia(0, 150), { object: "list", hasMore: false, totalCount: 151, data: Array.from({ length: 51 }, (_, i) => outro(`lnk_m${i}`)) }])],
+      ["ID repetido entre páginas", porPagina([cheia(0, 101), { object: "list", hasMore: false, totalCount: 101, data: [outro("lnk_p0_0")] }])],
+    ];
+    for (const [nome, resposta] of casos) {
+      responder = resposta;
+      expect(await cliente().procurarLink(ref), nome).toBe("falha");
+    }
+  });
+
+  it("lista vazia e completa (totalCount 0, sem mais): nulo", async () => {
+    responder = json(200, { object: "list", hasMore: false, totalCount: 0, limit: 100, offset: 0, data: [] });
+    expect(await cliente().procurarLink(ref)).toBeNull();
+  });
+
+  it("referência ausente, nula, numérica, vazia ou só espaços num item: falha (não conta como de outro pedido)", async () => {
+    for (const [nome, item] of [
+      ["ausente", { id: "lnk_a", url: "https://sandbox.asaas.com/c/a", active: true, deleted: false }],
+      ["nula", { ...outro("lnk_a"), externalReference: null }],
+      ["número", { ...outro("lnk_a"), externalReference: 123 }],
+      ["vazia", { ...outro("lnk_a"), externalReference: "" }],
+      ["só espaços", { ...outro("lnk_a"), externalReference: "   " }],
+    ] as const) {
+      responder = json(200, { object: "list", hasMore: false, totalCount: 1, data: [item] });
+      expect(await cliente().procurarLink(ref), nome).toBe("falha");
+    }
+  });
+
+  it("falha HTTP numa página do meio: falha, mesmo com a primeira cheia e sem o exato", async () => {
+    responder = (req, res) => {
+      const offset = new URL(req.url ?? "", "http://x").searchParams.get("offset");
+      json(offset === "0" ? 200 : 503, offset === "0" ? cheia(0, 150) : {})(req, res);
+    };
+    expect(await cliente().procurarLink(ref)).toBe("falha");
+    expect(recebidos).toHaveLength(2);
+  });
+
+  it("os motivos cabem no que o banco guarda (120 caracteres) e a falha diz que a consulta ficou inconclusiva", () => {
+    for (const motivo of Object.values(MOTIVO_DA_PROCURA)) expect(motivo.length, motivo).toBeLessThanOrEqual(120);
+    expect(MOTIVO_DA_PROCURA.falha).toContain("inconclusiva");
+  });
+
+  it("cinco páginas cheias e ainda hasMore: falha (o teto não vira ausência)", async () => {
+    responder = porPagina(Array.from({ length: 6 }, (_, p) => cheia(p, 1_000)));
+    expect(await cliente().procurarLink(ref)).toBe("falha");
+    expect(recebidos).toHaveLength(5);
   });
 });
 

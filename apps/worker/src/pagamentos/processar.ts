@@ -10,7 +10,7 @@
 import { ehEventoDeAutorizacaoPix, ehEventoDeInstrucaoPix } from "@ora5g/dominio/pix-automatico";
 import { createHash, randomBytes } from "node:crypto";
 
-import type { AmbienteDaAsaas, ClienteAsaas, ConsultaDaAsaas } from "./asaas.ts";
+import { MOTIVO_DA_PROCURA, type AmbienteDaAsaas, type ClienteAsaas, type ConsultaDaAsaas } from "./asaas.ts";
 
 export type ConfiguracaoDoPagamento = { ligado: boolean; ambiente: string | null; webhook_id: string | null };
 export type PagamentoACriar = { id: string; valor_centavos: number; tentativa: number; codigo: string; vence_em: string };
@@ -72,8 +72,9 @@ export async function criarLinks(banco: BancoDosPagamentos, asaas: Asaas, endere
   for (const item of await banco.aCriar(limite)) {
     if (item.tentativa > 1) {
       const achado = await asaas.procurarLink(item.id);
-      if (achado === "falha") {
-        await banco.criacaoFalhou(item.id, "a Asaas não respondeu a procura do link", false);
+      // Leitura incompleta ou link ambíguo: volta para a fila, sem criar outro.
+      if (achado === "falha" || achado === "ambiguo") {
+        await banco.criacaoFalhou(item.id, MOTIVO_DA_PROCURA[achado], false);
         resumo.falhas += 1;
         continue;
       }

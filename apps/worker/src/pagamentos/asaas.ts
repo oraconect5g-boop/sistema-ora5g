@@ -156,8 +156,34 @@ const cartaoDe = (x: Record<string, unknown>) => {
 export type ConsultaDoCartao =
   | { situacao: "pago" | "estornado"; id_no_provedor: string; valor_centavos: number; cartao_final: string | null; cartao_bandeira: string | null }
   | { situacao: "nenhum" | "desconhecida" };
-/** PAY-015b: até 5 páginas de 100 cobranças de cartão por leitura; passou disso, a leitura falha (pela metade esconderia o pago). */
+/**
+ * PAY-015b: até 5 páginas de 100 por leitura (as cobranças de cartão e a procura do link); passou disso, a leitura falha
+ * (pela metade esconderia o pago, ou o link já criado).
+ */
 export const PAGINAS_DE_COBRANCAS = 5;
+
+/**
+ * A página de uma lista da Asaas lida inteira (PAY-015b): hasMore booleano, totalCount inteiro e estável entre as páginas,
+ * offset e limit iguais aos pedidos quando vierem, e a cobertura exata (cheia enquanto há mais; nada além do total).
+ */
+function paginaInteira(c: Record<string, unknown>, quantos: number, offset: number, limite: number, total: number | undefined): boolean {
+  return typeof c.hasMore === "boolean" && typeof c.totalCount === "number" &&
+    Number.isSafeInteger(c.totalCount) && c.totalCount >= 0 &&
+    (total === undefined || total === c.totalCount) &&
+    (c.offset === undefined || c.offset === offset) && (c.limit === undefined || c.limit === limite) &&
+    quantos <= limite && offset + quantos <= c.totalCount &&
+    c.hasMore === (offset + quantos < c.totalCount) &&
+    (!c.hasMore || quantos === limite);
+}
+
+/**
+ * O motivo que fica na fila quando a procura do link não deixa criar (nenhum dos dois cria outro link). O banco guarda até
+ * 120 caracteres (left(..., 120) nas três funções de criação falha).
+ */
+export const MOTIVO_DA_PROCURA = {
+  falha: "a consulta do link na Asaas ficou inconclusiva (sem resposta, lista incompleta ou fora da forma)",
+  ambiguo: "a procura achou um link apagado, inativo, fora da forma ou mais de um: conferir na Asaas",
+} as const;
 const COPIA_E_COLA = /^[ -~]{20,600}$/;
 const BASE64 = /^[A-Za-z0-9+/=]+$/;
 
@@ -356,16 +382,40 @@ export class ClienteAsaas {
     return { tipo: "criado", link: { id: c.id, url: c.url } };
   }
 
-  /** O link de um pagamento nosso, pelo externalReference (depois de um resultado desconhecido). Nulo: a Asaas não tem. */
-  async procurarLink(referencia: string): Promise<LinkDaAsaas | null | "falha"> {
-    const r = await this.pedir("GET", `/paymentLinks?externalReference=${encodeURIComponent(referencia)}&limit=10`);
-    const c = corpoDe(r);
-    if (r.tipo !== "resposta" || r.status !== 200 || !c || !Array.isArray(c.data)) return "falha";
-    for (const item of c.data as Record<string, unknown>[]) {
-      if (item && item.externalReference === referencia && item.deleted !== true && typeof item.id === "string" && ID.test(item.id)
-        && typeof item.url === "string" && URL_SEGURA.test(item.url)) return { id: item.id, url: item.url };
+  /**
+   * O link de um pagamento nosso, pelo externalReference (depois de um resultado desconhecido), lido inteiro como as cobranças
+   * de cartão: GET /paymentLinks com includeDeleted (o apagado também aparece), página por página, com o envelope conferido
+   * (paginaInteira) e IDs únicos. Nulo só quando a leitura completa prova que não há link com a referência EXATA. Um só,
+   * ativo, não apagado e na forma: é ele. Um exato apagado, inativo ou fora da forma, ou mais de um: "ambiguo". Qualquer
+   * lacuna da leitura (HTTP, página fora da forma, ID repetido, referência ausente ou fora da forma, mais de 5 páginas):
+   * "falha". Nos dois, nada de criar outro.
+   */
+  async procurarLink(referencia: string): Promise<LinkDaAsaas | null | "falha" | "ambiguo"> {
+    const vistos = new Set<string>();
+    const exatos: Record<string, unknown>[] = [];
+    let total: number | undefined;
+    const limite = 100;
+    for (let pagina = 0; pagina < PAGINAS_DE_COBRANCAS; pagina++) {
+      const offset = pagina * limite;
+      const r = await this.pedir("GET", `/paymentLinks?externalReference=${encodeURIComponent(referencia)}&includeDeleted=true&limit=${limite}&offset=${offset}`);
+      const c = corpoDe(r);
+      if (r.tipo !== "resposta" || r.status !== 200 || !c || !Array.isArray(c.data) || !paginaInteira(c, c.data.length, offset, limite, total)) return "falha";
+      total = c.totalCount as number;
+      for (const item of c.data as unknown[]) {
+        if (!ehObjeto(item) || typeof item.id !== "string" || !ID.test(item.id) || vistos.has(item.id)) return "falha";
+        // A referência é texto na resposta da Asaas: ausente, nula, vazia (ou só espaços) ou de outro tipo não vira "de outro pedido".
+        if (typeof item.externalReference !== "string" || item.externalReference.trim() === "") return "falha";
+        vistos.add(item.id);
+        if (item.externalReference === referencia) exatos.push(item);
+      }
+      if (c.hasMore) continue;
+      if (vistos.size !== total) return "falha";
+      const [unico] = exatos;
+      if (!unico) return null;
+      if (exatos.length > 1 || unico.deleted !== false || unico.active !== true || typeof unico.url !== "string" || !URL_SEGURA.test(unico.url)) return "ambiguo";
+      return { id: unico.id as string, url: unico.url };
     }
-    return null;
+    return "falha";
   }
 
   /** Desativa o link (o pedido cancelado ou vencido sem pagamento). O link que a Asaas não acha conta como desativado. */
@@ -502,15 +552,8 @@ export class ClienteAsaas {
       const offset = pagina * limite;
       const r = await this.pedir("GET", `/payments?billingType=CREDIT_CARD&dateCreated%5Bge%5D=${dia}&limit=${limite}&offset=${offset}`);
       const c = corpoDe(r);
-      if (r.tipo !== "resposta" || r.status !== 200 || !c || !Array.isArray(c.data)) return "falha";
-      if (typeof c.hasMore !== "boolean" || typeof c.totalCount !== "number" ||
-          !Number.isSafeInteger(c.totalCount) || c.totalCount < 0 ||
-          (total !== undefined && total !== c.totalCount) ||
-          (c.offset !== undefined && c.offset !== offset) || (c.limit !== undefined && c.limit !== limite) ||
-          c.data.length > limite || offset + c.data.length > c.totalCount ||
-          c.hasMore !== (offset + c.data.length < c.totalCount) ||
-          (c.hasMore && c.data.length !== limite)) return "falha";
-      total = c.totalCount;
+      if (r.tipo !== "resposta" || r.status !== 200 || !c || !Array.isArray(c.data) || !paginaInteira(c, c.data.length, offset, limite, total)) return "falha";
+      total = c.totalCount as number;
       for (const item of c.data as unknown[]) {
         if (!item || typeof item !== "object" || Array.isArray(item)) return "falha";
         const x = item as Record<string, unknown>;

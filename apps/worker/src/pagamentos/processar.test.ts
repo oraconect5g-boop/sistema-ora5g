@@ -2,7 +2,7 @@
 // decide a situação é o banco: packages/banco/src/pagamento-pelo-site.test.ts. Dados fictícios.
 import { describe, expect, it } from "vitest";
 
-import type { ConsultaDaAsaas, ResultadoDoLink } from "./asaas.ts";
+import { MOTIVO_DA_PROCURA, type ConsultaDaAsaas, type ResultadoDoLink } from "./asaas.ts";
 import {
   criarLinks, desativarLinks, impressaoDo, ligarSeFaltar, processarAvisos, RESUMO_VAZIO,
   type Asaas, type AvisoAProcessar, type BancoDosPagamentos, type PagamentoACriar,
@@ -12,7 +12,7 @@ type Chamada = [string, ...unknown[]];
 function simulados(estado: {
   config?: { ligado: boolean; ambiente: string | null; webhook_id: string | null };
   aCriar?: PagamentoACriar[]; avisos?: AvisoAProcessar[]; aDesativar?: { id: string; link: string }[];
-  criar?: ResultadoDoLink; procurar?: { id: string; url: string } | null | "falha"; consultar?: ConsultaDaAsaas | null | "falha";
+  criar?: ResultadoDoLink; procurar?: { id: string; url: string } | null | "falha" | "ambiguo"; consultar?: ConsultaDaAsaas | null | "falha";
   registrar?: { id: string } | { falha: string }; desativar?: boolean;
 }) {
   const chamadas: Chamada[] = [];
@@ -123,10 +123,18 @@ describe("criar os links (PAY-014a)", () => {
     expect(s.chamadas).toEqual([["procurarLink", ITEM.id], ["linkRegistrado", ITEM.id, "lnk_achado", "https://sandbox.asaas.com/c/9"]]);
     s = simulados({ aCriar: [{ ...ITEM, tentativa: 3 }], procurar: "falha" });
     await criarLinks(s.banco, s.asaas, SITE, { ...RESUMO_VAZIO });
-    expect(s.chamadas).toEqual([["procurarLink", ITEM.id], ["criacaoFalhou", ITEM.id, "a Asaas não respondeu a procura do link", false]]);
+    expect(s.chamadas).toEqual([["procurarLink", ITEM.id], ["criacaoFalhou", ITEM.id, MOTIVO_DA_PROCURA.falha, false]]);
     s = simulados({ aCriar: [{ ...ITEM, tentativa: 2 }], procurar: null });
     await criarLinks(s.banco, s.asaas, SITE, { ...RESUMO_VAZIO });
     expect(s.chamadas.map((c) => c[0])).toEqual(["procurarLink", "criarLink", "linkRegistrado"]);
+  });
+
+  it("P0: link ambíguo na procura (apagado, inativo, fora da forma ou mais de um): volta para a fila com o motivo, sem POST", async () => {
+    const s = simulados({ aCriar: [{ ...ITEM, tentativa: 2 }], procurar: "ambiguo" });
+    const resumo = { ...RESUMO_VAZIO };
+    await criarLinks(s.banco, s.asaas, SITE, resumo);
+    expect(s.chamadas).toEqual([["procurarLink", ITEM.id], ["criacaoFalhou", ITEM.id, MOTIVO_DA_PROCURA.ambiguo, false]]);
+    expect(resumo).toMatchObject({ criados: 0, achados: 0, falhas: 1 });
   });
 
   it("a recusa para de vez; a falha e o resultado desconhecido voltam para a fila", async () => {

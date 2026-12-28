@@ -9,7 +9,7 @@
 //      que a venda desistiu só vira cancelado depois do ACK da desativação e de uma leitura completa nova sem cobrança dele;
 //   4. desativar na Asaas os links cancelados e os vencidos.
 // Log só com contagens: nada de link, valor, cartão ou chave.
-import type { ClienteAsaas, CobrancaDeCartao, ConsultaDoCartao } from "./asaas.ts";
+import { MOTIVO_DA_PROCURA, type ClienteAsaas, type CobrancaDeCartao, type ConsultaDoCartao } from "./asaas.ts";
 
 export type LinkDoCartaoACriar = { id: string; valor_centavos: number; tentativa: number; venda_numero: number; validade_segundos: number };
 export type LinkDoCartaoAConferir = { id: string; link_id: string; valor_centavos: number; situacao: string; desde: string };
@@ -61,8 +61,9 @@ export async function criarLinksDoCartao(banco: BancoDoCartao, asaas: AsaasDoCar
     // Depois de uma tentativa sem resposta clara, o link pode ter sido criado: procura antes de criar de novo.
     if (item.tentativa > 1) {
       const achado = await asaas.procurarLink(item.id);
-      if (achado === "falha") {
-        await banco.cartaoCriacaoFalhou(item.id, "a Asaas não respondeu a procura do link", false);
+      // Leitura incompleta ou link ambíguo: volta para a fila, sem criar outro.
+      if (achado === "falha" || achado === "ambiguo") {
+        await banco.cartaoCriacaoFalhou(item.id, MOTIVO_DA_PROCURA[achado], false);
         resumo.links_falhas += 1;
         continue;
       }

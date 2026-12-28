@@ -3,11 +3,11 @@
 // caminho de verdade (o banco com as migrations e o transporte HTTP) está em ponta-a-ponta.test.ts. Links FICTÍCIOS.
 import { describe, expect, it } from "vitest";
 
-import type { CobrancaDeCartao, LinkDaAsaas, ResultadoDoLink } from "./asaas.ts";
+import { MOTIVO_DA_PROCURA, type CobrancaDeCartao, type LinkDaAsaas, type ResultadoDoLink } from "./asaas.ts";
 import { consultaDoLink, diaSeguinte, rodadaDoCartao, situacaoDoCartao, type AsaasDoCartao, type BancoDoCartao, type LinkDoCartaoAConferir,
   type LinkDoCartaoACriar } from "./cartao.ts";
 
-function simulados(p: { aCriar?: LinkDoCartaoACriar[]; achado?: (LinkDaAsaas | null | "falha")[]; criar?: ResultadoDoLink[]; aConferir?: LinkDoCartaoAConferir[];
+function simulados(p: { aCriar?: LinkDoCartaoACriar[]; achado?: (LinkDaAsaas | null | "falha" | "ambiguo")[]; criar?: ResultadoDoLink[]; aConferir?: LinkDoCartaoAConferir[];
   cobrancas?: (CobrancaDeCartao[] | "falha")[]; resultados?: string[]; aDesativar?: { id: string; link_id: string }[]; desativar?: boolean[] }) {
   const chamadas: unknown[][] = [];
   const banco: BancoDoCartao = {
@@ -76,7 +76,23 @@ describe("o cartão do caixa no worker (PAY-015b)", () => {
       ["falhou", "c4"],
     ]);
     expect(s.chamadas.find((c) => c[0] === "falhou" && c[1] === "c4")).toEqual(["falhou", "c4", "a Asaas respondeu 400", true]);
-    expect(s.chamadas.find((c) => c[0] === "falhou" && c[1] === "c3")).toEqual(["falhou", "c3", "a Asaas não respondeu a procura do link", false]);
+    expect(s.chamadas.find((c) => c[0] === "falhou" && c[1] === "c3")).toEqual(["falhou", "c3", MOTIVO_DA_PROCURA.falha, false]);
+  });
+
+  it("P0: procura ambígua ou incompleta não cria link; ausência provada cria", async () => {
+    const item = (id: string): LinkDoCartaoACriar => ({ id, valor_centavos: 7_900, tentativa: 2, venda_numero: 12, validade_segundos: 1_800 });
+    const s = simulados({
+      aCriar: [item("c1"), item("c2"), item("c3")],
+      achado: ["ambiguo", "falha", null],
+      criar: [{ tipo: "criado", link: { id: "lnk_novo", url: "https://sandbox.asaas.invalid/c/lnk_novo" } }],
+    });
+    const r = await rodadaDoCartao(s.banco, s.asaas);
+    expect(r).toMatchObject({ links_criados: 1, links_falhas: 2 });
+    expect(s.chamadas.filter((c) => ["procurar", "falhou", "criarLink", "registrar"].includes(c[0] as string)).map((c) => c.slice(0, 4))).toEqual([
+      ["procurar", "c1"], ["falhou", "c1", MOTIVO_DA_PROCURA.ambiguo, false],
+      ["procurar", "c2"], ["falhou", "c2", MOTIVO_DA_PROCURA.falha, false],
+      ["procurar", "c3"], ["criarLink", expect.objectContaining({ referencia: "c3" })], ["registrar", "c3", "lnk_novo", "https://sandbox.asaas.invalid/c/lnk_novo"],
+    ]);
   });
 
   it("conferir: uma leitura das cobranças por rodada, desde o dia mais antigo do lote; sem resposta, nada é aplicado; a desistência sem pagamento desativa o link", async () => {
