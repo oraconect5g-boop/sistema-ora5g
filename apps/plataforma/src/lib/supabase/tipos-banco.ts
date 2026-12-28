@@ -4588,6 +4588,7 @@ export type Database = {
           contado_em: string | null
           contado_por: string | null
           contado_quantidade: number | null
+          contado_sob_trava: boolean
           contados: string[] | null
           encontrados_fora: string[] | null
           inventario_id: string
@@ -4605,6 +4606,7 @@ export type Database = {
           contado_em?: string | null
           contado_por?: string | null
           contado_quantidade?: number | null
+          contado_sob_trava?: boolean
           contados?: string[] | null
           encontrados_fora?: string[] | null
           inventario_id: string
@@ -4621,6 +4623,7 @@ export type Database = {
           contado_em?: string | null
           contado_por?: string | null
           contado_quantidade?: number | null
+          contado_sob_trava?: boolean
           contados?: string[] | null
           encontrados_fora?: string[] | null
           inventario_id?: string
