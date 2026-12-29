@@ -82,8 +82,9 @@ export default async function Metas({ searchParams }: { searchParams: Promise<Pa
     // O fechamento (L9b) só existe para o mês que terminou: a gestão lê o da loja; o vendedor, a própria linha.
     fase === "passado" ? consultarFechamento(supabase, mes, loja.id, gestao ? undefined : usuario.id) : Promise.resolve(null),
   ]);
-  // O extrato do vendedor (L9a): o mês e a loja escolhidos vão junto; o próprio vendedor não precisa dizer quem é.
-  const enderecoDoExtrato = (vendedor: string | null) => endereco("/metas/extrato", { mes: mesNoEndereco, loja: lojaNoEndereco, vendedor });
+  // O extrato do vendedor (L9a) conserva o mês exibido, mesmo sem escolha explícita e após a virada.
+  // A loja escolhida vai junto; o próprio vendedor não precisa dizer quem é.
+  const enderecoDoExtrato = (vendedor: string | null) => endereco("/metas/extrato", { mes: mes.slice(0, 7), loja: lojaNoEndereco, vendedor });
   // O fechamento (L9b) é de quem confere ou aprova: no mês que terminou, o dele; nos outros, o do mês passado.
   const enderecoDoFechamento = permissoes.has("bonus.conferir") || permissoes.has("bonus.aprovar")
     ? endereco("/metas/fechamento", { mes: fase === "passado" ? mes.slice(0, 7) : null, loja: lojaNoEndereco }) : null;

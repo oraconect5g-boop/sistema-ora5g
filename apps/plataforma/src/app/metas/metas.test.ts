@@ -54,6 +54,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
 }));
 
 import { PainelDasLojas } from "../../componentes/paineis-de-vendas";
+import { gerarCsvEmSecoes, type SecaoCsv } from "../../lib/csv";
 import { definirMetas } from "./acoes";
 import ExtratoDoBonus from "./extrato/page";
 import Metas from "./page";
@@ -437,6 +438,46 @@ describe("/metas, bônus por meta (L9a)", () => {
     expect((await pagina()).doTipo("input")).toContainEqual(expect.objectContaining({ name: "mes", defaultValue: "2026-12" }));
   });
 
+  it.each([
+    { perfil: "Dono", permissoes: DONO, loja: OUTRA, vendedor: BETO, proprio: false },
+    { perfil: "gerente", permissoes: GERENTE, loja: LOJA, vendedor: BETO, proprio: false },
+    { perfil: "vendedor", permissoes: ["metas.ver_propria", "venda.registrar"], loja: LOJA, vendedor: ANA, proprio: true },
+  ])("$perfil: extrato conserva dezembro padrão aberto antes da virada do ano e exporta os mesmos fatos depois", async ({ permissoes, loja, vendedor, proprio }) => {
+    vi.setSystemTime(new Date("2027-01-01T02:59:00Z"));
+    cenario.permissoes = new Set(permissoes);
+    cenario.respostas.metas_painel = { data: { ...PAINEL, mes: "2026-12-01", dias_no_mes: 31, dias_decorridos: 31, ...(proprio ? { loja: null, vendedores: [PAINEL.vendedores[0]] } : {}) }, error: null };
+    cenario.respostas.bonus_do_mes = { data: { ...BONUS, mes: "2026-12-01", vendedores: proprio ? [BONUS.vendedores[1]] : BONUS.vendedores }, error: null };
+    const efeito = { vendido_liquido: 7_900, aparelhos: 0, chips: 0, acessorios: 7_900, connect: 0 };
+    cenario.respostas.extrato_do_vendedor = { data: {
+      mes: "2026-12-01", regra_contagem: 1, unidade_id: loja, vendedor_id: vendedor, quantidade: 1, totais: efeito,
+      linhas: [{ tipo: "venda", quando: "2027-01-01T02:58:00Z", venda: 42, devolucao: null, operacao: null, servico: null, ...efeito }],
+    }, error: null };
+    const dezembro = await pagina({ loja: OUTRA });
+    expect(dezembro.chamadas("metas_painel")).toEqual([{ p_mes: "2026-12-01", p_unidade: loja }]);
+    const ir = links(dezembro).find((href) => href.startsWith("/metas/extrato") && (proprio || href.includes(`vendedor=${vendedor}`)));
+    expect(ir).toBe(`/metas/extrato?mes=2026-12${loja === OUTRA ? `&loja=${OUTRA}` : ""}${proprio ? "" : `&vendedor=${vendedor}`}`);
+    const parametros = (href: string) => Object.fromEntries(new URL(href, "https://exemplo.invalid").searchParams);
+
+    vi.setSystemTime(new Date("2027-01-01T03:00:00Z"));
+    cenario.chamadas = [];
+    const extrato = ler(await ExtratoDoBonus({ searchParams: Promise.resolve(parametros(ir!)) }));
+    expect(cenario.chamadas.filter((c) => c.nome === "extrato_do_vendedor").map((c) => c.argumentos)).toEqual([{ p_mes: "2026-12-01", p_unidade: loja, p_vendedor: vendedor }]);
+    expect(extrato.doTipo("TituloPagina")[0]?.subtitulo).toContain("dezembro de 2026");
+    const planilha = extrato.doTipo("ExportarPlanilha")[0] as { nomeArquivo: string; secoes: SecaoCsv[] };
+    expect(planilha.nomeArquivo).toMatch(/^extrato-do-bonus-2026-12-/);
+    expect(gerarCsvEmSecoes(planilha.secoes)).toContain("31/12/2026 23:58;Venda nº 42;79,00;0;0;79,00;0");
+    expect(gerarCsvEmSecoes(planilha.secoes)).toContain("Total do mês;;79,00;0;0;79,00;0");
+    const voltar = links(extrato).find((href) => href.startsWith("/metas?"));
+    expect(voltar).toBe(`/metas?mes=2026-12${loja === OUTRA ? `&loja=${OUTRA}` : ""}`);
+    expect((await pagina(parametros(voltar!))).doTipo("input")).toContainEqual(expect.objectContaining({ name: "mes", defaultValue: "2026-12" }));
+    // Sem filtro explícito, uma nova abertura acompanha o calendário; a evidência aberta não.
+    cenario.chamadas = [];
+    cenario.respostas.metas_painel = { data: { ...PAINEL, mes: "2027-01-01", dias_no_mes: 31, dias_decorridos: 1 }, error: null };
+    const janeiro = await pagina({ loja: OUTRA });
+    expect(janeiro.chamadas("metas_painel")).toEqual([{ p_mes: "2027-01-01", p_unidade: loja }]);
+    expect(janeiro.doTipo("input")).toContainEqual(expect.objectContaining({ name: "mes", defaultValue: "2027-01" }));
+  });
+
   it("a gestão: o bônus de cada vendedor, do maior para o menor, com as faixas que valem e o link do extrato", async () => {
     const p = await pagina();
     expect(p.chamadas("bonus_do_mes")).toEqual([{ p_mes: "2026-11-01", p_unidade: LOJA }]);
@@ -449,7 +490,7 @@ describe("/metas, bônus por meta (L9a)", () => {
     expect(c.visivel).toContain("Beto (teste) sem meta sem meta R$ 0,00 Extrato");
     expect(c.doTipo("Tabela")[0]).toMatchObject({ colunas: ["Vendedor", "Vendido líquido", "Ora Connect", "Bônus", ""] });
     // No celular, a lista; do sm em diante, a tabela: os dois com o extrato de cada um.
-    expect(links(c)).toEqual([`/metas/extrato?vendedor=${ANA}`, `/metas/extrato?vendedor=${BETO}`, `/metas/extrato?vendedor=${ANA}`, `/metas/extrato?vendedor=${BETO}`]);
+    expect(links(c)).toEqual([`/metas/extrato?mes=2026-11&vendedor=${ANA}`, `/metas/extrato?mes=2026-11&vendedor=${BETO}`, `/metas/extrato?mes=2026-11&vendedor=${ANA}`, `/metas/extrato?mes=2026-11&vendedor=${BETO}`]);
     expect(c.visivel).toContain("Ana (teste) R$ 50,00 Vendido líquido: nenhuma faixa · 60% da meta · faltam R$ 8.000,00 Ora Connect: R$ 50,00 (faixa 1) · 60% da meta Ver o extrato");
     // O gerente não define as regras: sem o botão.
     expect(links(c)).not.toContain("/metas/bonus");
@@ -491,7 +532,7 @@ describe("/metas, bônus por meta (L9a)", () => {
     cenario.respostas.bonus_do_mes = { data: { ...BONUS, vendedores: [BONUS.vendedores[1]] }, error: null };
     const p = await pagina();
     const c = p.cartao("Meu bônus em novembro de 2026");
-    expect(links(c)).toEqual(["/metas/extrato"]);
+    expect(links(c)).toEqual(["/metas/extrato?mes=2026-11"]);
     expect(c.visivel).toContain("Bônus até agora R$ 50,00");
     expect(c.visivel).toContain("Valor vendido líquido R$ 0,00 Faltam R$ 8.000,00 para 100% da meta (R$ 300,00). R$ 12.000,00 de R$ 20.000,00 · 60% da meta 1 100% da meta: R$ 300,00 2 120% da meta: R$ 500,00");
     expect(c.visivel).toContain("Ora Connect confirmado R$ 50,00 Faixa 1 de 1: R$ 50,00. Maior faixa alcançada. 6 de 10 operações · 60% da meta 50% da meta: R$ 50,00 (alcançada)");
