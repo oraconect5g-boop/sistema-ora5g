@@ -24,6 +24,14 @@
     "versao_final": "20261229142000",
     "prova": "Agente de release confirmou ledger de 244 e os quatro IDs, catalogo de 6 tabelas, 23 funcoes, 77 colunas, 47 constraints, 24 indices e demais objetos sem divergencia contra ensaio da main; seis contagens zeradas e gate OFF. MD5 dos arquivos Git exatos; nao afirma igualdade byte a byte dos statements do ledger nem data individual de aplicacao. Registro de reconciliacao nao comprova publicacao do dominio."
   },
+  "reconciliacao_20261229_247": {
+    "conferida_em": "2026-12-29",
+    "registrado_em": "2026-12-29T20:58:07Z",
+    "commit_de_referencia": "02cb8362920d6a2d4c4fccf21f11987a36cade24",
+    "versao_inicial": "20261229143000",
+    "versao_final": "20261229171000",
+    "prova": "Agente de release confirmou ledger 247 e os tres IDs, catalogo de 14 funcoes, 6 tabelas, 90 colunas, 78 constraints, 42 indices, 2 policies, 11 triggers, 8 permissoes e ACL padrao sem divergencia contra ensaio da main. MD5 dos arquivos Git exatos; nao afirma igualdade byte a byte dos statements do ledger, autoria ou data individual de aplicacao. Registro de reconciliacao nao comprova publicacao do dominio."
+  },
   "migrations": [
     { "versao": "20261107140352", "nome": "fundacao_acesso", "md5": "a8f160b848c860269fed9b3dced6aae5", "aplicada_em": "2026-11-07" },
     { "versao": "20261107140448", "nome": "indices_chaves_estrangeiras", "md5": "04fa57c5f31bc5cb8beb99ebfac7297e", "aplicada_em": "2026-11-07" },
@@ -268,6 +276,9 @@
     { "versao": "20261229131216", "nome": "perda_definitiva_avaria", "md5": "916b15493a31277cedd6e7052d1133aa", "aplicada_em": null, "conferida_em": "2026-12-29" },
     { "versao": "20261229140000", "nome": "connect_pix_mensal", "md5": "7fc97516292581f7720e518c232487d1", "aplicada_em": null, "conferida_em": "2026-12-29" },
     { "versao": "20261229141000", "nome": "connect_pix_mensal_avisos", "md5": "7920b1151a5560cb6d8fc6b22f167b08", "aplicada_em": null, "conferida_em": "2026-12-29" },
-    { "versao": "20261229142000", "nome": "pix_maquininha_somente_mercado_pago", "md5": "26e33391b140903f3e150d2a2d4bf7ab", "aplicada_em": null, "conferida_em": "2026-12-29" }
+    { "versao": "20261229142000", "nome": "pix_maquininha_somente_mercado_pago", "md5": "26e33391b140903f3e150d2a2d4bf7ab", "aplicada_em": null, "conferida_em": "2026-12-29" },
+    { "versao": "20261229143000", "nome": "vitrine_consulta_locacao", "md5": "224b2d72583463455ea35a501a1d496e", "aplicada_em": null, "conferida_em": "2026-12-29" },
+    { "versao": "20261229170000", "nome": "codigo_de_barras_da_embalagem", "md5": "107ee7814f9d84417a2e112f803c776a", "aplicada_em": null, "conferida_em": "2026-12-29" },
+    { "versao": "20261229171000", "nome": "locacao_credito_decisao_humana", "md5": "b3e3a3a3a54e3f93ec92325bdec51e14", "aplicada_em": null, "conferida_em": "2026-12-29" }
   ]
 }
