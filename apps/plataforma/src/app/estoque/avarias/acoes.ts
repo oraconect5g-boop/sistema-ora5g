@@ -26,7 +26,9 @@ export async function baixarAvaria(dados: FormData) {
   const sessao = await obterSessao({ exigirLoja: true });
   const reserva = dados.get("reserva");
   const motivo = String(dados.get("motivo") ?? "").trim();
-  if (!permite(sessao, "estoque.ajustar") || !permite(sessao, "custo.ver") || !permite(sessao, "estoque.consultar")
+  // O molde não expõe organizacao_id; a permissão é da loja atual e o SQL confirma Dono na organização dela.
+  if (!sessao.molde.vinculos.some((v) => v.papel === "dono" && v.escopo === "organizacao")
+    || !permite(sessao, "estoque.ajustar") || !permite(sessao, "custo.ver") || !permite(sessao, "estoque.consultar")
     || !ehUuid(reserva) || dados.get("loja") !== sessao.situacao.unidade_id
     || motivo.length < 3 || motivo.length > 450 || dados.get("confirmacao") !== "sim") {
     redirect("/estoque/avarias?erro=dados");

@@ -538,6 +538,7 @@ it("perda por avaria reduz o resultado, não o CMV ou caixa, e a planilha mostra
   const leitura=lerResultadoDoMes(cenario.rede,{mes:"2026-11-01",unidade:null,meses:6});
   expect(leitura.linhas).toMatchObject({perdaAvaria:1800,cmv:335400,saidasCaixa:2500,resultado:-307350});
   const t=await pagina();
+  expect(doTipo(t,"TabelaDoGrafico").some((x)=>Array.isArray(x.colunas) && x.colunas.includes("Taxas, contas e perdas"))).toBe(true);
   expect(doTipo(t,"Cascata")[0]?.degraus).toEqual(expect.arrayContaining([expect.objectContaining({rotulo:"Perdas por avaria (baixa definitiva)",valor:-1800})]));
   const csv=await (await exportar(new Request("http://localhost/resultado/exportar?mes=2026-11"))).text();
   expect(csv).toContain("Perdas por avaria (baixa definitiva);18,00;18,00;0,00");

@@ -208,7 +208,7 @@ function Painel({ r, mesAtual, regioes }: { r: ResultadoDoMes; mesAtual: string;
               nomes={["Lucro", "Prejuízo"]}
             />
             <TabelaDoGrafico
-              colunas={["Mês", "Receita líquida", "Custo", "Taxas e contas", "Resultado"]}
+              colunas={["Mês", "Receita líquida", "Custo", l.perdaAvaria !== undefined ? "Taxas, contas e perdas" : "Taxas e contas", "Resultado"]}
               linhas={r.meses.map((m) => [
                 `${maiuscula(nomeDoMes(m.mes))}${m.mes === mesAtual ? " (até hoje)" : ""}`,
                 brlComSinal(m.receitaLiquida), brlComSinal(m.cmv), brl(m.taxas + m.despesas + m.saidasCaixa + m.rede + (m.perdaAvaria ?? 0)), brlComSinal(m.resultado),

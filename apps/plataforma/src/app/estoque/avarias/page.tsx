@@ -4,6 +4,8 @@ import { MoldeReal } from "../../../componentes/MoldeReal";
 import { Aviso, Botao, BotaoLink, Cartao, TituloPagina } from "../../../componentes/ui";
 import { permite } from "../../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../../lib/acesso/sessao";
+import { ehUuid } from "../../../lib/acesso/regras";
+import { centavosDoBanco, inteiroDoBanco } from "../../../lib/dinheiro";
 import { brl } from "../../../lib/formato";
 import { paginaDoEndereco } from "../../../lib/estoque/conferencia";
 
@@ -19,7 +21,7 @@ export default async function Avarias({ searchParams }: { searchParams: Promise<
   const parametros = await searchParams;
   const pagina = paginaDoEndereco(parametros.pagina ?? "");
   const gerencia = permite(sessao, "estoque.transferir") && permite(sessao, "venda.cancelar");
-  const podeBaixar = permite(sessao, "estoque.ajustar") && permite(sessao, "custo.ver") && sessao.molde.vinculos.some((v) => v.papel === "dono");
+  const podeBaixar = permite(sessao, "estoque.ajustar") && permite(sessao, "custo.ver") && sessao.molde.vinculos.some((v) => v.papel === "dono" && v.escopo === "organizacao");
   const inicio = (pagina - 1) * 25;
   const reservas = await supabase.from("estoque_reservas").select("id, quantidade, variante_id, item_serializado_id, criado_em, chave_idempotencia")
     .eq("unidade_id", unidade).eq("origem", "avaria").eq("situacao", "ativa")
@@ -56,13 +58,22 @@ export default async function Avarias({ searchParams }: { searchParams: Promise<
         {itens.map((r) => {
           const produto = produtos.data.find((p) => p.id === r.variante_id);
           const serial = seriais.data.find((s) => s.id === r.item_serializado_id);
-          const origem = r.chave_idempotencia.split(":")[1];
+          const partes = r.chave_idempotencia.split(":");
+          const origem = partes[1];
+          // A chave privada só indica qual cadeia verificar; a RPC confere os vínculos e o custo original.
+          const candidata = partes[0] === "avaria" && ["retorno", "site", "devolucao-reaberta"].includes(origem ?? "")
+            && (partes.length === 3 || (partes.length === 4 && partes[2] === "reaberta"))
+            && ehUuid(partes.at(-1));
+          const rotuloOrigem = candidata ? origem === "site" ? "Origem indicada: devolução do site"
+            : origem === "devolucao-reaberta" ? "Origem indicada: devolução reaberta"
+            : "Origem indicada: retorno de cancelamento" : origem === "locacao" ? "Locação (baixa não disponível)"
+            : "Origem não comprovada";
           return (
             <article key={r.id} className="border-b border-borda py-3 text-sm">
               <strong>{r.quantidade} × {produto?.nome ?? "Produto sem nome"} · {produto?.sku}</strong>
-              <p>{origem === "site" ? "Devolução do site" : origem === "locacao" ? "Locação" : "Retorno de cancelamento"} · {new Date(r.criado_em).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>
+              <p>{rotuloOrigem} · {new Date(r.criado_em).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>
               {serial && <p>{serial.imei ? "IMEI" : "ICCID"} final {(serial.imei ?? serial.iccid)?.slice(-6)}</p>}
-              {podeBaixar && produto && (!r.item_serializado_id || serial) && (
+              {podeBaixar && candidata && produto && (!r.item_serializado_id || serial) && (
                 <details className="mt-2">
                   <summary className="cursor-pointer font-semibold text-acao">Baixa definitiva por avaria</summary>
                   <form action={baixarAvaria} className="mt-2 grid gap-3">
@@ -98,9 +109,13 @@ export default async function Avarias({ searchParams }: { searchParams: Promise<
         {!baixas.data.length && <p>Nenhuma baixa registrada.</p>}
         {baixas.data.map((b) => {
           const variante = variantesBaixadas.data.find((v) => v.id === b.variante_id);
+          const quantidade = inteiroDoBanco(b.quantidade);
+          const custo = centavosDoBanco(b.custo_unitario_centavos);
+          if (quantidade <= 0 || custo < 0) throw new FalhaDoServico("estoque_avarias_baixas");
+          const perda = centavosDoBanco(quantidade * custo);
           return <article key={b.reserva_id} className="border-b border-borda py-3 text-sm">
-            <strong>{b.quantidade} × {variante?.nome ?? "Produto"} · {variante?.sku}</strong>
-            <p>Perda pelo custo: {brl(b.quantidade * b.custo_unitario_centavos)} · {new Date(b.ocorrido_em).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>
+            <strong>{quantidade} × {variante?.nome ?? "Produto"} · {variante?.sku}</strong>
+            <p>Perda pelo custo: {brl(perda)} · {new Date(b.ocorrido_em).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>
             <p>{b.motivo}</p>
           </article>;
         })}

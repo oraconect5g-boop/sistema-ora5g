@@ -2,10 +2,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { baixarAvaria, encaminharAvaria } from "./acoes";
 
-const c = vi.hoisted(() => ({ rpc: vi.fn(), permissoes: new Set<string>() }));
+const c = vi.hoisted(() => ({ rpc: vi.fn(), permissoes: new Set<string>(), papeis: ["dono"] }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(url); } }));
 vi.mock("../../../lib/acesso/sessao", () => ({
-  obterSessao: async () => ({ situacao: { unidade_id: "loja" }, molde: { permissoes: c.permissoes }, supabase: { rpc: c.rpc } }),
+  obterSessao: async () => ({ situacao: { unidade_id: "loja" }, molde: { permissoes: c.permissoes, vinculos: c.papeis.map(papel => ({ papel, escopo: "organizacao" })) }, supabase: { rpc: c.rpc } }),
 }));
 const reserva = "00000000-0000-4000-8000-000000000001";
 function dados() {
@@ -18,6 +18,7 @@ function dados() {
 }
 beforeEach(() => {
   c.rpc.mockReset();
+  c.papeis = ["dono"];
   c.permissoes = new Set(["estoque.consultar", "estoque.transferir", "venda.cancelar"]);
 });
 it("exige a loja conferida, uma justificativa, a confirmação e a permissão", async () => {
@@ -49,7 +50,12 @@ it("baixa exige confirmação, loja, permissão de ajuste e custo, nunca chama e
     f.delete(campo);
     await expect(baixarAvaria(f)).rejects.toThrow("erro=dados");
   }
+  for (const papel of ["gerente", "administrador", "vendedor"]) {
+    c.papeis = [papel];
+    await expect(baixarAvaria(dados())).rejects.toThrow("erro=dados");
+  }
   expect(c.rpc).not.toHaveBeenCalled();
+  c.papeis = ["dono"];
   c.rpc.mockResolvedValue({ data: 123, error: null });
   await expect(baixarAvaria(dados())).rejects.toThrow("ok=baixa");
   expect(c.rpc).toHaveBeenCalledExactlyOnceWith("avaria_baixar", { p_reserva: reserva, p_motivo: "Tela trincada" });
