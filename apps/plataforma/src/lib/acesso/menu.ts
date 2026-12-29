@@ -7,7 +7,7 @@
 export const PERMISSOES_DO_MENU = [
   "venda.registrar", "venda.ver_unidade", "venda.ver_todas", "caixa.abrir", "caixa.conferir", "estoque.consultar",
   "connect.operar", "connect.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "usuarios.gerir", "unidades.gerir",
-  "catalogo.gerir", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir",
+  "catalogo.gerir", "cliente.buscar", "crm.atender", "pagamento.conciliar",
   "metas.gerir", "metas.ver_unidade", "metas.ver_propria", "conta_pagar.gerir", "resultado.ver", "previsao.ver", "bonus.definir", "bonus.conferir", "bonus.aprovar",
   "os.abrir", "os.gerir", "os.orcar", "integracoes.chaves",
   // A IA pela API da Claude (ADR-031): sugerir (quem atende), a base e as análises (dono e gerência), gerir (só o dono).
@@ -22,7 +22,7 @@ export const PERMISSOES_DA_REDE: ReadonlySet<PermissaoDoMenu> = new Set(["usuari
 export type PaginaReal =
   | "inicio" | "vender" | "estoque" | "transferencias" | "vendas" | "reservas_site" | "locacoes" | "mdm" | "clientes" | "funil" | "agenda" | "conversas" | "ia" | "caixa" | "connect"
   | "catalogo" | "produtos"
-  | "financeiro" | "relatorios" | "metas" | "contas_pagar" | "resultado" | "previsao" | "conciliacao" | "recebiveis" | "financeiras" | "assistencia" | "maquininhas" | "aprovacoes" | "notas" | "operacao" | "entregas" | "auditoria"
+  | "financeiro" | "relatorios" | "metas" | "contas_pagar" | "resultado" | "previsao" | "conciliacao" | "recebiveis" | "financeiras" | "assistencia" | "aprovacoes" | "notas" | "operacao" | "entregas" | "auditoria"
   | "equipe" | "lojas" | "integracoes";
 export type GrupoReal = "Operação" | "Clientes" | "Estoque e catálogo" | "Gestão" | "Administração";
 export const GRUPOS_REAIS: readonly GrupoReal[] = ["Operação", "Clientes", "Estoque e catálogo", "Gestão", "Administração"];
@@ -101,13 +101,12 @@ export const PAGINAS_REAIS: Record<PaginaReal, PaginaDoMenu> = {
   resultado: { titulo: "Resultado do mês", curto: "Resultado", caminho: "/resultado", icone: "resultado", grupo: "Gestão", liberada: (p) => p.has("resultado.ver"), guiaDe: "financeiro" },
   // Previsão de caixa (L8c): só o dono (previsao.ver; decisão do proprietário de 13/11/2026).
   previsao: { titulo: "Previsão de caixa", curto: "Previsão", caminho: "/previsao", icone: "previsao", grupo: "Gestão", liberada: (p) => p.has("previsao.ver"), guiaDe: "financeiro" },
-  // Conciliação e maquininhas (L7a): gerência da loja (dono e gerente).
+  // Conciliação (L7a; as maquininhas não se cadastram mais por loja desde 29/12/2026): gerência da loja (dono e gerente).
   conciliacao: { titulo: "Conciliação de pagamentos", curto: "Conciliação", caminho: "/pagamentos/conciliacao", icone: "conciliacao", grupo: "Gestão", liberada: (p) => p.has("pagamento.conciliar"), guiaDe: "financeiro" },
   // Recebíveis por loja e adquirente (L8e, FIN-005): o que maquininhas, Pix e financeiras devem; o dono vê a rede.
   recebiveis: { titulo: "Recebíveis", curto: "Recebíveis", caminho: "/pagamentos/recebiveis", icone: "recebiveis", grupo: "Gestão", liberada: (p) => p.has("pagamento.conciliar"), guiaDe: "financeiro" },
   // Valores a receber das financeiras (L7b): o repasse da PayJoy e da Aiva, registrado pela gerência da loja.
   financeiras: { titulo: "A receber das financeiras", curto: "Financeiras", caminho: "/pagamentos/financeiras", icone: "financeiras", grupo: "Gestão", liberada: (p) => p.has("pagamento.conciliar"), guiaDe: "financeiro" },
-  maquininhas: { titulo: "Maquininhas", curto: "Maquininhas", caminho: "/pagamentos/maquininhas", icone: "maquininhas", grupo: "Gestão", liberada: (p) => p.has("terminal.gerir"), guiaDe: "financeiro" },
   // T5h (pedido do dono, 14/12): as aprovações numa tela só, o item "Aprovações", com as guias Desconto e Notas; o emblema do
   // item soma os descontos e as notas que esperam (MoldeReal). Quem só aprova notas continua com "Notas fiscais" sozinho.
   aprovacoes: { titulo: "Aprovações", curto: "Aprovações", caminho: "/aprovacoes", icone: "aprovacoes", grupo: "Gestão", liberada: (p) => p.has("desconto.aprovar") },
@@ -130,7 +129,7 @@ export const PAGINAS_REAIS: Record<PaginaReal, PaginaDoMenu> = {
 // T5d: as Transferências logo depois do Estoque (o vendedor fica com Início, Vender, Estoque e Transferências); as
 // Aprovações e as Vendas continuam antes, para a gerência e o dono não perderem esses atalhos.
 const PRIORIDADE_NO_CELULAR: readonly PaginaReal[] = [
-  "inicio", "vender", "aprovacoes", "vendas", "financeiro", "estoque", "transferencias", "reservas_site", "locacoes", "mdm", "metas", "clientes", "agenda", "funil", "conversas", "ia", "caixa", "connect", "assistencia", "catalogo", "produtos", "relatorios", "notas", "contas_pagar", "resultado", "previsao", "conciliacao", "recebiveis", "financeiras", "maquininhas", "equipe", "lojas", "operacao", "auditoria", "entregas", "integracoes",
+  "inicio", "vender", "aprovacoes", "vendas", "financeiro", "estoque", "transferencias", "reservas_site", "locacoes", "mdm", "metas", "clientes", "agenda", "funil", "conversas", "ia", "caixa", "connect", "assistencia", "catalogo", "produtos", "relatorios", "notas", "contas_pagar", "resultado", "previsao", "conciliacao", "recebiveis", "financeiras", "equipe", "lojas", "operacao", "auditoria", "entregas", "integracoes",
 ];
 
 /**
