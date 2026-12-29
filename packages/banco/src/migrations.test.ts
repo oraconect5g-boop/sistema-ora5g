@@ -12,7 +12,7 @@ import { criarBanco, migrations, retratoDoEsquema, reversao } from "./banco-de-t
 // - toda migration tem a reversão com o mesmo nome (só para banco sem dados reais).
 
 const PASTA = join(new URL("..", import.meta.url).pathname, "supabase");
-type Aplicada = { versao: string; nome: string; md5: string; aplicada_em: string };
+type Aplicada = { versao: string; nome: string; md5: string; aplicada_em: string | null; conferida_em?: string };
 const registro = JSON.parse(readFileSync(join(PASTA, "aplicadas-dev.json"), "utf8")) as { migrations: Aplicada[] };
 const md5 = (texto: string) => createHash("md5").update(texto, "utf8").digest("hex");
 
@@ -31,6 +31,16 @@ describe("controle das migrations (REV-018)", () => {
       const arquivo = arquivos.find((m) => m.nome === `${aplicada.versao}_${aplicada.nome}.sql`);
       expect(arquivo, `${aplicada.versao}_${aplicada.nome}`).toBeDefined();
       expect(md5(arquivo?.sql ?? ""), `${aplicada.versao} foi alterada depois de aplicada: crie uma migration nova`).toBe(aplicada.md5);
+    }
+  });
+
+  it("data de aplicação desconhecida tem data de conferência explícita, sem inventar aplicação", () => {
+    for (const aplicada of registro.migrations) {
+      if (aplicada.aplicada_em === null) {
+        expect(aplicada.conferida_em, aplicada.versao).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      } else {
+        expect(aplicada.aplicada_em, aplicada.versao).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      }
     }
   });
 

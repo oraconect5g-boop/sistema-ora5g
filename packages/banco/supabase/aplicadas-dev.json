@@ -1,7 +1,16 @@
 {
   "projeto": "ora5g-dev (qgnbeuugklzzcevdzrvg)",
   "regra": "REV-018 / #17: o nome do arquivo usa a versão que o Supabase gravou no histórico (supabase_migrations.schema_migrations). Migration aplicada não muda mais: o teste src/migrations.test.ts compara o md5 do arquivo com o registrado aqui. Correção = migration nova.",
-  "conferido_em": "2026-12-18",
+  "conferido_em": "2026-12-28",
+  "reconciliacao_20261228": {
+    "conferida_em": "2026-12-28",
+    "registro_publicacao": "https://github.com/oraconect5g-boop/sistema-ora5g/blob/registro/publicacoes/publicacoes.jsonl",
+    "commit_publicado": "43d0ebb7a0cd7e6135df7daa613c78f307a80765",
+    "registrado_em": "2026-12-29T01:02:57.725Z",
+    "versao_inicial": "20261219090000",
+    "versao_final": "20261227018000",
+    "prova": "Ledger de 238 migrations; 25 IDs reconciliadas, 751 assinaturas e definicoes iguais ao ensaio isolado; CLI dry-run sem pendencias em 28/12. MD5 dos arquivos Git; sem afirmar igualdade byte a byte dos statements do ledger. Data de aplicacao individual nao comprovada."
+  },
   "migrations": [
     { "versao": "20261107140352", "nome": "fundacao_acesso", "md5": "a8f160b848c860269fed9b3dced6aae5", "aplicada_em": "2026-11-07" },
     { "versao": "20261107140448", "nome": "indices_chaves_estrangeiras", "md5": "04fa57c5f31bc5cb8beb99ebfac7297e", "aplicada_em": "2026-11-07" },
@@ -215,6 +224,31 @@
     { "versao": "20261218103320", "nome": "pix_carteira_conferencia", "md5": "1cb5e03755f0d95f2dcfea5c226f00a9", "aplicada_em": "2026-12-18" },
     { "versao": "20261218103322", "nome": "pix_adesao_teste", "md5": "ed9d3088fe0fdaaca2fcff9fc873bd07", "aplicada_em": "2026-12-18" },
     { "versao": "20261218103324", "nome": "cliente_no_escopo_da_loja", "md5": "dbb2b396d56d3ce1c52c8a511cd6a2b9", "aplicada_em": "2026-12-18" },
-    { "versao": "20261218232412", "nome": "pix_acesso_por_funcoes", "md5": "4e3e0c837243081b721a16ce39d9b1d3", "aplicada_em": "2026-12-18" }
+    { "versao": "20261218232412", "nome": "pix_acesso_por_funcoes", "md5": "4e3e0c837243081b721a16ce39d9b1d3", "aplicada_em": "2026-12-18" },
+    { "versao": "20261219090000", "nome": "pendencias_foto_estoque", "md5": "e01f30c246edd4236708c8b26a5c40dc", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261220121000", "nome": "responsavel_individual_da_os", "md5": "c059e6e88b5163f034343ea2bb207d21", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261220221000", "nome": "estorno_peca_na_unidade_de_origem", "md5": "70520b7017637998a5627757e0bc1bfb", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261220221100", "nome": "orcamento_vigente_do_responsavel", "md5": "244b7e857f6867d6cdf5f811ba3079e2", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261221193000", "nome": "fotos_variantes_visuais", "md5": "2dcd9356e8158c96a7cba9ceb10981ff", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261221231500", "nome": "pix_estado_da_autorizacao", "md5": "1099061b6afcc8f63c620abc76e871cf", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261221234500", "nome": "pix_instrucoes_de_pagamento", "md5": "88b89775c9cd0df5385bbc158cdba17f", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261222160000", "nome": "oferta_da_variante_no_feed", "md5": "c76092c22b4fb53dd7c700b06c3eb272", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261222161000", "nome": "busca_de_transferencias_da_loja", "md5": "28f27773343e0d6e67febd29874cbf60", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261222164500", "nome": "alocacao_vendedor_pelo_dono", "md5": "659b19deb4d0dca143c27bf30b7c1697", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261222171500", "nome": "condicoes_comerciais_connect", "md5": "5f11d5fd4ad291d8ed9d2bb8ceb4991c", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261222180000", "nome": "pausa_operacional_do_funil", "md5": "9e6ded1dcc2af9bbf8829ebf62f864ff", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261226120000", "nome": "estorno_da_entrada_pelo_dono", "md5": "ae5981934a76f46fc085a48dc4648640", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261226121000", "nome": "compra_repetida_com_chave_nova", "md5": "3fe265a3a6254c1535b80eba25dfeca7", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261226122000", "nome": "fundo_de_troco_por_loja", "md5": "8dc4927cd6efd6c85a52f612f9ea20e8", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261226123000", "nome": "carteira_mercado_pago", "md5": "a7649f3268363b523aa0b00c86dacb72", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261227010000", "nome": "recarga_tardia_prende_o_servico_pago", "md5": "41cd281a6ad93e5faca79ea4ac7409c6", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261227011000", "nome": "avaria_da_devolucao_rebloqueada", "md5": "2c49bb837c064978d9088ba7fdc948fe", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261227012000", "nome": "equipe_e_caixa_na_mesma_trava", "md5": "d01a4b1c108c9a1a44aedfd28f4a96fd", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261227013000", "nome": "inventario_sem_perda_repetida", "md5": "68d51af1b4540b800c13704ce6216d9a", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261227014000", "nome": "os_entregue_sem_cobranca_apos_reembolso", "md5": "03d358ec489fa63cc9bbc8c9a91f2f64", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261227015000", "nome": "desconto_no_item_pago_pelo_site", "md5": "53e29138ff37514be6fe6d066667f8ee", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261227016000", "nome": "retirada_paga_vencida", "md5": "2af78b52755b45580e52ee06d0233be0", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261227017000", "nome": "desconto_recusado_no_item_pago", "md5": "a6e2de1025cd39331c63833c395233f7", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261227018000", "nome": "caixa_comprometido_no_cancelamento", "md5": "0401a755ef60197638b01ad5d97ddf21", "aplicada_em": null, "conferida_em": "2026-12-28" }
   ]
 }
