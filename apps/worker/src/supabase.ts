@@ -411,3 +411,35 @@ export function bancoConferenciaPix(cliente: SupabaseClient): BancoConferenciaPi
     },
   };
 }
+
+// A fila mensal Connect não usa as tabelas ou funções de crédito/locação. Instanciar apenas na
+// jornada isolada de homologação, com a conta autenticada (nunca pela entrada do vendedor).
+export function bancoPixMensalConnect(cliente:SupabaseClient,conta:string,ambiente:AmbienteDaAsaas):import("./pagamentos/pix-connect.ts").FilaPixConnect {
+  return {
+    async proximo(p_conta,p_ambiente){
+      if(p_conta!==conta||p_ambiente!==ambiente)return null;
+      const {data,error}=await cliente.rpc("connect_pix_mensal_proximo",{p_conta,p_ambiente});
+      if(error)throw error;
+      return data as import("./pagamentos/pix-connect.ts").AdesaoConnect|null;
+    },
+    async reservar(p,documento){
+      if(p.conta!==conta||p.ambiente!==ambiente)return false;
+      const {data,error}=await cliente.rpc("connect_pix_mensal_reservar",{p_id:p.id,p_unidade:p.unidade,p_cliente:p.clienteLocal,
+        p_conta:conta,p_ambiente:ambiente,p_cliente_asaas:p.cliente,p_documento:documento});
+      if(error)throw error;return data===true;
+    },
+    async responder(p,r){
+      if(p.conta!==conta||p.ambiente!==ambiente)return false;
+      const a=r.tipo==="autorizacao"?r:null;
+      const {data,error}=await cliente.rpc("connect_pix_mensal_responder",{p_id:p.id,p_conta:conta,p_ambiente:ambiente,
+        p_estado:a?.estado??(r.tipo==="recusado"?"recusada":"conferir"),p_autorizacao:a?.id??null,p_assinatura:a?.assinatura??null,
+        p_conciliacao:a?.conciliacao??null,p_codigo:a?.codigo??null});
+      if(error)throw error;return data===true;
+    },
+    async registrar(p_id,a,p){
+      const {data,error}=await cliente.rpc("connect_pix_mensal_conferir",{p_id,p_conta:conta,p_ambiente:ambiente,p_autorizacao:a.id,p_estado:a.estado,
+        p_assinatura:a.assinatura,p_pagamento:p?.id??null,p_dia:p?.dia??null,p_valor:p?.valor??null,p_situacao:p?.situacao??null});
+      if(error)throw error;return data===true;
+    },
+  };
+}

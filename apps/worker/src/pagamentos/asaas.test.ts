@@ -578,6 +578,34 @@ describe("Pix Automático com prazo e valor fixo",()=>{
   });
 });
 
+describe("Pix Automático mensal da Ora Connect, sem fidelidade",()=>{
+  const p={contrato:"O0123456789abcdef0123456789abcdef",cliente:"cus_42",inicio:"2026-12-29",fim:null,
+    frequencia:"MONTHLY",centavos:5490,inicialCentavos:5490,validadeSegundos:300} as const;
+  const resposta={id:"aut_01",customerId:p.cliente,contractId:p.contrato,frequency:p.frequencia,startDate:p.inicio,
+    paymentCreationMode:"SUBSCRIPTION",value:54.9,status:"CREATED",payload:"000201FICTICIO"};
+  it("omite a data final em vez de inventar fidelidade e confere o retorno",async()=>{
+    responder=json(200,resposta);
+    expect(await cliente().criarPixAutomatico(p)).toMatchObject({tipo:"autorizacao",estado:"CREATED"});
+    expect(recebidos[0]?.corpo).not.toHaveProperty("finishDate");
+    expect(recebidos[0]?.corpo).toMatchObject({frequency:"MONTHLY",value:54.9,immediateQrCode:{originalValue:54.9}});
+    responder=json(200,{...resposta,status:"ACTIVE",finishDate:null,subscriptionId:"sub_42"});
+    expect(await cliente().consultarPixAutomatico(resposta.id,p)).toMatchObject({estado:"ACTIVE",assinatura:"sub_42"});
+    responder=json(200,{...resposta,finishDate:"2027-12-29"});
+    expect(await cliente().consultarPixAutomatico(resposta.id,p)).toEqual({tipo:"desconhecido"});
+  });
+  it("cancelamento exige estado terminal depois do DELETE",async()=>{
+    responder=(req,res)=>json(200,req.method==="DELETE"?{}:{...resposta,status:"ACTIVE"})(req,res);
+    expect(await cliente().pedirCancelamentoPixAutomatico(resposta.id,p)).toMatchObject({tipo:"autorizacao",estado:"ACTIVE"});
+    expect(recebidos.map(r=>r.metodo)).toEqual(["GET","DELETE","GET"]);
+  });
+  it("só aceita o contrato Connect mensal sem fim com valor inicial igual",async()=>{
+    for(const x of [{contrato:"C0123456789abcdef0123456789abcdef"},{inicialCentavos:4990}]){
+      expect(await cliente().criarPixAutomatico({...p,...x})).toEqual({tipo:"invalido"});
+    }
+    expect(recebidos).toHaveLength(0);
+  });
+});
+
 describe("Pix da carteira da Ora",()=>{
   const base={contratoId:"f4870b26-7aa0-49e3-aa3d-d751c341c3bb",cliente:"cus_42",ativo:true,jaVinculado:false,
     hoje:"2027-01-03",validadeSegundos:600};

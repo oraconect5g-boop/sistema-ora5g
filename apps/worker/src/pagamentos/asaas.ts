@@ -196,25 +196,28 @@ export type ContratoPix = {
   frequencia:"WEEKLY"|"MONTHLY"|"QUARTERLY"|"SEMIANNUALLY"|"ANNUALLY";
   centavos:number; inicialCentavos:number; validadeSegundos:number;
 };
+// Somente Connect usa mensalidade sem fidelidade. Carteiras finitas mantêm seu contrato anterior.
+export type ContratoPixConnect = Omit<ContratoPix,"fim"|"frequencia"> & {fim:null;frequencia:"MONTHLY"};
+type ContratoPixDaAsaas = ContratoPix | ContratoPixConnect;
 const estadosPix=["CREATED","ACTIVE","CANCELLED","REFUSED","EXPIRED"] as const;
 type EstadoPix=typeof estadosPix[number];
 export type RetornoPixAutomatico =
   | {tipo:"autorizacao";id:string;estado:EstadoPix;codigo:string|null;assinatura:string|null;conciliacao?:string}
   | {tipo:"invalido"|"desconhecido"|"recusado"|"indisponivel"};
 
-function contratoValido(p:ContratoPix){
+function contratoValido(p:ContratoPixDaAsaas){
   const data=(s:string)=>DIA.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
   return /^[a-zA-Z0-9_-]{1,35}$/.test(p.contrato)&&/^cus_[a-zA-Z0-9_-]{1,76}$/.test(p.cliente)
-    && data(p.inicio)&&data(p.fim)&&p.fim>p.inicio
+    && data(p.inicio)&&(p.fim===null ? /^O[0-9a-f]{32}$/.test(p.contrato)&&p.frequencia==="MONTHLY"&&p.inicialCentavos===p.centavos : data(p.fim)&&p.fim>p.inicio)
     && ["WEEKLY","MONTHLY","QUARTERLY","SEMIANNUALLY","ANNUALLY"].includes(p.frequencia)
     && [p.centavos,p.inicialCentavos].every(v=>Number.isSafeInteger(v)&&v>0&&centavosDe(v/100)===v)
     && Number.isInteger(p.validadeSegundos)&&p.validadeSegundos>0&&p.validadeSegundos<=2147483647;
 }
-function conferirAutorizacao(r:RespostaHttp,p:ContratoPix,id?:string):RetornoPixAutomatico {
+function conferirAutorizacao(r:RespostaHttp,p:ContratoPixDaAsaas,id?:string):RetornoPixAutomatico {
   const c=corpoDe(r);
   if(r.tipo!=="resposta"||r.status!==200||!c||typeof c.id!=="string"||!ID.test(c.id)||(id&&c.id!==id)
     ||c.customerId!==p.cliente||c.contractId!==p.contrato||c.paymentCreationMode!=="SUBSCRIPTION"
-    ||c.startDate!==p.inicio||c.finishDate!==p.fim||c.frequency!==p.frequencia||centavosDe(c.value)!==p.centavos
+    ||c.startDate!==p.inicio||(p.fim===null ? c.finishDate!=null : c.finishDate!==p.fim)||c.frequency!==p.frequencia||centavosDe(c.value)!==p.centavos
     ||!estadosPix.some(s=>s===c.status)) return {tipo:"desconhecido"};
   const codigo=c.status==="CREATED"&&typeof c.payload==="string"&&c.payload.startsWith("000201")&&c.payload.length<=4096?c.payload:null;
   const assinatura=typeof c.subscriptionId==="string"&&ID.test(c.subscriptionId)?c.subscriptionId:null;
@@ -334,10 +337,10 @@ export class ClienteAsaas {
   }
 
   // Não repetir o POST após resposta inconclusiva. O contrato exige datas e valor inicial explícitos.
-  async criarPixAutomatico(p:ContratoPix):Promise<RetornoPixAutomatico>{
+  async criarPixAutomatico(p:ContratoPixDaAsaas):Promise<RetornoPixAutomatico>{
     if(!contratoValido(p))return {tipo:"invalido"};
     const r=await this.pedir("POST","/pix/automatic/authorizations",{
-      contractId:p.contrato,customerId:p.cliente,frequency:p.frequencia,startDate:p.inicio,finishDate:p.fim,
+      contractId:p.contrato,customerId:p.cliente,frequency:p.frequencia,startDate:p.inicio,...(p.fim===null?{}:{finishDate:p.fim}),
       paymentCreationMode:"SUBSCRIPTION",value:p.centavos/100,
       immediateQrCode:{originalValue:p.inicialCentavos/100,expirationSeconds:p.validadeSegundos},
     });
@@ -346,9 +349,18 @@ export class ClienteAsaas {
     return conferirAutorizacao(r,p);
   }
 
-  async consultarPixAutomatico(id:string,p:ContratoPix):Promise<RetornoPixAutomatico>{
+  async consultarPixAutomatico(id:string,p:ContratoPixDaAsaas):Promise<RetornoPixAutomatico>{
     if(!ID.test(id)||!contratoValido(p))return {tipo:"invalido"};
     return conferirAutorizacao(await this.pedir("GET",`/pix/automatic/authorizations/${id}`),p,id);
+  }
+
+  // Ref. Asaas: cancelar autorização por DELETE; só a leitura posterior confirma o terminal.
+  async pedirCancelamentoPixAutomatico(id:string,p:ContratoPixConnect):Promise<RetornoPixAutomatico>{
+    if(!ID.test(id)||!contratoValido(p))return {tipo:"invalido"};
+    const antes=await this.consultarPixAutomatico(id,p);
+    if(antes.tipo!=="autorizacao"||antes.estado!=="ACTIVE")return antes;
+    await this.pedir("DELETE",`/pix/automatic/authorizations/${id}`);
+    return this.consultarPixAutomatico(id,p);
   }
 
   /** O link de pagamento de um pedido: Pix, uma venda só, até o dia do vencimento, com o NOSSO identificador. */

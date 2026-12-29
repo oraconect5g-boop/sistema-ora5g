@@ -10169,6 +10169,14 @@ export type Database = {
         Returns: { pode_definir: boolean; valor_centavos: number | null; inicio: string | null; fim: string | null;
           proximo_valor_centavos: number | null; proximo_inicio: string | null; proximo_fim: string | null }[]
       }
+      connect_pix_mensal_proximo: { Args: { p_conta: string; p_ambiente: string }; Returns: Json }
+      connect_pix_mensal_cotacao: { Args: { p_unidade: string; p_plano: string }; Returns: Json }
+      connect_pix_mensal_pedir: { Args: { p_unidade: string; p_plano: string; p_cliente: string; p_linha: string; p_valor: number; p_termos: string; p_chave: string }; Returns: string }
+      connect_pix_mensal_cancelar: { Args: { p_id: string }; Returns: boolean }
+      connect_pix_mensal_estado: { Args: { p_id: string }; Returns: Json }
+      connect_pix_mensal_reservar: { Args: { p_id: string; p_unidade: string; p_cliente: string; p_conta: string; p_ambiente: string; p_cliente_asaas: string; p_documento: string }; Returns: boolean }
+      connect_pix_mensal_responder: { Args: { p_id: string; p_conta: string; p_ambiente: string; p_estado: string; p_autorizacao: string | null; p_assinatura: string | null; p_conciliacao: string | null; p_codigo: string | null }; Returns: boolean }
+      connect_pix_mensal_conferir: { Args: { p_id: string; p_conta: string; p_ambiente: string; p_autorizacao: string; p_estado: string; p_assinatura: string | null; p_pagamento: string | null; p_dia: string | null; p_valor: number | null; p_situacao: string | null }; Returns: boolean }
       connect_definir_condicao: {
         Args: { p_unidade: string; p_plano: string; p_modalidade: string; p_valor: number; p_inicio: string; p_fim: string | null; p_motivo: string; p_chave: string }
         Returns: string

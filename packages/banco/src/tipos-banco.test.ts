@@ -101,6 +101,15 @@ describe("contrato dos tipos do aplicativo com as migrações", () => {
     expect([...argumentosComNull].sort()).toEqual([
       "assinatura_pedir.p_linha",
       "connect_definir_condicao.p_fim", // vigência aberta na modalidade desta loja
+      "connect_pix_mensal_conferir.p_assinatura",
+      "connect_pix_mensal_conferir.p_dia",
+      "connect_pix_mensal_conferir.p_pagamento",
+      "connect_pix_mensal_conferir.p_situacao",
+      "connect_pix_mensal_conferir.p_valor",
+      "connect_pix_mensal_responder.p_assinatura",
+      "connect_pix_mensal_responder.p_autorizacao",
+      "connect_pix_mensal_responder.p_codigo",
+      "connect_pix_mensal_responder.p_conciliacao",
       "financeira_registrar_repasse.p_tarifa",
       "ia_ajustar.p_orcamento_centavos",
       "pix_adesao_teste.p_asaas",              // sem cliente Asaas: consultar disponibilidade
