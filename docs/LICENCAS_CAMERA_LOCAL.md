@@ -18,6 +18,10 @@ Build de produção local e orçamento QUAL-010a aprovados (133 telas; maior 189
 
 Fixture sintética UPC-A `123456789012`, EAN13 com zero inicial `0123456789012`, ITF com GTIN14 `00012345678905`: o native simulado retornou exatamente as três entradas. O ponyfill retornou `0123456789012` para os dois primeiros (mesmas barras físicas) e `00012345678905` para o terceiro. O código não é normalizado, completado ou encurtado pela aplicação; a busca exata usa a resposta bruta do leitor (sem espaço externo). Se ela diferir do rótulo, confirmar o número impresso e pesquisar no modo exato digitado/USB/Bluetooth; só vincular alias após confirmação da unidade comercial vendável. Não inferir que GTIN14 representa uma unidade, nem converter pack/caixa em quantidade. Teste no iPhone/Safari físico e no Android físico depois de publicar ainda é necessário (ler, conferir produto/saldo, cancelar/fechar/reabrir; sem venda real). A política CSP no alvo oficial deve ser conferida sem afrouxar segurança.
 
+## Distribuição com o leitor
+
+O prebuild/predev gera o arquivo de texto de licenças, identificado pelo hash no manifesto camera-local.json e servido no mesmo domínio com MIME text/plain e cache imutável. O diálogo de câmera tem link explícito; não busca esse arquivo automaticamente. Somente os textos legais do leitor (seções abaixo até antes do Zint) seguem ao artefato público; os relatórios e o writer de teste não são distribuídos por esse arquivo. Os três pacotes npm fixados contêm LICENSE e não contêm NOTICE; a árvore upstream ZXing-C++ da revisão indicada abaixo foi conferida integralmente (sem truncamento): LICENSE e wrappers/python/LICENSE, nenhum NOTICE. Teste focal do diálogo, lint, tipos e build local aprovados; GET real em Chromium, celular-360 e computador, comprovou HTTP 200, MIME, cache, nosniff, hash, textos MIT e Apache e ausência de relatórios internos/requisições externas. Nenhuma mudança em CSP.
+
 ## barcode-detector e zxing-wasm — MIT
 
 https://github.com/Sec-ant/barcode-detector · https://github.com/Sec-ant/zxing-wasm

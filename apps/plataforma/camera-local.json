@@ -3,5 +3,9 @@
   "sha256": "98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1",
   "integridade": "sha256-mDVM1lPKRd2HVnPDSrSw6ZVnLz7adY1qt5oe2Ld4EfE=",
   "bytes": 958792,
-  "caminho": "/camera/zxing-reader-3.1.9-98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1.wasm"
+  "caminho": "/camera/zxing-reader-3.1.9-98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1.wasm",
+  "licencas": {
+    "sha256": "805be53f99f56c6cfb33e45b61de1649ab1d0cfd0cc061367f854e0db6a1b468",
+    "caminho": "/camera/licencas-3.2.6-3.1.9-805be53f99f56c6cfb33e45b61de1649ab1d0cfd0cc061367f854e0db6a1b468.txt"
+  }
 }

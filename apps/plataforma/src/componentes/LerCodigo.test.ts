@@ -3,6 +3,7 @@ import { Children, isValidElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Dialogo } from "./Dialogo";
 import { LerCodigo } from "./LerCodigo";
+import cameraLocal from "../../camera-local.json";
 
 // Exercita o efeito com o diálogo aberto, sem DOM nem dispositivo.
 const tela = vi.hoisted(() => ({
@@ -224,4 +225,18 @@ it("fechar durante o fallback impede abertura da câmera", async () => {
   await setImmediate();
   expect(getUserMedia).not.toHaveBeenCalled();
   expect(tela.aviso).not.toHaveBeenCalled();
+});
+
+it("oferece licença local acessível sem carregar automaticamente e fecha a câmera ao seguir o link", () => {
+  const leitor = LerCodigo({ alvo: "campo" });
+  const modal = Children.toArray(leitor.props.children).find(el => isValidElement(el) && el.type === Dialogo);
+  if (!isValidElement<{ children: React.ReactNode }>(modal)) throw new Error("Diálogo de câmera ausente");
+  const licenca = Children.toArray(modal.props.children).find(el => isValidElement(el) && el.type === "a");
+  if (!isValidElement<{ href: string; target: string; rel: string; children: string; onClick(): void }>(licenca)) {
+    throw new Error("Link de licenças ausente");
+  }
+  expect(licenca.props).toMatchObject({ href: cameraLocal.licencas.caminho, target: "_blank", rel: "noopener noreferrer" });
+  expect(licenca.props.children).toContain("Licenças do leitor local");
+  licenca.props.onClick();
+  expect(tela.aberto).toHaveBeenCalledWith(false);
 });

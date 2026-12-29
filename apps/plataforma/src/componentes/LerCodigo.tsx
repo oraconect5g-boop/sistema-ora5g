@@ -3,6 +3,7 @@
 import { Camera } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import cameraLocal from "../../camera-local.json";
 import { Dialogo } from "./Dialogo";
 import { identificadorDosCodigos } from "../lib/catalogo/termos";
 import { criarDetectorDaCamera, type DetectorDaCamera } from "../lib/catalogo/detector-camera";
@@ -94,6 +95,10 @@ export function LerCodigo({ alvo, enviar = true, identificador = false, marcador
         descricao={aviso ? undefined : identificador ? "Aponte para o código do IMEI (no chip, o do ICCID)." : "Aponte para o código de barras ou o QR."}>
         {aviso ? <p role="alert" className="text-sm">{aviso}</p>
           : <video ref={video} muted playsInline className="max-h-[60vh] w-full rounded-xl bg-black" />}
+        <a href={cameraLocal.licencas.caminho} target="_blank" rel="noopener noreferrer" onClick={() => setAberto(false)}
+          className="inline-flex min-h-11 items-center text-sm text-acao underline">
+          Licenças do leitor local (abre nova aba)
+        </a>
       </Dialogo>
     </>
   );
