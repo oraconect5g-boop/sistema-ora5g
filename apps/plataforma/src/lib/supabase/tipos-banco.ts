@@ -12180,6 +12180,10 @@ export type Database = {
         }
         Returns: string
       }
+      transferencia_leitura: {
+        Args: { p_acao: string; p_dados: Json }
+        Returns: Json
+      }
       transferencia_solicitar_remessa: {
         Args: {
           p_chave: string
