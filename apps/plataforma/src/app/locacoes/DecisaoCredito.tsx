@@ -5,7 +5,7 @@ import { CAMPO,INICIAL } from "../../lib/locacao/formularios";
 import { decidirCreditoLocacao,definirAlcadaLocacao } from "./acoes";
 
 export function FormularioDecisao({contrato,etag}:{contrato:string;etag:string}){
-  const [e,acao,pendente]=useActionState(decidirCreditoLocacao,INICIAL);
+  const [e, acao, pendente] = useActionState(decidirCreditoLocacao, INICIAL);
   return <form action={acao} className="space-y-3">
     <input type="hidden" name="contrato" value={contrato}/><input type="hidden" name="etag" value={etag}/>
     {e.erro&&<Aviso tom="aviso">{e.erro}</Aviso>}
@@ -20,7 +20,7 @@ export function FormularioDecisao({contrato,etag}:{contrato:string;etag:string})
 }
 
 export function FormularioAlcada({vinculo,unidade,ativo}:{vinculo:string;unidade:string;ativo:boolean}){
-  const [e,acao,pendente]=useActionState(definirAlcadaLocacao,INICIAL);
+  const [e, acao, pendente] = useActionState(definirAlcadaLocacao, INICIAL);
   return <form action={acao} className="space-y-2">
     <input type="hidden" name="vinculo" value={vinculo}/><input type="hidden" name="unidade" value={unidade}/><input type="hidden" name="ativo" value={ativo?"nao":"sim"}/>
     {e.erro&&<Aviso tom="aviso">{e.erro}</Aviso>}
