@@ -30,6 +30,7 @@ let db:Awaited<ReturnType<typeof criarBanco>>,http:Server,filho:ChildProcess|und
 const cookie1=sessaoFicticia(s1),cookie2=sessaoFicticia(s2);
 const erros:string[]=[];
 let fila=Promise.resolve();
+let segurarEstado: (()=>Promise<void>)|null=null;
 test.beforeAll(async()=>{
   test.skip(test.info().project.name!=="computador","O próprio cenário usa desktop e celular independentes");
   test.setTimeout(120_000);
@@ -52,6 +53,9 @@ test.beforeAll(async()=>{
         else if(req.url==="/rest/v1/rpc/transferencia_lojas")dado=await comoUsuario(db,conta.sessao,async()=>(await db.query("select * from public.transferencia_lojas()")).rows,{criarSessao:false});
         else if(req.url==="/rest/v1/rpc/transferencia_leitura")dado=await comoUsuario(db,conta.sessao,async()=>(await db.query<{v:unknown}>("select public.transferencia_leitura($1,$2::jsonb) as v",[args.p_acao,JSON.stringify(args.p_dados)])).rows[0]?.v,{criarSessao:false});
         else{erros.push("RPC não previsto");enviar(404,{});return;}
+        if(req.url==="/rest/v1/rpc/transferencia_leitura"&&args.p_acao==="estado"&&segurarEstado){
+          const segurar=segurarEstado;segurarEstado=null;await segurar();
+        }
         enviar(200,dado);
       }catch(e){enviar(403,{code:(e as {code?:string}).code??"42501",message:"fixture recusou"});}
     }).catch(()=>{erros.push("falha fixture");res.statusCode=500;res.end("{}");});
@@ -146,12 +150,47 @@ test("dois contextos: código explícito, leitura cifrada e conferência sem ped
     const antigo=await gerar();
     await enviarCelular(antigo);
     await expect(d.getByRole("button",{name:"Receber na busca deste rascunho"})).toBeVisible();
-    await d.getByLabel("De (origem)").selectOption(ids.lojaC);
+    // Distingue clique perdido do submit entregue ao Next/Form sem navegação.
+    let enviosDasLojas=0;
+    await d.exposeBinding("oraFixtureEnvioDasLojas",()=>{enviosDasLojas++;});
+    await d.evaluate(()=>{
+      const f=document.querySelector<HTMLSelectElement>("select[name=origem]")?.form;
+      if(!f)throw new Error("Formulário das lojas não encontrado");
+      f.addEventListener("submit",()=>{void (window as Window & {oraFixtureEnvioDasLojas?:()=>Promise<void>}).oraFixtureEnvioDasLojas?.();},{capture:true,once:true});
+    });
+    const seletorOrigem=d.getByLabel("De (origem)");
+    await seletorOrigem.selectOption(ids.lojaC);
+    await expect(seletorOrigem).toHaveValue(ids.lojaC);
     await d.getByRole("button",{name:"Usar estas lojas"}).click();
+    await expect.poll(()=>enviosDasLojas,{message:"Submit das lojas entregue ao navegador"}).toBe(1);
     await expect(d).toHaveURL(new RegExp(`origem=${ids.lojaC}`));
     await expect(d.getByRole("button",{name:"Receber na busca deste rascunho"})).toHaveCount(0);
     // O campo pode preservar digitação prévia na navegação do cliente, mas a segunda leitura nunca foi aplicada.
     expect(await d.getByLabel("Buscar produto").inputValue()).not.toBe("00012345678906");
+    await fila;
+    // Reproduz a concorrência: o poll de estado já leu o banco, mas sua resposta
+    // ainda está pendente quando o operador escolhe outras lojas e envia o formulário.
+    let consultaPendente=false;
+    let soltar!:()=>void;
+    const portao=new Promise<void>(ok=>{soltar=ok;});
+    segurarEstado=async()=>{consultaPendente=true;await portao;};
+    try{
+      await gerar();
+      await expect.poll(()=>consultaPendente).toBe(true);
+      await d.getByLabel("De (origem)").selectOption(ids.lojaB);
+      await d.evaluate(()=>{
+        const form=document.querySelector<HTMLSelectElement>("select[name=origem]")?.form;
+        if(!form)throw new Error("Formulário das lojas não encontrado");
+        form.addEventListener("submit",()=>{document.documentElement.dataset.trocaPendente="sim";},{capture:true,once:true});
+      });
+      await Promise.all([
+        d.getByRole("button",{name:"Usar estas lojas"}).click(),
+        expect(d.locator("html")).toHaveAttribute("data-troca-pendente","sim").finally(()=>soltar()),
+      ]);
+      await expect(d).toHaveURL(new RegExp(`origem=${ids.lojaB}`));
+      await expect(d.getByRole("img",{name:/QR de pareamento temporário/})).toHaveCount(0);
+      await expect(d.getByRole("button",{name:"Receber na busca deste rascunho"})).toHaveCount(0);
+    }finally{soltar();segurarEstado=null;}
     await fila;
     // Expiração reproduzida no banco descartável antes do consumo.
     const expira=await gerar();
