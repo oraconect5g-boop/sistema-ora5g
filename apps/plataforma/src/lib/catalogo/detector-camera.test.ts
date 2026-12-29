@@ -38,6 +38,20 @@ it("quando nativo incompleto, fallback local verifica hash, passa bytes e limita
   expect(config.locateFile("zxing_reader.wasm")).toBe(manifesto.caminho);
   expect(()=>config.locateFile("https://outro.invalid/writer.wasm")).toThrow();
 });
+it("nativo sem consulta dos formatos não é usado mesmo que aceite opções silenciosamente",async()=>{
+  const construir=vi.fn();
+  const detectar=vi.fn(async()=>[]);
+  vi.stubGlobal("BarcodeDetector",class { constructor(o:unknown){construir(o);} detect=detectar; });
+  const { criarDetectorDaCamera, FORMATOS_DA_CAMERA }=await import("./detector-camera");
+  const detector=await criarDetectorDaCamera();
+  expect(construir).not.toHaveBeenCalled();expect(detectar).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(manifesto.caminho,expect.objectContaining({mode:"same-origin",redirect:"error",credentials:"omit",integrity:manifesto.integridade}));
+  expect(mocks.preparar).toHaveBeenCalledOnce();
+  const config=mocks.preparar.mock.calls[0]![0].overrides;
+  expect(Buffer.from(config.wasmBinary)).toEqual(bytes);
+  expect(mocks.criar).toHaveBeenCalledExactlyOnceWith({formats:[...FORMATOS_DA_CAMERA]});
+  expect(await detector.detect({} as HTMLCanvasElement)).toEqual([]);
+});
 it("hash inválido falha antes de instanciar; nova abertura pode tentar novamente",async()=>{
   const outro=new Uint8Array(bytes);outro[0]=(outro[0]??0)^1;
   vi.mocked(fetch).mockResolvedValueOnce(new Response(outro,{headers:{"content-type":"application/wasm"}}));
