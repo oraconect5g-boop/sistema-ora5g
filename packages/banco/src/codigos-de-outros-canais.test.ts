@@ -83,6 +83,21 @@ describe("códigos de outros canais (CAT-009)", () => {
     expect((await db.query("select count(*)::int as n from public.variante_codigos_externos")).rows[0]).toEqual({ n: 0 });
   });
 
+  // 29/12/2026 (20261229170000_codigo_de_barras_da_embalagem): a câmera leu a embalagem e o catálogo não conhecia o código.
+  it("embalagem: o dono liga o código lido; o mesmo produto aceita vários; o vendedor não liga; código de outro produto é recusado", async () => {
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    expect((await ligar(dono, cat.capa, "embalagem", "6971544498063")).repetido).toBe(false);
+    expect((await ligar(dono, cat.capa, "embalagem", "7908125205801")).repetido).toBe(false);
+    expect((await ligar(dono, cat.capa, "embalagem", "6971544498063")).repetido).toBe(true);
+    expect(await tentarLigar(dono, cat.chip, "embalagem", "6971544498063")).toBe("23505");
+    // O código de barras principal (variantes.codigo_barras) do aparelho não vai para a capa; no próprio aparelho, pode.
+    expect(await tentarLigar(dono, cat.capa, "embalagem", "7890000000011")).toBe("23505");
+    expect((await ligar(dono, cat.aparelho, "embalagem", "7890000000011")).repetido).toBe(false);
+    for (const ruim of ["1234567", "123456789012345", "ABC12345678"]) expect(await tentarLigar(dono, cat.capa, "embalagem", ruim), ruim).toBe("22023");
+    expect(await tentarLigar(await naLoja(ids.vendedorA, ids.lojaA), cat.capa, "embalagem", "7898202436627")).toBe("P0002");
+    expect((await db.query("select codigo_barras from public.variantes where id = $1", [cat.capa])).rows).toEqual([{ codigo_barras: "7890000000028" }]);
+  });
+
   it("desligar só marca, com motivo, uma vez; depois o código pode ir para outra variação; nada muda nem se apaga por fora", async () => {
     const dono = await naLoja(ids.dono, ids.lojaA);
     const antigo = await ligar(dono, cat.aparelho, "rein", "12345");

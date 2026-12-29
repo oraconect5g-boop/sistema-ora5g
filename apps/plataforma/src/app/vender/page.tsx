@@ -24,6 +24,7 @@ import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../
 import { avisoDaReservaAtendida } from "../../lib/loja/reserva";
 import { soltarReservasDoSiteVencidas } from "../../lib/loja/reservas-vencidas";
 import { buscarNoCatalogo, filtroDoIdentificador, identificadorDigitado, termoDaBusca } from "../../lib/catalogo/busca";
+import { ehCodigoDeBarras } from "../../lib/catalogo/codigos";
 import { fotosDasVariantes } from "../../lib/catalogo/foto-da-variante";
 import { lerRestoDaRede } from "../../lib/estoque/rede";
 import { consultarTelaDoPdv } from "../../lib/vendas/pdv-tela";
@@ -268,7 +269,15 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
               <LerCodigo alvo="busca-pdv" />
               <Botao type="submit" enquanto="Buscando…"><ScanLine aria-hidden className="size-4" /> Buscar</Botao>
             </Form>
-            {busca && resultados.length === 0 && <p className="mt-3 text-sm text-suave">Nada encontrado nesta loja.</p>}
+            {busca && resultados.length === 0 && (ehCodigoDeBarras(busca) ? (
+              // A leitura deu certo e o catálogo não conhece o código (29/12/2026): dizer isso, e não só "nada encontrado".
+              <Aviso tom="aviso" className="mt-3">
+                {`O código ${busca} foi lido, mas ainda não está ligado a nenhum produto. Busque pelo nome para vender agora. `}
+                {permissoes.has("catalogo.gerir")
+                  ? <Link href={`/produtos/codigo?codigo=${busca}`} prefetch={false} className="inline-flex min-h-11 items-center font-semibold text-acao">Ligar a um produto</Link>
+                  : "O dono ou o administrador liga o código uma vez, e a câmera passa a achar."}
+              </Aviso>
+            ) : <p className="mt-3 text-sm text-suave">Nada encontrado nesta loja.</p>)}
             <ul className="mt-3 space-y-3">
               {[...new Set(resultados)].map((id) => {
                 const v = variante(id);

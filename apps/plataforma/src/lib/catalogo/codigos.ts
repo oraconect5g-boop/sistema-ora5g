@@ -10,10 +10,14 @@ import { motivoDoCadastro, type ErroDoCadastro } from "./cadastro";
 
 type Cliente = Awaited<ReturnType<typeof obterSessao>>["supabase"];
 
-/** A lista fechada do banco (canal novo é migration). DEC-U13: Mercado Livre, Shopee e TikTok Shop. */
-export const CANAIS = { rein: "Rein", site: "Site", mercado_livre: "Mercado Livre", shopee: "Shopee", tiktok_shop: "TikTok Shop" } as const;
+/** A lista fechada do banco (canal novo é migration). DEC-U13: Mercado Livre, Shopee e TikTok Shop. "embalagem": o código de
+ *  barras lido na embalagem; a mesma variação pode ter vários (capinhas e películas de fornecedores diferentes). */
+export const CANAIS = { rein: "Rein", site: "Site", mercado_livre: "Mercado Livre", shopee: "Shopee", tiktok_shop: "TikTok Shop", embalagem: "Código de barras" } as const;
 export type Canal = keyof typeof CANAIS;
 export const ehCanal = (v: unknown): v is Canal => typeof v === "string" && Object.hasOwn(CANAIS, v);
+
+/** O que a câmera ou o leitor traz de uma embalagem: de 8 a 14 dígitos (a mesma regra do banco). */
+export const ehCodigoDeBarras = (v: unknown): v is string => typeof v === "string" && /^\d{8,14}$/.test(v);
 
 export type CodigoDoCanal = { id: string; variante: string; canal: Canal; codigo: string; skuNoCanal: string | null };
 
@@ -65,6 +69,7 @@ export function validarCodigoDoCanal(c: Record<string, unknown>): { ok: true; da
   if (!ehCanal(c.canal)) return { ok: false, erro: "canal" };
   const codigo = typeof c.codigo === "string" ? c.codigo.trim() : "";
   if (codigo.length < 1 || codigo.length > 80 || /[\s\p{Cc}]/u.test(codigo)) return { ok: false, erro: "codigo_canal" };
+  if (c.canal === "embalagem" && !ehCodigoDeBarras(codigo)) return { ok: false, erro: "codigo_barras" };
   const sku = typeof c.sku_no_canal === "string" ? c.sku_no_canal.trim().replace(/\s+/g, " ") : "";
   if (sku.length > 80 || /\p{Cc}/u.test(sku)) return { ok: false, erro: "sku_no_canal" };
   const motivo = motivoDoCadastro(c.motivo);
