@@ -34,11 +34,11 @@ async function erroDe(acao: () => Promise<unknown>): Promise<string | null> {
 }
 type Vitrine = {
   categorias: { id: string; nome: string }[];
-  produtos: { id: string; nome: string; marca: string | null; categoria: string; preco_a_partir_centavos: number; disponivel: boolean; foto: string | null }[];
+  produtos: { id: string; nome: string; tipo: string; marca: string | null; categoria: string; preco_a_partir_centavos: number; disponivel: boolean; foto: string | null }[];
   total: number; pagina: number; paginas: number;
 };
 type Loja = { id: string; nome: string; preco_centavos: number; disponibilidade: string; endereco?: string | null };
-type Detalhe = { id: string; nome: string; marca: string | null; categoria: string; fotos: { caminho: string }[]; variantes: { id: string; nome: string; lojas: Loja[] }[] };
+type Detalhe = { id: string; nome: string; tipo: string; marca: string | null; categoria: string; fotos: { caminho: string }[]; variantes: { id: string; nome: string; plano_locacao_ativo: boolean; lojas: Loja[] }[] };
 const VITRINE = "select public.loja_vitrine($1, $2, $3) as v";
 const DETALHE = "select public.loja_produto($1, $2) as v";
 // O visitante sem login (o papel anon, sem JWT).
@@ -249,4 +249,23 @@ describe("as ofertas de vários produtos de uma vez (ONLINE-i, a vitrine mais r�
     expect(v.produtos.map((p) => p.id).sort()).toEqual([cat.produtoAparelho, cat.produtoCapa].sort());
     expect(v.total).toBe(2);
   });
+});
+
+it("consulta de locação publica somente tipo e indicador ativo da variante, sem vazar plano nem criar fatos", async () => {
+  await publicar([cat.produtoAparelho, cat.produtoCapa]);
+  expect((await vitrine()).produtos.map(p => [p.tipo, p.nome])).toEqual([["acessorio", "Capa de proteção"], ["aparelho", "Galaxy A15"]]);
+  expect((await detalhe(cat.produtoAparelho)).variantes[0]?.plano_locacao_ativo).toBe(false);
+  await db.query(`insert into public.locacao_planos(organizacao_id,nome,variante_id,valor_mensal_centavos,prazo_meses,caucao_centavos,versao_contrato,criado_por,atualizado_por)
+    values($1,'Plano reservado fictício',$2,123456,7,345678,'privado-v1',$3,$3)`, [ids.organizacao, cat.aparelho, ids.dono]);
+  const retrato = () => db.query("select (select count(*) from public.locacao_contratos) contratos, (select count(*) from public.vendas) vendas, (select count(*) from public.estoque_movimentos) movimentos, (select count(*) from public.caixa_movimentos) caixa, (select count(*) from public.clientes) clientes");
+  const antes = (await retrato()).rows;
+  const d = await detalhe(cat.produtoAparelho);
+  expect(d.tipo).toBe("aparelho");
+  expect(d.variantes[0]?.plano_locacao_ativo).toBe(true);
+  expect((await detalhe(cat.produtoCapa)).variantes[0]?.plano_locacao_ativo).toBe(false);
+  expect(await visitante<Detalhe | null>(DETALHE, [ids.outraOrganizacao, cat.produtoAparelho])).toBeNull();
+  for (const segredo of ["Plano reservado fictício","privado-v1","123456","345678","sku","quantidade","custo","imei","cliente"]) expect(JSON.stringify(d)).not.toContain(segredo);
+  expect((await retrato()).rows).toEqual(antes);
+  await db.query("update public.locacao_planos set ativo=false where variante_id=$1", [cat.aparelho]);
+  expect((await detalhe(cat.produtoAparelho)).variantes[0]?.plano_locacao_ativo).toBe(false);
 });

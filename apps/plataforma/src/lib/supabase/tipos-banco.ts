@@ -9998,6 +9998,10 @@ export type Database = {
         Args: { p_motivo: string; p_vinculo: string }
         Returns: boolean
       }
+      catalogo_ligar_embalagem: {
+        Args: { p_variante: string; p_codigo: string; p_unidade_esperada: string; p_unidade_vendavel: boolean }
+        Returns: Json
+      }
       catalogo_ligar_codigo: {
         Args: {
           p_canal: string
@@ -11056,6 +11060,15 @@ export type Database = {
           unidade_nome: string
           valor_centavos: number
         }[]
+      }
+      locacao_credito_alcadas: { Args: Record<PropertyKey, never>; Returns: Json }
+      locacao_credito_alcada_definir: {
+        Args: { p_vinculo: string; p_unidade: string; p_ativo: boolean; p_motivo: string }
+        Returns: boolean
+      }
+      locacao_credito_decidir: {
+        Args: { p_contrato: string; p_decisao: string; p_motivo: string; p_etag: string }
+        Returns: string
       }
       locacao_contrato: { Args: { p_contrato: string }; Returns: Json }
       locacao_contrato_cancelar: {

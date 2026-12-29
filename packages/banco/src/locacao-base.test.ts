@@ -5,7 +5,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comDigitoLuhn, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { amrDaSenha, comDigitoLuhn, comoUsuario, criarBanco, migrations, reversao, type Sessao, type Amr } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
@@ -51,6 +51,17 @@ const PLANO = { nome: "Galaxy A15 em 12 meses", variante_id: cat.aparelho, valor
 const SALVAR = "select public.locacao_plano_salvar($1, $2::jsonb, $3) as v";
 const CRIAR = "select public.locacao_contrato_criar($1, $2, $3, $4, $5) as v";
 const ENTREGAR = "select public.locacao_contrato_entregar($1, $2, $3::jsonb) as v";
+const DECIDIR = "select public.locacao_credito_decidir($1,$2,$3,$4) as v";
+const ALCADA = "select public.locacao_credito_alcada_definir($1,$2,$3,$4) as v";
+const FICHA_CREDITO = "select public.locacao_contrato($1) as v";
+type Credito = {estado:string;pode_decidir:boolean;etag:string|null;motivo:string|null};
+async function credito(s:Sessao,c:string){
+  return (await comoLoja<{credito:Credito}>(s,FICHA_CREDITO,[c])).credito;
+}
+async function aprovar(c:string,loja=ids.lojaA){
+  const dono=await naLoja(ids.dono,loja);
+  expect(await comoLoja(dono,DECIDIR,[c,"aprovada","Análise fictícia conferida",(await credito(dono,c)).etag])).toBe("aprovada");
+}
 const PAGO = JSON.stringify({ meio: "pix", referencia: "E2E-ficticio-0001", valor_centavos: 29_990 });
 type Contrato = { id: string; numero: number; situacao: string; repetida?: boolean; inicio?: string; proximo_vencimento?: string };
 
@@ -69,6 +80,7 @@ async function contratoAtivo(dia = 10) {
   const ana = await naLoja(ids.vendedorA, ids.lojaA);
   const cliente = await clienteDaRede(ana);
   const c = await comoLoja<Contrato>(ana, CRIAR, [cliente, plano, itens.a1, dia, chave("proposta")]);
+  await aprovar(c.id);
   await comoLoja<Contrato>(ana, ENTREGAR, [c.id, "assinatura-ficticia-0001", PAGO]);
   return { plano, ana, cliente, contrato: c.id };
 }
@@ -159,6 +171,7 @@ describe("a locação de aparelhos, fase 1 (LOC-a)", () => {
     const plano = await planoDoDono();
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
     const c = await comoLoja<Contrato>(ana, CRIAR, [await clienteDaRede(ana), plano, itens.a2, 5, chave("proposta")]);
+    await aprovar(c.id);
     expect(await recusa(ana, ENTREGAR, [c.id, "", PAGO])).toBe("22023");
     expect(await recusa(ana, ENTREGAR, [c.id, "assinatura-ficticia", JSON.stringify({ meio: "cheque", referencia: "abc" })])).toBe("22023");
     expect(await recusa(ana, ENTREGAR, [c.id, "assinatura-ficticia", JSON.stringify({ meio: "pix" })])).toBe("22023");
@@ -288,6 +301,7 @@ describe("LOC-b — recebimento manual e caixa", () => {
     const plano=await planoDoDono();
     const ana=await naLoja(ids.vendedorA,ids.lojaA);
     const c=await comoLoja<Contrato>(ana,CRIAR,[await clienteDaRede(ana),plano,itens.a1,10,chave("proposta")]);
+    await aprovar(c.id);
     return {ana,c,plano};
   }
   it("sem caixa, sem valor explícito ou com valor incorreto, não entrega nem grava pagamento",async()=>{
@@ -401,6 +415,7 @@ describe("LOC-c — recebimento agrupado", () => {
   it("recusa seleção duplicada, inexistente, de outra locação ou já quitada sem gravar nada",async()=>{
     const {ana,contrato,plano,dono,p2,p3,hoje}=await preparar();
     const outro=await comoLoja<Contrato>(ana,CRIAR,[await clienteDaRede(ana),plano,itens.a2,10,chave("proposta")]);
+    await aprovar(outro.id);
     await comoLoja(ana,ENTREGAR,[outro.id,"assinatura-2",JSON.stringify({meio:"pix",referencia:"OUTRA-ENTRADA",valor_centavos:29990})]);
     const outraParcela=(await parcelas(outro.id)).find(p=>p.numero===2)!;
     const r=(ids:string[])=>[contrato,"pix","PIX-GRUPO",19980,hoje,ids];
@@ -635,6 +650,7 @@ describe("LOC-g — opção facultativa de compra",()=>{
   it("pedido explícito na última parcela não transfere aparelho, nem cobra residual",async()=>{
     const {ana,dono,c}=await preparar("residual_separado",5000);
     expect(await recusa(dono,PEDIR,[c.id,"TERMO-CLIENTE"])).toBe("OR092");
+    await aprovar(c.id);
     await comoLoja(ana,ENTREGAR,[c.id,"assinatura-ficticia",PAGO]);
     expect(await recusa(dono,PEDIR,[c.id,"TERMO-CLIENTE"])).toBe("OR092");
     const p2=(await parcelas(c.id)).find(p=>p.numero===2)!;
@@ -674,6 +690,7 @@ describe("LOC-h — conferência patrimonial sem transferência",()=>{
     const plano=await planoDoDono({prazo_meses:3,compra_modalidade:modalidade,compra_centavos:2000});
     const dono=await naLoja(ids.dono,ids.lojaA),ana=await naLoja(ids.vendedorA,ids.lojaA);
     const c=await comoLoja<Contrato>(ana,CRIAR,[await clienteDaRede(ana),plano,itens.a1,10,chave("proposta")]);
+    await aprovar(c.id);
     await comoLoja(ana,ENTREGAR,[c.id,"assinatura-ficticia",PAGO]);
     const ps=await parcelas(c.id);
     const p2=ps.find(p=>p.numero===2)!,p3=ps.find(p=>p.numero===3)!;
@@ -747,6 +764,7 @@ it("jornada das novas telas: consulta SKU/IMEI com RLS, proposta, entrega e rece
   const fichaSql="select public.locacao_contrato($1) as v";
   expect(await comoLoja(ana,fichaSql,[c.id])).toMatchObject({situacao:"proposta",parcelas:[],preparacao_transferencia:null});
   expect(await item(itens.a1)).toMatchObject({situacao:"disponivel",em_estoque:true});
+  await aprovar(c.id);
   await comoLoja(ana,ENTREGAR,[c.id,"TERMO-FICTICIO",PAGO]);
   expect(await comoLoja(ana,ENTREGAR,[c.id,"TERMO-FICTICIO",PAGO])).toMatchObject({repetida:true});
   const ps=await parcelas(c.id),idsP=ps.filter(p=>p.tipo==="mensalidade"&&[2,3].includes(p.numero)).map(p=>p.id);
@@ -930,4 +948,117 @@ it("confere documento, pagamento inicial, repetição, estorno e divergências s
   expect(await linhas(s,consultar,[id])).toEqual([{situacao:"duplicidade"},{situacao:"valor_divergente"}]);
   expect(await comoLoja(s,pedido,[id,ids.lojaB,null])).toMatchObject({codigo:null});
   expect(await linhas(s,"select quitada from public.credito_do_cliente($1)",[cliente])).toEqual([{quitada:null},{quitada:null}]);
+});
+
+describe("J11 decisão humana de crédito, sem efeito antecipado",()=>{
+  async function proposta(loja=ids.lojaA){
+    const plano=await planoDoDono(),ana=await naLoja(ids.vendedorAB,loja);
+    const c=await comoLoja<Contrato>(ana,CRIAR,[await clienteDaRede(ana),plano,loja===ids.lojaA?itens.a1:itens.b1,10,chave("credito")]);
+    return {plano,ana,c};
+  }
+  it("vendedor solicita e acompanha sem decidir; Dono aprova condições exatas; nenhum estoque, caixa ou parcela antes",async()=>{
+    const {ana,c}=await proposta();
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    const antes=(await db.query("select (select count(*) from public.estoque_movimentos) estoque,(select count(*) from public.caixa_movimentos) caixa,(select count(*) from privado.locacao_recebimentos) recebimentos")).rows;
+    expect(await credito(ana,c.id)).toEqual({estado:"aguardando",pode_decidir:false,etag:null,motivo:null});
+    const e=(await credito(dono,c.id)).etag!;
+    expect(await recusa(ana,DECIDIR,[c.id,"aprovada","Tentativa",e])).toBe("42501");
+    expect(await recusa(await naLoja(ids.administrador,ids.lojaA),DECIDIR,[c.id,"aprovada","Tentativa",e])).toBe("42501");
+    expect(await recusa(await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg),DECIDIR,[c.id,"aprovada","Tentativa",e])).toBe("P0002");
+    expect(await recusa(ana,ENTREGAR,[c.id,"assinatura-ficticia",PAGO])).toBe("OR092");
+    expect(await comoLoja(dono,DECIDIR,[c.id,"aprovada","Aprovada fictícia",e])).toBe("aprovada");
+    expect(await comoLoja(dono,DECIDIR,[c.id,"aprovada","Aprovada fictícia",e])).toBe("aprovada");
+    expect(await recusa(dono,DECIDIR,[c.id,"reprovada","Alterar",e])).toBe("OR004");
+    expect(await credito(ana,c.id)).toEqual({estado:"aprovada",pode_decidir:false,etag:null,motivo:null});
+    expect((await db.query("select (select count(*) from public.estoque_movimentos) estoque,(select count(*) from public.caixa_movimentos) caixa,(select count(*) from privado.locacao_recebimentos) recebimentos")).rows).toEqual(antes);
+    expect(await parcelas(c.id)).toEqual([]);
+    await comoLoja(ana,ENTREGAR,[c.id,"assinatura-ficticia",PAGO]);
+    expect(await comoLoja(ana,ENTREGAR,[c.id,"assinatura-ficticia",PAGO])).toMatchObject({repetida:true});
+    expect((await um<{v:number}>("select count(*)::int as v from privado.locacao_credito_decisoes where contrato_id=$1",[c.id])).v).toBe(1);
+  });
+  it("gerente só decide após Dono autorizar seu vínculo vigente na loja; revogação bloqueia nova decisão",async()=>{
+    const {ana,c}=await proposta(ids.lojaB);
+    const dono=await naLoja(ids.dono,ids.lojaB),gerente=await naLoja(ids.gerenteB,ids.lojaB);
+    const vinculo=(await um<{id:string}>("select id from public.vinculos where usuario_id=$1 and papel='gerente'",[ids.gerenteB])).id;
+    const e=(await credito(dono,c.id)).etag;
+    expect((await credito(gerente,c.id)).pode_decidir).toBe(false);
+    expect(await recusa(gerente,DECIDIR,[c.id,"aprovada","Tentativa",e])).toBe("42501");
+    expect(await recusa(gerente,ALCADA,[vinculo,ids.lojaB,true,"Auto autorização"])).toBe("42501");
+    expect(await recusa(await naLoja(ids.dono,ids.lojaA),ALCADA,[vinculo,ids.lojaA,true,"Loja errada"])).toBe("P0002");
+    expect(await comoLoja(dono,ALCADA,[vinculo,ids.lojaB,true,"Autorização fictícia"])).toBe(true);
+    expect(await comoLoja(dono,"select public.locacao_credito_alcadas() as v")).toMatchObject([{vinculo,ativo:true}]);
+    expect((await credito(gerente,c.id)).pode_decidir).toBe(true);
+    expect(await comoLoja(dono,ALCADA,[vinculo,ids.lojaB,false,"Revogação fictícia"])).toBe(false);
+    expect(await recusa({...gerente,amr:amrDaSenha(31*60)},DECIDIR,[c.id,"aprovada","Revogada",e])).toBe("42501");
+    expect(await comoLoja(dono,ALCADA,[vinculo,ids.lojaB,true,"Autorização fictícia"])).toBe(true);
+    expect(await comoLoja(gerente,DECIDIR,[c.id,"reprovada","Condições não aprovadas",e])).toBe("reprovada");
+    expect(await recusa(ana,ENTREGAR,[c.id,"assinatura-ficticia",PAGO])).toBe("OR092");
+    expect((await credito(ana,c.id)).estado).toBe("reprovada");
+  });
+  it("proposta modificada não aceita etag antigo nem entrega com decisão de outras condições",async()=>{
+    const {ana,c}=await proposta();
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    const e=(await credito(dono,c.id)).etag;
+    await db.query("update public.locacao_contratos set dia_vencimento=11 where id=$1",[c.id]);
+    expect(await recusa(dono,DECIDIR,[c.id,"aprovada","Desatualizada",e])).toBe("OR004");
+    await aprovar(c.id);
+    await db.query("update public.locacao_contratos set dia_vencimento=12 where id=$1",[c.id]);
+    expect((await credito(ana,c.id)).estado).toBe("desatualizada");
+    expect(await recusa(ana,ENTREGAR,[c.id,"assinatura-ficticia",PAGO])).toBe("OR092");
+    expect(await parcelas(c.id)).toEqual([]);
+  });
+});
+
+it("histórico ativo anterior à migração conserva replay e não recebe aprovação fictícia; rollback com decisão recusa",async()=>{
+  const nome="20261229171000_locacao_credito_decisao_humana.sql";
+  const mig=migrations().find(m=>m.nome===nome)!;
+  const plano=await planoDoDono(),ana=await naLoja(ids.vendedorA,ids.lojaA);
+  const cliente=await clienteDaRede(ana);
+  const c=await comoLoja<Contrato>(ana,CRIAR,[cliente,plano,itens.a1,10,chave("legado")]);
+  // DDL somente no banco em memória, simulando contrato anterior à nova regra.
+  await db.exec(reversao(nome));
+  await comoLoja(ana,ENTREGAR,[c.id,"assinatura-legada",PAGO]);
+  await db.exec(mig.sql);
+  expect((await credito(ana,c.id)).estado).toBe("historico_sem_decisao");
+  expect(await comoLoja(ana,ENTREGAR,[c.id,"assinatura-legada",PAGO])).toMatchObject({repetida:true});
+  const novo=await comoLoja<Contrato>(ana,CRIAR,[cliente,plano,itens.a2,10,chave("nova")]);
+  expect(await recusa(ana,ENTREGAR,[novo.id,"assinatura-ficticia",PAGO])).toBe("OR092");
+  await aprovar(novo.id);
+  expect(await erroDe(()=>db.exec(reversao(nome)))).toBe("55000");
+  expect((await credito(ana,novo.id)).estado).toBe("aprovada");
+});
+
+it("alçada esperada da loja A não vira concessão em B, mesmo com o gerente vinculado às duas lojas",async()=>{
+  // O esquema vigente só permite gerente de escopo unidade. Dois vínculos válidos da mesma pessoa, sem burlar a regra.
+  const vincular=async(unidade:string)=>(await db.query<{id:string}>("insert into public.vinculos(usuario_id,organizacao_id,papel,escopo,unidade_id) values($1,$2,'gerente','unidade',$3) returning id",[ids.semVinculo,ids.organizacao,unidade])).rows[0]!.id;
+  const gerente=await vincular(ids.lojaA),gerenteB=await vincular(ids.lojaB);
+  const dono=await naLoja(ids.dono,ids.lojaA);
+  expect(await comoLoja(dono,"select public.locacao_credito_alcadas() as v")).toMatchObject([{vinculo:gerente,ativo:false}]);
+  await comoLoja(dono,"select public.selecionar_unidade($1) as v",[ids.lojaB]);
+  const visiveis=await comoLoja<{vinculo:string;ativo:boolean}[]>(dono,"select public.locacao_credito_alcadas() as v");
+  expect(visiveis).toContainEqual(expect.objectContaining({vinculo:gerenteB,ativo:false}));
+  expect(visiveis.some(x=>x.vinculo===gerente)).toBe(false);
+  const auditoria=async()=>(await um<{v:number}>("select count(*)::int as v from public.auditoria where acao='locacao.credito_alcada_definida'")).v;
+  const antes=await auditoria();
+  expect(await recusa(dono,ALCADA,[gerente,ids.lojaA,true,"Formulário antigo"])).toBe("42501");
+  expect(await recusa(dono,ALCADA,[gerente,ids.lojaB,true,"Vínculo antigo"])).toBe("P0002");
+  expect((await um<{v:number}>("select count(*)::int as v from privado.locacao_credito_alcadas where vinculo_id=any($1::uuid[])",[[gerente,gerenteB]])).v).toBe(0);
+  expect(await auditoria()).toBe(antes);
+  expect(await comoLoja(dono,ALCADA,[gerenteB,ids.lojaB,true,"Confirmação da loja B"])).toBe(true);
+  expect((await db.query("select unidade_id,ativo from privado.locacao_credito_alcadas where vinculo_id=any($1::uuid[])",[[gerente,gerenteB]])).rows).toEqual([{unidade_id:ids.lojaB,ativo:true}]);
+});
+it("decisão financeira exige autenticação recente depois da autoridade, sem efeitos com AMR vencido ou ausente",async()=>{
+  const plano=await planoDoDono(),ana=await naLoja(ids.vendedorA,ids.lojaA);
+  const c=await comoLoja<Contrato>(ana,CRIAR,[await clienteDaRede(ana),plano,itens.a1,10,chave("credito-amr")]);
+  const dono=await naLoja(ids.dono,ids.lojaA),e=(await credito(dono,c.id)).etag;
+  const retrato=()=>db.query("select (select count(*) from privado.locacao_credito_decisoes) decisoes,(select count(*) from public.estoque_movimentos) estoque,(select count(*) from public.caixa_movimentos) caixa,(select count(*) from privado.locacao_recebimentos) recebimentos,(select count(*) from public.auditoria where acao='locacao.credito_decidido') auditoria");
+  const antes=(await retrato()).rows;
+  for(const amr of [amrDaSenha(31*60),null,[{method:"token_refresh",timestamp:Math.floor(Date.now()/1000)}]] as (Amr|null)[]){
+    expect(await recusa({...dono,amr},DECIDIR,[c.id,"aprovada","Confirmação fictícia",e])).toBe("OR033");
+    expect((await retrato()).rows).toEqual(antes);
+  }
+  expect(await recusa({...ana,amr:null},DECIDIR,[c.id,"aprovada","Sem autorização",e])).toBe("42501");
+  expect(await comoLoja({...dono,amr:amrDaSenha()},DECIDIR,[c.id,"aprovada","Confirmação fictícia",e])).toBe("aprovada");
+  expect(await parcelas(c.id)).toEqual([]);
+  expect(await item(itens.a1)).toMatchObject({situacao:"disponivel",em_estoque:true});
 });

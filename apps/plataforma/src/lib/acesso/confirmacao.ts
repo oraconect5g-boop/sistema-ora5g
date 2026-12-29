@@ -11,9 +11,11 @@ export const precisaConfirmar = (erro: { code?: string } | null | undefined) => 
 // QUAL-011a: o relatório dos dados do titular (/clientes/<id>/titular) também pede a confirmação. INTEG-CENTRAL: colar
 // uma chave na central de integrações do Dono (/integracoes) também. PicPay (03/12/2026): o estorno pela PicPay, que o
 // Dono pede em Reservas do site.
-const VOLTAS = ["/equipe", "/aprovacoes", "/notas", "/caixa", "/clientes", "/integracoes", "/reservas-do-site"] as const;
+const VOLTAS = ["/equipe", "/aprovacoes", "/notas", "/caixa", "/clientes", "/integracoes", "/reservas-do-site", "/locacoes/credito"] as const;
 export function voltaDaConfirmacao(valor: unknown): string {
   if (typeof valor !== "string" || valor.length > 300 || valor.includes("//") || valor.includes("\\")) return "/inicio";
+  // A decisão de crédito volta apenas à ficha UUID exata; não permite subrotas ou endereço externo.
+  if (/^\/locacoes\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(valor)) return valor;
   const base = VOLTAS.find((v) => valor === v || valor.startsWith(`${v}?`) || valor.startsWith(`${v}#`) || valor.startsWith(`${v}/`));
   return base && /^[\w\-/?=&#%.]*$/.test(valor) ? valor : "/inicio";
 }

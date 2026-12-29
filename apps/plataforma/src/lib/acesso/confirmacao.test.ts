@@ -16,6 +16,12 @@ describe("confirmação de senha recente (ORG-006b)", () => {
     expect(voltaDaConfirmacao(`/equipe?${"x".repeat(300)}`)).toBe("/inicio");
   });
 
+  it("decisão de crédito retorna somente à ficha UUID exata",()=>{
+    const ficha="/locacoes/00000000-0000-4000-8000-000000000001";
+    expect(voltaDaConfirmacao(ficha)).toBe(ficha);
+    for(const x of ["/locacoes/nao-e-uuid",ficha+"/../equipe",ficha+"?volta=https://fora.invalid",ficha+"//fora","https://fora.invalid"+ficha])expect(voltaDaConfirmacao(x)).toBe("/inicio");
+  });
+
   it("o endereço da confirmação leva a volta e a mensagem; o banco pede pela OR033", () => {
     expect(enderecoDaConfirmacao("/caixa")).toBe("/conta/confirmar?volta=%2Fcaixa");
     expect(enderecoDaConfirmacao("/notas?ok=x", "credenciais")).toBe("/conta/confirmar?volta=%2Fnotas%3Fok%3Dx&erro=credenciais");

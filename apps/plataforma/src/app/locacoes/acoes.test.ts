@@ -1,6 +1,6 @@
 import { beforeEach,describe,expect,it,vi } from "vitest";
 const ID="00000000-0000-4000-8000-000000000001",ITEM="00000000-0000-4000-8000-000000000002",LOJA="00000000-0000-4000-8000-000000000003",PLANO="00000000-0000-4000-8000-000000000004";
-const c=vi.hoisted(()=>({permissoes:new Set<string>(),linhas:[] as unknown[],erroConsulta:null as null|{code:string},resultado:null as unknown,ficha:null as unknown,erroRPC:null as null|{code:string},consultas:[] as unknown[][],rpc:[] as unknown[][]}));
+const c=vi.hoisted(()=>({unidade:"00000000-0000-4000-8000-000000000003",permissoes:new Set<string>(),linhas:[] as unknown[],erroConsulta:null as null|{code:string},resultado:null as unknown,ficha:null as unknown,erroRPC:null as null|{code:string},consultas:[] as unknown[][],rpc:[] as unknown[][]}));
 class Consulta implements PromiseLike<unknown>{
   select(...a:unknown[]){c.consultas.push(["select",...a]);return this;}
   eq(...a:unknown[]){c.consultas.push(["eq",...a]);return this;}
@@ -9,17 +9,17 @@ class Consulta implements PromiseLike<unknown>{
   then<TResult1=unknown,TResult2=never>(resolve?:((value:unknown)=>TResult1|PromiseLike<TResult1>)|null,reject?:((reason:unknown)=>TResult2|PromiseLike<TResult2>)|null){return Promise.resolve({data:c.linhas,error:c.erroConsulta}).then(resolve,reject);}
 }
 vi.mock("next/navigation",()=>({redirect:(url:string)=>{throw new Error("redirect:"+url);}}));
-vi.mock("../../lib/acesso/sessao",()=>({obterSessao:async()=>({situacao:{unidade_id:LOJA},molde:{permissoes:c.permissoes},supabase:{
+vi.mock("../../lib/acesso/sessao",()=>({obterSessao:async()=>({situacao:{unidade_id:c.unidade},molde:{permissoes:c.permissoes},supabase:{
   from:(nome:string)=>{c.consultas.push(["from",nome]);return new Consulta();},
   rpc:async(nome:string,args:unknown)=>{c.rpc.push([nome,args]);return {data:nome==="locacao_contrato"?c.ficha:c.resultado,error:c.erroRPC};}
 }})}));
-import { devolverLocacao, salvarPlanoLocacao,criarPropostaLocacao,entregarLocacao,receberLocacao,cancelarPropostaLocacao,solicitarCompraLocacao,compensarRecebimentoLocacao,restituirCaucaoLocacao } from "./acoes";
+import { decidirCreditoLocacao,definirAlcadaLocacao,devolverLocacao, salvarPlanoLocacao,criarPropostaLocacao,entregarLocacao,receberLocacao,cancelarPropostaLocacao,solicitarCompraLocacao,compensarRecebimentoLocacao,restituirCaucaoLocacao } from "./acoes";
 import { INICIAL,lerPlano,lerProposta,lerEntrega,lerRecebimento } from "../../lib/locacao/formularios";
 const form=(campos:Record<string,string>)=>{const f=new FormData();for(const [k,v] of Object.entries(campos))f.set(k,v);return f;};
 const plano=(extra:Record<string,string>={})=>form({plano:"",sku:"TESTE-001",nome:"Plano de teste",mensalidade:"99,90",prazo:"12",caucao:"200,00",multa:"0",juros:"0",versao:"v1",modalidade:"incluido_na_ultima",compra:"20,00",ativo:"nao",motivo:"Cadastro de teste",...extra});
 const proposta=(extra:Record<string,string>={})=>form({cliente_id:ID,plano:PLANO,imei:"352099001700010",dia:"10",chave:"locp:"+ID,...extra});
 const entrega=(extra:Record<string,string>={})=>form({contrato:ID,assinatura:"TERMO-FICTICIO",meio:"pix",referencia:"REC-FICTICIO",valor:"299,90",confirmacao:"sim",...extra});
-beforeEach(()=>{c.permissoes=new Set();c.linhas=[{id:ITEM}];c.erroConsulta=null;c.resultado=null;c.ficha=null;c.erroRPC=null;c.consultas=[];c.rpc=[];});
+beforeEach(()=>{c.unidade=LOJA;c.permissoes=new Set();c.linhas=[{id:ITEM}];c.erroConsulta=null;c.resultado=null;c.ficha=null;c.erroRPC=null;c.consultas=[];c.rpc=[];});
 describe("formulários locação: valores, permissões e RPC",()=>{
   it("converte reais em centavos sem arredondar ou preencher encargos omitidos",()=>{
     expect(lerPlano(plano()).dados).toMatchObject({valor_mensal_centavos:9990,caucao_centavos:20000,compra_centavos:2000,multa_bp:0,juros_mes_bp:0,ativo:false});
@@ -261,5 +261,42 @@ describe("devolução física da locação", () => {
     c.resultado = { id: ID, situacao: "encerrado" };
     await expect(devolverLocacao(INICIAL, dados({ condicao }))).rejects.toThrow("redirect:/locacoes/" + ID);
     expect(c.rpc.at(-1)).toEqual(["locacao_contrato_devolver", { p_contrato: ID, p_condicao: condicao, p_motivo: "Tela trincada" }]);
+  });
+});
+
+describe("decisão humana e autorização individual",()=>{
+  const decisao=(extra:Record<string,string>={})=>form({contrato:ID,decisao:"aprovada",motivo:"Conferência de exemplo",etag:"a".repeat(32),confirmacao:"sim",...extra});
+  const alcada=(extra:Record<string,string>={})=>form({vinculo:ITEM,unidade:LOJA,ativo:"sim",motivo:"Autorização de exemplo",confirmacao:"sim",...extra});
+  it("vendedor só solicita; gerente comum não altera alçada e decisão depende da recusa do banco",async()=>{
+    c.permissoes.add("locacao.vender");
+    expect((await decidirCreditoLocacao(INICIAL,decisao())).erro).toContain("não autorizada");
+    expect((await definirAlcadaLocacao(INICIAL,alcada())).erro).toContain("não autorizada");
+    c.permissoes.add("locacao.gerir");
+    expect((await definirAlcadaLocacao(INICIAL,alcada())).erro).toContain("não autorizada");
+    expect(c.rpc).toEqual([]);
+    c.erroRPC={code:"42501"};
+    expect((await decidirCreditoLocacao(INICIAL,decisao())).erro).toContain("não autorizada");
+    expect(c.rpc).toEqual([["locacao_credito_decidir",{p_contrato:ID,p_decisao:"aprovada",p_motivo:"Conferência de exemplo",p_etag:"a".repeat(32)}]]);
+  });
+  it("autoridade confirmada pelo banco registra decisão exata e alçada de loja do turno; sem confirmação não envia",async()=>{
+    c.permissoes=new Set(["locacao.gerir","locacao.planos"]);
+    expect((await decidirCreditoLocacao(INICIAL,decisao({confirmacao:"nao"}))).erro).toContain("Confira");
+    expect((await decidirCreditoLocacao(INICIAL,decisao({etag:"ruim"}))).erro).toContain("Confira");
+    expect((await definirAlcadaLocacao(INICIAL,alcada({confirmacao:"nao"}))).erro).toContain("Confirme");
+    expect(c.rpc).toEqual([]);
+    c.unidade=ITEM;
+    expect((await definirAlcadaLocacao(INICIAL,alcada())).erro).toContain("loja do turno mudou");
+    c.unidade=LOJA;
+    for(const f of [alcada({unidade:"ruim"}),alcada()]) { if(f.get("unidade")===LOJA)f.append("unidade",ITEM); expect((await definirAlcadaLocacao(INICIAL,f)).erro).toContain("Confirme"); }
+    const ausente=alcada();ausente.delete("unidade");expect((await definirAlcadaLocacao(INICIAL,ausente)).erro).toContain("Confirme");
+    expect(c.rpc).toEqual([]);
+    c.resultado="aprovada";
+    await expect(decidirCreditoLocacao(INICIAL,decisao())).rejects.toThrow("redirect:/locacoes/"+ID);
+    c.resultado=true;
+    await expect(definirAlcadaLocacao(INICIAL,alcada())).rejects.toThrow("redirect:/locacoes/credito");
+    expect(c.rpc.at(-1)).toEqual(["locacao_credito_alcada_definir",{p_vinculo:ITEM,p_unidade:LOJA,p_ativo:true,p_motivo:"Autorização de exemplo"}]);
+    c.erroRPC={code:"OR033"};
+    await expect(decidirCreditoLocacao(INICIAL,decisao())).rejects.toThrow("redirect:/conta/confirmar?volta=%2Flocacoes%2F"+ID);
+    await expect(definirAlcadaLocacao(INICIAL,alcada())).rejects.toThrow("redirect:/conta/confirmar?volta=%2Flocacoes%2Fcredito");
   });
 });

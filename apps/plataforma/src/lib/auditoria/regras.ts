@@ -61,6 +61,8 @@ const ESPECIAIS: Record<string, string> = {
   "notas_pedidos.destinatario_conferido": "Confirmou o destinatário da nota",
   "connect.definir_condicao": "Definiu a condição comercial de um plano da Ora Connect",
   "connect.pix_mensal_pedir": "Solicitou autorização mensal do Pix Automático da Ora Connect",
+  "locacao.credito_alcada_definida": "Definiu a autorização de crédito de gerente",
+  "locacao.credito_decidido": "Registrou decisão humana de crédito de locação",
   "connect_operacoes.link_nao_pago_encerrada": "Encerrou a recarga pelo Pix da Nogle que não foi paga",
   "os.contato_whatsapp": "Abriu o WhatsApp do cliente da OS",
   "loja_reserva.contato_revelado": "Mostrou o contato de uma reserva do site",
@@ -86,6 +88,7 @@ const ALVOS: Record<string, string> = {
   ia_ajustes: "Ajustes da IA", ia_base_versoes: "Base de conhecimento da IA", ia_pedidos: "Pedido à IA", ia_rascunhos: "Rascunho da IA",
   connect_condicoes_comerciais: "Condição comercial de plano da Ora Connect",
   connect_pix_mensal: "Pix Automático mensal da Ora Connect",
+  locacao_credito_alcada: "Autorização de crédito de gerente", locacao_credito_decisao: "Decisão de crédito de locação",
   integracoes_chaves: "Chave de integração", loja_reservas: "Reserva do site", marketplace_anuncios: "Anúncio no marketplace",
   marketplace_autorizacoes: "Autorização do marketplace", marketplace_contas: "Conta do marketplace",
 };

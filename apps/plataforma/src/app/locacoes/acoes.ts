@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import { obterSessao } from "../../lib/acesso/sessao";
 import { permite } from "../../lib/acesso/molde";
 import { ehUuid } from "../../lib/acesso/regras";
+import { enderecoDaConfirmacao,precisaConfirmar } from "../../lib/acesso/confirmacao";
 import { ehObjeto } from "../../lib/leitura-do-banco";
-import { lerDevolucao,lerPlano,lerProposta,lerEntrega,lerRecebimento,lerCancelamento,lerManifestacaoCompra,lerCompensacao,lerRestituicao,erroLocacao,falhar,type EstadoLocacao } from "../../lib/locacao/formularios";
+import { campo,uuid,lerDevolucao,lerPlano,lerProposta,lerEntrega,lerRecebimento,lerCancelamento,lerManifestacaoCompra,lerCompensacao,lerRestituicao,erroLocacao,falhar,type EstadoLocacao } from "../../lib/locacao/formularios";
 import { consultarFicha } from "../../lib/locacao/consulta";
 const PLANO=["nome","sku","mensalidade","prazo","caucao","multa","juros","versao","modalidade","compra","ativo","motivo"];
 export async function salvarPlanoLocacao(_e:EstadoLocacao,f:FormData):Promise<EstadoLocacao>{
@@ -39,13 +40,47 @@ export async function criarPropostaLocacao(_e:EstadoLocacao,f:FormData):Promise<
   if(!ehObjeto(r.data)||!ehUuid(r.data.id))return erro(erroLocacao());
   redirect("/locacoes/"+r.data.id);
 }
+export async function decidirCreditoLocacao(_e:EstadoLocacao,f:FormData):Promise<EstadoLocacao>{
+  const sessao=await obterSessao({exigirLoja:true});
+  const erro=(msg:string)=>falhar(f,msg,["decisao","motivo"]);
+  // Esta permissão só controla a tela. O banco verifica Dono ou alçada individual de gerente vigente.
+  if(!permite(sessao,"locacao.gerir"))return erro(erroLocacao("42501"));
+  let contrato:string,decisao:string,motivo:string,etag:string;
+  try{
+    contrato=uuid(f,"contrato");decisao=campo(f,"decisao",8,9,/^(aprovada|reprovada)$/);
+    motivo=campo(f,"motivo",3,200);etag=campo(f,"etag",32,32,/^[0-9a-f]{32}$/);
+    if(campo(f,"confirmacao",3,3)!=="sim")throw new Error("Confirme");
+  }catch{return erro("Confira as condições, a decisão e o motivo sem dados pessoais.");}
+  const r=await sessao.supabase.rpc("locacao_credito_decidir",{p_contrato:contrato,p_decisao:decisao,p_motivo:motivo,p_etag:etag});
+  if(precisaConfirmar(r.error))redirect(enderecoDaConfirmacao("/locacoes/"+contrato));
+  if(r.error)return erro(erroLocacao(r.error.code));
+  if(r.data!==decisao)return erro(erroLocacao());
+  redirect("/locacoes/"+contrato);
+}
+export async function definirAlcadaLocacao(_e:EstadoLocacao,f:FormData):Promise<EstadoLocacao>{
+  const sessao=await obterSessao({exigirLoja:true});
+  const erro=(msg:string)=>falhar(f,msg,["motivo"]);
+  if(!permite(sessao,"locacao.planos"))return erro(erroLocacao("42501"));
+  let vinculo:string,unidade:string,ativo:boolean,motivo:string;
+  try{
+    vinculo=uuid(f,"vinculo");unidade=uuid(f,"unidade");const estado=campo(f,"ativo",3,3,/^(sim|nao)$/);ativo=estado==="sim";
+    motivo=campo(f,"motivo",3,200);
+    if(campo(f,"confirmacao",3,3)!=="sim")throw new Error("Confirme");
+  }catch{return erro("Confirme a alçada e informe motivo sem dados pessoais.");}
+  if(unidade!==sessao.situacao.unidade_id)return erro("A loja do turno mudou. Reabra as autorizações antes de confirmar.");
+  const r=await sessao.supabase.rpc("locacao_credito_alcada_definir",{p_vinculo:vinculo,p_unidade:unidade,p_ativo:ativo,p_motivo:motivo});
+  if(precisaConfirmar(r.error))redirect(enderecoDaConfirmacao("/locacoes/credito"));
+  if(r.error)return erro(erroLocacao(r.error.code));
+  if(r.data!==ativo)return erro(erroLocacao());
+  redirect("/locacoes/credito");
+}
 export async function entregarLocacao(_e:EstadoLocacao,f:FormData):Promise<EstadoLocacao>{
   const sessao=await obterSessao({exigirLoja:true});
   const erro=(msg:string)=>falhar(f,msg,["assinatura","meio","referencia","valor"]);
   if(!permite(sessao,"locacao.vender"))return erro(erroLocacao("42501"));
   let l:ReturnType<typeof lerEntrega>;try{l=lerEntrega(f);}catch{return erro("Informe o contrato assinado, a entrada recebida e confirme a conferência.");}
   const r=await sessao.supabase.rpc("locacao_contrato_entregar",{p_contrato:l.contrato,p_assinatura_referencia:l.assinatura,p_pagamento:l.pagamento});
-  if(r.error)return erro(erroLocacao(r.error.code));
+  if(r.error)return erro(r.error.code==="OR092"?"Confira o estado da proposta e a aprovação de crédito antes de entregar.":erroLocacao(r.error.code));
   if(!ehObjeto(r.data)||r.data.id!==l.contrato||r.data.situacao!=="ativo")return erro(erroLocacao());
   redirect("/locacoes/"+l.contrato);
 }

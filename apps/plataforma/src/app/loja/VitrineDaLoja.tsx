@@ -80,6 +80,7 @@ export function VitrineDaLoja({ vitrine, fotos, busca, categoria, nivelDoTitulo 
                       <span className="ora-cat-card__acao">Ver detalhes</span>
                     </span>
                   </Link>
+                  {p.tipo === "aparelho" && <Link href={`/loja/${p.id}#analise`} className="ora-cat-card__acao block m-3 text-center" aria-label={`Solicitar análise de ${p.nome}`}>Solicitar análise</Link>}
                 </li>
               );
             })}

@@ -45,3 +45,14 @@ test("a vitrine cabe na tela do celular, sem rolagem lateral", async ({ page }) 
   const { conteudo, tela } = await page.evaluate(() => ({ conteudo: document.documentElement.scrollWidth, tela: document.documentElement.clientWidth }));
   expect(conteudo).toBeLessThanOrEqual(tela);
 });
+
+test("consulta de locação é pública, exige variante/loja e não cria operação", async ({ page }) => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  const consulta = await page.goto(`/loja/${id}/analise?variante=${id}&loja=${id}`);
+  // Banco local pode estar desligado OU configurado sem este produto fictício. Nunca inventar uma oferta.
+  expect([200,404]).toContain(consulta?.status());
+  if(consulta?.status()===200)await expect(page.getByText("Consulta indisponível.")).toBeVisible();
+  else await expect(page.getByText("Abrir atendimento comercial no WhatsApp")).toHaveCount(0);
+  const semLoja = await page.goto(`/loja/${id}/analise?variante=${id}`);
+  expect(semLoja?.status()).toBe(404);
+});

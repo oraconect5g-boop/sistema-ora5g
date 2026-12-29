@@ -5,6 +5,7 @@ import { Botao, Selo } from "../../../componentes/ui";
 import { brl } from "../../../lib/formato";
 import { DISPONIBILIDADES, type DetalheDoProduto } from "../../../lib/loja/vitrine";
 import { adicionarAoCarrinho } from "../carrinho/acoes";
+import { enderecoDaAnalise } from "../../../lib/loja/analise-locacao";
 
 export type EstadoDaOferta = "variante" | "confirmada" | "indisponivel" | "sem_confirmacao";
 export type ImagemDaLoja = DetalheDoProduto["fotos"][number] & { url: string };
@@ -69,6 +70,7 @@ export function DetalheDaLoja({ produto, imagens, oferta }: { produto: DetalheDo
           {oferta === "sem_confirmacao" && p.variantes[0] && <Link href={`/loja/${p.id}?variante=${p.variantes[0].id}`} className="inline-flex min-h-11 items-center font-semibold text-acao">Ver opções desta variante</Link>}
           {oferta && <Link href={`/loja/${p.id}`} className="inline-flex min-h-11 items-center font-semibold text-acao">Ver todas as variantes e lojas</Link>}
           <div className="space-y-4">
+            {p.tipo === "aparelho" && <p id="analise" className="text-sm font-medium scroll-mt-24">Escolha a versão e a loja para solicitar análise de locação.</p>}
             {p.variantes.map((v) => (
               <article key={v.id} className="rounded-cartao border border-borda bg-white p-4">
                 <h2 className="font-semibold">{v.nome}</h2>
@@ -83,6 +85,7 @@ export function DetalheDaLoja({ produto, imagens, oferta }: { produto: DetalheDo
                       <span className="flex flex-wrap items-center justify-end gap-2">
                         <Selo tom={DISPONIBILIDADES[l.disponibilidade]?.tom ?? "neutro"} ponto={l.disponibilidade !== "sem_estoque"}>{DISPONIBILIDADES[l.disponibilidade]?.nome ?? l.disponibilidade}</Selo>
                         <span className="numeros text-base font-bold">{brl(l.preco_centavos)}</span>
+                        {p.tipo === "aparelho" && enderecoDaAnalise(p.id, v.id, l.id) && <Link className="inline-flex min-h-11 items-center rounded-xl border border-borda px-3 text-sm font-semibold text-acao" href={enderecoDaAnalise(p.id, v.id, l.id)!}>Solicitar análise</Link>}
                         {podeComprar && l.disponibilidade !== "sem_estoque" && (
                           <form action={adicionarAoCarrinho}>
                             <input type="hidden" name="produto" value={p.id} /><input type="hidden" name="variante" value={v.id} /><input type="hidden" name="loja" value={l.id} />

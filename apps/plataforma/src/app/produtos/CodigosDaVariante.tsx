@@ -29,7 +29,7 @@ export function CodigosDaVariante({ variante, produto, codigos, oculto }: { vari
           <form action={ligarCodigo} className="grid gap-3 sm:grid-cols-3">
             <input type="hidden" name="variante" value={variante.id} /><input type="hidden" name="produto" value={produto} />{oculto}
             <label className={rotulo}>Canal
-              <select name="canal" required className={campo} defaultValue="rein">{Object.entries(CANAIS).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}</select>
+              <select name="canal" required className={campo} defaultValue="rein">{Object.entries(CANAIS).filter(([canal]) => canal !== "embalagem").map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}</select>
             </label>
             <label className={rotulo}>Código no canal<input name="codigo" required maxLength={80} pattern="\S{1,80}" placeholder="12345" className={campo} /></label>
             <label className={rotulo}>SKU no canal (se houver)<input name="sku_no_canal" maxLength={80} className={campo} /></label>
