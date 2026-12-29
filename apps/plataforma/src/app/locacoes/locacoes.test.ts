@@ -7,7 +7,7 @@ const cenario=vi.hoisted(()=>({permissoes:new Set<string>(),dados:null as unknow
 vi.mock("next/headers",()=>({cookies:async()=>({getAll:()=>[],set:()=>undefined})}));
 vi.mock("next/navigation",()=>({notFound:()=>{throw new Error("não encontrado");},redirect:()=>{throw new Error("redirecionou");}}));
 vi.mock("../../lib/acesso/sessao",()=>({FalhaDoServico:class extends Error{},obterSessao:async()=>({
-  situacao:{unidade_nome:"Loja fictícia"},molde:{permissoes:cenario.permissoes},
+  situacao:{unidade_nome:"Loja fictícia",unidade_id:"00000000-0000-4000-8000-0000000000aa"},molde:{permissoes:cenario.permissoes},
   supabase:{rpc:async(nome:string,args:unknown)=>{cenario.chamadas.push([nome,args]);return {data:cenario.dados,error:cenario.erro};}}
 })}));
 import Locacoes from "./page";

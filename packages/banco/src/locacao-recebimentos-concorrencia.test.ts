@@ -1,7 +1,7 @@
 // PostgreSQL 17 descartável, duas conexões reais, sem rede externa nem credenciais comerciais.
 import type pg from "pg";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
-import { amrDaSenha,comDigitoLuhn } from "./banco-de-teste";
+import { amrDaSenha,comDigitoLuhn,type Amr } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 import { executor, iniciarPostgresReal, type PostgresReal } from "./postgres-real";
@@ -13,9 +13,9 @@ let dono:Sessao,ana:Sessao,caixa:string,hoje:string;
 let c1:string,c2:string,bpid:number;
 const GRUPO="select public.locacao_recebimento_agrupado($1,$2,$3,$4,$5::date,$6::uuid[]) as v";
 const INDIVIDUAL="select public.locacao_parcela_baixar($1,$2,$3,$4,$5::date) as v";
-async function abrir(c:pg.Client,s:Sessao){
+async function abrir(c:pg.Client,s:Sessao,amr:Amr=amrDaSenha()){
   await c.query("begin");
-  await c.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub:s.usuario,session_id:s.sessao,role:"authenticated",amr:amrDaSenha()})]);
+  await c.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub:s.usuario,session_id:s.sessao,role:"authenticated",amr})]);
   await c.query("set local role authenticated");
 }
 async function chamar<T>(c:pg.Client,s:Sessao,sql:string,params:unknown[]):Promise<T>{
@@ -153,7 +153,8 @@ it("revogação concorrente da alçada ganha a trava e gerente não decide depoi
   const f=await chamar<{credito:{etag:string}}>(admin,gerenteB,"select public.locacao_contrato($1) as v",[c.id]);
   await abrir(a,donoB);
   expect((await a.query(alcada,[vinculo,ids.lojaB,false])).rows[0]?.v).toBe(false);
-  await abrir(b,gerenteB);
+  // AMR também vencido: a revogação deve ganhar da confirmação recente, depois da trava.
+  await abrir(b,gerenteB,amrDaSenha(31*60));
   const conc=b.query("select public.locacao_credito_decidir($1,'aprovada','Decisão fictícia',$2)",[c.id,f.credito.etag]).then(()=>({ok:true}),e=>({erro:(e as {code?:string}).code}));
   try { await esperarTrava(); await a.query("commit"); }
   catch(e){ await a.query("rollback");await conc;await b.query("rollback");throw e;}

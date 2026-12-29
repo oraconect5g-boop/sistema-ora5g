@@ -5,7 +5,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comDigitoLuhn, comoUsuario, criarBanco, migrations, reversao, type Sessao } from "./banco-de-teste";
+import { amrDaSenha, comDigitoLuhn, comoUsuario, criarBanco, migrations, reversao, type Sessao, type Amr } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
@@ -989,7 +989,7 @@ describe("J11 decisão humana de crédito, sem efeito antecipado",()=>{
     expect(await comoLoja(dono,"select public.locacao_credito_alcadas() as v")).toMatchObject([{vinculo,ativo:true}]);
     expect((await credito(gerente,c.id)).pode_decidir).toBe(true);
     expect(await comoLoja(dono,ALCADA,[vinculo,ids.lojaB,false,"Revogação fictícia"])).toBe(false);
-    expect(await recusa(gerente,DECIDIR,[c.id,"aprovada","Revogada",e])).toBe("42501");
+    expect(await recusa({...gerente,amr:amrDaSenha(31*60)},DECIDIR,[c.id,"aprovada","Revogada",e])).toBe("42501");
     expect(await comoLoja(dono,ALCADA,[vinculo,ids.lojaB,true,"Autorização fictícia"])).toBe(true);
     expect(await comoLoja(gerente,DECIDIR,[c.id,"reprovada","Condições não aprovadas",e])).toBe("reprovada");
     expect(await recusa(ana,ENTREGAR,[c.id,"assinatura-ficticia",PAGO])).toBe("OR092");
@@ -1026,4 +1026,39 @@ it("histórico ativo anterior à migração conserva replay e não recebe aprova
   await aprovar(novo.id);
   expect(await erroDe(()=>db.exec(reversao(nome)))).toBe("55000");
   expect((await credito(ana,novo.id)).estado).toBe("aprovada");
+});
+
+it("alçada esperada da loja A não vira concessão em B, mesmo com o gerente vinculado às duas lojas",async()=>{
+  // O esquema vigente só permite gerente de escopo unidade. Dois vínculos válidos da mesma pessoa, sem burlar a regra.
+  const vincular=async(unidade:string)=>(await db.query<{id:string}>("insert into public.vinculos(usuario_id,organizacao_id,papel,escopo,unidade_id) values($1,$2,'gerente','unidade',$3) returning id",[ids.semVinculo,ids.organizacao,unidade])).rows[0]!.id;
+  const gerente=await vincular(ids.lojaA),gerenteB=await vincular(ids.lojaB);
+  const dono=await naLoja(ids.dono,ids.lojaA);
+  expect(await comoLoja(dono,"select public.locacao_credito_alcadas() as v")).toMatchObject([{vinculo:gerente,ativo:false}]);
+  await comoLoja(dono,"select public.selecionar_unidade($1) as v",[ids.lojaB]);
+  const visiveis=await comoLoja<{vinculo:string;ativo:boolean}[]>(dono,"select public.locacao_credito_alcadas() as v");
+  expect(visiveis).toContainEqual(expect.objectContaining({vinculo:gerenteB,ativo:false}));
+  expect(visiveis.some(x=>x.vinculo===gerente)).toBe(false);
+  const auditoria=async()=>(await um<{v:number}>("select count(*)::int as v from public.auditoria where acao='locacao.credito_alcada_definida'")).v;
+  const antes=await auditoria();
+  expect(await recusa(dono,ALCADA,[gerente,ids.lojaA,true,"Formulário antigo"])).toBe("42501");
+  expect(await recusa(dono,ALCADA,[gerente,ids.lojaB,true,"Vínculo antigo"])).toBe("P0002");
+  expect((await um<{v:number}>("select count(*)::int as v from privado.locacao_credito_alcadas where vinculo_id=any($1::uuid[])",[[gerente,gerenteB]])).v).toBe(0);
+  expect(await auditoria()).toBe(antes);
+  expect(await comoLoja(dono,ALCADA,[gerenteB,ids.lojaB,true,"Confirmação da loja B"])).toBe(true);
+  expect((await db.query("select unidade_id,ativo from privado.locacao_credito_alcadas where vinculo_id=any($1::uuid[])",[[gerente,gerenteB]])).rows).toEqual([{unidade_id:ids.lojaB,ativo:true}]);
+});
+it("decisão financeira exige autenticação recente depois da autoridade, sem efeitos com AMR vencido ou ausente",async()=>{
+  const plano=await planoDoDono(),ana=await naLoja(ids.vendedorA,ids.lojaA);
+  const c=await comoLoja<Contrato>(ana,CRIAR,[await clienteDaRede(ana),plano,itens.a1,10,chave("credito-amr")]);
+  const dono=await naLoja(ids.dono,ids.lojaA),e=(await credito(dono,c.id)).etag;
+  const retrato=()=>db.query("select (select count(*) from privado.locacao_credito_decisoes) decisoes,(select count(*) from public.estoque_movimentos) estoque,(select count(*) from public.caixa_movimentos) caixa,(select count(*) from privado.locacao_recebimentos) recebimentos,(select count(*) from public.auditoria where acao='locacao.credito_decidido') auditoria");
+  const antes=(await retrato()).rows;
+  for(const amr of [amrDaSenha(31*60),null,[{method:"token_refresh",timestamp:Math.floor(Date.now()/1000)}]] as (Amr|null)[]){
+    expect(await recusa({...dono,amr},DECIDIR,[c.id,"aprovada","Confirmação fictícia",e])).toBe("OR033");
+    expect((await retrato()).rows).toEqual(antes);
+  }
+  expect(await recusa({...ana,amr:null},DECIDIR,[c.id,"aprovada","Sem autorização",e])).toBe("42501");
+  expect(await comoLoja({...dono,amr:amrDaSenha()},DECIDIR,[c.id,"aprovada","Confirmação fictícia",e])).toBe("aprovada");
+  expect(await parcelas(c.id)).toEqual([]);
+  expect(await item(itens.a1)).toMatchObject({situacao:"disponivel",em_estoque:true});
 });

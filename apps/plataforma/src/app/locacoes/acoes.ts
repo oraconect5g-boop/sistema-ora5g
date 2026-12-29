@@ -52,6 +52,7 @@ export async function decidirCreditoLocacao(_e:EstadoLocacao,f:FormData):Promise
     if(campo(f,"confirmacao",3,3)!=="sim")throw new Error("Confirme");
   }catch{return erro("Confira as condições, a decisão e o motivo sem dados pessoais.");}
   const r=await sessao.supabase.rpc("locacao_credito_decidir",{p_contrato:contrato,p_decisao:decisao,p_motivo:motivo,p_etag:etag});
+  if(precisaConfirmar(r.error))redirect(enderecoDaConfirmacao("/locacoes/"+contrato));
   if(r.error)return erro(erroLocacao(r.error.code));
   if(r.data!==decisao)return erro(erroLocacao());
   redirect("/locacoes/"+contrato);
@@ -60,14 +61,13 @@ export async function definirAlcadaLocacao(_e:EstadoLocacao,f:FormData):Promise<
   const sessao=await obterSessao({exigirLoja:true});
   const erro=(msg:string)=>falhar(f,msg,["motivo"]);
   if(!permite(sessao,"locacao.planos"))return erro(erroLocacao("42501"));
-  let vinculo:string,ativo:boolean,motivo:string;
+  let vinculo:string,unidade:string,ativo:boolean,motivo:string;
   try{
-    vinculo=uuid(f,"vinculo");const estado=campo(f,"ativo",3,3,/^(sim|nao)$/);ativo=estado==="sim";
+    vinculo=uuid(f,"vinculo");unidade=uuid(f,"unidade");const estado=campo(f,"ativo",3,3,/^(sim|nao)$/);ativo=estado==="sim";
     motivo=campo(f,"motivo",3,200);
     if(campo(f,"confirmacao",3,3)!=="sim")throw new Error("Confirme");
   }catch{return erro("Confirme a alçada e informe motivo sem dados pessoais.");}
-  const unidade=sessao.situacao.unidade_id;
-  if(!unidade)return erro(erroLocacao("42501"));
+  if(unidade!==sessao.situacao.unidade_id)return erro("A loja do turno mudou. Reabra as autorizações antes de confirmar.");
   const r=await sessao.supabase.rpc("locacao_credito_alcada_definir",{p_vinculo:vinculo,p_unidade:unidade,p_ativo:ativo,p_motivo:motivo});
   if(precisaConfirmar(r.error))redirect(enderecoDaConfirmacao("/locacoes/credito"));
   if(r.error)return erro(erroLocacao(r.error.code));

@@ -11,6 +11,10 @@ create table privado.locacao_credito_alcadas (
   motivo text not null check(length(trim(motivo)) between 3 and 200 and motivo !~ '[<>]'),
   primary key(vinculo_id,unidade_id)
 );
+create index locacao_credito_alcadas_unidade on privado.locacao_credito_alcadas(unidade_id);
+create index locacao_credito_alcadas_organizacao on privado.locacao_credito_alcadas(organizacao_id);
+create index locacao_credito_alcadas_definido_por on privado.locacao_credito_alcadas(definido_por);
+comment on table privado.locacao_credito_alcadas is 'Alçada individual de gerente, acesso só por função autorizada do Dono; RLS ligado.';
 alter table privado.locacao_credito_alcadas enable row level security;
 revoke all on privado.locacao_credito_alcadas from public,anon,authenticated;
 
@@ -25,6 +29,11 @@ create table privado.locacao_credito_decisoes (
   decidido_em timestamptz not null default now(),
   motivo text not null check(length(trim(motivo)) between 3 and 200 and motivo !~ '[<>]')
 );
+create index locacao_credito_decisoes_organizacao on privado.locacao_credito_decisoes(organizacao_id);
+create index locacao_credito_decisoes_unidade on privado.locacao_credito_decisoes(unidade_id);
+create index locacao_credito_decisoes_decidido_por on privado.locacao_credito_decisoes(decidido_por);
+create index locacao_credito_decisoes_vinculo on privado.locacao_credito_decisoes(vinculo_id);
+comment on table privado.locacao_credito_decisoes is 'Decisão humana imutável com acesso só por função de locação; RLS ligado.';
 alter table privado.locacao_credito_decisoes enable row level security;
 revoke all on privado.locacao_credito_decisoes from public,anon,authenticated;
 create trigger locacao_credito_decisoes_imutavel before update or delete on privado.locacao_credito_decisoes for each row execute function privado.so_insercao();
@@ -172,6 +181,8 @@ begin
   c:=privado.locacao_contrato_da_loja(p_contrato,'locacao.vender');
   autoridade:=privado.locacao_credito_autoridade(c.organizacao_id,c.unidade_id);
   if autoridade is null then raise exception 'Sem alçada de decisão de crédito' using errcode='42501';end if;
+  -- A confirmação ocorre depois da revalidação de alçada sob trava; revogado não recebe OR033.
+  perform privado.exigir_autenticacao_recente();
   condicoes:=privado.locacao_credito_condicoes(c);
   if p_etag is distinct from md5(condicoes::text) then raise exception 'A proposta mudou; confira as condições' using errcode='OR004';end if;
   select x.* into d from privado.locacao_credito_decisoes x where x.contrato_id=c.id;

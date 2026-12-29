@@ -19,10 +19,10 @@ export function FormularioDecisao({contrato,etag}:{contrato:string;etag:string})
   </form>;
 }
 
-export function FormularioAlcada({vinculo,ativo}:{vinculo:string;ativo:boolean}){
+export function FormularioAlcada({vinculo,unidade,ativo}:{vinculo:string;unidade:string;ativo:boolean}){
   const [e,acao,pendente]=useActionState(definirAlcadaLocacao,INICIAL);
   return <form action={acao} className="space-y-2">
-    <input type="hidden" name="vinculo" value={vinculo}/><input type="hidden" name="ativo" value={ativo?"nao":"sim"}/>
+    <input type="hidden" name="vinculo" value={vinculo}/><input type="hidden" name="unidade" value={unidade}/><input type="hidden" name="ativo" value={ativo?"nao":"sim"}/>
     {e.erro&&<Aviso tom="aviso">{e.erro}</Aviso>}
     <fieldset disabled={pendente} className="space-y-2">
       <label className="block">Motivo (sem dados pessoais)<input name="motivo" required minLength={3} maxLength={200} defaultValue={e.valores.motivo??""} className={CAMPO}/></label>
