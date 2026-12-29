@@ -19,6 +19,9 @@ create table privado.transferencia_leitura_temporaria (
 create index transferencia_leitura_expira on privado.transferencia_leitura_temporaria(expira_em);
 alter table privado.transferencia_leitura_temporaria enable row level security;
 revoke all on privado.transferencia_leitura_temporaria from public,anon,authenticated,service_role;
+comment on table privado.transferencia_leitura_temporaria is
+  'Envelope cifrado e efêmero de uma leitura (J04), acesso só por função: transferencia_leitura e expirar_leituras_transferencia. Sem identificador em claro; expiração imediata e coleta pelo cron.';
+
 
 -- Expurgo independente do uso da tela: job próprio do cron já instalado (ROT-a).
 -- TTL impede acesso imediatamente; coleta nominal a cada minuto enquanto o agendador estiver saudável.
@@ -30,11 +33,57 @@ returns bigint language sql volatile security invoker set search_path='' as $$
 $$;
 revoke all on function privado.expirar_leituras_transferencia() from public,anon,authenticated,service_role;
 
+-- Registrar somente a quantidade e o código de falha, pelo executor monitorado já existente.
+insert into privado.rotinas(nome,descricao,frequencia,atrasada_apos) values
+  ('expirar_leituras_transferencia','Expurgo de leituras temporárias da transferência','a cada minuto',interval '3 minutes');
+
+create or replace function privado.rodar_rotina(p_rotina text)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_inicio timestamptz := clock_timestamp();
+  v_quantidade int;
+  v_erro text;
+begin
+  if p_rotina is null or not exists (select 1 from privado.rotinas r where r.nome = p_rotina) then
+    raise exception 'Rotina desconhecida' using errcode = '22023';
+  end if;
+  -- Uma rodada por vez de cada rotina; a que chega enquanto outra roda fica registrada como pulada.
+  if not pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended('ora5g.rotina.' || p_rotina, 0)) then
+    insert into privado.rotinas_execucoes (rotina, iniciada_em, terminada_em, situacao)
+    values (p_rotina, v_inicio, clock_timestamp(), 'pulada');
+    return 'pulada';
+  end if;
+  begin
+    case p_rotina
+      when 'reservas_vencidas' then v_quantidade := privado.expirar_reservas();
+      when 'limpeza_dos_registros' then v_quantidade := privado.limpar_registros_das_rotinas();
+      when 'alertas_das_filas' then v_quantidade := privado.alertas_das_filas();
+      when 'expirar_leituras_transferencia' then v_quantidade := privado.expirar_leituras_transferencia();
+      else raise exception 'Rotina sem execução' using errcode = '22023';
+    end case;
+  exception when others or query_canceled then
+    -- O que a rotina fez nesta rodada é desfeito; fica o registro da falha, só com o código. O tempo esgotado
+    -- (query_canceled, que o "others" não pega) também fica registrado.
+    get stacked diagnostics v_erro = returned_sqlstate;
+    v_quantidade := null;
+  end;
+  insert into privado.rotinas_execucoes (rotina, iniciada_em, terminada_em, situacao, quantidade, erro)
+  values (p_rotina, v_inicio, clock_timestamp(), case when v_erro is null then 'ok' else 'falha' end, v_quantidade, v_erro);
+  return case when v_erro is null then 'ok' else 'falha' end;
+end;
+$$;
+
+
 do $$
 declare
   v_job bigint;
   v_nome constant text := 'ora5g-expirar-leituras-transferencia';
-  v_comando constant text := 'select privado.expirar_leituras_transferencia()';
+  v_comando constant text := 'select privado.rodar_rotina(''expirar_leituras_transferencia'')';
 begin
   if pg_catalog.to_regclass('cron.job') is null or
      pg_catalog.to_regprocedure('cron.schedule(text,text,text)') is null or
