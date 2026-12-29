@@ -31,6 +31,8 @@ class Consulta {
   private ate = Number.MAX_SAFE_INTEGER;
   constructor(private tabela: string) { this.linhas = (cenario.tabelas[tabela] ?? []).map((l) => ({ ...l })); }
   select() { return this; }
+  eq(coluna: string, valor: unknown) { this.linhas = this.linhas.filter((l) => l[coluna] === valor); return this; }
+  is(coluna: string, valor: unknown) { return this.eq(coluna, valor); }
   in(coluna: string, valores: unknown[]) { this.linhas = this.linhas.filter((l) => valores.includes(l[coluna])); return this; }
   gte(coluna: string, valor: string) { this.linhas = this.linhas.filter((l) => String(l[coluna]) >= valor); return this; }
   or(filtro: string) {
@@ -163,6 +165,46 @@ describe("planilha da auditoria pela rota (FIN-009d)", () => {
     expect(cenario.pedidos.filter((p) => p.tabela === "auditoria").map((p) => [p.de, p.ate])).toEqual([[0, 499], [500, 999], [1000, 1499], [1500, 1999]]);
   });
 
+  it("seleções da loja e primeiras sessões: filtra antes da página, sem outras lojas, negadas ou JSON", async () => {
+    const selecao = (id: number, mudancas: Linha = {}) => evento(id, { acao: "sessao.unidade_selecionada", alvo_tipo: "unidade", alvo_id: LOJA, antes: null, ...mudancas });
+    cenario.tabelas.auditoria = [
+      ...Array.from({ length: 650 }, (_, n) => selecao(n + 1)),
+      selecao(651, { antes: { unidade_id: LOJA } }),
+      selecao(652, { antes: { unidade_id: OUTRA } }),
+      selecao(653, { unidade_id: OUTRA }),
+      selecao(654, { unidade_id: null }),
+      ...Array.from({ length: 300 }, (_, n) => evento(n + 700, { acao: "sessao.unidade_negada" })),
+    ];
+    const { r, linhas } = await folha("periodo=7&acessos=primeiras&alertas=1");
+    expect(r.headers.get("content-disposition")).toContain("-acessos-primeiras-");
+    expect(linhas[0]).toEqual(["Auditoria", "7 dias", "Santa Cândida (teste)"]);
+    expect(linhas[1]?.[2]).toBe("650 registros (Primeiras seleções na sessão)");
+    expect(linhas[2]?.[0]).toContain("Não é marcação de ponto nem de jornada");
+    expect(linhas.slice(5)).toHaveLength(650);
+    expect(linhas.slice(5).every((l) => l[2] === "sessao.unidade_selecionada")).toBe(true);
+    expect(JSON.stringify(linhas)).not.toContain("Tentou entrar");
+    expect(cenario.pedidos.filter((p) => p.tabela === "auditoria").map((p) => [p.de,p.ate])).toEqual([[0,499],[500,999],[650,1149]]);
+    const todas = await folha("periodo=7&acessos=selecoes");
+    expect(todas.linhas.slice(5)).toHaveLength(652);
+    cenario.pedidos = [];
+    const textoDe = (v: unknown): string => (Array.isArray(v) ? v.map(textoDe).join(" ")
+      : typeof v === "string" || typeof v === "number" ? String(v) : isValidElement<Linha>(v) ? textoDe([v.props.titulo, v.props.children]) : "");
+    const tela = textoDe(await Auditoria({ searchParams: Promise.resolve({ periodo: "7", acessos: "primeiras" }) }));
+    expect(tela).toContain("200 registro(s)");
+    expect(tela).toContain("Não é marcação de ponto nem de jornada");
+    expect(tela).not.toContain("Tentou entrar");
+    expect(cenario.pedidos.filter((p) => p.tabela === "auditoria")).toEqual([{ tabela: "auditoria", de: 0, ate: 199 }]);
+    cenario.falhaNaPagina = "auditoria";
+    await expect(baixar("periodo=7&acessos=primeiras")).rejects.toThrow("auditoria_exportar");
+  });
+
+  it("sem permissão, nem a consulta de primeiras seleções lê o banco", async () => {
+    cenario.permissao = false;
+    expect((await baixar("acessos=primeiras")).status).toBe(403);
+    await Auditoria({ searchParams: Promise.resolve({ acessos: "primeiras" }) });
+    expect(cenario.pedidos).toEqual([]);
+  });
+
   it("só os alertas, em CSV, com o nome do arquivo dizendo", async () => {
     const r = await baixar("periodo=7&alertas=1&formato=csv");
     expect(r.headers.get("content-disposition")).toBe('attachment; filename="ora5g-auditoria-7-dias-alertas-santa-candida-teste.csv"');
@@ -200,6 +242,7 @@ describe("planilha da auditoria pela rota (FIN-009d)", () => {
     };
     expect(await enderecos({})).toEqual(["/auditoria/exportar"]);
     expect(await enderecos({ periodo: "30", alertas: "1" })).toEqual(["/auditoria/exportar?periodo=30&alertas=1"]);
+    expect(await enderecos({ periodo: "30", alertas: "1", acessos: "primeiras" })).toEqual(["/auditoria/exportar?periodo=30&acessos=primeiras"]);
   });
 
   it("uma página que falha ou os nomes que não se leram: nada de arquivo pela metade", async () => {

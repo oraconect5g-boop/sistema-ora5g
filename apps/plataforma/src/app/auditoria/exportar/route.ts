@@ -7,7 +7,7 @@ import { permite } from "../../../lib/acesso/molde";
 import { nomesDaEquipe } from "../../../lib/acesso/nomes";
 import { FalhaDoServico, obterSessao } from "../../../lib/acesso/sessao";
 import { LIMITE_DA_PLANILHA_DA_AUDITORIA as LIMITE, planilhaDaAuditoria } from "../../../lib/auditoria/planilha";
-import { PERIODOS_DA_AUDITORIA } from "../../../lib/auditoria/regras";
+import { ACAO_SELECAO_DA_LOJA, acessosDaAuditoria, PERIODOS_DA_AUDITORIA } from "../../../lib/auditoria/regras";
 import { formatoPedido, geradoEm, parteDoNome } from "../../../lib/csv";
 import { lerEmPaginas } from "../../../lib/leitura-completa";
 import { chaveDoCatalogo } from "../../../lib/parametros";
@@ -27,9 +27,17 @@ export async function GET(pedido: Request) {
   if (!pode) return texto("Sem permissão para exportar a auditoria.", 403);
 
   const periodo = chaveDoCatalogo(PERIODOS_DA_AUDITORIA, url.searchParams.get("periodo") ?? undefined) ?? "hoje";
-  const soAlertas = url.searchParams.get("alertas") === "1";
-  const lidos = await lerEmPaginas((de, ate) => supabase.from("auditoria").select("id, ocorrido_em, usuario_id, unidade_id, acao, alvo_tipo, alvo_id, motivo, origem")
-    .or(`unidade_id.eq.${unidade},unidade_id.is.null`).gte("ocorrido_em", inicioDoPeriodo(periodo)).order("id", { ascending: false }).range(de, ate), LIMITE);
+  const acessos = acessosDaAuditoria(url.searchParams.get("acessos"));
+  const soAlertas = !acessos && url.searchParams.get("alertas") === "1";
+  const lidos = await lerEmPaginas((de, ate) => {
+    const consulta = supabase.from("auditoria").select("id, ocorrido_em, usuario_id, unidade_id, acao, alvo_tipo, alvo_id, motivo, origem")
+      .gte("ocorrido_em", inicioDoPeriodo(periodo));
+    if (acessos) {
+      consulta.eq("unidade_id", unidade).eq("acao", ACAO_SELECAO_DA_LOJA);
+      if (acessos === "primeiras") consulta.is("antes", null);
+    } else consulta.or(`unidade_id.eq.${unidade},unidade_id.is.null`);
+    return consulta.order("id", { ascending: false }).range(de, ate);
+  }, LIMITE);
   if (!lidos.ok) throw new FalhaDoServico("auditoria_exportar");
   const eventos = lidos.linhas.map((e) => ({
     id: e.id, ocorridoEm: e.ocorrido_em, usuarioId: e.usuario_id, unidadeId: e.unidade_id, acao: e.acao, alvoTipo: e.alvo_tipo, alvoId: e.alvo_id, motivo: e.motivo, origem: e.origem,
@@ -40,12 +48,12 @@ export async function GET(pedido: Request) {
   const nome = new Map(pessoas.data.map((p) => [p.id, p.nome] as const));
   const loja = situacao.unidade_nome ?? "Loja do turno";
   const secoes = planilhaDaAuditoria({
-    eventos, periodo, soAlertas, loja, gerado: geradoEm(), cortada: lidos.mais ? LIMITE : null,
+    eventos, periodo, soAlertas, acessos, loja, gerado: geradoEm(), cortada: lidos.mais ? LIMITE : null,
     quem: (id) => (id ? nome.get(id) ?? "Pessoa de fora da sua equipe" : "Sistema"),
   });
   return respostaDaPlanilha(
     formatoPedido(url.searchParams.get("formato"), "xlsx"),
-    `ora5g-auditoria-${periodo === "hoje" ? "hoje" : `${periodo}-dias`}${soAlertas ? "-alertas" : ""}-${parteDoNome(loja)}`,
+    `ora5g-auditoria-${periodo === "hoje" ? "hoje" : `${periodo}-dias`}${acessos ? `-acessos-${acessos}` : soAlertas ? "-alertas" : ""}-${parteDoNome(loja)}`,
     "Auditoria", secoes,
   );
 }

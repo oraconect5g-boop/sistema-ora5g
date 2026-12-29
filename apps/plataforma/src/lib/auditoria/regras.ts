@@ -118,6 +118,14 @@ export function nomeDaOrigem(origem: string): string {
 /** Tentativas negadas e bloqueios aparecem destacados. */
 export const acaoDeAlerta = (acao: string) => /^sessao\.(unidade_negada|fora_do_turno|de_outro_usuario)$|\.bloqueado$|^vinculos\.encerrado$/.test(acao);
 
+/** Filtros de seleção operacional: nunca equivalem a marcação de jornada. */
+export const ACAO_SELECAO_DA_LOJA = "sessao.unidade_selecionada";
+export const ACESSOS_DA_AUDITORIA = { selecoes: "Seleções da loja", primeiras: "Primeiras seleções na sessão" } as const;
+export type AcessosDaAuditoria = keyof typeof ACESSOS_DA_AUDITORIA;
+export const acessosDaAuditoria = (valor: string | null | undefined): AcessosDaAuditoria | null =>
+  valor === "selecoes" || valor === "primeiras" ? valor : null;
+export const NOTA_DOS_ACESSOS = "Horário registrado pelo sistema ao selecionar a loja. Uma nova sessão pode gerar nova primeira seleção. Não é marcação de ponto nem de jornada.";
+
 export const PERIODOS_DA_AUDITORIA = { hoje: { rotulo: "Hoje", dias: 0 }, "7": { rotulo: "7 dias", dias: 6 }, "30": { rotulo: "30 dias", dias: 29 } } as const;
 // A ordem na tela: Object.keys poria "7" e "30" antes de "hoje" (chaves que parecem número vêm primeiro).
 export const ORDEM_DOS_PERIODOS_DA_AUDITORIA: readonly (keyof typeof PERIODOS_DA_AUDITORIA)[] = ["hoje", "7", "30"];

@@ -100,6 +100,25 @@ describe("T2/T3 — a unidade vem da sessão no servidor, não da requisição",
     expect(troca).toEqual({ antes: { unidade_id: ids.lojaA }, depois: { unidade_id: ids.lojaB } });
   });
 
+  it("primeira seleção na sessão, repetição, troca e nova sessão se distinguem no registro existente", async () => {
+    const usuario = ids.vendedorAB;
+    const inicio = (await db.query<{ id: number }>("select coalesce(max(id),0)::int as id from public.auditoria")).rows[0]!.id;
+    const s = novaSessao(usuario);
+    expect(await selecionar(s, ids.lojaA)).toBe(true);
+    expect(await selecionar(s, ids.lojaA)).toBe(true);
+    expect(await selecionar(s, ids.lojaB)).toBe(true);
+    const nova = novaSessao(usuario);
+    expect(await selecionar(nova, ids.lojaB)).toBe(true);
+    const negada = novaSessao(ids.vendedorA);
+    expect(await selecionar(negada, ids.lojaC)).toBe(false);
+    const { rows } = await db.query<{ unidade_id: string; primeira: boolean; tem_horario: boolean }>(
+      "select unidade_id, antes is null as primeira, ocorrido_em is not null as tem_horario from public.auditoria where id>$1 and acao='sessao.unidade_selecionada' order by id", [inicio]);
+    expect(rows.map((r) => [r.unidade_id, r.primeira, r.tem_horario])).toEqual([
+      [ids.lojaA, true, true], [ids.lojaA, false, true], [ids.lojaB, false, true], [ids.lojaB, true, true],
+    ]);
+    expect(await linhas(nova, "select id from public.auditoria where acao='sessao.unidade_selecionada' and antes is null")).toEqual([]);
+  });
+
   it("escolher unidade sem vínculo é recusado e auditado", async () => {
     const s = novaSessao(ids.vendedorA);
     expect(await selecionar(s, ids.lojaB)).toBe(false);
