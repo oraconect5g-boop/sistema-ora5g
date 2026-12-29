@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { encaminharAvaria } from "./acoes";
+import { baixarAvaria, encaminharAvaria } from "./acoes";
 
 const c = vi.hoisted(() => ({ rpc: vi.fn(), permissoes: new Set<string>() }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(url); } }));
@@ -38,4 +38,23 @@ it("o banco decide o destino e confirma a transferência, sem disparar o envio",
 it("o cadastro de DEFEITOS ausente ou ambíguo não gera sucesso", async () => {
   c.rpc.mockResolvedValue({ data: null, error: { code: "OR080" } });
   await expect(encaminharAvaria(dados())).rejects.toThrow("erro=destino");
+});
+
+it("baixa exige confirmação, loja, permissão de ajuste e custo, nunca chama encaminhamento", async () => {
+  await expect(baixarAvaria(dados())).rejects.toThrow("erro=dados");
+  c.permissoes.add("estoque.ajustar");
+  c.permissoes.add("custo.ver");
+  for (const campo of ["motivo", "loja", "confirmacao", "reserva"]) {
+    const f = dados();
+    f.delete(campo);
+    await expect(baixarAvaria(f)).rejects.toThrow("erro=dados");
+  }
+  expect(c.rpc).not.toHaveBeenCalled();
+  c.rpc.mockResolvedValue({ data: 123, error: null });
+  await expect(baixarAvaria(dados())).rejects.toThrow("ok=baixa");
+  expect(c.rpc).toHaveBeenCalledExactlyOnceWith("avaria_baixar", { p_reserva: reserva, p_motivo: "Tela trincada" });
+  c.rpc.mockResolvedValue({ data: null, error: { code: "22023" } });
+  await expect(baixarAvaria(dados())).rejects.toThrow("erro=origem-custo");
+  c.rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
+  await expect(baixarAvaria(dados())).rejects.toThrow("erro=baixa");
 });

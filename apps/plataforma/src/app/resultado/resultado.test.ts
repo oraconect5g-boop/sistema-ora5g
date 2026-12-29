@@ -527,3 +527,21 @@ describe("a taxa das financeiras no resultado (FIN-002a)", () => {
     expect(antes).toContain("Taxa da PayJoy e da Aiva;não entra;falta o contrato (prazo e taxa)");
   });
 });
+
+it("perda por avaria reduz o resultado, não o CMV ou caixa, e a planilha mostra cada loja", async () => {
+  const rede = copia(REDE);
+  cenario.rede = {...rede,
+    linhas: {...rede.linhas,perda_avaria:1800,resultado:rede.linhas.resultado-1800},
+    meses: rede.meses.map((m,i)=>({...m,perda_avaria:i===5?1800:0,resultado:Number(m.resultado)-(i===5?1800:0)})),
+    por_loja: rede.por_loja.map((l)=>({...l,perda_avaria:l.unidade===LOJA_A?1800:0,resultado:l.resultado-(l.unidade===LOJA_A?1800:0)})),
+  };
+  const leitura=lerResultadoDoMes(cenario.rede,{mes:"2026-11-01",unidade:null,meses:6});
+  expect(leitura.linhas).toMatchObject({perdaAvaria:1800,cmv:335400,saidasCaixa:2500,resultado:-307350});
+  const t=await pagina();
+  expect(doTipo(t,"Cascata")[0]?.degraus).toEqual(expect.arrayContaining([expect.objectContaining({rotulo:"Perdas por avaria (baixa definitiva)",valor:-1800})]));
+  const csv=await (await exportar(new Request("http://localhost/resultado/exportar?mes=2026-11"))).text();
+  expect(csv).toContain("Perdas por avaria (baixa definitiva);18,00;18,00;0,00");
+  const ruim=copia(cenario.rede) as {linhas:Record<string,unknown>};
+  ruim.linhas.perda_avaria=1799;
+  expect(()=>lerResultadoDoMes(ruim,{mes:"2026-11-01",unidade:null,meses:6})).toThrow();
+});

@@ -91,7 +91,7 @@ export function desempenhoPorRegiao(
 }
 
 type ContasDoResultado = Pick<LojaDoResultado, "receitaLiquida" | "cmv" | "margemBruta" | "taxas" | "despesas" | "saidasCaixa" | "rede" | "resultado">;
-export type ResultadoDaRegiao = { id: string | null; nome: string; lojas: number } & ContasDoResultado;
+export type ResultadoDaRegiao = { id: string | null; nome: string; lojas: number; perdaAvaria?: number } & ContasDoResultado;
 const CONTAS_DO_RESULTADO = ["receitaLiquida", "cmv", "margemBruta", "taxas", "despesas", "saidasCaixa", "rede", "resultado"] as const;
 
 /**
@@ -103,7 +103,8 @@ export function resultadoPorRegiao(lojas: readonly LojaDoResultado[], mapa: Mapa
   if (!grupos) return null;
   return grupos.map((g) => {
     const soma = Object.fromEntries(CONTAS_DO_RESULTADO.map((c) => [c, g.itens.reduce((s, l) => s + l[c], 0)])) as ContasDoResultado;
-    return { id: g.id, nome: g.nome, lojas: g.itens.length, ...soma };
+    const perda = g.itens.every((l) => l.perdaAvaria !== undefined) ? { perdaAvaria: g.itens.reduce((v,l) => v + (l.perdaAvaria ?? 0), 0) } : {};
+    return { id: g.id, nome: g.nome, lojas: g.itens.length, ...soma, ...perda };
   });
 }
 

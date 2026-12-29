@@ -31,6 +31,7 @@ export type LinhasDoResultado = {
   vendas: number; bruto: number; descontos: number; vendido: number; devolvido: number; cancelado: number; receitaLiquida: number;
   custoVendido: number; custoDevolvido: number; custoCancelado: number; cmv: number; margemBruta: number;
   vendidoComCusto: number; vendidoSemCusto: number; itensSemCusto: number;
+  perdaAvaria?: number;
   /** As taxas que entram no resultado: as de cartão e Pix e (FIN-002a) as das financeiras. */
   taxas: number; pagamentosConciliados: number; aConciliar: number; aConciliarValor: number;
   financeiras: FinanceirasDoResultado | null;
@@ -41,8 +42,9 @@ export type LinhasDoResultado = {
   peso: number; pesoDaRede: number;
   resultado: number;
 };
-export type MesDoResultado = { mes: string; receitaLiquida: number; cmv: number; taxas: number; despesas: number; saidasCaixa: number; rede: number; resultado: number };
+export type MesDoResultado = { perdaAvaria?: number; mes: string; receitaLiquida: number; cmv: number; taxas: number; despesas: number; saidasCaixa: number; rede: number; resultado: number };
 export type LojaDoResultado = {
+  perdaAvaria?: number;
   unidade: string; nome: string | null; receitaLiquida: number; cmv: number; margemBruta: number; taxas: number; despesas: number; saidasCaixa: number; rede: number; resultado: number;
   /** FIN-002a: as duas partes das taxas da loja; nulas no banco de antes da migration. */
   taxasCartaoPix: number | null; taxasFinanceiras: number | null;
@@ -90,6 +92,13 @@ function lerTaxasDaLoja(l: Linha): { taxasCartaoPix: number | null; taxasFinance
   return { taxasCartaoPix: n(l, "taxas_cartao_pix"), taxasFinanceiras: n(l, "taxas_financeiras") };
 }
 
+function lerPerda(l: Linha): { perdaAvaria?: number } {
+  if (!Object.hasOwn(l, "perda_avaria")) return {};
+  const perda = n(l, "perda_avaria");
+  if (perda < 0) throw new RespostaInesperada("perda_avaria");
+  return { perdaAvaria: perda };
+}
+
 function lerLinhas(l: Linha): LinhasDoResultado {
   return {
     vendas: n(l, "vendas"), bruto: n(l, "bruto"), descontos: n(l, "descontos"), vendido: n(l, "vendido"), devolvido: n(l, "devolvido"),
@@ -97,7 +106,7 @@ function lerLinhas(l: Linha): LinhasDoResultado {
     custoCancelado: n(l, "custo_cancelado"), cmv: n(l, "cmv"), margemBruta: n(l, "margem_bruta"), vendidoComCusto: n(l, "vendido_com_custo"),
     vendidoSemCusto: n(l, "vendido_sem_custo"), itensSemCusto: n(l, "itens_sem_custo"), taxas: n(l, "taxas"),
     pagamentosConciliados: n(l, "pagamentos_conciliados"), aConciliar: n(l, "a_conciliar"), aConciliarValor: n(l, "a_conciliar_valor"),
-    financeiras: lerFinanceiras(l),
+    ...lerPerda(l), financeiras: lerFinanceiras(l),
     despesas: n(l, "despesas"), despesasEmAberto: n(l, "despesas_em_aberto"), saidasQuantidade: n(l, "saidas_quantidade"), saidasCaixa: n(l, "saidas_caixa"),
     rede: n(l, "rede"), redeEmAberto: n(l, "rede_em_aberto"), naoDividido: n(l, "nao_dividido"), peso: n(l, "peso"), pesoDaRede: n(l, "peso_da_rede"),
     resultado: n(l, "resultado"),
@@ -109,7 +118,7 @@ function linhasFecham(l: LinhasDoResultado): boolean {
   const naoNegativos = [
     l.vendas, l.bruto, l.descontos, l.vendido, l.devolvido, l.cancelado, l.custoVendido, l.custoDevolvido, l.custoCancelado,
     l.vendidoComCusto, l.vendidoSemCusto, l.itensSemCusto, l.taxas, l.pagamentosConciliados, l.aConciliar, l.aConciliarValor,
-    l.despesas, l.despesasEmAberto, l.saidasQuantidade, l.saidasCaixa, l.rede, l.redeEmAberto, l.naoDividido, l.peso, l.pesoDaRede,
+    l.perdaAvaria ?? 0, l.despesas, l.despesasEmAberto, l.saidasQuantidade, l.saidasCaixa, l.rede, l.redeEmAberto, l.naoDividido, l.peso, l.pesoDaRede,
   ];
   const f = l.financeiras;
   // FIN-002a: as taxas são as de cartão e Pix mais as das financeiras; a conta em aberto tem saldo positivo, e o valor tem conta.
@@ -124,7 +133,7 @@ function linhasFecham(l: LinhasDoResultado): boolean {
     && l.despesasEmAberto <= l.despesas && l.redeEmAberto <= l.rede && l.naoDividido <= l.rede && l.peso <= l.pesoDaRede
     && (l.saidasQuantidade === 0) === (l.saidasCaixa === 0)
     && (l.aConciliar === 0) === (l.aConciliarValor === 0)
-    && l.resultado === l.margemBruta - l.taxas - l.despesas - l.saidasCaixa - l.rede;
+    && l.resultado === l.margemBruta - l.taxas - l.despesas - l.saidasCaixa - l.rede - (l.perdaAvaria ?? 0);
 }
 
 /** Converte a resposta. Qualquer parte que não bate com as outras é falha (RespostaInesperada). */
@@ -139,13 +148,13 @@ export function lerResultadoDoMes(dado: unknown, pedido: { mes: string; unidade:
     unidade: dado.unidade as string | null,
     linhas: lerLinhas(objeto(dado, "linhas")),
     meses: lista(dado, "meses").map((m) => ({
-      mes: dia(m, "mes"), receitaLiquida: n(m, "receita_liquida"), cmv: n(m, "cmv"), taxas: n(m, "taxas"), despesas: n(m, "despesas"),
+      ...lerPerda(m), mes: dia(m, "mes"), receitaLiquida: n(m, "receita_liquida"), cmv: n(m, "cmv"), taxas: n(m, "taxas"), despesas: n(m, "despesas"),
       saidasCaixa: n(m, "saidas_caixa"), rede: n(m, "rede"), resultado: n(m, "resultado"),
     })),
     porCategoria: lista(dado, "por_categoria").map((c) => ({ categoria: uuid(c, "categoria"), nome: t(c, "nome"), valor: n(c, "valor"), emAberto: n(c, "em_aberto") })),
     foraDoResultado: lista(dado, "fora_do_resultado").map((c) => ({ categoria: uuid(c, "categoria"), nome: t(c, "nome"), valor: n(c, "valor") })),
     porLoja: lista(dado, "por_loja").map((l) => ({
-      unidade: uuid(l, "unidade"), nome: textoOuNulo(l, "nome"), receitaLiquida: n(l, "receita_liquida"), cmv: n(l, "cmv"), margemBruta: n(l, "margem_bruta"),
+      ...lerPerda(l), unidade: uuid(l, "unidade"), nome: textoOuNulo(l, "nome"), receitaLiquida: n(l, "receita_liquida"), cmv: n(l, "cmv"), margemBruta: n(l, "margem_bruta"),
       taxas: n(l, "taxas"), despesas: n(l, "despesas"), saidasCaixa: n(l, "saidas_caixa"), rede: n(l, "rede"), resultado: n(l, "resultado"),
       ...lerTaxasDaLoja(l),
     })),
@@ -156,17 +165,19 @@ export function lerResultadoDoMes(dado: unknown, pedido: { mes: string; unidade:
   const ultimo = meses.at(-1);
   const serieFecha = meses.length === pedido.meses
     && meses.every((m, i) => m.mes === somarMeses(r.mes, i - meses.length + 1)
-      && m.taxas >= 0 && m.despesas >= 0 && m.saidasCaixa >= 0 && m.rede >= 0
-      && m.resultado === m.receitaLiquida - m.cmv - m.taxas - m.despesas - m.saidasCaixa - m.rede)
+      && (m.perdaAvaria === undefined) === (l.perdaAvaria === undefined) && m.taxas >= 0 && m.despesas >= 0 && m.saidasCaixa >= 0 && m.rede >= 0
+      && m.resultado === m.receitaLiquida - m.cmv - m.taxas - m.despesas - m.saidasCaixa - m.rede - (m.perdaAvaria ?? 0))
     && ultimo !== undefined && ultimo.receitaLiquida === l.receitaLiquida && ultimo.cmv === l.cmv && ultimo.taxas === l.taxas
-    && ultimo.despesas === l.despesas && ultimo.saidasCaixa === l.saidasCaixa && ultimo.rede === l.rede && ultimo.resultado === l.resultado;
+    && ultimo.perdaAvaria === l.perdaAvaria && ultimo.despesas === l.despesas && ultimo.saidasCaixa === l.saidasCaixa && ultimo.rede === l.rede && ultimo.resultado === l.resultado;
   const lojasFecham = naRede
     ? somar(r.porLoja, (x) => x.resultado) === l.resultado + l.naoDividido
       && somar(r.porLoja, (x) => x.receitaLiquida) === l.receitaLiquida
       && somar(r.porLoja, (x) => x.rede) === l.rede - l.naoDividido
       && somar(r.porLoja, (x) => x.despesas) === l.despesas
+      && somar(r.porLoja, (x) => x.perdaAvaria ?? 0) === (l.perdaAvaria ?? 0)
       && r.porLoja.every((x) => x.margemBruta === x.receitaLiquida - x.cmv && x.rede >= 0 && x.taxas >= 0 && x.despesas >= 0 && x.saidasCaixa >= 0
-        && x.resultado === x.margemBruta - x.taxas - x.despesas - x.saidasCaixa - x.rede
+        && (x.perdaAvaria === undefined) === (l.perdaAvaria === undefined)
+        && x.resultado === x.margemBruta - x.taxas - x.despesas - x.saidasCaixa - x.rede - (x.perdaAvaria ?? 0)
         // FIN-002a: com as chaves novas nas linhas, cada loja também as traz, e as duas partes somam as taxas dela.
         && (l.financeiras === null ? x.taxasFinanceiras === null
           : x.taxasCartaoPix !== null && x.taxasFinanceiras !== null && x.taxasCartaoPix >= 0 && x.taxasFinanceiras >= 0

@@ -212,3 +212,9 @@ describe("a DRE do painel (FIN-002, D-037)", () => {
     expect(() => lerPainel({ ...RESPOSTA, dre: { receita_liquida: 1.5, cmv: 0, itens_sem_custo: 0 } })).toThrow();
   });
 });
+
+it("a DRE nova identifica perda por baixa separada do CMV e recusa perda negativa/nula", () => {
+  const dre = { receita_liquida: 0, cmv: 0, itens_sem_custo: 0, perda_avaria: 1800 };
+  expect(lerPainel({...RESPOSTA,dre}).dre).toEqual({receitaLiquida:0,cmv:0,itensSemCusto:0,perdaAvaria:1800});
+  for(const perda of [-1,null]) expect(()=>lerPainel({...RESPOSTA,dre:{...dre,perda_avaria:perda}})).toThrow();
+});

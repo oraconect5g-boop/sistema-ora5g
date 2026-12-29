@@ -83,7 +83,7 @@ export type PainelDoBanco = {
   dre: Dre | null;
 };
 /** FIN-002: a DRE do painel para no lucro bruto (receita líquida − CMV); as despesas e o lucro do mês ficam no resultado do mês. */
-export type Dre = { receitaLiquida: number; cmv: number; itensSemCusto: number };
+export type Dre = { receitaLiquida: number; cmv: number; itensSemCusto: number; perdaAvaria?: number };
 
 /** Quantos pagamentos do grupo já foram conciliados com o extrato, o valor deles e o líquido que caiu na conta. */
 export type ConciliacaoDoGrupo = { conciliados: number; conciliado: number; liquido: number };
@@ -105,7 +105,8 @@ function lerDre(d: unknown): Dre | null {
   if (typeof d !== "object" || Array.isArray(d)) throw new RespostaInesperada("dre");
   const l = d as Linha;
   if (!["receita_liquida", "cmv", "itens_sem_custo"].every((c) => Object.hasOwn(l, c) && l[c] != null) || n(l, "itens_sem_custo") < 0) throw new RespostaInesperada("dre");
-  return { receitaLiquida: n(l, "receita_liquida"), cmv: n(l, "cmv"), itensSemCusto: n(l, "itens_sem_custo") };
+  if (Object.hasOwn(l, "perda_avaria") && (l.perda_avaria == null || n(l, "perda_avaria") < 0)) throw new RespostaInesperada("perda_avaria");
+  return { receitaLiquida: n(l, "receita_liquida"), cmv: n(l, "cmv"), itensSemCusto: n(l, "itens_sem_custo"), ...(Object.hasOwn(l, "perda_avaria") ? { perdaAvaria: n(l, "perda_avaria") } : {}) };
 }
 
 export function lerPainel(dado: unknown): PainelDoBanco {
