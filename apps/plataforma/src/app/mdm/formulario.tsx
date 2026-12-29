@@ -4,12 +4,13 @@ import { Botao } from "../../componentes/ui";
 import { cadastrarMdm } from "./acoes";
 
 const campo="mt-1 block w-full min-h-11 rounded-botao border border-borda bg-white px-3 py-2 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
-export function CadastroMdm({chave}:{chave:string}){
+export function CadastroMdm({chave,unidade}:{chave:string;unidade:string}){
   const [estado,acao,pendente]=useActionState(cadastrarMdm,{erro:""});
   return <form action={acao} className="grid gap-4 max-w-xl">
     <input type="hidden" name="chave" value={chave}/>
-    <label className="block text-sm font-medium">Código patrimonial
-      <input className={campo} name="patrimonio" required minLength={3} maxLength={40} pattern={"[A-Za-z0-9\\-]{3,40}"} autoComplete="off" spellCheck={false}/>
+    <input type="hidden" name="unidade" value={unidade}/>
+    <label className="block text-sm font-medium">Código patrimonial interno (não use CPF ou IMEI)
+      <input className={campo} name="patrimonio" required minLength={3} maxLength={40} pattern={"(?=.*[A-Za-z0-9])[A-Za-z0-9\\-]{3,40}"} autoComplete="off" spellCheck={false}/>
     </label>
     <label className="block text-sm font-medium">Plataforma
       <select className={campo} name="plataforma" required defaultValue=""><option value="" disabled>Selecione…</option><option value="android">Android</option><option value="apple">Apple</option></select>

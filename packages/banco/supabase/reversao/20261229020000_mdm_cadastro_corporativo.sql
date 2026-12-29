@@ -10,5 +10,5 @@ begin
   delete from public.permissoes where codigo in ('mdm.consultar','mdm.cadastrar');
 end $$;
 drop function public.mdm_listar_ativos();
-drop function public.mdm_registrar_ativo(text,text,text,boolean,text);
+drop function public.mdm_registrar_ativo(text,text,text,boolean,text,uuid);
 drop table public.mdm_ativos;

@@ -14,7 +14,7 @@ create table public.mdm_ativos (
   id uuid primary key default gen_random_uuid(),
   organizacao_id uuid not null,
   unidade_id uuid not null,
-  patrimonio text not null check (patrimonio ~ '^[A-Z0-9-]{3,40}$'),
+  patrimonio text not null check (patrimonio ~ '^[A-Z0-9-]{3,40}$' and patrimonio ~ '[A-Z0-9]'),
   plataforma text not null check (plataforma in ('android','apple')),
   termo_referencia text not null check (termo_referencia ~ '^[A-Z0-9-]{6,64}$'),
   declaracao_corporativa boolean not null check (declaracao_corporativa),
@@ -35,7 +35,7 @@ create policy mdm_ativos_ler on public.mdm_ativos for select to authenticated us
 revoke all on public.mdm_ativos from public, anon, authenticated;
 grant select (id,unidade_id,patrimonio,plataforma,situacao) on public.mdm_ativos to authenticated;
 
-create function public.mdm_registrar_ativo(p_patrimonio text,p_plataforma text,p_termo text,p_corporativo boolean,p_chave text)
+create function public.mdm_registrar_ativo(p_patrimonio text,p_plataforma text,p_termo text,p_corporativo boolean,p_chave text,p_unidade_esperada uuid)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_usuario uuid := (select auth.uid());
@@ -46,15 +46,18 @@ begin
   if v_usuario is null or v_unidade is null or not coalesce(public.tem_permissao('mdm.cadastrar',v_unidade),false) then
     raise exception 'Cadastro MDM reservado ao dono da unidade do turno' using errcode='42501';
   end if;
+  if p_unidade_esperada is distinct from v_unidade then
+    raise exception 'A loja do turno mudou; reabra o cadastro na loja correta' using errcode='42501';
+  end if;
   select organizacao_id into v_org from public.unidades where id=v_unidade and status='ativa';
   if v_org is null then raise exception 'Unidade indisponível' using errcode='42501'; end if;
-  if p_corporativo is distinct from true or p_patrimonio is null or p_patrimonio !~ '^[A-Z0-9-]{3,40}$'
+  if p_corporativo is distinct from true or p_patrimonio is null or (p_patrimonio !~ '^[A-Z0-9-]{3,40}$' or p_patrimonio !~ '[A-Z0-9]')
     or p_plataforma is null or p_plataforma not in ('android','apple')
     or p_termo is null or p_termo !~ '^[A-Z0-9-]{6,64}$'
     or p_chave is null or p_chave !~ '^[a-zA-Z0-9-]{12,80}$' then
     raise exception 'Confira patrimônio, plataforma e declaração de aparelho corporativo' using errcode='22023';
   end if;
-  perform privado.trava_da_chave('mdm_ativo',v_org,p_chave);
+  perform pg_catalog.pg_advisory_xact_lock(privado.trava_da_chave('mdm_ativo',v_org,p_chave));
   select * into v_ativo from public.mdm_ativos where organizacao_id=v_org and chave=p_chave;
   if found then
     if v_ativo.unidade_id is distinct from v_unidade or v_ativo.registrado_por is distinct from v_usuario
@@ -70,8 +73,8 @@ begin
   end if;
   return jsonb_build_object('id',v_ativo.id,'patrimonio',v_ativo.patrimonio,'plataforma',v_ativo.plataforma,'situacao',v_ativo.situacao);
 end $$;
-revoke all on function public.mdm_registrar_ativo(text,text,text,boolean,text) from public,anon;
-grant execute on function public.mdm_registrar_ativo(text,text,text,boolean,text) to authenticated;
+revoke all on function public.mdm_registrar_ativo(text,text,text,boolean,text,uuid) from public,anon;
+grant execute on function public.mdm_registrar_ativo(text,text,text,boolean,text,uuid) to authenticated;
 
 create function public.mdm_listar_ativos()
 returns jsonb language plpgsql stable security invoker set search_path = '' as $$

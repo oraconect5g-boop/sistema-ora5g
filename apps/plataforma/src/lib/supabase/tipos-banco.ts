@@ -11444,7 +11444,7 @@ export type Database = {
       }
       mdm_listar_ativos: { Args: Record<PropertyKey, never>; Returns: Json }
       mdm_registrar_ativo: {
-        Args: { p_chave: string; p_corporativo: boolean; p_patrimonio: string; p_plataforma: string; p_termo: string }
+        Args: { p_chave: string; p_corporativo: boolean; p_patrimonio: string; p_plataforma: string; p_termo: string; p_unidade_esperada: string }
         Returns: Json
       }
       metas_definir: {

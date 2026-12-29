@@ -15,8 +15,8 @@ async function naLoja(usuario: string, unidade: string): Promise<Sessao> {
   await comoUsuario(db,s,()=>db.query("select public.selecionar_unidade($1)",[unidade]));
   return s;
 }
-const rpc = "select public.mdm_registrar_ativo($1,$2,$3,$4,$5) as v";
-const args = ["ORA-TESTE-001","android","TERMO-TESTE-001",true,"chave-teste-001"];
+const rpc = "select public.mdm_registrar_ativo($1,$2,$3,$4,$5,$6) as v";
+const args = ["ORA-TESTE-001","android","TERMO-TESTE-001",true,"chave-teste-001",ids.lojaA];
 const ler = (s: Sessao, sql: string, p: unknown[] = []) => comoUsuario(db,s,()=>db.query<{v:unknown}>(sql,p),{criarSessao:false});
 async function recusa(s: Sessao|null, sql: string, p: unknown[] = []) {
   return comoUsuario(db,s,async()=>{
@@ -44,8 +44,8 @@ describe("MDM-F1 corporativo",()=>{
     expect(await ficha(dono)).toEqual(a);
     expect(await lista(dono)).toEqual([a]);
     expect((await db.query<{n:number}>("select count(*)::int n from public.auditoria where acao='mdm.ativo_registrado'")).rows[0]?.n).toBe(1);
-    expect(await recusa(dono,rpc,["ORA-TESTE-001","apple","TERMO-TESTE-001",true,"chave-teste-001"])).toBe("OR004");
-    expect(await recusa(dono,rpc,["ORA-TESTE-001","android","TERMO-TESTE-001",true,"chave-teste-002"])).toBe("23505");
+    expect(await recusa(dono,rpc,["ORA-TESTE-001","apple","TERMO-TESTE-001",true,"chave-teste-001",ids.lojaA])).toBe("OR004");
+    expect(await recusa(dono,rpc,["ORA-TESTE-001","android","TERMO-TESTE-001",true,"chave-teste-002",ids.lojaA])).toBe("23505");
     await db.exec("savepoint reversao_ocupada");
     await expect(db.exec(reversao("20261229020000_mdm_cadastro_corporativo.sql"))).rejects.toThrow("reversão destrutiva recusada");
     await db.exec("rollback to savepoint reversao_ocupada");
@@ -59,7 +59,7 @@ describe("MDM-F1 corporativo",()=>{
     const admin=await naLoja(ids.administrador,ids.lojaA);
     const outro=await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg);
     const outraLoja=await naLoja(ids.dono,ids.lojaA);
-    const a=await ficha(dono);
+    const a=await ficha(dono,[...args.slice(0,5),ids.lojaB]);
     expect(await lista(gerente)).toEqual([a]);
     expect(await lista(outro)).toEqual([]);
     expect(await lista(outraLoja)).toEqual([]);
@@ -75,11 +75,22 @@ describe("MDM-F1 corporativo",()=>{
   it("recusa cadastro sem declaração de uso corporativo, referência e dados válidos",async()=>{
     const dono=await naLoja(ids.dono,ids.lojaA);
     for(const p of [
-      ["ORA-TESTE-001","android","TERMO-TESTE-001",false,"chave-teste-001"],
-      ["ORA-TESTE-001","android","",true,"chave-teste-001"],
-      ["ORA-TESTE-001","outro","TERMO-TESTE-001",true,"chave-teste-001"],
-      ["ORA-TESTE-001","android","TERMO-TESTE-001",true,""],
+      ["ORA-TESTE-001","android","TERMO-TESTE-001",false,"chave-teste-001",ids.lojaA],
+      ["ORA-TESTE-001","android","",true,"chave-teste-001",ids.lojaA],
+      ["ORA-TESTE-001","outro","TERMO-TESTE-001",true,"chave-teste-001",ids.lojaA],
+      ["ORA-TESTE-001","android","TERMO-TESTE-001",true,"",ids.lojaA],
+      ["---","android","TERMO-TESTE-001",true,"chave-teste-001",ids.lojaA],
     ]) expect(await recusa(dono,rpc,p)).toBe("22023");
     expect(await lista(dono)).toEqual([]);
+    expect(await ficha(dono,["12345","android","TERMO-TESTE-001",true,"chave-teste-001",ids.lojaA])).toMatchObject({patrimonio:"12345"});
+  });
+  it("formulário A antigo no mesmo turno agora em B recusa sem criar registro ou audit",async()=>{
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    await ler(dono,"select public.selecionar_unidade($1) as v",[ids.lojaB]);
+    expect(await recusa(dono,rpc,args)).toBe("42501");
+    expect(await recusa(dono,rpc,[...args.slice(0,5),null])).toBe("42501");
+    expect(await lista(dono)).toEqual([]);
+    expect((await db.query<{n:number}>("select count(*)::int n from public.mdm_ativos")).rows[0]?.n).toBe(0);
+    expect((await db.query<{n:number}>("select count(*)::int n from public.auditoria where acao='mdm.ativo_registrado'")).rows[0]?.n).toBe(0);
   });
 });
