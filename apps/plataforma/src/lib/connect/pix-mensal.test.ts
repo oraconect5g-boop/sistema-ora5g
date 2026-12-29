@@ -2,8 +2,12 @@ import { describe,expect,it } from "vitest";
 import { lerCotacaoPixMensal,lerEstadoPixMensal } from "./pix-mensal";
 describe("Pix mensal na tela Connect",()=>{
  it("cotação desligada não mostra opção como habilitada",()=>{expect(lerCotacaoPixMensal({valor_centavos:5490,habilitada:false})).toEqual({valor:5490,habilitada:false});expect(lerCotacaoPixMensal({valor_centavos:null,habilitada:true})).toBeNull();});
- it("autorização ativa não se confunde com pagamento e não mostra QR velho",()=>{expect(lerEstadoPixMensal({valor_centavos:5490,inicio:"2026-12-29",estado:"ACTIVE",cancelamento_solicitado:false,codigo:"000201FICTICIO",pagamentos:[]})).toMatchObject({codigo:null,pagamentos:[],rotulo:"Autorização ativa (não comprova pagamento)"});});
+ it("autorização ativa não se confunde com pagamento e não mostra QR velho",()=>{expect(lerEstadoPixMensal({valor_centavos:5490,inicio:"2026-12-29",estado:"ACTIVE",cancelamento_solicitado:false,codigo:"000201FICTICIO",pagamentos:[]})).toMatchObject({valor:5490,inicio:"2026-12-29",codigo:null,pagamentos:[],rotulo:"Autorização ativa (não comprova pagamento)"});});
  it("pagamento recebido permanece separado da recusa",()=>{expect(lerEstadoPixMensal({valor_centavos:5490,inicio:"2026-12-29",estado:"REFUSED",cancelamento_solicitado:false,pagamentos:[{ciclo:"2026-12-01",situacao:"pago",valor_centavos:5490}]})).toMatchObject({estado:"REFUSED",cancelando:false,pagamentos:[{ciclo:"2026-12-01",situacao:"pago",valor:5490}]});});
  it("ciclo ausente ou inválido não significa nenhum pagamento",()=>{expect(lerEstadoPixMensal({valor_centavos:5490,inicio:"2026-12-29",estado:"ACTIVE",cancelamento_solicitado:false})).toBeNull();expect(lerEstadoPixMensal({valor_centavos:5490,inicio:"2026-12-29",estado:"ACTIVE",cancelamento_solicitado:false,pagamentos:[{ciclo:"errado",situacao:"pago",valor_centavos:5490}]})).toBeNull();});
+ it("nova cotação 6200 não substitui mensalidade contratada 5490",()=>{
+  expect(lerCotacaoPixMensal({valor_centavos:6200,habilitada:true})?.valor).toBe(6200);
+  expect(lerEstadoPixMensal({valor_centavos:5490,inicio:"2026-12-29",estado:"ACTIVE",cancelamento_solicitado:false,pagamentos:[]})).toMatchObject({valor:5490,inicio:"2026-12-29"});
+ });
  it("cancelamento solicitado não significa concluído nem exibe QR",()=>{expect(lerEstadoPixMensal({valor_centavos:5490,inicio:"2026-12-29",estado:"CREATED",codigo:"000201FICTICIO",cancelamento_solicitado:true,pagamentos:[]})).toMatchObject({cancelando:true,codigo:null});});
 });

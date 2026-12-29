@@ -22,8 +22,13 @@ import { mensagemSegura, type DesfechoDoConvite, type ServicoIdentidade } from "
 // Bloqueio no Auth: 100 anos (o desbloqueio usa "none"). O banco é a fonte da verdade do acesso.
 const BANIMENTO = "876000h";
 
-export function clienteAdministrativo(url: string, chaveSecreta: string): SupabaseClient {
-  return createClient(url, chaveSecreta, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+export function clienteAdministrativo(url: string, chaveSecreta: string, prazo?:()=>number): SupabaseClient {
+  return createClient(url, chaveSecreta, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    ...(prazo?{global:{fetch:(input:RequestInfo|URL,init?:RequestInit)=>{
+      const ms=prazo();if(ms<=0)return Promise.reject(new Error("Prazo Connect esgotado"));
+      const signal=AbortSignal.timeout(ms);
+      return fetch(input,{...init,signal:init?.signal?AbortSignal.any([init.signal,signal]):signal});
+    }}}:{}) });
 }
 
 // O cliente com a chave pública, sem sessão de pessoa (PWA-b): o que abre a fila dos avisos é o segredo deles.
@@ -418,7 +423,7 @@ export function bancoPixMensalConnect(cliente:SupabaseClient,conta:string,ambien
   return {
     async avisos(p_limite){const {data,error}=await cliente.rpc("connect_pix_mensal_avisos_a_processar",{p_conta:conta,p_ambiente:ambiente,p_limite});if(error)throw error;return data??[];},
     async candidatos(p_autorizacao,p_cliente){const {data,error}=await cliente.rpc("connect_pix_mensal_candidatos",{p_conta:conta,p_ambiente:ambiente,p_autorizacao,p_cliente});if(error)throw error;return data??[];},
-    async concluir(p_id,p_resultado){const {data,error}=await cliente.rpc("connect_pix_mensal_aviso_concluir",{p_id,p_conta:conta,p_ambiente:ambiente,p_resultado});if(error)throw error;return data===true;},
+    async concluir(p_id,p_tentativa,p_resultado){const {data,error}=await cliente.rpc("connect_pix_mensal_aviso_concluir",{p_id,p_conta:conta,p_ambiente:ambiente,p_tentativa,p_resultado});if(error)throw error;return data===true;},
     async semId(){const {data,error}=await cliente.rpc("connect_pix_mensal_sem_id",{p_conta:conta,p_ambiente:ambiente});if(error)throw error;return data??[];},
     async cancelamentos(){const {data,error}=await cliente.rpc("connect_pix_mensal_cancelamentos",{p_conta:conta,p_ambiente:ambiente});if(error)throw error;return data??[];},
     async proximo(p_conta,p_ambiente){

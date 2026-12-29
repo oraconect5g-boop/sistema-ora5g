@@ -113,10 +113,11 @@ export default async function Recarga({ searchParams }: { searchParams: Promise<
 
         </div>}
         {modo==="mensal"&&codigoValido&&<Cartao className="mt-4" titulo="Pix Automático Asaas · mensal">
-          <p className="text-sm">{pix?<>Mensalidade de <strong>{brl(pix.valor)}</strong>, sem prazo final ou fidelidade.</>:"Preço mensal indisponível: confira a condição desta loja."} O cliente autoriza o débito mensal no Pix; a autorização não comprova pagamento. Pode cancelar a recorrência.</p>
+          <p className="text-sm">{pix?<>{pixEstado?"Cotação atual para nova adesão: ":"Mensalidade de "}<strong>{brl(pix.valor)}</strong>, sem prazo final ou fidelidade.</>:"Preço mensal indisponível: confira a condição desta loja."} O cliente autoriza o débito mensal no Pix; a autorização não comprova pagamento. Pode cancelar a recorrência.</p>
           {consulta.pix&&<Aviso tom="aviso">Não foi possível registrar a solicitação. Confira o estado antes de repetir.</Aviso>}
           {!pixLigado&&<Aviso tom="aviso">Pix Automático ainda não homologado e liberado nesta loja. Nenhuma cobrança será criada aqui.</Aviso>}
           {pixEstado&&pixId&&<div className="mt-3 space-y-2 text-sm" aria-live="polite">
+            <p>Valor contratado: {brl(pixEstado.valor)} ao mês · início {dataComercial(pixEstado.inicio)}</p>
             <p><strong>{pixEstado.rotulo}</strong>{pixEstado.cancelando?" · Cancelamento solicitado, aguardando confirmação":""}</p>
             {pixEstado.codigo&&<><p>Código Pix para o cliente autorizar no banco:</p><code className="break-all select-all">{pixEstado.codigo}</code></>}
             {pixEstado.pagamentos.map(p=><p key={p.ciclo}>{dataComercial(p.ciclo)}: {brl(p.valor)} · {p.situacao}</p>)}

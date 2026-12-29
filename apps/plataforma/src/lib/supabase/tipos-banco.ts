@@ -10171,7 +10171,7 @@ export type Database = {
       }
       connect_pix_mensal_avisos_a_processar: { Args: { p_conta: string; p_ambiente: string; p_limite: number }; Returns: Json }
       connect_pix_mensal_candidatos: { Args: { p_conta: string; p_ambiente: string; p_autorizacao: string | null; p_cliente: string | null }; Returns: Json }
-      connect_pix_mensal_aviso_concluir: { Args: { p_id: string; p_conta: string; p_ambiente: string; p_resultado: string }; Returns: boolean }
+      connect_pix_mensal_aviso_concluir: { Args: { p_id: string; p_conta: string; p_ambiente: string; p_tentativa: number; p_resultado: string }; Returns: boolean }
       connect_pix_mensal_cancelamentos: { Args: { p_conta: string; p_ambiente: string }; Returns: Json }
       connect_pix_mensal_conta_habilitada: { Args: { p_conta: string; p_ambiente: string }; Returns: boolean }
       connect_pix_mensal_sem_id: { Args: { p_conta: string; p_ambiente: string }; Returns: Json }

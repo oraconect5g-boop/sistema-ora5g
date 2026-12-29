@@ -103,10 +103,10 @@ export async function recuperarPixMensalConnect(banco:BancoPixConnect,asaas:Pick
  return await banco.responder(p,a)?"registrado":"conferir";
 }
 
-export type AvisoConnect={id:string;evento:string;autorizacao:string|null;instrucao:string|null;pagamento:string|null;cliente:string|null};
+export type AvisoConnect={id:string;tentativa:number;evento:string;autorizacao:string|null;instrucao:string|null;pagamento:string|null;cliente:string|null};
 export type FilaCompletaPixConnect=FilaPixConnect&{
  avisos(limite:number):Promise<AvisoConnect[]>; candidatos(autorizacao:string|null,cliente:string|null):Promise<VinculoConnect[]>;
- concluir(id:string,resultado:"registrado"|"sem_vinculo"):Promise<boolean>;
+ concluir(id:string,tentativa:number,resultado:"registrado"):Promise<boolean>;
  semId():Promise<AdesaoConnect[]>; cancelamentos():Promise<(VinculoConnect&{cancelamentoSolicitado:boolean;jaEnviado:boolean})[]>;
 };
 type AsaasConnect=Pick<ClienteAsaas,"contaDoPix"|"documentoPix"|"criarPixAutomatico"|"consultarPixAutomatico"|"procurarAutorizacaoConnect"|"pagamentoPixCarteira"|"conciliacaoPixInicial"|"instrucaoPix"|"pedirCancelamentoPixAutomatico">;
@@ -126,7 +126,7 @@ export async function processarAvisoPixConnect(banco:FilaCompletaPixConnect,asaa
    // SCHEDULED/DONE não significam dinheiro recebido: sempre reconsultar a cobrança.
   }
   const r=await conferirPixMensal(banco,asaas,candidatos[0]!,a.pagamento,habilitado,ambiente);
-  return r==="registrado"&&await banco.concluir(a.id,"registrado")?"registrado":"conferir";
+  return r==="registrado"&&await banco.concluir(a.id,a.tentativa,"registrado")?"registrado":"conferir";
  }
  if(!a.pagamento||!a.cliente)return "conferir";
  const p=await asaas.pagamentoPixCarteira(a.pagamento);
@@ -135,7 +135,7 @@ export async function processarAvisoPixConnect(banco:FilaCompletaPixConnect,asaa
  for(const v of candidatos){
   if(v.cliente!==p.cliente||v.centavos!==p.valor||!diaDoCiclo(v.inicio,p.dia))continue;
   const c=contrato(v);if(!c)return "conferir";
-  if(p.dia===v.inicio&&!p.transacao||p.dia!==v.inicio&&!p.assinatura)continue;
+  if(p.dia===v.inicio&&!p.transacao)return "conferir";
   const aut=await asaas.consultarPixAutomatico(v.autorizacao,c);
   if(aut.tipo!=="autorizacao"||aut.id!==v.autorizacao||(v.assinatura&&aut.assinatura&&v.assinatura!==aut.assinatura)||(v.conciliacao&&aut.conciliacao&&v.conciliacao!==aut.conciliacao))return "conferir";
   if(p.dia===v.inicio){
@@ -147,18 +147,24 @@ export async function processarAvisoPixConnect(banco:FilaCompletaPixConnect,asaa
   exatos.push(v);
  }
  if(exatos.length>1)return "conferir";
- if(!exatos.length)return await banco.concluir(a.id,"sem_vinculo")?"sem_vinculo":"conferir";
+ if(!exatos.length)return "conferir"; // nenhum vínculo confirmado agora não prova ausência futura
  const r=await conferirPixMensal(banco,asaas,exatos[0]!,a.pagamento,habilitado,ambiente);
- return r==="registrado"&&await banco.concluir(a.id,"registrado")?"registrado":"conferir";
+ return r==="registrado"&&await banco.concluir(a.id,a.tentativa,"registrado")?"registrado":"conferir";
 }
 
+// A rodada Connect recebe uma fatia do orçamento do executor, depois dos pagamentos legados.
+export function orcamentoPixConnect(fim:number,agora:()=>number=()=>performance.now(),fatiaMs=8000){
+ const limite=Math.min(fim,agora()+fatiaMs);
+ const restante=()=>Math.max(0,Math.floor(limite-agora()));
+ return {restante,temTempo:()=>restante()>100};
+}
 export async function rodadaCompletaPixConnect(banco:FilaCompletaPixConnect,asaas:AsaasConnect,conta:string,
- ambiente:AdesaoConnect["ambiente"],habilitado:boolean,podeCriar:boolean){
- if(!habilitado||ambiente!=="sandbox"||await asaas.contaDoPix()!==conta)return;
+ ambiente:AdesaoConnect["ambiente"],habilitado:boolean,podeCriar:boolean|(()=>Promise<boolean>),temTempo:()=>boolean=()=>true){
+ if(!habilitado||ambiente!=="sandbox"||!temTempo()||await asaas.contaDoPix()!==conta)return;
  const seguro=async(acao:()=>Promise<unknown>)=>{try{await acao();}catch{/* resultado incerto permanece na fila; sem repetição de POST */}};
- for(const p of await banco.semId())if(p.conta===conta&&p.ambiente===ambiente)await seguro(()=>recuperarPixMensalConnect(banco,asaas,p,true,ambiente));
- for(const a of await banco.avisos(10))await seguro(()=>processarAvisoPixConnect(banco,asaas,a,conta,ambiente,true));
- for(const p of await banco.cancelamentos())if(p.conta===conta&&p.ambiente===ambiente)await seguro(()=>cancelarPixMensalConnect(banco,asaas,p,true,ambiente));
+ if(temTempo())for(const p of await banco.semId())if(temTempo()&&p.conta===conta&&p.ambiente===ambiente)await seguro(()=>recuperarPixMensalConnect(banco,asaas,p,true,ambiente));
+ if(temTempo())for(const a of await banco.avisos(1))if(temTempo())await seguro(()=>processarAvisoPixConnect(banco,asaas,a,conta,ambiente,true));
+ if(temTempo())for(const p of await banco.cancelamentos())if(temTempo()&&p.conta===conta&&p.ambiente===ambiente)await seguro(()=>cancelarPixMensalConnect(banco,asaas,p,true,ambiente));
  // A assinatura na Asaas cria as próximas cobranças. Não há POST por ciclo na Ora.
- if(podeCriar)await seguro(()=>rodadaPixMensalConnect(banco,asaas,true,ambiente));
+ if(temTempo())await seguro(async()=>{if((typeof podeCriar==="function"?await podeCriar():podeCriar)&&temTempo())await rodadaPixMensalConnect(banco,asaas,true,ambiente);});
 }

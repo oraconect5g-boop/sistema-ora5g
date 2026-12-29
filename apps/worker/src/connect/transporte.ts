@@ -21,7 +21,7 @@ export type Transporte = (pedido: PedidoHttp) => Promise<RespostaHttp>;
 
 const LIMITE_DA_RESPOSTA = 5_000_000;
 
-export function transporteHttp(base: string, tempoLimiteMs = 20_000, servico = "Nogle"): Transporte {
+export function transporteHttp(base: string, tempoLimiteMs = 20_000, servico = "Nogle", prazoAbsoluto = false): Transporte {
   const url = new URL(base);
   const seguro = url.protocol === "https:";
   if (!seguro && !(url.protocol === "http:" && url.hostname === "127.0.0.1")) {
@@ -34,9 +34,11 @@ export function transporteHttp(base: string, tempoLimiteMs = 20_000, servico = "
     const corpo = pedido.corpo === undefined ? undefined : JSON.stringify(pedido.corpo);
     let conectou = false;
     let terminou = false;
+    let relogio: ReturnType<typeof setTimeout> | undefined;
     const fim = (r: RespostaHttp) => {
       if (!terminou) {
         terminou = true;
+        if(relogio)clearTimeout(relogio);
         resolver(r);
       }
     };
@@ -77,6 +79,7 @@ export function transporteHttp(base: string, tempoLimiteMs = 20_000, servico = "
       });
       resposta.on("error", () => fim({ tipo: "falha", enviada: true, motivo: "resposta interrompida" }));
     });
+    if(prazoAbsoluto)relogio=setTimeout(()=>requisicao.destroy(new Error("prazo absoluto esgotado")),tempoLimiteMs);
     requisicao.on("socket", (socket: Socket) => {
       if (!socket.connecting) conectou = true;
       else socket.once(seguro ? "secureConnect" : "connect", () => { conectou = true; });

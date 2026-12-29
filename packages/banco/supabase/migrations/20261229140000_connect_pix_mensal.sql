@@ -2,8 +2,8 @@
 create table privado.connect_pix_contas (
  unidade_id uuid primary key, organizacao_id uuid not null,
  conta text not null check(conta ~ '^[A-Za-z0-9_-]{1,80}$'), ambiente text not null check(ambiente in ('sandbox','producao')),
- habilitada boolean not null default false, elegibilidade_verificada_em timestamptz, elegibilidade_evidencia text,
- check(not habilitada or (elegibilidade_verificada_em is not null and length(btrim(coalesce(elegibilidade_evidencia,'')))>=5)),
+ habilitada boolean not null default false, elegibilidade_verificada_em timestamptz, elegibilidade_valida_ate timestamptz, elegibilidade_evidencia text,
+ check(not habilitada or (elegibilidade_verificada_em is not null and elegibilidade_valida_ate is not null and elegibilidade_valida_ate>elegibilidade_verificada_em and length(btrim(coalesce(elegibilidade_evidencia,'')))>=5)),
  foreign key(unidade_id,organizacao_id) references public.unidades(id,organizacao_id)
 );
 create index connect_pix_contas_unidade_org on privado.connect_pix_contas(unidade_id,organizacao_id);
@@ -67,7 +67,7 @@ begin
  if variante is null then return null; end if;
  select * into c from public.connect_condicao_do_plano(p_unidade,p_plano,'mensal');
  if c.valor_centavos is not null then valor:=c.valor_centavos; else valor:=public.preco_vigente(variante,p_unidade,'loja'); end if;
- select exists(select 1 from privado.connect_pix_contas x where x.unidade_id=p_unidade and x.organizacao_id=org and x.habilitada and x.ambiente='sandbox') into ligada;
+ select exists(select 1 from privado.connect_pix_contas x where x.unidade_id=p_unidade and x.organizacao_id=org and x.habilitada and x.ambiente='sandbox' and x.elegibilidade_verificada_em<=now() and x.elegibilidade_valida_ate>now()) into ligada;
  return jsonb_build_object('valor_centavos',valor,'habilitada',ligada and coalesce(valor>0,false));
 end; $$;
 
@@ -86,7 +86,7 @@ begin
    (p_unidade,p_plano,p_cliente,p_linha,p_valor,p_termos,(select auth.uid())) then raise exception 'Envio já registrado com outros dados' using errcode='22023'; end if;
   return a.id;
  end if;
- select * into c from privado.connect_pix_contas where unidade_id=p_unidade and habilitada and ambiente='sandbox' for share;
+ select * into c from privado.connect_pix_contas where unidade_id=p_unidade and habilitada and ambiente='sandbox' and elegibilidade_verificada_em<=now() and elegibilidade_valida_ate>now() for share;
  if not found or cotacao->>'habilitada' is distinct from 'true' then raise exception 'Pix Automático não homologado nesta loja' using errcode='55000'; end if;
  if p_valor is null or p_valor<=0 or p_valor is distinct from (cotacao->>'valor_centavos')::bigint then raise exception 'O preço mudou; confira novamente' using errcode='22023'; end if;
  if not exists(select 1 from public.clientes cl where cl.id=p_cliente and cl.organizacao_id=c.organizacao_id and cl.situacao='ativo' and cl.documento_resumo is not null) then
@@ -114,7 +114,7 @@ begin
  and a.valor_centavos=p_valor and a.inicio=p_inicio and a.termos='connect-mensal-pix-v1'
  and a.estado='solicitada' and a.cancelamento_solicitado_em is null and a.inicio=(now() at time zone 'America/Sao_Paulo')::date
  and coalesce(p_cliente_asaas,'') ~ '^cus_[A-Za-z0-9_-]{1,76}$'
- and exists(select 1 from privado.connect_pix_contas c where c.unidade_id=a.unidade_id and c.habilitada and c.conta=a.conta and c.ambiente=a.ambiente)
+ and exists(select 1 from privado.connect_pix_contas c where c.unidade_id=a.unidade_id and c.habilitada and c.conta=a.conta and c.ambiente=a.ambiente and c.elegibilidade_verificada_em<=now() and c.elegibilidade_valida_ate>now())
  and exists(select 1 from privado.connect_pix_clientes v where v.cliente_id=a.cliente_id and v.organizacao_id=a.organizacao_id and v.conta=a.conta and v.ambiente=a.ambiente and v.cliente_asaas=p_cliente_asaas)
  and exists(select 1 from privado.cliente_dados d where d.cliente_id=a.cliente_id and d.documento=p_documento);
  return found;
@@ -198,9 +198,9 @@ grant execute on function public.connect_pix_mensal_reservar(uuid,uuid,uuid,text
 create function public.connect_pix_mensal_proximo(p_conta text,p_ambiente text) returns jsonb language sql stable security definer set search_path='' as $$
  select jsonb_build_object('id',a.id,'unidade',a.unidade_id,'clienteLocal',a.cliente_id,'cliente',v.cliente_asaas,
  'conta',a.conta,'ambiente',a.ambiente,'inicio',a.inicio,'centavos',a.valor_centavos)
- from privado.connect_pix_mensal a join privado.connect_pix_contas c on c.unidade_id=a.unidade_id and c.habilitada and c.conta=a.conta and c.ambiente=a.ambiente
+ from privado.connect_pix_mensal a join privado.connect_pix_contas c on c.unidade_id=a.unidade_id and c.habilitada and c.conta=a.conta and c.ambiente=a.ambiente and c.elegibilidade_verificada_em<=now() and c.elegibilidade_valida_ate>now()
  join privado.connect_pix_clientes v on v.cliente_id=a.cliente_id and v.organizacao_id=a.organizacao_id and v.conta=a.conta and v.ambiente=a.ambiente
- where a.estado='solicitada' and a.conta=p_conta and a.ambiente=p_ambiente and a.cancelamento_solicitado_em is null
+ where p_ambiente='sandbox' and a.estado='solicitada' and a.conta=p_conta and a.ambiente=p_ambiente and a.cancelamento_solicitado_em is null
  and a.inicio=(now() at time zone 'America/Sao_Paulo')::date order by a.solicitado_em,a.id limit 1;
 $$;
 revoke all on function public.connect_pix_mensal_proximo(text,text) from public,anon,authenticated;

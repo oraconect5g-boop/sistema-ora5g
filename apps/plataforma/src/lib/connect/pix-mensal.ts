@@ -21,6 +21,6 @@ export function lerEstadoPixMensal(x:unknown){
   return typeof p.ciclo==="string"&&dia(p.ciclo)&&typeof p.situacao==="string"&&["pago","pendente","estornado","cancelado","desconhecida","vencido"].includes(p.situacao)&&Number.isSafeInteger(valor)&&valor>0?[{ciclo:p.ciclo,situacao:p.situacao,valor}]:[];
  });
  if(pagamentos.length!==r.pagamentos.length||new Set(pagamentos.map(p=>p.ciclo)).size!==pagamentos.length)return null;
- return {estado:r.estado,rotulo:ESTADOS_PIX_MENSAL[r.estado],cancelando:r.cancelamento_solicitado===true&&r.estado!=="CANCELLED",
+ return {valor,inicio:r.inicio as string,estado:r.estado,rotulo:ESTADOS_PIX_MENSAL[r.estado],cancelando:r.cancelamento_solicitado===true&&r.estado!=="CANCELLED",
   codigo:r.estado==="CREATED"&&r.cancelamento_solicitado!==true&&typeof r.codigo==="string"&&r.codigo.startsWith("000201")&&r.codigo.length<=4096?r.codigo:null,pagamentos};
 }
