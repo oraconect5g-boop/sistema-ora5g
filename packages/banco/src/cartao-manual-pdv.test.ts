@@ -94,9 +94,48 @@ describe("cartão manual por linha do PDV", () => {
     expect(await vender(ana, [{ ...simp, parcelas: 7 }], true)).toBe("OR009");
     expect(await vender(ana, [{ ...simp, meio: "cartao_picpay", terminal: pp }], true)).toBe("OR009");
     expect(await vender(ana, [{ ...simp, terminal: pp }], true)).toBe("OR009");
-    expect(await vender(ana, [{ ...simp, terminal: null }], true)).toBe("OR009");
+    await vender(ana, [{ ...simp, terminal: null }]);
   });
 
+  it("venda mista R$79: 30 dinheiro + 49 PicPay sem terminal, replay, estoque/vendedor/caixa/recebível e taxa",async()=>{
+    const {ana}=await cenario();
+    await valor(ana,"select public.abrir_caixa(10000,$1) as v",[chave("caixa")]);
+    const venda=await valor<string>(ana,"select public.criar_venda($1) as v",[chave("venda")]);
+    await valor(ana,"select public.adicionar_item($1,$2,null,1,$3) as v",[venda,cat.capa,chave("item")]);
+    const pagamentos=[{meio:"dinheiro",valor:3000},{meio:"cartao_picpay",valor:4900,comprovante:"NSU-MISTO",modalidade_cartao:"credito",bandeira_cartao:"visa",parcelas:1}];
+    const sql="select public.concluir_venda($1,$2::jsonb,'{}'::jsonb,$3) as v";
+    const args=[venda,JSON.stringify(pagamentos),chave("mista")];
+    const primeira=await valor<{numero:number}>(ana,sql,args);
+    expect(await valor(ana,sql,args)).toMatchObject({numero:primeira.numero,repetida:true});
+    expect((await db.query("select vendedor_id,total_centavos,troco_centavos,recebido_centavos,a_receber_centavos from public.vendas where id=$1",[venda])).rows)
+      .toEqual([{vendedor_id:ids.vendedorA,total_centavos:7900,troco_centavos:0,recebido_centavos:7900,a_receber_centavos:0}]);
+    expect((await db.query("select tipo,quantidade from public.estoque_movimentos where referencia_id=$1",[venda])).rows).toEqual([{tipo:"venda",quantidade:-1}]);
+    expect((await db.query("select quantidade,reservado from public.estoque_saldos where unidade_id=$1 and variante_id=$2",[ids.lojaA,cat.capa])).rows).toEqual([{quantidade:9,reservado:0}]);
+    expect((await db.query("select meio,valor_centavos from public.caixa_movimentos where venda_id=$1 order by meio",[venda])).rows)
+      .toEqual([{meio:"cartao_picpay",valor_centavos:4900},{meio:"dinheiro",valor_centavos:3000}]);
+    const [cartao]=(await db.query<{id:string;meio:string;terminal_id:string|null;comprovante:string;valor_centavos:number;valor_liquido_centavos:number|null}>("select id,meio,terminal_id,comprovante,valor_centavos,valor_liquido_centavos from public.venda_pagamentos where venda_id=$1 and meio='cartao_picpay'",[venda])).rows;
+    expect(cartao).toMatchObject({meio:"cartao_picpay",terminal_id:null,comprovante:"NSU-MISTO",valor_centavos:4900,valor_liquido_centavos:null});
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    const receber="select public.recebiveis_painel($1,30) as v";
+    expect(await valor(dono,receber,[ids.lojaA])).toMatchObject({total_a_receber:{quantidade:1,valor:4900}});
+    expect(await valor(dono,"select public.pagamento_conciliar($1,'EXTRATO-TESTE',4700,(now() at time zone 'America/Sao_Paulo')::date) as v",[cartao?.id])).toBe(true);
+    expect((await db.query("select valor_centavos-valor_liquido_centavos as taxa from public.venda_pagamentos where id=$1",[cartao?.id])).rows).toEqual([{taxa:200}]);
+    expect(await valor(dono,receber,[ids.lojaA])).toMatchObject({total_a_receber:{quantidade:0,valor:0}});
+    expect((await db.query("select regra from privado.divergencias_estoque()")).rows).toEqual([]);
+  });
+
+  it("sem terminal, cartão PicPay/PagBank/Mercado Pago e Pix MP passam; Pix PicPay novo é recusado", async () => {
+    const ana = await naLoja(ids.vendedorA,ids.lojaA);
+    const formas = [
+      ...["cartao_picpay","cartao_pagseguro","cartao_mercado_pago"].map(meio=>({meio,valor:7900,comprovante:"NSU-TESTE",modalidade_cartao:"credito",bandeira_cartao:"visa"})),
+      {meio:"pix_mercado_pago",valor:7900,comprovante:"PIX-MP-TESTE"}
+    ];
+    for(const forma of formas){
+      const venda=await vender(ana,[forma]);
+      expect((await db.query("select meio,terminal_id from public.venda_pagamentos where venda_id=$1",[venda])).rows).toEqual([{meio:forma.meio,terminal_id:null}]);
+    }
+    expect(await vender(ana,[{meio:"pix_picpay",valor:7900,comprovante:"PIX-PP-TESTE"}],true)).toBe("OR009");
+  });
   it("débito a 1x, Pix de terminal separado e dinheiro não recebem dados de cartão", async () => {
     const { ana, linha, mp, pb } = await cenario();
     await vender(ana, [{ ...linha, modalidade_cartao: "debito", parcelas: 1 }]);

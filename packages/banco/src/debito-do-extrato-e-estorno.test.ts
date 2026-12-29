@@ -6,6 +6,7 @@
 // auditoria e a regra na tabela (para qualquer caminho). A disputa com duas conexões está em
 // debito-do-extrato-e-estorno-concorrencia.test.ts. Dados FICTÍCIOS; cada teste numa transação desfeita.
 import type { PGlite } from "@electric-sql/pglite";
+import { prepararPixPicPayLegado } from "./financeiras-legadas-de-teste";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
@@ -75,7 +76,7 @@ type Venda = { venda: string; numero: number; pagamento: string; item: string };
 async function vender(s: Sessao, pagamento: Record<string, unknown>, quantidade = 1): Promise<Venda> {
   const venda = await valor<string>(s, "select public.criar_venda($1) as v", [chave("venda")]);
   const item = await valor<string>(s, "select public.adicionar_item($1, $2, null, $3, $4) as v", [venda, cat.capa, quantidade, chave("item")]);
-  await valor(s, "select public.concluir_venda($1, $2::jsonb, '{}'::jsonb, $3) as v", [venda, JSON.stringify([pagamento]), chave("fim")]);
+  await prepararPixPicPayLegado(db, [pagamento], () => valor(s, "select public.concluir_venda($1, $2::jsonb, '{}'::jsonb, $3) as v", [venda, JSON.stringify([pagamento]), chave("fim")]));
   const lida = (await db.query<{ numero: string; pagamento: string }>(
     "select v.numero, p.id as pagamento from public.vendas v join public.venda_pagamentos p on p.venda_id = v.id where v.id = $1", [venda])).rows[0];
   return { venda, numero: Number(lida?.numero), pagamento: lida?.pagamento ?? "", item };

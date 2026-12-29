@@ -1,6 +1,7 @@
 // Lote REPORT-005b (ORA-REPORT-005, o terminal de cada pagamento no relatório por meio): os pagamentos de cada maquininha
 // no período, com as permissões de quem chama. Banco em memória com todas as migrations; dados FICTÍCIOS.
 import type { PGlite } from "@electric-sql/pglite";
+import { prepararPixPicPayLegado } from "./financeiras-legadas-de-teste";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
@@ -48,7 +49,7 @@ async function vender(s: Sessao, pagamentos: object[]) {
   if (aberto.rows.length === 0) await valor(s, "select public.abrir_caixa(10000, $1) as v", [chave("caixa")]);
   const venda = await valor<string>(s, "select public.criar_venda($1) as v", [chave("venda")]);
   await valor(s, "select public.adicionar_item($1, $2, null, 1, $3) as v", [venda, cat.capa, chave("item")]);
-  await valor(s, "select public.concluir_venda($1, $2::jsonb, '{}'::jsonb, $3) as v", [venda, JSON.stringify(pagamentos), chave("concluir")]);
+  await prepararPixPicPayLegado(db, pagamentos, () => valor(s, "select public.concluir_venda($1, $2::jsonb, '{}'::jsonb, $3) as v", [venda, JSON.stringify(pagamentos), chave("concluir")]));
   return venda;
 }
 type Terminal = { terminal: string; apelido: string; provedor: string; quantidade: number; valor: number; conciliados: number; conciliado: number; liquido: number; estornados: number };

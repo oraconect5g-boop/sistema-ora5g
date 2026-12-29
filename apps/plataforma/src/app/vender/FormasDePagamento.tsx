@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { centavosDoTexto, resumoDosPagamentos, textoDosCentavos, valorSugerido, type LinhaNaTela, type OpcaoDeMeio } from "../../lib/vendas/formas-de-pagamento";
 
-import { BANDEIRAS, CARTAO_POR_PROVEDOR, PIX_POR_PROVEDOR, ehBandeira, politicaDoCartao, type ProvedorManual } from "../../lib/vendas/cartao-manual";
+import { BANDEIRAS, CARTAO_POR_PROVEDOR, PIX_POR_PROVEDOR, PROVEDORES_MANUAIS, PROVEDOR_PADRAO, ehBandeira, ehProvedorManual, politicaDoCartao, provedoresDaForma, type ProvedorManual } from "../../lib/vendas/cartao-manual";
 
 
 const brl = (centavos: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(centavos / 100);
@@ -41,7 +41,7 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
     const valor = valorSugerido(opcao, total, valorDosCelulares, linhas, opcoes);
     setLinhas([...linhas, {
       chave: proxima, meio: opcao.meio, valor: valor > 0 ? textoDosCentavos(valor) : "",
-      parcelas: opcao.maximoDeParcelas !== null && !opcao.financeira ? "1" : "", comprovante: "", terminal: "", entrada: false,
+      parcelas: opcao.maximoDeParcelas !== null && !opcao.financeira ? "1" : "", comprovante: "", provedor: opcao.meio === "pix_maquininha" ? "mercado_pago" : PROVEDOR_PADRAO, terminal: "", entrada: false,
     }]);
     setProxima(proxima + 1);
     setEscolhendo(false);
@@ -82,13 +82,9 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
         const modalidade = l.meio === "credito_manual" ? "credito" : l.meio === "debito_manual" ? "debito" : null;
         const pixTerminal = l.meio === "pix_maquininha";
         const manual = modalidade !== null || pixTerminal;
-        const doProvedor = manual
-          ? terminais.filter((t) => !pixTerminal || t.provedor !== "pagbank")
-          : opcao.provedor ? terminais.filter((t) => t.provedor === opcao.provedor) : [];
-        const provedor = doProvedor.find((t) => t.id === l.terminal)?.provedor;
-        const meioReal = manual
-          ? (provedor ? pixTerminal ? (provedor === "pagbank" ? "" : PIX_POR_PROVEDOR[provedor]) : CARTAO_POR_PROVEDOR[provedor] : "")
-          : l.meio;
+        const provedor = pixTerminal ? "mercado_pago" : modalidade ? l.provedor : opcao.provedor ?? undefined;
+        const doProvedor = provedor ? terminais.filter((t) => t.provedor === provedor) : [];
+        const meioReal = pixTerminal ? PIX_POR_PROVEDOR.mercado_pago : modalidade ? CARTAO_POR_PROVEDOR[l.provedor] : l.meio;
         const politica = modalidade ? politicaDoCartao(provedor, modalidade, l.bandeira) : null;
         const maximo = politica?.maximo ?? opcao.maximoDeParcelas;
         const juros = politica?.jurosApartirDe != null && Number(l.parcelas) >= politica.jurosApartirDe;
@@ -104,15 +100,21 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
               <input name={`pagamento_${n}_valor`} inputMode="decimal" required value={l.valor} onChange={(e) => mudar(l.chave, { valor: e.target.value })}
                 aria-invalid={l.valor !== "" && valorLido === null} className={campo} />
             </label>
-            {(manual || doProvedor.length > 0) && (
+            {manual && (
               <label className="text-xs font-medium">Maquininha
-                <select name={`pagamento_${n}_terminal`} required={manual} value={l.terminal} onChange={(e) => mudar(l.chave, {
-                  terminal: e.target.value, ...(modalidade ? { bandeira: undefined, parcelas: "1", totalNaMaquininha: "" } : {}),
+                <select aria-label="Maquininha" value={provedor} onChange={(e) => ehProvedorManual(e.target.value) && mudar(l.chave, {
+                  provedor: e.target.value, terminal: "", ...(modalidade ? { bandeira: undefined, parcelas: "1", totalNaMaquininha: "" } : {}),
                 })} className={campo}>
-                  <option value="">{manual ? "Escolha a maquininha" : "nenhuma"}</option>
+                  {provedoresDaForma(pixTerminal).map((p) => <option key={p} value={p}>{PROVEDORES_MANUAIS[p]}</option>)}
+                </select>
+              </label>
+            )}
+            {doProvedor.length > 0 && (
+              <label className="text-xs font-medium">Terminal cadastrado (opcional)
+                <select name={`pagamento_${n}_terminal`} value={l.terminal} onChange={(e) => mudar(l.chave,{terminal:e.target.value})} className={campo}>
+                  <option value="">Não informar</option>
                   {doProvedor.map((t) => <option key={t.id} value={t.id}>{t.rotulo}</option>)}
                 </select>
-                {manual && doProvedor.length === 0 && <span className="text-perigo">Não há maquininha ativa para esta forma na loja.</span>}
               </label>
             )}
             {modalidade && (

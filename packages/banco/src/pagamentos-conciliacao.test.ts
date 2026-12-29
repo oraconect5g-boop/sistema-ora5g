@@ -77,7 +77,8 @@ describe("maquininhas por loja (ORA-PAY-012) e no pagamento (ORA-PAY-001)", () =
     expect((await db.query<{ motivo: string }>("select motivo from public.auditoria where acao = 'terminais.alterado' and alvo_id = $1", [t1])).rows.map((r) => r.motivo)).toEqual(["Quebrou"]);
   });
 
-  it("com maquininha ativa do provedor, escolher é obrigatório e precisa ser da loja e do mesmo provedor; sem maquininha cadastrada segue como antes", async () => {
+  it("terminal opcional; se informado precisa ser da loja, ativo e do mesmo provedor", async () => {
+    await db.query("select privado.lancar_movimento($1,$2,10,'entrada_importacao',null,null,null,null,'teste:terminal-mais')",[ids.lojaA,cat.capa]);
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
     await valor(ana, "select public.abrir_caixa(10000, $1) as v", [chave("caixa")]);
     // Sem maquininha cadastrada: o cartão PicPay passa sem escolher.
@@ -86,13 +87,18 @@ describe("maquininhas por loja (ORA-PAY-012) e no pagamento (ORA-PAY-001)", () =
     const picpay = await valor<string>(dono, SALVAR, [null, ids.lojaA, "picpay", "PP-001", "Balcão", null, "Cadastro"]);
     const pagbank = await valor<string>(dono, SALVAR, [null, ids.lojaA, "pagbank", "PB-001", "Caixa", null, "Cadastro"]);
     const daOutraLoja = await valor<string>(dono, SALVAR, [null, ids.lojaB, "picpay", "PP-002", "Loja B", null, "Cadastro"]);
-    expect((await vender(ana, [{ meio: "cartao_picpay", valor: 7_900, comprovante: "NSU-2" }])).r).toMatchObject({ codigo: "OR009" });
+    expect((await vender(ana, [{ meio: "cartao_picpay", valor: 7_900, comprovante: "NSU-2" }])).r).not.toHaveProperty("codigo");
     expect((await vender(ana, [{ meio: "cartao_picpay", valor: 7_900, comprovante: "NSU-3", terminal: pagbank }])).r).toMatchObject({ codigo: "OR009" });
     expect((await vender(ana, [{ meio: "cartao_picpay", valor: 7_900, comprovante: "NSU-4", terminal: daOutraLoja }])).r).toMatchObject({ codigo: "OR009" });
     expect((await vender(ana, [{ meio: "dinheiro", valor: 7_900, terminal: picpay }])).r).toMatchObject({ codigo: "OR009" });
-    const { venda, r } = await vender(ana, [{ meio: "pix_picpay", valor: 7_900, comprovante: "E2E-PIX-1", terminal: picpay }]);
+    expect((await vender(ana, [{ meio: "pix_picpay", valor: 7900, comprovante: "E2E-PIX-1", terminal: picpay }])).r).toMatchObject({ codigo: "OR009" });
+    expect((await vender(ana, [{ meio: "cartao_picpay", valor: 7900, comprovante: "NSU-5", terminal: "invalido" }])).r).toMatchObject({ codigo: "OR009" });
+    await valor(dono,SALVAR,[picpay,null,null,null,"Balcão",false,"Inativa"]);
+    expect((await vender(ana,[{meio:"cartao_picpay",valor:7900,comprovante:"NSU-6",terminal:picpay}])).r).toMatchObject({codigo:"OR009"});
+    // Pix na maquininha é exclusivamente Mercado Pago; terminal é opcional também sem cadastro.
+    const { venda, r } = await vender(ana, [{ meio: "pix_mercado_pago", valor: 7_900, comprovante: "E2E-PIX-MP" }]);
     expect(r).not.toHaveProperty("codigo");
-    expect((await db.query("select meio, terminal_id from public.venda_pagamentos where venda_id = $1", [venda])).rows).toEqual([{ meio: "pix_picpay", terminal_id: picpay }]);
+    expect((await db.query("select meio, terminal_id from public.venda_pagamentos where venda_id = $1", [venda])).rows).toEqual([{ meio: "pix_mercado_pago", terminal_id: null }]);
     // Pix direto vai para a conta: não usa maquininha.
     expect((await vender(ana, [{ meio: "pix_direto", valor: 7_900, comprovante: "E2E-PIX-2" }])).r).not.toHaveProperty("codigo");
   });

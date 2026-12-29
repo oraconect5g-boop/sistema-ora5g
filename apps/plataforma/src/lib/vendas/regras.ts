@@ -41,7 +41,7 @@ export const ERROS_DA_VENDA = {
   defeitos: "O item avariado vai para o DEFEITOS, e a rede precisa ter um só local DEFEITOS ativo. Acerte o cadastro em Gestão → Lojas (dono ou administrador) e registre a devolução de novo: nada foi gravado.",
   bandeira: "Selecione a bandeira. Simp só passa no crédito Mercado Pago.",
   acrescimo: "Confira o total informado pela maquininha. No crédito comum, só informe acréscimo de 13x a 18x.",
-  maquininha: "Escolha a maquininha usada (da loja e do mesmo provedor do pagamento).",
+  maquininha: "Escolha o provedor aceito. Se informar terminal, ele deve estar ativo nesta loja e ser do mesmo provedor.",
   cliente: "Cliente não encontrado nesta rede (ou inativo): busque de novo pelo CPF ou telefone.",
   os_cobrada: "Esta ordem de serviço já foi cobrada em outra venda: tire o conserto do carrinho.",
   so_pela_os: "Este item só sai pela ordem de serviço: o conserto entra pela OS e a peça da assistência não se vende no PDV.",
@@ -117,13 +117,16 @@ export function lerPagamentos(dados: { get: (nome: string) => unknown }, linhas 
     const meio = dados.get(`pagamento_${i}_meio`);
     const valor = lerValor(bruto);
     // O pago pelo site e o Pix pela Asaas só o banco grava (na conclusão): a tela não os declara.
-    if (!ehMeio(meio) || MEIOS_SO_DO_BANCO.includes(meio) || valor === null || valor <= 0) return { ok: false, erro: valor === null ? "valor" : "pagamento" };
+    if (!ehMeio(meio) || MEIOS_SO_DO_BANCO.includes(meio) || meio === "pix_picpay" || valor === null || valor <= 0) return { ok: false, erro: valor === null ? "valor" : "pagamento" };
     const linha: LinhaDePagamento = { meio, valor };
     const comprovante = dados.get(`pagamento_${i}_comprovante`);
     if (typeof comprovante === "string" && comprovante.trim()) linha.comprovante = comprovante.trim().slice(0, 60);
     // Maquininha usada (L7a): só nos meios de maquininha; o banco confere se é da loja, ativa e do mesmo provedor.
     const terminal = dados.get(`pagamento_${i}_terminal`);
-    if (PROVEDOR_DO_MEIO[meio] && typeof terminal === "string" && /^[0-9a-f-]{36}$/.test(terminal)) linha.terminal = terminal;
+    if (terminal !== null && terminal !== undefined && terminal !== "") {
+      if (!PROVEDOR_DO_MEIO[meio] || typeof terminal !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(terminal)) return { ok: false, erro: "maquininha" };
+      linha.terminal = terminal;
+    }
     if (meio === "vale_troca") {
       // O número do vale vai no campo do comprovante; o banco confere o vale e o saldo.
       const numero = (linha.comprovante ?? "").replace(/\D/g, "");
@@ -148,7 +151,7 @@ export function lerPagamentos(dados: { get: (nome: string) => unknown }, linhas 
     const brutoTerminal = dados.get(`pagamento_${i}_total_maquininha`);
     const informouTotal = typeof brutoTerminal === "string" && brutoTerminal.trim() !== "";
     const terminalGerenciado = dados.get(`pagamento_${i}_maquininha_manual`) === "sim" || meio === "cartao_mercado_pago" || meio === "pix_mercado_pago";
-    if (terminalGerenciado && (!provedor || !linha.terminal)) return { ok: false, erro: "maquininha" };
+    if (terminalGerenciado && !provedor) return { ok: false, erro: "maquininha" };
     if (cartao) {
       if (modalidade !== null && modalidade !== undefined && modalidade !== "credito" && modalidade !== "debito") return { ok: false, erro: "bandeira" };
       if ((terminalGerenciado || bandeira != null) && (!ehBandeira(bandeira) || modalidade == null)) return { ok: false, erro: "bandeira" };
@@ -180,7 +183,7 @@ export function lerPagamentos(dados: { get: (nome: string) => unknown }, linhas 
         linha.entrada = entrada;
         // Sem o campo, a entrada é em dinheiro; meio inválido é recusado, nunca trocado por dinheiro (#52).
         const meioEntrada = dados.get(`pagamento_${i}_meio_entrada`);
-        if (typeof meioEntrada === "string" && meioEntrada !== "" && (!ehMeio(meioEntrada) || MEIOS[meioEntrada].financeira || meioEntrada === "vale_troca" || meioEntrada === "link_pagamento")) {
+        if (typeof meioEntrada === "string" && meioEntrada !== "" && (!ehMeio(meioEntrada) || MEIOS[meioEntrada].financeira || meioEntrada === "vale_troca" || meioEntrada === "link_pagamento" || meioEntrada === "pix_picpay")) {
           return { ok: false, erro: "pagamento" };
         }
         linha.meio_entrada = ehMeio(meioEntrada) ? meioEntrada : "dinheiro";

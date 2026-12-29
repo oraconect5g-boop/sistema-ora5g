@@ -3,6 +3,7 @@
 // ignorar, desfazer e o resumo. Dados FICTÍCIOS (NSU, comprovantes e valores inventados aqui); cada teste numa transação
 // desfeita.
 import type { PGlite } from "@electric-sql/pglite";
+import { prepararPixPicPayLegado } from "./financeiras-legadas-de-teste";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
@@ -55,7 +56,7 @@ const amanha = async () => (await db.query<{ d: string }>("select to_char((now()
 async function vender(s: Sessao, pagamento: Record<string, unknown>): Promise<string> {
   const venda = await valor<string>(s, "select public.criar_venda($1) as v", [chave("venda")]);
   await valor(s, "select public.adicionar_item($1, $2, null, 1, $3) as v", [venda, cat.capa, chave("item")]);
-  await valor(s, "select public.concluir_venda($1, $2::jsonb, '{}'::jsonb, $3) as v", [venda, JSON.stringify([pagamento]), chave("concluir")]);
+  await prepararPixPicPayLegado(db, [pagamento], () => valor(s, "select public.concluir_venda($1, $2::jsonb, '{}'::jsonb, $3) as v", [venda, JSON.stringify([pagamento]), chave("concluir")]));
   return (await db.query<{ id: string }>("select id from public.venda_pagamentos where venda_id = $1", [venda])).rows[0]?.id ?? "";
 }
 const IMPORTAR = "select public.extrato_importar($1, $2, $3, $4::text[], $5, $6, $7::jsonb, '{\"data\": 0}'::jsonb) as v";

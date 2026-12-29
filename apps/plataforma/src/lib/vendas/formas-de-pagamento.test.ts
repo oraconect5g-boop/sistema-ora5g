@@ -8,7 +8,7 @@ const opcao = (meio: string, extra: Partial<OpcaoDeMeio> = {}): OpcaoDeMeio => (
   meio, nome: meio, financeira: false, comprovante: false, maximoDeParcelas: null, provedor: null, aceitaTroco: meio === "dinheiro", podeSerEntrada: true, ...extra,
 });
 const OPCOES = [opcao("dinheiro"), opcao("pix_direto", { comprovante: true }), opcao("payjoy", { financeira: true, maximoDeParcelas: 48, podeSerEntrada: false })];
-const linha = (meio: string, valor: string, chave = 1): LinhaNaTela => ({ chave, meio, valor, parcelas: "", comprovante: "", terminal: "", entrada: false });
+const linha = (meio: string, valor: string, chave = 1): LinhaNaTela => ({ chave, meio, valor, parcelas: "", comprovante: "", provedor: "picpay", terminal: "", entrada: false });
 
 describe("as formas de pagamento por botão", () => {
   it("lê o valor como o servidor: milhar com ponto, centavos com vírgula; o resto não vale", () => {

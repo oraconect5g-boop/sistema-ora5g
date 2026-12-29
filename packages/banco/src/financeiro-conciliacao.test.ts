@@ -3,6 +3,7 @@
 // com o extrato, o valor deles e o líquido que caiu na conta. Banco em memória com todas as migrations;
 // dados FICTÍCIOS. Cada teste numa transação desfeita.
 import type { PGlite } from "@electric-sql/pglite";
+import { prepararPixPicPayLegado } from "./financeiras-legadas-de-teste";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
@@ -57,7 +58,7 @@ const hoje = () => new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 1
 async function vender(s: Sessao, pagamentos: object[]) {
   const venda = await valor<string>(s, "select public.criar_venda($1) as v", [chave("venda")]);
   await valor(s, "select public.adicionar_item($1, $2, null, 1, $3) as v", [venda, cat.capa, chave("item")]);
-  await valor(s, "select public.concluir_venda($1, $2::jsonb, '{}'::jsonb, $3) as v", [venda, JSON.stringify(pagamentos), chave("concluir")]);
+  await prepararPixPicPayLegado(db, pagamentos, () => valor(s, "select public.concluir_venda($1, $2::jsonb, '{}'::jsonb, $3) as v", [venda, JSON.stringify(pagamentos), chave("concluir")]));
   return venda;
 }
 const pagamentoDa = async (venda: string, meio: string) =>

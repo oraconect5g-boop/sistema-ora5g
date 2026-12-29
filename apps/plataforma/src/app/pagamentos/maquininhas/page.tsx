@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 const OK = { cadastrada: "Maquininha cadastrada.", alterada: "Maquininha atualizada; o motivo ficou na auditoria." } as const;
 
 // Maquininhas da loja do turno (lote L7a: ORA-PAY-012). Cada pagamento por maquininha guarda qual foi usada;
-// com maquininha ativa do provedor, escolher é obrigatório no PDV. Nada se apaga: desativar mantém o histórico.
+// escolher um terminal é opcional no PDV. Nada se apaga: desativar mantém o histórico.
 export default async function Maquininhas({ searchParams }: { searchParams: Promise<{ ok?: ValorDeParametro; erro?: ValorDeParametro }> }) {
   const parametros = await searchParams;
   const ok = chaveDoCatalogo(OK, parametros.ok);
@@ -33,7 +33,7 @@ export default async function Maquininhas({ searchParams }: { searchParams: Prom
 
   return (
     <MoldeReal sessao={sessao} largura="max-w-6xl">
-      <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Maquininhas" subtitulo="Cada pagamento por maquininha guarda qual foi usada. Com maquininha ativa do provedor, o PDV pede para escolher." />
+      <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Maquininhas" subtitulo="Cadastro e identificação de terminal são opcionais. No PDV basta escolher o provedor; quando informado, o terminal é preservado na venda." />
       <Guias tela="financeiro" ativa="/pagamentos/maquininhas" sessao={sessao} />
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DOS_PAGAMENTOS[erro]}</Aviso>}
@@ -55,7 +55,7 @@ export default async function Maquininhas({ searchParams }: { searchParams: Prom
               </details>
             </li>
           ))}
-          {lista.data.length === 0 && <li className="py-2 text-suave">Nenhuma maquininha cadastrada: o PDV aceita o pagamento sem escolher a maquininha.</li>}
+          {lista.data.length === 0 && <li className="py-2 text-suave">Nenhum terminal cadastrado. O PDV aceita a forma de pagamento sem terminal.</li>}
         </ul>
       </Cartao>
       <Cartao className="mt-4" titulo="Cadastrar maquininha" icone={Plus}>

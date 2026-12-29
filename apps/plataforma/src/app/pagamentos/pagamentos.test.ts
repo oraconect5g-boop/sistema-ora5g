@@ -92,9 +92,10 @@ describe("regras (L7a)", () => {
   });
 
   it("o PDV manda a maquininha só nos meios de maquininha", () => {
-    const lido = lerPagamentos(form({ pagamento_1_meio: "cartao_picpay", pagamento_1_valor: "79,00", pagamento_1_comprovante: "NSU-1", pagamento_1_terminal: TERM,
-      pagamento_2_meio: "dinheiro", pagamento_2_valor: "10,00", pagamento_2_terminal: TERM }));
-    expect(lido).toEqual({ ok: true, pagamentos: [{ meio: "cartao_picpay", valor: 7_900, comprovante: "NSU-1", terminal: TERM }, { meio: "dinheiro", valor: 1_000 }] });
+    const dados = { pagamento_1_meio: "cartao_picpay", pagamento_1_valor: "79,00", pagamento_1_comprovante: "NSU-1", pagamento_1_terminal: TERM,
+      pagamento_2_meio: "dinheiro", pagamento_2_valor: "10,00" };
+    expect(lerPagamentos(form({...dados,pagamento_2_terminal:TERM}))).toEqual({ok:false,erro:"maquininha"});
+    expect(lerPagamentos(form(dados))).toEqual({ ok: true, pagamentos: [{ meio: "cartao_picpay", valor: 7_900, comprovante: "NSU-1", terminal: TERM }, { meio: "dinheiro", valor: 1_000 }] });
   });
 });
 

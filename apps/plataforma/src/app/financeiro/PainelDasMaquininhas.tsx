@@ -2,7 +2,7 @@ import { CreditCard } from "lucide-react";
 
 import { BarrasHorizontais, TabelaDoGrafico } from "../../componentes/graficos";
 import { EstadoDoPainel, plural } from "../../componentes/paineis-de-vendas";
-import { Cartao, EstadoVazio } from "../../componentes/ui";
+import { Cartao } from "../../componentes/ui";
 import type { PagamentosDoTerminal } from "../../lib/financeiro/terminais";
 import { brl, numero } from "../../lib/formato";
 import type { Leitura } from "../../lib/leitura-do-banco";
@@ -21,13 +21,8 @@ export function PainelDasMaquininhas({ leitura, nomeDaLoja, daRede, aqui }: {
   };
   if (leitura.estado !== "ok") return <Cartao {...cartao}><EstadoDoPainel estado={leitura.estado} tentarDeNovo={aqui} /></Cartao>;
   const lista = leitura.dados;
-  if (lista.length === 0) {
-    return (
-      <Cartao {...cartao}>
-        <EstadoVazio titulo="Nenhum pagamento em maquininha no período" icone={CreditCard}>A leitura está funcionando; nenhum cartão ou Pix de maquininha foi registrado.</EstadoVazio>
-      </Cartao>
-    );
-  }
+  // Terminal é opcional: os pagamentos aparecem por forma no quadro dos meios. Este quadro mostra somente os que informaram terminal.
+  if (lista.length === 0) return null;
   const nome = (t: PagamentosDoTerminal) => (daRede ? `${t.apelido} · ${nomeDaLoja(t.unidade)}` : t.apelido);
   const comValor = lista.filter((t) => t.valor > 0);
   return (

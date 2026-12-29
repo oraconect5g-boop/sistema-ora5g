@@ -17,7 +17,7 @@ export type OpcaoDeMeio = {
   /** Pode ser a entrada da PayJoy ou da Aiva (dinheiro, Pix e cartão). */
   podeSerEntrada: boolean;
 };
-export type LinhaNaTela = { chave: number; meio: string; valor: string; parcelas: string; comprovante: string; terminal: string; entrada: boolean; bandeira?: Bandeira; totalNaMaquininha?: string };
+export type LinhaNaTela = { chave: number; meio: string; valor: string; parcelas: string; comprovante: string; provedor: ProvedorManual; terminal: string; entrada: boolean; bandeira?: Bandeira; totalNaMaquininha?: string };
 
 /** "1.299,90", "1299,9" ou "1299" → centavos; outra forma é nula (a mesma leitura de reais do servidor, sem arredondar). */
 export function centavosDoTexto(texto: string): number | null {
