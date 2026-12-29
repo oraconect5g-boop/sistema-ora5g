@@ -513,6 +513,7 @@ const CASOS: Record<string, Caso> = {
   "locacao_contrato(uuid)": {
     A: () => ["select public.locacao_contrato($1) as v", [alvo.contratoLocacaoA]], B: () => ["select public.locacao_contrato($1) as v", [alvo.contratoLocacaoB]],
   },
+  "locacao_contratos_pagina(text,text,text,integer)": { leitura:true,A:()=>["select public.locacao_contratos_pagina(null,null,null,50) v",[]] },
   "locacao_contratos(text)": { leitura: true, A: () => ["select public.locacao_contratos(null) as v", []] },
   "locacao_carteira(uuid)": {
     leitura: true, A: () => ["select public.locacao_carteira(null) as v", []], B: () => ["select public.locacao_carteira($1) as v", [ids.lojaB]], semPermissao: true,
@@ -1538,6 +1539,10 @@ const ultimaAuditoria = async () => Number((await db.query<{ v: string }>("selec
 // "Na rede" pode listar as lojas da rede de quem pergunta, zeradas, mas nunca uma loja da rede atacada.
 const LOJAS_DA_REDE_ATACADA = new Set([ids.lojaA, ids.lojaB, ids.lojaC, ids.online, ids.assistencia]);
 function vazio(funcao: string, linhas: Record<string, unknown>[]) {
+  if (funcao === "locacao_contratos_pagina(text,text,text,integer)") {
+    const v=linhas[0]?.v as {linhas?:unknown[];proximo?:unknown;autoridade?:unknown}|undefined;
+    return linhas.length===1&&!!v&&Object.keys(v).sort().join(",")==="autoridade,linhas,proximo"&&Array.isArray(v.linhas)&&v.linhas.length===0&&v.proximo===null&&typeof v.autoridade==="boolean";
+  }
   if (linhas.length === 0) return true;
   if (funcao === "situacao_da_sessao()") return linhas.length === 1 && linhas[0]?.unidade_id == null;
   if (funcao === "financeiras_a_receber()") {
@@ -1915,7 +1920,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(352); // + 1 RPC do envelope efêmero J04, com casos acima.
+    expect(expostas).toHaveLength(353); // + 1 RPC da lista paginada J11, com casos acima.
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

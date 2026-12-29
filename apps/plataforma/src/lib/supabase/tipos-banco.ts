@@ -11101,6 +11101,7 @@ export type Database = {
         }
         Returns: Json
       }
+      locacao_contratos_pagina: { Args: { p_situacao?: string; p_credito?: string; p_antes_numero?: string; p_limite?: number }; Returns: Json }
       locacao_contratos: {
         Args: { p_situacao?: string }
         Returns: {
