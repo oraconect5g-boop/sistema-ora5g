@@ -13,7 +13,7 @@ vi.mock("../../lib/acesso/sessao",()=>({obterSessao:async()=>({situacao:{unidade
   from:(nome:string)=>{c.consultas.push(["from",nome]);return new Consulta();},
   rpc:async(nome:string,args:unknown)=>{c.rpc.push([nome,args]);return {data:nome==="locacao_contrato"?c.ficha:c.resultado,error:c.erroRPC};}
 }})}));
-import { devolverLocacao, salvarPlanoLocacao,criarPropostaLocacao,entregarLocacao,receberLocacao,cancelarPropostaLocacao,solicitarCompraLocacao,compensarRecebimentoLocacao,restituirCaucaoLocacao } from "./acoes";
+import { decidirCreditoLocacao,definirAlcadaLocacao,devolverLocacao, salvarPlanoLocacao,criarPropostaLocacao,entregarLocacao,receberLocacao,cancelarPropostaLocacao,solicitarCompraLocacao,compensarRecebimentoLocacao,restituirCaucaoLocacao } from "./acoes";
 import { INICIAL,lerPlano,lerProposta,lerEntrega,lerRecebimento } from "../../lib/locacao/formularios";
 const form=(campos:Record<string,string>)=>{const f=new FormData();for(const [k,v] of Object.entries(campos))f.set(k,v);return f;};
 const plano=(extra:Record<string,string>={})=>form({plano:"",sku:"TESTE-001",nome:"Plano de teste",mensalidade:"99,90",prazo:"12",caucao:"200,00",multa:"0",juros:"0",versao:"v1",modalidade:"incluido_na_ultima",compra:"20,00",ativo:"nao",motivo:"Cadastro de teste",...extra});
@@ -261,5 +261,35 @@ describe("devolução física da locação", () => {
     c.resultado = { id: ID, situacao: "encerrado" };
     await expect(devolverLocacao(INICIAL, dados({ condicao }))).rejects.toThrow("redirect:/locacoes/" + ID);
     expect(c.rpc.at(-1)).toEqual(["locacao_contrato_devolver", { p_contrato: ID, p_condicao: condicao, p_motivo: "Tela trincada" }]);
+  });
+});
+
+describe("decisão humana e autorização individual",()=>{
+  const decisao=(extra:Record<string,string>={})=>form({contrato:ID,decisao:"aprovada",motivo:"Conferência de exemplo",etag:"a".repeat(32),confirmacao:"sim",...extra});
+  const alcada=(extra:Record<string,string>={})=>form({vinculo:ITEM,ativo:"sim",motivo:"Autorização de exemplo",confirmacao:"sim",...extra});
+  it("vendedor só solicita; gerente comum não altera alçada e decisão depende da recusa do banco",async()=>{
+    c.permissoes.add("locacao.vender");
+    expect((await decidirCreditoLocacao(INICIAL,decisao())).erro).toContain("não autorizada");
+    expect((await definirAlcadaLocacao(INICIAL,alcada())).erro).toContain("não autorizada");
+    c.permissoes.add("locacao.gerir");
+    expect((await definirAlcadaLocacao(INICIAL,alcada())).erro).toContain("não autorizada");
+    expect(c.rpc).toEqual([]);
+    c.erroRPC={code:"42501"};
+    expect((await decidirCreditoLocacao(INICIAL,decisao())).erro).toContain("não autorizada");
+    expect(c.rpc).toEqual([["locacao_credito_decidir",{p_contrato:ID,p_decisao:"aprovada",p_motivo:"Conferência de exemplo",p_etag:"a".repeat(32)}]]);
+  });
+  it("autoridade confirmada pelo banco registra decisão exata e alçada de loja do turno; sem confirmação não envia",async()=>{
+    c.permissoes=new Set(["locacao.gerir","locacao.planos"]);
+    expect((await decidirCreditoLocacao(INICIAL,decisao({confirmacao:"nao"}))).erro).toContain("Confira");
+    expect((await decidirCreditoLocacao(INICIAL,decisao({etag:"ruim"}))).erro).toContain("Confira");
+    expect((await definirAlcadaLocacao(INICIAL,alcada({confirmacao:"nao"}))).erro).toContain("Confirme");
+    expect(c.rpc).toEqual([]);
+    c.resultado="aprovada";
+    await expect(decidirCreditoLocacao(INICIAL,decisao())).rejects.toThrow("redirect:/locacoes/"+ID);
+    c.resultado=true;
+    await expect(definirAlcadaLocacao(INICIAL,alcada())).rejects.toThrow("redirect:/locacoes/credito");
+    expect(c.rpc.at(-1)).toEqual(["locacao_credito_alcada_definir",{p_vinculo:ITEM,p_unidade:LOJA,p_ativo:true,p_motivo:"Autorização de exemplo"}]);
+    c.erroRPC={code:"OR033"};
+    await expect(definirAlcadaLocacao(INICIAL,alcada())).rejects.toThrow("redirect:/conta/confirmar?volta=%2Flocacoes%2Fcredito");
   });
 });

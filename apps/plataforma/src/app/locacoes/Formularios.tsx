@@ -44,7 +44,7 @@ export function FormularioProposta({planos,chave,completa}:{planos:PlanoLocacao[
       <label className="block text-sm font-medium">IMEI completo do aparelho (primeiro ou segundo)<input name="imei" required inputMode="numeric" minLength={15} maxLength={30} defaultValue={e.valores.imei??""} autoComplete="off" className={CAMPO}/></label>
       <label className="block text-sm font-medium">Dia do vencimento (1 a 28)<input name="dia" type="number" required min={1} max={28} defaultValue={e.valores.dia??""} className={CAMPO}/></label>
     </fieldset>
-    <Aviso>Cria somente uma proposta. Confira na ficha as condições registradas no momento da criação antes de assinar ou entregar. Não registra pagamento nem entrega ou baixa de estoque.</Aviso>
+    <Aviso>Cria somente uma proposta e solicitação de análise humana de crédito. Confira as condições registradas. Não registra pagamento, entrega ou baixa de estoque.</Aviso>
     <Botao type="submit" disabled={pendente}>{pendente?"Registrando…":"Criar proposta"}</Botao>
   </form>;
 }

@@ -454,6 +454,14 @@ const CASOS: Record<string, Caso> = {
     A: () => ["select public.locacao_contrato_criar($1, $2, $3, 10, $4)", [alvo.clienteA, alvo.planoLocacao, alvo.aparelhoLivreLocacaoA, chave("ataque")]],
     B: () => ["select public.locacao_contrato_criar($1, $2, $3, 10, $4)", [alvo.clienteA, alvo.planoLocacao, alvo.aparelhoLivreLocacaoB, chave("ataque")]],
   },
+  "locacao_credito_alcadas()": { leitura:true, A:()=>["select public.locacao_credito_alcadas() as v",[]], semPermissao:true, outraOrganizacao:false },
+  "locacao_credito_alcada_definir(uuid,uuid,boolean,text)": {
+    A:()=>["select public.locacao_credito_alcada_definir($1,$2,true,'Tentativa')",[alvo.vinculoGerenteB,ids.lojaB]], semPermissao:true,
+  },
+  "locacao_credito_decidir(uuid,text,text,text)": {
+    A:()=>["select public.locacao_credito_decidir($1,'aprovada','Tentativa','00000000000000000000000000000000')",[alvo.propostaLocacaoA]],
+    B:()=>["select public.locacao_credito_decidir($1,'aprovada','Tentativa','00000000000000000000000000000000')",[alvo.propostaLocacaoB]],semPermissao:true,
+  },
   "locacao_contrato_entregar(uuid,text,jsonb)": {
     A: () => ["select public.locacao_contrato_entregar($1, 'assinatura-intrusa', $2::jsonb)", [alvo.propostaLocacaoA, JSON.stringify({ meio: "pix", referencia: "intruso" })]],
     B: () => ["select public.locacao_contrato_entregar($1, 'assinatura-intrusa', $2::jsonb)", [alvo.propostaLocacaoB, JSON.stringify({ meio: "pix", referencia: "intruso" })]],
@@ -1584,6 +1592,7 @@ beforeAll(async () => {
   alvo.assinaturaB = (await valor<{ id: string }>(await naLoja(ids.vendedorAB, ids.lojaB),
     "select public.assinatura_pedir($1, 'Plano do mundo', 5490, 'MONTHLY', null, 'mundo:assinatura:B') as v", [alvo.clienteA])).id;
   // LOC-a: um plano de locação do dono e, em cada loja, um aparelho livre, uma proposta e um contrato entregue do vendedorAB.
+  alvo.vinculoGerenteB=(await db.query<{id:string}>("select id from public.vinculos where usuario_id=$1 and papel='gerente'",[ids.gerenteB])).rows[0]!.id;
   alvo.planoLocacao = await valor<string>(await naLoja(ids.dono, ids.lojaA), "select public.locacao_plano_salvar(null, $1::jsonb, 'Plano do mundo') as v",
     [JSON.stringify({ nome: "Plano do mundo", variante_id: cat.aparelho, valor_mensal_centavos: 9990, prazo_meses: 12, caucao_centavos: 20000, versao_contrato: "v1" })]);
   for (const [lado, loja, base] of [["A", ids.lojaA, 2001], ["B", ids.lojaB, 2011]] as const) {
@@ -1596,6 +1605,9 @@ beforeAll(async () => {
       [alvo.clienteA, alvo.planoLocacao, proposto, `mundo:locacao:proposta:${lado}`])).id;
     const contrato = (await valor<{ id: string }>(vab, "select public.locacao_contrato_criar($1, $2, $3, 10, $4) as v",
       [alvo.clienteA, alvo.planoLocacao, entregue, `mundo:locacao:contrato:${lado}`])).id;
+    const donoLoc=await naLoja(ids.dono,loja);
+    const f=await valor<{credito:{etag:string}}>(donoLoc,"select public.locacao_contrato($1) as v",[contrato]);
+    await valor(donoLoc,"select public.locacao_credito_decidir($1,'aprovada','Aprovação fictícia',$2) as v",[contrato,f.credito.etag]);
     await valor(vab, "select public.locacao_contrato_entregar($1, 'assinatura-do-mundo', $2::jsonb) as v", [contrato, JSON.stringify({ meio: "pix", referencia: "mundo-pix-"+lado, valor_centavos: 29_990 })]);
     alvo[`contratoLocacao${lado}`] = contrato;
     alvo[`recebimentoLocacao${lado}`] = (await db.query<{ id: string }>(
@@ -1890,7 +1902,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(346); // + catalogo_ligar_embalagem: confirmação de unidade vendável e loja do turno.
+    expect(expostas).toHaveLength(349); // + 3 RPCs de alçada/decisão humana J11, todos com casos acima.
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

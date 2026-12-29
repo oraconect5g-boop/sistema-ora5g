@@ -11061,6 +11061,15 @@ export type Database = {
           valor_centavos: number
         }[]
       }
+      locacao_credito_alcadas: { Args: Record<PropertyKey, never>; Returns: Json }
+      locacao_credito_alcada_definir: {
+        Args: { p_vinculo: string; p_unidade: string; p_ativo: boolean; p_motivo: string }
+        Returns: boolean
+      }
+      locacao_credito_decidir: {
+        Args: { p_contrato: string; p_decisao: string; p_motivo: string; p_etag: string }
+        Returns: string
+      }
       locacao_contrato: { Args: { p_contrato: string }; Returns: Json }
       locacao_contrato_cancelar: {
         Args: { p_contrato: string; p_motivo: string }

@@ -11,8 +11,9 @@ import { ehUuid } from "../../../lib/acesso/regras";
 import { obterSessao } from "../../../lib/acesso/sessao";
 import { MEIOS } from "../../../lib/locacao/formularios";
 import { brl, dataCurta } from "../../../lib/formato";
-import { consultarFicha,dataLocacao,SITUACOES,podeSolicitarCompra } from "../../../lib/locacao/consulta";
+import { consultarFicha,dataLocacao,SITUACOES,podeSolicitarCompra,ESTADOS_CREDITO } from "../../../lib/locacao/consulta";
 import { FormularioDevolucao,FormularioEntrega,FormularioRecebimento,FormularioCancelarProposta,FormularioManifestacaoCompra,FormularioCompensacao,FormularioRestituicao } from "../Formularios";
+import { FormularioDecisao } from "../DecisaoCredito";
 export const metadata:Metadata={title:"Contrato de locação"};
 export const dynamic="force-dynamic";
 const BLOQUEIOS:Record<string,string>={
@@ -46,7 +47,14 @@ export default async function ContratoLocacao({params}:{params:Promise<{id:strin
       <Cartao titulo="Contrato" icone={Smartphone}><ListaDados itens={[["Aparelho",f.aparelho],["IMEI",f.imei],["Situação",<Selo key="situacao" tom="neutro">{SITUACOES[f.situacao]}</Selo>],["Mensalidade",brl(f.mensalidade)],["Prazo",f.prazo+" meses"],["Dia de vencimento",f.diaVencimento],["Multa por atraso",(f.multa/100).toFixed(2).replace(".",",")+"%"],["Juros mensais",(f.juros/100).toFixed(2).replace(".",",")+"%"],["Versão do contrato",f.versao],
         ["Referência do contrato assinado",f.entregueEm ? `Registrada na entrega em ${dataCurta(new Date(f.entregueEm))}` : "Sem entrega registrada"],
         ["Caução contratada",brl(f.caucao)],["Opção de compra",f.modalidade===null?"Não contratada":f.modalidade==="incluido_na_ultima"?"Incluída na última mensalidade":"Residual separado"],["Valor de exercício",f.preco===null?"—":brl(f.preco)]]}/></Cartao>
-      {f.situacao==="proposta"&&permite(sessao,"locacao.vender")&&<Cartao titulo="Registrar entrega"><FormularioEntrega contrato={f.id} total={f.caucao+f.mensalidade}/></Cartao>}
+      <Cartao titulo="Análise humana de crédito">
+        {f.credito?<><Selo tom={f.credito.estado==="aprovada"?"sucesso":"neutro"}>{ESTADOS_CREDITO[f.credito.estado]}</Selo>
+          {f.credito.motivo&&<p className="text-sm">Motivo registrado: {f.credito.motivo}</p>}
+          {f.situacao==="proposta"&&f.credito.podeDecidir&&f.credito.etag&&<FormularioDecisao contrato={f.id} etag={f.credito.etag}/>}
+        </>:<Aviso tom="aviso">Análise de crédito indisponível nesta versão. Não entregue a proposta.</Aviso>}
+      </Cartao>
+      {f.situacao==="proposta"&&f.credito?.estado==="aprovada"&&permite(sessao,"locacao.vender")&&<Cartao titulo="Registrar entrega"><FormularioEntrega contrato={f.id} total={f.caucao+f.mensalidade}/></Cartao>}
+      {f.situacao==="proposta"&&f.credito?.estado!=="aprovada"&&<Aviso tom="aviso">Entrega bloqueada até decisão de crédito aprovada para as condições desta proposta.</Aviso>}
       {f.situacao==="proposta"&&(gerencia||permite(sessao,"locacao.vender"))&&<Cartao titulo="Cancelar proposta"><FormularioCancelarProposta contrato={f.id}/></Cartao>}
       {gerencia && <Cartao titulo="Vínculo do aparelho para MDM" subtitulo="Conferência local, sem consulta ou comando remoto.">
         <p className="text-sm">{conferirVinculoMdm(f.imei, f.situacao, p?.posicao)}</p>

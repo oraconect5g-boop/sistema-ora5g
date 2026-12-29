@@ -14,6 +14,7 @@ import Locacoes from "./page";
 import Contrato from "./[id]/page";
 import NovaLocacao from "./nova/page";
 import Minuta from "./minuta/page";
+import Credito from "./credito/page";
 import { MinutaLocacao } from "./minuta/MinutaLocacao";
 import { calcularMinuta, EXEMPLO_MINUTA, MARCA_MINUTA } from "../../lib/locacao/minuta";
 import Planos from "./planos/page";
@@ -124,6 +125,9 @@ describe("entrada nas operações de locação",()=>{
   it("entrega somente na proposta e recebimento somente para gerência com mensalidades abertas",async()=>{
     cenario.permissoes.add("locacao.vender");
     cenario.dados={...ficha(),situacao:"proposta",entregue_em:null,parcelas:[],preparacao_transferencia:null};
+    expect(await detalhe()).not.toContain("Registrar entrega");
+    expect(await detalhe()).toContain("Entrega bloqueada");
+    cenario.dados={...(cenario.dados as object),credito:{estado:"aprovada",pode_decidir:false,etag:null,motivo:null}};
     expect(await detalhe()).toContain("Registrar entrega");
     expect(await detalhe()).toContain("Cancelar proposta");
     expect(await detalhe()).not.toContain("Registrar recebimento");
@@ -251,4 +255,27 @@ describe("minuta fictícia, não contrato", () => {
     expect(calcularMinuta({ ...c, modalidade: null, preco: null }).totalExercer).toBeNull();
     for (const x of [{ ...c, prazo: 2 }, { ...c, modalidade: "residual_separado", preco: 0 }, { ...c, mensalidade: 9990.1 }, { ...c, juros: 101 }, { ...c, preco: 10000 }]) expect(() => calcularMinuta(x)).toThrow();
   });
+});
+
+it("só servidor sinaliza alçada; vendedor acompanha, proposta reprovada ou pendente não entrega",async()=>{
+  const base={...ficha(),situacao:"proposta",entregue_em:null,parcelas:[],preparacao_transferencia:null};
+  cenario.permissoes.add("locacao.vender");
+  cenario.dados={...base,credito:{estado:"aguardando",pode_decidir:false,etag:null,motivo:null}};
+  expect(await detalhe()).toContain("Aguardando análise humana");
+  expect(await detalhe()).not.toContain("Registrar entrega");
+  cenario.dados={...base,credito:{estado:"reprovada",pode_decidir:false,etag:null,motivo:null}};
+  expect(await detalhe()).toContain("Crédito reprovado");
+  expect(await detalhe()).not.toContain("Registrar entrega");
+});
+
+it("lista de alçadas só pelo Dono, resposta do banco sem acesso não mostra gerente",async()=>{
+  cenario.permissoes.add("locacao.gerir");
+  expect(texto(await Credito())).toContain("Somente o Dono");
+  expect(cenario.chamadas).toEqual([]);
+  cenario.permissoes.add("locacao.planos");
+  cenario.dados=[{vinculo:P,nome:"Gerente fictício",ativo:false}];
+  expect(texto(await Credito())).toContain("Gerente fictício");
+  expect(cenario.chamadas).toEqual([["locacao_credito_alcadas",undefined]]);
+  cenario.erro={code:"42501"};
+  expect(texto(await Credito())).not.toContain("Gerente fictício");
 });

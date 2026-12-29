@@ -32,6 +32,19 @@ export function lerContratos(dado:unknown){
   if(new Set(r.map(l=>l.id)).size!==r.length)throw new RespostaInesperada("contrato_duplicado");
   return r;
 }
+export const ESTADOS_CREDITO = {
+  aguardando:"Aguardando análise humana", aprovada:"Crédito aprovado", reprovada:"Crédito reprovado",
+  desatualizada:"Condições alteradas: refaça a proposta", historico_sem_decisao:"Histórico sem decisão registrada",
+} as const;
+export function lerCredito(dado:unknown) {
+  if(dado===undefined)return null; // versão anterior: leitura possível, entrega bloqueada.
+  if(!ehObjeto(dado))throw new RespostaInesperada("credito");
+  const estado=texto(dado,"estado"),podeDecidir=booleano(dado,"pode_decidir"),etag=textoOuNulo(dado,"etag"),motivo=textoOuNulo(dado,"motivo");
+  if(!Object.hasOwn(ESTADOS_CREDITO,estado)||etag!==null&&!/^[0-9a-f]{32}$/.test(etag)
+    ||podeDecidir&&(estado!=="aguardando"||etag===null)||motivo!==null&&(motivo.length<3||motivo.length>200))
+    throw new RespostaInesperada("credito");
+  return {estado:estado as keyof typeof ESTADOS_CREDITO,podeDecidir,etag,motivo};
+}
 export function lerFicha(dado:unknown,contrato:string,gerencia:boolean){
   if(!ehObjeto(dado)||id(dado,"id")!==contrato)throw new RespostaInesperada("locacao_contrato");
   const estado = situacao(dado);
@@ -91,7 +104,7 @@ export function lerFicha(dado:unknown,contrato:string,gerencia:boolean){
   });
   if(!gerencia&&(recebimentos.length||restituicoes.length)||new Set(recebimentos.map(r=>r.id)).size!==recebimentos.length||
     new Set(restituicoes.map(r=>r.id)).size!==restituicoes.length)throw new RespostaInesperada("historico_financeiro");
-  return {id:contrato,numero:valor(dado,"numero"),situacao:estado,entregueEm,cliente:texto(dado,"cliente_nome"),
+  return {id:contrato,numero:valor(dado,"numero"),situacao:estado,credito:lerCredito(dado.credito),entregueEm,cliente:texto(dado,"cliente_nome"),
     aparelho:texto(dado,"variante_nome"),imei:texto(dado,"imei"),mensalidade,caucao,prazo,diaVencimento,multa,juros,versao,modalidade,preco,parcelas,preparacao,recebimentos,restituicoes};
 }
 export type Contratos=ReturnType<typeof lerContratos>;
