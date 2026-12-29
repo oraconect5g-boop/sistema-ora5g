@@ -5197,6 +5197,63 @@ export type Database = {
           },
         ]
       }
+      mdm_ativos: {
+        Row: {
+          chave: string
+          criado_em: string
+          declaracao_corporativa: boolean
+          id: string
+          organizacao_id: string
+          patrimonio: string
+          plataforma: string
+          registrado_por: string
+          situacao: string
+          termo_referencia: string
+          unidade_id: string
+        }
+        Insert: {
+          chave: string
+          criado_em?: string
+          declaracao_corporativa: boolean
+          id?: string
+          organizacao_id: string
+          patrimonio: string
+          plataforma: string
+          registrado_por: string
+          situacao?: string
+          termo_referencia: string
+          unidade_id: string
+        }
+        Update: {
+          chave?: string
+          criado_em?: string
+          declaracao_corporativa?: boolean
+          id?: string
+          organizacao_id?: string
+          patrimonio?: string
+          plataforma?: string
+          registrado_por?: string
+          situacao?: string
+          termo_referencia?: string
+          unidade_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mdm_ativos_registrado_por_fkey"
+            columns: ["registrado_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mdm_ativos_unidade_id_organizacao_id_fkey"
+            columns: ["unidade_id", "organizacao_id"]
+            isOneToOne: false
+            referencedRelation: "unidades"
+            referencedColumns: ["id", "organizacao_id"]
+          },
+        ]
+      }
       loja_devolucao_unidades: {
         Row: {
           condicao: string | null
@@ -11384,6 +11441,11 @@ export type Database = {
       medicao_resultado: {
         Args: { p_destino: string; p_resultados: Json }
         Returns: number
+      }
+      mdm_listar_ativos: { Args: Record<PropertyKey, never>; Returns: Json }
+      mdm_registrar_ativo: {
+        Args: { p_chave: string; p_corporativo: boolean; p_patrimonio: string; p_plataforma: string; p_termo: string }
+        Returns: Json
       }
       metas_definir: {
         Args: {

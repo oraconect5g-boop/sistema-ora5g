@@ -6,8 +6,8 @@ import { montarMenu, PAGINAS_REAIS, PERMISSOES_DO_MENU } from "./menu";
 const PAPEL = {
   vendedor: ["locacao.vender", "venda.registrar", "caixa.abrir", "estoque.consultar", "connect.operar", "cliente.buscar", "crm.atender", "metas.ver_propria", "os.abrir", "ia.sugerir"],
   // Sem nota.aprovar desde 15/12 (ORA-FISC-002, a regra do dono de 28/11: só o dono aprova nota).
-  gerente: ["locacao.vender", "locacao.gerir", "venda.registrar", "venda.ver_unidade", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "desconto.aprovar", "auditoria.ver", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir", "metas.gerir", "metas.ver_unidade", "conta_pagar.gerir", "os.abrir", "os.gerir", "ia.sugerir", "ia.base", "ia.analisar", "equipe.ver_vendedores"],
-  dono: ["locacao.vender", "locacao.gerir", "venda.registrar", "venda.ver_unidade", "venda.ver_todas", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "usuarios.gerir", "unidades.gerir", "catalogo.gerir", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir", "metas.gerir", "metas.ver_unidade", "metas.ver_propria", "conta_pagar.gerir", "resultado.ver", "previsao.ver", "os.abrir", "os.gerir", "integracoes.chaves", "ia.sugerir", "ia.base", "ia.analisar", "ia.gerir", "equipe.ver_vendedores"],
+  gerente: ["mdm.consultar", "locacao.vender", "locacao.gerir", "venda.registrar", "venda.ver_unidade", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "desconto.aprovar", "auditoria.ver", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir", "metas.gerir", "metas.ver_unidade", "conta_pagar.gerir", "os.abrir", "os.gerir", "ia.sugerir", "ia.base", "ia.analisar", "equipe.ver_vendedores"],
+  dono: ["mdm.consultar", "locacao.vender", "locacao.gerir", "venda.registrar", "venda.ver_unidade", "venda.ver_todas", "caixa.abrir", "caixa.conferir", "estoque.consultar", "connect.operar", "connect.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "usuarios.gerir", "unidades.gerir", "catalogo.gerir", "cliente.buscar", "crm.atender", "pagamento.conciliar", "terminal.gerir", "metas.gerir", "metas.ver_unidade", "metas.ver_propria", "conta_pagar.gerir", "resultado.ver", "previsao.ver", "os.abrir", "os.gerir", "integracoes.chaves", "ia.sugerir", "ia.base", "ia.analisar", "ia.gerir", "equipe.ver_vendedores"],
   administrador: ["venda.ver_todas", "estoque.consultar", "auditoria.ver", "usuarios.gerir", "unidades.gerir", "catalogo.gerir"],
   tecnico: ["os.orcar"],
 } as const;
@@ -284,4 +284,9 @@ it("locações usam as permissões existentes da loja, sem retirar atalhos do ce
   for(const papel of ["administrador","tecnico"] as const) expect(menu(papel).visiveis).not.toContain("locacoes");
   expect(montarMenu(new Set(["locacao.gerir"])).visiveis).toContain("locacoes");
   expect(menu("vendedor").atalhos).toEqual(["inicio","vender","estoque","transferencias"]);
+});
+
+it("MDM corporativo: só dono e gerente consultam, sem atalhos extras do celular",()=>{
+  for(const p of ["dono","gerente"] as const)expect(menu(p).visiveis).toContain("mdm");
+  for(const p of ["administrador","vendedor","tecnico"] as const)expect(menu(p).visiveis).not.toContain("mdm");
 });
