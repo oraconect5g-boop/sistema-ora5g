@@ -354,6 +354,28 @@ export class ClienteAsaas {
     return conferirAutorizacao(await this.pedir("GET",`/pix/automatic/authorizations/${id}`),p,id);
   }
 
+  // Não há filtro contractId na API. Ler todas as páginas do customerId (teto defensivo),
+  // encontrar uma única referência exata e depois conferir a autorização pelo ID. Nunca criar de novo.
+  async procurarAutorizacaoConnect(p:ContratoPixConnect):Promise<RetornoPixAutomatico>{
+    if(!contratoValido(p))return {tipo:"invalido"};
+    let total:number|undefined;const vistos=new Set<string>();const exatos:string[]=[];const limite=100;
+    for(let pagina=0;pagina<PAGINAS_DE_COBRANCAS;pagina++){
+      const offset=pagina*limite;
+      const r=await this.pedir("GET",`/pix/automatic/authorizations?customerId=${encodeURIComponent(p.cliente)}&limit=${limite}&offset=${offset}`);
+      const c=corpoDe(r);
+      if(r.tipo!=="resposta"||r.status!==200||!c||!Array.isArray(c.data)||!paginaInteira(c,c.data.length,offset,limite,total))return {tipo:"desconhecido"};
+      total=c.totalCount as number;
+      for(const item of c.data as unknown[]){
+        if(!ehObjeto(item)||typeof item.id!=="string"||!ID.test(item.id)||vistos.has(item.id)||typeof item.contractId!=="string"||!item.contractId||item.customerId!==p.cliente)return {tipo:"desconhecido"};
+        vistos.add(item.id);if(item.contractId===p.contrato)exatos.push(item.id);
+      }
+      if(c.hasMore)continue;
+      if(vistos.size!==total||exatos.length!==1)return {tipo:"desconhecido"};
+      return this.consultarPixAutomatico(exatos[0]!,p);
+    }
+    return {tipo:"desconhecido"};
+  }
+
   // Ref. Asaas: cancelar autorização por DELETE; só a leitura posterior confirma o terminal.
   async pedirCancelamentoPixAutomatico(id:string,p:ContratoPixConnect):Promise<RetornoPixAutomatico>{
     if(!ID.test(id)||!contratoValido(p))return {tipo:"invalido"};

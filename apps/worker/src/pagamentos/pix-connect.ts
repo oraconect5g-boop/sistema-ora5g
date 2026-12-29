@@ -5,6 +5,7 @@ import type { ClienteAsaas, ContratoPixConnect, RetornoPixAutomatico } from "./a
 export type AdesaoConnect = { id:string; unidade:string; clienteLocal:string; cliente:string; conta:string;
   ambiente:"sandbox"|"producao"; inicio:string; centavos:number };
 type Autorizacao = Extract<RetornoPixAutomatico,{tipo:"autorizacao"}>;
+export type VinculoConnect=AdesaoConnect&{autorizacao:string;assinatura?:string|null;conciliacao?:string|null};
 type Pagamento = {id:string;dia:string;valor:number;situacao:string};
 export type BancoPixConnect = {
   // Conferir no banco conta, documento, contrato, cliente, loja, consentimento e flag antes de reservar.
@@ -34,7 +35,7 @@ export function diaDoCiclo(inicio:string,dia:string){
 // exceção ou resultado não confirmado vai para conferência, nunca uma segunda criação automática.
 export async function iniciarPixMensal(banco:BancoPixConnect,asaas:Pick<ClienteAsaas,"contaDoPix"|"documentoPix"|"criarPixAutomatico">,
   p:AdesaoConnect,habilitado:boolean,ambiente:AdesaoConnect["ambiente"]){
-  if(!habilitado||ambiente!==p.ambiente)return "desligado";
+  if(!habilitado||ambiente!=="sandbox"||ambiente!==p.ambiente)return "desligado";
   const c=contrato(p);
   if(!c||await asaas.contaDoPix()!==p.conta)return "conferir";
   const documento=await asaas.documentoPix(p.cliente);
@@ -49,22 +50,25 @@ export async function iniciarPixMensal(banco:BancoPixConnect,asaas:Pick<ClienteA
 // vínculos. Autorização ACTIVE não é pagamento; REFUSED não apaga o pagamento inicial.
 export async function conferirPixMensal(banco:BancoPixConnect,
   asaas:Pick<ClienteAsaas,"contaDoPix"|"consultarPixAutomatico"|"pagamentoPixCarteira"|"conciliacaoPixInicial">,
-  p:AdesaoConnect&{autorizacao:string},pagamento:string|null,habilitado:boolean,ambiente:AdesaoConnect["ambiente"]){
-  if(!habilitado||ambiente!==p.ambiente)return "desligado";
+  p:VinculoConnect,pagamento:string|null,habilitado:boolean,ambiente:AdesaoConnect["ambiente"]){
+  if(!habilitado||ambiente!=="sandbox"||ambiente!==p.ambiente)return "desligado";
   const c=contrato(p);
   if(!c||!ID.test(p.autorizacao)||await asaas.contaDoPix()!==p.conta)return "conferir";
   const a=await asaas.consultarPixAutomatico(p.autorizacao,c);
   if(a.tipo!=="autorizacao"||a.id!==p.autorizacao)return "conferir";
+  if((p.assinatura&&a.assinatura&&p.assinatura!==a.assinatura)||(p.conciliacao&&a.conciliacao&&p.conciliacao!==a.conciliacao))return "conferir";
+  const assinatura=a.assinatura??p.assinatura??null,conciliacao=a.conciliacao??p.conciliacao??null;
+
   let registro:Pagamento|null=null;
   if(pagamento){
     const cobranca=await asaas.pagamentoPixCarteira(pagamento);
     if(!cobranca||cobranca==="falha"||cobranca.cliente!==p.cliente||cobranca.valor!==p.centavos||!diaDoCiclo(p.inicio,cobranca.dia))return "conferir";
     if(cobranca.dia===p.inicio){
-      if(!cobranca.transacao||!a.conciliacao||await asaas.conciliacaoPixInicial(cobranca.transacao,pagamento)!==a.conciliacao)return "conferir";
-    } else if(!a.assinatura||cobranca.assinatura!==a.assinatura)return "conferir";
+      if(!cobranca.transacao||!conciliacao||await asaas.conciliacaoPixInicial(cobranca.transacao,pagamento)!==conciliacao)return "conferir";
+    } else if(!assinatura||cobranca.assinatura!==assinatura)return "conferir";
     registro={id:pagamento,dia:cobranca.dia,valor:cobranca.valor,situacao:cobranca.situacao};
   }
-  return await banco.registrar(p.id,a,registro)?"registrado":"conferir";
+  return await banco.registrar(p.id,{...a,assinatura,...(conciliacao?{conciliacao}:{})},registro)?"registrado":"conferir";
 }
 
 export type FilaPixConnect=BancoPixConnect&{proximo(conta:string,ambiente:AdesaoConnect["ambiente"]):Promise<AdesaoConnect|null>};
@@ -81,11 +85,80 @@ export async function rodadaPixMensalConnect(banco:FilaPixConnect,asaas:Pick<Cli
 // A intenção de cancelamento foi registrada pelo aplicativo. Não confirmar sem a leitura autenticada
 // posterior. Pagamentos de ciclos anteriores continuam no histórico e não são estornados aqui.
 export async function cancelarPixMensalConnect(banco:BancoPixConnect,
- asaas:Pick<ClienteAsaas,"contaDoPix"|"pedirCancelamentoPixAutomatico">,
- p:AdesaoConnect&{autorizacao:string;cancelamentoSolicitado:boolean},habilitado:boolean,ambiente:AdesaoConnect["ambiente"]){
- if(!habilitado||ambiente!==p.ambiente||!p.cancelamentoSolicitado)return "desligado";
+ asaas:Pick<ClienteAsaas,"contaDoPix"|"pedirCancelamentoPixAutomatico"|"consultarPixAutomatico">,
+ p:VinculoConnect&{cancelamentoSolicitado:boolean;jaEnviado?:boolean},habilitado:boolean,ambiente:AdesaoConnect["ambiente"]){
+ if(!habilitado||ambiente!=="sandbox"||ambiente!==p.ambiente||!p.cancelamentoSolicitado)return "desligado";
  const c=contrato(p);if(!c||await asaas.contaDoPix()!==p.conta||!ID.test(p.autorizacao))return "conferir";
- const a=await asaas.pedirCancelamentoPixAutomatico(p.autorizacao,c);
- if(a.tipo!=="autorizacao"||a.id!==p.autorizacao||a.estado!=="CANCELLED")return "conferir";
- return await banco.registrar(p.id,a,null)?"cancelado":"conferir";
+ const a=await (p.jaEnviado?asaas.consultarPixAutomatico(p.autorizacao,c):asaas.pedirCancelamentoPixAutomatico(p.autorizacao,c));
+ if(a.tipo!=="autorizacao"||a.id!==p.autorizacao||a.estado!=="CANCELLED"||(p.assinatura&&a.assinatura&&p.assinatura!==a.assinatura)||(p.conciliacao&&a.conciliacao&&p.conciliacao!==a.conciliacao))return "conferir";
+ return await banco.registrar(p.id,{...a,assinatura:a.assinatura??p.assinatura??null,...(p.conciliacao&&!a.conciliacao?{conciliacao:p.conciliacao}:{})},null)?"cancelado":"conferir";
+}
+
+// Recuperação sem ID: a única operação possível é GET; ausência/ambiguidade não libera novo POST.
+export async function recuperarPixMensalConnect(banco:BancoPixConnect,asaas:Pick<ClienteAsaas,"contaDoPix"|"procurarAutorizacaoConnect">,
+ p:AdesaoConnect,habilitado:boolean,ambiente:AdesaoConnect["ambiente"]){
+ if(!habilitado||ambiente!=="sandbox"||ambiente!==p.ambiente)return "desligado";
+ const c=contrato(p);if(!c||await asaas.contaDoPix()!==p.conta)return "conferir";
+ const a=await asaas.procurarAutorizacaoConnect(c);if(a.tipo!=="autorizacao")return "conferir";
+ return await banco.responder(p,a)?"registrado":"conferir";
+}
+
+export type AvisoConnect={id:string;evento:string;autorizacao:string|null;instrucao:string|null;pagamento:string|null;cliente:string|null};
+export type FilaCompletaPixConnect=FilaPixConnect&{
+ avisos(limite:number):Promise<AvisoConnect[]>; candidatos(autorizacao:string|null,cliente:string|null):Promise<VinculoConnect[]>;
+ concluir(id:string,resultado:"registrado"|"sem_vinculo"):Promise<boolean>;
+ semId():Promise<AdesaoConnect[]>; cancelamentos():Promise<(VinculoConnect&{cancelamentoSolicitado:boolean;jaEnviado:boolean})[]>;
+};
+type AsaasConnect=Pick<ClienteAsaas,"contaDoPix"|"documentoPix"|"criarPixAutomatico"|"consultarPixAutomatico"|"procurarAutorizacaoConnect"|"pagamentoPixCarteira"|"conciliacaoPixInicial"|"instrucaoPix"|"pedirCancelamentoPixAutomatico">;
+
+// Avisos de autorização/instrução têm a identidade exata na fila. Para aviso de pagamento, o ID de
+// cliente apenas restringe candidatos; o vínculo financeiro vem da consulta da conta autenticada.
+export async function processarAvisoPixConnect(banco:FilaCompletaPixConnect,asaas:AsaasConnect,a:AvisoConnect,
+ conta:string,ambiente:AdesaoConnect["ambiente"],habilitado:boolean){
+ if(!habilitado||ambiente!=="sandbox"||await asaas.contaDoPix()!==conta)return "conferir";
+ const candidatos=await banco.candidatos(a.autorizacao,a.cliente);
+ if(candidatos.length>20||candidatos.some(v=>v.conta!==conta||v.ambiente!==ambiente))return "conferir";
+ if(a.autorizacao){
+  if(candidatos.length!==1||candidatos[0]!.autorizacao!==a.autorizacao)return "conferir";
+  if(a.instrucao){
+   const i=await asaas.instrucaoPix(a.instrucao);
+   if(!i||i.id!==a.instrucao||i.autorizacao!==a.autorizacao||i.cobranca!==a.pagamento||(i.cliente&&i.cliente!==candidatos[0]!.cliente))return "conferir";
+   // SCHEDULED/DONE não significam dinheiro recebido: sempre reconsultar a cobrança.
+  }
+  const r=await conferirPixMensal(banco,asaas,candidatos[0]!,a.pagamento,habilitado,ambiente);
+  return r==="registrado"&&await banco.concluir(a.id,"registrado")?"registrado":"conferir";
+ }
+ if(!a.pagamento||!a.cliente)return "conferir";
+ const p=await asaas.pagamentoPixCarteira(a.pagamento);
+ if(!p||p==="falha"||p.cliente!==a.cliente)return "conferir";
+ const exatos:VinculoConnect[]=[];
+ for(const v of candidatos){
+  if(v.cliente!==p.cliente||v.centavos!==p.valor||!diaDoCiclo(v.inicio,p.dia))continue;
+  const c=contrato(v);if(!c)return "conferir";
+  if(p.dia===v.inicio&&!p.transacao||p.dia!==v.inicio&&!p.assinatura)continue;
+  const aut=await asaas.consultarPixAutomatico(v.autorizacao,c);
+  if(aut.tipo!=="autorizacao"||aut.id!==v.autorizacao||(v.assinatura&&aut.assinatura&&v.assinatura!==aut.assinatura)||(v.conciliacao&&aut.conciliacao&&v.conciliacao!==aut.conciliacao))return "conferir";
+  if(p.dia===v.inicio){
+   const tx=await asaas.conciliacaoPixInicial(p.transacao!,a.pagamento),conc=aut.conciliacao??v.conciliacao;
+   if(!tx||!conc)return "conferir";if(tx!==conc)continue;
+  }else{
+   const assinatura=aut.assinatura??v.assinatura;if(!assinatura)return "conferir";if(assinatura!==p.assinatura)continue;
+  }
+  exatos.push(v);
+ }
+ if(exatos.length>1)return "conferir";
+ if(!exatos.length)return await banco.concluir(a.id,"sem_vinculo")?"sem_vinculo":"conferir";
+ const r=await conferirPixMensal(banco,asaas,exatos[0]!,a.pagamento,habilitado,ambiente);
+ return r==="registrado"&&await banco.concluir(a.id,"registrado")?"registrado":"conferir";
+}
+
+export async function rodadaCompletaPixConnect(banco:FilaCompletaPixConnect,asaas:AsaasConnect,conta:string,
+ ambiente:AdesaoConnect["ambiente"],habilitado:boolean,podeCriar:boolean){
+ if(!habilitado||ambiente!=="sandbox"||await asaas.contaDoPix()!==conta)return;
+ const seguro=async(acao:()=>Promise<unknown>)=>{try{await acao();}catch{/* resultado incerto permanece na fila; sem repetição de POST */}};
+ for(const p of await banco.semId())if(p.conta===conta&&p.ambiente===ambiente)await seguro(()=>recuperarPixMensalConnect(banco,asaas,p,true,ambiente));
+ for(const a of await banco.avisos(10))await seguro(()=>processarAvisoPixConnect(banco,asaas,a,conta,ambiente,true));
+ for(const p of await banco.cancelamentos())if(p.conta===conta&&p.ambiente===ambiente)await seguro(()=>cancelarPixMensalConnect(banco,asaas,p,true,ambiente));
+ // A assinatura na Asaas cria as próximas cobranças. Não há POST por ciclo na Ora.
+ if(podeCriar)await seguro(()=>rodadaPixMensalConnect(banco,asaas,true,ambiente));
 }

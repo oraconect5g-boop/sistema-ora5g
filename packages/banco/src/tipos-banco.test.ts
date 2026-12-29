@@ -101,7 +101,10 @@ describe("contrato dos tipos do aplicativo com as migrações", () => {
     expect([...argumentosComNull].sort()).toEqual([
       "assinatura_pedir.p_linha",
       "connect_definir_condicao.p_fim", // vigência aberta na modalidade desta loja
+      "connect_pix_mensal_candidatos.p_autorizacao",
+      "connect_pix_mensal_candidatos.p_cliente",
       "connect_pix_mensal_conferir.p_assinatura",
+      "connect_pix_mensal_conferir.p_conciliacao",
       "connect_pix_mensal_conferir.p_dia",
       "connect_pix_mensal_conferir.p_pagamento",
       "connect_pix_mensal_conferir.p_situacao",

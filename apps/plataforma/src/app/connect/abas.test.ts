@@ -657,9 +657,12 @@ describe("as abas dos formulários", () => {
     expect(t).toContain("54,90");expect(t).toContain("Pix Automático Asaas");expect(t).toContain("ainda não homologado");
     expect(t).not.toContain("Solicitar autorização Pix Automático");
     const antes=cenario.rpc.length;await expect(pedirPixMensal(new FormData())).rejects.toThrow("pix=desligado");expect(cenario.rpc).toHaveLength(antes);
-    cenario.pixEstado={estado:"REFUSED",pagamentos:[{ciclo:"2026-12-01",situacao:"pago",valor_centavos:5490}]};
+    cenario.pixEstado={estado:"REFUSED",valor_centavos:5490,inicio:"2026-12-29",cancelamento_solicitado:false,pagamentos:[{ciclo:"2026-12-01",situacao:"pago",valor_centavos:5490}]};
     const estado=await pagina(Recarga,{modalidade:"mensal",planoConsulta:"1718",pixAdesao:"01234567-89ab-4def-8123-456789abcdef"});
     expect(estado).toContain("Autorização recusada");expect(estado).toContain("pago");
+    vi.stubEnv("ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO","1");cenario.pixEstado=null;
+    const falha=await pagina(Recarga,{modalidade:"mensal",planoConsulta:"1718",pixAdesao:"01234567-89ab-4def-8123-456789abcdef"});
+    expect(falha).toContain("Não foi possível conferir a adesão");expect(falha).not.toContain("Solicitar autorização Pix Automático");
   });
   it("informa a condição da loja e mostra o formulário e o preço futuro só a quem pode definir", async () => {
     cenario.tabelas.unidades = [{ id: "loja", organizacao_id: "rede" }];

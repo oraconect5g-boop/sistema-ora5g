@@ -26,7 +26,8 @@ import { rodadaDoCartao, RESUMO_DO_CARTAO_VAZIO, situacaoDoCartao, type ResumoDo
 import { rodadaDasAssinaturas, RESUMO_DAS_ASSINATURAS_VAZIO, type ResumoDasAssinaturas } from "./pagamentos/assinaturas.ts";
 import { ligarSeFaltar, rodada, RESUMO_VAZIO, type ResumoDosPagamentos } from "./pagamentos/processar.ts";
 import { conferirAutorizacaoPix, conferirInstrucaoPix, conferirAvisoPix, processarAdesaoTeste } from "./pagamentos/pix-carteira.ts";
-import { bancoDeAutorizacoes, bancoDeInstrucoes, bancoPixCarteira, bancoConferenciaPix, bancoDosPagamentos, clienteAdministrativo } from "./supabase.ts";
+import { rodadaCompletaPixConnect } from "./pagamentos/pix-connect.ts";
+import { bancoPixMensalConnect, bancoDeAutorizacoes, bancoDeInstrucoes, bancoPixCarteira, bancoConferenciaPix, bancoDosPagamentos, clienteAdministrativo } from "./supabase.ts";
 
 const exigir = createRequire(import.meta.url);
 const { loadEnvConfig } = exigir("@next/env") as { loadEnvConfig: (pasta: string, dev: boolean, log: { info: () => void; error: () => void }) => unknown };
@@ -87,6 +88,21 @@ try {
   if(siteLigado && ligado !== "inscricao_pix_pendente" && ambiente==="sandbox" && process.env.ORA_PIX_AUTOMATICO_TESTE==="1"){
     try { await processarAdesaoTeste(bancoPixCarteira(cliente, ambiente),asaas,ambiente); }
     catch { console.error("Pix Automático de teste indisponível. Confira a tentativa antes de repetir."); }
+  }
+  // Connect: gate independente e somente Sandbox. Sem conta elegível, nada da fila é reservado;
+  // sem cobertura do webhook, nenhuma autorização nova. Avisos/cancelamentos existentes podem ser conferidos.
+  if(ambiente==="sandbox"&&siteLigado&&process.env.ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO==="1"){
+    try {
+      const conta=await asaas.contaDoPix();
+      if(conta){
+        const {data,error}=await cliente.rpc("connect_pix_mensal_conta_habilitada",{p_conta:conta,p_ambiente:ambiente});
+        if(!error&&data===true){
+          const cfg=await banco.configuracao();
+          const cobertura=cfg.ligado&&cfg.ambiente===ambiente&&cfg.webhook_id&&await asaas.eventosPixInscritos(cfg.webhook_id,`${site}/api/pagamentos/asaas`);
+          await rodadaCompletaPixConnect(bancoPixMensalConnect(cliente,conta,ambiente),asaas,conta,ambiente,true,cobertura===true);
+        }
+      }
+    }catch{console.error("Pix mensal Connect: conferência indisponível; não repita a solicitação.");}
   }
   const fim = Date.now() + DURACAO_MS;
   while (Date.now() < fim) {

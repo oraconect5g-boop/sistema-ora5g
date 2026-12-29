@@ -12,10 +12,15 @@ export function lerCotacaoPixMensal(x:unknown){
 export function lerEstadoPixMensal(x:unknown){
  if(!x||typeof x!=="object")return null;
  const r=x as Record<string,unknown>;if(typeof r.estado!=="string"||!Object.hasOwn(ESTADOS_PIX_MENSAL,r.estado))return null;
- const pagamentos=Array.isArray(r.pagamentos)?r.pagamentos.flatMap(x=>{
+ const dia=(d:unknown)=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+ const valor=Number(r.valor_centavos);
+ if(!Array.isArray(r.pagamentos)||typeof r.cancelamento_solicitado!=="boolean"||!Number.isSafeInteger(valor)||valor<=0||!dia(r.inicio)||
+  (r.codigo!=null&&(typeof r.codigo!=="string"||!r.codigo.startsWith("000201")||r.codigo.length>4096)))return null;
+ const pagamentos=r.pagamentos.flatMap(x=>{
   if(!x||typeof x!=="object")return [];const p=x as Record<string,unknown>;const valor=Number(p.valor_centavos);
-  return typeof p.ciclo==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(p.ciclo)&&typeof p.situacao==="string"&&["pago","pendente","estornado","cancelado","desconhecida","vencido"].includes(p.situacao)&&Number.isSafeInteger(valor)&&valor>0?[{ciclo:p.ciclo,situacao:p.situacao,valor}]:[];
- }):[];
+  return typeof p.ciclo==="string"&&dia(p.ciclo)&&typeof p.situacao==="string"&&["pago","pendente","estornado","cancelado","desconhecida","vencido"].includes(p.situacao)&&Number.isSafeInteger(valor)&&valor>0?[{ciclo:p.ciclo,situacao:p.situacao,valor}]:[];
+ });
+ if(pagamentos.length!==r.pagamentos.length||new Set(pagamentos.map(p=>p.ciclo)).size!==pagamentos.length)return null;
  return {estado:r.estado,rotulo:ESTADOS_PIX_MENSAL[r.estado],cancelando:r.cancelamento_solicitado===true&&r.estado!=="CANCELLED",
   codigo:r.estado==="CREATED"&&r.cancelamento_solicitado!==true&&typeof r.codigo==="string"&&r.codigo.startsWith("000201")&&r.codigo.length<=4096?r.codigo:null,pagamentos};
 }

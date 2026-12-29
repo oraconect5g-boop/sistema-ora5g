@@ -593,6 +593,24 @@ describe("Pix Automático mensal da Ora Connect, sem fidelidade",()=>{
     responder=json(200,{...resposta,finishDate:"2027-12-29"});
     expect(await cliente().consultarPixAutomatico(resposta.id,p)).toEqual({tipo:"desconhecido"});
   });
+  it("recupera só uma autorização exata por GET do cliente, sem filtro inventado nem POST",async()=>{
+    responder=(req,res)=>req.url?.includes("?")?json(200,{object:"list",totalCount:1,hasMore:false,limit:100,offset:0,data:[resposta]})(req,res):json(200,resposta)(req,res);
+    expect(await cliente().procurarAutorizacaoConnect(p)).toMatchObject({tipo:"autorizacao",id:resposta.id});
+    expect(recebidos.map(x=>x.metodo)).toEqual(["GET","GET"]);expect(recebidos[0]?.caminho).toContain("customerId=");expect(recebidos[0]?.caminho).not.toContain("contractId=");
+    for(const data of [[],[resposta,{...resposta,id:"aut_2"}],[{...resposta,contractId:"outra"}]]){
+      responder=json(200,{object:"list",totalCount:data.length,hasMore:false,limit:100,offset:0,data});
+      expect(await cliente().procurarAutorizacaoConnect(p)).toEqual({tipo:"desconhecido"});
+    }
+    expect(recebidos.every(x=>x.metodo==="GET")).toBe(true);
+  });
+  it("reconsulta sem ID lê a segunda página e recusa página incompleta, sem POST",async()=>{
+    const outros=Array.from({length:100},(_,i)=>({...resposta,id:`aut_${i+100}`,contractId:`C${i}`}));
+    let falha=false;
+    responder=(req,res)=>{const url=req.url??"";if(!url.includes("?"))return json(200,resposta)(req,res);const seg=url.includes("offset=100");return json(200,{object:"list",totalCount:101,hasMore:!seg,limit:100,offset:seg?100:0,data:seg?(falha?[]:[resposta]):outros})(req,res);};
+    expect(await cliente().procurarAutorizacaoConnect(p)).toMatchObject({tipo:"autorizacao",id:resposta.id});
+    expect(recebidos.map(r=>r.metodo)).toEqual(["GET","GET","GET"]);
+    falha=true;expect(await cliente().procurarAutorizacaoConnect(p)).toEqual({tipo:"desconhecido"});expect(recebidos.every(r=>r.metodo==="GET")).toBe(true);
+  });
   it("cancelamento exige estado terminal depois do DELETE",async()=>{
     responder=(req,res)=>json(200,req.method==="DELETE"?{}:{...resposta,status:"ACTIVE"})(req,res);
     expect(await cliente().pedirCancelamentoPixAutomatico(resposta.id,p)).toMatchObject({tipo:"autorizacao",estado:"ACTIVE"});

@@ -15,7 +15,7 @@ export function tokenDoAviso(valor: string | null): string | null {
 }
 
 /** O que vai para o banco (public.pagamento_aviso_receber), que confere tudo de novo. */
-export type AvisoParaOBanco = { id: string; evento: string; pagamento: string | null; link: string | null; valor: number | null; situacao: string | null; conta?: string; autorizacao?: string; instrucao?: string; cobranca?: string };
+export type AvisoParaOBanco = { id: string; evento: string; pagamento: string | null; link: string | null; valor: number | null; situacao: string | null; conta?: string; autorizacao?: string; instrucao?: string; cobranca?: string; connect_mensal?: true; connect_conta?: string; connect_cliente?: string };
 
 const objeto = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null);
 const texto = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
@@ -51,6 +51,20 @@ export function avisoDaAsaas(corpo: unknown): AvisoParaOBanco | null {
     valor: typeof p?.value === "number" && Number.isFinite(p.value) ? p.value : null,
     situacao: texto(p?.status),
   };
+}
+
+// Marca só eventos com identidade da conta, inclusive com envio desligado; o webhook legado continua intacto.
+// A marca é apenas roteamento para a fila, nunca prova de pagamento nem de autorização.
+export function marcarAvisoPixConnect(aviso:AvisoParaOBanco,corpo:unknown,habilitado:boolean):AvisoParaOBanco {
+  if(!habilitado)return aviso;
+  const c=objeto(corpo),conta=texto(objeto(c?.account)?.id);
+  if(!conta||!(/^[A-Za-z0-9_-]{1,80}$/.test(conta)))return aviso;
+  if(ehEventoDeAutorizacaoPix(aviso.evento)||ehEventoDeInstrucaoPix(aviso.evento)){
+    return conta===aviso.conta?{...aviso,connect_mensal:true,connect_conta:conta}:aviso;
+  }
+  const p=objeto(c?.payment),cliente=texto(p?.customer);
+  if(p?.billingType!=="PIX"||aviso.link!==null||!cliente||!(/^cus_[A-Za-z0-9_-]{1,76}$/.test(cliente))||!aviso.pagamento)return aviso;
+  return {...aviso,connect_mensal:true,connect_conta:conta,connect_cliente:cliente};
 }
 
 export type RespostaDoAviso = { status: 200 | 400 | 401 | 413 | 429 | 503; corpo: { ok: true; aviso: "guardado" | "repetido" } | { erro: string } };

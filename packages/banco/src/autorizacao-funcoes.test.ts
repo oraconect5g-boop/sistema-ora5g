@@ -688,8 +688,8 @@ const CASOS: Record<string, Caso> = {
     A:()=>["select public.connect_pix_mensal_pedir($1,'99999',$2,'41999990000',5490,'connect-mensal-pix-v1',gen_random_uuid())",[ids.lojaA,alvo.clienteA]],
     B:()=>["select public.connect_pix_mensal_pedir($1,'99999',$2,'41999990000',5490,'connect-mensal-pix-v1',gen_random_uuid())",[ids.lojaB,alvo.clienteA]],
   },
-  "connect_pix_mensal_estado(uuid)": {leitura:true,A:()=>["select public.connect_pix_mensal_estado(gen_random_uuid()) as v",[]],outroVendedor:true},
-  "connect_pix_mensal_cancelar(uuid)": {A:()=>["select public.connect_pix_mensal_cancelar(gen_random_uuid())",[]],outroVendedor:true},
+  "connect_pix_mensal_estado(uuid)": {leitura:true,A:()=>["select public.connect_pix_mensal_estado($1) as v",[alvo.pixConnectA]],B:()=>["select public.connect_pix_mensal_estado($1) as v",[alvo.pixConnectB]],outroVendedor:true},
+  "connect_pix_mensal_cancelar(uuid)": {A:()=>["select public.connect_pix_mensal_cancelar($1)",[alvo.pixConnectA]],B:()=>["select public.connect_pix_mensal_cancelar($1)",[alvo.pixConnectB]],outroVendedor:true},
   "connect_definir_condicao(uuid,text,text,bigint,date,date,text,uuid)": {
     A: () => ["select public.connect_definir_condicao($1,'99999','mensal',100,current_date,null,'Condição de teste',gen_random_uuid())", [ids.lojaA]],
     B: () => ["select public.connect_definir_condicao($1,'99999','mensal',100,current_date,null,'Condição de teste',gen_random_uuid())", [ids.lojaB]],
@@ -1570,6 +1570,11 @@ beforeAll(async () => {
     [JSON.stringify({ tipo: "pessoa_fisica", nome: "Cliente do Mundo", documento: CPF_DO_MUNDO, telefone: "41987650100" })])).id;
   alvo.clienteA2 = (await valor<{ id: string }>(await naLoja(ids.vendedorAB, ids.lojaA), "select public.cliente_salvar(null, $1::jsonb, null, 'mundo:cliente:A2') as v",
     [JSON.stringify({ tipo: "pessoa_fisica", nome: "Cliente do Mundo 2", telefone: "41987650101" })])).id;
+  // Alvos reais fictícios de adesão na rede A: proprietários dos pedidos são do vendedorAB nas lojas A/B.
+  for(const [lado,loja,linha] of [["A",ids.lojaA,"41999990101"],["B",ids.lojaB,"41999990102"]] as const){
+    alvo[`pixConnect${lado}`]=(await db.query<{id:string}>(`insert into privado.connect_pix_mensal(chave,organizacao_id,unidade_id,cliente_id,plano,linha,valor_centavos,inicio,termos,solicitado_por,conta,ambiente)
+     values(gen_random_uuid(),$1,$2,$3,'99999',$4,5490,current_date,'connect-mensal-pix-v1',$5,'mundo-conta','sandbox') returning id`,[ids.organizacao,loja,alvo.clienteA,linha,ids.vendedorAB])).rows[0]!.id;
+  }
   // PAY-015c: uma assinatura no cartão do cliente do mundo em cada loja (pedidas pelo vendedorAB, esperando o worker).
   alvo.assinaturaA = (await valor<{ id: string }>(await naLoja(ids.vendedorAB, ids.lojaA),
     "select public.assinatura_pedir($1, 'Plano do mundo', 5490, 'MONTHLY', null, 'mundo:assinatura:A') as v", [alvo.clienteA])).id;

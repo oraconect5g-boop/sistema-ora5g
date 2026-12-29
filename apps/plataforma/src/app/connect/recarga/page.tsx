@@ -56,6 +56,7 @@ export default async function Recarga({ searchParams }: { searchParams: Promise<
     sessao.supabase.rpc("connect_condicao_do_plano", { p_unidade: loja, p_plano: codigo, p_modalidade: modo }),
   ]) : [null, null];
   const condicao = contrato?.data?.[0];
+  const tentouPix=consulta.pixAdesao!==undefined;
   const pixId=ehUuid(consulta.pixAdesao)?consulta.pixAdesao:null;
   const pixCotacao=modo==="mensal"&&codigoValido?await sessao.supabase.rpc("connect_pix_mensal_cotacao",{p_unidade:loja,p_plano:codigo}):null;
   const pix=lerCotacaoPixMensal(pixCotacao?.error?null:pixCotacao?.data);
@@ -125,7 +126,8 @@ export default async function Recarga({ searchParams }: { searchParams: Promise<
             </form>}
             <Link href={`/connect/recarga?planoConsulta=${codigo}&modalidade=mensal&pixAdesao=${pixId}#conferencia-plano`} className="underline">Atualizar situação</Link>
           </div>}
-          {pixLigado&&pix&&!pixEstado&&<form action={pedirPixMensal} className="mt-3 grid gap-3">
+          {tentouPix&&!pixEstado&&<Aviso tom="aviso">Não foi possível conferir a adesão. Não solicite outra até verificar o estado.</Aviso>}
+          {pixLigado&&pix&&!tentouPix&&!pixEstado&&<form action={pedirPixMensal} className="mt-3 grid gap-3">
             <input type="hidden" name="plano" value={codigo}/><input type="hidden" name="unidade" value={loja}/><input type="hidden" name="chave" value={randomUUID()}/><input type="hidden" name="valor_centavos" value={pix.valor}/>
             <BuscaDeCliente modo="escolher"/>
             <label className={rotulo}>Linha da Ora Connect<input name="linha" required inputMode="tel" className={campo}/></label>

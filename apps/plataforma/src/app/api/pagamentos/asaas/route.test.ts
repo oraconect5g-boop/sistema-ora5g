@@ -4,7 +4,7 @@
 // (packages/banco/src/pagamento-pelo-site.test.ts).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { avisoDaAsaas, respostaDoAviso, TAMANHO_MAXIMO_DO_AVISO, tokenDoAviso } from "../../../../lib/pagamentos/aviso-da-asaas";
+import { avisoDaAsaas, marcarAvisoPixConnect, respostaDoAviso, TAMANHO_MAXIMO_DO_AVISO, tokenDoAviso } from "../../../../lib/pagamentos/aviso-da-asaas";
 
 const cenario = vi.hoisted(() => ({
   endereco: "203.0.113.10",
@@ -38,6 +38,7 @@ function pedido(corpo: string, cabecalhos: Record<string, string> = { "asaas-acc
 }
 
 beforeEach(() => {
+  vi.stubEnv("ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO","0");
   cenario.endereco = "203.0.113.10";
   cenario.semBanco = false;
   cenario.resposta = { data: "guardado", error: null };
@@ -70,7 +71,7 @@ describe("a leitura do aviso (PAY-014a)", () => {
     const resposta = await POST(pedido(JSON.stringify(aviso)));
     expect(resposta.status).toBe(200);
     expect(cenario.chamadas).toEqual([["pagamento_aviso_receber", { p_token: TOKEN, p_aviso: {
-      id: aviso.id, evento: aviso.event, conta: aviso.account.id, autorizacao: "aut_01",
+      id: aviso.id, evento: aviso.event, conta: aviso.account.id, autorizacao: "aut_01", connect_mensal:true,connect_conta:aviso.account.id,
       pagamento: null, link: null, situacao: null, valor: null,
     } }]]);
     expect(avisoDaAsaas({ ...aviso, account: null })).toBeNull();
@@ -83,7 +84,7 @@ describe("a leitura do aviso (PAY-014a)", () => {
     cenario.resposta.data = "instrucao_guardada";
     expect((await POST(pedido(JSON.stringify(aviso)))).status).toBe(200);
     expect(cenario.chamadas).toEqual([["pagamento_aviso_receber",{p_token:TOKEN,p_aviso:{
-      id:aviso.id,evento:aviso.event,conta:aviso.account.id,instrucao:"i",autorizacao:"au",cobranca:"pay_1",
+      id:aviso.id,evento:aviso.event,conta:aviso.account.id,instrucao:"i",autorizacao:"au",cobranca:"pay_1",connect_mensal:true,connect_conta:aviso.account.id,
       pagamento:null,link:null,valor:null,situacao:null,
     }}]]);
     cenario.resposta.data = "guardado";
@@ -96,6 +97,17 @@ describe("a leitura do aviso (PAY-014a)", () => {
     expect(avisoDaAsaas({...aviso,account:null})).toBeNull();
   });
 
+  it("Connect marca aviso Pix sem link com conta/cliente sem ligar despacho",async()=>{
+    const evento={...EVENTO,payment:{...EVENTO.payment,paymentLink:null}};
+    const base=avisoDaAsaas(evento)!;
+    expect(marcarAvisoPixConnect(base,evento,false)).toEqual(base);
+    expect(marcarAvisoPixConnect(base,{...evento,account:null},true)).toEqual(base);
+    expect(marcarAvisoPixConnect(base,evento,true)).toMatchObject({connect_mensal:true,connect_conta:EVENTO.account.id,connect_cliente:EVENTO.payment.customer});
+    vi.stubEnv("ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO","1");
+    expect((await POST(pedido(JSON.stringify(evento)))).status).toBe(200);
+    expect(cenario.chamadas[0]).toEqual(["pagamento_aviso_receber",{p_token:TOKEN,p_aviso:marcarAvisoPixConnect(base,evento,true)}]);
+    expect(marcarAvisoPixConnect(avisoDaAsaas(EVENTO)!,EVENTO,true)).toEqual(ESPERADO);
+  });
   it("a resposta pelo que o banco disse: 200 só com o aviso guardado; o token, 401; o aviso, 400; o resto, 503", () => {
     expect(respostaDoAviso("guardado", null)).toEqual({ status: 200, corpo: { ok: true, aviso: "guardado" } });
     expect(respostaDoAviso("repetido", null)).toEqual({ status: 200, corpo: { ok: true, aviso: "repetido" } });

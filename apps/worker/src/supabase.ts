@@ -414,8 +414,13 @@ export function bancoConferenciaPix(cliente: SupabaseClient): BancoConferenciaPi
 
 // A fila mensal Connect não usa as tabelas ou funções de crédito/locação. Instanciar apenas na
 // jornada isolada de homologação, com a conta autenticada (nunca pela entrada do vendedor).
-export function bancoPixMensalConnect(cliente:SupabaseClient,conta:string,ambiente:AmbienteDaAsaas):import("./pagamentos/pix-connect.ts").FilaPixConnect {
+export function bancoPixMensalConnect(cliente:SupabaseClient,conta:string,ambiente:AmbienteDaAsaas):import("./pagamentos/pix-connect.ts").FilaCompletaPixConnect {
   return {
+    async avisos(p_limite){const {data,error}=await cliente.rpc("connect_pix_mensal_avisos_a_processar",{p_conta:conta,p_ambiente:ambiente,p_limite});if(error)throw error;return data??[];},
+    async candidatos(p_autorizacao,p_cliente){const {data,error}=await cliente.rpc("connect_pix_mensal_candidatos",{p_conta:conta,p_ambiente:ambiente,p_autorizacao,p_cliente});if(error)throw error;return data??[];},
+    async concluir(p_id,p_resultado){const {data,error}=await cliente.rpc("connect_pix_mensal_aviso_concluir",{p_id,p_conta:conta,p_ambiente:ambiente,p_resultado});if(error)throw error;return data===true;},
+    async semId(){const {data,error}=await cliente.rpc("connect_pix_mensal_sem_id",{p_conta:conta,p_ambiente:ambiente});if(error)throw error;return data??[];},
+    async cancelamentos(){const {data,error}=await cliente.rpc("connect_pix_mensal_cancelamentos",{p_conta:conta,p_ambiente:ambiente});if(error)throw error;return data??[];},
     async proximo(p_conta,p_ambiente){
       if(p_conta!==conta||p_ambiente!==ambiente)return null;
       const {data,error}=await cliente.rpc("connect_pix_mensal_proximo",{p_conta,p_ambiente});
@@ -425,7 +430,7 @@ export function bancoPixMensalConnect(cliente:SupabaseClient,conta:string,ambien
     async reservar(p,documento){
       if(p.conta!==conta||p.ambiente!==ambiente)return false;
       const {data,error}=await cliente.rpc("connect_pix_mensal_reservar",{p_id:p.id,p_unidade:p.unidade,p_cliente:p.clienteLocal,
-        p_conta:conta,p_ambiente:ambiente,p_cliente_asaas:p.cliente,p_documento:documento});
+        p_conta:conta,p_ambiente:ambiente,p_cliente_asaas:p.cliente,p_documento:documento,p_valor:p.centavos,p_inicio:p.inicio});
       if(error)throw error;return data===true;
     },
     async responder(p,r){
@@ -438,7 +443,7 @@ export function bancoPixMensalConnect(cliente:SupabaseClient,conta:string,ambien
     },
     async registrar(p_id,a,p){
       const {data,error}=await cliente.rpc("connect_pix_mensal_conferir",{p_id,p_conta:conta,p_ambiente:ambiente,p_autorizacao:a.id,p_estado:a.estado,
-        p_assinatura:a.assinatura,p_pagamento:p?.id??null,p_dia:p?.dia??null,p_valor:p?.valor??null,p_situacao:p?.situacao??null});
+        p_assinatura:a.assinatura,p_conciliacao:a.conciliacao??null,p_pagamento:p?.id??null,p_dia:p?.dia??null,p_valor:p?.valor??null,p_situacao:p?.situacao??null});
       if(error)throw error;return data===true;
     },
   };

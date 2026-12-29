@@ -2,7 +2,8 @@
 create table privado.connect_pix_contas (
  unidade_id uuid primary key, organizacao_id uuid not null,
  conta text not null check(conta ~ '^[A-Za-z0-9_-]{1,80}$'), ambiente text not null check(ambiente in ('sandbox','producao')),
- habilitada boolean not null default false,
+ habilitada boolean not null default false, elegibilidade_verificada_em timestamptz, elegibilidade_evidencia text,
+ check(not habilitada or (elegibilidade_verificada_em is not null and length(btrim(coalesce(elegibilidade_evidencia,'')))>=5)),
  foreign key(unidade_id,organizacao_id) references public.unidades(id,organizacao_id)
 );
 create index connect_pix_contas_unidade_org on privado.connect_pix_contas(unidade_id,organizacao_id);
@@ -27,13 +28,13 @@ create table privado.connect_pix_mensal (
  cliente_asaas text check(cliente_asaas ~ '^cus_[A-Za-z0-9_-]{1,76}$'),
  estado text not null default 'solicitada' check(estado in ('solicitada','enviando','conferir','CREATED','ACTIVE','REFUSED','CANCELLED','EXPIRED','recusada')),
  autorizacao text check(autorizacao ~ '^[A-Za-z0-9_-]{1,80}$'), assinatura text, conciliacao text,
- codigo text, expira_em timestamptz, cancelamento_solicitado_em timestamptz,
+ codigo text, expira_em timestamptz, reservado_em timestamptz, reconsulta_ate timestamptz, reconsultas int not null default 0, cancelamento_solicitado_em timestamptz, cancelamento_enviado_em timestamptz, liberada_em timestamptz,
  foreign key(unidade_id,organizacao_id) references public.unidades(id,organizacao_id),
  foreign key(cliente_id,organizacao_id) references public.clientes(id,organizacao_id),
  foreign key(organizacao_id,tipo,plano) references public.connect_referencias(organizacao_id,tipo,codigo), unique(ambiente,conta,autorizacao)
 );
 create unique index connect_pix_mensal_linha_aberta on privado.connect_pix_mensal(organizacao_id,linha)
- where estado not in ('REFUSED','CANCELLED','EXPIRED','recusada');
+ where liberada_em is null;
 create index connect_pix_mensal_cliente on privado.connect_pix_mensal(cliente_id,organizacao_id);
 create index connect_pix_mensal_unidade on privado.connect_pix_mensal(unidade_id,organizacao_id);
 create index connect_pix_mensal_plano on privado.connect_pix_mensal(organizacao_id,tipo,plano);
@@ -66,7 +67,7 @@ begin
  if variante is null then return null; end if;
  select * into c from public.connect_condicao_do_plano(p_unidade,p_plano,'mensal');
  if c.valor_centavos is not null then valor:=c.valor_centavos; else valor:=public.preco_vigente(variante,p_unidade,'loja'); end if;
- select exists(select 1 from privado.connect_pix_contas x where x.unidade_id=p_unidade and x.organizacao_id=org and x.habilitada) into ligada;
+ select exists(select 1 from privado.connect_pix_contas x where x.unidade_id=p_unidade and x.organizacao_id=org and x.habilitada and x.ambiente='sandbox') into ligada;
  return jsonb_build_object('valor_centavos',valor,'habilitada',ligada and coalesce(valor>0,false));
 end; $$;
 
@@ -85,13 +86,17 @@ begin
    (p_unidade,p_plano,p_cliente,p_linha,p_valor,p_termos,(select auth.uid())) then raise exception 'Envio já registrado com outros dados' using errcode='22023'; end if;
   return a.id;
  end if;
- select * into c from privado.connect_pix_contas where unidade_id=p_unidade and habilitada for share;
+ select * into c from privado.connect_pix_contas where unidade_id=p_unidade and habilitada and ambiente='sandbox' for share;
  if not found or cotacao->>'habilitada' is distinct from 'true' then raise exception 'Pix Automático não homologado nesta loja' using errcode='55000'; end if;
  if p_valor is null or p_valor<=0 or p_valor is distinct from (cotacao->>'valor_centavos')::bigint then raise exception 'O preço mudou; confira novamente' using errcode='22023'; end if;
  if not exists(select 1 from public.clientes cl where cl.id=p_cliente and cl.organizacao_id=c.organizacao_id and cl.situacao='ativo' and cl.documento_resumo is not null) then
   raise exception 'Cliente indisponível ou sem documento para o Pix Automático' using errcode='22023'; end if;
  if not exists(select 1 from privado.connect_pix_clientes v where v.cliente_id=p_cliente and v.organizacao_id=c.organizacao_id and v.conta=c.conta and v.ambiente=c.ambiente) then
   raise exception 'Cliente ainda sem vínculo homologado na conta recebedora' using errcode='55000'; end if;
+ -- Mesmo um terminal pode ter pagamento/instrução pendente. Sem conciliação e liberação explícita, bloqueia outra adesão.
+ perform pg_advisory_xact_lock(hashtextextended(c.organizacao_id::text||':'||p_linha,2));
+ if exists(select 1 from privado.connect_pix_mensal existente where existente.organizacao_id=c.organizacao_id and existente.linha=p_linha and existente.liberada_em is null) then
+  raise exception 'A linha já tem adesão a conferir antes de nova solicitação' using errcode='55000'; end if;
  insert into privado.connect_pix_mensal(chave,organizacao_id,unidade_id,cliente_id,plano,linha,valor_centavos,inicio,termos,solicitado_por,conta,ambiente)
  values(p_chave,c.organizacao_id,p_unidade,p_cliente,p_plano,p_linha,p_valor,(now() at time zone 'America/Sao_Paulo')::date,p_termos,(select auth.uid()),c.conta,c.ambiente) returning id into novo;
  insert into public.auditoria(usuario_id,unidade_id,organizacao_id,acao,alvo_tipo,alvo_id,depois,motivo,origem)
@@ -101,11 +106,12 @@ begin
 end; $$;
 
 -- Reserva uma vez, com documento conferido na conta autenticada e no cadastro local; jamais recebe o ID externo da UI.
-create function public.connect_pix_mensal_reservar(p_id uuid,p_unidade uuid,p_cliente uuid,p_conta text,p_ambiente text,p_cliente_asaas text,p_documento text)
+create function public.connect_pix_mensal_reservar(p_id uuid,p_unidade uuid,p_cliente uuid,p_conta text,p_ambiente text,p_cliente_asaas text,p_documento text,p_valor bigint,p_inicio date)
 returns boolean language plpgsql security definer set search_path='' as $$
 begin
- update privado.connect_pix_mensal a set estado='enviando',cliente_asaas=p_cliente_asaas
+ update privado.connect_pix_mensal a set estado='enviando',cliente_asaas=p_cliente_asaas,reservado_em=clock_timestamp()
  where a.id=p_id and a.unidade_id=p_unidade and a.cliente_id=p_cliente and a.conta=p_conta and a.ambiente=p_ambiente
+ and a.valor_centavos=p_valor and a.inicio=p_inicio and a.termos='connect-mensal-pix-v1'
  and a.estado='solicitada' and a.cancelamento_solicitado_em is null and a.inicio=(now() at time zone 'America/Sao_Paulo')::date
  and coalesce(p_cliente_asaas,'') ~ '^cus_[A-Za-z0-9_-]{1,76}$'
  and exists(select 1 from privado.connect_pix_contas c where c.unidade_id=a.unidade_id and c.habilitada and c.conta=a.conta and c.ambiente=a.ambiente)
@@ -121,20 +127,21 @@ begin
   (p_estado in ('conferir','recusada'))<>(p_autorizacao is null) or
   (p_codigo is not null and (p_estado<>'CREATED' or p_codigo not like '000201%' or length(p_codigo)>4096)) then return false; end if;
  update privado.connect_pix_mensal set estado=p_estado,autorizacao=p_autorizacao,assinatura=p_assinatura,conciliacao=p_conciliacao,
- codigo=p_codigo,expira_em=case when p_codigo is not null then now()+interval '5 minutes' end
- where id=p_id and conta=p_conta and ambiente=p_ambiente and estado='enviando'; return found;
+ codigo=p_codigo,expira_em=case when p_codigo is not null then reservado_em+interval '5 minutes' end
+ where id=p_id and conta=p_conta and ambiente=p_ambiente and (estado='enviando' or (estado='conferir' and p_autorizacao is not null)) and autorizacao is null; return found;
 end; $$;
 
 -- Estado da autorização e pagamento são independentes; não cria vendas, recargas ou baixa de estoque.
-create function public.connect_pix_mensal_conferir(p_id uuid,p_conta text,p_ambiente text,p_autorizacao text,p_estado text,p_assinatura text,
+create function public.connect_pix_mensal_conferir(p_id uuid,p_conta text,p_ambiente text,p_autorizacao text,p_estado text,p_assinatura text,p_conciliacao text,
  p_pagamento text,p_dia date,p_valor bigint,p_situacao text) returns boolean language plpgsql security definer set search_path='' as $$
 declare a privado.connect_pix_mensal; b privado.connect_pix_ciclos; mes date;
 begin
  select * into a from privado.connect_pix_mensal where id=p_id and conta=p_conta and ambiente=p_ambiente and autorizacao=p_autorizacao for update;
  if not found or p_estado is null or p_estado not in ('CREATED','ACTIVE','REFUSED','CANCELLED','EXPIRED') then return false; end if;
  if a.estado in ('REFUSED','CANCELLED','EXPIRED') and p_estado<>a.estado then return false; end if;
- if a.estado='ACTIVE' and p_estado='CREATED' then return false; end if;
+ if a.estado='ACTIVE' and p_estado in ('CREATED','REFUSED') then return false; end if;
  if a.assinatura is not null and p_assinatura is distinct from a.assinatura and not (p_assinatura is null and p_estado in ('REFUSED','CANCELLED','EXPIRED')) then return false; end if;
+ if a.conciliacao is not null and p_conciliacao is not null and a.conciliacao<>p_conciliacao then return false; end if;
  if p_pagamento is not null then
   if p_situacao is null or p_situacao not in ('pago','pendente','estornado','cancelado','desconhecida','vencido') or p_valor is distinct from a.valor_centavos
    or p_dia is null or p_dia<a.inicio or p_dia<>make_date(extract(year from p_dia)::int,extract(month from p_dia)::int,
@@ -151,7 +158,7 @@ begin
    values(a.id,mes,p_ambiente,p_conta,p_pagamento,p_valor,p_situacao,case when p_situacao='pago' then now() end);
   end if;
  end if;
- update privado.connect_pix_mensal set estado=p_estado,assinatura=coalesce(p_assinatura,assinatura),
+ update privado.connect_pix_mensal set estado=p_estado,assinatura=coalesce(p_assinatura,assinatura),conciliacao=coalesce(p_conciliacao,conciliacao),
  codigo=case when p_estado='CREATED' and p_pagamento is null then codigo end where id=a.id;
  return true;
 end; $$;
@@ -180,12 +187,12 @@ begin
   from (select ciclo,situacao,valor_centavos from privado.connect_pix_ciclos where adesao_id=a.id order by ciclo desc limit 12) c),'[]'::jsonb));
 end; $$;
 revoke all on function public.connect_pix_mensal_cotacao(uuid,text),public.connect_pix_mensal_pedir(uuid,text,uuid,text,bigint,text,uuid),
- public.connect_pix_mensal_cancelar(uuid),public.connect_pix_mensal_estado(uuid),public.connect_pix_mensal_reservar(uuid,uuid,uuid,text,text,text,text),
- public.connect_pix_mensal_responder(uuid,text,text,text,text,text,text,text),public.connect_pix_mensal_conferir(uuid,text,text,text,text,text,text,date,bigint,text) from public,anon,authenticated;
+ public.connect_pix_mensal_cancelar(uuid),public.connect_pix_mensal_estado(uuid),public.connect_pix_mensal_reservar(uuid,uuid,uuid,text,text,text,text,bigint,date),
+ public.connect_pix_mensal_responder(uuid,text,text,text,text,text,text,text),public.connect_pix_mensal_conferir(uuid,text,text,text,text,text,text,text,date,bigint,text) from public,anon,authenticated;
 grant execute on function public.connect_pix_mensal_cotacao(uuid,text),public.connect_pix_mensal_pedir(uuid,text,uuid,text,bigint,text,uuid),
  public.connect_pix_mensal_cancelar(uuid),public.connect_pix_mensal_estado(uuid) to authenticated;
-grant execute on function public.connect_pix_mensal_reservar(uuid,uuid,uuid,text,text,text,text),public.connect_pix_mensal_responder(uuid,text,text,text,text,text,text,text),
- public.connect_pix_mensal_conferir(uuid,text,text,text,text,text,text,date,bigint,text) to service_role;
+grant execute on function public.connect_pix_mensal_reservar(uuid,uuid,uuid,text,text,text,text,bigint,date),public.connect_pix_mensal_responder(uuid,text,text,text,text,text,text,text),
+ public.connect_pix_mensal_conferir(uuid,text,text,text,text,text,text,text,date,bigint,text) to service_role;
 
 -- Fila somente da conta e do ambiente confirmados. A reserva que antecede o POST é outra RPC durável.
 create function public.connect_pix_mensal_proximo(p_conta text,p_ambiente text) returns jsonb language sql stable security definer set search_path='' as $$
