@@ -13,7 +13,8 @@ import { MEIOS } from "../../../lib/locacao/formularios";
 import { brl, dataCurta } from "../../../lib/formato";
 import { consultarFicha,dataLocacao,SITUACOES,podeSolicitarCompra,ESTADOS_CREDITO } from "../../../lib/locacao/consulta";
 import { FormularioDevolucao,FormularioEntrega,FormularioRecebimento,FormularioCancelarProposta,FormularioManifestacaoCompra,FormularioCompensacao,FormularioRestituicao } from "../Formularios";
-import { FormularioDecisao } from "../DecisaoCredito";
+import { habilitadaSolicitacao } from "../../../lib/locacao/solicitacao";
+import { FormularioDecisao,FormularioSolicitacao } from "../DecisaoCredito";
 export const metadata:Metadata={title:"Contrato de locação"};
 export const dynamic="force-dynamic";
 const BLOQUEIOS:Record<string,string>={
@@ -53,6 +54,7 @@ export default async function ContratoLocacao({params}:{params:Promise<{id:strin
           {f.situacao==="proposta"&&f.credito.podeDecidir&&f.credito.etag&&<FormularioDecisao contrato={f.id} etag={f.credito.etag}/>}
         </>:<Aviso tom="aviso">Análise de crédito indisponível nesta versão. Não entregue a proposta.</Aviso>}
       </Cartao>
+      {f.situacao==="proposta"&&gerencia&&f.credito?.etag&&ehUuid(sessao.situacao.unidade_id)&&<Cartao titulo="Link privado de solicitação"><FormularioSolicitacao contrato={f.id} unidade={sessao.situacao.unidade_id} etag={f.credito.etag} habilitada={habilitadaSolicitacao()}/></Cartao>}
       {f.situacao==="proposta"&&f.credito?.estado==="aprovada"&&permite(sessao,"locacao.vender")&&<Cartao titulo="Registrar entrega"><FormularioEntrega contrato={f.id} total={f.caucao+f.mensalidade}/></Cartao>}
       {f.situacao==="proposta"&&f.credito?.estado!=="aprovada"&&<Aviso tom="aviso">Entrega bloqueada até decisão de crédito aprovada para as condições desta proposta.</Aviso>}
       {f.situacao==="proposta"&&(gerencia||permite(sessao,"locacao.vender"))&&<Cartao titulo="Cancelar proposta"><FormularioCancelarProposta contrato={f.id}/></Cartao>}

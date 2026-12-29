@@ -11061,6 +11061,10 @@ export type Database = {
           valor_centavos: number
         }[]
       }
+      locacao_solicitacao_criar: { Args: { p_contrato: string; p_unidade: string; p_etag: string; p_token_hash: string; p_ttl: number }; Returns: boolean }
+      locacao_solicitacao_revogar: { Args: { p_contrato: string; p_unidade: string }; Returns: boolean }
+      locacao_solicitacao_abrir: { Args: { p_token_hash: string; p_sessao_hash: string; p_aviso: string }; Returns: boolean }
+      locacao_solicitacao_sessao: { Args: { p_sessao_hash: string }; Returns: boolean }
       locacao_credito_alcadas: { Args: Record<PropertyKey, never>; Returns: Json }
       locacao_credito_alcada_definir: {
         Args: { p_vinculo: string; p_unidade: string; p_ativo: boolean; p_motivo: string }

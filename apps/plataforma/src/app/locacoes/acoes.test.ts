@@ -13,7 +13,7 @@ vi.mock("../../lib/acesso/sessao",()=>({obterSessao:async()=>({situacao:{unidade
   from:(nome:string)=>{c.consultas.push(["from",nome]);return new Consulta();},
   rpc:async(nome:string,args:unknown)=>{c.rpc.push([nome,args]);return {data:nome==="locacao_contrato"?c.ficha:c.resultado,error:c.erroRPC};}
 }})}));
-import { decidirCreditoLocacao,definirAlcadaLocacao,devolverLocacao, salvarPlanoLocacao,criarPropostaLocacao,entregarLocacao,receberLocacao,cancelarPropostaLocacao,solicitarCompraLocacao,compensarRecebimentoLocacao,restituirCaucaoLocacao } from "./acoes";
+import { gerenciarSolicitacaoLocacao,decidirCreditoLocacao,definirAlcadaLocacao,devolverLocacao, salvarPlanoLocacao,criarPropostaLocacao,entregarLocacao,receberLocacao,cancelarPropostaLocacao,solicitarCompraLocacao,compensarRecebimentoLocacao,restituirCaucaoLocacao } from "./acoes";
 import { INICIAL,lerPlano,lerProposta,lerEntrega,lerRecebimento } from "../../lib/locacao/formularios";
 const form=(campos:Record<string,string>)=>{const f=new FormData();for(const [k,v] of Object.entries(campos))f.set(k,v);return f;};
 const plano=(extra:Record<string,string>={})=>form({plano:"",sku:"TESTE-001",nome:"Plano de teste",mensalidade:"99,90",prazo:"12",caucao:"200,00",multa:"0",juros:"0",versao:"v1",modalidade:"incluido_na_ultima",compra:"20,00",ativo:"nao",motivo:"Cadastro de teste",...extra});
@@ -299,4 +299,22 @@ describe("decisão humana e autorização individual",()=>{
     await expect(decidirCreditoLocacao(INICIAL,decisao())).rejects.toThrow("redirect:/conta/confirmar?volta=%2Flocacoes%2F"+ID);
     await expect(definirAlcadaLocacao(INICIAL,alcada())).rejects.toThrow("redirect:/conta/confirmar?volta=%2Flocacoes%2Fcredito");
   });
+});
+
+
+it("B1 flag fechada não emite link; emissão autorizada entrega fragmento e somente hash ao banco",async()=>{
+ vi.stubEnv("NEXT_PUBLIC_APP_URL","https://ora.example");
+ vi.stubEnv("ORA_LOCACAO_SOLICITACAO","");
+ c.permissoes.add("locacao.gerir");c.resultado=true;
+ const dados=form({contrato:ID,unidade:LOJA,etag:"a".repeat(32),operacao:"criar"});
+ try{
+ expect((await gerenciarSolicitacaoLocacao({erro:"",link:""},dados)).link).toBe("");expect(c.rpc).toEqual([]);
+ vi.stubEnv("ORA_LOCACAO_SOLICITACAO","1");
+ const r=await gerenciarSolicitacaoLocacao({erro:"",link:""},dados);
+ expect(r.link).toMatch(/^https:\/\/ora\.example\/solicitacao-locacao#[A-Za-z0-9_-]{43}$/);
+ expect(c.rpc[0]).toEqual(["locacao_solicitacao_criar",{p_contrato:ID,p_unidade:LOJA,p_etag:"a".repeat(32),p_token_hash:expect.stringMatching(/^[0-9a-f]{64}$/),p_ttl:15}]);
+ expect(JSON.stringify(c.rpc)).not.toContain(r.link.split("#")[1]);
+ expect((await gerenciarSolicitacaoLocacao(r,form({contrato:ID,unidade:LOJA,operacao:"revogar"}))).link).toBe("");
+ expect(c.rpc[1]).toEqual(["locacao_solicitacao_revogar",{p_contrato:ID,p_unidade:LOJA}]);
+ }finally{vi.unstubAllEnvs();}
 });

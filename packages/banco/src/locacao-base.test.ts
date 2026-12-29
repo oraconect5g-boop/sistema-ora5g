@@ -1062,3 +1062,72 @@ it("decisão financeira exige autenticação recente depois da autoridade, sem e
   expect(await parcelas(c.id)).toEqual([]);
   expect(await item(itens.a1)).toMatchObject({situacao:"disponivel",em_estoque:true});
 });
+
+
+describe("J11 B1 canal privado informativo",()=>{
+ const criarLink="select public.locacao_solicitacao_criar($1,$2,$3,$4,$5) v";
+ const revogarLink="select public.locacao_solicitacao_revogar($1,$2) v";
+ const abrirLink=(t:string,s:string,aviso="canal-sem-coleta-v1")=>comoUsuario(db,null,async()=>(await db.query<{v:boolean}>("select public.locacao_solicitacao_abrir($1,$2,$3) v",[t,s,aviso])).rows[0]?.v);
+ const verSessao=(s:string)=>comoUsuario(db,null,async()=>(await db.query<{v:boolean}>("select public.locacao_solicitacao_sessao($1) v",[s])).rows[0]?.v);
+ const ligar=()=>db.exec("update privado.locacao_solicitacao_config set habilitada=true");
+ const proposta=async()=>{
+  const plano=await planoDoDono(), vendedor=await naLoja(ids.vendedorA,ids.lojaA),don=await naLoja(ids.dono,ids.lojaA),cliente=await clienteDaRede(vendedor);
+  const c=await comoLoja<Contrato>(vendedor,CRIAR,[cliente,plano,itens.a1,10,chave("b1")]);
+  return {c:c.id,vendedor,don,etag:(await credito(don,c.id)).etag};
+ };
+ it("desligado, sem alçada, loja/rede erradas e etag inválido não criam; sem efeitos na proposta",async()=>{
+  const {c,don,vendedor,etag}=await proposta();
+  expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,"a".repeat(64),15])).toBe(false);
+  expect(await abrirLink("a".repeat(64),"b".repeat(64))).toBe(false);expect(await verSessao("b".repeat(64))).toBe(false);
+  await ligar();expect(await recusa(vendedor,criarLink,[c,ids.lojaA,etag,"a".repeat(64),15])).toBe("42501");
+  expect(await recusa(don,criarLink,[c,ids.lojaB,etag,"a".repeat(64),15])).toBe("42501");expect(await comoLoja(don,criarLink,[c,ids.lojaA,"f".repeat(32),"a".repeat(64),15])).toBe(false);
+  expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,"a".repeat(64),31])).toBe(false);
+  expect((await um<{n:number}>("select count(*)::int n from privado.locacao_solicitacoes")).n).toBe(0);
+  expect((await credito(don,c)).estado).toBe("aguardando");expect(await parcelas(c)).toEqual([]);
+ });
+ it("uso único, ciência versão, hashes privados, revogação e reemissão não confundem crédito",async()=>{
+  const {c,don,etag}=await proposta();await ligar();const t="a".repeat(64),s="b".repeat(64);
+  expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,t,15])).toBe(true);
+  expect(await abrirLink(t,s,"outro-aviso")).toBe(false);expect(await abrirLink("c".repeat(64),s)).toBe(false);
+  expect(await abrirLink(t,s)).toBe(true);expect(await abrirLink(t,"d".repeat(64))).toBe(false);expect(await verSessao(s)).toBe(true);
+  expect(await verSessao("d".repeat(64))).toBe(false);
+  const priv=await um<{token_hash:string;sessao_hash:string;ciencia:boolean;finalidade:string}>("select token_hash,sessao_hash,ciencia_em is not null ciencia,finalidade from privado.locacao_solicitacoes where contrato_id=$1",[c]);
+  expect(priv).toEqual({token_hash:t,sessao_hash:s,ciencia:true,finalidade:"informacao-solicitacao-v1"});
+  expect(await comoUsuario(db,null,()=>erroDe(()=>db.query("select token_hash from privado.locacao_solicitacoes")))).toBe("42501");
+  expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,"e".repeat(64),15])).toBe(true);expect(await verSessao(s)).toBe(false);expect(await abrirLink("e".repeat(64),"f".repeat(64))).toBe(true);
+  expect(await comoLoja(don,revogarLink,[c,ids.lojaA])).toBe(true);expect(await verSessao("f".repeat(64))).toBe(false);
+  expect((await credito(don,c)).estado).toBe("aguardando");expect(await parcelas(c)).toEqual([]);
+ });
+ it("gerente só emite com alçada recente vigente; revogar/reautorizar não ressuscita sessão",async()=>{
+  const {c,don,etag}=await proposta();await ligar();
+  const vinculo=(await db.query<{id:string}>("insert into public.vinculos(usuario_id,organizacao_id,papel,escopo,unidade_id) values($1,$2,'gerente','unidade',$3) returning id",[ids.semVinculo,ids.organizacao,ids.lojaA])).rows[0]!.id;
+  const gerente=await naLoja(ids.semVinculo,ids.lojaA);
+  expect(await recusa(gerente,criarLink,[c,ids.lojaA,etag,"a".repeat(64),15])).toBe("42501");
+  expect(await comoLoja(don,ALCADA,[vinculo,ids.lojaA,true,"Autorização fictícia"])).toBe(true);
+  expect(await comoLoja(gerente,criarLink,[c,ids.lojaA,etag,"a".repeat(64),15])).toBe(true);
+  expect(await abrirLink("a".repeat(64),"b".repeat(64))).toBe(true);
+  expect(await comoLoja(don,ALCADA,[vinculo,ids.lojaA,false,"Revogação fictícia"])).toBe(false);
+  expect(await verSessao("b".repeat(64))).toBe(false);
+  expect(await comoLoja(don,ALCADA,[vinculo,ids.lojaA,true,"Nova autorização fictícia"])).toBe(true);
+  // A alçada do teste usa now() (mesma transação); simula a reautorização posterior ao link.
+  await db.query("update privado.locacao_credito_alcadas set definido_em=clock_timestamp() where vinculo_id=$1",[vinculo]);
+  expect(await verSessao("b".repeat(64))).toBe(false);
+ });
+ it("reversão descarta somente estrutura vazia/desligada, não histórico nem configuração ativa",async()=>{
+  const sql=reversao("20261229172000_locacao_solicitacao_privada.sql");
+  await db.exec("savepoint volta");await db.exec(sql);await db.exec("rollback to savepoint volta;release savepoint volta");
+  await ligar();expect(await erroDe(()=>db.exec(sql))).toBe("55000");
+  const {c,don,etag}=await proposta();expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,"a".repeat(64),15])).toBe(true);
+  await db.exec("update privado.locacao_solicitacao_config set habilitada=false");expect(await erroDe(()=>db.exec(sql))).toBe("55000");
+ });
+ it("expiração e alteração das condições invalidam sessão; gate desligado revoga acesso imediatamente",async()=>{
+  const {c,don,etag}=await proposta();await ligar();const t="a".repeat(64),s="b".repeat(64);
+  expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,t,15])).toBe(true);
+  await db.query("update privado.locacao_solicitacoes set criado_em=clock_timestamp()-interval '20 minutes',expira_em=clock_timestamp()-interval '5 minutes' where contrato_id=$1",[c]);expect(await abrirLink(t,s)).toBe(false);
+  expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,"c".repeat(64),15])).toBe(true);
+  expect(await abrirLink("c".repeat(64),s)).toBe(true);
+  await db.exec("update privado.locacao_solicitacao_config set habilitada=false");expect(await verSessao(s)).toBe(false);
+  await ligar();expect(await verSessao(s)).toBe(true);
+  await db.query("update public.locacao_contratos set dia_vencimento=11 where id=$1",[c]);expect(await verSessao(s)).toBe(false);
+ });
+});

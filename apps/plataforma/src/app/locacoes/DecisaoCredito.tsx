@@ -2,7 +2,7 @@
 import { useActionState } from "react";
 import { Aviso,Botao } from "../../componentes/ui";
 import { CAMPO,INICIAL } from "../../lib/locacao/formularios";
-import { decidirCreditoLocacao,definirAlcadaLocacao } from "./acoes";
+import { decidirCreditoLocacao,definirAlcadaLocacao,gerenciarSolicitacaoLocacao } from "./acoes";
 
 export function FormularioDecisao({contrato,etag}:{contrato:string;etag:string}){
   const [e, acao, pendente] = useActionState(decidirCreditoLocacao, INICIAL);
@@ -30,4 +30,21 @@ export function FormularioAlcada({vinculo,unidade,ativo}:{vinculo:string;unidade
     </fieldset>
     <Botao type="submit" disabled={pendente} variante="secundario">{ativo?"Revogar autorização":"Autorizar gerente"}</Botao>
   </form>;
+}
+
+
+// Não há coleta, upload, envio, score ou aprovação no canal informativo.
+export function FormularioSolicitacao({contrato,unidade,etag,habilitada}:{contrato:string;unidade:string;etag:string;habilitada:boolean}){
+ const [e,acao,pendente]=useActionState(gerenciarSolicitacaoLocacao,{erro:"",link:""});
+ return <div className="space-y-3">
+  <Aviso>Canal informativo. A coleta de documentos depende da revisão de privacidade e retenção. O link não confirma identidade, crédito ou assinatura.</Aviso>
+  {!habilitada&&<Aviso tom="aviso">Emissão de link desabilitada até liberação do canal.</Aviso>}
+  <form action={acao} className="flex flex-wrap gap-2">
+   <input type="hidden" name="contrato" value={contrato}/><input type="hidden" name="unidade" value={unidade}/><input type="hidden" name="etag" value={etag}/>
+   {habilitada&&<Botao type="submit" name="operacao" value="criar" disabled={pendente}>Gerar link informativo</Botao>}
+   <Botao type="submit" variante="secundario" name="operacao" value="revogar" disabled={pendente}>Revogar link e sessão</Botao>
+  </form>
+  {e.erro&&<Aviso tom="aviso">{e.erro}</Aviso>}
+  {e.link&&<div className="space-y-2"><p>Link de uso único; gerar outro revoga o anterior. Não envie documentos.</p><input aria-label="Link de solicitação" readOnly value={e.link} className={CAMPO}/></div>}
+ </div>;
 }
