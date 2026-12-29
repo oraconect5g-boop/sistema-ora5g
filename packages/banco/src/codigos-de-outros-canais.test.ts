@@ -4,7 +4,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comoUsuario, criarBanco, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -81,6 +81,70 @@ describe("códigos de outros canais (CAT-009)", () => {
     expect(await tentarLigar(dono, cat.aparelho, "shopee", "998877", "s".repeat(81))).toBe("22023");
     expect(await tentarLigar(dono, cat.aparelho, "rein", "12345", null, null)).toBe("22023");
     expect((await db.query("select count(*)::int as n from public.variante_codigos_externos")).rows[0]).toEqual({ n: 0 });
+  });
+
+  const EMBALAGEM = "select public.catalogo_ligar_embalagem($1,$2,$3,$4) as v";
+  const ligarEmbalagem = (s: Sessao, v: string, c: string) => valor<Ligado>(s, EMBALAGEM, [v,c,ids.lojaA,true]);
+
+  it("embalagem unitária: alias por rede, replay, principal e pack/turno/RBAC recusados", async () => {
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    const n = "0001234567890";
+    const primeiro = await ligarEmbalagem(dono,cat.capa,n);
+    expect(await ligarEmbalagem(dono,cat.capa,n)).toEqual({...primeiro,repetido:true});
+    expect((await ligarEmbalagem(dono,cat.capa,"7908125205801")).repetido).toBe(false);
+    expect(await errou(dono,EMBALAGEM,[cat.chip,n,ids.lojaA,true])).toBe("23505");
+    expect(await errou(dono,EMBALAGEM,[cat.capa,"7890000000011",ids.lojaA,true])).toBe("23505");
+    expect((await ligarEmbalagem(dono,cat.aparelho,"7890000000011")).repetido).toBe(false);
+    for(const ruim of ["1234567","123456789012345","ABC12345678"," 0001234567890","000 1234567890"]) expect(await errou(dono,EMBALAGEM,[cat.capa,ruim,ids.lojaA,true])).toBe("22023");
+    expect(await errou(dono,EMBALAGEM,[cat.capa,"7898202436627",ids.lojaA,false])).toBe("22023");
+    expect(await errou(dono,EMBALAGEM,[cat.recarga,"7898202436627",ids.lojaA,true])).toBe("P0002");
+    expect(await errou(dono,EMBALAGEM,[cat.capa,"7898202436627",ids.lojaB,true])).toBe("42501");
+    expect(await errou(await naLoja(ids.vendedorA,ids.lojaA),EMBALAGEM,[cat.capa,"7898202436627",ids.lojaA,true])).toBe("42501");
+    expect(await errou(await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg),EMBALAGEM,[cat.capa,"7898202436627",ids.lojaOutraOrg,true])).toBe("P0002");
+    expect(await tentarLigar(dono,cat.chip,"embalagem","7898202436627")).toBe("22023");
+    expect((await ligarEmbalagem(await naLoja(ids.administrador,ids.lojaA),cat.chip,"7898202436627")).repetido).toBe(false);
+    expect((await db.query("select codigo from public.variante_codigos_externos where id=$1",[primeiro.id])).rows).toEqual([{codigo:n}]);
+    expect(await erroDe(()=>db.exec(reversao("20261229170000_codigo_de_barras_da_embalagem.sql")))).toBe("55000");
+    expect(await valor(dono,DESLIGAR,[primeiro.id,"Teste desligar"])).toBe(true);
+    expect(await erroDe(()=>db.exec(reversao("20261229170000_codigo_de_barras_da_embalagem.sql")))).toBe("55000");
+  });
+
+  it("mesmo código em outra organização é permitido, mas desligamento não apaga fato", async () => {
+    const dono=await naLoja(ids.dono,ids.lojaA), outra=await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg);
+    const codigo="0000012345678";
+    const primeiro=await ligarEmbalagem(dono,cat.capa,codigo);
+    const produto=(await db.query<{id:string}>("insert into public.produtos(organizacao_id,tipo,nome,categoria_id) values($1,'acessorio','Produto fictício outra rede',$2) returning id",[ids.outraOrganizacao,cat.categoriaOutraOrg])).rows[0]!.id;
+    const variante=(await db.query<{id:string}>("insert into public.variantes(organizacao_id,produto_id,sku,nome,codigo_barras) values($1,$2,'OUTRA-FICTICIA','Outra variante',$3) returning id",[ids.outraOrganizacao,produto,codigo])).rows[0]!.id;
+    const outraLigacao=await valor<Ligado>(outra,EMBALAGEM,[variante,codigo,ids.lojaOutraOrg,true]);
+    expect(outraLigacao.repetido).toBe(false);
+    // Mesmo dono com vínculo nas duas redes não cadastra/desliga alias fora da organização do turno.
+    await db.query("insert into public.vinculos(usuario_id,organizacao_id,papel,escopo,inicio) values($1,$2,'dono','organizacao',now()-interval '1 day')",[ids.dono,ids.outraOrganizacao]);
+    expect(await errou(dono,EMBALAGEM,[variante,"0000012345680",ids.lojaA,true])).toBe("P0002");
+    expect(await errou(dono,DESLIGAR,[outraLigacao.id,"Teste outra rede"])).toBe("P0002");
+    expect(await valor(dono,DESLIGAR,[primeiro.id,"Teste desligar"])).toBe(true);
+    expect((await db.query("select count(*)::int as n from public.variante_codigos_externos where codigo=$1",[codigo])).rows).toEqual([{n:2}]);
+  });
+
+  it("reversão recusa até quando a única ligação foi desligada",async()=>{
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    const ligado=await ligarEmbalagem(dono,cat.capa,"0000012345679");
+    await valor(dono,DESLIGAR,[ligado.id,"Teste desligar"]);
+    expect(await erroDe(()=>db.exec(reversao("20261229170000_codigo_de_barras_da_embalagem.sql")))).toBe("55000");
+  });
+
+  it("cadastro e prévia de importação recusam alias ativo em outra variação; mesmo dono pode ter principal igual", async () => {
+    const dono=await naLoja(ids.dono,ids.lojaA), adm=await naLoja(ids.administrador,ids.lojaA);
+    const codigo="0009876543210";
+    await ligarEmbalagem(dono,cat.capa,codigo);
+    const salvar="select public.catalogo_salvar_variante($1,$2,$3,$4,null,null,$5,0,true,'Teste cadastro') as v";
+    expect(await errou(dono,salvar,[cat.produtoChip,cat.chip,"CHI-0001","Chip pré-pago",codigo])).toBe("23505");
+    expect(await errou(dono,salvar,[cat.produtoChip,null,"NOVA-FICTICIA","Nova variante",codigo])).toBe("23505");
+    const linhas=[{ numero:2,sku:"IMPORT-FICTICIO",nome:"Import fictício",produto:null,tipo:"acessorio",categoria:"Acessórios",marca:null,codigo_barras:codigo,cor:null,capacidade:null,preco:null,custo:null,erros:[] }];
+    const p=await valor<{id:string;totais:{erro:number}}>(adm,"select public.importacao_catalogo_previa($1,$2,$3,$4::jsonb,$5::jsonb) as v",[ids.organizacao,"ficticio.csv","b".repeat(64),JSON.stringify({sku:0,nome:1,preco:2}),JSON.stringify(linhas)]);
+    expect(p.totais.erro).toBe(1);
+    expect((await db.query("select erros from public.importacao_linhas where importacao_id=$1",[p.id])).rows).toEqual([{erros:["Código de barras já está no SKU ACE-0001"]}]);
+    expect(await errou(dono,"select public.importacao_aplicar($1,$2,$3)",[p.id,"Teste aplicar",1])).toBe("22023");
+    await valor(dono,salvar,[cat.produtoCapa,cat.capa,"ACE-0001","Capa de proteção",codigo]);
   });
 
   it("desligar só marca, com motivo, uma vez; depois o código pode ir para outra variação; nada muda nem se apaga por fora", async () => {

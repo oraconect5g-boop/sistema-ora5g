@@ -9998,6 +9998,10 @@ export type Database = {
         Args: { p_motivo: string; p_vinculo: string }
         Returns: boolean
       }
+      catalogo_ligar_embalagem: {
+        Args: { p_variante: string; p_codigo: string; p_unidade_esperada: string; p_unidade_vendavel: boolean }
+        Returns: Json
+      }
       catalogo_ligar_codigo: {
         Args: {
           p_canal: string

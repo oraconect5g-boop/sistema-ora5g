@@ -24,6 +24,7 @@ import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../
 import { avisoDaReservaAtendida } from "../../lib/loja/reserva";
 import { soltarReservasDoSiteVencidas } from "../../lib/loja/reservas-vencidas";
 import { buscarNoCatalogo, filtroDoIdentificador, identificadorDigitado, termoDaBusca } from "../../lib/catalogo/busca";
+import { codigoExatoDaEmbalagem, ehCodigoDeBarras, organizacaoDaUnidade } from "../../lib/catalogo/codigos";
 import { fotosDasVariantes } from "../../lib/catalogo/foto-da-variante";
 import { lerRestoDaRede } from "../../lib/estoque/rede";
 import { consultarTelaDoPdv } from "../../lib/vendas/pdv-tela";
@@ -66,7 +67,7 @@ OPCOES_DE_PAGAMENTO.splice(2, 0,
 // VEL-a (ORA-QUAL-010, ORA-POS-002): a tela abre com duas idas ao banco: a sessão, que já traz as permissões
 // (public.molde_da_sessao), e a tela inteira (public.pdv_tela: caixa, venda, carrinho e maquininhas). Antes eram até
 // nove idas seguidas. Só a busca de produto faz mais idas, e só quando há venda aberta e algo digitado.
-export default async function Vender({ searchParams }: { searchParams: Promise<{ q?: ValorDeParametro; erro?: ValorDeParametro; desconto?: ValorDeParametro; cancelada?: ValorDeParametro; os?: ValorDeParametro; reserva?: ValorDeParametro; anunciado?: ValorDeParametro; atual?: ValorDeParametro; pedido?: ValorDeParametro; pago?: ValorDeParametro; fechar?: ValorDeParametro; caixa?: ValorDeParametro }> }) {
+export default async function Vender({ searchParams }: { searchParams: Promise<{ q?: ValorDeParametro; leitura?: ValorDeParametro; erro?: ValorDeParametro; desconto?: ValorDeParametro; cancelada?: ValorDeParametro; os?: ValorDeParametro; reserva?: ValorDeParametro; anunciado?: ValorDeParametro; atual?: ValorDeParametro; pedido?: ValorDeParametro; pago?: ValorDeParametro; fechar?: ValorDeParametro; caixa?: ValorDeParametro }> }) {
   const parametros = await searchParams;
   const erro = chaveDoCatalogo(ERROS_DA_VENDA, parametros.erro);
   const busca = termoDaBusca(textoDoParametro(parametros.q)).slice(0, 40);
@@ -89,6 +90,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   // Busca igual à do catálogo e do estoque (lib/catalogo/busca.ts): pelo nome do produto, nome da
   // variação ou SKU, ou direto pelo IMEI, segundo IMEI ou ICCID do item desta loja.
   const numero = busca ? identificadorDigitado(busca) : null;
+  const codigoLido = textoDoParametro(parametros.leitura) === "1" && ehCodigoDeBarras(textoDoParametro(parametros.q)) ? busca : null;
   // 1ª ida: a tela inteira numa leitura (lib/vendas/pdv-tela.ts). Junto, o que não depende dela: soltar as reservas
   // do site vencidas (ONLINE-b: o aparelho volta livre antes de a tela ler o estoque, mais abaixo) e achar no
   // catálogo o que foi digitado (a busca do catálogo olha o que está em estoque, que a reserva não muda).
@@ -97,15 +99,16 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   // A coluna Código da REIN entra como SKU de quatro dígitos. O acerto exato não pode sumir no limite das
   // correspondências parciais; a leitura exata sai na mesma rodada e mantém o código como texto (inclusive zeros).
   const colunasDaVariante = "id, sku, nome, produto_id, produtos(nome, tipo)";
-  const [tela, , achados, pixLido, cartaoLido, porCodigoExato] = await Promise.all([
+  const [tela, , achados, pixLido, cartaoLido, porCodigoExato, embalagem] = await Promise.all([
     consultarTelaDoPdv(supabase),
     soltarReservasDoSiteVencidas(supabase),
-    busca && !numero ? buscarNoCatalogo(supabase, busca, { limite: 40 }) : Promise.resolve(null),
+    busca && !numero && !codigoLido ? buscarNoCatalogo(supabase, busca, { limite: 40 }) : Promise.resolve(null),
     (async () => await supabase.rpc("caixa_pix_da_venda", {}))(),
     (async () => await supabase.rpc("caixa_cartao_da_venda", {}))(),
     /^\d{4}$/.test(busca)
       ? supabase.from("variantes").select(colunasDaVariante).eq("ativa", true).eq("sku", busca).limit(8)
       : Promise.resolve({ data: [], error: null }),
+    codigoLido ? organizacaoDaUnidade(supabase, unidade).then(org => codigoExatoDaEmbalagem(supabase, org, codigoLido)) : Promise.resolve(null),
   ]);
   const { caixa, venda, itens, terminais } = tela;
   // T3c (ORA-PAY-006): fechar o caixa sem sair do Vender. Só com fechar=1 (o link "Fechar o caixa") e o caixa aberto, uma ida a
@@ -124,8 +127,9 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   const porNumero = procurar && numero
     ? await supabase.from("itens_serializados").select("id, variante_id, imei, iccid, situacao, variantes(id, sku, nome, produto_id, produtos(nome, tipo))").or(filtroDoIdentificador(numero)).eq("unidade_id", unidade).limit(1)
     : { data: [], error: null };
-  const porNome = procurar && achados?.variantes.length
-    ? await supabase.from("variantes").select(colunasDaVariante).in("id", achados.variantes).order("sku").limit(8)
+  const idsDaBusca = embalagem?.estado === "encontrado" ? [embalagem.variante.id] : (achados?.variantes ?? []);
+  const porNome = procurar && idsDaBusca.length
+    ? await supabase.from("variantes").select(colunasDaVariante).in("id", idsDaBusca).order("sku").limit(8)
     : { data: [], error: null };
   if (porNumero.error || porNome.error || (procurar && porCodigoExato.error)) throw new FalhaDoServico("busca");
   // Sem a leitura do Pix, o caixa segue sem ele (a conclusão no banco põe o pago de qualquer jeito); a venda lida tem de ser a
@@ -266,10 +270,20 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                 zero, a linha nunca quebrava e, a 360 px, o campo do IMEI ficava com uns 55 px. */}
             <Form action="/vender" prefetch={false} className="flex flex-wrap items-end gap-2" role="search">
               <label className="min-w-0 grow basis-56 text-sm font-medium">Produto, código ou IMEI/ICCID<input key={busca} id="busca-pdv" name="q" defaultValue={busca} className={campo} autoComplete="off" placeholder="Ex.: Galaxy, 0042, código de barras ou IMEI completo" /></label>
-              <LerCodigo alvo="busca-pdv" />
+              <input type="hidden" id="scanner-pdv" name="leitura" defaultValue="" />
+              <LerCodigo alvo="busca-pdv" marcador="scanner-pdv" />
               <Botao type="submit" enquanto="Buscando…"><ScanLine aria-hidden className="size-4" /> Buscar</Botao>
             </Form>
-            {busca && resultados.length === 0 && <p className="mt-3 text-sm text-suave">Nada encontrado nesta loja.</p>}
+            {busca && resultados.length === 0 && (embalagem?.estado === "ausente" ? (
+              <Aviso tom="aviso" className="mt-3">
+                {`O código ${busca} não está ligado a nenhum produto desta rede. Busque pelo nome para vender agora. `}
+                {permissoes.has("catalogo.gerir")
+                  ? <Link href={`/produtos/codigo?codigo=${busca}`} prefetch={false} className="inline-flex min-h-11 items-center font-semibold text-acao">Ligar a um produto</Link>
+                  : "O dono ou o administrador pode ligar o código."}
+              </Aviso>
+            ) : embalagem?.estado === "conflito" ? <Aviso tom="perigo" className="mt-3">Código em conflito. Não venda pelo código até resolver o cadastro.</Aviso>
+              : embalagem?.estado === "inativo" ? <Aviso tom="aviso" className="mt-3">Código cadastrado, mas a variação não é vendável nesta rede.</Aviso>
+              : <p className="mt-3 text-sm text-suave">Nada encontrado nesta loja.</p>)}
             <ul className="mt-3 space-y-3">
               {[...new Set(resultados)].map((id) => {
                 const v = variante(id);

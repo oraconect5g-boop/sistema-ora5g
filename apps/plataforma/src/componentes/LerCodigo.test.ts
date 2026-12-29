@@ -21,7 +21,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function preparar(detector: unknown, transferencia = false) {
+function preparar(detector: unknown, transferencia = false, marcador?: string) {
   class AreaDeTexto {}
   const campo = Object.assign(transferencia ? new AreaDeTexto() : {}, {
     value: "anterior", dispatchEvent: vi.fn(), form: { requestSubmit: vi.fn() },
@@ -31,9 +31,10 @@ function preparar(detector: unknown, transferencia = false) {
   vi.stubGlobal("BarcodeDetector", detector);
   vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
   vi.stubGlobal("HTMLTextAreaElement", AreaDeTexto);
-  vi.stubGlobal("document", { getElementById: (id: string) => id === "campo" ? campo : null });
-  LerCodigo({ alvo: "campo", enviar: !transferencia, identificador: transferencia });
-  return { campo, getUserMedia, stop };
+  const origem = { value: "" };
+  vi.stubGlobal("document", { getElementById: (id: string) => id === "campo" ? campo : id === marcador ? origem : null });
+  LerCodigo({ alvo: "campo", enviar: !transferencia, identificador: transferencia, marcador });
+  return { campo, getUserMedia, stop, origem };
 }
 
 it("a câmera usa o diálogo nativo compartilhado e seu fechamento encerra a leitura", () => {
@@ -189,4 +190,13 @@ it("ignora a falha da leitura em curso depois de fechar o diálogo", async () =>
   expect(tela.aviso).not.toHaveBeenCalled();
   expect(campo.form.requestSubmit).not.toHaveBeenCalled();
   expect(stop).toHaveBeenCalledOnce();
+});
+
+it("marca a busca da câmera antes do único submit, sem alterar zero inicial", async () => {
+  const { campo, origem } = preparar(class { async detect() { return [{ rawValue:"0001234567890" }]; } }, false, "scanner");
+  campo.form.requestSubmit.mockImplementation(() => { expect(origem.value).toBe("1"); expect(campo.value).toBe("0001234567890"); });
+  const fechar = tela.efeito();
+  await setImmediate();
+  expect(campo.form.requestSubmit).toHaveBeenCalledTimes(1);
+  fechar?.();
 });

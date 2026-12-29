@@ -389,6 +389,9 @@ const CASOS: Record<string, Caso> = {
   "catalogo_ligar_codigo(uuid,text,text,text,text)": {
     A: () => ["select public.catalogo_ligar_codigo($1, 'rein', $2, null, 'Tentativa')", [cat.capa, `ATAQUE-${++contador}`]], semPermissao: true,
   },
+  "catalogo_ligar_embalagem(uuid,text,uuid,boolean)": {
+    A: () => ["select public.catalogo_ligar_embalagem($1,$2,$3,true)", [cat.capa, "0001234567890", ids.lojaA]], semPermissao: true,
+  },
   "catalogo_desligar_codigo(uuid,text)": { A: () => ["select public.catalogo_desligar_codigo($1, 'Tentativa')", [alvo.codigoCanal]], semPermissao: true },
   // Correção do custo (CAT-008b): catalogo.gerir e custo.ver na rede; o vendedor da loja A é recusado.
   "custo_corrigir(uuid,bigint,text)": { A: () => ["select public.custo_corrigir($1, 1234, 'Tentativa')", [cat.capa]], semPermissao: true },
@@ -1887,7 +1890,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(345); // + quatro funções autenticadas do Pix mensal Connect; + avaria_baixar: baixa definitiva J07/J08 (Dono).
+    expect(expostas).toHaveLength(346); // + catalogo_ligar_embalagem: confirmação de unidade vendável e loja do turno.
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

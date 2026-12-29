@@ -4,16 +4,54 @@
 // (packages/banco/src/codigos-de-outros-canais.test.ts); aqui só se lê, com leitura estrita.
 // Num banco sem a tabela (migration ainda não aplicada), a leitura devolve nulo e a tela não mostra o bloco.
 import { ehUuid } from "../acesso/regras";
-import type { obterSessao } from "../acesso/sessao";
+import { FalhaDoServico, type obterSessao } from "../acesso/sessao";
 import { lerPorIds } from "../leitura-completa";
 import { motivoDoCadastro, type ErroDoCadastro } from "./cadastro";
 
 type Cliente = Awaited<ReturnType<typeof obterSessao>>["supabase"];
 
-/** A lista fechada do banco (canal novo é migration). DEC-U13: Mercado Livre, Shopee e TikTok Shop. */
-export const CANAIS = { rein: "Rein", site: "Site", mercado_livre: "Mercado Livre", shopee: "Shopee", tiktok_shop: "TikTok Shop" } as const;
+/** A lista fechada do banco (canal novo é migration). DEC-U13: Mercado Livre, Shopee e TikTok Shop. "embalagem": o código de
+ *  barras lido na embalagem; a mesma variação pode ter vários (capinhas e películas de fornecedores diferentes). */
+export const CANAIS = { rein: "Rein", site: "Site", mercado_livre: "Mercado Livre", shopee: "Shopee", tiktok_shop: "TikTok Shop", embalagem: "Código de barras" } as const;
 export type Canal = keyof typeof CANAIS;
 export const ehCanal = (v: unknown): v is Canal => typeof v === "string" && Object.hasOwn(CANAIS, v);
+
+/** O que a câmera ou o leitor traz de uma embalagem: de 8 a 14 dígitos (a mesma regra do banco). */
+export const ehCodigoDeBarras = (v: unknown): v is string => typeof v === "string" && /^\d{8,14}$/.test(v);
+
+export async function organizacaoDaUnidade(supabase: Cliente, unidade: string) {
+  const r = await supabase.from("unidades").select("organizacao_id").eq("id", unidade).limit(2);
+  if (r.error || r.data.length !== 1 || !ehUuid(r.data[0]?.organizacao_id)) throw new FalhaDoServico("codigo_de_barras");
+  return r.data[0].organizacao_id;
+}
+
+const COLUNAS_EXATAS = "id, sku, nome, codigo_barras, ativa, produtos(ativo,tipo,reservado_para,categorias(peca_de_assistencia))";
+export const COLUNAS_DA_EMBALAGEM = COLUNAS_EXATAS;
+export type VarianteDaEmbalagem = {
+  id: string; sku: string; nome: string; codigo_barras: string | null; ativa: boolean;
+  produtos: { ativo: boolean; tipo: string; reservado_para: string | null; categorias: { peca_de_assistencia: boolean } | null } | null;
+};
+export const podeLigarEmbalagem = (v: VarianteDaEmbalagem) => v.ativa && v.produtos?.ativo === true &&
+  ["aparelho", "chip", "acessorio"].includes(v.produtos.tipo) && v.produtos.reservado_para !== "ordem_de_servico" &&
+  v.produtos.categorias?.peca_de_assistencia === false;
+
+export async function codigoExatoDaEmbalagem(supabase: Cliente, organizacao: string, codigo: string): Promise<
+  { estado: "ausente" | "conflito" } | { estado: "encontrado" | "inativo"; variante: VarianteDaEmbalagem }> {
+  if (!ehCodigoDeBarras(codigo)) throw new FalhaDoServico("codigo_de_barras");
+  const [principal, alias] = await Promise.all([
+    supabase.from("variantes").select("id").eq("organizacao_id", organizacao).eq("codigo_barras", codigo).limit(2),
+    supabase.from("variante_codigos_externos").select("variante_id").eq("organizacao_id", organizacao)
+      .eq("canal", "embalagem").eq("codigo", codigo).is("desligado_em", null).limit(2),
+  ]);
+  if (principal.error || alias.error) throw new FalhaDoServico("codigo_de_barras");
+  const ids = [...new Set([...principal.data.map(v => v.id), ...alias.data.map(v => v.variante_id)])];
+  if (ids.length === 0) return { estado: "ausente" };
+  if (ids.length > 1) return { estado: "conflito" };
+  const r = await supabase.from("variantes").select(COLUNAS_EXATAS).eq("organizacao_id", organizacao).in("id", ids);
+  if (r.error || r.data.length !== 1) throw new FalhaDoServico("codigo_de_barras");
+  const variante = r.data[0] as unknown as VarianteDaEmbalagem;
+  return { estado: podeLigarEmbalagem(variante) ? "encontrado" : "inativo", variante };
+}
 
 export type CodigoDoCanal = { id: string; variante: string; canal: Canal; codigo: string; skuNoCanal: string | null };
 
@@ -62,7 +100,7 @@ export type DadosDoCodigo = { variante: string; canal: Canal; codigo: string; sk
 /** O formulário de ligar um código (o banco confere de novo e decide o resto). */
 export function validarCodigoDoCanal(c: Record<string, unknown>): { ok: true; dados: DadosDoCodigo } | { ok: false; erro: ErroDoCadastro } {
   if (!ehUuid(c.variante)) return { ok: false, erro: "dados" };
-  if (!ehCanal(c.canal)) return { ok: false, erro: "canal" };
+  if (!ehCanal(c.canal) || c.canal === "embalagem") return { ok: false, erro: "canal" };
   const codigo = typeof c.codigo === "string" ? c.codigo.trim() : "";
   if (codigo.length < 1 || codigo.length > 80 || /[\s\p{Cc}]/u.test(codigo)) return { ok: false, erro: "codigo_canal" };
   const sku = typeof c.sku_no_canal === "string" ? c.sku_no_canal.trim().replace(/\s+/g, " ") : "";

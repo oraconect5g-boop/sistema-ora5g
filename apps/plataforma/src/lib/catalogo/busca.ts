@@ -25,30 +25,36 @@ export function digitosParaBusca(termo: string): string | null {
  * leva todas as variações dele. "ativos": catálogo e PDV só mostram o que está à venda; o estoque mostra também
  * variação desativada que ainda tem saldo. Num banco sem a tabela dos códigos, a busca segue sem eles.
  */
-export async function buscarNoCatalogo(supabase: Cliente, termo: string, opcoes: { limite?: number; ativos?: boolean; unidadeDosImeis?: string | null } = {}) {
+export async function buscarNoCatalogo(supabase: Cliente, termo: string, opcoes: { limite?: number; ativos?: boolean; unidadeDosImeis?: string | null; organizacao?: string } = {}) {
   const limite = opcoes.limite ?? 200;
   const ativos = opcoes.ativos ?? true;
   if (!termo) return { produtos: [] as string[], variantes: [] as string[], cortada: false };
   const padrao = `%${termo}%`;
   const digitos = digitosParaBusca(termo);
   const produtos = supabase.from("produtos").select("id");
+  if (opcoes.organizacao) produtos.eq("organizacao_id", opcoes.organizacao);
   const porSku = supabase.from("variantes").select("id, produto_id");
   const porNome = supabase.from("variantes").select("id, produto_id");
   const porCodigoDeBarras = supabase.from("variantes").select("id, produto_id");
+  if (opcoes.organizacao) for (const consulta of [porSku, porNome, porCodigoDeBarras]) consulta.eq("organizacao_id", opcoes.organizacao);
+  const codigos = supabase.from("variante_codigos_externos").select("variante_id").is("desligado_em", null);
+  const marcasDaBusca = supabase.from("marcas").select("id");
+  if (opcoes.organizacao) { codigos.eq("organizacao_id", opcoes.organizacao); marcasDaBusca.eq("organizacao_id", opcoes.organizacao); }
   const nenhum = { data: [] as { id: string; produto_id: string }[], error: null };
   const nenhumItem = { data: [] as { variante_id: string }[], error: null };
   // Catálogo passa a loja autorizada, ou null para desligar apenas o sufixo. Os demais consumidores mantêm seu contrato.
   const buscaDosImeis = digitos && opcoes.unidadeDosImeis !== null
     ? supabase.from("itens_serializados").select("variante_id").eq("em_estoque", true).or(`imei.like.*${digitos},imei2.like.*${digitos}`)
     : null;
+  if (opcoes.organizacao && buscaDosImeis) buscaDosImeis.eq("organizacao_id", opcoes.organizacao);
   const imeisDaBusca = buscaDosImeis && typeof opcoes.unidadeDosImeis === "string"
     ? buscaDosImeis.eq("unidade_id", opcoes.unidadeDosImeis) : buscaDosImeis;
   const [pelosProdutos, pelosSkus, pelosNomes, pelosCodigos, pelasMarcas, pelosCodigosDeBarras, pelosImeis] = await Promise.all([
     (ativos ? produtos.eq("ativo", true) : produtos).ilike("nome", padrao).limit(limite),
     (ativos ? porSku.eq("ativa", true) : porSku).ilike("sku", padrao).limit(limite),
     (ativos ? porNome.eq("ativa", true) : porNome).ilike("nome", padrao).limit(limite),
-    supabase.from("variante_codigos_externos").select("variante_id").is("desligado_em", null).ilike("codigo", padrao).limit(limite),
-    supabase.from("marcas").select("id").ilike("nome", padrao).limit(limite),
+    codigos.ilike("codigo", padrao).limit(limite),
+    marcasDaBusca.ilike("nome", padrao).limit(limite),
     digitos ? (ativos ? porCodigoDeBarras.eq("ativa", true) : porCodigoDeBarras).ilike("codigo_barras", `%${digitos}%`).limit(limite) : nenhum,
     imeisDaBusca ? imeisDaBusca.limit(limite) : nenhumItem,
   ]);
@@ -58,13 +64,19 @@ export async function buscarNoCatalogo(supabase: Cliente, termo: string, opcoes:
   const semCodigos = pelosCodigos.error !== null && SEM_TABELA.has(pelosCodigos.error.code ?? "");
   if (pelosCodigos.error && !semCodigos) throw new FalhaDoServico("busca_codigos");
   const marcas = pelasMarcas.data.map((m) => m.id);
+  const porMarca = supabase.from("produtos").select("id");
+  if (opcoes.organizacao) porMarca.eq("organizacao_id", opcoes.organizacao);
   const produtosDasMarcas = marcas.length
-    ? await (ativos ? supabase.from("produtos").select("id").eq("ativo", true) : supabase.from("produtos").select("id")).in("marca_id", marcas).limit(limite)
+    ? await (ativos ? porMarca.eq("ativo", true) : porMarca).in("marca_id", marcas).limit(limite)
     : { data: [] as { id: string }[], error: null };
   if (produtosDasMarcas.error) throw new FalhaDoServico("busca_marcas");
   const produtosPeloNome = unicos([...pelosProdutos.data.map((p) => p.id), ...produtosDasMarcas.data.map((p) => p.id)]);
   const variantesPeloCodigo = unicos([...(semCodigos ? [] : (pelosCodigos.data ?? []).map((c) => c.variante_id)), ...pelosImeis.data.map((i) => i.variante_id)]);
-  const variantesDe = () => (ativos ? supabase.from("variantes").select("id, produto_id").eq("ativa", true) : supabase.from("variantes").select("id, produto_id"));
+  const variantesDe = () => {
+    const consulta = supabase.from("variantes").select("id, produto_id");
+    if (opcoes.organizacao) consulta.eq("organizacao_id", opcoes.organizacao);
+    return ativos ? consulta.eq("ativa", true) : consulta;
+  };
   const [dosProdutos, dosCodigos] = await Promise.all([
     produtosPeloNome.length ? variantesDe().in("produto_id", produtosPeloNome).limit(limite) : nenhum,
     variantesPeloCodigo.length ? variantesDe().in("id", variantesPeloCodigo).limit(limite) : nenhum,

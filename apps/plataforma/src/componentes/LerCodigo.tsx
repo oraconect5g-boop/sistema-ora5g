@@ -22,7 +22,7 @@ const FORMATOS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "i
 const construtor = () => (globalThis as unknown as { BarcodeDetector?: ConstrutorDeDetector }).BarcodeDetector;
 const SEM_SUPORTE = "Este aparelho não lê código pela câmera no navegador. Digite o número ou use um leitor USB/Bluetooth.";
 
-export function LerCodigo({ alvo, enviar = true, identificador = false }: { alvo: string; enviar?: boolean; identificador?: boolean }) {
+export function LerCodigo({ alvo, enviar = true, identificador = false, marcador }: { alvo: string; enviar?: boolean; identificador?: boolean; marcador?: string }) {
   const [aberto, setAberto] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -77,6 +77,8 @@ export function LerCodigo({ alvo, enviar = true, identificador = false }: { alvo
             if (campo) {
               campo.value = campo instanceof HTMLTextAreaElement && campo.value ? `${campo.value}\n${lido}` : lido;
               campo.dispatchEvent(new Event("input", { bubbles: true }));
+              const origem = marcador ? document.getElementById(marcador) as HTMLInputElement | null : null;
+              if (origem) origem.value = "1";
               if (enviar) campo.form?.requestSubmit();
             }
             setAberto(false);
@@ -89,7 +91,7 @@ export function LerCodigo({ alvo, enviar = true, identificador = false }: { alvo
       }
     })();
     return () => { ativo = false; fluxo?.getTracks().forEach((t) => t.stop()); };
-  }, [aberto, aviso, alvo, enviar, identificador]);
+  }, [aberto, aviso, alvo, enviar, identificador, marcador]);
 
   return (
     <>
