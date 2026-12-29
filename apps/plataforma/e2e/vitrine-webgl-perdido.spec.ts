@@ -1,4 +1,25 @@
-import { expect, test } from "@playwright/test";
+import { createHash } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+
+async function conferirGloboParado(page: Page) {
+  const parado = page.locator(".ora-globo-static");
+  await expect(parado).toBeVisible();
+  await expect(parado.locator("svg.ora-globo-pontos circle")).toHaveCount(60);
+  const { largura, altura, fundo } = await parado.evaluate(async (el) => {
+    const fundo = getComputedStyle(el, "::before").backgroundImage;
+    const imagem = new Image();
+    imagem.src = "/vitrine/texturas/globo-parado.webp";
+    await imagem.decode();
+    return { largura: imagem.naturalWidth, altura: imagem.naturalHeight, fundo };
+  });
+  expect(fundo).toContain("/vitrine/texturas/globo-parado.webp");
+  expect([largura, altura]).toEqual([1024, 1024]);
+  const resposta = await page.request.get("/vitrine/texturas/globo-parado.webp");
+  expect(resposta.ok()).toBe(true);
+  expect(createHash("sha256").update(await resposta.body()).digest("hex"))
+    .toBe("49aa4621adb65d634c822389d23d6e319fcf669228fe84e6567f4abc36fa3494");
+}
+
 
 // Os pedidos das texturas por aparelho (2048 no projeto de celular, 4096 no de computador) são medidos na regressão
 // final, nos projetos do playwright.config; aqui fica que é um só tamanho e nenhum com movimento reduzido.
@@ -31,7 +52,7 @@ test("WebGL perdido depois de pronto: volta o globo parado, o sinal acende e o C
 
   await expect(site).not.toHaveClass(/ora-webgl/);
   await expect(page.locator("canvas.globo")).not.toHaveClass(/is-pronto/);
-  await expect(page.locator(".ora-globo-static")).toBeVisible();
+  await conferirGloboParado(page);
   await expect(page.locator(".ponto-voo")).not.toHaveClass(/is-voando/);
   await expect(page.locator("[data-ora-luz]")).toHaveClass(/pousado/);
 
@@ -57,7 +78,7 @@ test("relevo do globo falha com WebGL ativo: fica o globo parado, sem voo, e o C
   await expect(page.locator("[data-ora-luz]")).toHaveClass(/pousado/);
   await expect(site).not.toHaveClass(/ora-webgl/);
   await expect(page.locator("canvas.globo")).not.toHaveClass(/is-pronto/);
-  await expect(page.locator(".ora-globo-static")).toBeVisible();
+  await conferirGloboParado(page);
   await expect(page.locator(".ponto-voo")).not.toHaveClass(/is-voando/);
   const tamanhos = new Set(texturas.map((t) => /-(\d+)\.webp$/.exec(t)?.[1]));
   expect(tamanhos.size, texturas.join(", ")).toBe(1);
@@ -74,7 +95,27 @@ test("movimento reduzido: nenhuma textura do globo é pedida", async ({ page }) 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.locator(".ora-site")).toHaveClass(/reduzido/);
-  await expect(page.locator(".ora-globo-static")).toBeVisible();
+  await conferirGloboParado(page);
   await page.waitForTimeout(1500);
+  expect(texturas).toEqual([]);
+});
+
+test("sem WebGL 2: usa a imagem fiel, conserva os pontos e não baixa texturas", async ({ page }) => {
+  const texturas: string[] = [];
+  page.on("request", (r) => { if (/\/vitrine\/texturas\/terra-/.test(r.url())) texturas.push(r.url()); });
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      value: function (this: HTMLCanvasElement, tipo: string, ...args: unknown[]) {
+        if (tipo === "webgl2") return null;
+        return Reflect.apply(getContext, this, [tipo, ...args]);
+      },
+    });
+  });
+  await page.goto("/");
+  await expect(page.locator(".ora-site")).toHaveClass(/ora-vivo/);
+  await expect(page.locator(".ora-site")).not.toHaveClass(/ora-webgl/);
+  await conferirGloboParado(page);
+  await expect(page.locator("[data-ora-luz]")).toHaveClass(/pousado/);
   expect(texturas).toEqual([]);
 });
