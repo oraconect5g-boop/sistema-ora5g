@@ -63,6 +63,12 @@ describe("auditoria real: nomes legíveis", () => {
     expect(nomeDaAcao("estoque.item_reentrada")).toBe("Aparelho ou chip voltou ao estoque por reentrada");
   });
 
+  it("cadastro patrimonial MDM não se apresenta como inscrição ou controle remoto", () => {
+    expect(nomeDaAcao("mdm.ativo_registrado")).toBe("Registrou patrimônio corporativo para MDM (inscrição não verificada)");
+    expect(nomeDoAlvo("mdm_ativo")).toBe("Patrimônio corporativo MDM");
+    expect(nomeDaOrigem("mdm_registrar_ativo")).toBe("no cadastro patrimonial MDM");
+  });
+
   it("código desconhecido aparece como veio; nome herdado de objeto não vira texto", () => {
     expect(nomeDaAcao("algo.novo")).toBe("algo.novo");
     expect(nomeDaAcao("constructor.criado")).toBe("constructor.criado");

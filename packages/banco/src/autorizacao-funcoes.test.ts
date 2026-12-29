@@ -412,6 +412,12 @@ const CASOS: Record<string, Caso> = {
     outroVendedor: true,
   },
   "assinaturas_do_cliente(uuid)": { leitura: true, A: () => ["select public.assinaturas_do_cliente($1) as v", [alvo.clienteA]] },
+  // MDM-F1: cadastro patrimonial apenas do dono na unidade esperada. Nenhum ataque grava ou audita cadastro.
+  "mdm_registrar_ativo(text,text,text,boolean,text,uuid)": {
+    A: () => ["select public.mdm_registrar_ativo($1,$2,$3,true,$4,$5)", ["PATRIMONIO-FICTICIO-A","android","TERMO-FICTICIO",randomUUID(),ids.lojaA]],
+    B: () => ["select public.mdm_registrar_ativo($1,$2,$3,true,$4,$5)", ["PATRIMONIO-FICTICIO-B","apple","TERMO-FICTICIO",randomUUID(),ids.lojaB]],
+    semPermissao: true,
+  },
   // LOC-a: a locação de aparelhos. Planos só do dono (o vendedor da loja A é o "sem permissão"); a proposta e a entrega de
   // quem vende na loja do turno; a baixa, o desfazer, a devolução e a carteira da gerência (o vendedor é recusado). Os
   // contratos do mundo são do vendedorAB, um em proposta e um entregue em cada loja.
@@ -1842,7 +1848,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(339); // + 2 da carteira Mercado Pago (S3, 26/12): carteira_registrar e carteira_saldo
+    expect(expostas).toHaveLength(340); // + 1 de MDM-F1: mdm_registrar_ativo (cadastro corporativo auditado).
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

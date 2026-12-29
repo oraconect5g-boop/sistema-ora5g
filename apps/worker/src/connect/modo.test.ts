@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
-import { conferirLoteRecargas, modoConnect } from "./modo.ts";
+import { conferirLoteRecargas, ehConsultaExataDaRecarga, modoConnect, reconsultarRecargasReservadas, requisitosReconsultaRecargas } from "./modo.ts";
+import type { OperacaoParaConsultar, PedidoNogle } from "@ora5g/dominio/nogle";
+import type { BancoConnect, Nogle } from "./processar.ts";
 
 describe("opções do processador da Nogle", () => {
   it("somente a rotina sem parâmetros faz envio normal", () => {
@@ -29,4 +31,72 @@ it("reconsulta limitada exige quantidade e a mesma lista de recargas",()=>{
   expect(conferirLoteRecargas(["a","b"],1,lote)).toBe(false);
   expect(conferirLoteRecargas(["a","a"],2,lote)).toBe(false);
   expect(conferirLoteRecargas(["a","c"],2,lote)).toBe(false);
+});
+
+describe("reconsulta restrita das recargas por UUID", () => {
+  const lotes = Array.from({ length: 9 }, (_, i): OperacaoParaConsultar => ({
+    operacao_id: `10000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+    tipo: "recarga", situacao: "aguardando_operadora", iccid: null, linha: null,
+    linha_doadora: null, id_externo: null, data_cadastro_externa: null, metodo_pagamento: null,
+    uuid_externo: `abcdefab-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+  }));
+  const hash = createHash("sha256").update(lotes.map(op => op.operacao_id).sort().join(",")).digest("hex");
+  function falsos() {
+    const chamar = vi.fn<Nogle["chamar"]>(async pedido => ({
+      tipo: "resposta", status: 200, corpo: { status: true, uuid: pedido.corpo.uuid, data_pagamento: "2026-12-27 12:00:00" },
+    }));
+    const registrarConsulta = vi.fn<BancoConnect["registrarConsulta"]>(async () => "confirmada");
+    const reivindicarEnvios = vi.fn(async () => { throw new Error("envio não permitido"); });
+    const registrarEnvio = vi.fn(async () => { throw new Error("envio não permitido"); });
+    const operacoesAConsultar = vi.fn(async () => { throw new Error("nova reserva não permitida"); });
+    // As outras funções não são necessárias ao modo restrito e não são chamadas.
+    const banco = { registrarConsulta, reivindicarEnvios, registrarEnvio, operacoesAConsultar, registrarMaterialEsim: vi.fn() } as unknown as BancoConnect;
+    return { banco, chamar, registrarConsulta, reivindicarEnvios, registrarEnvio, operacoesAConsultar };
+  }
+  it("recusa qualquer configuração incompleta antes de reservar", () => {
+    expect(requisitosReconsultaRecargas(["recarga"], "documentado", "habilitada")).toEqual([]);
+    expect(requisitosReconsultaRecargas(["ativacao"], "documentado", "habilitada")).toContain("recarga não habilitada");
+    expect(requisitosReconsultaRecargas(["recarga"], "", "habilitada")).toContain("GET com corpo não habilitado");
+    for (const flag of ["", "desligada", "HABILITADA", "true"]) {
+      expect(requisitosReconsultaRecargas(["recarga"], "documentado", flag)).toContain("consulta de pagamento não habilitada");
+    }
+  });
+  it("admite somente GET de pagamento, tipo ATIVREC e UUID exato; não admite histórico nem POST", () => {
+    const uuid = lotes[0]!.uuid_externo!;
+    const pedido: PedidoNogle = { metodo: "GET", caminho: "/consultaPagamento", corpo: { tipo: "ATIVREC", uuid } };
+    expect(ehConsultaExataDaRecarga(pedido, uuid)).toBe(true);
+    for (const outro of [
+      { ...pedido, metodo: "POST" as const }, { ...pedido, caminho: "/linhas/historico" },
+      { ...pedido, corpo: { tipo: "OUTRO", uuid } }, { ...pedido, corpo: { tipo: "ATIVREC", uuid: lotes[1]!.uuid_externo } },
+      { ...pedido, corpo: { tipo: "ATIVREC", uuid, outro: true } }, null,
+    ]) expect(ehConsultaExataDaRecarga(outro, uuid)).toBe(false);
+  });
+  it("consulta nove UUIDs distintos uma vez, somente GET, sem reservar de novo ou enviar recarga", async () => {
+    const s = falsos();
+    const resumo = await reconsultarRecargasReservadas(s.banco, { chamar: s.chamar }, lotes, 9, hash);
+    expect(resumo).toMatchObject({ consultadas: 9, confirmadas: 9, bloqueadas: 0, falhas: 0 });
+    expect(s.chamar.mock.calls.map(([p]) => p)).toEqual(lotes.map(op => ({
+      metodo: "GET", caminho: "/consultaPagamento", corpo: { tipo: "ATIVREC", uuid: op.uuid_externo },
+    })));
+    expect(s.registrarConsulta).toHaveBeenCalledTimes(9);
+    expect(s.reivindicarEnvios).not.toHaveBeenCalled();
+    expect(s.registrarEnvio).not.toHaveBeenCalled();
+    expect(s.operacoesAConsultar).not.toHaveBeenCalled();
+  });
+  it("recusa o lote inteiro antes de qualquer chamada se qualquer UUID, ID, estado ou tipo divergir", async () => {
+    const ruins: Partial<OperacaoParaConsultar>[] = [
+      { uuid_externo: null }, { uuid_externo: "" }, { uuid_externo: "invalido" },
+      { uuid_externo: lotes[0]!.uuid_externo!.toUpperCase() },
+      { operacao_id: lotes[0]!.operacao_id }, { operacao_id: "10000000-0000-4000-8000-000000000010" },
+      { situacao: "resultado_desconhecido" }, { tipo: "ativacao" },
+    ];
+    for (const ruim of ruins) {
+      const s = falsos();
+      const invalido = [...lotes.slice(0, 8), { ...lotes[8]!, ...ruim }];
+      await expect(reconsultarRecargasReservadas(s.banco, { chamar: s.chamar }, invalido, 9, hash)).rejects.toThrow();
+      expect(s.chamar).not.toHaveBeenCalled();
+      expect(s.registrarConsulta).not.toHaveBeenCalled();
+      expect(s.reivindicarEnvios).not.toHaveBeenCalled();
+    }
+  });
 });

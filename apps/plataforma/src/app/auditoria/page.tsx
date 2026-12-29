@@ -7,7 +7,7 @@ import { Aviso, Cartao, EstadoVazio, FiltroSegmentado, Selo, TituloPagina } from
 import { permite } from "../../lib/acesso/molde";
 import { nomesDaEquipe } from "../../lib/acesso/nomes";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
-import { acaoDeAlerta, nomeDaAcao, nomeDaOrigem, nomeDoAlvo, ORDEM_DOS_PERIODOS_DA_AUDITORIA, PERIODOS_DA_AUDITORIA } from "../../lib/auditoria/regras";
+import { ACESSOS_DA_AUDITORIA, ACAO_SELECAO_DA_LOJA, acessosDaAuditoria, acaoDeAlerta, nomeDaAcao, nomeDaOrigem, nomeDoAlvo, NOTA_DOS_ACESSOS, ORDEM_DOS_PERIODOS_DA_AUDITORIA, PERIODOS_DA_AUDITORIA } from "../../lib/auditoria/regras";
 import { inicioDoPeriodo } from "../../lib/vendas/lista";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 
@@ -19,10 +19,11 @@ const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "Am
 
 // Auditoria real (revisão de 10/11/2026): o que aconteceu na loja do turno e na rede, quem fez e
 // quando. Só leitura, pelo RLS (auditoria.ver). O registro é só de inserção no banco.
-export default async function Auditoria({ searchParams }: { searchParams: Promise<{ periodo?: ValorDeParametro; alertas?: ValorDeParametro }> }) {
+export default async function Auditoria({ searchParams }: { searchParams: Promise<{ periodo?: ValorDeParametro; alertas?: ValorDeParametro; acessos?: ValorDeParametro }> }) {
   const parametros = await searchParams;
   const periodo = chaveDoCatalogo(PERIODOS_DA_AUDITORIA, parametros.periodo) ?? "hoje";
-  const soAlertas = textoDoParametro(parametros.alertas) === "1";
+  const acessos = acessosDaAuditoria(textoDoParametro(parametros.acessos));
+  const soAlertas = !acessos && textoDoParametro(parametros.alertas) === "1";
   const sessao = await obterSessao({ exigirLoja: true });
   const { supabase, situacao } = sessao;
   const unidade = situacao.unidade_id as string;
@@ -37,8 +38,14 @@ export default async function Auditoria({ searchParams }: { searchParams: Promis
     );
   }
   // Eventos desta loja e os da rede (sem loja), do período; o RLS confere cada linha.
-  const eventos = await supabase.from("auditoria").select("id, ocorrido_em, usuario_id, unidade_id, acao, alvo_tipo, alvo_id, motivo, origem")
-    .or(`unidade_id.eq.${unidade},unidade_id.is.null`).gte("ocorrido_em", inicioDoPeriodo(periodo)).order("id", { ascending: false }).limit(LIMITE);
+  const consulta = supabase.from("auditoria").select("id, ocorrido_em, usuario_id, unidade_id, acao, alvo_tipo, alvo_id, motivo, origem")
+    .gte("ocorrido_em", inicioDoPeriodo(periodo));
+  if (acessos) {
+    consulta.eq("unidade_id", unidade).eq("acao", ACAO_SELECAO_DA_LOJA);
+    // antes=NULL indica ausência de unidade anterior registrada; não garante unicidade na sessão.
+    if (acessos === "primeiras") consulta.is("antes", null);
+  } else consulta.or(`unidade_id.eq.${unidade},unidade_id.is.null`);
+  const eventos = await consulta.order("id", { ascending: false }).limit(LIMITE);
   if (eventos.error) throw new FalhaDoServico("auditoria");
   const visiveis = soAlertas ? eventos.data.filter((e) => acaoDeAlerta(e.acao)) : eventos.data;
   const pessoaIds = [...new Set(visiveis.flatMap((e) => (e.usuario_id ? [e.usuario_id] : [])))];
@@ -48,7 +55,7 @@ export default async function Auditoria({ searchParams }: { searchParams: Promis
   const quem = (id: string | null) => (id ? pessoas.data.find((p) => p.id === id)?.nome ?? "Pessoa de fora da sua equipe" : "Sistema");
   const href = (mudanca: Record<string, string | undefined>, caminho = "/auditoria") => {
     const p = new URLSearchParams();
-    const valores = { periodo: periodo === "hoje" ? undefined : periodo, alertas: soAlertas ? "1" : undefined, ...mudanca };
+    const valores = { periodo: periodo === "hoje" ? undefined : periodo, alertas: soAlertas ? "1" : undefined, acessos: acessos ?? undefined, ...mudanca };
     for (const [k, v] of Object.entries(valores)) if (v) p.set(k, v);
     const texto = p.toString();
     return `${caminho}${texto ? `?${texto}` : ""}`;
@@ -56,11 +63,16 @@ export default async function Auditoria({ searchParams }: { searchParams: Promis
 
   return (
     <MoldeReal sessao={sessao} largura="max-w-5xl">
-      <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Auditoria" subtitulo="Quem fez o quê e quando, nesta loja e na rede. O registro não pode ser apagado nem alterado." />
+      <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Auditoria" subtitulo={acessos ? "Seleções registradas nesta loja do turno. O registro não pode ser apagado nem alterado." : "Quem fez o quê e quando, nesta loja e na rede. O registro não pode ser apagado nem alterado."} />
       {/* Um grupo por linha, como em Relatórios e no Financeiro: lado a lado, "30 dias" e "Tudo" acesos pareciam uma barra só. */}
       <div className="flex flex-col gap-3">
         <FiltroSegmentado rotulo="Período" opcoes={ORDEM_DOS_PERIODOS_DA_AUDITORIA.map((p) => ({ href: href({ periodo: p === "hoje" ? undefined : p }), rotulo: PERIODOS_DA_AUDITORIA[p].rotulo, ativo: p === periodo }))} />
-        <FiltroSegmentado rotulo="O que mostrar" opcoes={[{ href: href({ alertas: undefined }), rotulo: "Tudo", ativo: !soAlertas }, { href: href({ alertas: "1" }), rotulo: "Só alertas", ativo: soAlertas }]} />
+        <FiltroSegmentado rotulo="O que mostrar" opcoes={[
+          { href: href({ alertas: undefined, acessos: undefined }), rotulo: "Tudo", ativo: !soAlertas && !acessos },
+          { href: href({ alertas: "1", acessos: undefined }), rotulo: "Só alertas", ativo: soAlertas },
+          ...(["selecoes", "primeiras"] as const).map((modo) => ({ href: href({ alertas: undefined, acessos: modo }), rotulo: ACESSOS_DA_AUDITORIA[modo], ativo: acessos === modo })),
+        ]} />
+        {acessos && <p className="text-sm text-suave">{NOTA_DOS_ACESSOS}</p>}
       </div>
       {/* FIN-009d: a planilha do mesmo período e do mesmo filtro, com todas as linhas (não só as 200 da tela). */}
       <Cartao corpo="p-0" titulo={`${visiveis.length} registro(s)`} icone={ScrollText} acao={<BaixarPlanilha endereco={href({}, "/auditoria/exportar")} rotulo="Planilha do período" />}>

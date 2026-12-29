@@ -6,7 +6,7 @@ import Link from "next/link";
 import { BaixarPlanilha } from "../../componentes/BaixarPlanilha";
 import { Guias } from "../../componentes/Guias";
 import { MoldeReal } from "../../componentes/MoldeReal";
-import { Aviso, Avatar, Botao, Cartao, Selo, TituloPagina } from "../../componentes/ui";
+import { Aviso, Avatar, Botao, Cartao, classeBotao, Selo, TituloPagina } from "../../componentes/ui";
 import { ERROS_DA_EQUIPE, PAPEIS, papeisQuePodeConceder, type Papel } from "../../lib/acesso/regras";
 import { permite } from "../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
@@ -62,6 +62,8 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
   const permitido = permite(sessao, "usuarios.gerir");
   // A gerência consulta os vendedores da loja do turno. A alocação exige vínculo de Dono na organização.
   const veVendedores = permite(sessao, "equipe.ver_vendedores");
+  const linkAcessos = permite(sessao, "auditoria.ver")
+    ? <Link href="/auditoria?acessos=primeiras" className={classeBotao("secundario", "md")}>Seleções sem unidade anterior registrada</Link> : null;
   if (!permitido && !veVendedores) {
     return (
       <MoldeReal sessao={sessao}>
@@ -78,7 +80,7 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
     if (vendedores.error) throw new FalhaDoServico("equipe_da_loja");
     return (
       <MoldeReal sessao={sessao}>
-        <TituloPagina titulo="Equipe e acessos" subtitulo="Consulte quem trabalha nesta loja. O Dono da organização define a loja do vendedor." />
+        <TituloPagina titulo="Equipe e acessos" subtitulo="Consulte quem trabalha nesta loja. O Dono da organização define a loja do vendedor." acao={linkAcessos} />
         {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
         {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DA_EQUIPE[erro]}</Aviso>}
         <VendedoresDaLoja loja={sessao.situacao.unidade_nome ?? "Loja do turno"} vendedores={vendedores.data} />
@@ -108,7 +110,7 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
   return (
     <MoldeReal sessao={sessao}>
       <TituloPagina titulo="Equipe e acessos" subtitulo="Quem entra em cada loja, com qual função. Toda mudança vale na hora e fica na auditoria com o motivo."
-        acao={<BaixarPlanilha endereco="/equipe/exportar" rotulo="Baixar planilha" />} />
+        acao={<div className="flex flex-wrap gap-2">{linkAcessos}<BaixarPlanilha endereco="/equipe/exportar" rotulo="Baixar planilha" /></div>} />
       <Guias tela="equipe" ativa="/equipe" sessao={sessao} />
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DA_EQUIPE[erro]}</Aviso>}

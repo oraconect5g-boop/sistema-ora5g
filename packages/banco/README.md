@@ -21,6 +21,8 @@ Até 08/11 os três arquivos acima tinham versões `20261107120000`, `…130000`
 3. Ler a versão que o Supabase gravou (`list_migrations`) e **renomear o arquivo e a reversão** para ela antes do commit.
 4. Registrar versão, nome e md5 em `supabase/aplicadas-dev.json`. O teste `src/migrations.test.ts` falha se uma migration aplicada for alterada depois: correção é sempre uma migration nova.
 
+Com base na conciliação de 28/12/2026, o manifesto registra as 25 migrations já aplicadas do PR #153 (238 no ledger), sem reaplicar nenhuma. O registro de publicação e as 751 assinaturas/definições reconciliadas com o ensaio, além do dry-run sem pendências, sustentam a conferência; os MD5 guardam os bytes dos arquivos Git, não uma alegada igualdade byte a byte dos statements do ledger. Quando a data individual de aplicação não está comprovada, `aplicada_em: null` e `conferida_em` documentam essa distinção. Migration ainda não aplicada não entra no manifesto.
+
 ## Testes
 
 `npm test -w @ora5g/banco` cria um PostgreSQL em memória (PGlite), simula o que o Supabase traz pronto (`src/supabase-simulado.sql`), aplica todas as migrations do zero e roda os testes de permissão T1–T12 do ADR-002 (`src/acesso.test.ts`). Não precisa de Docker nem de internet.
@@ -39,7 +41,7 @@ Sete arquivos sobem um PostgreSQL 17 de verdade (`src/postgres-real.ts`, com o s
 
 | Ambiente | Projeto | Situação |
 |---|---|---|
-| Desenvolvimento | `ora5g-dev` (`qgnbeuugklzzcevdzrvg`, São Paulo, plano gratuito) | 104 migrations aplicadas (de 07 a 17/11/2026), lista em `supabase/aplicadas-dev.json` |
+| Desenvolvimento | `ora5g-dev` (`qgnbeuugklzzcevdzrvg`, São Paulo, plano gratuito) | 238 migrations aplicadas (conferidas em 28/12/2026), lista em `supabase/aplicadas-dev.json` |
 | Homologação | a criar | — |
 | Produção | a criar | — |
 
