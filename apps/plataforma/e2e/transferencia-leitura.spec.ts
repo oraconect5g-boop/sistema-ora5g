@@ -105,10 +105,17 @@ test("dois contextos: código explícito, leitura cifrada e conferência sem ped
   const desktop=await browser.newContext({viewport:{width:1280,height:800}});
   const celular=await browser.newContext({viewport:{width:360,height:640},isMobile:true,hasTouch:true});
   try{
+    // O cenário exige os contextos em modo online explícito do navegador. Isso não pressupõe
+    // acesso à internet: as duas navegações HTTP 200 abaixo provam o loopback isolado.
+    await desktop.setOffline(false);await celular.setOffline(false);
     const d=await preparar(desktop,cookie1),c=await preparar(celular,cookie2);
     const caminho=`/transferencias/remessa?origem=${ids.lojaB}&destino=${ids.lojaA}`;
     expect((await d.goto(origem+caminho))?.status()).toBe(200);
     expect((await c.goto(origem+"/transferencias/remessa"))?.status()).toBe(200);
+    await expect.poll(()=>d.evaluate(()=>navigator.onLine),{message:"Contexto desktop online"}).toBe(true);
+    await expect.poll(()=>c.evaluate(()=>navigator.onLine),{message:"Contexto celular online"}).toBe(true);
+    await expect(d.getByText("Sem internet:",{exact:false})).toHaveCount(0);
+    await expect(c.getByText("Sem internet:",{exact:false})).toHaveCount(0);
     await d.getByRole("button",{name:"Gerar código de pareamento"}).click();
     const qr=d.getByRole("img",{name:/QR de pareamento temporário/});
     await expect(qr).toBeVisible();
@@ -160,6 +167,22 @@ test("dois contextos: código explícito, leitura cifrada e conferência sem ped
     });
     const seletorOrigem=d.getByLabel("De (origem)");
     await seletorOrigem.selectOption(ids.lojaC);
+    await expect(seletorOrigem).toHaveValue(ids.lojaC);
+    // A leitura está pronta, mas o envio da troca de lojas é barrado pelo AvisoDeRede
+    // quando a própria rede do contexto está offline: o evento não chega ao formulário.
+    await desktop.setOffline(true);
+    await expect.poll(()=>d.evaluate(()=>navigator.onLine)).toBe(false);
+    await expect(d.getByRole("alert").filter({hasText:"Sem internet: nada é gravado"})).toBeVisible();
+    await d.getByRole("button",{name:"Usar estas lojas"}).click();
+    await expect(d.getByRole("alert").filter({hasText:"o envio não saiu do aparelho e nada foi gravado"})).toBeVisible();
+    expect(enviosDasLojas).toBe(0);
+    expect(d.url()).toBe(origem+caminho);
+    await expect(d.getByRole("button",{name:"Receber na busca deste rascunho"})).toBeVisible();
+    await desktop.setOffline(false);
+    await expect.poll(()=>d.evaluate(()=>navigator.onLine),{message:"Contexto desktop reconectado"}).toBe(true);
+    await expect(d.getByText("Sem internet:",{exact:false})).toHaveCount(0);
+    // Revalida uma resposta HTTP real sem mudar o rascunho nem contornar o submit.
+    expect(await d.evaluate(async()=> (await fetch(location.href,{cache:"no-store"})).status)).toBe(200);
     await expect(seletorOrigem).toHaveValue(ids.lojaC);
     await d.getByRole("button",{name:"Usar estas lojas"}).click();
     await expect.poll(()=>enviosDasLojas,{message:"Submit das lojas entregue ao navegador"}).toBe(1);
