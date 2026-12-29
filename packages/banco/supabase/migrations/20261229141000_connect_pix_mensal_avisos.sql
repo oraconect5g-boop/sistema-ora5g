@@ -112,8 +112,10 @@ begin
  with escolhidos as (select x.id,x.cancelamento_enviado_em is not null ja_enviado from privado.connect_pix_mensal x
  join privado.connect_pix_contas c on c.unidade_id=x.unidade_id and c.conta=x.conta and c.ambiente=x.ambiente and c.habilitada
  where p_ambiente='sandbox' and x.conta=p_conta and x.ambiente=p_ambiente and x.estado='ACTIVE' and x.autorizacao is not null and x.cancelamento_solicitado_em is not null
- order by x.cancelamento_solicitado_em,x.id limit 1 for update of x skip locked),
- enviados as (update privado.connect_pix_mensal a set cancelamento_enviado_em=coalesce(a.cancelamento_enviado_em,now()) from escolhidos e where a.id=e.id returning a.*,e.ja_enviado)
+ and (x.cancelamento_enviado_em is null or x.cancelamento_reconsulta_ate is null or x.cancelamento_reconsulta_ate<=clock_timestamp())
+ order by (x.cancelamento_enviado_em is not null),x.cancelamento_solicitado_em,x.id limit 1 for update of x skip locked),
+ enviados as (update privado.connect_pix_mensal a set cancelamento_enviado_em=coalesce(a.cancelamento_enviado_em,clock_timestamp()),
+ cancelamento_reconsulta_ate=clock_timestamp()+interval '2 minutes' from escolhidos e where a.id=e.id returning a.*,e.ja_enviado)
  select coalesce(jsonb_agg(jsonb_build_object('id',a.id,'unidade',a.unidade_id,'clienteLocal',a.cliente_id,'cliente',a.cliente_asaas,
  'conta',a.conta,'ambiente',a.ambiente,'inicio',a.inicio,'centavos',a.valor_centavos,'autorizacao',a.autorizacao,'assinatura',a.assinatura,'conciliacao',a.conciliacao,
  'cancelamentoSolicitado',true,'jaEnviado',a.ja_enviado)),'[]'::jsonb) into lote from enviados a; return lote;

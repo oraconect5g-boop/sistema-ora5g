@@ -28,7 +28,7 @@ create table privado.connect_pix_mensal (
  cliente_asaas text check(cliente_asaas ~ '^cus_[A-Za-z0-9_-]{1,76}$'),
  estado text not null default 'solicitada' check(estado in ('solicitada','enviando','conferir','CREATED','ACTIVE','REFUSED','CANCELLED','EXPIRED','recusada')),
  autorizacao text check(autorizacao ~ '^[A-Za-z0-9_-]{1,80}$'), assinatura text, conciliacao text,
- codigo text, expira_em timestamptz, reservado_em timestamptz, reconsulta_ate timestamptz, reconsultas int not null default 0, cancelamento_solicitado_em timestamptz, cancelamento_enviado_em timestamptz, liberada_em timestamptz,
+ codigo text, expira_em timestamptz, reservado_em timestamptz, reconsulta_ate timestamptz, reconsultas int not null default 0, cancelamento_solicitado_em timestamptz, cancelamento_enviado_em timestamptz, cancelamento_reconsulta_ate timestamptz, liberada_em timestamptz,
  foreign key(unidade_id,organizacao_id) references public.unidades(id,organizacao_id),
  foreign key(cliente_id,organizacao_id) references public.clientes(id,organizacao_id),
  foreign key(organizacao_id,tipo,plano) references public.connect_referencias(organizacao_id,tipo,codigo), unique(ambiente,conta,autorizacao)
