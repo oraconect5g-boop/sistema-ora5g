@@ -765,6 +765,17 @@ describe("a busca de produto dentro da venda", () => {
     expect(rodadas()).toEqual([[...PRIMEIRA_IDA, ...CATALOGO]]);
   });
 
+  it("código de barras lido que o catálogo não conhece: a tela diz o código; só quem gere o catálogo recebe o caminho para ligar", async () => {
+    const daVendedora = await abrir({ q: "6971544498063" });
+    expect(texto(daVendedora)).toContain("O código 6971544498063 foi lido, mas ainda não está ligado a nenhum produto.");
+    expect(texto(daVendedora)).toContain("O dono ou o administrador liga o código uma vez");
+    const ligar = (arvore: ReactElement) => elementos(arvore).map((e) => e.props.href).filter((h) => String(h).startsWith("/produtos/codigo"));
+    expect(ligar(daVendedora)).toEqual([]);
+    expect(texto(daVendedora)).not.toContain("Nada encontrado nesta loja.");
+    cenario.permissoes = new Set([...cenario.permissoes, "catalogo.gerir"]);
+    expect(ligar(await abrir({ q: "6971544498063" }))).toEqual(["/produtos/codigo?codigo=6971544498063"]);
+  });
+
   it("variação sem preço nesta loja: aparece, mas não pode ser adicionada", async () => {
     cenario.precos = { [V_AZUL]: 129_900 };
     const arvore = await abrir({ q: "galaxy" });

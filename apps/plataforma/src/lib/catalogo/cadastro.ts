@@ -42,7 +42,7 @@ export const ERROS_DO_CADASTRO = {
   em_uso: "Ainda há estoque, reserva ou produto ativo ligado a este cadastro: resolva antes.",
   produto_inativo: "O produto está inativo: reative o produto antes.",
   politica: "Política de desconto inválida: informe teto e margem mínima juntos, de 0% a 100% (ou os dois vazios para desligar).",
-  canal: "Escolha um dos canais da lista (Rein, Site, Mercado Livre, Shopee ou TikTok Shop).",
+  canal: "Escolha um dos canais da lista (Rein, Site, Mercado Livre, Shopee, TikTok Shop ou Código de barras).",
   codigo_canal: "Código do canal inválido: de 1 a 80 letras e números, sem espaço.",
   sku_no_canal: "SKU no canal longo demais (até 80).",
   codigo_canal_repetido: "Este código do canal já está em outra variação: desligue lá antes de ligar aqui.",
