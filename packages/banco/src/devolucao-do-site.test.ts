@@ -297,6 +297,56 @@ describe("a desistência do pedido pago pelo site (ONLINE-005)", () => {
     expect(await linhas("select origem from public.estoque_reservas where variante_id = $1 and situacao = 'ativa' and origem = 'avaria'", [cat.capa])).toEqual([{ origem: "avaria" }]);
   });
 
+
+  it("J07/J08 SITE: pedido pago e devolvido avariado gera baixa pelo Dono ao custo original, sem novo reembolso", async () => {
+    const p=await pedidoPago([cat.capa]);
+    const ana=await vendedoraComCaixa();
+    const venda=await retirar(p,ana);
+    const [saldoRetirado, item] = await Promise.all([
+      saldo(cat.capa),
+      linhas<{id:string;custo:number}>("select i.id, k.custo_unitario_centavos::int as custo from public.venda_itens i join public.venda_itens_custos k on k.item_id=i.id where i.venda_id=$1",[venda]),
+    ]);
+    expect(p.total_centavos).toBe(7900);
+    expect(item).toEqual([{id:expect.any(String),custo:1800}]);
+    // A alteração de catálogo entre a venda e o descarte não reprecifica o custo histórico.
+    await db.query("insert into public.custos(organizacao_id,variante_id,valor_centavos,inicio,origem) values($1,$2,2500,now()+interval '1 second','manual')",[ids.organizacao,cat.capa]);
+    expect(await desistir(p)).toMatchObject({devolucao:{situacao:"pedida",retirado:true,valor_centavos:7900}});
+    const [d]=await devolucoesDo(p.pedido);
+    const [u]=await unidadesDa(d?.id as string);
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    await comoLoja(ana,CONFERIR,[d?.id,u?.id,"","avariado"]);
+    expect(await comoLoja<Aprovada>(dono,APROVAR,[d?.id])).toMatchObject({repetida:false});
+    expect(await comoLoja<Aprovada>(dono,APROVAR,[d?.id])).toMatchObject({repetida:true});
+    const [reserva]=await linhas<{id:string;chave_idempotencia:string}>("select id,chave_idempotencia from public.estoque_reservas where variante_id=$1 and origem='avaria' and situacao='ativa'",[cat.capa]);
+    expect(reserva?.chave_idempotencia).toBe("avaria:site:"+u?.id);
+    expect(await saldo(cat.capa)).toEqual({quantidade:(saldoRetirado?.quantidade??0)+1,reservado:(saldoRetirado?.reservado??0)+1});
+    // A confirmação simulada do estorno ocorre antes da baixa; nenhuma rede ou provedor real é chamado.
+    await estornar(p);
+    expect((await devolucoesDo(p.pedido)).map(x=>x.situacao)).toEqual(["reembolsada"]);
+    type Painel = {dre:{receita_liquida:number;cmv:number;itens_sem_custo:number;perda_avaria:number};movimentos:object[];reembolsos:object[];estornos:object[]};
+    const painel = () => comoLoja<Painel>(dono,"select public.financeiro_painel(now()-interval '1 day',now()+interval '1 day',$1) as v",[ids.lojaA]);
+    const antes=await painel();
+    expect(antes.dre).toEqual({receita_liquida:0,cmv:0,itens_sem_custo:0,perda_avaria:0});
+    const pgAntes=await pagamento(p.pagamento);
+    const filaAntes=await filaAsaas(d?.id as string);
+    const baixa="select public.avaria_baixar($1,'Capa devolvida sem recuperação') as v";
+    expect(await recusaALoja(ana,baixa,[reserva?.id])).toBe("42501");
+    const movimento=await comoLoja<number>(dono,baixa,[reserva?.id]);
+    expect(await comoLoja(dono,baixa,[reserva?.id])).toBe(movimento);
+    expect(await linhas("select reserva_id,unidade_id,venda_item_id,custo_unitario_centavos::int as custo,fonte_custo,movimento_id::int from public.perdas_avaria"))
+      .toEqual([{reserva_id:reserva?.id,unidade_id:ids.lojaA,venda_item_id:item[0]?.id,custo:1800,fonte_custo:"venda",movimento_id:movimento}]);
+    expect(await linhas("select quantidade,tipo from public.estoque_movimentos where id=$1",[movimento])).toEqual([{quantidade:-1,tipo:"perda"}]);
+    expect(await saldo(cat.capa)).toEqual(saldoRetirado);
+    expect(await linhas("select regra from privado.divergencias_estoque()")).toEqual([]);
+    expect(await pagamento(p.pagamento)).toEqual(pgAntes);
+    expect(await filaAsaas(d?.id as string)).toEqual(filaAntes);
+    const depois=await painel();
+    expect(depois.dre).toEqual({...antes.dre,perda_avaria:1800});
+    expect(depois.movimentos).toEqual(antes.movimentos);
+    expect(depois.reembolsos).toEqual(antes.reembolsos);
+    expect(depois.estornos).toEqual(antes.estornos);
+  });
+
   it("depois da retirada: cada unidade conferida (o IMEI do vendido) antes da aprovação; só a aprovação devolve ao estoque; a venda ganha a devolução, o reembolso pelo pago pelo site e o estorno externo, no financeiro", async () => {
     const p = await pedidoPago([cat.aparelho, cat.capa]);
     const ana = await vendedoraComCaixa();

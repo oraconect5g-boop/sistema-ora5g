@@ -6,10 +6,10 @@ import { ehUuid } from "../../lib/acesso/regras";
 import { obterSessao } from "../../lib/acesso/sessao";
 import { erroDaCobranca, erroDoPrazo, lerCobranca, lerPrazo } from "../../lib/pagamentos/atrasados";
 import { erroDasFinanceiras, lerNovoRepasse, lerRepasse } from "../../lib/pagamentos/financeiras";
-import { erroDosPagamentos, lerConciliacao, type ErroDosPagamentos } from "../../lib/pagamentos/regras";
+import { erroDosPagamentos, lerConciliacao, lerMaquininha, type ErroDosPagamentos } from "../../lib/pagamentos/regras";
 
-// Conciliação manual (lote L7a). Cada ação chama UMA função do banco como a pessoa logada: o
-// banco confere pagamento.conciliar na loja e grava a auditoria com o motivo.
+// Maquininhas e conciliação manual (lote L7a). Cada ação chama UMA função do banco como a pessoa logada: o
+// banco confere terminal.gerir e pagamento.conciliar na loja e grava a auditoria com o motivo.
 
 const texto = (v: FormDataEntryValue | null) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
 function voltar(caminho: string, parametros: Record<string, string | undefined>): never {
@@ -25,6 +25,37 @@ const periodo = (dados: FormData) => {
   const data = (v: FormDataEntryValue | null) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
   return { inicio: data(dados.get("inicio")), fim: data(dados.get("fim")) };
 };
+
+export async function cadastrarMaquininha(dados: FormData) {
+  const lido = lerMaquininha(dados);
+  if (!lido.ok) erro("/pagamentos/maquininhas", lido.erro);
+  const motivo = texto(dados.get("motivo"));
+  if (motivo.length < 3 || motivo.length > 200) erro("/pagamentos/maquininhas", "motivo");
+  const { supabase, situacao } = await obterSessao({ exigirLoja: true });
+  const { error } = await supabase.rpc("terminal_salvar", {
+    p_id: null as unknown as string, p_unidade: situacao.unidade_id as string, p_provedor: lido.provedor, p_identificador: lido.identificador,
+    p_apelido: lido.apelido, p_ativo: null as unknown as boolean, p_motivo: motivo,
+  });
+  if (error) erro("/pagamentos/maquininhas", erroDosPagamentos(error));
+  voltar("/pagamentos/maquininhas", { ok: "cadastrada" });
+}
+
+export async function alterarMaquininha(dados: FormData) {
+  const id = dados.get("terminal");
+  const apelido = texto(dados.get("apelido"));
+  const ativo = dados.get("ativo") === "sim";
+  const motivo = texto(dados.get("motivo"));
+  if (!ehUuid(id)) erro("/pagamentos/maquininhas", "dados");
+  if (apelido.length < 2 || apelido.length > 60) erro("/pagamentos/maquininhas", "apelido");
+  if (motivo.length < 3 || motivo.length > 200) erro("/pagamentos/maquininhas", "motivo");
+  const { supabase } = await obterSessao({ exigirLoja: true });
+  const { error } = await supabase.rpc("terminal_salvar", {
+    p_id: id, p_unidade: null as unknown as string, p_provedor: null as unknown as string, p_identificador: null as unknown as string,
+    p_apelido: apelido, p_ativo: ativo, p_motivo: motivo,
+  });
+  if (error) erro("/pagamentos/maquininhas", erroDosPagamentos(error));
+  voltar("/pagamentos/maquininhas", { ok: "alterada" });
+}
 
 export async function conciliarPagamento(dados: FormData) {
   const pagamento = dados.get("pagamento");

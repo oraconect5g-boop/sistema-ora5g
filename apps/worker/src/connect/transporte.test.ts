@@ -21,7 +21,12 @@ beforeAll(async () => {
     req.on("end", () => {
       recebidos.push({ metodo: req.method ?? "", caminho: req.url ?? "", corpo, autorizacao: req.headers.authorization });
       const json = (status: number, dados: unknown) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(dados)); };
-      if (req.url === "/lento") return; // nunca responde
+      if (req.url === "/lento") return;
+      if (req.url === "/pingando") {
+        res.writeHead(200,{"Content-Type":"application/json"});res.write("{");
+        const timer=setInterval(()=>res.write(" "),20);
+        res.once("close",()=>clearInterval(timer));return;
+      } // nunca responde
       if (req.url === "/texto") { res.writeHead(200, { "Content-Type": "text/html" }); res.end("<html>manutenção</html>"); return; }
       if (req.url === "/auth/token") {
         const pedido = JSON.parse(corpo) as { chave_acesso?: string };
@@ -49,6 +54,9 @@ describe("transporte", () => {
     expect(await transporteHttp("http://127.0.0.1:1", 300)({ metodo: "POST", caminho: "/x", corpo: {} })).toMatchObject({ tipo: "falha", enviada: false });
   });
 
+  it("prazo absoluto Connect interrompe resposta que continua pingando; nunca confirma envio",async()=>{
+    expect(await transporteHttp(base,100,"Asaas",true)({metodo:"GET",caminho:"/pingando"})).toMatchObject({tipo:"falha",enviada:true});
+  });
   it("resposta que não é JSON vira corpo nulo; endereço sem https fora do 127.0.0.1 é recusado", async () => {
     expect(await transporteHttp(base)({ metodo: "GET", caminho: "/texto" })).toEqual({ tipo: "resposta", status: 200, corpo: null });
     expect(() => transporteHttp("http://api.conteltelecom.com.br")).toThrow();

@@ -50,6 +50,7 @@ const AVISOS: Record<string, { aviso: string; titulo: string }> = {
   "/entregas": { aviso: "As entregas do projeto são do dono.", titulo: "Entregas do projeto" },
   "/contas-a-pagar": { aviso: "As contas a pagar são do dono e da gerência da loja.", titulo: "Contas a pagar" },
   "/pagamentos/conciliacao": { aviso: "Conciliar pagamentos é da gerência da loja.", titulo: "Conciliação de pagamentos" },
+  "/pagamentos/maquininhas": { aviso: "Cadastrar maquininhas é da gerência da loja.", titulo: "Maquininhas" },
   "/operacao": { aviso: "A saúde da operação é do dono e da gerência.", titulo: "Financeiro" },
   "/notas": { aviso: "A fila de notas é do dono.", titulo: "Notas fiscais" },
   "/vender": { aviso: "Seu papel não registra vendas nesta loja.", titulo: "Vender" },
@@ -60,9 +61,9 @@ const AVISOS: Record<string, { aviso: string; titulo: string }> = {
 };
 const PROIBIDAS: Record<string, readonly string[]> = {
   [VENDEDOR]: ["/financeiro", "/relatorios", "/equipe", "/lojas", "/auditoria", "/produtos", "/entregas", "/contas-a-pagar", "/pagamentos/conciliacao",
-    "/operacao", "/integracoes"],
+    "/pagamentos/maquininhas", "/operacao", "/integracoes"],
   [GERENTE_A]: ["/lojas", "/produtos", "/entregas", "/integracoes", "/notas"],
-  [ADMINISTRADOR]: ["/vender", "/reservas-do-site", "/contas-a-pagar", "/pagamentos/conciliacao", "/metas", "/integracoes", "/ia"],
+  [ADMINISTRADOR]: ["/vender", "/reservas-do-site", "/contas-a-pagar", "/pagamentos/conciliacao", "/pagamentos/maquininhas", "/metas", "/integracoes", "/ia"],
 };
 
 /** As telas dos atalhos do Início (o mesmo menu da pessoa, sem o Início), em ordem alfabética. */

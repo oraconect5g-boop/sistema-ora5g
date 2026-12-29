@@ -22,8 +22,13 @@ import { mensagemSegura, type DesfechoDoConvite, type ServicoIdentidade } from "
 // Bloqueio no Auth: 100 anos (o desbloqueio usa "none"). O banco é a fonte da verdade do acesso.
 const BANIMENTO = "876000h";
 
-export function clienteAdministrativo(url: string, chaveSecreta: string): SupabaseClient {
-  return createClient(url, chaveSecreta, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+export function clienteAdministrativo(url: string, chaveSecreta: string, prazo?:()=>number): SupabaseClient {
+  return createClient(url, chaveSecreta, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    ...(prazo?{global:{fetch:(input:RequestInfo|URL,init?:RequestInit)=>{
+      const ms=prazo();if(ms<=0)return Promise.reject(new Error("Prazo Connect esgotado"));
+      const signal=AbortSignal.timeout(ms);
+      return fetch(input,{...init,signal:init?.signal?AbortSignal.any([init.signal,signal]):signal});
+    }}}:{}) });
 }
 
 // O cliente com a chave pública, sem sessão de pessoa (PWA-b): o que abre a fila dos avisos é o segredo deles.
@@ -408,6 +413,43 @@ export function bancoConferenciaPix(cliente: SupabaseClient): BancoConferenciaPi
       const {data,error}=await cliente.rpc("pix_carteira_conferir",{p_tentativa,p_pagamento,p_dia,p_valor,p_situacao});
       if(error)throw error;
       return data===true;
+    },
+  };
+}
+
+// A fila mensal Connect não usa as tabelas ou funções de crédito/locação. Instanciar apenas na
+// jornada isolada de homologação, com a conta autenticada (nunca pela entrada do vendedor).
+export function bancoPixMensalConnect(cliente:SupabaseClient,conta:string,ambiente:AmbienteDaAsaas):import("./pagamentos/pix-connect.ts").FilaCompletaPixConnect {
+  return {
+    async avisos(p_limite){const {data,error}=await cliente.rpc("connect_pix_mensal_avisos_a_processar",{p_conta:conta,p_ambiente:ambiente,p_limite});if(error)throw error;return data??[];},
+    async candidatos(p_autorizacao,p_cliente){const {data,error}=await cliente.rpc("connect_pix_mensal_candidatos",{p_conta:conta,p_ambiente:ambiente,p_autorizacao,p_cliente});if(error)throw error;return data??[];},
+    async concluir(p_id,p_tentativa,p_resultado){const {data,error}=await cliente.rpc("connect_pix_mensal_aviso_concluir",{p_id,p_conta:conta,p_ambiente:ambiente,p_tentativa,p_resultado});if(error)throw error;return data===true;},
+    async semId(){const {data,error}=await cliente.rpc("connect_pix_mensal_sem_id",{p_conta:conta,p_ambiente:ambiente});if(error)throw error;return data??[];},
+    async cancelamentos(){const {data,error}=await cliente.rpc("connect_pix_mensal_cancelamentos",{p_conta:conta,p_ambiente:ambiente});if(error)throw error;return data??[];},
+    async proximo(p_conta,p_ambiente){
+      if(p_conta!==conta||p_ambiente!==ambiente)return null;
+      const {data,error}=await cliente.rpc("connect_pix_mensal_proximo",{p_conta,p_ambiente});
+      if(error)throw error;
+      return data as import("./pagamentos/pix-connect.ts").AdesaoConnect|null;
+    },
+    async reservar(p,documento){
+      if(p.conta!==conta||p.ambiente!==ambiente)return false;
+      const {data,error}=await cliente.rpc("connect_pix_mensal_reservar",{p_id:p.id,p_unidade:p.unidade,p_cliente:p.clienteLocal,
+        p_conta:conta,p_ambiente:ambiente,p_cliente_asaas:p.cliente,p_documento:documento,p_valor:p.centavos,p_inicio:p.inicio});
+      if(error)throw error;return data===true;
+    },
+    async responder(p,r){
+      if(p.conta!==conta||p.ambiente!==ambiente)return false;
+      const a=r.tipo==="autorizacao"?r:null;
+      const {data,error}=await cliente.rpc("connect_pix_mensal_responder",{p_id:p.id,p_conta:conta,p_ambiente:ambiente,
+        p_estado:a?.estado??(r.tipo==="recusado"?"recusada":"conferir"),p_autorizacao:a?.id??null,p_assinatura:a?.assinatura??null,
+        p_conciliacao:a?.conciliacao??null,p_codigo:a?.codigo??null});
+      if(error)throw error;return data===true;
+    },
+    async registrar(p_id,a,p){
+      const {data,error}=await cliente.rpc("connect_pix_mensal_conferir",{p_id,p_conta:conta,p_ambiente:ambiente,p_autorizacao:a.id,p_estado:a.estado,
+        p_assinatura:a.assinatura,p_conciliacao:a.conciliacao??null,p_pagamento:p?.id??null,p_dia:p?.dia??null,p_valor:p?.valor??null,p_situacao:p?.situacao??null});
+      if(error)throw error;return data===true;
     },
   };
 }

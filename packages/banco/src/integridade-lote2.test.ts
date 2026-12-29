@@ -251,6 +251,28 @@ describe("#51 — cancelamento comercial não repõe estoque sem o retorno confe
     expect((await db.query("select origem from public.estoque_reservas where item_serializado_id = $1 and situacao = 'ativa'", [itens.a1])).rows).toEqual([{ origem: "avaria" }]);
   });
 
+  it("baixa definitiva serial só pelo Dono: custo original, um movimento, IMEI fora do estoque", async () => {
+    const ana = await naLoja(ids.vendedorA);
+    await abrirCaixa(ana);
+    const { venda } = await vendaCom(ana);
+    await concluir(ana,venda,[{meio:"pix_direto",valor:149900,comprovante:"VENDA-FICTICIA-1234"}]);
+    const dono=await naLoja(ids.dono);
+    await abrirCaixa(dono);
+    await cancelar(dono,venda);
+    const retorno=(await db.query<{id:string}>("select id from public.venda_retornos where venda_id=$1",[venda])).rows[0]?.id;
+    const imei=(await imeiDe(itens.a1))?.imei;
+    await valor(dono,"select public.conferir_retorno($1,true,$2,'avariado',null) as v",[retorno,imei]);
+    const reserva=(await db.query<{id:string}>("select id from public.estoque_reservas where item_serializado_id=$1 and origem='avaria' and situacao='ativa'",[itens.a1])).rows[0]?.id;
+    const estornos=await estornosDa(venda);
+    const baixa="select public.avaria_baixar($1,$2) as v";
+    const mov=await valor(dono,baixa,[reserva,"Descarte confirmado"]);
+    expect(await valor(dono,baixa,[reserva,"Descarte confirmado"])).toBe(mov);
+    expect(await posicao(itens.a1)).toMatchObject({situacao:"baixado",em_estoque:false});
+    expect((await db.query("select custo_unitario_centavos,quantidade from public.perdas_avaria where reserva_id=$1",[reserva])).rows).toEqual([{custo_unitario_centavos:110000,quantidade:1}]);
+    expect(await estornosDa(venda)).toEqual(estornos);
+    expect(await divergencias()).toEqual([]);
+  });
+
   it("aparelho: fica vendido; IMEI errado é recusado; o certo volta com a condição; repetir igual não duplica", async () => {
     const ana = await naLoja(ids.vendedorA);
     await abrirCaixa(ana);

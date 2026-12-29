@@ -6,7 +6,7 @@
 import { headers } from "next/headers";
 
 import { criarLimitador, enderecoDeQuemPede } from "../../../../lib/loja/reserva";
-import { avisoDaAsaas, respostaDoAviso, TAMANHO_MAXIMO_DO_AVISO, tokenDoAviso } from "../../../../lib/pagamentos/aviso-da-asaas";
+import { avisoDaAsaas, marcarAvisoPixConnect, respostaDoAviso, TAMANHO_MAXIMO_DO_AVISO, tokenDoAviso } from "../../../../lib/pagamentos/aviso-da-asaas";
 import { clienteSupabaseServidor } from "../../../../lib/supabase/servidor";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ export async function POST(requisicao: Request) {
   if (!aviso) return responder(400, { erro: "aviso" });
   const supabase = await clienteSupabaseServidor();
   if (!supabase) return responder(503, { erro: "indisponivel" });
-  const { data, error } = await supabase.rpc("pagamento_aviso_receber", { p_token: token, p_aviso: aviso });
+  const { data, error } = await supabase.rpc("pagamento_aviso_receber", { p_token: token, p_aviso: marcarAvisoPixConnect(aviso,corpo,true) });
   const r = respostaDoAviso(data, error, aviso.instrucao !== undefined);
   if (r.status === 503) console.error("aviso da Asaas: o banco não guardou", { codigo: error?.code ?? null });
   else if (r.status !== 200) console.warn("aviso da Asaas recusado", { status: r.status });

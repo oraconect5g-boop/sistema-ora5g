@@ -8938,6 +8938,105 @@ export type Database = {
           },
         ]
       }
+      perdas_avaria: {
+        Row: {
+          custo_unitario_centavos: number
+          decidido_por: string
+          fonte_custo: string
+          item_serializado_id: string | null
+          motivo: string
+          movimento_id: number | null
+          ocorrido_em: string
+          organizacao_id: string
+          quantidade: number
+          reserva_id: string
+          unidade_id: string
+          variante_id: string
+          venda_item_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          custo_unitario_centavos: number
+          decidido_por: string
+          fonte_custo: string
+          item_serializado_id?: string | null
+          motivo: string
+          movimento_id?: number | null
+          ocorrido_em?: string
+          organizacao_id: string
+          quantidade: number
+          reserva_id: string
+          unidade_id: string
+          variante_id: string
+          venda_item_id: string
+        }
+        Update: {
+          custo_unitario_centavos?: number
+          decidido_por?: string
+          fonte_custo?: string
+          item_serializado_id?: string | null
+          motivo?: string
+          movimento_id?: number | null
+          ocorrido_em?: string
+          organizacao_id?: string
+          quantidade?: number
+          reserva_id?: string
+          unidade_id?: string
+          variante_id?: string
+          venda_item_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "perdas_avaria_reserva_id_fkey"
+            columns: ["reserva_id"]
+            isOneToOne: true
+            referencedRelation: "estoque_reservas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "perdas_avaria_decidido_por_fkey"
+            columns: ["decidido_por"]
+            isOneToOne: false
+            referencedRelation: "perfis_usuario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "perdas_avaria_item_serializado_id_fkey"
+            columns: ["item_serializado_id"]
+            isOneToOne: false
+            referencedRelation: "itens_serializados"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "perdas_avaria_movimento_id_fkey"
+            columns: ["movimento_id"]
+            isOneToOne: true
+            referencedRelation: "estoque_movimentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "perdas_avaria_venda_item_id_fkey"
+            columns: ["venda_item_id"]
+            isOneToOne: false
+            referencedRelation: "venda_itens"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "perdas_avaria_unidade_id_organizacao_id_fkey"
+            columns: ["unidade_id", "organizacao_id"]
+            isOneToOne: false
+            referencedRelation: "unidades"
+            referencedColumns: ["id", "organizacao_id"]
+          },
+          {
+            foreignKeyName: "perdas_avaria_variante_id_organizacao_id_fkey"
+            columns: ["variante_id", "organizacao_id"]
+            isOneToOne: false
+            referencedRelation: "variantes"
+            referencedColumns: ["id", "organizacao_id"]
+          },
+        ]
+      }
       venda_itens_custos: {
         Row: {
           custo_unitario_centavos: number
@@ -9739,6 +9838,7 @@ export type Database = {
         Args: { p_atividade: string; p_feita: boolean; p_resultado: string }
         Returns: boolean
       }
+      avaria_baixar: { Args: { p_motivo: string; p_reserva: string }; Returns: number }
       avaria_encaminhar: { Args: { p_motivo: string; p_reserva: string }; Returns: string }
       aviso_cancelar: { Args: { p_endpoint: string }; Returns: boolean }
       aviso_inscrever: {
@@ -10069,6 +10169,20 @@ export type Database = {
         Returns: { pode_definir: boolean; valor_centavos: number | null; inicio: string | null; fim: string | null;
           proximo_valor_centavos: number | null; proximo_inicio: string | null; proximo_fim: string | null }[]
       }
+      connect_pix_mensal_avisos_a_processar: { Args: { p_conta: string; p_ambiente: string; p_limite: number }; Returns: Json }
+      connect_pix_mensal_candidatos: { Args: { p_conta: string; p_ambiente: string; p_autorizacao: string | null; p_cliente: string | null }; Returns: Json }
+      connect_pix_mensal_aviso_concluir: { Args: { p_id: string; p_conta: string; p_ambiente: string; p_tentativa: number; p_resultado: string }; Returns: boolean }
+      connect_pix_mensal_cancelamentos: { Args: { p_conta: string; p_ambiente: string }; Returns: Json }
+      connect_pix_mensal_conta_habilitada: { Args: { p_conta: string; p_ambiente: string }; Returns: boolean }
+      connect_pix_mensal_sem_id: { Args: { p_conta: string; p_ambiente: string }; Returns: Json }
+      connect_pix_mensal_proximo: { Args: { p_conta: string; p_ambiente: string }; Returns: Json }
+      connect_pix_mensal_cotacao: { Args: { p_unidade: string; p_plano: string }; Returns: Json }
+      connect_pix_mensal_pedir: { Args: { p_unidade: string; p_plano: string; p_cliente: string; p_linha: string; p_valor: number; p_termos: string; p_chave: string }; Returns: string }
+      connect_pix_mensal_cancelar: { Args: { p_id: string }; Returns: boolean }
+      connect_pix_mensal_estado: { Args: { p_id: string }; Returns: Json }
+      connect_pix_mensal_reservar: { Args: { p_id: string; p_unidade: string; p_cliente: string; p_conta: string; p_ambiente: string; p_cliente_asaas: string; p_documento: string; p_valor: number; p_inicio: string }; Returns: boolean }
+      connect_pix_mensal_responder: { Args: { p_id: string; p_conta: string; p_ambiente: string; p_estado: string; p_autorizacao: string | null; p_assinatura: string | null; p_conciliacao: string | null; p_codigo: string | null }; Returns: boolean }
+      connect_pix_mensal_conferir: { Args: { p_id: string; p_conta: string; p_ambiente: string; p_autorizacao: string; p_estado: string; p_assinatura: string | null; p_conciliacao: string | null; p_pagamento: string | null; p_dia: string | null; p_valor: number | null; p_situacao: string | null }; Returns: boolean }
       connect_definir_condicao: {
         Args: { p_unidade: string; p_plano: string; p_modalidade: string; p_valor: number; p_inicio: string; p_fim: string | null; p_motivo: string; p_chave: string }
         Returns: string

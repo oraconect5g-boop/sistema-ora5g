@@ -20,6 +20,8 @@ const cenario = vi.hoisted(() => ({
   /** T3f: o preço vigente (precos_vigentes) de cada variação nesta loja; a que não está aqui não tem preço. */
   precos: {} as Record<string, number>,
   condicao: {} as Linha,
+  pixCotacao: null as Linha|null,
+  pixEstado: null as Linha|null,
   loja: "loja",
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
@@ -107,6 +109,8 @@ const sessaoFicticia = {
       cenario.rpc.push({ nome, argumentos });
       if (nome === "connect_definir_condicao") return { data: cenario.erroDaRpc ? null : argumentos.p_chave, error: cenario.erroDaRpc };
       if (nome === "connect_condicao_do_plano") return { data: cenario.erroDaRpc ? null : [cenario.condicao], error: cenario.erroDaRpc };
+      if (nome === "connect_pix_mensal_cotacao") return {data:cenario.pixCotacao,error:cenario.erroDaRpc};
+      if (nome === "connect_pix_mensal_estado") return {data:cenario.pixEstado,error:cenario.erroDaRpc};
       if (nome === "connect_somas_por") return { data: somasFalsas(argumentos), error: null };
       // Achado 18 (06/12): o nome de quem fez cada operação vem da nomes_da_equipe (só id e nome), aqui dos perfis fictícios.
       if (nome === "nomes_da_equipe") return { data: nomesFalsos(argumentos), error: null };
@@ -124,7 +128,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
 }));
 
 import { FUNCOES_NOGLE } from "../../integracoes/nogle/catalogo";
-import { definirCondicaoDoPlano, encerrarRecargaNaoPaga, habilitarOperacao, registrarOperacao } from "./acoes";
+import { pedirPixMensal, definirCondicaoDoPlano, encerrarRecargaNaoPaga, habilitarOperacao, registrarOperacao } from "./acoes";
 import AtivarChip from "./ativar/page";
 import { ABAS_DA_CONNECT, abasVisiveis, CabecalhoConnect } from "./CabecalhoConnect";
 import Integracao from "./integracao/page";
@@ -242,7 +246,7 @@ beforeEach(() => {
   cenario.condicao = { pode_definir: false, valor_centavos: null };
   cenario.loja = "loja";
 });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); cenario.pixCotacao=null; cenario.pixEstado=null; });
 
 describe("as abas no topo (CONNECT-m)", () => {
   it("cada papel vê as suas abas, na ordem da demonstração", () => {
@@ -640,9 +644,26 @@ describe("as abas dos formulários", () => {
     expect(cenario.rpc.filter(r => r.nome === "connect_condicao_do_plano").map(r => r.argumentos)).toEqual(
       ["mensal","anual_avista","anual_renovavel"].map(m => ({ p_unidade: "loja", p_plano: "1718", p_modalidade: m })),
     );
-    expect(new Set(cenario.rpc.map(r=>r.nome))).toEqual(new Set(["precos_vigentes","connect_condicao_do_plano"]));
+    expect(new Set(cenario.rpc.map(r=>r.nome))).toEqual(new Set(["precos_vigentes","connect_condicao_do_plano","connect_pix_mensal_cotacao"]));
+    expect(cenario.rpc.filter(r=>r.nome==="connect_pix_mensal_cotacao")).toEqual([{nome:"connect_pix_mensal_cotacao",argumentos:{p_unidade:"loja",p_plano:"1718"}}]);
   });
 
+  it("Pix Automático mensal aparece com preço real, mas não cria pedido quando desligado",async()=>{
+    vi.stubEnv("ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO","0");
+    cenario.tabelas.unidades=[{id:"loja",organizacao_id:"rede"}];
+    cenario.tabelas.variantes=[{id:"rec",sku:"REC-1718",ativa:true,organizacao_id:"rede"}];
+    cenario.precos={rec:5490};cenario.pixCotacao={valor_centavos:5490,habilitada:true};
+    const t=await pagina(Recarga,{modalidade:"mensal",planoConsulta:"1718"});
+    expect(t).toContain("54,90");expect(t).toContain("Pix Automático Asaas");expect(t).toContain("ainda não homologado");
+    expect(t).not.toContain("Solicitar autorização Pix Automático");
+    const antes=cenario.rpc.length;await expect(pedirPixMensal(new FormData())).rejects.toThrow("pix=desligado");expect(cenario.rpc).toHaveLength(antes);
+    cenario.pixEstado={estado:"REFUSED",valor_centavos:5490,inicio:"2026-12-29",cancelamento_solicitado:false,pagamentos:[{ciclo:"2026-12-01",situacao:"pago",valor_centavos:5490}]};
+    const estado=await pagina(Recarga,{modalidade:"mensal",planoConsulta:"1718",pixAdesao:"01234567-89ab-4def-8123-456789abcdef"});
+    expect(estado).toContain("Autorização recusada");expect(estado).toContain("pago");
+    vi.stubEnv("ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO","1");cenario.pixEstado=null;
+    const falha=await pagina(Recarga,{modalidade:"mensal",planoConsulta:"1718",pixAdesao:"01234567-89ab-4def-8123-456789abcdef"});
+    expect(falha).toContain("Não foi possível conferir a adesão");expect(falha).not.toContain("Solicitar autorização Pix Automático");
+  });
   it("informa a condição da loja e mostra o formulário e o preço futuro só a quem pode definir", async () => {
     cenario.tabelas.unidades = [{ id: "loja", organizacao_id: "rede" }];
     cenario.condicao = { pode_definir: true, valor_centavos: 22750, inicio: "2026-11-01",

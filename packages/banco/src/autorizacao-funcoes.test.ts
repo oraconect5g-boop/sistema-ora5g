@@ -159,6 +159,27 @@ async function montarMundo() {
     await valor(quemCancela, "select public.cancelar_venda($1, 'Cliente desistiu') as v", [vendaPix]);
     alvo[`retorno${lado}`] = (await db.query<{ id: string }>("select id from public.venda_retornos where venda_id = $1 and situacao = 'pendente'", [vendaPix])).rows[0]?.id ?? "";
     alvo[`estorno${lado}`] = (await db.query<{ id: string }>("select id from public.estornos_externos where venda_id = $1 and situacao = 'pendente'", [vendaPix])).rows[0]?.id ?? "";
+    // J07/J08: outra venda, cancelada e retornada avariada por um ator legítimo. A pendência acima
+    // continua intacta para os testes das RPCs de retorno/estorno. Uma entrada extra conserva o
+    // disponível: a capa retornada fica em quarentena. A prova de custo vem da própria venda.
+    const lojaAvaria = lado === "A" ? ids.lojaA : ids.lojaB;
+    await db.query("select privado.lancar_movimento($1,$2,1,'entrada_importacao',null,null,null,null,$3)",
+      [lojaAvaria,cat.capa,"mundo:capa-da-avaria:"+lado]);
+    const vendaAvaria = await valor<string>(s,"select public.criar_venda($1) as v",[chave("venda")]);
+    const itemAvaria = await valor<string>(s,"select public.adicionar_item($1,$2,null,1,$3) as v",[vendaAvaria,cat.capa,chave("item")]);
+    await valor(s,"select public.concluir_venda($1,$2::jsonb,'{}'::jsonb,$3) as v",
+      [vendaAvaria,JSON.stringify([{meio:"pix_direto",valor:7900,comprovante:"AVARIA-FICTICIA"}]),chave("concluir")]);
+    await valor(quemCancela,"select public.cancelar_venda($1,'Cliente devolveu a capa') as v",[vendaAvaria]);
+    const retornoAvaria = (await db.query<{id:string}>("select id from public.venda_retornos where venda_id=$1 and situacao='pendente'",[vendaAvaria])).rows[0]?.id;
+    expect(retornoAvaria).toBeTruthy();
+    expect(await valor(quemCancela,"select public.conferir_retorno($1,true,null,'avariado',null) as v",[retornoAvaria])).toBe("recebido");
+    const avaria = (await db.query<{id:string;item:string;custo:number}>(`
+      select r.id, privado.avaria_item_da_venda(r) as item, k.custo_unitario_centavos::int as custo
+      from public.estoque_reservas r join public.venda_itens_custos k on k.item_id=privado.avaria_item_da_venda(r)
+      where r.unidade_id=$1 and r.origem='avaria' and r.situacao='ativa' and r.chave_idempotencia=$2`,
+      [lojaAvaria,"avaria:retorno:"+retornoAvaria])).rows[0];
+    expect(avaria).toEqual({id:expect.any(String),item:itemAvaria,custo:1800});
+    alvo[`avaria${lado}`] = avaria!.id;
     // Reserva e operação da Connect do vendedorAB.
     alvo[`reserva${lado}`] = await valor<string>(s, "select public.reservar_estoque($1, 1, null, $2, 'pdv', 30) as v", [cat.capa, chave("reserva")]);
     alvo[`operacao${lado}`] = await valor<string>(s, "select public.connect_registrar('recarga', $1::jsonb, $2) as v",
@@ -660,6 +681,15 @@ const CASOS: Record<string, Caso> = {
     leitura: true, A: () => ["select * from public.connect_condicao_do_plano($1,'99999','mensal')", [ids.lojaA]],
     B: () => ["select * from public.connect_condicao_do_plano($1,'99999','mensal')", [ids.lojaB]],
   },
+  "connect_pix_mensal_cotacao(uuid,text)": {
+    leitura:true,A:()=>["select public.connect_pix_mensal_cotacao($1,'99999') as v",[ids.lojaA]],B:()=>["select public.connect_pix_mensal_cotacao($1,'99999') as v",[ids.lojaB]],
+  },
+  "connect_pix_mensal_pedir(uuid,text,uuid,text,bigint,text,uuid)": {
+    A:()=>["select public.connect_pix_mensal_pedir($1,'99999',$2,'41999990000',5490,'connect-mensal-pix-v1',gen_random_uuid())",[ids.lojaA,alvo.clienteA]],
+    B:()=>["select public.connect_pix_mensal_pedir($1,'99999',$2,'41999990000',5490,'connect-mensal-pix-v1',gen_random_uuid())",[ids.lojaB,alvo.clienteA]],
+  },
+  "connect_pix_mensal_estado(uuid)": {leitura:true,A:()=>["select public.connect_pix_mensal_estado($1) as v",[alvo.pixConnectA]],B:()=>["select public.connect_pix_mensal_estado($1) as v",[alvo.pixConnectB]],outroVendedor:true},
+  "connect_pix_mensal_cancelar(uuid)": {A:()=>["select public.connect_pix_mensal_cancelar($1)",[alvo.pixConnectA]],B:()=>["select public.connect_pix_mensal_cancelar($1)",[alvo.pixConnectB]],outroVendedor:true},
   "connect_definir_condicao(uuid,text,text,bigint,date,date,text,uuid)": {
     A: () => ["select public.connect_definir_condicao($1,'99999','mensal',100,current_date,null,'Condição de teste',gen_random_uuid())", [ids.lojaA]],
     B: () => ["select public.connect_definir_condicao($1,'99999','mensal',100,current_date,null,'Condição de teste',gen_random_uuid())", [ids.lojaB]],
@@ -809,6 +839,10 @@ const CASOS: Record<string, Caso> = {
   },
   "inventario_enviar(uuid,text)": {
     A: () => ["select public.inventario_enviar($1, 'Tentativa')", [alvo.inventarioA]], B: () => ["select public.inventario_enviar($1, 'Tentativa')", [alvo.inventarioB]],
+  },
+  "avaria_baixar(uuid,text)": {
+    A: () => ["select public.avaria_baixar($1, 'Tentativa de descarte')", [alvo.avariaA]],
+    B: () => ["select public.avaria_baixar($1, 'Tentativa de descarte')", [alvo.avariaB]], semPermissao: true,
   },
   "avaria_encaminhar(uuid,text)": {
     A: () => ["select public.avaria_encaminhar($1, 'Tentativa')", [alvo.reservaA]],
@@ -1536,6 +1570,11 @@ beforeAll(async () => {
     [JSON.stringify({ tipo: "pessoa_fisica", nome: "Cliente do Mundo", documento: CPF_DO_MUNDO, telefone: "41987650100" })])).id;
   alvo.clienteA2 = (await valor<{ id: string }>(await naLoja(ids.vendedorAB, ids.lojaA), "select public.cliente_salvar(null, $1::jsonb, null, 'mundo:cliente:A2') as v",
     [JSON.stringify({ tipo: "pessoa_fisica", nome: "Cliente do Mundo 2", telefone: "41987650101" })])).id;
+  // Alvos reais fictícios de adesão na rede A: proprietários dos pedidos são do vendedorAB nas lojas A/B.
+  for(const [lado,loja,linha] of [["A",ids.lojaA,"41999990101"],["B",ids.lojaB,"41999990102"]] as const){
+    alvo[`pixConnect${lado}`]=(await db.query<{id:string}>(`insert into privado.connect_pix_mensal(chave,organizacao_id,unidade_id,cliente_id,plano,linha,valor_centavos,inicio,termos,solicitado_por,conta,ambiente)
+     values(gen_random_uuid(),$1,$2,$3,'99999',$4,5490,current_date,'connect-mensal-pix-v1',$5,'mundo-conta','sandbox') returning id`,[ids.organizacao,loja,alvo.clienteA,linha,ids.vendedorAB])).rows[0]!.id;
+  }
   // PAY-015c: uma assinatura no cartão do cliente do mundo em cada loja (pedidas pelo vendedorAB, esperando o worker).
   alvo.assinaturaA = (await valor<{ id: string }>(await naLoja(ids.vendedorAB, ids.lojaA),
     "select public.assinatura_pedir($1, 'Plano do mundo', 5490, 'MONTHLY', null, 'mundo:assinatura:A') as v", [alvo.clienteA])).id;
@@ -1848,7 +1887,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(340); // + 1 de MDM-F1: mdm_registrar_ativo (cadastro corporativo auditado).
+    expect(expostas).toHaveLength(345); // + quatro funções autenticadas do Pix mensal Connect; + avaria_baixar: baixa definitiva J07/J08 (Dono).
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {
@@ -1873,6 +1912,29 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
       { f: "whatsapp_aviso_receber(text,text,text)", gatilho: false },
     ]);
   });
+});
+
+it("avaria_baixar: alvo elegível recusa Dono de outra loja/rede, administrador e gerente; Dono da origem baixa", async () => {
+  const donoA = await naLoja(ids.dono, ids.lojaA);
+  const donoB = await naLoja(ids.dono, ids.lojaB);
+  const outraRede = await naLoja(ids.donoOutraOrg, ids.lojaOutraOrg);
+  const admin = await naLoja(ids.administrador, ids.lojaA);
+  const gerenteB = await naLoja(ids.gerenteB, ids.lojaB);
+  const chamada = (id: string): Chamada => ["select public.avaria_baixar($1, 'Descarte fictício autorizado') as v",[id]];
+  const antes = await impressao();
+  const marca = await ultimaAuditoria();
+  for (const [s, id] of [[donoB,alvo.avariaA],[donoA,alvo.avariaB],[outraRede,alvo.avariaA],[admin,alvo.avariaA],[gerenteB,alvo.avariaB]] as const) {
+    expect((await tentar(comSessao(s),chamada(id!))).codigo).toBe("42501");
+    expect(await impressao()).toBe(antes);
+    expect(await auditoriaDesde(marca)).toEqual([]);
+  }
+  for (const [s,id,loja] of [[donoA,alvo.avariaA,ids.lojaA],[donoB,alvo.avariaB,ids.lojaB]] as const) {
+    const baixa = await tentar(comSessao(s),chamada(id!));
+    expect(baixa.codigo).toBeNull();
+    expect(Number(baixa.linhas[0]?.v)).toBeGreaterThan(0);
+    expect((await db.query("select unidade_id,custo_unitario_centavos::int as custo from public.perdas_avaria where reserva_id=$1",[id])).rows)
+      .toEqual([{unidade_id:loja,custo:1800}]);
+  }
 });
 
 it("a lista de técnicos disponíveis mostra apenas os da rede da loja do turno", async () => {

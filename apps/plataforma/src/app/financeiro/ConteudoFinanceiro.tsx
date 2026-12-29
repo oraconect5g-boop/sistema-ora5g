@@ -161,6 +161,12 @@ export function ConteudoFinanceiro({ resumo: r, anterior: ra, series, porHora, p
             </tr>
           ))}
         </Tabela>
+        {dre.perdaAvaria !== undefined && (
+          <div className="mt-3 border-t border-borda pt-3 text-sm">
+            <p><strong>Perdas por avaria (baixa definitiva)</strong> · {brl(dre.perdaAvaria)}{dreAnterior?.perdaAvaria !== undefined && ` · anterior: ${brl(dreAnterior.perdaAvaria)}`}</p>
+            <p>Margem após perdas: {dre.itensSemCusto ? "Incompleto" : brl(dre.receitaLiquida - dre.cmv - dre.perdaAvaria)}</p>
+          </div>
+        )}
         <p className="mt-3 text-xs text-suave">
           {dre.itensSemCusto > 0 && `${plural(dre.itensSemCusto, "item sem custo", "itens sem custo")} no período atual. `}
           {dreAnterior && dreAnterior.itensSemCusto > 0 && "Faltam custos no período anterior. "}

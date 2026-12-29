@@ -27,6 +27,7 @@ export function planilhaDoResultado(r: ResultadoDoMes, onde: string, gerado: str
       ["Receita líquida", v(l.receitaLiquida), ...daLoja((x) => x.receitaLiquida)],
       ["Custo das mercadorias", v(l.cmv), ...daLoja((x) => x.cmv)],
       ["Margem bruta", v(l.margemBruta), ...daLoja((x) => x.margemBruta)],
+      ...(l.perdaAvaria !== undefined ? [["Perdas por avaria (baixa definitiva)", v(l.perdaAvaria), ...daLoja((x) => x.perdaAvaria ?? 0)]] : []),
       // FIN-002a: com a parte das financeiras, as duas linhas; sem ela (banco de antes), a linha de sempre.
       ...(f
         ? [["Taxas de cartão e Pix", v(f.cartaoPix), ...daLoja((x) => x.taxasCartaoPix ?? x.taxas)],
@@ -40,6 +41,7 @@ export function planilhaDoResultado(r: ResultadoDoMes, onde: string, gerado: str
     ],
   };
   const observacoes: Celula[][] = [
+    ...(l.perdaAvaria !== undefined ? [["Perdas por avaria", "Custo histórico da baixa definitiva na origem; não é saída de caixa."]] : []),
     ...(l.vendidoSemCusto > 0 ? [["Vendido sem custo cadastrado: o custo não entra e o resultado aparece maior", v(l.vendidoSemCusto), `${l.itensSemCusto} ${l.itensSemCusto === 1 ? "item" : "itens"}`]] : []),
     ...(l.aConciliar > 0 ? [["Cartão e Pix ainda sem conciliação: a taxa deles não entra", v(l.aConciliarValor), `${l.aConciliar} ${l.aConciliar === 1 ? "pagamento" : "pagamentos"}`]] : []),
     ...(!naRede && l.pesoDaRede > 0 ? [["Parte da loja na receita líquida da rede (divide as contas da rede)", `${((l.peso / l.pesoDaRede) * 100).toFixed(1).replace(".", ",")}%`]] : []),

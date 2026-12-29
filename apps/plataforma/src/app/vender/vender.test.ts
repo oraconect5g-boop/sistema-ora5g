@@ -500,8 +500,8 @@ describe("o que o PDV mostra", () => {
   });
 
   // PDV-c (pedido do proprietário de 18/11): as formas de pagamento por botão. O componente recebe o total, o valor dos
-  // celulares (o único que a PayJoy e a Aiva financiam), as formas da loja (sem o link de pagamento).
-  it("pagamento: o botão das formas recebe o total, o valor dos celulares, as formas da loja sem o link e nenhuma maquininha cadastrada", async () => {
+  // celulares (o único que a PayJoy e a Aiva financiam), as formas da loja (sem o link de pagamento) e as maquininhas.
+  it("pagamento: o botão das formas recebe o total, o valor dos celulares, as formas da loja sem o link e as maquininhas", async () => {
     cenario.pdv = tela({ itens: CARRINHO, terminais: [{ id: MAQUININHA, provedor: "picpay", apelido: "Balcão", identificador: "PP-0001" }, { id: id("702"), provedor: "pagbank", apelido: "Vitrine", identificador: "PB-0002" }] });
     const arvore = await abrir();
     const [pagamento] = formularios(arvore, concluirVenda);
@@ -516,8 +516,8 @@ describe("o que o PDV mostra", () => {
     expect(opcoes.map((o) => o.meio)).not.toContain("aiva");
     expect(Object.fromEntries(opcoes.map((o) => [o.meio, o.maximoDeParcelas]))).toMatchObject({ credito_manual: 18, debito_manual: 1, pix_maquininha: null, dinheiro: null, pix_direto: null });
     expect(opcoes.filter((o) => o.podeSerEntrada).map((o) => o.meio)).toEqual(["dinheiro", "pix_direto", "pix_maquininha", "credito_manual", "debito_manual"]);
-    // 29/12/2026: a maquininha é só a forma de pagamento; as cadastradas antes não chegam ao caixa.
-    expect(formas?.props).not.toHaveProperty("terminais");
+    expect(formas?.props.terminais).toEqual([
+      { id: MAQUININHA, provedor: "picpay", rotulo: "Balcão · PicPay PP-0001" }, { id: id("702"), provedor: "pagbank", rotulo: "Vitrine · PagBank PB-0002" }]);
   });
 
   it("PAY-014b: a venda do pedido pago pelo site mostra o pago, cobra só o resto, o item pago fica sem desconto e sem tirar, e a venda não se cancela por aqui", async () => {
@@ -544,6 +544,12 @@ describe("o que o PDV mostra", () => {
     expect(formularios(arvore, removerItem)).toEqual([]);
     expect(formularios(arvore, pedirAprovacao)).toEqual([]);
     expect(texto(arvore)).toContain("Retirar desconto");
+  });
+
+  it("sem maquininha ativa na loja: o botão das formas recebe a lista vazia", async () => {
+    cenario.pdv = tela({ itens: CARRINHO });
+    const formas = elementos(await abrir()).find((e) => e.type === FormasDePagamento);
+    expect(formas?.props.terminais).toEqual([]);
   });
 
   it.each([

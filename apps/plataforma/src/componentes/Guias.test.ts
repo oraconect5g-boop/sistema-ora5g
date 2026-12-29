@@ -96,12 +96,12 @@ describe("as guias do financeiro (T5g)", () => {
   it("na ordem do pedido do dono; cada papel vê só as telas que abre", () => {
     expect(rotulos("financeiro", "dono")).toEqual([
       "Visão geral", "Metas e desempenho", "Contas a pagar", "Resultado do mês", "Previsão de caixa", "Relatórios", "Conciliação", "Recebíveis",
-      "Financeiras", "Saúde da operação",
+      "Financeiras", "Maquininhas", "Saúde da operação",
     ]);
     // A gerência sem o resultado e a previsão (só do dono); o administrador sem as telas da loja (conciliar, maquininhas,
     // contas e metas).
     expect(rotulos("financeiro", "gerente")).toEqual([
-      "Visão geral", "Metas e desempenho", "Contas a pagar", "Relatórios", "Conciliação", "Recebíveis", "Financeiras", "Saúde da operação",
+      "Visão geral", "Metas e desempenho", "Contas a pagar", "Relatórios", "Conciliação", "Recebíveis", "Financeiras", "Maquininhas", "Saúde da operação",
     ]);
     expect(rotulos("financeiro", "administrador")).toEqual(["Visão geral", "Relatórios", "Saúde da operação"]);
     // O vendedor só abre as próprias metas: uma guia só, nada aparece (as metas dele ficam no menu, sozinhas).
@@ -113,7 +113,7 @@ describe("as guias do financeiro (T5g)", () => {
   it("os endereços são as telas de sempre", () => {
     expect(TELAS_COM_GUIAS.financeiro.guias.map((g) => g.href)).toEqual([
       "/financeiro", "/metas", "/contas-a-pagar", "/resultado", "/previsao", "/relatorios", "/pagamentos/conciliacao", "/pagamentos/recebiveis",
-      "/pagamentos/financeiras", "/operacao",
+      "/pagamentos/financeiras", "/pagamentos/maquininhas", "/operacao",
     ]);
   });
 
@@ -122,7 +122,7 @@ describe("as guias do financeiro (T5g)", () => {
     expect(html).toContain('aria-label="Telas do financeiro"');
     expect(enderecos(html)).toEqual([
       `/financeiro?loja=${LOJA}`, `/metas?loja=${LOJA}`, `/contas-a-pagar?loja=${LOJA}`, `/resultado?loja=${LOJA}`, `/previsao?loja=${LOJA}`,
-      `/relatorios?loja=${LOJA}`, "/pagamentos/conciliacao", `/pagamentos/recebiveis?loja=${LOJA}`, "/pagamentos/financeiras", "/operacao",
+      `/relatorios?loja=${LOJA}`, "/pagamentos/conciliacao", `/pagamentos/recebiveis?loja=${LOJA}`, "/pagamentos/financeiras", "/pagamentos/maquininhas", "/operacao",
     ]);
     expect(acesa(html)).toEqual([`/relatorios?loja=${LOJA}`]);
     for (const loja of ["rede", "todas", null, undefined, "x' onmouseover='1"]) {

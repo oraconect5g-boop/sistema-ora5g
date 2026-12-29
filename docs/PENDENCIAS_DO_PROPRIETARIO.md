@@ -106,7 +106,7 @@ Em 24/11, com o seu sim, o sistema fez as primeiras consultas de verdade: a chav
 | P14 | **Desconto por categoria:** até quantos % o vendedor dá sem pedir, e a margem mínima de cada categoria? | Todo desconto pede aprovação do gerente ou do dono |
 | D-026 | **Troca e devolução:** em quantos dias, em que estado o aparelho é aceito, devolve dinheiro ou só vale-troca? | O sistema registra e controla (a gerência decide caso a caso) |
 | P8 | **Financeiras:** em quantos dias a PayJoy e a Aiva repassam, e com que taxa? Desde o lote FIN-007a (23/11), o prazo se grava na própria tela, pelo dono: **Gestão → A receber das financeiras**, em "O prazo de repasse de cada financeira" | O repasse é registrado à mão, e a taxa é a diferença para o valor a receber. Sem o prazo gravado, o sistema não chama nenhuma conta de atrasada |
-| MAQ | ~~As maquininhas de verdade de cada loja~~ Respondida em 29/12/2026: **a maquininha não se cadastra por loja**; é só escolhida como forma de pagamento | O PDV pergunta só qual foi usada (PicPay, já escolhida, PagBank ou Mercado Pago) |
+| MAQ | **Decisão de 29/12/2026:** terminal por loja opcional; cartão PicPay padrão, PagBank e Mercado Pago alternativas. Pix na maquininha somente Mercado Pago; Pix direto separado. | O PDV registra o provedor mesmo sem terminal. Histórico Pix PicPay continua legível e conciliável. |
 | APT | **Os aparelhos da loja de teste:** a prova do financeiro pode trazer o próprio aparelho, com uma compra fictícia que não é desfeita? | A prova gasta um Galaxy A15 de teste a cada vez; sobrou um |
 
 **Abertas, sem pressa:**

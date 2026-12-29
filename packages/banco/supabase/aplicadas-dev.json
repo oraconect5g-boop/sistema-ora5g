@@ -1,7 +1,7 @@
 {
   "projeto": "ora5g-dev (qgnbeuugklzzcevdzrvg)",
   "regra": "REV-018 / #17: o nome do arquivo usa a versão que o Supabase gravou no histórico (supabase_migrations.schema_migrations). Migration aplicada não muda mais: o teste src/migrations.test.ts compara o md5 do arquivo com o registrado aqui. Correção = migration nova.",
-  "conferido_em": "2026-12-28",
+  "conferido_em": "2026-12-29",
   "reconciliacao_20261228": {
     "conferida_em": "2026-12-28",
     "registro_publicacao": "https://github.com/oraconect5g-boop/sistema-ora5g/blob/registro/publicacoes/publicacoes.jsonl",
@@ -10,6 +10,11 @@
     "versao_inicial": "20261219090000",
     "versao_final": "20261227018000",
     "prova": "Ledger de 238 migrations; 25 IDs reconciliadas, 751 assinaturas e definicoes iguais ao ensaio isolado; CLI dry-run sem pendencias em 28/12. MD5 dos arquivos Git; sem afirmar igualdade byte a byte dos statements do ledger. Data de aplicacao individual nao comprovada."
+  },
+  "reconciliacao_20261229": {
+    "conferida_em": "2026-12-29",
+    "versao": "20261229020000",
+    "prova": "Ledger de 239 migrations, MDM F1 conferida no catalogo em 29/12; MD5 do arquivo Git. Data de aplicacao individual nao comprovada. As quatro migrations 20261229130000, 20261229131216, 20261229140000 e 20261229141000 permanecem pendentes."
   },
   "migrations": [
     { "versao": "20261107140352", "nome": "fundacao_acesso", "md5": "a8f160b848c860269fed9b3dced6aae5", "aplicada_em": "2026-11-07" },
@@ -249,6 +254,8 @@
     { "versao": "20261227015000", "nome": "desconto_no_item_pago_pelo_site", "md5": "53e29138ff37514be6fe6d066667f8ee", "aplicada_em": null, "conferida_em": "2026-12-28" },
     { "versao": "20261227016000", "nome": "retirada_paga_vencida", "md5": "2af78b52755b45580e52ee06d0233be0", "aplicada_em": null, "conferida_em": "2026-12-28" },
     { "versao": "20261227017000", "nome": "desconto_recusado_no_item_pago", "md5": "a6e2de1025cd39331c63833c395233f7", "aplicada_em": null, "conferida_em": "2026-12-28" },
-    { "versao": "20261227018000", "nome": "caixa_comprometido_no_cancelamento", "md5": "0401a755ef60197638b01ad5d97ddf21", "aplicada_em": null, "conferida_em": "2026-12-28" }
+    { "versao": "20261227018000", "nome": "caixa_comprometido_no_cancelamento", "md5": "0401a755ef60197638b01ad5d97ddf21", "aplicada_em": null, "conferida_em": "2026-12-28" },
+    { "versao": "20261229020000", "nome": "mdm_cadastro_corporativo", "md5": "8ebce0b51815e6d2f92eb18ddace171b", "aplicada_em": null, "conferida_em": "2026-12-29" },
+    { "versao": "20261229130000", "nome": "maquininha_so_forma_de_pagamento", "md5": "fc8f3be396e69f57537681654001652b", "aplicada_em": null, "conferida_em": "2026-12-29" }
   ]
 }

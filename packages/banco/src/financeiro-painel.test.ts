@@ -1,12 +1,13 @@
 // Financeiro real, primeira fatia (#65): public.financeiro_painel soma o período inteiro no banco,
 // com as regras de leitura de quem chama. Banco em memória com todas as migrations; dados FICTÍCIOS.
 // Cada teste numa transação desfeita.
+import { readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
 import { prepararPagamentosLegados } from "./financeiras-legadas-de-teste";
-import { ids, montarCenario } from "./cenario";
+import { criarDefeitos, ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
 let db: PGlite;
@@ -166,7 +167,7 @@ describe("financeiro_painel: soma o período inteiro sem contar nada duas vezes"
     expect(p).toEqual({
       periodos: [], pagamentos: [], reembolsos: [], estornos: [], a_receber: [], movimentos: [],
       caixas: { abertos_agora: 0, fechados: 0, conferidos: 0, com_diferenca: 0, diferenca: 0, diferenca_absoluta: 0 },
-      dre: { receita_liquida: 0, cmv: 0, itens_sem_custo: 0 },
+      dre: { receita_liquida: 0, cmv: 0, itens_sem_custo: 0, perda_avaria: 0 },
     });
   });
 
@@ -246,16 +247,16 @@ describe("financeiro_painel: cada um soma só o que pode ver", () => {
     await diaDaLojaA();
     // Vendido 173.600 menos o devolvido 7.900; o custo das três capas (1.800 cada) e do aparelho (110.000) menos o da capa devolvida.
     const dono = await naLoja(ids.dono, ids.lojaA);
-    expect((await painel(dono, ids.lojaA)).dre).toEqual({ receita_liquida: 165_700, cmv: 113_600, itens_sem_custo: 0 });
-    expect((await painel(dono, null)).dre).toEqual({ receita_liquida: 165_700, cmv: 113_600, itens_sem_custo: 0 });
-    expect((await painel(dono, ids.lojaB)).dre).toEqual({ receita_liquida: 0, cmv: 0, itens_sem_custo: 0 });
+    expect((await painel(dono, ids.lojaA)).dre).toEqual({ receita_liquida: 165_700, cmv: 113_600, itens_sem_custo: 0, perda_avaria: 0 });
+    expect((await painel(dono, null)).dre).toEqual({ receita_liquida: 165_700, cmv: 113_600, itens_sem_custo: 0, perda_avaria: 0 });
+    expect((await painel(dono, ids.lojaB)).dre).toEqual({ receita_liquida: 0, cmv: 0, itens_sem_custo: 0, perda_avaria: 0 });
     for (const [usuario, loja] of [[ids.vendedorA, ids.lojaA], [ids.gerenteB, ids.lojaB], [ids.administrador, ids.lojaA]] as const) {
       const p = await painel(await naLoja(usuario, loja), null);
       expect(p.dre, usuario).toBeNull();
     }
     // O dono de outra rede vê a DRE da rede dele, que não tem as vendas da loja A.
     const outraRede = await naLoja(ids.donoOutraOrg, ids.lojaOutraOrg);
-    expect((await painel(outraRede, ids.lojaA)).dre).toEqual({ receita_liquida: 0, cmv: 0, itens_sem_custo: 0 });
+    expect((await painel(outraRede, ids.lojaA)).dre).toEqual({ receita_liquida: 0, cmv: 0, itens_sem_custo: 0, perda_avaria: 0 });
   });
 
   it("desconta cancelamento e devolução de vendas anteriores pelo custo original", async () => {
@@ -264,7 +265,7 @@ describe("financeiro_painel: cada um soma só o que pode ver", () => {
     await cancelar(dono, v1);
     await db.query("update public.vendas set concluida_em = now() - interval '15 days', criado_em = now() - interval '16 days' where id in ($1, $2)", [v1, v2]);
     const atual = await painel(dono, ids.lojaA, new Date(Date.now() - 86400000).toISOString(), new Date(Date.now() + 86400000).toISOString());
-    expect(atual.dre).toEqual({ receita_liquida: 149900 - 7900 - 7900, cmv: 110000 - 1800 - 1800, itens_sem_custo: 0 });
+    expect(atual.dre).toEqual({ receita_liquida: 149900 - 7900 - 7900, cmv: 110000 - 1800 - 1800, itens_sem_custo: 0, perda_avaria: 0 });
   });
 
   it("caixa fechado com diferença aparece no fechamento do período", async () => {
@@ -273,5 +274,89 @@ describe("financeiro_painel: cada um soma só o que pode ver", () => {
     await valor(ana, "select public.fechar_caixa($1, $2) as v", [9_500, "Faltaram R$ 5,00"]);
     const dono = await naLoja(ids.dono, ids.lojaA);
     expect((await painel(dono, ids.lojaA)).caixas).toMatchObject({ abertos_agora: 0, fechados: 1, com_diferenca: 1, diferenca: -500, diferenca_absoluta: 500 });
+  });
+});
+
+describe("J07/J08: baixa definitiva da avaria pelo Dono", () => {
+  const BAIXA = "select public.avaria_baixar($1, $2) as v";
+  async function avariarCapa() {
+    await criarDefeitos(db);
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    await abrirCaixa(ana);
+    const venda = await novaVenda(ana);
+    const item = await adicionar(ana, venda, cat.capa, null);
+    await concluir(ana, venda, [{ meio: "dinheiro", valor: 7900 }]);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    await abrirCaixa(dono);
+    await devolver(dono, venda, [{ item, quantidade: 1, condicao: "avariado" }], [{ meio: "dinheiro", valor: 7900 }]);
+    const pedido = (await db.query<{ id: string }>("select transferencia_id as id from privado.avarias_da_devolucao")).rows[0]?.id;
+    expect(pedido).toBeTruthy();
+    expect((await painel(dono, null)).dre).toEqual({ receita_liquida: 0, cmv: 0, itens_sem_custo: 0, perda_avaria: 0 });
+    await valor(dono, "select public.transferencia_encerrar($1, 'cancelada', 'Produto permanece na origem') as v", [pedido]);
+    const reserva = (await db.query<{ id: string }>("select id from public.estoque_reservas where origem='avaria' and situacao='ativa'")).rows[0]?.id;
+    expect(reserva).toBeTruthy();
+    return { dono, ana, reserva, item };
+  }
+  it("congela custo da venda R$18, jamais R$79 ou custo novo R$25; origem, rede, replay e caixa", async () => {
+    const { dono, ana, reserva, item } = await avariarCapa();
+    await db.query("insert into public.custos(organizacao_id,variante_id,valor_centavos,inicio,origem) values($1,$2,2500,now()+interval '1 second','manual')", [ids.organizacao,cat.capa]);
+    const antes = await painel(dono, ids.lojaA);
+    const admin = await naLoja(ids.administrador, ids.lojaA);
+    const outra = await naLoja(ids.donoOutraOrg, ids.lojaOutraOrg);
+    const gerente = await naLoja(ids.gerenteB, ids.lojaB);
+    for (const s of [ana,admin,outra,gerente]) expect(await erroDe(s, BAIXA, [reserva,"Descarte definitivo"])).toBe("42501");
+    expect(await erroDe(dono,BAIXA,[reserva," "])).toBe("22023");
+    const id = await valor<number>(dono, BAIXA, [reserva,"Descarte definitivo"]);
+    expect(id).toBeGreaterThan(0);
+    expect(await valor(dono, BAIXA, [reserva,"Descarte definitivo"])).toBe(id);
+    expect(await erroDe(dono, BAIXA, [reserva,"Outro motivo"])).toBe("OR004");
+    const fatos = (await db.query("select reserva_id, unidade_id, venda_item_id, custo_unitario_centavos, fonte_custo, movimento_id from public.perdas_avaria")).rows;
+    expect(fatos).toEqual([{ reserva_id: reserva, unidade_id: ids.lojaA, venda_item_id: item, custo_unitario_centavos: 1800, fonte_custo: "venda", movimento_id: id }]);
+    expect((await db.query("select quantidade,tipo from public.estoque_movimentos where id=$1", [id])).rows).toEqual([{quantidade:-1,tipo:"perda"}]);
+    expect((await db.query("select regra from privado.divergencias_estoque()")).rows).toEqual([]);
+    const depois = await painel(dono,ids.lojaA);
+    expect(depois.dre).toEqual({ receita_liquida: 0, cmv: 0, itens_sem_custo: 0, perda_avaria: 1800 });
+    expect(depois.movimentos).toEqual(antes.movimentos);
+    expect(depois.reembolsos).toEqual(antes.reembolsos);
+    expect(depois.estornos).toEqual(antes.estornos);
+    expect((await painel(dono,null)).dre?.perda_avaria).toBe(1800);
+    expect((await painel(dono,ids.lojaB)).dre?.perda_avaria).toBe(0);
+    expect((await painel(outra,null)).dre?.perda_avaria).toBe(0);
+    expect(await valor(ana,"select count(*)::int as v from public.perdas_avaria")).toBe(0);
+    const result = "select public.resultado_do_mes(date_trunc('month',now() at time zone 'America/Sao_Paulo')::date,$1,1) as v";
+    const mensal = await valor<{linhas: Record<string,number>; por_loja: {unidade:string;perda_avaria:number;resultado:number}[]}>(dono,result,[null]);
+    expect(mensal.linhas).toMatchObject({ receita_liquida:0, cmv:0, perda_avaria:1800, resultado:-1800 });
+    expect(mensal.por_loja).toContainEqual(expect.objectContaining({ unidade:ids.lojaA,perda_avaria:1800,resultado:-1800 }));
+    expect((await valor<typeof mensal>(dono,result,[ids.lojaB])).linhas.perda_avaria).toBe(0);
+    await db.exec("savepoint imutavel");
+    await expect(db.query("update public.perdas_avaria set custo_unitario_centavos=1 where reserva_id=$1",[reserva])).rejects.toMatchObject({code:"42501"});
+    await db.exec("rollback to savepoint imutavel");
+    // Fixture temporal EXCLUSIVA do PGlite: desloca a data do fato para um mês sem outros eventos.
+    await db.exec("alter table public.perdas_avaria disable trigger perda_avaria_imutavel");
+    await db.query("update public.perdas_avaria set ocorrido_em=date_trunc('month',now() at time zone 'America/Sao_Paulo')-interval '1 day' where reserva_id=$1",[reserva]);
+    await db.exec("alter table public.perdas_avaria enable trigger perda_avaria_imutavel");
+    const mesSoPerda = await valor<typeof mensal>(dono, "select public.resultado_do_mes((date_trunc('month',now() at time zone 'America/Sao_Paulo')-interval '1 day')::date,null,1) as v");
+    expect(mesSoPerda.linhas).toMatchObject({ receita_liquida:0, cmv:0, perda_avaria:1800, resultado:-1800 });
+    expect(mesSoPerda.por_loja).toContainEqual(expect.objectContaining({ unidade:ids.lojaA,perda_avaria:1800,resultado:-1800 }));
+    const reversao = readFileSync(new URL("../supabase/reversao/20261229131216_perda_definitiva_avaria.sql", import.meta.url),"utf8");
+    await db.exec("savepoint reverter");
+    await expect(db.exec(reversao)).rejects.toMatchObject({code:"55000"});
+    await db.exec("rollback to savepoint reverter");
+    expect((await db.query("select count(*)::int as n from public.perdas_avaria")).rows).toEqual([{n:1}]);
+  });
+  it("reversão da migração vazia restaura a leitura anterior, sem apagar histórico", async () => {
+    const reversao = readFileSync(new URL("../supabase/reversao/20261229131216_perda_definitiva_avaria.sql", import.meta.url),"utf8");
+    await db.exec(reversao);
+    expect((await db.query("select to_regclass('public.perdas_avaria') as tabela")).rows).toEqual([{tabela:null}]);
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    expect((await painel(dono,null)).dre).toEqual({receita_liquida:0,cmv:0,itens_sem_custo:0});
+  });
+  it("sem custo histórico ou origem comprovável não solta a reserva nem gera perda", async () => {
+    const { dono,reserva,item }=await avariarCapa();
+    await db.query("delete from public.venda_itens_custos where item_id=$1",[item]);
+    expect(await erroDe(dono,BAIXA,[reserva,"Sem custo histórico"])).toBe("22023");
+    expect((await db.query("select situacao from public.estoque_reservas where id=$1",[reserva])).rows).toEqual([{situacao:"ativa"}]);
+    expect((await db.query("select * from public.perdas_avaria")).rows).toHaveLength(0);
+    expect((await painel(dono,null)).dre?.perda_avaria).toBe(0);
   });
 });

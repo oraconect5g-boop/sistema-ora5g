@@ -104,6 +104,37 @@ test.describe("a venda de verdade na loja de teste (J1-b)", () => {
       await expect(carrinho.getByRole("button", { name: "Tirar" })).toHaveCount(1);
     });
 
+    await test.step("formas de cartão independem de cadastro; Pix máquina é só Mercado Pago", async () => {
+      // Só seleção local do formulário, sem submeter cartão/Pix ou provocar qualquer cobrança.
+      const acrescentar = async (nome: string) => {
+        await page.getByRole("button", { name: "Adicionar forma de pagamento" }).click();
+        await page.getByRole("group", { name: "Escolha a forma de pagamento" }).getByRole("button", { name: nome, exact: true }).click();
+      };
+      await acrescentar("Crédito na maquininha");
+      const provedor = page.getByLabel("Maquininha", { exact: true });
+      await expect(provedor).toHaveValue("picpay");
+      await expect(page.locator('input[name="pagamento_1_meio"]')).toHaveValue("cartao_picpay");
+      await provedor.selectOption("pagbank");
+      await expect(page.locator('input[name="pagamento_1_meio"]')).toHaveValue("cartao_pagseguro");
+      await provedor.selectOption("mercado_pago");
+      await expect(page.locator('input[name="pagamento_1_meio"]')).toHaveValue("cartao_mercado_pago");
+      await page.getByLabel("Bandeira").selectOption("simp");
+      await expect(page.getByLabel("Parcelas no cartão").locator("option")).toHaveCount(6);
+      const terminal = page.getByLabel("Terminal cadastrado (opcional)");
+      if (await terminal.count()) {
+        await expect(terminal).toHaveValue("");
+        await expect(terminal).not.toHaveAttribute("required","");
+      }
+      await page.getByRole("button", {name:"Tirar esta forma"}).click();
+      await acrescentar("Pix na maquininha");
+      await expect(page.getByLabel("Maquininha", {exact:true})).toHaveValue("mercado_pago");
+      await expect(page.getByLabel("Maquininha", {exact:true}).locator("option")).toHaveCount(1);
+      await expect(page.locator('input[name="pagamento_1_meio"]')).toHaveValue("pix_mercado_pago");
+      await page.getByRole("button", {name:"Tirar esta forma"}).click();
+      // O vendedor não recebe acesso à configuração opcional de terminais.
+      await expect(page.getByRole("link", {name:"Maquininhas", exact:true})).toHaveCount(0);
+    });
+
     await test.step("paga em dinheiro e conclui", async () => {
       await page.getByRole("button", { name: "Adicionar forma de pagamento" }).click();
       await page.getByRole("group", { name: "Escolha a forma de pagamento" }).getByRole("button", { name: "Dinheiro", exact: true }).click();

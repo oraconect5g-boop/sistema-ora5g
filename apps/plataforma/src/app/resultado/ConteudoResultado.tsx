@@ -55,7 +55,7 @@ export function ConteudoResultado({ leitura, mes, mesAtual, filtro, regioes = nu
       ) : (
         <Painel r={leitura.dados} mesAtual={mesAtual} regioes={regioes} />
       )}
-      <ComoLer comFinanceiras={leitura.estado !== "ok" || leitura.dados.linhas.financeiras !== null} />
+      <ComoLer comFinanceiras={leitura.estado !== "ok" || leitura.dados.linhas.financeiras !== null} comPerdas={leitura.estado === "ok" && leitura.dados.linhas.perdaAvaria !== undefined} />
     </>
   );
 }
@@ -94,7 +94,7 @@ function Painel({ r, mesAtual, regioes }: { r: ResultadoDoMes; mesAtual: string;
     const texto = daReceitaTexto(valor);
     return texto ? [`Parte da receita|${texto}`] : [];
   };
-  const custosEDespesas = l.taxas + l.despesas + l.saidasCaixa + l.rede;
+  const custosEDespesas = l.taxas + l.despesas + l.saidasCaixa + l.rede + (l.perdaAvaria ?? 0);
   const f = l.financeiras;
   const margem = daReceitaTexto(l.margemBruta);
   const final = daReceitaTexto(l.resultado);
@@ -115,6 +115,7 @@ function Painel({ r, mesAtual, regioes }: { r: ResultadoDoMes; mesAtual: string;
       detalhe: l.vendidoSemCusto > 0 ? `Falta o custo de ${brl(l.vendidoSemCusto)} vendidos` : "Pelo custo gravado em cada venda",
     },
     { rotulo: "Margem bruta", valor: l.margemBruta, total: true, detalhe: margem ? `${margem} da receita` : undefined },
+    ...(l.perdaAvaria !== undefined ? [{ rotulo: "Perdas por avaria (baixa definitiva)", valor: -l.perdaAvaria, dica: parte(l.perdaAvaria), detalhe: "Custo registrado na loja de origem; não é saída de caixa." }] : []),
     {
       rotulo: "Taxas de cartão e Pix", valor: -(f?.cartaoPix ?? l.taxas), dica: parte(f?.cartaoPix ?? l.taxas),
       detalhe: l.aConciliar > 0 ? `${plural(l.aConciliar, "pagamento", "pagamentos")} ainda sem conciliação` : `${plural(l.pagamentosConciliados, "pagamento conciliado", "pagamentos conciliados")}`,
@@ -178,7 +179,7 @@ function Painel({ r, mesAtual, regioes }: { r: ResultadoDoMes; mesAtual: string;
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Indicador rotulo="Receita líquida" icone={Wallet} valor={brlCompactoComSinal(l.receitaLiquida)} detalhe={plural(l.vendas, "venda", "vendas")} />
         <Indicador rotulo="Margem bruta" icone={Layers} valor={brlCompactoComSinal(l.margemBruta)} detalhe={margem ? `${margem} da receita` : "Sem receita no mês"} />
-        <Indicador rotulo="Taxas e contas" icone={ReceiptText} valor={brlCompacto(custosEDespesas)} detalhe="Taxas, contas, caixa e rede" />
+        <Indicador rotulo={l.perdaAvaria !== undefined ? "Taxas, contas e perdas" : "Taxas e contas"} icone={ReceiptText} valor={brlCompacto(custosEDespesas)} detalhe={l.perdaAvaria !== undefined ? "Taxas, contas, caixa, rede e perdas" : "Taxas, contas, caixa e rede"} />
         <Indicador
           rotulo="Resultado"
           icone={PiggyBank}
@@ -207,10 +208,10 @@ function Painel({ r, mesAtual, regioes }: { r: ResultadoDoMes; mesAtual: string;
               nomes={["Lucro", "Prejuízo"]}
             />
             <TabelaDoGrafico
-              colunas={["Mês", "Receita líquida", "Custo", "Taxas e contas", "Resultado"]}
+              colunas={["Mês", "Receita líquida", "Custo", l.perdaAvaria !== undefined ? "Taxas, contas e perdas" : "Taxas e contas", "Resultado"]}
               linhas={r.meses.map((m) => [
                 `${maiuscula(nomeDoMes(m.mes))}${m.mes === mesAtual ? " (até hoje)" : ""}`,
-                brlComSinal(m.receitaLiquida), brlComSinal(m.cmv), brl(m.taxas + m.despesas + m.saidasCaixa + m.rede), brlComSinal(m.resultado),
+                brlComSinal(m.receitaLiquida), brlComSinal(m.cmv), brl(m.taxas + m.despesas + m.saidasCaixa + m.rede + (m.perdaAvaria ?? 0)), brlComSinal(m.resultado),
               ])}
             />
           </Cartao>
@@ -274,10 +275,10 @@ function PorLoja({ r, mesAtual, regioes }: { r: ResultadoDoMes; mesAtual: string
             })}
           />
           <TabelaDoGrafico
-            colunas={["Loja", "Receita líquida", "Margem bruta", "Taxas", "Contas", "Caixa", "Parte da rede", "Resultado"]}
+            colunas={["Loja", "Receita líquida", "Margem bruta", ...(r.linhas.perdaAvaria !== undefined ? ["Perdas por avaria"] : []), "Taxas", "Contas", "Caixa", "Parte da rede", "Resultado"]}
             linhas={r.porLoja.map((l) => [
               <Link key={l.unidade} href={enderecoDoResultado(r.mes, mesAtual, { tipo: "loja", id: l.unidade })} className="font-semibold text-acao hover:underline">{nome(l)}</Link>,
-              brlComSinal(l.receitaLiquida), brlComSinal(l.margemBruta), brl(l.taxas), brl(l.despesas), brl(l.saidasCaixa), brl(l.rede), brlComSinal(l.resultado),
+              brlComSinal(l.receitaLiquida), brlComSinal(l.margemBruta), ...(l.perdaAvaria === undefined ? [] : [brl(l.perdaAvaria)]), brl(l.taxas), brl(l.despesas), brl(l.saidasCaixa), brl(l.rede), brlComSinal(l.resultado),
             ])}
           />
           <PorRegiao r={r} regioes={regioes} />
@@ -303,9 +304,9 @@ function PorRegiao({ r, regioes }: { r: ResultadoDoMes; regioes: RegioesDoPainel
       )}
       <TabelaDoGrafico
         titulo="Ver as regiões em tabela"
-        colunas={["Região", "Lojas", "Receita líquida", "Margem bruta", "Taxas", "Contas", "Caixa", "Parte da rede", "Resultado"]}
+        colunas={["Região", "Lojas", "Receita líquida", "Margem bruta", ...(r.linhas.perdaAvaria !== undefined ? ["Perdas por avaria"] : []), "Taxas", "Contas", "Caixa", "Parte da rede", "Resultado"]}
         linhas={porRegiao.map((g) => [
-          g.nome, String(g.lojas), brlComSinal(g.receitaLiquida), brlComSinal(g.margemBruta), brl(g.taxas), brl(g.despesas), brl(g.saidasCaixa), brl(g.rede), brlComSinal(g.resultado),
+          g.nome, String(g.lojas), brlComSinal(g.receitaLiquida), brlComSinal(g.margemBruta), ...(g.perdaAvaria === undefined ? [] : [brl(g.perdaAvaria)]), brl(g.taxas), brl(g.despesas), brl(g.saidasCaixa), brl(g.rede), brlComSinal(g.resultado),
         ])}
       />
       <p className={`mt-2 ${NOTA}`}>A região soma o resultado das lojas dela, cada uma já com a sua parte das contas da rede.</p>
@@ -313,7 +314,7 @@ function PorRegiao({ r, regioes }: { r: ResultadoDoMes; regioes: RegioesDoPainel
   );
 }
 
-function ComoLer({ comFinanceiras }: { comFinanceiras: boolean }) {
+function ComoLer({ comFinanceiras, comPerdas }: { comFinanceiras: boolean; comPerdas: boolean }) {
   return (
     <Cartao titulo="Como ler este resultado" icone={Info}>
       <details data-imprimir="" className="group">
@@ -324,6 +325,7 @@ function ComoLer({ comFinanceiras }: { comFinanceiras: boolean }) {
           <li>Não é a contabilidade: é o resultado gerencial com o que está lançado no sistema. O contador fecha o oficial.</li>
           <li>Vendas, devoluções e cancelamentos entram no mês em que aconteceram, na loja da venda.</li>
           <li>Custo das mercadorias: o custo gravado em cada item quando ele foi vendido. Custo novo não muda venda antiga.</li>
+          {comPerdas && <li>Perdas por avaria: custo histórico da baixa definitiva confirmada pelo Dono, no mês da baixa e na loja de origem. Quarentena e encaminhamento não são perda; não alteram caixa nem CMV.</li>}
           <li>Taxas de cartão e Pix: a diferença entre o valor e o que caiu na conta, nos pagamentos já conciliados.</li>
           {comFinanceiras
             ? <li>Taxas da PayJoy e da Aiva: a diferença entre o valor financiado e o que a financeira repassou, nas contas liquidadas (em Gestão → A receber das financeiras), no mês da venda. A conta com saldo em aberto não tem tarifa confirmada e aparece no aviso. Venda cancelada sai, como no cartão e no Pix.</li>

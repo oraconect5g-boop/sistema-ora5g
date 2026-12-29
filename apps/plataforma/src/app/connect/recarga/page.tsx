@@ -12,7 +12,10 @@ import { conferirPrecoDoPlano, modalidadesConnect as modalidades } from "../../.
 import { brl } from "../../../lib/formato";
 import { ERROS_DO_CONNECT } from "../../../lib/connect/regras";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../../lib/parametros";
-import { definirCondicaoDoPlano, registrarOperacao } from "../acoes";
+import { cancelarPixMensal, definirCondicaoDoPlano, pedirPixMensal, registrarOperacao } from "../acoes";
+import { BuscaDeCliente } from "../../clientes/BuscaDeCliente";
+import { ehUuid } from "../../../lib/acesso/regras";
+import { lerCotacaoPixMensal, lerEstadoPixMensal, TERMOS_PIX_MENSAL } from "../../../lib/connect/pix-mensal";
 import { CabecalhoConnect, LARGURA_DA_CONNECT, permissoesDaConnect } from "../CabecalhoConnect";
 import { campo, PagamentoANogle, PlanosEmCartoes, rotulo } from "../campos";
 import { lerFormulario } from "../formularios";
@@ -32,7 +35,7 @@ const dataComercial = (dia: string | null) => dia?.split("-").reverse().join("/"
 // Lote CONNECT-m (25/11/2026): a aba "Recarga" da demonstração, com o formulário real: a linha, o plano em cartões (a lista
 // oficial da Nogle, com o valor de face) e o pagamento à Nogle. As recargas programadas e a recarga automática ficam em
 // Bloqueio e atendimento (as ações do dono e dos gerentes, D-061).
-export default async function Recarga({ searchParams }: { searchParams: Promise<{ erro?: ValorDeParametro; planoConsulta?: ValorDeParametro; modalidade?: ValorDeParametro; condicao?: ValorDeParametro }> }) {
+export default async function Recarga({ searchParams }: { searchParams: Promise<{ erro?: ValorDeParametro; planoConsulta?: ValorDeParametro; modalidade?: ValorDeParametro; condicao?: ValorDeParametro; pix?: ValorDeParametro; pixAdesao?: ValorDeParametro }> }) {
   const consulta = await searchParams;
   const erro = chaveDoCatalogo(ERROS_DO_CONNECT, consulta.erro);
   const sessao = await obterSessao({ exigirLoja: true });
@@ -53,6 +56,14 @@ export default async function Recarga({ searchParams }: { searchParams: Promise<
     sessao.supabase.rpc("connect_condicao_do_plano", { p_unidade: loja, p_plano: codigo, p_modalidade: modo }),
   ]) : [null, null];
   const condicao = contrato?.data?.[0];
+  const tentouPix=consulta.pixAdesao!==undefined;
+  const pixId=ehUuid(consulta.pixAdesao)?consulta.pixAdesao:null;
+  const pixCotacao=modo==="mensal"&&codigoValido?await sessao.supabase.rpc("connect_pix_mensal_cotacao",{p_unidade:loja,p_plano:codigo}):null;
+  const pix=lerCotacaoPixMensal(pixCotacao?.error?null:pixCotacao?.data);
+  const pixEstadoLido=pixId?await sessao.supabase.rpc("connect_pix_mensal_estado",{p_id:pixId}):null;
+  const pixEstado=lerEstadoPixMensal(pixEstadoLido?.error?null:pixEstadoLido?.data);
+  const pixLigado=process.env.ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO==="1"&&pix?.habilitada===true;
+
   return (
     <MoldeReal sessao={sessao} largura={LARGURA_DA_CONNECT}>
       <CabecalhoConnect sessao={sessao} aba="recarga" />
@@ -101,6 +112,30 @@ export default async function Recarga({ searchParams }: { searchParams: Promise<
           <p>{modalidades[modo].condicao}</p>
 
         </div>}
+        {modo==="mensal"&&codigoValido&&<Cartao className="mt-4" titulo="Pix Automático Asaas · mensal">
+          <p className="text-sm">{pix?<>{pixEstado?"Cotação atual para nova adesão: ":"Mensalidade de "}<strong>{brl(pix.valor)}</strong>, sem prazo final ou fidelidade.</>:"Preço mensal indisponível: confira a condição desta loja."} O cliente autoriza o débito mensal no Pix; a autorização não comprova pagamento. Pode cancelar a recorrência.</p>
+          {consulta.pix&&<Aviso tom="aviso">Não foi possível registrar a solicitação. Confira o estado antes de repetir.</Aviso>}
+          {!pixLigado&&<Aviso tom="aviso">Pix Automático ainda não homologado e liberado nesta loja. Nenhuma cobrança será criada aqui.</Aviso>}
+          {pixEstado&&pixId&&<div className="mt-3 space-y-2 text-sm" aria-live="polite">
+            <p>Valor contratado: {brl(pixEstado.valor)} ao mês · início {dataComercial(pixEstado.inicio)}</p>
+            <p><strong>{pixEstado.rotulo}</strong>{pixEstado.cancelando?" · Cancelamento solicitado, aguardando confirmação":""}</p>
+            {pixEstado.codigo&&<><p>Código Pix para o cliente autorizar no banco:</p><code className="break-all select-all">{pixEstado.codigo}</code></>}
+            {pixEstado.pagamentos.map(p=><p key={p.ciclo}>{dataComercial(p.ciclo)}: {brl(p.valor)} · {p.situacao}</p>)}
+            {!pixEstado.pagamentos.length&&<p>Nenhum pagamento confirmado nesta adesão.</p>}
+            {!pixEstado.cancelando&&!['CANCELLED','REFUSED','EXPIRED','recusada'].includes(pixEstado.estado)&&<form action={cancelarPixMensal}>
+              <input type="hidden" name="adesao" value={pixId}/><input type="hidden" name="plano" value={codigo}/><Botao type="submit" variante="secundario">Solicitar cancelamento da recorrência</Botao>
+            </form>}
+            <Link href={`/connect/recarga?planoConsulta=${codigo}&modalidade=mensal&pixAdesao=${pixId}#conferencia-plano`} className="underline">Atualizar situação</Link>
+          </div>}
+          {tentouPix&&!pixEstado&&<Aviso tom="aviso">Não foi possível conferir a adesão. Não solicite outra até verificar o estado.</Aviso>}
+          {pixLigado&&pix&&!tentouPix&&!pixEstado&&<form action={pedirPixMensal} className="mt-3 grid gap-3">
+            <input type="hidden" name="plano" value={codigo}/><input type="hidden" name="unidade" value={loja}/><input type="hidden" name="chave" value={randomUUID()}/><input type="hidden" name="valor_centavos" value={pix.valor}/>
+            <BuscaDeCliente modo="escolher"/>
+            <label className={rotulo}>Linha da Ora Connect<input name="linha" required inputMode="tel" className={campo}/></label>
+            <label className="flex gap-2 text-sm"><input type="checkbox" name="termos" value={TERMOS_PIX_MENSAL} required/>O cliente pediu a autorização para {brl(pix.valor)} por mês, sem prazo final e cancelável. Ele ainda precisa autorizar no banco.</label>
+            <Botao type="submit" enquanto="Registrando…">Solicitar autorização Pix Automático</Botao>
+          </form>}
+        </Cartao>}
         {modo && codigoValido && <div className="mt-3 space-y-2 text-sm" aria-live="polite">
           {contrato?.error && <Aviso tom="aviso">Não foi possível consultar a condição comercial desta loja.</Aviso>}
           {condicao && <>

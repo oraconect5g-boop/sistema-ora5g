@@ -122,7 +122,7 @@ test("REV-015: desconto maior que o item mostra o erro, mantém o carrinho e a v
   await desconto.fill("5,00");
   await expect(page.getByText("Desconto maior que o item")).toHaveCount(0);
   await expect(page.getByText("Desconto inválido")).toHaveCount(0);
-  await escolherPagamento(page, "Pix na maquininha PicPay");
+  await escolherPagamento(page, "Pix na maquininha Mercado Pago");
   await expect(botaoExato(page, "Conferir e concluir venda")).toBeEnabled();
   await concluirVenda(page);
   await expect(page.getByText("R$ 74,00").first()).toBeVisible();
@@ -138,7 +138,7 @@ test("venda no celular: aparelho com IMEI, Pix na maquininha, confirmação e co
 
   const concluir = botaoExato(page, "Conferir e concluir venda");
   await expect(concluir).toBeDisabled();
-  await escolherPagamento(page, "Pix na maquininha PicPay");
+  await escolherPagamento(page, "Pix na maquininha Mercado Pago");
   await expect(page.getByText("Pagamento confere com o total")).toBeVisible();
   await concluirVenda(page);
   await expect(page.getByText("R$ 2.199,00").first()).toBeVisible();
@@ -183,7 +183,7 @@ test("desconto acima do limite: pede aprovação, recebe a resposta (simulada) e
   await page.getByRole("button", { name: /^IMEI/ }).first().click();
   await page.getByLabel("Desconto R$").fill("400,00");
   await expect(page.getByText("Precisa de aprovação do gerente ou dono")).toBeVisible();
-  await escolherPagamento(page, "Pix na maquininha PicPay");
+  await escolherPagamento(page, "Pix na maquininha Mercado Pago");
   await expect(botaoExato(page, "Conferir e concluir venda")).toBeDisabled();
 
   await page.getByRole("button", { name: "Pedir aprovação do desconto" }).click();

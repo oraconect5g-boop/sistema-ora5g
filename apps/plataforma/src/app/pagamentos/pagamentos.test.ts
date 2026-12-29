@@ -1,9 +1,9 @@
-// Conciliação (L7a) com a sessão e o Supabase SIMULADOS: nenhuma credencial, dados fictícios.
+// Maquininhas e conciliação (L7a) com a sessão e o Supabase SIMULADOS: nenhuma credencial, dados fictícios.
 // As regras do banco estão em packages/banco/src/pagamentos-conciliacao.test.ts.
 import { isValidElement, type ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { erroDosPagamentos, lerConciliacao, periodoDaConciliacao } from "../../lib/pagamentos/regras";
+import { erroDosPagamentos, lerConciliacao, lerMaquininha, periodoDaConciliacao } from "../../lib/pagamentos/regras";
 import { lerPagamentos } from "../../lib/vendas/regras";
 
 const LOJA = "00000000-0000-4000-8000-0000000000cc";
@@ -41,8 +41,9 @@ const sessaoFicticia = {
 };
 vi.mock("../../lib/acesso/sessao", () => ({ FalhaDoServico: class extends Error {}, obterSessao: async () => sessaoFicticia }));
 
-import { conciliarPagamento, desconciliarPagamento } from "./acoes";
+import { cadastrarMaquininha, conciliarPagamento, desconciliarPagamento } from "./acoes";
 import Conciliacao from "./conciliacao/page";
+import Maquininhas from "./maquininhas/page";
 
 function texto(v: unknown): string {
   if (Array.isArray(v)) return v.map(texto).join(" ");
@@ -74,11 +75,13 @@ beforeEach(() => {
   cenario.permissoes = new Set();
   cenario.chamadas = [];
   cenario.respostas = {};
-  cenario.tabelas = {};
+  cenario.tabelas = { terminais: [{ id: TERM, provedor: "picpay", identificador: "PP-001", apelido: "Balcão 1", ativo: true, criado_em: "2026-11-01T10:00:00Z", unidade_id: LOJA }] };
 });
 
 describe("regras (L7a)", () => {
-  it("conciliação, período e mensagens", () => {
+  it("maquininha, conciliação, período e mensagens", () => {
+    expect(lerMaquininha(form({ provedor: "pagbank", identificador: " pb-1 ", apelido: "Caixa" }))).toEqual({ ok: true, provedor: "pagbank", identificador: "PB-1", apelido: "Caixa" });
+    expect(lerMaquininha(form({ provedor: "stone", identificador: "X1", apelido: "Caixa" }))).toEqual({ ok: false, erro: "provedor" });
     expect(lerConciliacao(form({ referencia: "LOTE-1", liquido: "76,00", data: "2026-11-10" }))).toEqual({ ok: true, referencia: "LOTE-1", liquido: 7_600, data: "2026-11-10" });
     expect(lerConciliacao(form({ referencia: "x", liquido: "76", data: "2026-11-10" }))).toEqual({ ok: false, erro: "referencia" });
     expect(lerConciliacao(form({ referencia: "LOTE-1", liquido: "abc", data: "2026-11-10" }))).toEqual({ ok: false, erro: "liquido" });
@@ -88,14 +91,22 @@ describe("regras (L7a)", () => {
     expect(erroDosPagamentos({ code: "22023", message: "A data em que o dinheiro caiu vai do dia da venda até hoje" })).toBe("data");
   });
 
-  it("a maquininha é só a forma de pagamento: o meio diz qual é, e nenhum cadastro vai ao banco (29/12/2026)", () => {
-    const lido = lerPagamentos(form({ pagamento_1_meio: "cartao_picpay", pagamento_1_valor: "79,00", pagamento_1_comprovante: "NSU-1", pagamento_1_terminal: TERM,
-      pagamento_2_meio: "dinheiro", pagamento_2_valor: "10,00", pagamento_2_terminal: TERM }));
-    expect(lido).toEqual({ ok: true, pagamentos: [{ meio: "cartao_picpay", valor: 7_900, comprovante: "NSU-1" }, { meio: "dinheiro", valor: 1_000 }] });
+  it("o PDV manda a maquininha só nos meios de maquininha", () => {
+    const dados = { pagamento_1_meio: "cartao_picpay", pagamento_1_valor: "79,00", pagamento_1_comprovante: "NSU-1", pagamento_1_terminal: TERM,
+      pagamento_2_meio: "dinheiro", pagamento_2_valor: "10,00" };
+    expect(lerPagamentos(form({...dados,pagamento_2_terminal:TERM}))).toEqual({ok:false,erro:"maquininha"});
+    expect(lerPagamentos(form(dados))).toEqual({ ok: true, pagamentos: [{ meio: "cartao_picpay", valor: 7_900, comprovante: "NSU-1", terminal: TERM }, { meio: "dinheiro", valor: 1_000 }] });
   });
 });
 
 describe("telas e ações (L7a)", () => {
+  it("maquininhas: só a gerência; lista com provedor, número e situação", async () => {
+    expect(limpar(await Maquininhas({ searchParams: Promise.resolve({}) }) as ReactElement)).toContain("Cadastrar maquininhas é da gerência da loja");
+    cenario.permissoes = new Set(["terminal.gerir"]);
+    const t = limpar(await Maquininhas({ searchParams: Promise.resolve({ ok: "cadastrada" }) }) as ReactElement);
+    for (const trecho of ["Balcão 1", "PicPay · PP-001", "ativa", "Cadastrar maquininha", "Maquininha cadastrada."]) expect(t).toContain(trecho);
+  });
+
   it("conciliação: totais por situação do dinheiro, a liquidar com formulário e conciliado com taxa", async () => {
     cenario.permissoes = new Set(["pagamento.conciliar"]);
     cenario.respostas.pagamentos_do_periodo = { data: {
@@ -125,9 +136,12 @@ describe("telas e ações (L7a)", () => {
   });
 
   it("ações: validam antes de ir ao banco e voltam ao mesmo período", async () => {
+    expect(await destinoDe(cadastrarMaquininha(formulario({ provedor: "picpay", identificador: "PP-9", apelido: "Balcão 2", motivo: "x" })))).toBe("/pagamentos/maquininhas?erro=motivo");
+    expect(await destinoDe(cadastrarMaquininha(formulario({ provedor: "picpay", identificador: "PP-9", apelido: "Balcão 2", motivo: "Maquininha nova" })))).toBe("/pagamentos/maquininhas?ok=cadastrada");
+    expect(cenario.chamadas[0]?.argumentos).toMatchObject({ p_unidade: LOJA, p_provedor: "picpay", p_identificador: "PP-9", p_apelido: "Balcão 2" });
     expect(await destinoDe(conciliarPagamento(formulario({ pagamento: PAG, referencia: "LOTE-2", liquido: "76,00", data: "2026-11-11", inicio: "2026-11-05", fim: "2026-11-11" }))))
       .toBe("/pagamentos/conciliacao?inicio=2026-11-05&fim=2026-11-11&ok=conciliado");
-    expect(cenario.chamadas[0]?.argumentos).toEqual({ p_pagamento: PAG, p_referencia: "LOTE-2", p_valor_liquido: 7_600, p_liquidado_em: "2026-11-11" });
+    expect(cenario.chamadas[1]?.argumentos).toEqual({ p_pagamento: PAG, p_referencia: "LOTE-2", p_valor_liquido: 7_600, p_liquidado_em: "2026-11-11" });
     cenario.respostas.pagamento_desconciliar = { data: null, error: { code: "P0002" } };
     expect(await destinoDe(desconciliarPagamento(formulario({ pagamento: PAG, motivo: "Lote errado" })))).toBe("/pagamentos/conciliacao?erro=nao_encontrado");
   });

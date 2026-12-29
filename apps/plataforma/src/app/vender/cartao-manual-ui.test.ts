@@ -11,24 +11,27 @@ vi.mock("react", async (original) => ({
 
 const credito: OpcaoDeMeio = { meio: "credito_manual", nome: "Crédito na maquininha", financeira: false,
   comprovante: true, maximoDeParcelas: 18, provedor: null, aceitaTroco: false, podeSerEntrada: true };
-const linha: LinhaNaTela = { chave: 1, meio: "credito_manual", valor: "80,00", parcelas: "1", comprovante: "", provedor: "picpay", entrada: false };
+const linha: LinhaNaTela = { chave: 1, meio: "credito_manual", valor: "80,00", parcelas: "1", comprovante: "", provedor: "picpay", terminal: "", entrada: false };
 
-function tela(mudanca: Partial<LinhaNaTela> = {}, opcao: OpcaoDeMeio = credito) {
+function tela(mudanca: Partial<LinhaNaTela> = {}, comTerminais = true, opcao: OpcaoDeMeio = credito) {
   cenario.estados = [[{ ...linha, meio: opcao.meio, ...mudanca }], false, 2];
-  return renderToStaticMarkup(FormasDePagamento({ total: 8000, valorDosCelulares: 0, opcoes: [opcao] }));
+  return renderToStaticMarkup(FormasDePagamento({ total: 8000, valorDosCelulares: 0, opcoes: [opcao], terminais: comTerminais ? [
+    { id: "test-mp", provedor: "mercado_pago", rotulo: "Mercado Pago" },
+    { id: "test-pp", provedor: "picpay", rotulo: "PicPay" },
+  ] : [] }));
 }
 
 beforeEach(() => { cenario.estados = []; });
 describe("campo de cartão no PDV", () => {
   it("separa maquininha e bandeira, limita Simp a 6x e não mostra Simp no PicPay", () => {
-    const simp = tela({ provedor: "mercado_pago", bandeira: "simp", parcelas: "6" });
-    expect(simp).not.toContain('name="pagamento_1_terminal"');
+    const simp = tela({ provedor: "mercado_pago", terminal: "test-mp", bandeira: "simp", parcelas: "6" });
+    expect(simp).toContain('name="pagamento_1_terminal"');
     expect(simp).toContain('name="pagamento_1_bandeira_cartao"');
     expect(simp).toContain('value="cartao_mercado_pago"');
     expect(simp).toContain('value="6" selected=""');
     expect(simp).not.toContain('value="7"');
     expect(simp).toContain("(se diferente)");
-    const picpay = tela({ bandeira: "visa" });
+    const picpay = tela({ provedor: "picpay", terminal: "test-pp", bandeira: "visa" });
     expect(picpay).not.toContain('value="simp"');
     expect(picpay).toContain('value="18"');
     expect(picpay).not.toContain('value="19"');
@@ -40,18 +43,29 @@ describe("campo de cartão no PDV", () => {
     expect(html).toMatch(/<input[^>]+required=""[^>]+name="pagamento_1_total_maquininha"/);
     expect(html).toContain("4,00 (não altera a venda)");
     expect(html).toContain("NSU ou código do comprovante");
+    const sem = tela({}, false);
+    expect(sem).toContain('name="pagamento_1_meio" value="cartao_picpay"');
+    expect(sem).toContain('<option value="picpay" selected="">PicPay</option>');
+    expect(sem).toContain('<option value="pagbank">PagBank</option>');
+    expect(sem).toContain('<option value="mercado_pago">Mercado Pago</option>');
+    expect(sem).not.toContain("pagamento_1_terminal");
+    const opcional=tela({terminal:"test-pp"});
+    expect(opcional).toContain("Terminal cadastrado (opcional)");
+    expect(opcional).toContain('<option value="test-pp" selected="">PicPay</option>');
+    expect(opcional).not.toMatch(/<select[^>]+required[^>]*name="pagamento_1_terminal"/);
+    expect(tela({ provedor: "pagbank" },false)).toContain('value="cartao_pagseguro"');
   });
-  // 29/12/2026 (decisão do proprietário): nada de cadastrar maquininha por loja.
-  it("sem maquininha cadastrada: a PicPay já vem escolhida, no cartão e no Pix, e o Pix não oferece a PagBank", () => {
-    const cartao = tela();
-    expect(cartao).toContain('name="pagamento_1_meio" value="cartao_picpay"');
-    expect(cartao).toContain('<option value="picpay" selected="">PicPay</option>');
-    expect(cartao).toContain('<option value="pagbank">PagBank</option>');
-    expect(cartao).not.toContain("Não há maquininha");
-    expect(tela({ provedor: "pagbank" })).toContain('name="pagamento_1_meio" value="cartao_pagseguro"');
-    const pix = tela({}, { ...credito, meio: "pix_maquininha", nome: "Pix na maquininha", maximoDeParcelas: null });
-    expect(pix).toContain('name="pagamento_1_meio" value="pix_picpay"');
-    expect(pix).toContain('<option value="mercado_pago">Mercado Pago</option>');
-    expect(pix).not.toContain("PagBank");
-  });
+});
+
+it("Pix máquina usa somente Mercado Pago, sem cadastro; Pix direto continua separado",()=>{
+  const pix={...credito,meio:"pix_maquininha",nome:"Pix na maquininha",maximoDeParcelas:null};
+  const html=tela({},false,pix);
+  expect(html).toContain('name="pagamento_1_meio" value="pix_mercado_pago"');
+  expect(html).toContain('<option value="mercado_pago" selected="">Mercado Pago</option>');
+  expect(html).not.toContain('value="picpay"');
+  expect(html).not.toContain('value="pagbank"');
+  expect(html).not.toContain("pagamento_1_terminal");
+  const direto=tela({},false,{...pix,meio:"pix_direto",nome:"Pix direto"});
+  expect(direto).toContain('name="pagamento_1_meio" value="pix_direto"');
+  expect(direto).not.toContain('aria-label="Maquininha"');
 });

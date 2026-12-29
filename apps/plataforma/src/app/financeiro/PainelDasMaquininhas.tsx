@@ -17,12 +17,11 @@ export function PainelDasMaquininhas({ leitura, nomeDaLoja, daRede, aqui }: {
 }) {
   const cartao = {
     titulo: "Pagamentos por maquininha", icone: CreditCard,
-    subtitulo: "Cartão e Pix nas maquininhas, pela data do registro. Conciliado é o que já foi conferido com o extrato",
+    subtitulo: "Cartão e Pix somente com maquininha informada, pela data do registro. Os totais por forma de pagamento incluem também os demais registros. Conciliado é o que já foi conferido com o extrato",
   };
   if (leitura.estado !== "ok") return <Cartao {...cartao}><EstadoDoPainel estado={leitura.estado} tentarDeNovo={aqui} /></Cartao>;
   const lista = leitura.dados;
-  // 29/12/2026: a maquininha não se cadastra mais; os pagamentos novos aparecem por forma, no quadro dos meios. Este quadro
-  // só aparece no período que ainda tem pagamento de uma maquininha cadastrada antes.
+  // Terminal é opcional: os pagamentos aparecem por forma no quadro dos meios. Este quadro mostra somente os que informaram terminal.
   if (lista.length === 0) return null;
   const nome = (t: PagamentosDoTerminal) => (daRede ? `${t.apelido} · ${nomeDaLoja(t.unidade)}` : t.apelido);
   const comValor = lista.filter((t) => t.valor > 0);

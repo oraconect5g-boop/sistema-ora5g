@@ -208,15 +208,15 @@ describe("resultado do mês: as linhas (L8b)", () => {
     // Divisão dos R$ 1.000,00 da rede pela receita (A 323.450, B 139.900 de 463.350):
     // A 69.806,84 e B 30.193,15 em centavos; o centavo que sobra vai para A (maior fração).
     // FIN-002a: as taxas da loja são as de cartão e Pix mais as das financeiras (a PayJoy da V3 ainda não repassou: 0).
-    const lojaA = { receita_liquida: 323_450, cmv: 225_400, margem_bruta: 98_050, taxas: 500, taxas_cartao_pix: 500, taxas_financeiras: 0, despesas: 320_500, saidas_caixa: 2_500, rede: 69_807 };
-    const lojaB = { receita_liquida: 139_900, cmv: 110_000, margem_bruta: 29_900, taxas: 0, taxas_cartao_pix: 0, taxas_financeiras: 0, despesas: 10_000, saidas_caixa: 0, rede: 30_193 };
+    const lojaA = { perda_avaria: 0, receita_liquida: 323_450, cmv: 225_400, margem_bruta: 98_050, taxas: 500, taxas_cartao_pix: 500, taxas_financeiras: 0, despesas: 320_500, saidas_caixa: 2_500, rede: 69_807 };
+    const lojaB = { perda_avaria: 0, receita_liquida: 139_900, cmv: 110_000, margem_bruta: 29_900, taxas: 0, taxas_cartao_pix: 0, taxas_financeiras: 0, despesas: 10_000, saidas_caixa: 0, rede: 30_193 };
     const resultadoA = 98_050 - 500 - 320_500 - 2_500 - 69_807;
     const resultadoB = 29_900 - 10_000 - 30_193;
 
     const rede = await resultado(dono, atual);
     expect(rede).toMatchObject({ mes: atual, hoje: dia, em_andamento: true, unidade: null });
     expect(numeros(rede.linhas)).toEqual({
-      vendas: 6, bruto: 479_200, descontos: 100, vendido: 479_100, devolvido: 7_850, cancelado: 7_900, receita_liquida: 463_350,
+      perda_avaria: 0, vendas: 6, bruto: 479_200, descontos: 100, vendido: 479_100, devolvido: 7_850, cancelado: 7_900, receita_liquida: 463_350,
       custo_vendido: 339_000, custo_devolvido: 1_800, custo_cancelado: 1_800, cmv: 335_400, margem_bruta: 127_950,
       vendido_com_custo: 479_100, vendido_sem_custo: 0, itens_sem_custo: 0,
       // V4 foi cancelada: o Pix dela está em estorno e não conta. Sem conciliação: Pix PicPay da V2 e Pix direto da V5.

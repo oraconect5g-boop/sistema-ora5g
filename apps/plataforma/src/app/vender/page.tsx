@@ -29,6 +29,7 @@ import { lerRestoDaRede } from "../../lib/estoque/rede";
 import { consultarTelaDoPdv } from "../../lib/vendas/pdv-tela";
 import { cartaoEspera, lerCartaoDaVenda, SITUACOES_DO_CARTAO, somasDoCartao } from "../../lib/vendas/cartao-asaas";
 import { horaDe, lerPixDaVenda, pixEspera, SITUACOES_DO_PIX, somasDoPix } from "../../lib/vendas/pix-asaas";
+import { ehProvedorManual, PROVEDORES_MANUAIS } from "../../lib/vendas/cartao-manual";
 import type { OpcaoDeMeio } from "../../lib/vendas/formas-de-pagamento";
 import { ERROS_DA_VENDA, MAXIMO_DE_PARCELAS, PROVEDOR_DO_MEIO, ehMeioDaEntrada } from "../../lib/vendas/regras";
 import { FormularioDoFechamento } from "../caixa/FechamentoDoCaixa";
@@ -106,7 +107,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
       ? supabase.from("variantes").select(colunasDaVariante).eq("ativa", true).eq("sku", busca).limit(8)
       : Promise.resolve({ data: [], error: null }),
   ]);
-  const { caixa, venda, itens } = tela;
+  const { caixa, venda, itens, terminais } = tela;
   // T3c (ORA-PAY-006): fechar o caixa sem sair do Vender. Só com fechar=1 (o link "Fechar o caixa") e o caixa aberto, uma ida a
   // mais, como no /caixa: os lançamentos do caixa (o dinheiro esperado na gaveta) e o total de saídas pendentes dele. Sem isso, as idas
   // do Vender não mudam (VEL-a).
@@ -516,7 +517,8 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
             <Cartao titulo="Registrar e concluir" subtitulo="Adicione cada forma usada pelo cliente. Os pagamentos confirmados pela Asaas já entram na venda.">
               <form action={concluirVenda} className="space-y-3">
                 <input type="hidden" name="venda" value={venda.id} /><input type="hidden" name="chave" value={randomUUID()} />
-                <FormasDePagamento total={aCobrar} pagoPeloSite={pagoPeloSite} pagoNoPix={pix.pago} pagoNoCartao={cartao.pago} valorDosCelulares={valorDosCelulares} opcoes={OPCOES_DE_PAGAMENTO} />
+                <FormasDePagamento total={aCobrar} pagoPeloSite={pagoPeloSite} pagoNoPix={pix.pago} pagoNoCartao={cartao.pago} valorDosCelulares={valorDosCelulares} opcoes={OPCOES_DE_PAGAMENTO}
+                  terminais={terminais.flatMap((m) => ehProvedorManual(m.provedor) ? [{ id: m.id, provedor: m.provedor, rotulo: `${m.apelido} · ${PROVEDORES_MANUAIS[m.provedor]} ${m.identificador}` }] : [])} />
                 <IdentificarCliente>
                   {permissoes.has("cliente.buscar") && (
                     <div>

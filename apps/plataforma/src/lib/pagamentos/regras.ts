@@ -1,4 +1,4 @@
-// Conciliação manual (lote L7a: ORA-PAY-012, ORA-PAY-003, ORA-PAY-007). Catálogos, leitura dos
+// Maquininhas e conciliação manual (lote L7a: ORA-PAY-012, ORA-PAY-003, ORA-PAY-007). Catálogos, leitura dos
 // formulários e mensagens. O banco decide de novo; aqui só se evita ir até ele com o que já se sabe errado.
 import { lerReais } from "@ora5g/dominio";
 
@@ -19,6 +19,10 @@ export type SituacaoDoDinheiro = keyof typeof SITUACOES_DO_DINHEIRO;
 
 export const ERROS_DOS_PAGAMENTOS = {
   dados: "Confira os dados digitados.",
+  provedor: "Escolha o provedor da maquininha.",
+  identificador: "Número do terminal inválido (de 3 a 40 letras e números).",
+  apelido: "Dê um apelido à maquininha (de 2 a 60 letras), por exemplo \"Balcão 1\".",
+  repetida: "Esta maquininha já está cadastrada na rede.",
   referencia: "Informe a referência do extrato (de 3 a 80 letras): NSU, código ou linha do extrato.",
   liquido: "Valor líquido entre zero e o valor do pagamento.",
   data: "A data em que o dinheiro caiu vai do dia da venda até hoje.",
@@ -35,11 +39,11 @@ export type ErroDosPagamentos = keyof typeof ERROS_DOS_PAGAMENTOS;
 export function erroDosPagamentos(erro: { code?: string; message?: string } | null | undefined): ErroDosPagamentos {
   const codigo = erro?.code ?? "";
   const m = (erro?.message ?? "").toLowerCase();
-  const porCodigo: Record<string, ErroDosPagamentos> = { "42501": "permissao", P0002: "nao_encontrado", OR030: "ja_conciliado" };
+  const porCodigo: Record<string, ErroDosPagamentos> = { "42501": "permissao", P0002: "nao_encontrado", OR020: "repetida", OR030: "ja_conciliado" };
   if (Object.hasOwn(porCodigo, codigo)) return porCodigo[codigo] as ErroDosPagamentos;
   if (codigo !== "22023") return "falha";
   const regras: [string, ErroDosPagamentos][] = [
-    ["referência", "referencia"],
+    ["provedor", "provedor"], ["número do terminal", "identificador"], ["apelido", "apelido"], ["referência", "referencia"],
     ["valor líquido", "liquido"], ["dinheiro caiu", "data"], ["só se concilia", "nao_liquidavel"], ["período", "periodo"], ["informe o motivo", "motivo"],
   ];
   return regras.find(([t]) => m.includes(t))?.[1] ?? "dados";
@@ -47,6 +51,16 @@ export function erroDosPagamentos(erro: { code?: string; message?: string } | nu
 
 type Formulario = { get: (nome: string) => unknown };
 const texto = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
+
+export function lerMaquininha(dados: Formulario): { ok: true; provedor: Provedor; identificador: string; apelido: string } | { ok: false; erro: ErroDosPagamentos } {
+  const provedor = texto(dados.get("provedor"));
+  if (!Object.hasOwn(PROVEDORES, provedor)) return { ok: false, erro: "provedor" };
+  const identificador = texto(dados.get("identificador")).toUpperCase();
+  if (!/^[A-Z0-9._/-]{3,40}$/.test(identificador)) return { ok: false, erro: "identificador" };
+  const apelido = texto(dados.get("apelido"));
+  if (apelido.length < 2 || apelido.length > 60) return { ok: false, erro: "apelido" };
+  return { ok: true, provedor: provedor as Provedor, identificador, apelido };
+}
 
 /** Conciliação de um pagamento: referência do extrato, valor líquido em reais e a data em que o dinheiro caiu. */
 export function lerConciliacao(dados: Formulario): { ok: true; referencia: string; liquido: number; data: string } | { ok: false; erro: ErroDosPagamentos } {

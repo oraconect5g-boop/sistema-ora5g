@@ -114,6 +114,16 @@ describe("/pagamentos/recebiveis (L8e)", () => {
     expect(t).not.toContain("Repasse de financeira de venda cancelada");
   });
 
+  it("terminal não informado não é pendência: os recebíveis por meio continuam visíveis", async () => {
+    const dados = comNumeros();
+    dados.pendencias.sem_maquininha = { quantidade: 1, valor: 7900 };
+    cenario.respostas.recebiveis_painel = {data:dados,error:null};
+    const t=await tela();
+    expect(t).toContain("A receber: maquininhas e Pix");
+    expect(t).not.toContain("sem a maquininha informada");
+    expect(t).not.toContain("escolher uma é obrigatório");
+  });
+
   it("vazio de verdade: a leitura funcionou e não há nada a receber nem recebido", async () => {
     cenario.respostas.recebiveis_painel = {
       data: { ...comNumeros(), lojas: [{ id: LOJA, nome: "Santa Cândida (teste)" }], linhas: [], total_a_receber: { quantidade: 0, valor: 0 }, mais_antigos: [],

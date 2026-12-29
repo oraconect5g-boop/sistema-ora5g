@@ -578,6 +578,52 @@ describe("Pix Automático com prazo e valor fixo",()=>{
   });
 });
 
+describe("Pix Automático mensal da Ora Connect, sem fidelidade",()=>{
+  const p={contrato:"O0123456789abcdef0123456789abcdef",cliente:"cus_42",inicio:"2026-12-29",fim:null,
+    frequencia:"MONTHLY",centavos:5490,inicialCentavos:5490,validadeSegundos:300} as const;
+  const resposta={id:"aut_01",customerId:p.cliente,contractId:p.contrato,frequency:p.frequencia,startDate:p.inicio,
+    paymentCreationMode:"SUBSCRIPTION",value:54.9,status:"CREATED",payload:"000201FICTICIO"};
+  it("omite a data final em vez de inventar fidelidade e confere o retorno",async()=>{
+    responder=json(200,resposta);
+    expect(await cliente().criarPixAutomatico(p)).toMatchObject({tipo:"autorizacao",estado:"CREATED"});
+    expect(recebidos[0]?.corpo).not.toHaveProperty("finishDate");
+    expect(recebidos[0]?.corpo).toMatchObject({frequency:"MONTHLY",value:54.9,immediateQrCode:{originalValue:54.9}});
+    responder=json(200,{...resposta,status:"ACTIVE",finishDate:null,subscriptionId:"sub_42"});
+    expect(await cliente().consultarPixAutomatico(resposta.id,p)).toMatchObject({estado:"ACTIVE",assinatura:"sub_42"});
+    responder=json(200,{...resposta,finishDate:"2027-12-29"});
+    expect(await cliente().consultarPixAutomatico(resposta.id,p)).toEqual({tipo:"desconhecido"});
+  });
+  it("recupera só uma autorização exata por GET do cliente, sem filtro inventado nem POST",async()=>{
+    responder=(req,res)=>req.url?.includes("?")?json(200,{object:"list",totalCount:1,hasMore:false,limit:100,offset:0,data:[resposta]})(req,res):json(200,resposta)(req,res);
+    expect(await cliente().procurarAutorizacaoConnect(p)).toMatchObject({tipo:"autorizacao",id:resposta.id});
+    expect(recebidos.map(x=>x.metodo)).toEqual(["GET","GET"]);expect(recebidos[0]?.caminho).toContain("customerId=");expect(recebidos[0]?.caminho).not.toContain("contractId=");
+    for(const data of [[],[resposta,{...resposta,id:"aut_2"}],[{...resposta,contractId:"outra"}]]){
+      responder=json(200,{object:"list",totalCount:data.length,hasMore:false,limit:100,offset:0,data});
+      expect(await cliente().procurarAutorizacaoConnect(p)).toEqual({tipo:"desconhecido"});
+    }
+    expect(recebidos.every(x=>x.metodo==="GET")).toBe(true);
+  });
+  it("reconsulta sem ID lê a segunda página e recusa página incompleta, sem POST",async()=>{
+    const outros=Array.from({length:100},(_,i)=>({...resposta,id:`aut_${i+100}`,contractId:`C${i}`}));
+    let falha=false;
+    responder=(req,res)=>{const url=req.url??"";if(!url.includes("?"))return json(200,resposta)(req,res);const seg=url.includes("offset=100");return json(200,{object:"list",totalCount:101,hasMore:!seg,limit:100,offset:seg?100:0,data:seg?(falha?[]:[resposta]):outros})(req,res);};
+    expect(await cliente().procurarAutorizacaoConnect(p)).toMatchObject({tipo:"autorizacao",id:resposta.id});
+    expect(recebidos.map(r=>r.metodo)).toEqual(["GET","GET","GET"]);
+    falha=true;expect(await cliente().procurarAutorizacaoConnect(p)).toEqual({tipo:"desconhecido"});expect(recebidos.every(r=>r.metodo==="GET")).toBe(true);
+  });
+  it("cancelamento exige estado terminal depois do DELETE",async()=>{
+    responder=(req,res)=>json(200,req.method==="DELETE"?{}:{...resposta,status:"ACTIVE"})(req,res);
+    expect(await cliente().pedirCancelamentoPixAutomatico(resposta.id,p)).toMatchObject({tipo:"autorizacao",estado:"ACTIVE"});
+    expect(recebidos.map(r=>r.metodo)).toEqual(["GET","DELETE","GET"]);
+  });
+  it("só aceita o contrato Connect mensal sem fim com valor inicial igual",async()=>{
+    for(const x of [{contrato:"C0123456789abcdef0123456789abcdef"},{inicialCentavos:4990}]){
+      expect(await cliente().criarPixAutomatico({...p,...x})).toEqual({tipo:"invalido"});
+    }
+    expect(recebidos).toHaveLength(0);
+  });
+});
+
 describe("Pix da carteira da Ora",()=>{
   const base={contratoId:"f4870b26-7aa0-49e3-aa3d-d751c341c3bb",cliente:"cus_42",ativo:true,jaVinculado:false,
     hoje:"2027-01-03",validadeSegundos:600};
