@@ -35,6 +35,7 @@ describe("Apple Business MDM F2: inventário bloqueado por padrão, nenhuma oper
     expect(urls[1]?.searchParams.get("cursor")).toBe("cursor-1");
     for(const u of urls.slice(0,2)){
       expect(u.searchParams.get("filter[productFamily]")).toBe("PRODUCT_FAMILY_IPHONE");
+      expect(u.searchParams.get("filter[enrollmentType]")).toBe("ORGO");
       expect(u.searchParams.get("fields[mdmDevices]")).toBe("productFamily,model");
     }
     for(const u of urls.slice(2))expect(u.searchParams.get("fields[mdmDeviceDetails]")).toBe("deviceModel,osVersion,platform,lastCheckInDateTime,isSupervised");
@@ -53,10 +54,10 @@ describe("Apple Business MDM F2: inventário bloqueado por padrão, nenhuma oper
       expect(new URL(String(f.mock.calls[1]?.[0])).searchParams.get("cursor")).toBe("x");
     }
   });
-  it("recusa cursores discordantes, envelope sem total, corpo excessivo e link self adulterado",async()=>{
+  it("recusa cursores discordantes, corpo excessivo e link self adulterado",async()=>{
     const a=lista(["FICTICIO1"],2,"x");a.links.next=BASE+PATH+"?cursor=y";
     const b=lista(["FICTICIO1"]);b.links.self="https://malicioso.invalid"+PATH;
-    for(const r of [resposta(a),resposta(b),resposta({data:[],links:{self:BASE+PATH}}),new Response("x".repeat(1_000_001),{headers:{"content-type":"application/json"}})]){
+    for(const r of [resposta(a),resposta(b),new Response("x".repeat(1_000_001),{headers:{"content-type":"application/json"}})]){
       const f=fake(r);
       expect(await consultarInventarioApple(CONFIG,f)).toEqual({estado:"falha",codigo:"resposta_invalida"});
       expect(f).toHaveBeenCalledTimes(1);
@@ -72,6 +73,8 @@ describe("Apple Business MDM F2: inventário bloqueado por padrão, nenhuma oper
     "https://api-business.apple.com.evil.invalid/v1/mdmDevices?cursor=x",
     "https://api-business.apple.com/v1/mdmDevices/OUTRO/details?cursor=x",
     "https://api-business.apple.com/v1/mdmDevices?cursor=x&filter%5BproductFamily%5D=PRODUCT_FAMILY_MAC",
+    "https://api-business.apple.com/v1/mdmDevices?cursor=x&filter%5BenrollmentType%5D=BYOD",
+    "https://api-business.apple.com/v1/mdmDevices?cursor=x&filter%5BenrollmentType%5D=UAORGO",
     "https://api-business.apple.com/v1/mdmDevices?cursor=x&cursor=y",
     "https://usuario@api-business.apple.com/v1/mdmDevices?cursor=x",
   ])("não segue link de paginação fora do contrato: %s",async(next)=>{
@@ -114,5 +117,70 @@ describe("Apple Business MDM F2: inventário bloqueado por padrão, nenhuma oper
     const f=vi.fn<typeof fetch>().mockRejectedValue(new Error("token-ficticio-apenas-teste FICTICIO1"));
     expect(await consultarInventarioApple(CONFIG,f)).toEqual({estado:"falha",codigo:"indisponivel"});
     expect(await consultarInventarioApple(CONFIG,fake(new Response("texto inválido",{headers:{"content-type":"application/json"}})))).toEqual({estado:"falha",codigo:"resposta_invalida"});
+  });
+  it("meta opcional ausente não comprova inventário vazio nem completo",async()=>{
+    for (const r of [{data:[],links:{self:BASE+PATH}}, {data:[item("FICTICIO1")],links:{self:BASE+PATH},meta:{paging:{}}}]) {
+      const f=fake(resposta(r));
+      expect(await consultarInventarioApple(CONFIG,f)).toEqual({estado:"falha",codigo:"inventario_incompleto"});
+      expect(f).toHaveBeenCalledTimes(1);
+    }
+  });
+  it.each(["2026-02-29T00:00:00Z","2026-04-31T00:00:00Z","2026-01-01T24:00:00Z",
+    "2026-01-01T00:00:00+24:00","2026-01-01T00:00:00+01:60","0000-01-01T00:00:00Z"])("recusa calendário impossível %s",async(data)=>{
+    const f=fake(resposta(lista(["FICTICIO1"])),resposta(detalhe("FICTICIO1",{lastCheckInDateTime:data})));
+    expect(await consultarInventarioApple(CONFIG,f)).toEqual({estado:"falha",codigo:"resposta_invalida"});
+  });
+  it("calendário bissexto e fuso válidos, data antiga não indica online",async()=>{
+    const f=fake(resposta(lista(["FICTICIO1"])),resposta(detalhe("FICTICIO1",{lastCheckInDateTime:"2024-02-29T00:00:00-03:00"})));
+    expect(await consultarInventarioApple(CONFIG,f)).toEqual({estado:"ok",ativos:[
+      {referenciaPrivada:"FICTICIO1",modelo:"iPhone",plataforma:"ios",versaoOs:"26.1",supervisionado:true,
+        ultimoContato:"2024-02-29T03:00:00.000Z",inscricaoReportada:true},
+    ]});
+  });
+  it("GET que não responde tem prazo de 10s, aborta e não tenta de novo",async()=>{
+    vi.useFakeTimers();
+    try {
+      const f=vi.fn<typeof fetch>().mockImplementation(()=>new Promise<Response>(()=>{}));
+      const resultado=consultarInventarioApple(CONFIG,f);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await resultado).toEqual({estado:"falha",codigo:"prazo_excedido"});
+      expect(f.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+      expect(f).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+  it("corpo que para de responder cancela o leitor e não devolve os detalhes anteriores",async()=>{
+    vi.useFakeTimers();
+    try {
+      const cancelar=vi.fn();
+      const corpo=new ReadableStream<Uint8Array>({
+        start(c){c.enqueue(new TextEncoder().encode('{"data":'));},
+        cancel:cancelar,
+      });
+      const f=fake(resposta(lista(["FICTICIO1","FICTICIO2"])),resposta(detalhe("FICTICIO1")),
+        new Response(corpo,{headers:{"content-type":"application/json"}}));
+      const resultado=consultarInventarioApple(CONFIG,f);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await resultado).toEqual({estado:"falha",codigo:"prazo_excedido"});
+      expect(cancelar).toHaveBeenCalledTimes(1);
+      expect(f).toHaveBeenCalledTimes(3);
+      expect(f.mock.calls[2]?.[1]?.signal?.aborted).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+  it("lote inteiro tem 60s mesmo com cada GET abaixo de 10s",async()=>{
+    vi.useFakeTimers();
+    try {
+      const ids=Array.from({length:8},(_,i)=>"FICTICIO"+i);
+      const f=vi.fn<typeof fetch>().mockImplementation((u)=>new Promise<Response>(resolve=>{
+        const caminho=new URL(String(u)).pathname;
+        setTimeout(()=>resolve(resposta(caminho===PATH?lista(ids):detalhe(caminho.split("/")[3]!))),9_000);
+      }));
+      const resultado=consultarInventarioApple(CONFIG,f);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await resultado).toEqual({estado:"falha",codigo:"prazo_excedido"});
+      expect(f).toHaveBeenCalledTimes(7);
+      expect(f.mock.calls[6]?.[1]?.signal?.aborted).toBe(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(f).toHaveBeenCalledTimes(7);
+    } finally { vi.useRealTimers(); }
   });
 });
