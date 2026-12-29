@@ -214,13 +214,13 @@ it("avarias da loja atual, sem reservas de venda, encerradas ou de outra unidade
   cenario.itens = [aparelho];
   const bloqueio = {
     id: "r1", variante_id: "variante-1", item_serializado_id: aparelho.id, unidade_id: LOJA,
-    origem: "avaria", quantidade: 1, situacao: "ativa", criado_em: HOJE, chave_idempotencia: "avaria:site:1",
+    origem: "avaria", quantidade: 1, situacao: "ativa", criado_em: HOJE, chave_idempotencia: "avaria:site:00000000-0000-4000-8000-000000000001",
   };
   cenario.reservas = [
     bloqueio, { ...bloqueio, origem: "pdv" }, { ...bloqueio, situacao: "liberada" }, { ...bloqueio, unidade_id: OUTRA },
   ];
   const telaAvarias = texto(await Avarias({ searchParams: Promise.resolve({}) }));
-  expect(telaAvarias.match(/Devolução do site/g)).toHaveLength(1);
+  expect(telaAvarias.match(/Origem indicada: devolução do site/g)).toHaveLength(1);
   expect(telaAvarias).toContain("Galaxy A15");
   expect(telaAvarias).toContain("000001");
   expect(telaAvarias).not.toContain(aparelho.imei);

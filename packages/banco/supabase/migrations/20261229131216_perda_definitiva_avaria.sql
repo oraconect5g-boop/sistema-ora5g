@@ -19,6 +19,12 @@ create table public.perdas_avaria (
   foreign key(variante_id, organizacao_id) references public.variantes(id, organizacao_id)
 );
 create index perdas_avaria_org_periodo on public.perdas_avaria(organizacao_id, ocorrido_em, unidade_id);
+-- Índices das FKs: cada coluna (ou par) é prefixo, sem depender do índice do período.
+create index perdas_avaria_decidido_por on public.perdas_avaria(decidido_por);
+create index perdas_avaria_serial on public.perdas_avaria(item_serializado_id);
+create index perdas_avaria_unidade_org on public.perdas_avaria(unidade_id, organizacao_id);
+create index perdas_avaria_variante_org on public.perdas_avaria(variante_id, organizacao_id);
+create index perdas_avaria_venda_item on public.perdas_avaria(venda_item_id);
 alter table public.perdas_avaria enable row level security;
 revoke all on public.perdas_avaria from public, anon, authenticated;
 grant select on public.perdas_avaria to authenticated;
