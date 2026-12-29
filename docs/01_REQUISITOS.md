@@ -6,6 +6,8 @@
 
 Legenda: **P0** essencial à fundação/piloto conforme dependências; **P1** funcionalidades importantes para rollout/integração; **P2** expansão. Um requisito P1 pode ser antecipado se houver bloqueio operacional real.
 
+> **Conciliação de escopo em 29/12/2026:** Base Operacional Ora 5G v1.1 (28/11) e decisões explícitas posteriores do proprietário prevalecem sobre a redação inicial. Identificadores e histórico preservados na [rastreabilidade](alinhamento/RASTREABILIDADE.md); nenhum aceite operacional inferido. PAY-013 é ID histórico de exclusão definitiva, não dependência. O estado histórico bloqueado passa a respeitado (restrição de escopo, não homologação); o total de 179 IDs permanece.
+
 Cada ID deve se tornar issue(s) de GitHub, ligar PR/arquivos alterados, testes executados, evidência, aceite e versão de implantação. O backlog JSON inclui esses campos vazios para preencher — **não** declarar progresso inexistente.
 
 ## Matriz de requisitos — base inicial e acréscimos aprovados
@@ -16,7 +18,7 @@ Cada ID deve se tornar issue(s) de GitHub, ligar PR/arquivos alterados, testes e
 |---|---|---|---|
 | ORA-ORG-001 | P0 | Cadastrar empresa, organização, 11 lojas comerciais, o local DEFEITOS e a loja piloto (meta de 14 lojas) | Usuários autorizados selecionam unidade; IDs e dados fiscais coerentes. |
 | ORA-ORG-002 | P0 | Associar usuários a uma ou múltiplas lojas com função e vigência | Bloqueio testado para loja sem vínculo. |
-| ORA-ORG-003 | P0 | Gerir perfis diretoria, regional, gerente, vendedor, financeiro, fiscal, marketing e atendimento | Matriz de autorização versionada e auditada. |
+| ORA-ORG-003 | P0 | Gerir os cinco papéis vigentes (Dono, administrador, gerente, vendedor, técnico); demais papéis previstos adiados | Matriz versionada e auditada dos cinco papéis; expansão só com decisão expressa, escopos e testes. |
 | ORA-ORG-004 | P0 | Isolar dados por loja na API e PostgreSQL/RLS | Testes de acesso cruzado e negação por ID arbitrário. |
 | ORA-ORG-005 | P0 | Histórico de alterações de papéis, políticas e configurações | Auditoria identifica ator, horário, alvo e motivo. |
 | ORA-ORG-006 | P0 | Login, recuperação de conta e revogação de sessão | Acessos revogados deixam de funcionar; mensagens neutras. |
@@ -89,7 +91,7 @@ Cada ID deve se tornar issue(s) de GitHub, ligar PR/arquivos alterados, testes e
 | ORA-POS-010 | P0 | Cancelar e devolver sem apagar origem | Reversão reflexa em estoque, pagamentos, fiscal e comissões. |
 | ORA-POS-011 | P0 | Gerar solicitação fiscal a partir da venda em poucos toques | Vendedor não precisa escolher documento fiscal incorreto. |
 | ORA-POS-012 | P1 | Troca com diferença de preço e meios de pagamento | Histórico e estoque correto na devolução/saída. |
-| ORA-POS-013 | P1 | Venda parcelada/PayJoy/boleto por fluxo homologado | Etapas reais, aprovação e termos exigidos. |
+| ORA-POS-013 | P1 | Venda parcelada/boleto por fluxo homologado; encerradas novas contratações PayJoy/Aiva, preservado histórico | Somente modalidades vigentes, com condições e aprovação quando aplicáveis; histórico das financeiras conciliável/estornável, sem nova contratação. |
 | ORA-POS-014 | P1 | Aplicar campanhas, combos e regras por loja | Persistência da regra aplicada para auditoria. |
 | ORA-POS-015 | P1 | Atalhos para supervisor e estados offline/sem rede | Sem venda presumida como concluída sem confirmação. |
 | ORA-POS-016 | P2 | Entrada por leitor USB/Bluetooth ou câmera | Sem mudança na regra central de busca/checkout. |
@@ -98,8 +100,8 @@ Cada ID deve se tornar issue(s) de GitHub, ligar PR/arquivos alterados, testes e
 
 | ID | Prio. | Requisito | Critério objetivo de aceitação |
 |---|---|---|---|
-| ORA-PAY-001 | P0 | Registrar dinheiro, Pix direto, Pix PicPay POS e cartões | Provider, terminal, método e comprovante quando disponível. |
-| ORA-PAY-002 | P0 | Suportar financiamento, boleto, parcelamento e pagamentos online | Estados e elegibilidade definidos por integração específica. |
+| ORA-PAY-001 | P0 | Registrar dinheiro, Pix direto, Pix de maquininha Mercado Pago e cartões das maquininhas permitidas; preservar histórico | Comprovante, provedor e meio coerentes; Pix direto separado; Pix maquininha apenas Mercado Pago; histórico Pix PicPay consultável/conciliável sem novo lançamento. |
+| ORA-PAY-002 | P0 | Suportar modalidades autorizadas de financiamento próprio, boleto, parcelamento e pagamento online; preservar financeiras legadas | Estados, elegibilidade, termos e integração específica comprovados; nenhuma contratação PayJoy/Aiva nova; checkout Asaas, não presumir aprovação ou liquidação. |
 | ORA-PAY-003 | P0 | Diferenciar autorizado, pago, liquidado, estornado e conciliado | Relatórios não misturam venda com dinheiro recebido. |
 | ORA-PAY-004 | P0 | Abrir caixa com saldo inicial e responsável | Uma sessão ativa segundo regra por gaveta/terminal. |
 | ORA-PAY-005 | P0 | Registrar sangria, suprimento, reforço, devolução e saída autorizada | Cada movimento tem motivo, autor e impacto no saldo. |
@@ -109,8 +111,8 @@ Cada ID deve se tornar issue(s) de GitHub, ligar PR/arquivos alterados, testes e
 | ORA-PAY-009 | P1 | Importar extratos de adquirente/banco por arquivo validado | Linhas conciliadas, discrepâncias e taxas reportadas. |
 | ORA-PAY-010 | P1 | Reconciliar taxas, parcelas e datas de repasse | Venda bruta vs líquido recebido visíveis. |
 | ORA-PAY-011 | P1 | Gerir chargebacks, estornos, antecipação e ajustes | Efeito financeiro e comissão não duplicado. |
-| ORA-PAY-012 | P1 | Permitir múltiplas maquininhas/provedores por loja | Terminal tem identificação e escopo correto. |
-| ORA-PAY-013 | P2 | Integração automática com PicPay POS se API contratual confirmada | Contrato, autenticação, eventos e homologação aprovados. |
+| ORA-PAY-012 | P1 | Permitir múltiplas maquininhas/provedores com registro manual no PDV; terminal cadastrado opcional | Terminal informado deve pertencer ao provedor e unidade e estar ativo; sem terminal informado, modalidade autorizada segue válida; Pix maquininha só Mercado Pago. |
+| ORA-PAY-013 | P2 | ID histórico: integração automática PicPay POS retirada definitivamente do escopo | Restrição vigente: registro de cartão manual no balcão, comprovante e conciliação por referência/arquivo; sem API PicPay POS. |
 | ORA-PAY-014 | P2 | Pix/checkout web e links por provedores validados | Confirmação no backend antes de fulfill/baixa definitiva. |
 
 ### FIN — Financeiro e controladoria (etapa-base 6)
@@ -148,12 +150,12 @@ Cada ID deve se tornar issue(s) de GitHub, ligar PR/arquivos alterados, testes e
 | ID | Prio. | Requisito | Critério objetivo de aceitação |
 |---|---|---|---|
 | ORA-FISC-001 | P0 | Solicitar nota diretamente da venda no celular | Fluxo intuitivo e prefill de dados necessários. |
-| ORA-FISC-002 | P0 | Fluxo interno de aprovação de solicitações pelo gestor conforme política | Auditoria sem impedir obrigação legal de emissão. |
-| ORA-FISC-003 | P0 | Identificar perfil fiscal por produto/serviço/UF/CNPJ | Regras homologadas com contador/especialista. |
+| ORA-FISC-002 | P0 | Solicitar nota conforme permissões; confirmação interna exclusivamente pelo Dono | Solicitação conforme permissões; só o Dono confirma internamente, com auditoria, sem impedir obrigação legal; autorização fiscal é separada. |
+| ORA-FISC-003 | P0 | Identificar perfil fiscal por produto/serviço/UF/CNPJ | Dados, regras aplicáveis e emissor configurados e homologados por cenário; confirmação interna exclusiva do Dono, sem aprovação pelo contador. |
 | ORA-FISC-004 | P0 | Integrar provedor fiscal homologado para documento correto | Estados emitido/autorizado/rejeitado/contingência claros. |
 | ORA-FISC-005 | P0 | Guardar chave, protocolo, referência e evidências legais com segurança | Controle de acesso e retenção definidos. |
 | ORA-FISC-006 | P0 | Tratar falha fiscal, reprocesso, contingência e cancelamento | Nenhum documento duplicado nem venda marcada indevidamente. |
-| ORA-FISC-007 | P1 | Mapear cenários NF-e/NFC-e/NFS-e/NFCom conforme natureza | Matriz validada por contador com decisões por UF e operação. |
+| ORA-FISC-007 | P1 | Mapear cenários NF-e/NFC-e/NFS-e/NFCom conforme natureza; prioridade NF-e 55 de mercadoria | Matriz de dados e regras por UF e operação; NF-e 55 Base ERP e NFS-e Asaas em fluxos distintos, com homologação e autorização fiscal verificadas, sem etapa de aprovação por contador. |
 | ORA-FISC-008 | P1 | Conciliação fiscal de vendas, tributos e documentos | Pendências e divergências alertadas. |
 | ORA-FISC-009 | P1 | Devolução, troca, cancelamento e correção fiscal | Fluxos e prazos homologados com fiscal. |
 | ORA-FISC-010 | P2 | Multi-UF/multi-CNPJ e reforma tributária preparada | Alterações versionadas e conformes à norma vigente. |

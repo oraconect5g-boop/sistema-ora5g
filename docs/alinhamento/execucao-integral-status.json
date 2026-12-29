@@ -1509,8 +1509,8 @@
     "nao_iniciado": 1,
     "parcial": 96,
     "testado": 73,
-    "bloqueado": 7,
-    "respeitado": 2
+    "bloqueado": 6,
+    "respeitado": 3
   },
   "requisitos": {
     "ORA-ORG-001": {
@@ -2155,7 +2155,7 @@
     "ORA-PAY-013": {
       "titulo": "Integração automática com PicPay POS se API contratual confirmada",
       "prioridade": "P2",
-      "estado": "bloqueado",
+      "estado": "respeitado",
       "lote": "L7 pagamentos/caixa; ADAPT-a (17/11): bloqueado com o que falta (ADR-020)",
       "bloqueio_externo": "API da PicPay POS confirmada em contrato (sem API por decisão do projeto: conciliação por comprovante e extrato)",
       "revisado_codex": false,
