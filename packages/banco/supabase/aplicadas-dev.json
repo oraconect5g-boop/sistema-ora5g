@@ -16,6 +16,14 @@
     "versao": "20261229020000",
     "prova": "Ledger de 239 migrations, MDM F1 conferida no catalogo em 29/12; MD5 do arquivo Git. Data de aplicacao individual nao comprovada. As quatro migrations 20261229130000, 20261229131216, 20261229140000 e 20261229141000 permanecem pendentes."
   },
+  "reconciliacao_20261229_244": {
+    "conferida_em": "2026-12-29",
+    "registrado_em": "2026-12-29T17:23:59Z",
+    "commit_de_referencia": "b597094ccafcac8c7a693ee8d371a38a3801228d",
+    "versao_inicial": "20261229131216",
+    "versao_final": "20261229142000",
+    "prova": "Agente de release confirmou ledger de 244 e os quatro IDs, catalogo de 6 tabelas, 23 funcoes, 77 colunas, 47 constraints, 24 indices e demais objetos sem divergencia contra ensaio da main; seis contagens zeradas e gate OFF. MD5 dos arquivos Git exatos; nao afirma igualdade byte a byte dos statements do ledger nem data individual de aplicacao. Registro de reconciliacao nao comprova publicacao do dominio."
+  },
   "migrations": [
     { "versao": "20261107140352", "nome": "fundacao_acesso", "md5": "a8f160b848c860269fed9b3dced6aae5", "aplicada_em": "2026-11-07" },
     { "versao": "20261107140448", "nome": "indices_chaves_estrangeiras", "md5": "04fa57c5f31bc5cb8beb99ebfac7297e", "aplicada_em": "2026-11-07" },
@@ -256,6 +264,10 @@
     { "versao": "20261227017000", "nome": "desconto_recusado_no_item_pago", "md5": "a6e2de1025cd39331c63833c395233f7", "aplicada_em": null, "conferida_em": "2026-12-28" },
     { "versao": "20261227018000", "nome": "caixa_comprometido_no_cancelamento", "md5": "0401a755ef60197638b01ad5d97ddf21", "aplicada_em": null, "conferida_em": "2026-12-28" },
     { "versao": "20261229020000", "nome": "mdm_cadastro_corporativo", "md5": "8ebce0b51815e6d2f92eb18ddace171b", "aplicada_em": null, "conferida_em": "2026-12-29" },
-    { "versao": "20261229130000", "nome": "maquininha_so_forma_de_pagamento", "md5": "fc8f3be396e69f57537681654001652b", "aplicada_em": null, "conferida_em": "2026-12-29" }
+    { "versao": "20261229130000", "nome": "maquininha_so_forma_de_pagamento", "md5": "fc8f3be396e69f57537681654001652b", "aplicada_em": null, "conferida_em": "2026-12-29" },
+    { "versao": "20261229131216", "nome": "perda_definitiva_avaria", "md5": "916b15493a31277cedd6e7052d1133aa", "aplicada_em": null, "conferida_em": "2026-12-29" },
+    { "versao": "20261229140000", "nome": "connect_pix_mensal", "md5": "7fc97516292581f7720e518c232487d1", "aplicada_em": null, "conferida_em": "2026-12-29" },
+    { "versao": "20261229141000", "nome": "connect_pix_mensal_avisos", "md5": "7920b1151a5560cb6d8fc6b22f167b08", "aplicada_em": null, "conferida_em": "2026-12-29" },
+    { "versao": "20261229142000", "nome": "pix_maquininha_somente_mercado_pago", "md5": "26e33391b140903f3e150d2a2d4bf7ab", "aplicada_em": null, "conferida_em": "2026-12-29" }
   ]
 }
