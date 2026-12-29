@@ -48,10 +48,12 @@ const erroDoPostgrest = (code: string) => ({
 
 function servicoSimulado(cenario: Cenario) {
   const chamadas: string[] = [];
+  const consultasPerfil: { select: string | null; id: string | null }[] = [];
   const fetchSimulado = async (entrada: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
     if (url.origin !== SERVICO) throw new Error(`chamada fora do serviço simulado: ${url.origin}`);
     chamadas.push(url.pathname);
+    if (url.pathname === "/rest/v1/perfis_usuario") consultasPerfil.push({ select: url.searchParams.get("select"), id: url.searchParams.get("id") });
     if (url.pathname === "/auth/v1/user") return Response.json(USUARIO);
     const resposta = cenario[url.pathname.replace("/rest/v1/", "") as keyof Cenario];
     if (!resposta) return Response.json({ message: `rota não simulada: ${init?.method ?? "GET"} ${url.pathname}` }, { status: 404 });
@@ -60,7 +62,7 @@ function servicoSimulado(cenario: Cenario) {
     }
     return Response.json(resposta.corpo, { status: resposta.status, headers: resposta.cabecalhos });
   };
-  return { fetchSimulado, chamadas };
+  return { fetchSimulado, chamadas, consultasPerfil };
 }
 
 // Cookie de sessão gravado pela própria biblioteca (setSession), com token fictício que expira em 1 h.
@@ -100,7 +102,7 @@ async function abrirConta(cenario: Cenario) {
   // As novas tentativas automáticas do PostgREST esperam alguns segundos; o relógio é adiantado.
   if (vi.isFakeTimers()) await vi.runAllTimersAsync();
   const html = renderToStaticMarkup(await pagina);
-  return { html, registros, chamadas: servico.chamadas, token: sessao.token };
+  return { html, registros, chamadas: servico.chamadas, consultasPerfil: servico.consultasPerfil, token: sessao.token };
 }
 
 const MENSAGEM_SEGURA = "Não foi possível carregar seus dados agora";
@@ -167,6 +169,21 @@ describe("REV-014 — /conta com falha na consulta (serviço simulado)", () => {
     expect(r.html).toContain("Usuário sem perfil cadastrado");
     expect(r.html).toContain("Nenhuma loja vinculada");
     expect(r.registros).toEqual([]);
+  });
+
+  it.each([
+    ["2026-11-15T02:30:00Z", "14/11/2026 23:30"],
+    [null, "Sem seleção registrada"],
+  ])("última seleção própria (%s), não jornada, com o filtro autenticado inalterado", async (instante, texto) => {
+    const r = await abrirConta({
+      perfis_usuario: { status: 200, corpo: [{ nome: "Vendedora Teste", email: USUARIO.email, status: "ativo", ultimo_acesso_em: instante }] },
+      unidades: { status: 200, corpo: [] },
+    });
+    expect(r.consultasPerfil).toEqual([{ select: "nome,email,status,ultimo_acesso_em", id: `eq.${USUARIO.id}` }]);
+    expect(r.html).toContain("Última seleção de loja registrada:");
+    expect(r.html).toContain(texto);
+    expect(r.html).toContain("Não é marcação de ponto nem de jornada.");
+    expect(r.html).not.toContain(USUARIO.id);
   });
 
   it("controle: com perfil e loja, a conta aparece normalmente", async () => {

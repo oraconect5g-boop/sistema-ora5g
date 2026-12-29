@@ -73,7 +73,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<P
   return (
     <MoldeReal sessao={sessao} largura="max-w-6xl">
       <AberturaSinal />
-      <TituloPagina sobretitulo={situacao.unidade_nome} titulo={`Olá, ${nome ?? "bem-vindo"}`} subtitulo={fim ? `Turno até ${fim}. Para trabalhar em outra loja, toque no nome da loja no topo.` : undefined} />
+      <TituloPagina sobretitulo={situacao.unidade_nome} titulo={`Olá, ${nome ?? "bem-vindo"}`} subtitulo={fim ? `Sessão válida até ${fim}. Para trabalhar em outra loja, toque no nome da loja no topo.` : undefined} />
       {pendencias.length > 0 && (
         <section aria-label="O que espera você" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {pendencias.map((p) => {

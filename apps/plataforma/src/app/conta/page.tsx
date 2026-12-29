@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { Marca } from "../../componentes/Marca";
 import { Aviso, Avatar, Botao, Cartao } from "../../componentes/ui";
 import { portaoDaDemo } from "../../lib/acesso/portao-da-demo";
+import { instanteCsv } from "../../lib/csv";
 import { ehTipoDeLoja, TIPOS_DE_LOJA } from "../../lib/lojas/regras";
 import { clienteSupabaseServidor } from "../../lib/supabase/servidor";
 import { sair } from "../entrar/acoes";
@@ -23,7 +24,7 @@ export default async function Conta() {
   if (!usuario.user) redirect("/entrar");
 
   const [perfilResposta, unidadesResposta] = await Promise.all([
-    supabase.from("perfis_usuario").select("nome, email, status").eq("id", usuario.user.id).maybeSingle(),
+    supabase.from("perfis_usuario").select("nome, email, status, ultimo_acesso_em").eq("id", usuario.user.id).maybeSingle(),
     supabase.from("unidades").select("id, nome, tipo").order("nome"),
   ]);
 
@@ -59,6 +60,7 @@ export default async function Conta() {
         ) : (
           <Aviso tom="aviso">Usuário sem perfil cadastrado na Ora. Peça ao administrador para criar o seu vínculo.</Aviso>
         )}
+        {perfil && <p className="mt-4 text-sm"><strong>Última seleção de loja registrada:</strong> {perfil.ultimo_acesso_em ? instanteCsv(perfil.ultimo_acesso_em) : "Sem seleção registrada"}<span className="block text-xs text-suave">Horário de São Paulo. Não é marcação de ponto nem de jornada.</span></p>}
         <h2 className="mt-4 text-sm font-semibold">Lojas em que você pode entrar</h2>
         <ul className="mt-2 space-y-1 text-sm">
           {(unidades ?? []).map((u) => <li key={u.id}>{u.nome} <span className="text-suave">· {ehTipoDeLoja(u.tipo) ? TIPOS_DE_LOJA[u.tipo] : u.tipo}</span></li>)}

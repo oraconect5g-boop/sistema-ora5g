@@ -40,7 +40,7 @@ export function planilhaDaEquipe(p: {
       .sort((a, b) => porNome(a.nome, b.nome) || a.id.localeCompare(b.id));
     for (const x of pessoas) {
       contadas.add(x.id);
-      const base: Celula[] = [...daRede(r), x.nome, x.email, x.status === "bloqueado" ? "bloqueado" : "ativo", x.ultimoAcessoEm ? { instante: x.ultimoAcessoEm } : "nunca entrou"];
+      const base: Celula[] = [...daRede(r), x.nome, x.email, x.status === "bloqueado" ? "bloqueado" : "ativo", x.ultimoAcessoEm ? { instante: x.ultimoAcessoEm } : "Sem seleção registrada"];
       const acessos = acessosDaRede.filter((a) => a.usuarioId === x.id)
         .sort((a, b) => porNome(nomeDoPapel(a.papel), nomeDoPapel(b.papel)) || porNome(p.loja(a.unidadeId), p.loja(b.unidadeId)));
       if (acessos.length === 0) linhas.push([...base, "", "sem acesso ativo nesta rede", null]);
@@ -58,10 +58,10 @@ export function planilhaDaEquipe(p: {
       linhas: [
         ["Equipe e acessos", variasRedes ? `${redes.length} redes` : redes[0]?.nome ?? ""],
         ["Gerado em", p.gerado, `${contadas.size} ${contadas.size === 1 ? "pessoa" : "pessoas"} · ${convites.length} ${convites.length === 1 ? "convite em andamento" : "convites em andamento"}`],
-        ["Uma linha por acesso ativo de cada pessoa (função e lugar); quem não tem acesso aparece numa linha só. Para a revisão periódica: os donos e administradores, os convites abertos e as contas bloqueadas."],
+        ["Uma linha por acesso ativo de cada pessoa (função e lugar); quem não tem acesso aparece numa linha só. Para a revisão periódica: os donos e administradores, os convites abertos e as contas bloqueadas. A última seleção é da conta, não de cada vínculo. Não é marcação de ponto nem de jornada."],
       ],
     },
-    { colunas: [...(variasRedes ? ["Rede"] : []), "Pessoa", "E-mail", "Situação", "Último acesso", "Função", "Onde", "Acesso desde"], linhas, filtro: true },
+    { colunas: [...(variasRedes ? ["Rede"] : []), "Pessoa", "E-mail", "Situação", "Última seleção de loja registrada", "Função", "Onde", "Acesso desde"], linhas, filtro: true },
     ...(convites.length ? [{ colunas: [...(variasRedes ? ["Rede"] : []), "Convite para", "E-mail", "Função", "Lojas", "Situação", "Motivo do erro"], linhas: convites }] : []),
   ];
 }

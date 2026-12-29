@@ -10,6 +10,7 @@ import { Aviso, Avatar, Botao, Cartao, classeBotao, Selo, TituloPagina } from ".
 import { ERROS_DA_EQUIPE, PAPEIS, papeisQuePodeConceder, type Papel } from "../../lib/acesso/regras";
 import { permite } from "../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
+import { instanteCsv } from "../../lib/csv";
 import { consultarEquipePorPapel } from "../../lib/equipe/consulta";
 import { SITUACOES_DO_CONVITE } from "../../lib/equipe/planilha";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../lib/parametros";
@@ -44,7 +45,7 @@ const nomeDoPapel = (papel: string) => (Object.hasOwn(PAPEIS, papel) ? PAPEIS[pa
 // DEC-U47: o técnico só entra em unidade de assistência; a tela marca quais são.
 const ehAssistencia = (u: { tipo: string }) => u.tipo === "assistencia";
 const quando = (iso: string | null) =>
-  iso ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : "nunca entrou";
+  iso ? instanteCsv(iso) : "Sem seleção registrada";
 
 function Motivo({ rotulo = "Motivo (fica na auditoria)" }: { rotulo?: string }) {
   return <label className="block text-sm font-medium">{rotulo}<input name="motivo" required minLength={3} maxLength={200} className={campo} /></label>;
@@ -167,7 +168,7 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
               </Cartao>
             )}
 
-            <Cartao titulo={`Equipe (${pessoas.length})`} icone={Users}>
+            <Cartao titulo={`Equipe (${pessoas.length})`} subtitulo="A última seleção é da conta, não de cada vínculo. Não é marcação de ponto nem de jornada." icone={Users}>
               <ul className="divide-y divide-borda">
                 {pessoas.map((p) => {
                   const acessos = daOrg.filter((v) => v.usuario_id === p.id);
@@ -176,7 +177,7 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
                     <li key={p.id} className="space-y-2 py-3 text-sm">
                       <div className="flex flex-wrap items-center gap-2">
                         <Avatar nome={p.nome} tamanho="size-8 text-xs" />
-                        <span className="min-w-0"><strong>{p.nome}</strong>{eu && <span className="text-suave"> (você)</span>}<span className="block text-xs text-suave">{p.email} · último acesso: {quando(p.ultimo_acesso_em)}</span></span>
+                        <span className="min-w-0"><strong>{p.nome}</strong>{eu && <span className="text-suave"> (você)</span>}<span className="block text-xs text-suave">{p.email} · Última seleção de loja registrada: {quando(p.ultimo_acesso_em)}</span></span>
                         {p.status === "bloqueado" ? <Selo tom="perigo" ponto>bloqueado</Selo> : <Selo tom="sucesso" ponto>ativo</Selo>}
                       </div>
                       <ul className="flex flex-wrap gap-2">
