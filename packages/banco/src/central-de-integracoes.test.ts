@@ -108,6 +108,29 @@ describe("o Dono cola a chave e ela vai para o cofre", () => {
     expect(await tudoNoSistema()).not.toContain(OUTRO_VALOR);
   });
 
+  it("tipo Nogle: enum no RPC, não altera a chave existente nem expõe valor; RBAC e reautenticação", async () => {
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    await valor(dono,GRAVAR,["NOGLE_ACCESS_KEY",VALOR]);
+    for(const tipo of ["Marca","mvno",OUTRO_VALOR,""]) expect(await recusa(dono,GRAVAR,["NOGLE_AUTH_KEY_TYPE",tipo])).toBe("22023");
+    const gerente=await naLoja(ids.gerenteB,ids.lojaB);
+    expect(await recusa(gerente,GRAVAR,["NOGLE_AUTH_KEY_TYPE","marca"])).toBe("42501");
+    const antigo=await naLoja(ids.dono,ids.lojaA,{amr:amrDaSenha(31*60)});
+    expect(await recusa(antigo,GRAVAR,["NOGLE_AUTH_KEY_TYPE","marca"])).toBe("OR033");
+    for(const tipo of ["franquia","pdv","marca"]){
+      const r=await valor<Gravada>(dono,GRAVAR,["NOGLE_AUTH_KEY_TYPE",tipo]);
+      expect(r).toMatchObject({nome:"NOGLE_AUTH_KEY_TYPE",final:null});
+      expect(JSON.stringify(r)).not.toContain(`"${tipo}"`);
+    }
+    const outra=await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg);
+    expect((await valor<Central>(outra,CENTRAL)).chaves).toEqual([]);
+    expect(await naChaveSecreta(LER,[ids.organizacao,["NOGLE_ACCESS_KEY","NOGLE_AUTH_KEY_TYPE","NOGLE_SECONDARY_KEY"]])).toEqual({NOGLE_ACCESS_KEY:VALOR,NOGLE_AUTH_KEY_TYPE:"marca"});
+    expect(JSON.stringify(await valor<Central>(dono,CENTRAL))).not.toContain(VALOR);
+    expect(await tudoNoSistema()).not.toContain(OUTRO_VALOR);
+    await db.exec(reversao("20261229175000_integracoes_tipo_nogle.sql"));
+    expect(await valor<Gravada>(dono,GRAVAR,["NOGLE_AUTH_KEY_TYPE","tipo-historico"])).toMatchObject({nome:"NOGLE_AUTH_KEY_TYPE",trocada:true});
+    expect(await naChaveSecreta(LER,[ids.organizacao,["NOGLE_ACCESS_KEY"]])).toEqual({NOGLE_ACCESS_KEY:VALOR});
+  });
+
   it("valor curto (menos de 8 caracteres) não mostra final: os 4 últimos seriam quase o valor inteiro", async () => {
     const dono = await naLoja(ids.dono, ids.lojaA);
     expect(await valor<Gravada>(dono, GRAVAR, ["SHOPEE_ENVIRONMENT", "sandbox"])).toMatchObject({ final: null });

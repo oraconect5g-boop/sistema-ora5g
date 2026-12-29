@@ -1,0 +1,7 @@
+# Central de integrações: Nogle e Asaas
+
+Lote local, pedido de 29/12. Preserva os demais provedores e o cofre existente. O tipo da Nogle é configuração, não uma credencial adicional: a ação principal grava apenas o enum marca/franquia/pdv, com autenticação recente e permissão do Dono. Marca não pede chave secundária. A troca da chave de acesso e o endereço técnico são separados; a secundária está nas opções avançadas específicas de franquia/PDV. Nenhuma ação liga rotinas.
+
+Asaas mantém uma só chave de API e o contato técnico separado. Valores não voltam; presença no cofre não prova que o servidor conferiu. Sem relato, ou com cadastro posterior ao relato, Nogle e Asaas não exibem falta presumida ou integração ligada. Erros/ausências de uma conferência efetiva continuam visíveis; a conferência de configuração tampouco prova autenticação, pagamento ou autorização.
+
+Migration 20261229175000: substitui somente a função de gravação da Central para validar enum antes de gravar no Vault e não devolver final do tipo. A reversão restaura a definição anterior sem apagar chaves nem dados. Nenhuma migração publicada foi modificada. Testes fictícios com PGlite e mocks, sem fornecedor real. O aceite da Nogle requer acesso de Dono, gravação do tipo confirmado, reconsulta isolada autorizada e prova da rota de consulta; nenhuma reconsulta, cobrança ou ativação faz parte deste lote. A Asaas permanece dependente da homologação da conta e da evidência de elegibilidade; não liga pagamentos.

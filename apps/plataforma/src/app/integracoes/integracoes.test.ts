@@ -69,11 +69,11 @@ vi.mock("../../lib/acesso/sessao", () => ({
 }));
 
 import { RespostaInesperada } from "../../lib/financeiro/painel";
-import { gravarChave } from "./acoes";
+import { gravarChave, gravarTipoDaNogle } from "./acoes";
 import CentralDeIntegracoes from "./page";
 
 /** Os componentes da própria tela, que os ajudantes abaixo chamam para ver o que eles mostram. */
-const DA_TELA = ["CartaoDaIntegracao", "LinhaDaVariavel", "ConfigurarAsaas", "ConfigurarTipoDaNogle"];
+const DA_TELA = ["CartaoDaIntegracao", "LinhaDaVariavel", "ConfigurarAsaas", "ConfigurarTipoDaNogle", "ConfigurarNogle"];
 /** O texto da árvore; os componentes da própria tela são chamados para ver o que eles mostram. */
 function texto(v: unknown): string {
   if (Array.isArray(v)) return v.map(texto).join(" ");
@@ -170,7 +170,8 @@ describe("o que a central mostra", () => {
     expect(t).toContain("O servidor ainda não conferiu as integrações");
     expect(t).toContain("Aguardando chave");
     expect(t).not.toContain("Ligada ");
-    expect(t).toContain("NOGLE_API_BASE_URL, NOGLE_AUTH_KEY_TYPE, NOGLE_ACCESS_KEY");
+    expect(t).toContain("Não conferida");
+    expect(t).not.toContain("Falta: NOGLE_API_BASE_URL");
     expect(t).toContain("NF-e modelo 55 de mercadorias: Base ERP");
     expect(t).toContain("NFS-e de serviços: Asaas");
     const links = elementos(await arvore(), (e) => e.type === "a").map((e) => [e.props.href, e.props.target, e.props.rel]);
@@ -187,17 +188,18 @@ describe("o que a central mostra", () => {
     expect(t).toContain("••••9876");
     expect(t).toContain("colada em 03/12/2026 17:33");
     expect(t).toContain("por Dono de teste");
-    expect(t).toContain("NOGLE_ACCESS_KEY (trocar)");
+    expect(t).toContain("Trocar chave de acesso (opcional)");
     const formularios = elementos(raiz, (e) => e.type === "form");
     // Um formulário por integração da central (12 desde a IA pela API da Claude, 04/12; ADR-031); a Asaas tem dois enquanto
     // falta o e-mail dos avisos (14/12: o ambiente sai da chave, sem campo): a chave de API e o e-mail; a Nogle tem dois desde
     // 15/12: o tipo da chave (a escolha fechada) e as outras chaves.
-    expect(formularios.length).toBe(14);
-    expect(formularios.every((f) => f.props.action === gravarChave)).toBe(true);
+    expect(formularios.length).toBe(16);
+    expect(formularios.filter(f => f.props.action === gravarTipoDaNogle)).toHaveLength(1);
+    expect(formularios.every(f => f.props.action === gravarChave || f.props.action === gravarTipoDaNogle)).toBe(true);
     const campos = elementos(raiz, (e) => e.type === "input" && e.props.name === "valor");
     // Toda chave vai num campo de senha; o e-mail dos avisos da Asaas não é segredo, nem o tipo da chave da Nogle (três rádios
     // com o valor fixo da lista).
-    expect(campos.map((c) => c.props.type).sort()).toEqual(["email", ...Array<string>(12).fill("password"), "radio", "radio", "radio"]);
+    expect(campos.map((c) => c.props.type).sort()).toEqual(["email", ...Array<string>(13).fill("password"), "radio", "radio", "radio", "url"]);
     const digitados = campos.filter((c) => c.props.type !== "radio");
     expect(digitados.every((c) => c.props.autoComplete === "off" && c.props.defaultValue === undefined && c.props.value === undefined)).toBe(true);
     expect(campos.filter((c) => c.props.type === "radio").map((c) => c.props.value)).toEqual(["marca", "franquia", "pdv"]);
@@ -220,7 +222,7 @@ describe("o que a central mostra", () => {
     const t = await tela();
     expect(t).not.toContain("O servidor ainda não conferiu as integrações");
     expect(t).toContain("Última conferência do servidor: 03/12/2026 18:00");
-    expect(t).toContain("Ligada");
+    expect(t).toContain("Configuração conferida");
     expect(t).toContain("Com erro");
     expect(t).toContain("fora do formato");
     expect(t).toContain("no servidor");
@@ -242,7 +244,7 @@ describe("o que a central mostra", () => {
     const raiz = await arvore({ ok: "gravada", nome: "ASAAS_API_KEY" });
     expect(texto(raiz)).toContain("Chave gravada no cofre");
     const abertos = elementos(raiz, (e) => e.type === "details" && e.props.open === true);
-    expect(abertos.length).toBe(1);
+    expect(abertos.length).toBe(2); // tipo Nogle em destaque e chave Asaas em foco
     expect(texto(abertos)).toContain("ASAAS_API_KEY");
     const t = await tela({ erro: "inventado", ok: "outro", nome: "SUPABASE_SECRET_KEY" });
     expect(t).not.toContain("SUPABASE_SECRET_KEY");
@@ -261,7 +263,8 @@ describe("o que a central mostra", () => {
 
     const semNada = await cartaoDaAsaas();
     expect(rotulos(semNada)).toEqual(["Chave de API", "E-mail de avisos"]);
-    expect(texto(semNada)).toContain("Chave de API, E-mail de avisos");
+    expect(texto(semNada)).toContain("Não conferida");
+    expect(texto(semNada)).not.toContain("Falta:");
     expect(texto(semNada)).toContain("Cadastrar chave de API do Asaas");
     expect(texto(semNada)).toContain("Cadastrar e-mail de avisos");
     expect(texto(semNada)).not.toContain("Ambiente");
@@ -279,7 +282,7 @@ describe("o que a central mostra", () => {
     expect(rotulos(comEmail)).toEqual(["Chave de API"]);
     expect(formulariosDo(comEmail)).toEqual([[true, "pagamento_online", "ASAAS_API_KEY"]]);
     expect(texto(comEmail)).not.toContain("E-mail de avisos");
-    expect(texto(comEmail)).toContain("0 de 1");
+    expect(texto(comEmail)).toContain("Não conferida");
     cenario.respostas.integracoes_central = {
       data: { chaves: [], relato: { relatado_em: "2026-12-03T21:00:00Z", integracoes: [{ id: "pagamento_online", ligada: false, presentes: ["ASAAS_EMAIL_DOS_AVISOS"], erro: null }] } },
       error: null,
@@ -311,7 +314,7 @@ describe("o que a central mostra", () => {
       error: null,
     };
     const trocado = await cartaoDaAsaas({ ok: "email", nome: "ASAAS_EMAIL_DOS_AVISOS" });
-    expect(texto(trocado)).toContain("Ligada");
+    expect(texto(trocado)).toContain("Não conferida");
     expect(rotulos(trocado)).toEqual(["Chave de API"]);
     expect(formulariosDo(trocado)).toEqual([[true, "pagamento_online", "ASAAS_API_KEY"]]);
 
@@ -323,7 +326,7 @@ describe("o que a central mostra", () => {
     const comChave = await cartaoDaAsaas({ ok: "gravada", nome: "ASAAS_API_KEY" });
     expect(texto(comChave)).toContain("Trocar chave de API do Asaas");
     expect(texto(comChave)).toContain("••••9876");
-    expect(texto(comChave)).toContain("1 de 1");
+    expect(texto(comChave)).toContain("cadastrada no cofre");
     expect(texto(comChave)).not.toContain("Ambiente");
     expect(rotulos(comChave)).toEqual(["Chave de API"]);
     expect(formulariosDo(comChave)).toEqual([[true, "pagamento_online", "ASAAS_API_KEY"]]);
@@ -340,47 +343,38 @@ describe("o que a central mostra", () => {
     expect(await tela()).toContain("Colar ou trocar uma chave");
   });
 
-  it("o cartão da Nogle (15/12): o tipo da chave numa escolha fechada, com marca marcado; o formulário de colar fica sem ele", async () => {
-    const cartaoDaNogle = async (parametros: Record<string, string> = {}) =>
-      elementos(await arvore(parametros), (e) => e.type === "li" && e.props.id === "integracao-nogle")[0];
-    const valorDo = (f: unknown, nome: string) => elementos(f, (e) => e.type === "input" && e.props.name === nome)[0]?.props.value;
-    const abertos = (cartao: unknown) => elementos(cartao, (e) => e.type === "details" && e.props.open === true);
-
-    const semNada = await cartaoDaNogle();
-    const [doTipo, deColar, ...outros] = elementos(semNada, (e) => e.type === "form");
-    if (!doTipo || !deColar) throw new Error("faltou um formulário no cartão da Nogle");
-    expect(outros).toEqual([]);
-    expect([doTipo.props.action, valorDo(doTipo, "integracao"), valorDo(doTipo, "nome")]).toEqual([gravarChave, "nogle", "NOGLE_AUTH_KEY_TYPE"]);
-    const radios = elementos(doTipo, (e) => e.type === "input" && e.props.name === "valor");
-    expect(radios.map((r) => [r.props.type, r.props.value, r.props.defaultChecked])).toEqual([["radio", "marca", true], ["radio", "franquia", false], ["radio", "pdv", false]]);
-    expect(texto(doTipo)).toContain("o da Ora, sem chave secundária");
-    expect(texto(doTipo)).toContain("Franquia e pdv pedem a chave secundária");
-    expect(texto(semNada)).toContain("Escolher o tipo da chave");
-    // O formulário de colar: as outras três, sem o tipo; abre na primeira que falta.
-    const select = elementos(deColar, (e) => e.type === "select")[0];
-    expect(elementos(select, (e) => e.type === "option").map((o) => o.props.value)).toEqual(["NOGLE_API_BASE_URL", "NOGLE_ACCESS_KEY", "NOGLE_SECONDARY_KEY"]);
-    expect(select?.props.defaultValue).toBe("NOGLE_API_BASE_URL");
-    expect(abertos(semNada)).toEqual([]);
-    // A lista do cartão segue mostrando o tipo (falta, na central ou no servidor).
-    expect(elementos(semNada, (e) => e.type === "code").map((e) => e.props.children)).toContain("NOGLE_AUTH_KEY_TYPE");
-
-    // O tipo recusado volta com a escolha aberta e a mensagem; a chave secundária volta no formulário de colar.
-    const recusado = await arvore({ erro: "tipo", nome: "NOGLE_AUTH_KEY_TYPE" });
-    expect(texto(recusado)).toContain("O tipo da chave da Nogle é marca, franquia ou pdv. Escolha na lista: o da Ora é marca.");
-    const doRecusado = elementos(recusado, (e) => e.type === "li" && e.props.id === "integracao-nogle")[0];
-    expect(abertos(doRecusado).length).toBe(1);
-    expect(texto(abertos(doRecusado))).toContain("Tipo da chave");
-    const naSecundaria = await cartaoDaNogle({ ok: "gravada", nome: "NOGLE_SECONDARY_KEY" });
-    expect(abertos(naSecundaria).length).toBe(1);
-    expect(elementos(abertos(naSecundaria), (e) => e.type === "select")[0]?.props.defaultValue).toBe("NOGLE_SECONDARY_KEY");
-    // Gravado (no cofre ou só no servidor), o tipo se troca; o valor não volta à tela e a escolha abre de novo em marca.
-    cenario.respostas.integracoes_central = {
-      data: { chaves: [{ nome: "NOGLE_AUTH_KEY_TYPE", final: null, gravada_em: "2026-12-15T20:15:00Z", gravada_por: "Dono de teste" }], relato: null }, error: null,
-    };
-    const gravado = await cartaoDaNogle({ ok: "tipo", nome: "NOGLE_AUTH_KEY_TYPE" });
-    expect(texto(gravado)).toContain("Trocar o tipo da chave");
-    expect(elementos(gravado, (e) => e.type === "input" && e.props.type === "radio" && e.props.defaultChecked === true).map((r) => r.props.value)).toEqual(["marca"]);
-    expect(await tela({ ok: "tipo", nome: "NOGLE_AUTH_KEY_TYPE" })).toContain("Tipo gravado; a Ora Connect usa na próxima rodada da fila.");
+  it("Nogle: tipo independente visível, uma credencial de acesso, opções técnicas avançadas sem dropdown", async () => {
+    const cartao = async (parametros: Record<string, string> = {}) =>
+      elementos(await arvore(parametros), e => e.type === "li" && e.props.id === "integracao-nogle")[0];
+    const nome = (f: unknown) => elementos(f,e=>e.type==="input"&&e.props.name==="nome")[0]?.props.value;
+    const vazio = await cartao();
+    const [tipo, acesso, endereco, secundaria] = elementos(vazio,e=>e.type==="form");
+    expect(tipo?.props.action).toBe(gravarTipoDaNogle);
+    expect(nome(tipo)).toBeUndefined();
+    expect([nome(acesso),nome(endereco),nome(secundaria)]).toEqual(["NOGLE_ACCESS_KEY","NOGLE_API_BASE_URL","NOGLE_SECONDARY_KEY"]);
+    expect(elementos(tipo,e=>e.type==="input"&&e.props.required===true).map(e=>e.props.type)).toEqual(["radio","radio","radio"]);
+    expect(elementos(tipo,e=>e.type==="input"&&e.props.defaultChecked===true).map(e=>e.props.value)).toEqual(["marca"]);
+    expect(elementos(vazio,e=>e.type==="select")).toEqual([]);
+    expect(texto(tipo)).toContain("não a confirmação do valor salvo");
+    expect(texto(tipo)).toContain("não exige recadastrar");
+    expect(texto(vazio)).toContain("Configuração avançada");
+    expect(texto(vazio)).toContain("não preencha para marca");
+    expect(elementos(vazio,e=>e.type==="details"&&e.props.open===true)).toHaveLength(1);
+    expect(texto(vazio)).toContain("Não conferida");
+    expect(texto(vazio)).not.toContain("Falta:");
+    const gravada = { nome:"NOGLE_AUTH_KEY_TYPE",final:null,gravada_em:"2026-12-15T20:15:00Z",gravada_por:"Dono de teste" };
+    cenario.respostas.integracoes_central={data:{chaves:[gravada],relato:null},error:null};
+    const cadastrado=await cartao();
+    expect(texto(cadastrado)).toContain("Tipo cadastrado; valor anterior não exibido");
+    expect(texto(cadastrado)).toContain("a conferir no servidor");
+    expect(texto(cadastrado)).not.toContain("Falta:");
+    cenario.respostas.integracoes_central={data:{chaves:[gravada],relato:{relatado_em:"2026-12-16T20:15:00Z",integracoes:[{id:"nogle",ligada:false,presentes:["NOGLE_AUTH_KEY_TYPE","NOGLE_API_BASE_URL"],erro:null}]}},error:null};
+    const falta=await cartao();
+    expect(texto(falta)).toContain("Falta:");
+    expect(texto(falta)).toContain("Chave de acesso");
+    expect(texto(falta)).not.toContain("Falta: Chave secundária");
+    cenario.respostas.integracoes_central={data:{chaves:[gravada],relato:{relatado_em:"2026-12-16T20:15:00Z",integracoes:[{id:"nogle",ligada:false,presentes:["NOGLE_AUTH_KEY_TYPE","NOGLE_API_BASE_URL","NOGLE_ACCESS_KEY"],erro:"formato"}]}},error:null};
+    expect(texto(await cartao())).toContain("Com erro");
   });
 
   it("o cartão da Nogle (15/12): se a Nogle funciona, pela última leitura do estoque; a leitura que falha não derruba a central", async () => {
@@ -398,7 +392,7 @@ describe("o que a central mostra", () => {
     cenario.leituras = { data: [leitura("2026-12-15T20:00:00+00:00", 2)], error: null };
     const atrasada = texto(await cartao());
     expect(atrasada).toContain("Leitura do estoque atrasada");
-    expect(atrasada).toContain("A última leitura do estoque da Nogle foi às 17:00; depois disso o servidor não conseguiu ler. Confira o tipo e a chave de acesso.");
+    expect(atrasada).toContain("A última leitura do estoque da Nogle foi às 17:00; não há leitura posterior comprovada. A rotina pode estar pausada; confira antes de trocar a chave de acesso.");
     expect(atrasada).toContain("Na última leitura, 2 partes não responderam.");
 
     cenario.leituras = { data: [], error: null };
@@ -425,7 +419,7 @@ describe("o que a central mostra", () => {
     const cartao = async () => texto(elementos(await arvore(), (e) => e.type === "li" && e.props.id === "integracao-nogle")[0]);
     cenario.leituras = { data: [leitura("2026-12-16T01:00:00+00:00", 0, OUTRA_REDE), leitura("2026-12-15T20:00:00+00:00")], error: null };
     const parada = await cartao();
-    expect(parada).toContain("A última leitura do estoque da Nogle foi às 17:00; depois disso o servidor não conseguiu ler.");
+    expect(parada).toContain("A última leitura do estoque da Nogle foi às 17:00; não há leitura posterior comprovada.");
     expect(parada).not.toContain("Nogle respondendo");
     // A rede sem leitura nenhuma não pega a da outra.
     cenario.leituras = { data: [leitura("2026-12-16T01:00:00+00:00", 0, OUTRA_REDE)], error: null };
@@ -449,10 +443,10 @@ describe("o que a central mostra", () => {
       data: { chaves: [{ nome: "NOGLE_AUTH_KEY_TYPE", final: null, gravada_em: "2026-12-16T13:05:00Z", gravada_por: "Dono de teste" }], relato: null }, error: null,
     };
     const raiz = await arvore({ ok: "tipo", nome: "NOGLE_AUTH_KEY_TYPE" });
-    expect(texto(raiz)).toContain("O cartão diz se a Nogle responde depois da próxima leitura do estoque (de 30 em 30 minutos, das 7h às 22h).");
+    expect(texto(raiz)).toContain("A conexão e a consulta de pagamento ainda precisam de conferência; gravar o tipo não liga a fila.");
     const cartao = texto(elementos(raiz, (e) => e.type === "li" && e.props.id === "integracao-nogle")[0]);
     expect(cartao).toContain("Esperando a próxima leitura");
-    expect(cartao).toContain("O tipo da chave foi gravado às 10:05, depois da última leitura do estoque (em 14/12 às 17:00). A próxima leitura, às 10:30, diz se a Nogle responde.");
+    expect(cartao).toContain("O tipo da chave foi gravado às 10:05, depois da última leitura do estoque (em 14/12 às 17:00). Uma nova leitura autorizada poderá confirmar se a Nogle responde; a fila pode estar pausada.");
     expect(cartao).not.toContain("Confira o tipo");
     expect(cartao).not.toContain("Nogle respondendo");
   });
@@ -461,6 +455,21 @@ describe("o que a central mostra", () => {
 describe("a ação de colar a chave", () => {
   beforeEach(comoDono);
   const gravar = (campos: Record<string, string>) => destinoDe(gravarChave(formulario(campos)));
+  const gravarTipo = (campos: Record<string, string>) => destinoDe(gravarTipoDaNogle(formulario(campos)));
+
+  it("ação dedicada ao tipo ignora nome de credencial adulterado e preserva RBAC/reauth", async () => {
+    expect(await gravarTipo({nome:"ASAAS_API_KEY",valor:"marca"})).toBe("/integracoes?ok=tipo&nome=NOGLE_AUTH_KEY_TYPE#integracao-nogle");
+    expect(cenario.chamadas).toEqual([{nome:"integracoes_gravar_chave",argumentos:{p_nome:"NOGLE_AUTH_KEY_TYPE",p_valor:"marca"}}]);
+    cenario.chamadas=[];
+    expect(await gravarTipo({valor:COLADA})).toContain("erro=tipo");
+    expect(cenario.chamadas).toEqual([]);
+    cenario.permissoes=new Set(["integracoes.gerir"]);
+    expect(await gravarTipo({valor:"marca"})).toContain("erro=permissao");
+    expect(cenario.chamadas).toEqual([]);
+    comoDono();
+    cenario.respostas.integracoes_gravar_chave={data:null,error:{code:"OR033"}};
+    expect(await gravarTipo({valor:"marca"})).toContain("/conta/confirmar?");
+  });
 
   it("grava no cofre pela função do banco, com o valor sem espaços nas pontas; volta ao cartão sem o valor no endereço", async () => {
     cenario.respostas.integracoes_gravar_chave = { data: { nome: "NOGLE_ACCESS_KEY", final: "9876", gravada_em: "2026-12-03T20:33:49Z", trocada: false }, error: null };
@@ -494,7 +503,7 @@ describe("a ação de colar a chave", () => {
       expect(await gravar({ integracao: "pagamento_online", nome: "ASAAS_EMAIL_DOS_AVISOS", valor: "avisos@exemplo.com" }))
         .toBe("/integracoes?ok=email&nome=ASAAS_EMAIL_DOS_AVISOS#integracao-pagamento_online");
     }
-    expect(await tela({ ok: "email", nome: "ASAAS_EMAIL_DOS_AVISOS" })).toContain("E-mail de avisos gravado. Ele sai do cartão");
+    expect(await tela({ ok: "email", nome: "ASAAS_EMAIL_DOS_AVISOS" })).toContain("E-mail de avisos gravado. É um contato técnico");
   });
 
   it("Nogle (15/12): o tipo da chave só da lista; marca vai ao banco como marca e volta com o aviso do tipo", async () => {
@@ -516,7 +525,7 @@ describe("a ação de colar a chave", () => {
       elementos(await arvore({ ok, nome: "NOGLE_AUTH_KEY_TYPE" }), (e) => typeof e.props.children === "string" && e.props.children.startsWith("Tipo gravado"))
         .map((e) => [e.props.tom, e.props.children]);
     expect(await avisoDaVolta("tipo_secundaria")).toEqual([[
-      "aviso", "Tipo gravado. Franquia e pdv só funcionam com a chave secundária (NOGLE_SECONDARY_KEY, em “Colar ou trocar uma chave”): sem ela, a Ora Connect para na próxima rodada.",
+      "aviso", "Tipo gravado. Franquia e pdv exigem chave secundária em Configuração avançada; marca não exige. Nenhuma fila foi ligada.",
     ]]);
     expect((await avisoDaVolta("tipo")).map(([tom]) => tom)).toEqual(["sucesso"]);
   });
