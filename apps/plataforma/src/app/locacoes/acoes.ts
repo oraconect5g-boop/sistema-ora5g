@@ -7,6 +7,7 @@ import { enderecoDaConfirmacao,precisaConfirmar } from "../../lib/acesso/confirm
 import { ehObjeto } from "../../lib/leitura-do-banco";
 import { campo,uuid,lerDevolucao,lerPlano,lerProposta,lerEntrega,lerRecebimento,lerCancelamento,lerManifestacaoCompra,lerCompensacao,lerRestituicao,erroLocacao,falhar,type EstadoLocacao } from "../../lib/locacao/formularios";
 import { consultarFicha } from "../../lib/locacao/consulta";
+import { gerarToken,hashToken,habilitadaSolicitacao,origemSolicitacao,ttlSolicitacao,ROTA_SOLICITACAO } from "../../lib/locacao/solicitacao";
 const PLANO=["nome","sku","mensalidade","prazo","caucao","multa","juros","versao","modalidade","compra","ativo","motivo"];
 export async function salvarPlanoLocacao(_e:EstadoLocacao,f:FormData):Promise<EstadoLocacao>{
   const sessao=await obterSessao({exigirLoja:true});
@@ -186,4 +187,27 @@ export async function devolverLocacao(_e: EstadoLocacao, f: FormData): Promise<E
   if (r.error) return erro(erroLocacao(r.error.code));
   if (!ehObjeto(r.data) || r.data.id !== l.contrato || r.data.situacao !== "encerrado") return erro(erroLocacao());
   redirect("/locacoes/" + l.contrato);
+}
+
+
+// B1: o link é revelado uma vez, no fragmento; nenhuma mensagem externa ou dado de cliente.
+export async function gerenciarSolicitacaoLocacao(_e:{erro:string;link:string},f:FormData):Promise<{erro:string;link:string}>{
+ const sessao=await obterSessao({exigirLoja:true});
+ const erro={erro:"Solicitação indisponível. Confira a proposta e a autorização.",link:""};
+ if(!permite(sessao,"locacao.gerir"))return erro;
+ let contrato:string,unidade:string,operacao:string;
+ try{contrato=uuid(f,"contrato");unidade=uuid(f,"unidade");operacao=campo(f,"operacao",5,7,/^(criar|revogar)$/);}catch{return erro;}
+ if(unidade!==sessao.situacao.unidade_id)return erro;
+ if(operacao==="revogar"){
+  const r=await sessao.supabase.rpc("locacao_solicitacao_revogar",{p_contrato:contrato,p_unidade:unidade});
+  if(precisaConfirmar(r.error))redirect(enderecoDaConfirmacao("/locacoes/"+contrato));
+  return !r.error&&r.data===true?{erro:"",link:""}:erro;
+ }
+ const ttl=ttlSolicitacao(),origem=origemSolicitacao();
+ if(!habilitadaSolicitacao()||!ttl||!origem)return erro;
+ let etag:string;try{etag=campo(f,"etag",32,32,/^[0-9a-f]{32}$/);}catch{return erro;}
+ const token=gerarToken();
+ const r=await sessao.supabase.rpc("locacao_solicitacao_criar",{p_contrato:contrato,p_unidade:unidade,p_etag:etag,p_token_hash:hashToken(token),p_ttl:ttl});
+ if(precisaConfirmar(r.error))redirect(enderecoDaConfirmacao("/locacoes/"+contrato));
+ return !r.error&&r.data===true?{erro:"",link:origem+ROTA_SOLICITACAO+"#"+token}:erro;
 }

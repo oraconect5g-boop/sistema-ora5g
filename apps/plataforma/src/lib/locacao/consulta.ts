@@ -132,6 +132,34 @@ export async function consultarContratos(supabase:Cliente,filtro?:Situacao):Prom
   try{const dados=lerContratos(r.data);if(filtro&&dados.some(l=>l.situacao!==filtro))throw new RespostaInesperada("filtro");return {estado:"ok",dados};}
   catch{return {estado:"falha"};}
 }
+// A representação decimal do bigint é canônica e nunca passa por Number.
+export const numeroLocacaoValido=(v:unknown):v is string=>typeof v==="string"&&/^[1-9][0-9]{0,18}$/.test(v)&&(v.length<19||v<="9223372036854775807");
+export type FiltroCredito=keyof typeof ESTADOS_CREDITO;
+export type FiltrosPaginaLocacao={situacao?:Situacao;credito?:FiltroCredito;antes?:string};
+export function lerPaginaContratos(dado:unknown,filtros:FiltrosPaginaLocacao,limite=50){
+  if(!ehObjeto(dado)||!Array.isArray(dado.linhas)||dado.linhas.length>limite)throw new RespostaInesperada("locacao_contratos_pagina");
+  const autoridade=booleano(dado,"autoridade"),proximo=textoOuNulo(dado,"proximo");
+  const linhas=dado.linhas.map(l=>{
+    if(!ehObjeto(l)||!numeroLocacaoValido(l.numero))throw new RespostaInesperada("numero");
+    const estado=situacao(l),credito=texto(l,"credito"),podeDecidir=booleano(l,"pode_decidir");
+    if(!Object.hasOwn(ESTADOS_CREDITO,credito)||podeDecidir!==(autoridade&&estado==="proposta"&&credito==="aguardando")||
+       (credito==="aguardando"&&estado!=="proposta")||(credito==="historico_sem_decisao"&&estado==="proposta")||
+       (filtros.situacao&&estado!==filtros.situacao)||(filtros.credito&&credito!==filtros.credito)||
+       (filtros.antes&&BigInt(l.numero)>=BigInt(filtros.antes)))throw new RespostaInesperada("credito/filtro");
+    return {id:id(l,"id"),numero:l.numero,situacao:estado,credito:credito as FiltroCredito,podeDecidir,cliente:texto(l,"cliente_nome"),
+      aparelho:texto(l,"variante_nome"),mensalidade:valor(l,"valor_mensal_centavos"),vencimento:data(l,"proximo_vencimento"),
+      atrasadas:contagem(l,"parcelas_em_atraso"),emAtraso:valor(l,"em_atraso_centavos")};
+  });
+  if(new Set(linhas.map(l=>l.id)).size!==linhas.length||linhas.some((l,i)=>i>0&&BigInt(l.numero)>=BigInt(linhas[i-1]!.numero))||
+     (proximo!==null&&(!numeroLocacaoValido(proximo)||linhas.length!==limite||proximo!==linhas.at(-1)?.numero)))throw new RespostaInesperada("cursor");
+  return {autoridade,linhas,proximo};
+}
+export type PaginaContratos=ReturnType<typeof lerPaginaContratos>;
+export async function consultarPaginaContratos(supabase:Cliente,filtros:FiltrosPaginaLocacao):Promise<Leitura<PaginaContratos>>{
+  const r=await supabase.rpc("locacao_contratos_pagina",{...(filtros.situacao?{p_situacao:filtros.situacao}:{}),...(filtros.credito?{p_credito:filtros.credito}:{}),...(filtros.antes?{p_antes_numero:filtros.antes}:{}),p_limite:50});
+  if(r.error)return erro(r.error.code);
+  try{return {estado:"ok",dados:lerPaginaContratos(r.data,filtros)};}catch{return {estado:"falha"};}
+}
 export async function consultarFicha(supabase:Cliente,contrato:string,gerencia:boolean):Promise<Leitura<FichaLocacao>|{estado:"nao_encontrado"}>{
   const r=await supabase.rpc("locacao_contrato",{p_contrato:contrato});
   if(r.error?.code==="P0002")return {estado:"nao_encontrado"};

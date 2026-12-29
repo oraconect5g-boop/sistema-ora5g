@@ -18,6 +18,7 @@ import {
 } from "../../../lib/transferencias/regras";
 import { solicitarRemessa } from "../acoes";
 import { TirarDaRemessa } from "./TirarDaRemessa";
+import { ParearLeitura } from "./ParearLeitura";
 
 export const metadata: Metadata = { title: "Nova remessa" };
 export const dynamic = "force-dynamic";
@@ -70,6 +71,7 @@ export default async function NovaRemessa({ searchParams }: { searchParams: Prom
     if (b) p.set("busca", b);
     return `/transferencias/remessa?${p.toString()}`;
   };
+  const estadoDoRascunho = JSON.stringify([atual,origem,destino,linhas,busca]);
   const prontaParaPedir = origem !== null && origem !== destino && linhas.length > 0 && (origem === atual || destino === atual);
 
   return (
@@ -103,10 +105,14 @@ export default async function NovaRemessa({ searchParams }: { searchParams: Prom
           {origem && <input type="hidden" name="origem" value={origem} />}
           <input type="hidden" name="destino" value={destino} />
           {linhas.length > 0 && <input type="hidden" name="linhas" value={escreverLinhasDaRemessa(linhas)} />}
-          <input key={busca ?? ""} id="busca-remessa" name="busca" defaultValue={busca ?? ""} placeholder="Ex.: capinha, Galaxy, SKU" aria-label="Buscar produto" className={`${campo} col-span-2 min-w-0`} />
+          <input key={busca ?? ""} id="busca-remessa" data-rascunho={estadoDoRascunho} name="busca" defaultValue={busca ?? ""} placeholder="Ex.: capinha, Galaxy, SKU" aria-label="Buscar produto" className={`${campo} col-span-2 min-w-0`} />
           <Botao type="submit" variante="secundario" enquanto="Buscando…">Buscar</Botao>
           <LerCodigo alvo="busca-remessa" enviar={false} />
         </Form>
+        <ParearLeitura key={estadoDoRascunho} origem={origem} destino={destino}
+          rascunho={estadoDoRascunho}
+          podeCriar={origem!==null && origem!==destino && (origem===atual||destino===atual) &&
+            lojas.data.some(l=>l.id===origem) && lojas.data.some(l=>l.id===destino)} />
         {busca && resultados.length === 0 && <p className="mt-3 text-sm text-suave">Nenhum aparelho, chip ou acessório com esse nome ou código.</p>}
         {resultados.length > 0 && (
           <ul className="mt-3 divide-y divide-borda text-sm">

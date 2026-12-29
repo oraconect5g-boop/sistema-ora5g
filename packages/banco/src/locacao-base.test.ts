@@ -1062,3 +1062,146 @@ it("decisão financeira exige autenticação recente depois da autoridade, sem e
   expect(await parcelas(c.id)).toEqual([]);
   expect(await item(itens.a1)).toMatchObject({situacao:"disponivel",em_estoque:true});
 });
+
+
+describe("J11 B1 canal privado informativo",()=>{
+ const criarLink="select public.locacao_solicitacao_criar($1,$2,$3,$4,$5) v";
+ const revogarLink="select public.locacao_solicitacao_revogar($1,$2) v";
+ const abrirLink=(t:string,s:string,aviso="canal-sem-coleta-v1")=>comoUsuario(db,null,async()=>(await db.query<{v:boolean}>("select public.locacao_solicitacao_abrir($1,$2,$3) v",[t,s,aviso])).rows[0]?.v);
+ const verSessao=(s:string)=>comoUsuario(db,null,async()=>(await db.query<{v:boolean}>("select public.locacao_solicitacao_sessao($1) v",[s])).rows[0]?.v);
+ const ligar=()=>db.exec("update privado.locacao_solicitacao_config set habilitada=true");
+ const proposta=async()=>{
+  const plano=await planoDoDono(), vendedor=await naLoja(ids.vendedorA,ids.lojaA),don=await naLoja(ids.dono,ids.lojaA),cliente=await clienteDaRede(vendedor);
+  const c=await comoLoja<Contrato>(vendedor,CRIAR,[cliente,plano,itens.a1,10,chave("b1")]);
+  return {c:c.id,vendedor,don,etag:(await credito(don,c.id)).etag};
+ };
+ it("desligado, sem alçada, loja/rede erradas e etag inválido não criam; sem efeitos na proposta",async()=>{
+  const {c,don,vendedor,etag}=await proposta();
+  expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,"a".repeat(64),15])).toBe(false);
+  expect(await abrirLink("a".repeat(64),"b".repeat(64))).toBe(false);expect(await verSessao("b".repeat(64))).toBe(false);
+  await ligar();expect(await recusa(vendedor,criarLink,[c,ids.lojaA,etag,"a".repeat(64),15])).toBe("42501");
+  expect(await recusa(don,criarLink,[c,ids.lojaB,etag,"a".repeat(64),15])).toBe("42501");expect(await comoLoja(don,criarLink,[c,ids.lojaA,"f".repeat(32),"a".repeat(64),15])).toBe(false);
+  expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,"a".repeat(64),31])).toBe(false);
+  expect((await um<{n:number}>("select count(*)::int n from privado.locacao_solicitacoes")).n).toBe(0);
+  expect((await credito(don,c)).estado).toBe("aguardando");expect(await parcelas(c)).toEqual([]);
+ });
+ it("uso único, ciência versão, hashes privados, revogação e reemissão não confundem crédito",async()=>{
+  const {c,don,etag}=await proposta();await ligar();const t="a".repeat(64),s="b".repeat(64);
+  expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,t,15])).toBe(true);
+  expect(await abrirLink(t,s,"outro-aviso")).toBe(false);expect(await abrirLink("c".repeat(64),s)).toBe(false);
+  expect(await abrirLink(t,s)).toBe(true);expect(await abrirLink(t,"d".repeat(64))).toBe(false);expect(await verSessao(s)).toBe(true);
+  expect(await verSessao("d".repeat(64))).toBe(false);
+  const priv=await um<{token_hash:string;sessao_hash:string;ciencia:boolean;finalidade:string}>("select token_hash,sessao_hash,ciencia_em is not null ciencia,finalidade from privado.locacao_solicitacoes where contrato_id=$1",[c]);
+  expect(priv).toEqual({token_hash:t,sessao_hash:s,ciencia:true,finalidade:"informacao-solicitacao-v1"});
+  expect(await comoUsuario(db,null,()=>erroDe(()=>db.query("select token_hash from privado.locacao_solicitacoes")))).toBe("42501");
+  expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,"e".repeat(64),15])).toBe(true);expect(await verSessao(s)).toBe(false);expect(await abrirLink("e".repeat(64),"f".repeat(64))).toBe(true);
+  expect(await comoLoja(don,revogarLink,[c,ids.lojaA])).toBe(true);expect(await verSessao("f".repeat(64))).toBe(false);
+  expect((await credito(don,c)).estado).toBe("aguardando");expect(await parcelas(c)).toEqual([]);
+ });
+ it("gerente só emite com alçada recente vigente; revogar/reautorizar não ressuscita sessão",async()=>{
+  const {c,don,etag}=await proposta();await ligar();
+  const vinculo=(await db.query<{id:string}>("insert into public.vinculos(usuario_id,organizacao_id,papel,escopo,unidade_id) values($1,$2,'gerente','unidade',$3) returning id",[ids.semVinculo,ids.organizacao,ids.lojaA])).rows[0]!.id;
+  const gerente=await naLoja(ids.semVinculo,ids.lojaA);
+  expect(await recusa(gerente,criarLink,[c,ids.lojaA,etag,"a".repeat(64),15])).toBe("42501");
+  expect(await comoLoja(don,ALCADA,[vinculo,ids.lojaA,true,"Autorização fictícia"])).toBe(true);
+  expect(await comoLoja(gerente,criarLink,[c,ids.lojaA,etag,"a".repeat(64),15])).toBe(true);
+  expect(await abrirLink("a".repeat(64),"b".repeat(64))).toBe(true);
+  expect(await comoLoja(don,ALCADA,[vinculo,ids.lojaA,false,"Revogação fictícia"])).toBe(false);
+  expect(await verSessao("b".repeat(64))).toBe(false);
+  expect(await comoLoja(don,ALCADA,[vinculo,ids.lojaA,true,"Nova autorização fictícia"])).toBe(true);
+  expect(await verSessao("b".repeat(64))).toBe(false);
+ });
+ it("reversão descarta somente estrutura vazia/desligada, não histórico nem configuração ativa",async()=>{
+  const sql=reversao("20261229172000_locacao_solicitacao_privada.sql");
+  await db.exec("savepoint volta");await db.exec(sql);await db.exec("rollback to savepoint volta;release savepoint volta");
+  await ligar();expect(await erroDe(()=>db.exec(sql))).toBe("55000");
+  const {c,don,etag}=await proposta();expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,"a".repeat(64),15])).toBe(true);
+  await db.exec("update privado.locacao_solicitacao_config set habilitada=false");expect(await erroDe(()=>db.exec(sql))).toBe("55000");
+ });
+ it("expiração e alteração das condições invalidam sessão; gate desligado revoga acesso imediatamente",async()=>{
+  const {c,don,etag}=await proposta();await ligar();const t="a".repeat(64),s="b".repeat(64);
+  expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,t,15])).toBe(true);
+  await db.query("update privado.locacao_solicitacoes set criado_em=clock_timestamp()-interval '20 minutes',expira_em=clock_timestamp()-interval '5 minutes' where contrato_id=$1",[c]);expect(await abrirLink(t,s)).toBe(false);
+  expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,"c".repeat(64),15])).toBe(true);
+  expect(await abrirLink("c".repeat(64),s)).toBe(true);
+  await db.exec("update privado.locacao_solicitacao_config set habilitada=false");expect(await verSessao(s)).toBe(false);
+  await ligar();expect(await verSessao(s)).toBe(false);
+  expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,"d".repeat(64),15])).toBe(true);
+  expect(await abrirLink("d".repeat(64),"e".repeat(64))).toBe(true);
+  await db.query("update public.locacao_contratos set dia_vencimento=11 where id=$1",[c]);expect(await verSessao("e".repeat(64))).toBe(false);
+ });
+});
+
+describe("J11 lista de crédito paginada",()=>{
+ const sql="select public.locacao_contratos_pagina($1,$2,$3,$4) v";
+ type Pagina={autoridade:boolean;proximo:string|null;linhas:{id:string;numero:string;credito:string;pode_decidir:boolean;cliente_nome:string;variante_nome:string}[]};
+ const pagina=(s:Sessao,st:string|null=null,cr:string|null=null,cursor:string|null=null,limite=50)=>comoLoja<Pagina>(s,sql,[st,cr,cursor,limite]);
+ const fixture=async()=>{
+  const plano=await planoDoDono(),ana=await naLoja(ids.vendedorA,ids.lojaA),dono=await naLoja(ids.dono,ids.lojaA),cli=await clienteDaRede(ana);
+  const a=await comoLoja<Contrato>(ana,CRIAR,[cli,plano,itens.a1,10,chave("fila-a")]);
+  const b=await comoLoja<Contrato>(ana,CRIAR,[cli,plano,itens.a2,10,chave("fila-b")]);
+  expect(await comoLoja(dono,DECIDIR,[b.id,"reprovada","Motivo fictício nunca na lista",(await credito(dono,b.id)).etag])).toBe("reprovada");
+  return {a,b,ana,dono};
+ };
+ it("Dono/gerente vigente decide só proposta aguardando; vendedor acompanha; sem motivo nem ID cliente/IMEI",async()=>{
+  const {a,b,ana,dono}=await fixture();
+  const p=await pagina(dono,"proposta");expect(p.autoridade).toBe(true);
+  expect(p.linhas.map(l=>[l.id,l.credito,l.pode_decidir])).toEqual([[b.id,"reprovada",false],[a.id,"aguardando",true]]);
+  expect(p.linhas[0]?.variante_nome).toBe(p.linhas[1]?.variante_nome);
+  for(const l of p.linhas){expect(l.credito).toBe((await credito(dono,l.id)).estado);expect(l).not.toHaveProperty("motivo");expect(l).not.toHaveProperty("cliente_id");expect(l).not.toHaveProperty("imei");}
+  expect((await pagina(ana,"proposta","aguardando")).linhas).toMatchObject([{id:a.id,pode_decidir:false}]);
+  const v=(await db.query<{id:string}>("insert into public.vinculos(usuario_id,organizacao_id,papel,escopo,unidade_id) values($1,$2,'gerente','unidade',$3) returning id",[ids.semVinculo,ids.organizacao,ids.lojaA])).rows[0]!.id;
+  const gerente=await naLoja(ids.semVinculo,ids.lojaA);
+  expect((await pagina(gerente)).autoridade).toBe(false);expect(await comoLoja(dono,ALCADA,[v,ids.lojaA,true,"Alçada fictícia"])).toBe(true);
+  expect((await pagina(gerente,"proposta","aguardando")).linhas).toMatchObject([{id:a.id,pode_decidir:true}]);
+  expect(await comoLoja(dono,ALCADA,[v,ids.lojaA,false,"Revogada"])).toBe(false);expect((await pagina(gerente)).autoridade).toBe(false);
+  const donoB=await naLoja(ids.dono,ids.lojaB);expect((await pagina(donoB)).linhas).toEqual([]);
+  expect(await recusa(dono,sql,["ruim",null,null,50])).toBe("22023");
+  expect(await recusa(dono,sql,[null,null,"9223372036854775808",50])).toBe("22023");
+  expect(await parcelas(a.id)).toEqual([]);
+  expect(await comoLoja(dono,DECIDIR,[a.id,"aprovada","Análise fictícia",(await credito(dono,a.id)).etag])).toBe("aprovada");
+  expect((await pagina(dono,"proposta","aprovada")).linhas).toMatchObject([{id:a.id,credito:"aprovada",pode_decidir:false}]);
+  await db.query("update public.locacao_contratos set dia_vencimento=11 where id=$1",[b.id]);
+  expect((await pagina(dono,"proposta","desatualizada")).linhas).toMatchObject([{id:b.id,credito:(await credito(dono,b.id)).estado,pode_decidir:false}]);
+  // Cancelar uma nova proposta sem decisão não forja aprovação histórica.
+  await comoLoja(dono,"select public.locacao_contrato_cancelar($1,'Cancelamento fictício') v",[a.id]);
+  const base=(await db.query<{cliente_id:string;plano_id:string;item_serializado_id:string}>("select cliente_id,plano_id,item_serializado_id from public.locacao_contratos where id=$1",[a.id])).rows[0]!;
+  const legado=await comoLoja<Contrato>(ana,CRIAR,[base.cliente_id,base.plano_id,base.item_serializado_id,10,chave("fila-legado")]);
+  await comoLoja(dono,"select public.locacao_contrato_cancelar($1,'Cancelamento fictício') v",[legado.id]);
+  expect((await pagina(dono,"cancelado","historico_sem_decisao")).linhas).toMatchObject([{id:legado.id,credito:(await credito(dono,legado.id)).estado,pode_decidir:false}]);
+ });
+ it("reversão da lista remove somente RPC nova e mantém consulta antiga e decisão",async()=>{
+  const {a,b,dono}=await fixture();await db.exec("savepoint reverter_lista");
+  await db.exec(reversao("20261229174000_locacao_lista_credito.sql"));
+  expect((await um<{v:string|null}>("select to_regprocedure('public.locacao_contratos_pagina(text,text,text,integer)')::text v")).v).toBeNull();
+  expect((await comoLoja<{id:string}[]>(dono,"select jsonb_agg(x) v from public.locacao_contratos('proposta') x")).map(x=>x.id)).toContain(a.id);
+  expect((await credito(dono,b.id)).estado).toBe("reprovada");
+  await db.exec("rollback to savepoint reverter_lista;release savepoint reverter_lista");
+  expect((await pagina(dono,"proposta","aguardando")).linhas).toMatchObject([{id:a.id}]);
+ });
+ it("filtra antes de limite: proposta mais antiga continua achável após 501 decisões e cursor bigint fica exato",async()=>{
+  const {a,b,dono}=await fixture();
+  const imeis=Array.from({length:501},(_,i)=>comDigitoLuhn("357000000"+String(i).padStart(5,"0")));
+  // Fixture em massa: identidades sintéticas distintas; sem operação comercial ou baixa.
+  const novos=(await db.query<{id:string}>("insert into public.itens_serializados(organizacao_id,variante_id,unidade_id,imei) select $1,$2,$3,x from unnest($4::text[]) x returning id",[ids.organizacao,cat.aparelho,ids.lojaA,imeis])).rows.map(r=>r.id);
+  const cloneSql=`insert into public.locacao_contratos(numero,organizacao_id,unidade_id,cliente_id,plano_id,variante_id,item_serializado_id,valor_mensal_centavos,prazo_meses,caucao_centavos,multa_bp,juros_mes_bp,versao_contrato,dia_vencimento,chave,criado_por) overriding system value
+   select case n when 1 then 9007199254740993 when 2 then 9007199254740992 else 10000+n end,c.organizacao_id,c.unidade_id,c.cliente_id,c.plano_id,c.variante_id,x,c.valor_mensal_centavos,c.prazo_meses,c.caucao_centavos,c.multa_bp,c.juros_mes_bp,c.versao_contrato,c.dia_vencimento,'fila-fixture:'||x::text,c.criado_por
+   from public.locacao_contratos c cross join unnest($2::uuid[]) with ordinality as ids(x,n) where c.id=$1 returning id`;
+  const contratos=(await db.query<{id:string}>(cloneSql,[b.id,novos])).rows.map(r=>r.id);
+  await db.query(`insert into privado.locacao_credito_decisoes(contrato_id,organizacao_id,unidade_id,decisao,condicoes,decidido_por,vinculo_id,motivo)
+   select c.id,c.organizacao_id,c.unidade_id,'reprovada',privado.locacao_credito_condicoes(c),d.decidido_por,d.vinculo_id,'Fixture de carga'
+   from public.locacao_contratos c cross join privado.locacao_credito_decisoes d where c.id=any($1::uuid[]) and d.contrato_id=$2`,[contratos,b.id]);
+  expect((await pagina(dono,"proposta","aguardando")).linhas).toMatchObject([{id:a.id,credito:"aguardando"}]);
+  expect((await pagina(dono,"proposta","aguardando")).proximo).toBeNull();
+  const primeira=await pagina(dono,"proposta");expect(primeira.linhas.length).toBe(50);expect(primeira.linhas.some(l=>l.id===a.id)).toBe(false);expect(primeira.proximo).not.toBeNull();
+  // Identidade bigint acima do limite seguro de Number, no banco isolado.
+  const p=await pagina(dono,"proposta","reprovada",null,1);
+  expect(p.linhas[0]?.numero).toBe("9007199254740993");expect(p.proximo).toBe("9007199254740993");
+  const q=await pagina(dono,"proposta","reprovada",p.proximo,1);expect(q.linhas[0]?.numero).toBe("9007199254740992");
+  expect(q.linhas[0]?.id).not.toBe(p.linhas[0]?.id);
+  const todos:string[]=[];let cursor:string|null=null;let paginas=0;
+  do {const pag=await pagina(dono,"proposta","reprovada",cursor,100);todos.push(...pag.linhas.map(l=>l.id));cursor=pag.proximo;paginas++;expect(paginas).toBeLessThanOrEqual(6);}while(cursor!==null);
+  expect(todos).toHaveLength(502);expect(new Set(todos).size).toBe(502);expect(todos).toContain(b.id);expect(todos).not.toContain(a.id);
+
+ });
+});

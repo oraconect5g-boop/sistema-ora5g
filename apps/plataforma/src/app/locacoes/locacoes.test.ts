@@ -20,7 +20,7 @@ import { calcularMinuta, EXEMPLO_MINUTA, MARCA_MINUTA } from "../../lib/locacao/
 import Planos from "./planos/page";
 import CarteiraLocacoes from "./carteira/page";
 import { lerCarteira } from "../../lib/locacao/carteira";
-import { lerContratos,lerFicha } from "../../lib/locacao/consulta";
+import { lerContratos,lerFicha,lerPaginaContratos } from "../../lib/locacao/consulta";
 function texto(v:unknown):string{
   if(Array.isArray(v))return v.map(texto).join(" ");
   if(typeof v==="string"||typeof v==="number")return String(v);
@@ -35,9 +35,10 @@ const ficha=()=>({id:C,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício
   recebimentos:[],caucao_restituicoes:[],
   preparacao_transferencia:{mensalidades_previstas:3,mensalidades_registradas_pagas:1,mensalidades_com_alocacao_coerente:1,mensalidades_com_valor_a_conferir:0,
     caucao_sem_destinacao_centavos:20000,pedido_registrado:false,posicao_aparelho_coerente:true,bloqueios:["mensalidades_pendentes","conciliacao_externa_pendente"],transferencia_autorizada:false}});
-const tela=async(situacao?:string)=>texto(await Locacoes({searchParams:Promise.resolve({situacao})}));
+const tela=async(situacao?:string,credito?:string,antes?:string)=>texto(await Locacoes({searchParams:Promise.resolve({situacao,credito,antes})}));
+const pagina=()=>({autoridade:false,proximo:null,linhas:lista().map(l=>({...l,numero:String(l.numero),credito:"historico_sem_decisao",pode_decidir:false}))});
 const detalhe=async(id=C)=>texto(await Contrato({params:Promise.resolve({id})}));
-beforeEach(()=>{cenario.permissoes=new Set();cenario.dados=lista();cenario.erro=null;cenario.chamadas=[];});
+beforeEach(()=>{cenario.permissoes=new Set();cenario.dados=pagina();cenario.erro=null;cenario.chamadas=[];});
 describe("lista e ficha de locação",()=>{
   it("sem permissão não consulta nem lista nem ficha",async()=>{
     expect(await tela()).toContain("Seu papel não consulta locações");expect(await detalhe()).toContain("Seu papel não consulta locações");expect(cenario.chamadas).toEqual([]);
@@ -45,15 +46,38 @@ describe("lista e ficha de locação",()=>{
   it("vendedor consulta a loja e filtro válido, sem exibir valores inventados",async()=>{
     cenario.permissoes.add("locacao.vender");
     expect(await tela("ativo")).toContain("Cliente fictício");
-    expect(cenario.chamadas).toEqual([["locacao_contratos",{p_situacao:"ativo"}]]);
-    await tela("qualquer");expect(cenario.chamadas.at(-1)).toEqual(["locacao_contratos",{}]);
+    expect(cenario.chamadas).toEqual([["locacao_contratos_pagina",{p_situacao:"ativo",p_limite:50}]]);
+    expect(await tela("qualquer")).toContain("Filtro ou página inválida");expect(cenario.chamadas).toHaveLength(1);
   });
   it("vazio é diferente de indisponível ou resposta inválida",async()=>{
-    cenario.permissoes.add("locacao.gerir");cenario.dados=[];
+    cenario.permissoes.add("locacao.gerir");cenario.dados={autoridade:true,linhas:[],proximo:null};
     expect(await tela()).toContain("Nenhum contrato neste filtro");
     cenario.erro={code:"PGRST202"};expect(await tela()).toContain("Consulta indisponível");
     cenario.erro=null;cenario.dados=[{id:C}];expect(await tela()).toContain("Consulta indisponível");
     expect(await tela()).not.toContain("Nenhum contrato neste filtro");
+  });
+  it("fila por crédito distingue propostas do mesmo modelo, apenas autoridade tem CTA",async()=>{
+    const a={...pagina().linhas[0],numero:"9007199254740993",situacao:"proposta",credito:"aguardando",pode_decidir:true};
+    const b={...a,id:P,numero:"9007199254740992",credito:"reprovada",pode_decidir:false};
+    cenario.permissoes.add("locacao.gerir");cenario.dados={autoridade:true,proximo:null,linhas:[a,b]};
+    let t=await tela("proposta");expect(t).toContain("Aguardando análise humana");expect(t).toContain("Crédito reprovado");expect(t).toContain("Conferir e decidir");expect(t).toContain("9007199254740993");
+    cenario.dados={autoridade:true,proximo:null,linhas:[a]};expect(await tela("proposta","aguardando")).toContain("Conferir e decidir");
+    expect(cenario.chamadas.at(-1)).toEqual(["locacao_contratos_pagina",{p_situacao:"proposta",p_credito:"aguardando",p_limite:50}]);
+    cenario.permissoes=new Set(["locacao.vender"]);cenario.dados={autoridade:false,proximo:null,linhas:[{...a,pode_decidir:false}]};
+    t=await tela("proposta","aguardando");expect(t).toContain("Aguardando análise humana");expect(t).not.toContain("Conferir e decidir");
+  });
+  it("cursor preciso, próximo preserva filtros e resposta inválida não é vazio",async()=>{
+    const a={...pagina().linhas[0],numero:"9007199254740993",situacao:"proposta",credito:"aguardando"};
+    const rows=Array.from({length:50},(_,i)=>({...a,id:"00000000-0000-4000-8000-"+String(i+1).padStart(12,"0"),numero:(9007199254740993n-BigInt(i)).toString()}));
+    cenario.permissoes.add("locacao.vender");cenario.dados={autoridade:false,proximo:rows.at(-1)!.numero,linhas:rows};
+    const t=await tela("proposta","aguardando");expect(t).toContain("Mais contratos");expect(t).toContain("situacao=proposta&credito=aguardando&antes="+rows.at(-1)!.numero);
+    expect(()=>lerPaginaContratos({autoridade:false,proximo:"2",linhas:[a]},{},50)).toThrow();
+    expect(()=>lerPaginaContratos({autoridade:false,proximo:null,linhas:[{...a,numero:9007199254740992}]},{})).toThrow();
+    expect(()=>lerPaginaContratos({autoridade:false,proximo:null,linhas:[{...a,pode_decidir:true}]},{})).toThrow();
+    expect(await tela("proposta","aguardando","9223372036854775808")).toContain("Filtro ou página inválida");
+    cenario.dados={autoridade:false,proximo:null,linhas:[{...a,numero:"9007199254740991"}]};
+    expect(await tela("proposta","aguardando","9007199254740992")).toContain("Primeira página");
+    expect(cenario.chamadas.at(-1)).toEqual(["locacao_contratos_pagina",{p_situacao:"proposta",p_credito:"aguardando",p_antes_numero:"9007199254740992",p_limite:50}]);
   });
   it("cobrança usa os encargos do banco e não soma as pagas nem exibe totais parciais",async()=>{
     const f=ficha();
