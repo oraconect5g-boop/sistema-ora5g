@@ -812,6 +812,24 @@ describe("a busca de produto dentro da venda", () => {
     expect(texto(await abrir({q:codigo,leitura:"1"}))).toContain("não é vendável");
   });
 
+  it("modo manual/USB exato conserva zeros, diferencia conflito/desconhecido e nunca cai em SKU/IMEI aproximado", async () => {
+    prepararLeituraExata();
+    const codigo = "0001234567890";
+    cenario.tabelas.variante_codigos_externos = [{ organizacao_id:ORG_CODIGO,variante_id:V_CAPA,canal:"embalagem",codigo,desligado_em:null }];
+    const exato = await abrir({ q:codigo,codigo_exato:"1" });
+    expect(formularios(exato,adicionarItem).map(f=>f.escondidos.variante)).toEqual([V_CAPA]);
+    expect(elementos(exato).find(e=>e.props.name==="codigo_exato")?.props.defaultChecked).toBe(true);
+    cenario.tabelas.variantes!.find(v=>v.id===V_AZUL)!.codigo_barras=codigo;
+    expect(texto(await abrir({q:codigo,codigo_exato:"1"}))).toContain("Código em conflito");
+    expect(texto(await abrir({q:"1111111111111",codigo_exato:"1"}))).toContain("não está ligado");
+    for (const invalido of ["0042","352099001700010","galaxy"," 0001234567890"]) {
+      const tela=await abrir({q:invalido,codigo_exato:"1"});
+      expect(texto(tela)).toContain("Código de barras inválido");
+      expect(formularios(tela,adicionarItem)).toEqual([]);
+    }
+    expect(formularios(await abrir({q:"352099001700010"}),adicionarItem).length).toBeGreaterThan(0);
+  });
+
   it("variação sem preço nesta loja: aparece, mas não pode ser adicionada", async () => {
     cenario.precos = { [V_AZUL]: 129_900 };
     const arvore = await abrir({ q: "galaxy" });

@@ -29,6 +29,8 @@ function preparar(detector: unknown, transferencia = false, marcador?: string) {
   const stop = vi.fn();
   const getUserMedia = vi.fn(async () => ({ getTracks: () => [{ stop }] }));
   vi.stubGlobal("BarcodeDetector", detector);
+  vi.stubGlobal("isSecureContext", true);
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Leitor local indisponível no teste de componente"); }));
   vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
   vi.stubGlobal("HTMLTextAreaElement", AreaDeTexto);
   const origem = { value: "" };
@@ -55,7 +57,7 @@ it("mantém a entrada manual/USB quando o construtor rejeita os formatos", async
     }
   });
   tela.efeito();
-  await setImmediate();
+  await vi.waitFor(() => expect(tela.aviso).toHaveBeenCalledWith(expect.stringContaining("USB/Bluetooth")));
   expect(recebeu).toHaveBeenCalledWith(expect.arrayContaining(["ean_13", "qr_code"]));
   expect(tela.aviso).toHaveBeenCalledWith(expect.stringContaining("Digite o número ou use um leitor USB/Bluetooth"));
   expect(getUserMedia).not.toHaveBeenCalled();
@@ -66,13 +68,14 @@ it("mantém a entrada manual/USB quando o construtor rejeita os formatos", async
 it("no PDV usa só formatos comuns, dispara input, envia uma vez e libera a câmera", async () => {
   const recebeu = vi.fn();
   const { campo, stop, getUserMedia } = preparar(class {
-    static async getSupportedFormats() { return ["aztec", "qr_code", "ean_8"]; }
+    static async getSupportedFormats() { return ["aztec","ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","qr_code"]; }
     constructor(opcoes: unknown) { recebeu(opcoes); }
     async detect() { return [{ rawValue: " 12345670 " }]; }
   });
   const fechar = tela.efeito();
   await setImmediate();
-  expect(recebeu).toHaveBeenCalledWith({ formats: ["ean_8", "qr_code"] });
+  expect(recebeu).toHaveBeenCalledWith({ formats: ["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","qr_code"] });
+  expect(fetch).not.toHaveBeenCalled();
   expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: "environment" }, audio: false });
   expect(campo.value).toBe("12345670");
   expect(campo.dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({ type: "input", bubbles: true }));
@@ -107,7 +110,7 @@ it.each([
     constructor() { construir(); }
   });
   tela.efeito();
-  await setImmediate();
+  await vi.waitFor(() => expect(tela.aviso).toHaveBeenCalledWith(expect.stringContaining("USB/Bluetooth")));
   expect(construir).not.toHaveBeenCalled();
   expect(getUserMedia).not.toHaveBeenCalled();
   expect(tela.aviso).toHaveBeenCalledWith(expect.stringContaining("USB/Bluetooth"));
@@ -134,9 +137,12 @@ it("fechar durante a consulta dos formatos impede o pedido de câmera", async ()
 
 it("libera a câmera concedida após fechar, sem iniciar o vídeo", async () => {
   const { stop, getUserMedia } = preparar(class {});
+  const pendente = Promise.withResolvers<{ getTracks: () => { stop: typeof stop }[] }>();
+  getUserMedia.mockImplementationOnce(() => pendente.promise);
   const fechar = tela.efeito();
-  expect(getUserMedia).toHaveBeenCalledTimes(1);
+  await vi.waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(1));
   fechar?.();
+  pendente.resolve({ getTracks: () => [{ stop }] });
   await setImmediate();
   expect(stop).toHaveBeenCalledTimes(1);
   expect(tela.video.play).not.toHaveBeenCalled();
@@ -198,5 +204,24 @@ it("marca a busca da câmera antes do único submit, sem alterar zero inicial", 
   const fechar = tela.efeito();
   await setImmediate();
   expect(campo.form.requestSubmit).toHaveBeenCalledTimes(1);
+  expect(origem.value).toBe("");
   fechar?.();
+});
+
+it("contexto inseguro não abre câmera nem baixa leitor", async () => {
+  const { getUserMedia } = preparar(undefined);
+  vi.stubGlobal("isSecureContext", false);
+  tela.efeito();
+  await vi.waitFor(() => expect(tela.aviso).toHaveBeenCalledWith(expect.stringContaining("USB/Bluetooth")));
+  expect(getUserMedia).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("fechar durante o fallback impede abertura da câmera", async () => {
+  const { getUserMedia } = preparar(undefined);
+  const fechar = tela.efeito();
+  fechar?.();
+  await setImmediate();
+  expect(getUserMedia).not.toHaveBeenCalled();
+  expect(tela.aviso).not.toHaveBeenCalled();
 });

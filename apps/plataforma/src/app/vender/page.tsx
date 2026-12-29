@@ -67,7 +67,7 @@ OPCOES_DE_PAGAMENTO.splice(2, 0,
 // VEL-a (ORA-QUAL-010, ORA-POS-002): a tela abre com duas idas ao banco: a sessão, que já traz as permissões
 // (public.molde_da_sessao), e a tela inteira (public.pdv_tela: caixa, venda, carrinho e maquininhas). Antes eram até
 // nove idas seguidas. Só a busca de produto faz mais idas, e só quando há venda aberta e algo digitado.
-export default async function Vender({ searchParams }: { searchParams: Promise<{ q?: ValorDeParametro; leitura?: ValorDeParametro; erro?: ValorDeParametro; desconto?: ValorDeParametro; cancelada?: ValorDeParametro; os?: ValorDeParametro; reserva?: ValorDeParametro; anunciado?: ValorDeParametro; atual?: ValorDeParametro; pedido?: ValorDeParametro; pago?: ValorDeParametro; fechar?: ValorDeParametro; caixa?: ValorDeParametro }> }) {
+export default async function Vender({ searchParams }: { searchParams: Promise<{ q?: ValorDeParametro; leitura?: ValorDeParametro; codigo_exato?: ValorDeParametro; erro?: ValorDeParametro; desconto?: ValorDeParametro; cancelada?: ValorDeParametro; os?: ValorDeParametro; reserva?: ValorDeParametro; anunciado?: ValorDeParametro; atual?: ValorDeParametro; pedido?: ValorDeParametro; pago?: ValorDeParametro; fechar?: ValorDeParametro; caixa?: ValorDeParametro }> }) {
   const parametros = await searchParams;
   const erro = chaveDoCatalogo(ERROS_DA_VENDA, parametros.erro);
   const busca = termoDaBusca(textoDoParametro(parametros.q)).slice(0, 40);
@@ -89,8 +89,11 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
 
   // Busca igual à do catálogo e do estoque (lib/catalogo/busca.ts): pelo nome do produto, nome da
   // variação ou SKU, ou direto pelo IMEI, segundo IMEI ou ICCID do item desta loja.
-  const numero = busca ? identificadorDigitado(busca) : null;
-  const codigoLido = textoDoParametro(parametros.leitura) === "1" && ehCodigoDeBarras(textoDoParametro(parametros.q)) ? busca : null;
+  const veioDaCamera = textoDoParametro(parametros.leitura) === "1";
+  const modoExato = textoDoParametro(parametros.codigo_exato) === "1" && !veioDaCamera;
+  const codigoLido = (veioDaCamera || modoExato) && ehCodigoDeBarras(textoDoParametro(parametros.q)) ? busca : null;
+  const codigoInvalido = modoExato && codigoLido === null;
+  const numero = busca && !modoExato ? identificadorDigitado(busca) : null;
   // 1ª ida: a tela inteira numa leitura (lib/vendas/pdv-tela.ts). Junto, o que não depende dela: soltar as reservas
   // do site vencidas (ONLINE-b: o aparelho volta livre antes de a tela ler o estoque, mais abaixo) e achar no
   // catálogo o que foi digitado (a busca do catálogo olha o que está em estoque, que a reserva não muda).
@@ -102,10 +105,10 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   const [tela, , achados, pixLido, cartaoLido, porCodigoExato, embalagem] = await Promise.all([
     consultarTelaDoPdv(supabase),
     soltarReservasDoSiteVencidas(supabase),
-    busca && !numero && !codigoLido ? buscarNoCatalogo(supabase, busca, { limite: 40 }) : Promise.resolve(null),
+    busca && !numero && !codigoLido && !modoExato ? buscarNoCatalogo(supabase, busca, { limite: 40 }) : Promise.resolve(null),
     (async () => await supabase.rpc("caixa_pix_da_venda", {}))(),
     (async () => await supabase.rpc("caixa_cartao_da_venda", {}))(),
-    /^\d{4}$/.test(busca)
+    !modoExato && /^\d{4}$/.test(busca)
       ? supabase.from("variantes").select(colunasDaVariante).eq("ativa", true).eq("sku", busca).limit(8)
       : Promise.resolve({ data: [], error: null }),
     codigoLido ? organizacaoDaUnidade(supabase, unidade).then(org => codigoExatoDaEmbalagem(supabase, org, codigoLido)) : Promise.resolve(null),
@@ -270,11 +273,13 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                 zero, a linha nunca quebrava e, a 360 px, o campo do IMEI ficava com uns 55 px. */}
             <Form action="/vender" prefetch={false} className="flex flex-wrap items-end gap-2" role="search">
               <label className="min-w-0 grow basis-56 text-sm font-medium">Produto, código ou IMEI/ICCID<input key={busca} id="busca-pdv" name="q" defaultValue={busca} className={campo} autoComplete="off" placeholder="Ex.: Galaxy, 0042, código de barras ou IMEI completo" /></label>
+              <label className="flex w-full items-center gap-2 text-sm"><input type="checkbox" name="codigo_exato" value="1" defaultChecked={modoExato} /> Conferir código de barras exato (digitado ou leitor USB/Bluetooth)</label>
               <input type="hidden" id="scanner-pdv" name="leitura" defaultValue="" />
               <LerCodigo alvo="busca-pdv" marcador="scanner-pdv" />
               <Botao type="submit" enquanto="Buscando…"><ScanLine aria-hidden className="size-4" /> Buscar</Botao>
             </Form>
-            {busca && resultados.length === 0 && (embalagem?.estado === "ausente" ? (
+            {codigoInvalido && <Aviso tom="aviso" className="mt-3">Código de barras inválido: informe de 8 a 14 dígitos, sem espaço. Desmarque a busca exata para procurar SKU, nome, IMEI ou ICCID.</Aviso>}
+            {!codigoInvalido && busca && resultados.length === 0 && (embalagem?.estado === "ausente" ? (
               <Aviso tom="aviso" className="mt-3">
                 {`O código ${busca} não está ligado a nenhum produto desta rede. Busque pelo nome para vender agora. `}
                 {permissoes.has("catalogo.gerir")

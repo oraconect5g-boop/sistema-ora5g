@@ -3,6 +3,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import type { NextConfig } from "next";
+import cameraLocal from "./camera-local.json";
 
 // Versão visível nas telas (lib/versao.ts): o commit e a hora da build ficam gravados na build.
 // Na pasta de cada versão publicada (worktree do Git) e no CI, o commit sai do próprio Git.
@@ -51,6 +52,14 @@ const configuracao: NextConfig = {
   // O service worker do site instalável (PWA-a) não fica em cache: a versão nova chega na próxima visita.
   async headers() {
     return [
+      {
+        source: cameraLocal.caminho,
+        headers: [
+          { key: "Content-Type", value: "application/wasm" },
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      },
       {
         source: "/sw.js",
         headers: [

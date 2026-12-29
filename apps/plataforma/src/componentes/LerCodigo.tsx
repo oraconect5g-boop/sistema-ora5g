@@ -5,21 +5,13 @@ import { useEffect, useRef, useState } from "react";
 
 import { Dialogo } from "./Dialogo";
 import { identificadorDosCodigos } from "../lib/catalogo/termos";
+import { criarDetectorDaCamera, type DetectorDaCamera } from "../lib/catalogo/detector-camera";
 
-// Leitura de código de barras e QR pela câmera do celular (lote L6a: ORA-POS-016), sem biblioteca externa: usa o
-// BarcodeDetector do navegador (Chrome no Android). O que for lido vai para o campo indicado, como se tivesse sido
-// digitado, e o formulário é enviado: a regra da busca e do checkout não muda. Leitor USB ou Bluetooth funciona
-// como teclado e não precisa deste botão. Sem suporte (iPhone, por exemplo), avisa e a pessoa digita.
+// Leitura de código de barras e QR: usa o nativo quando suporta os formatos; senão o leitor WASM local, sob demanda.
+// Nada é enviado a servidor externo. Entrada manual/USB/Bluetooth continua disponível.
 // T5d (ORA-INV-007): com "identificador", só vale IMEI ou ICCID (a regra da busca, lib/catalogo/termos.ts). A caixa do
 // aparelho tem vários códigos (o EAN do produto, o número de série): a câmera passa pelos outros até achar o IMEI, e no campo
 // entra só o número. É o que a conferência do que chegou numa transferência usa.
-type Detector = { detect: (fonte: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
-type ConstrutorDeDetector = {
-  new (opcoes: { formats: string[] }): Detector;
-  getSupportedFormats?: () => Promise<string[]>;
-};
-const FORMATOS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"];
-const construtor = () => (globalThis as unknown as { BarcodeDetector?: ConstrutorDeDetector }).BarcodeDetector;
 const SEM_SUPORTE = "Este aparelho não lê código pela câmera no navegador. Digite o número ou use um leitor USB/Bluetooth.";
 
 export function LerCodigo({ alvo, enviar = true, identificador = false, marcador }: { alvo: string; enviar?: boolean; identificador?: boolean; marcador?: string }) {
@@ -28,21 +20,19 @@ export function LerCodigo({ alvo, enviar = true, identificador = false, marcador
   const video = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
-    const Construtor = construtor();
-    if (!aberto || aviso || !Construtor) return;
+    if (!aberto || aviso) return;
     let ativo = true;
     let fluxo: MediaStream | null = null;
     (async () => {
-      let detector: Detector;
+      if (!globalThis.isSecureContext || typeof navigator.mediaDevices?.getUserMedia !== "function") {
+        await Promise.resolve();
+        if (ativo) setAviso(SEM_SUPORTE);
+        return;
+      }
+      let detector: DetectorDaCamera;
       try {
-        const suportados = Construtor.getSupportedFormats ? await Construtor.getSupportedFormats() : FORMATOS;
+        detector = await criarDetectorDaCamera();
         if (!ativo) return;
-        const formats = FORMATOS.filter((formato) => suportados.includes(formato));
-        if (!formats.length) {
-          setAviso(SEM_SUPORTE);
-          return;
-        }
-        detector = new Construtor({ formats });
       } catch {
         if (ativo) setAviso(SEM_SUPORTE);
         return;
@@ -58,7 +48,7 @@ export function LerCodigo({ alvo, enviar = true, identificador = false, marcador
         await video.current.play();
         let falhasSeguidas = 0;
         while (ativo && video.current) {
-          let achados: Awaited<ReturnType<Detector["detect"]>> = [];
+          let achados: Awaited<ReturnType<DetectorDaCamera["detect"]>> = [];
           try {
             achados = await detector.detect(video.current);
             falhasSeguidas = 0; // Um quadro válido, mesmo sem código, mostra que a leitura voltou.
@@ -79,7 +69,8 @@ export function LerCodigo({ alvo, enviar = true, identificador = false, marcador
               campo.dispatchEvent(new Event("input", { bubbles: true }));
               const origem = marcador ? document.getElementById(marcador) as HTMLInputElement | null : null;
               if (origem) origem.value = "1";
-              if (enviar) campo.form?.requestSubmit();
+              try { if (enviar) campo.form?.requestSubmit(); }
+              finally { if (origem) origem.value = ""; } // O marcador vale apenas para este envio, nunca para a próxima digitação.
             }
             setAberto(false);
             return;
@@ -95,7 +86,7 @@ export function LerCodigo({ alvo, enviar = true, identificador = false, marcador
 
   return (
     <>
-      <button type="button" onClick={() => { setAviso(construtor() && typeof navigator.mediaDevices?.getUserMedia === "function" ? null : SEM_SUPORTE); setAberto(true); }} aria-label="Ler código pela câmera"
+      <button type="button" onClick={() => { setAviso(globalThis.isSecureContext && typeof navigator.mediaDevices?.getUserMedia === "function" ? null : SEM_SUPORTE); setAberto(true); }} aria-label="Ler código pela câmera"
         className="inline-flex min-h-11 items-center gap-1 rounded-botao border border-borda bg-white px-3 text-sm font-semibold text-acao">
         <Camera aria-hidden className="size-4" /> Câmera
       </button>
