@@ -20,6 +20,43 @@ create index transferencia_leitura_expira on privado.transferencia_leitura_tempo
 alter table privado.transferencia_leitura_temporaria enable row level security;
 revoke all on privado.transferencia_leitura_temporaria from public,anon,authenticated,service_role;
 
+-- Expurgo independente do uso da tela: job próprio do cron já instalado (ROT-a).
+-- TTL impede acesso imediatamente; coleta nominal a cada minuto enquanto o agendador estiver saudável.
+create function privado.expirar_leituras_transferencia()
+returns bigint language sql volatile security invoker set search_path='' as $$
+  with removidas as (
+    delete from privado.transferencia_leitura_temporaria where expira_em<=clock_timestamp() returning 1
+  ) select count(*) from removidas;
+$$;
+revoke all on function privado.expirar_leituras_transferencia() from public,anon,authenticated,service_role;
+
+do $$
+declare
+  v_job bigint;
+  v_nome constant text := 'ora5g-expirar-leituras-transferencia';
+  v_comando constant text := 'select privado.expirar_leituras_transferencia()';
+begin
+  if pg_catalog.to_regclass('cron.job') is null or
+     pg_catalog.to_regprocedure('cron.schedule(text,text,text)') is null or
+     pg_catalog.to_regprocedure('cron.unschedule(text)') is null then
+    raise exception 'Agendador de expurgo indisponível';
+  end if;
+  if not pg_catalog.has_function_privilege(current_user,'cron.schedule(text,text,text)','EXECUTE') or
+     not pg_catalog.has_function_privilege(current_user,'cron.unschedule(text)','EXECUTE') then
+    raise exception 'Agendador de expurgo sem permissão';
+  end if;
+  -- Não atualizar um job existente pelo nome: a migration exige a identidade nova.
+  if exists(select 1 from cron.job where jobname=v_nome) then
+    raise exception 'Nome de job do expurgo já ocupado';
+  end if;
+  v_job:=cron.schedule(v_nome,'* * * * *',v_comando);
+  if not exists(select 1 from cron.job where jobid=v_job and jobname=v_nome and username=current_user
+       and database=current_database() and active and schedule='* * * * *' and command=v_comando) then
+    raise exception 'Job de expurgo não confirmado no banco e dono esperados';
+  end if;
+end $$;
+
+
 create function public.transferencia_leitura(p_acao text,p_dados jsonb)
 returns jsonb language plpgsql volatile security definer set search_path='' as $$
 declare
@@ -61,9 +98,18 @@ begin
         and x.tipo in ('loja_fisica','deposito','excecao'))<>2 then
       raise exception 'Leitura indisponível para estas lojas' using errcode='42501';
     end if;
-    perform pg_catalog.pg_advisory_xact_lock(privado.trava_da_chave('transferencia_leitura',loja,s::text));
-    -- Limpeza oportunista só dos envelopes expirados; não toca dados comerciais. Nunca há identificador em claro.
-    delete from privado.transferencia_leitura_temporaria where expira_em<=clock_timestamp() or sessao_id=s;
+    -- Uma criação por sessão, inclusive na troca de loja. Ordem: envelope, depois as linhas de sessão/contexto.
+    perform pg_catalog.pg_advisory_xact_lock(privado.trava_da_chave('transferencia_leitura',s,'criar'));
+    delete from privado.transferencia_leitura_temporaria where sessao_id=s;
+    perform a.id from auth.sessions a join public.contexto_sessao c on c.sessao_id=a.id
+      where a.id=s and a.user_id=u and c.usuario_id=u order by a.id for share of a,c;
+    -- Snapshot novo após aguardar uma seleção/revogação concorrente: não criar para a loja anterior.
+    if loja is distinct from (select public.unidade_atual()) or
+       not coalesce(public.tem_permissao('estoque.consultar',loja),false) or not exists(
+         select 1 from auth.sessions a join public.contexto_sessao c on c.sessao_id=a.id
+         where a.id=s and a.user_id=u and c.usuario_id=u and c.unidade_atual_id=loja and c.trocado_em=selecao
+           and privado.turno_valido(a.created_at,clock_timestamp()) and (a.not_after is null or a.not_after>clock_timestamp())
+       ) then raise exception 'Leitura indisponível para esta sessão' using errcode='42501'; end if;
     prazo:=clock_timestamp()+interval '2 minutes';
     insert into privado.transferencia_leitura_temporaria(enviar_hash,receber_hash,usuario_id,sessao_id,unidade_id,organizacao_id,
       origem_id,destino_id,selecao_em,rascunho,expira_em)
@@ -79,15 +125,25 @@ begin
       where x.receber_hash=h and x.usuario_id=u and x.unidade_id=loja and x.organizacao_id=org and x.sessao_id=s and x.rascunho=v_rascunho for update;
   end if;
   if not found then raise exception 'Leitura indisponível para esta sessão' using errcode='42501'; end if;
-  -- A sessão criadora ainda existe, está no turno e não mudou de loja (nem foi e voltou).
-  if r.expira_em<=clock_timestamp() or not exists (
+  -- Todas as operações travam primeiro o envelope e depois as sessões/contextos em ordem de ID.
+  -- SHARE, e não KEY SHARE, conflita também com UPDATE da seleção de loja (sem alterar chave).
+  perform a.id from auth.sessions a join public.contexto_sessao c on c.sessao_id=a.id
+    where a.id in (s,r.sessao_id,r.sessao_envio_id) and a.user_id=u and c.usuario_id=u
+    order by a.id for share of a,c;
+  -- Após esperar, conferir de novo o escopo e o relógio real das duas pontas.
+  if loja is distinct from (select public.unidade_atual()) or
+     not coalesce(public.tem_permissao('estoque.consultar',loja),false) or not exists (
+       select 1 from auth.sessions a join public.contexto_sessao c on c.sessao_id=a.id
+       where a.id=s and a.user_id=u and c.usuario_id=u and c.unidade_atual_id=loja and c.trocado_em=selecao
+         and privado.turno_valido(a.created_at,clock_timestamp()) and (a.not_after is null or a.not_after>clock_timestamp())
+     ) or r.expira_em<=clock_timestamp() or not exists (
       select 1 from auth.sessions a join public.contexto_sessao c on c.sessao_id=a.id
       where a.id=r.sessao_id and a.user_id=u and c.usuario_id=u and c.unidade_atual_id=loja and c.trocado_em=r.selecao_em
-        and privado.turno_valido(a.created_at,now()) and (a.not_after is null or a.not_after>now())
+        and privado.turno_valido(a.created_at,clock_timestamp()) and (a.not_after is null or a.not_after>clock_timestamp())
     ) or (r.sessao_envio_id is not null and not exists (
       select 1 from auth.sessions a join public.contexto_sessao c on c.sessao_id=a.id
       where a.id=r.sessao_envio_id and a.user_id=u and c.usuario_id=u and c.unidade_atual_id=loja and c.trocado_em=r.selecao_envio_em
-        and privado.turno_valido(a.created_at,now()) and (a.not_after is null or a.not_after>now())
+        and privado.turno_valido(a.created_at,clock_timestamp()) and (a.not_after is null or a.not_after>clock_timestamp())
     )) or (select count(*) from public.unidades x where x.id in (r.origem_id,r.destino_id) and x.organizacao_id=org and x.status='ativa')<>2 then
     delete from privado.transferencia_leitura_temporaria where enviar_hash=r.enviar_hash;
     return jsonb_build_object('estado','encerrada');

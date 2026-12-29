@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, expect,it } from "vitest";
-import { comoUsuario, criarBanco, type Sessao, reversao } from "./banco-de-teste";
+import { comoUsuario, criarBanco, type Sessao, reversao, migrations } from "./banco-de-teste";
 import { ids,montarCenario } from "./cenario";
 let db:PGlite;
 beforeAll(async()=>{db=await criarBanco();await montarCenario(db);});
@@ -86,4 +86,56 @@ it("cifra malformada rejeitada, tabelas privadas sem grants, reversão elimina s
   expect((await db.query<{e:boolean}>("select has_function_privilege('service_role','public.transferencia_leitura(text,jsonb)','execute') as e")).rows[0]?.e).toBe(false);
   await db.exec(reversao("20261229173000_transferencia_leitura_temporaria.sql"));
   expect((await db.query<{t:string|null}>("select to_regclass('privado.transferencia_leitura_temporaria')::text as t")).rows[0]?.t).toBeNull();
+});
+
+it("job exclusivo coleta envelopes expirados sem novo pareamento, preserva vigentes e outros jobs na reversão",async()=>{
+  const nome="ora5g-expirar-leituras-transferencia";
+  const jobs=async()=>(await db.query("select jobname,schedule,command,username,database,active from cron.job order by jobname")).rows;
+  const antes=await jobs();
+  const job=(await db.query<{schedule:string;command:string;dono:boolean;banco:boolean;active:boolean}>(
+    "select schedule,command,username=current_user as dono,database=current_database() as banco,active from cron.job where jobname=$1",[nome])).rows;
+  expect(job).toEqual([{schedule:"* * * * *",command:"select privado.expirar_leituras_transferencia()",dono:true,banco:true,active:true}]);
+  const d1=await entrar(),d2=await entrar(),celular=await entrar();
+  await chamar(d1,"criar",criar);await chamar(celular,"enviar",enviar);
+  await chamar(d2,"criar",{...criar,chave:"d".repeat(64),receber:"e".repeat(64)});
+  await db.query("update privado.transferencia_leitura_temporaria set expira_em=clock_timestamp()-interval '1 second' where sessao_id=$1",[d1.sessao]);
+  expect(await qtd()).toBe(2);
+  expect(Number((await db.query<{n:number}>("select privado.expirar_leituras_transferencia() as n")).rows[0]?.n)).toBe(1);
+  expect(await qtd()).toBe(1);
+  expect((await db.query<{sessao_id:string}>("select sessao_id from privado.transferencia_leitura_temporaria")).rows).toEqual([{sessao_id:d2.sessao}]);
+  expect(await jobs()).toEqual(antes);
+  for(const papel of ["anon","authenticated","service_role"]){
+    expect((await db.query<{e:boolean}>("select has_function_privilege($1,'privado.expirar_leituras_transferencia()','execute') as e",[papel])).rows[0]?.e).toBe(false);
+  }
+  await db.exec(reversao("20261229173000_transferencia_leitura_temporaria.sql"));
+  expect(await jobs()).toEqual(antes.filter(j=>(j as {jobname:string}).jobname!==nome));
+  expect((await db.query<{f:string|null}>("select to_regprocedure('privado.expirar_leituras_transferencia()')::text as f")).rows[0]?.f).toBeNull();
+});
+
+it("sem interface do cron ou nome ocupado a migration falha fechada sem alterar outros jobs",async()=>{
+  const nome="20261229173000_transferencia_leitura_temporaria.sql";
+  const sql=migrations().find(x=>x.nome===nome)!.sql;
+  await db.exec(reversao(nome));
+  const jobs=async()=>(await db.query("select jobname,schedule,command,username,database,active from cron.job order by jobname")).rows;
+  const antes=await jobs();
+  await db.exec("savepoint semcron");
+  await db.exec("alter function cron.schedule(text,text,text) rename to schedule_indisponivel");
+  await expect(db.exec(sql)).rejects.toThrow(/Agendador de expurgo indisponível/);
+  await db.exec("rollback to savepoint semcron");
+  expect(await jobs()).toEqual(antes);
+  expect((await db.query<{t:string|null}>("select to_regclass('privado.transferencia_leitura_temporaria')::text as t")).rows[0]?.t).toBeNull();
+  await db.exec("select cron.schedule('ora5g-expirar-leituras-transferencia','* * * * *','select 1')");
+  const comConflito=await jobs();
+  await db.exec("savepoint conflito");
+  await expect(db.exec(sql)).rejects.toThrow(/Nome de job do expurgo já ocupado/);
+  await db.exec("rollback to savepoint conflito");
+  expect(await jobs()).toEqual(comConflito);
+});
+it("reversão recusa job próprio com comando divergente, sem remover nem tocar função",async()=>{
+  await db.exec("update cron.job set command='select 1' where jobname='ora5g-expirar-leituras-transferencia'");
+  await db.exec("savepoint reversao_drift");
+  await expect(db.exec(reversao("20261229173000_transferencia_leitura_temporaria.sql"))).rejects.toThrow(/Comando do job de expurgo mudou/);
+  await db.exec("rollback to savepoint reversao_drift");
+  expect((await db.query<{command:string}>("select command from cron.job where jobname='ora5g-expirar-leituras-transferencia'")).rows).toEqual([{command:"select 1"}]);
+  expect((await db.query<{f:string|null}>("select to_regprocedure('privado.expirar_leituras_transferencia()')::text as f")).rows[0]?.f).not.toBeNull();
 });

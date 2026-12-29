@@ -42,3 +42,59 @@ it("duas recepções concorrentes: lock observado, só a primeira recebe, segund
   await b.query("rollback");
   expect((await admin.query<{n:number}>("select count(*)::int as n from privado.transferencia_leitura_temporaria")).rows[0]?.n).toBe(0);
 });
+
+const argsCriar=["criar",JSON.stringify(criar)];
+const argsEnviar=["enviar",JSON.stringify({chave:criar.chave,cifra})];
+const argsLer=["ler",JSON.stringify({chave:criar.receber,rascunho:criar.rascunho})];
+async function montarPar(enviar:boolean){
+  await entrar(admin,desktop);
+  expect((await admin.query(rpc,argsCriar)).rows[0]?.v).toEqual({estado:"aguardando"});
+  await admin.query("commit");
+  if(enviar){await entrar(admin,celular);expect((await admin.query(rpc,argsEnviar)).rows[0]?.v).toEqual({estado:"enviada"});await admin.query("commit");}
+}
+async function resetLoja(s:string){
+  await entrar(admin,s);expect((await admin.query("select public.selecionar_unidade($1) as v",[ids.lojaA])).rows[0]?.v).toBe(true);await admin.query("commit");
+}
+async function disputa(sessao:string,args:string[]){
+  const apid=(await a.query<{pid:number}>("select pg_backend_pid() as pid")).rows[0]!.pid;
+  const bpid=(await b.query<{pid:number}>("select pg_backend_pid() as pid")).rows[0]!.pid;
+  await entrar(b,sessao);
+  const segunda=b.query(rpc,args).then(r=>({v:r.rows[0]?.v}),(e:{code:string})=>({erro:e.code}));
+  try{await expect.poll(async()=>(await admin.query<{bloq:boolean}>("select $1::int=any(pg_blocking_pids($2)) as bloq",[apid,bpid])).rows[0]?.bloq,{timeout:5000}).toBe(true);}
+  finally{await a.query("commit");}
+  const resultado=await segunda;
+  if("erro" in resultado){expect(resultado.erro).toBe("42501");await b.query("rollback");}
+  else{expect(resultado).toEqual({v:{estado:"encerrada"}});await b.query("commit");}
+  // Se retornou encerrada, já removeu o envelope; se recusou, jamais entregou cifra.
+}
+it("troca de loja do desktop ainda não confirmada: recepção espera e não recebe cifra",async()=>{
+  await montarPar(true);
+  await entrar(a,desktop);expect((await a.query("select public.selecionar_unidade($1) as v",[ids.lojaB])).rows[0]?.v).toBe(true);
+  await disputa(desktop,argsLer);
+  await resetLoja(desktop);
+});
+it("troca de loja do celular ainda não confirmada: envio espera e não registra cifra",async()=>{
+  await montarPar(false);
+  await entrar(a,celular);expect((await a.query("select public.selecionar_unidade($1) as v",[ids.lojaB])).rows[0]?.v).toBe(true);
+  await disputa(celular,argsEnviar);
+  expect((await admin.query<{n:number}>("select count(*)::int as n from privado.transferencia_leitura_temporaria where cifra is not null")).rows[0]?.n).toBe(0);
+  await resetLoja(celular);
+});
+it("emissor já enviou e troca de loja não confirmada: consumo espera e não entrega",async()=>{
+  await montarPar(true);
+  await entrar(a,celular);expect((await a.query("select public.selecionar_unidade($1) as v",[ids.lojaB])).rows[0]?.v).toBe(true);
+  await disputa(desktop,argsLer);
+  await resetLoja(celular);
+});
+it("troca do desktop durante a criação: não cria envelope com seleção anterior",async()=>{
+  await admin.query("delete from privado.transferencia_leitura_temporaria");
+  await entrar(a,desktop);expect((await a.query("select public.selecionar_unidade($1) as v",[ids.lojaB])).rows[0]?.v).toBe(true);
+  await disputa(desktop,argsCriar);
+  expect((await admin.query<{n:number}>("select count(*)::int as n from privado.transferencia_leitura_temporaria")).rows[0]?.n).toBe(0);
+  await resetLoja(desktop);
+});
+it("revogação da sessão criadora ainda não confirmada: consumo espera e não recebe cifra",async()=>{
+  await montarPar(true);
+  await a.query("begin");await a.query("delete from auth.sessions where id=$1",[desktop]);
+  await disputa(desktop,argsLer);
+});
