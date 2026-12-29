@@ -43,6 +43,10 @@ export const ERROS_DA_ENTRADA = {
   cnpj: "CNPJ do fornecedor inválido ou já usado em outro fornecedor.",
   nome_repetido: "Já existe outro fornecedor com este nome.",
   permissao: "Sem permissão para receber mercadoria nesta loja.",
+  // S1 (26/12): o gerente registra a entrada; estornar é só do dono.
+  estorno_dono: "Só o dono estorna a entrada: peça a ele, com o motivo.",
+  // S2 (26/12): o mesmo arquivo de compra enviado de novo com chave nova.
+  compra_repetida: "Esta compra já entrou: o mesmo fornecedor, documento e itens já estão numa entrada registrada. Confira o histórico; entrega parcial do mesmo documento, com outros itens, entra normalmente.",
   // INV-009a: a ligação da entrada ao pedido de compra.
   pedido_outra_loja: "O pedido é de outra loja: a entrada só recebe pedido da mesma loja.",
   pedido_outro_fornecedor: "O pedido é de outro fornecedor.",
@@ -76,6 +80,7 @@ export function erroDaEntrada(erro: { code?: string; message?: string } | null |
   const m = (erro?.message ?? "").toLowerCase();
   if (codigo === "42501" || codigo === "P0002") return "permissao";
   if (codigo === "OR004") return "repetida";
+  if (codigo === "OR060") return "compra_repetida";
   if (codigo === "OR002") return "em_uso";
   if (codigo === "OR001") return "sem_saldo";
   // Deadlock ou conflito de serialização: outra operação (catálogo, importação) mexia nos mesmos itens.

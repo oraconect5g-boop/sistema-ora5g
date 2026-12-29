@@ -7,7 +7,9 @@ export const COOKIE_DO_CARRINHO = "ora_carrinho";
 export const UNIDADES_NO_CARRINHO = 3;
 
 export type ItemDoCarrinho = { produto: string; variante: string };
-export type Carrinho = { loja: string | null; itens: ItemDoCarrinho[] };
+// chave (27/12, achado 4 da auditoria Codex de c6393a16): a chave do pedido, sorteada no servidor a cada vez que o carrinho
+// é gravado. Duas abas com o mesmo carrinho mandam a mesma chave, e o banco devolve o mesmo pedido (não dois).
+export type Carrinho = { loja: string | null; itens: ItemDoCarrinho[]; chave?: string };
 export const CARRINHO_VAZIO: Carrinho = { loja: null, itens: [] };
 
 /** Lê o cookie com rigor: forma estranha, loja ou item que não é identificador, mais de 3 unidades: carrinho vazio. */
@@ -20,18 +22,20 @@ export function lerCarrinho(valor: string | undefined): Carrinho {
     return CARRINHO_VAZIO;
   }
   if (!dado || typeof dado !== "object" || Array.isArray(dado)) return CARRINHO_VAZIO;
-  const { l, i } = dado as { l?: unknown; i?: unknown };
+  const { l, i, k } = dado as { l?: unknown; i?: unknown; k?: unknown };
+  if (k !== undefined && !ehUuidDaVitrine(k)) return CARRINHO_VAZIO;
   if (!ehUuidDaVitrine(l) || !Array.isArray(i) || i.length === 0 || i.length > UNIDADES_NO_CARRINHO) return CARRINHO_VAZIO;
   const itens: ItemDoCarrinho[] = [];
   for (const par of i) {
     if (!Array.isArray(par) || par.length !== 2 || !ehUuidDaVitrine(par[0]) || !ehUuidDaVitrine(par[1])) return CARRINHO_VAZIO;
     itens.push({ produto: par[0], variante: par[1] });
   }
-  return { loja: l, itens };
+  return k === undefined ? { loja: l, itens } : { loja: l, itens, chave: k };
 }
 
 /** O valor do cookie (curto: só os identificadores). */
-export const escreverCarrinho = (c: Carrinho) => JSON.stringify({ l: c.loja, i: c.itens.map((x) => [x.produto, x.variante]) });
+export const escreverCarrinho = (c: Carrinho) =>
+  JSON.stringify({ l: c.loja, i: c.itens.map((x) => [x.produto, x.variante]), ...(c.chave ? { k: c.chave } : {}) });
 
 export type ProblemaDoCarrinho = "outra_loja" | "cheio";
 /**
@@ -156,6 +160,8 @@ export function codigoDoPedido(valor: unknown): string | null {
 
 export const ERROS_DO_PEDIDO = {
   vazio: "O carrinho está vazio: escolha um produto e uma loja.",
+  // J09 (27/12): o formulário era de outra versão do carrinho (mudou em outra aba, ou carrinho antigo sem chave).
+  revisao: "Seu carrinho foi atualizado: confira os itens e toque em reservar de novo.",
   dados: "Confira o nome (de 2 a 80 letras) e o WhatsApp com DDD (11 números).",
   aceite: "Para reservar, marque que concorda com o uso do nome e do WhatsApp para este pedido.",
   limite_whatsapp: "Este WhatsApp já tem 2 reservas ou pedidos ativos. Retire um deles na loja ou espere vencer.",
@@ -195,6 +201,7 @@ export function linhasDoCarrinho(c: Carrinho, detalhes: ReadonlyMap<string, { no
   { linhas: LinhaDoCarrinho[]; fora: number[]; loja: string | null } {
   const linhas: LinhaDoCarrinho[] = [];
   const fora: number[] = [];
+  const unidadesPorVariante = new Map<string, number>();
   let loja: string | null = null;
   c.itens.forEach((item, indice) => {
     const produto = detalhes.get(item.produto);
@@ -205,7 +212,11 @@ export function linhasDoCarrinho(c: Carrinho, detalhes: ReadonlyMap<string, { no
       return;
     }
     loja = oferta.nome;
-    linhas.push({ indice, produto: item.produto, variante: item.variante, nome: produto.nome, variacao: variante.nome, preco_centavos: oferta.preco_centavos, disponivel: oferta.disponibilidade !== "sem_estoque" });
+    const quantidade = (unidadesPorVariante.get(item.variante) ?? 0) + 1;
+    unidadesPorVariante.set(item.variante, quantidade);
+    // loja_produto anuncia “últimas unidades” quando restam uma ou duas. O banco confirma o saldo exato ao reservar.
+    const disponivel = oferta.disponibilidade === "disponivel" || (oferta.disponibilidade === "ultimas_unidades" && quantidade <= 2);
+    linhas.push({ indice, produto: item.produto, variante: item.variante, nome: produto.nome, variacao: variante.nome, preco_centavos: oferta.preco_centavos, disponivel });
   });
   return { linhas, fora, loja };
 }

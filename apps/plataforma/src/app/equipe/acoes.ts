@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 
-import { ehPapel, ehUuid, erroDaMudancaDeLoja, erroDoBanco, lojasDoTecnico, motivoValido, type Papel, validarConvite } from "../../lib/acesso/regras";
+import { ehPapel, ehUuid, erroDaMudancaDeLoja, erroDoBanco, erroDoEncerramento, lojasDoTecnico, motivoValido, type Papel, validarConvite } from "../../lib/acesso/regras";
 import { enderecoDaConfirmacao, precisaConfirmar } from "../../lib/acesso/confirmacao";
 import { obterSessao } from "../../lib/acesso/sessao";
 import type { ClienteSupabase } from "../../lib/supabase/servidor";
@@ -10,7 +10,8 @@ import type { ClienteSupabase } from "../../lib/supabase/servidor";
 // Cada ação chama UMA função do banco como a pessoa logada (sem chave secreta, ADR-002 §2.5).
 // O banco confere permissão, hierarquia e motivo, e grava a auditoria na mesma transação.
 type Resultado = { error: { code?: string } | null };
-async function concluir(chamada: PromiseLike<Resultado>, ok: string, acao?: Parameters<typeof erroDoBanco>[1] | typeof erroDaMudancaDeLoja): Promise<never> {
+type Tradutor = (erro: { code?: string } | null | undefined) => ReturnType<typeof erroDoBanco>;
+async function concluir(chamada: PromiseLike<Resultado>, ok: string, acao?: Parameters<typeof erroDoBanco>[1] | Tradutor): Promise<never> {
   const { error } = await chamada;
   // ORG-006b: mexer na equipe pede a senha digitada há pouco (o banco recusa com OR033); confirmada, volta para cá.
   if (precisaConfirmar(error)) redirect(enderecoDaConfirmacao("/equipe"));
@@ -62,7 +63,7 @@ export async function encerrarVinculo(dados: FormData) {
   if (!ehUuid(vinculo)) redirect("/equipe?erro=dados");
   if (!motivo) redirect("/equipe?erro=motivo");
   const { supabase } = await obterSessao({ exigirLoja: false });
-  await concluir(supabase.rpc("encerrar_vinculo", { p_vinculo: vinculo, p_motivo: motivo }), "encerrado");
+  await concluir(supabase.rpc("encerrar_vinculo", { p_vinculo: vinculo, p_motivo: motivo }), "encerrado", erroDoEncerramento);
 }
 
 // T5e (ORA-ORG-002): o dono e o gerente mudam o vendedor de loja de uma vez (sai da loja de agora e entra na escolhida).

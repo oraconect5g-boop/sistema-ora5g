@@ -10,6 +10,9 @@ import { ehUuid } from "../../lib/acesso/regras";
 import { obterSessao } from "../../lib/acesso/sessao";
 import { documentoParaBuscar, erroDoCadastro, lerRespostaDoCadastro, type ErroDoCadastro, type EstadoDoCadastro } from "../../lib/connect/cadastro-da-nogle";
 import { cepParaBuscar, erroDoCep, lerRespostaDoCep, type ErroDoCep, type EstadoDoCep } from "../../lib/connect/cep";
+import { modalidadesConnect } from "../../lib/connect/preco-da-ora";
+import { chaveDoCatalogo } from "../../lib/parametros";
+import { centavosDoTexto } from "../../lib/vendas/formas-de-pagamento";
 import { erroDoConnect, lerPedido } from "../../lib/connect/regras";
 import type { Json } from "../../lib/supabase/tipos-banco";
 
@@ -24,6 +27,35 @@ const chaveDe = (dados: FormData) => {
 const TELA_DO_TIPO: Record<TipoOperacao, string> = { ativacao: "/connect/ativar", recarga: "/connect/recarga", portabilidade: "/connect/portabilidade" };
 const voltar = (erro: { code?: string } | null, ok: string, tela = "/connect", telaDoOk = "/connect"): never =>
   redirect(erro ? `${tela}?erro=${erroDoConnect(erro)}` : `${telaDoOk}?ok=${ok}`);
+
+
+export async function definirCondicaoDoPlano(dados: FormData) {
+  const plano = String(dados.get("plano") ?? "");
+  const modalidade = chaveDoCatalogo(modalidadesConnect, String(dados.get("modalidade") ?? ""));
+  if (!modalidade || !/^\d{1,9}$/.test(plano)) redirect("/connect/recarga?erro=dados");
+  const voltarPara = "/connect/recarga?" + new URLSearchParams({ planoConsulta: plano, modalidade });
+  const valor = centavosDoTexto(String(dados.get("valor") ?? ""));
+  const inicio = String(dados.get("inicio") ?? "");
+  const fim = String(dados.get("fim") ?? "") || null;
+  const motivo = String(dados.get("motivo") ?? "").trim();
+  const chave = dados.get("chave");
+  const unidade = dados.get("unidade");
+  if (!ehUuid(chave) || !ehUuid(unidade) || !valor || valor > 100_000_000 || !/^\d{4}-\d{2}-\d{2}$/.test(inicio)
+    || (fim && (!/^\d{4}-\d{2}-\d{2}$/.test(fim) || fim < inicio)) || motivo.length < 5 || motivo.length > 300) {
+    redirect(voltarPara + "&condicao=dados#conferencia-plano");
+  }
+  const sessao = await obterSessao({ exigirLoja: true });
+  if (sessao.situacao.unidade_id !== unidade) redirect(voltarPara + "&condicao=loja#conferencia-plano");
+  const { data, error } = await sessao.supabase.rpc("connect_definir_condicao", {
+    p_unidade: unidade, p_plano: plano, p_modalidade: modalidade, p_valor: valor, p_inicio: inicio,
+    p_fim: fim, p_motivo: motivo, p_chave: chave,
+  });
+  let estado = "falha";
+  if (!error && data === chave) estado = "salva";
+  if (error?.code === "42501") estado = "permissao";
+  if (error && ["22023", "22007", "22008"].includes(error.code)) estado = "dados";
+  redirect(voltarPara + "&condicao=" + estado + "#conferencia-plano");
+}
 
 export async function registrarOperacao(dados: FormData) {
   const tipo = dados.get("tipo");

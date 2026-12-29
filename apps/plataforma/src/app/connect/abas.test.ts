@@ -19,6 +19,8 @@ const cenario = vi.hoisted(() => ({
   idRegistrado: null as string | null,
   /** T3f: o preço vigente (precos_vigentes) de cada variação nesta loja; a que não está aqui não tem preço. */
   precos: {} as Record<string, number>,
+  condicao: {} as Linha,
+  loja: "loja",
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
 vi.mock("next/navigation", () => ({
@@ -93,7 +95,7 @@ const nomesFalsos = (argumentos: Record<string, unknown>) => (cenario.equipe ?? 
   .filter((p) => (argumentos.p_pessoas as string[]).includes(String(p.id))).map((p) => ({ id: p.id, nome: p.nome }));
 const sessaoFicticia = {
   usuario: { id: "eu" },
-  situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: "loja", unidade_nome: "Santa Cândida (fictícia)", turno_termina_em: "2026-11-26T03:00:00Z" },
+  situacao: { usuario_ativo: true, sessao_no_turno: true, get unidade_id() { return cenario.loja; }, unidade_nome: "Santa Cândida (fictícia)", turno_termina_em: "2026-11-26T03:00:00Z" },
   get molde() { return { permissoes: cenario.permissoes, nome: "Pessoa (fictícia)", vinculos: cenario.vinculos, pendencias: { aprovacoes: 0, notas: 0 } }; },
   supabase: {
     // O RLS de connect_operacoes: quem não gere a Ora Connect vê só as próprias.
@@ -103,6 +105,8 @@ const sessaoFicticia = {
     },
     rpc: async (nome: string, argumentos: Record<string, unknown>) => {
       cenario.rpc.push({ nome, argumentos });
+      if (nome === "connect_definir_condicao") return { data: cenario.erroDaRpc ? null : argumentos.p_chave, error: cenario.erroDaRpc };
+      if (nome === "connect_condicao_do_plano") return { data: cenario.erroDaRpc ? null : [cenario.condicao], error: cenario.erroDaRpc };
       if (nome === "connect_somas_por") return { data: somasFalsas(argumentos), error: null };
       // Achado 18 (06/12): o nome de quem fez cada operação vem da nomes_da_equipe (só id e nome), aqui dos perfis fictícios.
       if (nome === "nomes_da_equipe") return { data: nomesFalsos(argumentos), error: null };
@@ -120,7 +124,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
 }));
 
 import { FUNCOES_NOGLE } from "../../integracoes/nogle/catalogo";
-import { encerrarRecargaNaoPaga, habilitarOperacao, registrarOperacao } from "./acoes";
+import { definirCondicaoDoPlano, encerrarRecargaNaoPaga, habilitarOperacao, registrarOperacao } from "./acoes";
 import AtivarChip from "./ativar/page";
 import { ABAS_DA_CONNECT, abasVisiveis, CabecalhoConnect } from "./CabecalhoConnect";
 import Integracao from "./integracao/page";
@@ -235,6 +239,8 @@ beforeEach(() => {
   cenario.lidas = [];
   cenario.idRegistrado = null;
   cenario.precos = {};
+  cenario.condicao = { pode_definir: false, valor_centavos: null };
+  cenario.loja = "loja";
 });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -372,6 +378,28 @@ describe("a aba Operações do dia", () => {
     expect(cenario.rpc.every((r) => !["connect_cancelar", "connect_registrar"].includes(r.nome))).toBe(true);
   });
 
+  it("J10: o QR que chega 120 s depois do registro ainda aparece sozinho — o relógio cobre os 10 minutos, não para em 90 s; sem cancelar nem reenviar", async () => {
+    const id = "00000000-0000-4000-8000-0000000000b1";
+    const link = "https://pix.exemplo.invalid/ativacao-120s";
+    const op = { ...OPERACAO, id, numero: 11, tipo: "ativacao", situacao: "enviando", vendedor_id: "eu", metodo_pagamento: "LINK", linha: null, esim: true,
+      plano_nome: "10 GB", valor_face_centavos: 2_000, criado_em: "2026-11-25T14:58:00Z" }; // 120 s antes de AGORA
+    const relogio = (arvore: unknown) => elementos(arvore, "AtualizarEnquantoEspera").map((e) => ({ segundos: e.segundos, vezes: e.vezes }));
+    cenario.tabelas.connect_operacoes = [op];
+    const [aos120] = relogio(await Connect({ searchParams: Promise.resolve({}) } as never));
+    // Faltam 480 s da janela: 96 atualizações de 5 s (antes eram 45 de 2 s = 90 s, contados de quando a tela abriu).
+    expect(aos120).toEqual({ segundos: 5, vezes: 96 });
+    expect(Number(aos120?.segundos) * Number(aos120?.vezes) + 120).toBeGreaterThanOrEqual(600);
+    // Quando o envio volta com o link (o QR), a espera acaba e o pagamento aparece; nada foi cancelado nem registrado de novo.
+    cenario.tabelas.connect_operacoes = [{ ...op, situacao: "aguardando_operadora", link_pagamento: link }];
+    const tela = await Connect({ searchParams: Promise.resolve({}) } as never);
+    expect(relogio(tela)).toEqual([]);
+    expect(elementos(tela, "PagamentoDaNogle").filter((p) => !p.compacto)).toEqual([expect.objectContaining({ pagamento: expect.objectContaining({ estado: "a_pagar", link }) })]);
+    // Passados os 10 minutos sem QR, o relógio não volta (a tela manda conferir na Nogle).
+    cenario.tabelas.connect_operacoes = [{ ...op, criado_em: "2026-11-25T14:50:00Z" }];
+    expect(relogio(await Connect({ searchParams: Promise.resolve({}) } as never))).toEqual([]);
+    expect(cenario.rpc.every((r) => !["connect_cancelar", "connect_registrar"].includes(r.nome))).toBe(true);
+  });
+
   it("T3e: acompanha a ativação LINK até o QR chegar, sem precisar cancelar; a registrada abre na lista, com a âncora", async () => {
     const id = "00000000-0000-4000-8000-0000000000a1";
     const link = "https://pix.exemplo.invalid/ativacao";
@@ -431,10 +459,10 @@ describe("a aba Operações do dia", () => {
       return isValidElement<Linha>(li?.children) && li.children.props.open === true;
     });
     let arvore = await tela(saldo as string);
-    expect(limpo(texto(arvore))).toContain("Operação registrada: o servidor envia à Nogle em até 1 minuto, e a situação aparece aqui.");
+    expect(limpo(texto(arvore))).toContain("Operação registrada na fila do servidor. A situação aparece aqui quando a Nogle responder.");
     expect(abertas(arvore)).toEqual([saldo]);
     arvore = await tela(portabilidade as string);
-    expect(limpo(texto(arvore))).toContain("Portabilidade registrada: o servidor envia à Nogle em até 1 minuto. A Nogle não cobra a portabilidade: se a loja cobrar, a cobrança é feita no Vender.");
+    expect(limpo(texto(arvore))).toContain("Portabilidade registrada na fila do servidor; a situação aparece aqui quando a Nogle responder. A Nogle não cobra a portabilidade: se a loja cobrar, a cobrança é feita no Vender.");
     expect(abertas(arvore)).toEqual([portabilidade]);
     arvore = await tela(recarga as string);
     expect(abertas(arvore)).toEqual([recarga]);
@@ -593,6 +621,54 @@ describe("as abas dos formulários", () => {
     expect(await pagina(Recarga)).not.toContain("As recargas programadas");
   });
 
+  it("confere a recarga avulsa da unidade para cada modalidade sem iniciar cobrança ou recarga", async () => {
+    cenario.tabelas.unidades = [{id:"loja", organizacao_id:"rede"}];
+    cenario.tabelas.variantes = [
+      {id:"rec",sku:"REC-1718",ativa:true,organizacao_id:"rede"},
+      {id:"atv",sku:"ATV-1718",ativa:true,organizacao_id:"rede"},
+      {id:"outra",sku:"REC-1718",ativa:true,organizacao_id:"outra"},
+    ];
+    cenario.precos = {rec:1899, atv:999, outra:3499};
+    for (const [modalidade, frase] of [["mensal","cobranças mensais"], ["anual_avista","pagamento único"], ["anual_renovavel","novo débito anual"]] as const) {
+      const t = await pagina(Recarga, {planoConsulta:"1718", modalidade});
+      expect(t).toContain("18,99");
+      expect(t).toContain(frase);
+      expect(t).toContain("Ainda não há preço comercial vigente");
+      expect(t).not.toContain("Salvar condição comercial");
+    }
+    expect(cenario.rpc.filter(r => r.nome === "precos_vigentes")).toEqual(Array.from({length:3}, () => ({nome:"precos_vigentes", argumentos:{p_variantes:["rec"], p_unidade:"loja"}})));
+    expect(cenario.rpc.filter(r => r.nome === "connect_condicao_do_plano").map(r => r.argumentos)).toEqual(
+      ["mensal","anual_avista","anual_renovavel"].map(m => ({ p_unidade: "loja", p_plano: "1718", p_modalidade: m })),
+    );
+    expect(new Set(cenario.rpc.map(r=>r.nome))).toEqual(new Set(["precos_vigentes","connect_condicao_do_plano"]));
+  });
+
+  it("informa a condição da loja e mostra o formulário e o preço futuro só a quem pode definir", async () => {
+    cenario.tabelas.unidades = [{ id: "loja", organizacao_id: "rede" }];
+    cenario.condicao = { pode_definir: true, valor_centavos: 22750, inicio: "2026-11-01",
+      fim: null, proximo_valor_centavos: 25000, proximo_inicio: "2027-01-01", proximo_fim: null };
+    const t = await pagina(Recarga,{ modalidade: "anual_renovavel", planoConsulta: "1718" });
+    for (const esperado of ["227,50", "01/11/2026", "250,00", "01/01/2027", "Salvar condição comercial"]) expect(t).toContain(esperado);
+    cenario.condicao = { pode_definir: false, valor_centavos: 22750, inicio: "2026-11-01" };
+    const consulta = await pagina(Recarga,{ modalidade: "anual_renovavel", planoConsulta: "1718" });
+    expect(consulta).toContain("227,50");
+    expect(consulta).not.toContain("Salvar condição comercial");
+  });
+  it("consulta de modalidade diferencia dado inválido, falta de preço, falha e perfil sem acesso", async () => {
+    cenario.tabelas.unidades = [{id:"loja", organizacao_id:"rede"}];
+    expect(await pagina(Recarga,{modalidade:"constructor",planoConsulta:"1718"})).toContain("Selecione uma modalidade e um plano vigente");
+    expect(await pagina(Recarga,{modalidade:"mensal",planoConsulta:"desconhecido"})).toContain("Selecione uma modalidade e um plano vigente");
+    const consulta = {modalidade:"mensal", planoConsulta:"1718"};
+    expect(await pagina(Recarga,consulta)).toContain("sem preço de balcão");
+    cenario.tabelas.variantes = [{id:"rec",sku:"REC-1718",ativa:true,organizacao_id:"rede"}];
+    cenario.erroDaRpc = {code:"XX000"};
+    expect(await pagina(Recarga,consulta)).toContain("Consulta indisponível");
+    cenario.lidas = [];
+    cenario.permissoes.clear();
+    expect(await pagina(Recarga,consulta)).not.toContain("Conferir plano");
+    expect(cenario.lidas).toEqual([]);
+  });
+
   it("Portabilidade: sem liberação, o aviso; a lista da loja com os filtros", async () => {
     const t = await pagina(Portabilidade);
     emOrdem(t, "Trazer número de outra operadora", "A portabilidade ainda não foi liberada nesta rede", "Portabilidades", "(41) 98888-7777 → (41) 99999-7777", "Recusada");
@@ -683,6 +759,23 @@ describe("T4c: a recarga pelo Pix da Nogle que não foi paga (a decisão do dono
     expect(cenario.rpc.some((r) => r.nome === "connect_cancelar")).toBe(false);
   });
 
+  it("P0 J10 (27/12): o serviço pago da recarga encerrada que a Nogle confirmou depois não é oferecido de novo; a encerrada sem confirmação volta a valer", async () => {
+    cenario.tabelas.venda_itens = [
+      { id: "vr1", tipo: "recarga", preco_unitario_centavos: 2_000, quantidade: 1, desconto_centavos: 0, variantes: { nome: "REC-10 GB", sku: "REC-1718" },
+        vendas: { numero: 21, situacao: "concluida", unidade_id: "loja", concluida_em: "2026-11-25T12:00:00Z" } },
+      { id: "vr2", tipo: "recarga", preco_unitario_centavos: 2_000, quantidade: 1, desconto_centavos: 0, variantes: { nome: "REC-10 GB", sku: "REC-1718" },
+        vendas: { numero: 22, situacao: "concluida", unidade_id: "loja", concluida_em: "2026-11-25T12:30:00Z" } },
+    ];
+    // O banco devolve a marca já extraída (tardia: evidencia->>conferencia_tardia).
+    cenario.tabelas.connect_operacoes = [
+      { ...OPERACOES[4], id: "c1", venda_item_id: "vr1", situacao: "cancelada", tardia: "true" },
+      { ...OPERACOES[4], id: "c2", venda_item_id: "vr2", situacao: "cancelada", tardia: null },
+    ];
+    const pagos = elementos(await Recarga({ searchParams: Promise.resolve({}) } as never), "PagamentoANogle")[0]?.pagos as { id: string }[] | undefined;
+    expect(pagos?.map((p) => p.id)).toEqual(["vr2"]);
+    expect(cenario.rpc.every((r) => !["connect_cancelar", "connect_registrar"].includes(r.nome))).toBe(true);
+  });
+
   it("sinaliza a resposta tardia sem oferecer novo pagamento", async () => {
     cenario.vinculos = DONO;
     cenario.tabelas.connect_operacoes = [{ ...OPERACOES[4], situacao: "cancelada", evidencia: { conferencia_tardia: true } }];
@@ -709,12 +802,31 @@ describe("para onde cada formulário volta", () => {
     for (const [k, v] of Object.entries(campos)) dados.set(k, v);
     return acao(dados);
   };
+  const ATIVACAO = { tipo: "ativacao", plano: "1718", metodo: "LINK", ddd: "41", esim: "on",
+    documento: "000.000.001-91", nome: "Cliente fictício", data_nascimento: "1990-10-12", cep: "80000-000",
+    id_cidade: "4106902", rua: "Rua Fictícia", numero_endereco: "1", bairro: "Centro" };
   const RECARGA = { tipo: "recarga", linha: "(41) 99999-8888", plano: "1718", metodo: "LINK" };
+
+  it("salva somente as condições, preserva a chave do envio e recusa troca de loja", async () => {
+    const loja = "00000000-0000-4000-8000-000000000025";
+    const f = { unidade: loja, plano: "1718", modalidade: "anual_avista", valor: "1.099,90", inicio: "2027-01-01",
+      fim: "", chave: "00000000-0000-4000-8000-000000000007", motivo: "Tabela da loja" };
+    await expect(enviar(definirCondicaoDoPlano, f)).rejects.toThrow("condicao=loja");
+    cenario.loja = loja;
+    await expect(enviar(definirCondicaoDoPlano, {...f, valor:"0,00"})).rejects.toThrow("condicao=dados");
+    expect(cenario.rpc).toEqual([]);
+    await expect(enviar(definirCondicaoDoPlano,f)).rejects.toThrow("condicao=salva");
+    expect(cenario.rpc).toEqual([{ nome:"connect_definir_condicao", argumentos: {
+      p_unidade:loja, p_plano:"1718", p_modalidade:"anual_avista", p_valor:109990, p_inicio:"2027-01-01", p_fim:null, p_chave:f.chave, p_motivo:f.motivo,
+    }}]);
+    cenario.erroDaRpc = {code:"42501"};
+    await expect(enviar(definirCondicaoDoPlano,f)).rejects.toThrow("condicao=permissao");
+  });
 
   it("o erro volta para a aba do formulário; a operação registrada vai para Operações do dia", async () => {
     await expect(enviar(registrarOperacao, { ...RECARGA, linha: "123" })).rejects.toThrow("redirecionou para /connect/recarga?erro=linha");
     await expect(enviar(registrarOperacao, { tipo: "portabilidade", linha: "41999998888", linha_doadora: "1", operadora: "1" })).rejects.toThrow("redirecionou para /connect/portabilidade?erro=linha");
-    await expect(enviar(registrarOperacao, { tipo: "ativacao", plano: "1718", metodo: "LINK", ddd: "41", esim: "on", documento: "123" })).rejects.toThrow("redirecionou para /connect/ativar?erro=documento");
+    await expect(enviar(registrarOperacao, { tipo: "ativacao", plano: "1718", metodo: "LINK", ddd: "41", esim: "on", documento: "123", nome: "Cliente fictício" })).rejects.toThrow("redirecionou para /connect/ativar?erro=documento");
     await expect(enviar(registrarOperacao, { tipo: "outra" })).rejects.toThrow("redirecionou para /connect?erro=dados");
     expect(cenario.rpc).toEqual([]);
     cenario.erroDaRpc = { code: "OR012" };
@@ -725,7 +837,7 @@ describe("para onde cada formulário volta", () => {
   });
 
   it.each([
-    { aba: "ativar", campos: { tipo: "ativacao", plano: "1718", metodo: "LINK", ddd: "41", esim: "on", documento: "000.000.001-91", nome: "Cliente fictício" } },
+    { aba: "ativar", campos: ATIVACAO },
     { aba: "portabilidade", campos: { tipo: "portabilidade", linha: "41999998888", linha_doadora: "41999997777", operadora: "1", metodo: "LINK" } },
     { aba: "recarga", campos: RECARGA },
   ])("preserva a chave de $aba ao repetir o mesmo formulário após falha da RPC", async ({ aba, campos }) => {
@@ -746,7 +858,7 @@ describe("para onde cada formulário volta", () => {
   it("T3e: as três operações voltam abertas com âncora apenas quando o banco devolve UUID", async () => {
     const id = "00000000-0000-4000-8000-0000000000c1";
     cenario.idRegistrado = id;
-    const ativacao = { tipo: "ativacao", plano: "1718", metodo: "LINK", ddd: "41", esim: "on", documento: "000.000.001-91", nome: "Cliente fictício" };
+    const ativacao = ATIVACAO;
     const portabilidade = { tipo: "portabilidade", linha: "41999998888", linha_doadora: "41999997777", operadora: "1" };
     await expect(enviar(registrarOperacao, ativacao)).rejects.toThrow(`redirecionou para /connect?ok=registrada&op=${id}#op-${id}`);
     await expect(enviar(registrarOperacao, portabilidade)).rejects.toThrow(`redirecionou para /connect?ok=registrada&op=${id}#op-${id}`);

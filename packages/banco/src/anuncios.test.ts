@@ -5,6 +5,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { montarHistoricoDoFunil } from "./cenario-funil";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -104,10 +105,13 @@ async function vender(s: Sessao, idDoCliente: string, pagamento: Record<string, 
   await valor(s, "select public.concluir_venda($1, $2::jsonb, $3::jsonb, $4) as v", [v, JSON.stringify([pagamento]), JSON.stringify({ id: idDoCliente }), chave("concluir")]);
   return v;
 }
-const oportunidade = async (s: Sessao, idDoCliente: string, campanha: string) =>
-  (await valor<{ id: string }>(s, "select public.oportunidade_registrar($1, $2::jsonb, $3) as v",
-    [idDoCliente, JSON.stringify({ origem: "instagram", interesse: "Capa do Galaxy", campanha }), chave("oportunidade")])).id;
-const ganhar = (s: Sessao, op: string, venda: string) => valor(s, "select public.oportunidade_mover($1, 'ganha', $2::jsonb) as v", [op, JSON.stringify({ venda })]);
+async function montarVendaDoFunil(s: Sessao, idDoCliente: string, campanha: string, venda: string) {
+  await montarHistoricoDoFunil(db, async () => {
+    const op = await valor<{ id: string }>(s, "select public.oportunidade_registrar($1, $2::jsonb, $3) as v",
+      [idDoCliente, JSON.stringify({ origem: "instagram", interesse: "Capa do Galaxy", campanha }), chave("oportunidade")]);
+    await valor(s, "select public.oportunidade_mover($1, 'ganha', $2::jsonb) as v", [op.id, JSON.stringify({ venda })]);
+  });
+}
 
 describe("o painel por campanha (META-a)", () => {
   it("junta o custo aos contatos e às vendas da campanha; uma venda conta uma vez; receita, margem, recebido e clientes novos", async () => {
@@ -135,10 +139,10 @@ describe("o painel por campanha (META-a)", () => {
     const atendida = await valor<{ venda: string }>(ana, "select public.loja_reserva_atender($1, $2) as v", [idDaReserva, chave("atender")]);
     const venda1 = await vender(ana, maria, { meio: "dinheiro", valor: 7_900 }, atendida.venda);
     // A oportunidade de outra campanha ganha com a MESMA venda: a venda conta uma vez, para a campanha da reserva.
-    await ganhar(ana, await oportunidade(ana, maria, "Outra Campanha"), venda1);
+    await montarVendaDoFunil(ana, maria, "Outra Campanha", venda1);
     // A oportunidade da campanha (digitada em maiúsculas), ganha com a venda no cartão do João, conciliada depois.
     const venda2 = await vender(ana, joao, { meio: "cartao_picpay", valor: 7_900, comprovante: "NSU-77" });
-    await ganhar(ana, await oportunidade(ana, joao, "NATAL 2026"), venda2);
+    await montarVendaDoFunil(ana, joao, "NATAL 2026", venda2);
     const pagamento2 = (await db.query<{ id: string }>("select id from public.venda_pagamentos where venda_id = $1", [venda2])).rows[0]?.id;
     await valor(dono, "select public.pagamento_conciliar($1, 'NSU-77', 7800, $2::date) as v", [pagamento2, d]);
     const margem = Number((await db.query<{ m: string }>(
@@ -177,9 +181,9 @@ describe("o painel por campanha (META-a)", () => {
     const vendaMaria = await valor<string>(ana, "select public.criar_venda($1) as v", [chave("venda")]);
     const itemMaria = await valor<string>(ana, "select public.adicionar_item($1, $2, null, 2, $3) as v", [vendaMaria, cat.capa, chave("item")]);
     await vender(ana, maria, { meio: "dinheiro", valor: 15_800 }, vendaMaria);
-    await ganhar(ana, await oportunidade(ana, maria, "Black 2026"), vendaMaria);
+    await montarVendaDoFunil(ana, maria, "Black 2026", vendaMaria);
     const vendaJoao = await vender(ana, joao, { meio: "dinheiro", valor: 7_900 });
-    await ganhar(ana, await oportunidade(ana, joao, "Black 2026"), vendaJoao);
+    await montarVendaDoFunil(ana, joao, "Black 2026", vendaJoao);
     const itemJoao = (await db.query<{ id: string }>("select id from public.venda_itens where venda_id = $1", [vendaJoao])).rows[0]?.id;
     const custo = Number((await db.query<{ c: string }>("select custo_unitario_centavos as c from public.venda_itens_custos where item_id = $1", [itemMaria])).rows[0]?.c);
     expect(custo).toBeGreaterThan(0);

@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { AlarmClock, FileCheck2, FileText, Scale } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -18,11 +19,11 @@ import { acompanharEmissao, cancelarPedidoDeNota, decidirNota, definirPrazo, reg
 export const metadata: Metadata = { title: "Notas fiscais" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const etapas:Record<string,string>={falha:"Falha",contingencia:"Contingência",retomada:"Retomada conferida"};
 const OK = {
   acompanhamento:"Ocorrência registrada. Nenhuma nota foi transmitida.",
-  aprovada: "Nota aprovada. Emita no portal e registre a chave de acesso aqui.",
+  aprovada: "Nota aprovada pelo Dono. Confira o documento no emissor da loja antes de registrar a emissão.",
   correcao: "Correção pedida a quem fez a venda.",
   emitida: "Emissão registrada com a chave de acesso.",
   cancelada: "Pedido de nota cancelado.",
@@ -30,8 +31,7 @@ const OK = {
 } as const;
 const ehSituacao = (s: string): s is SituacaoDaNota => Object.hasOwn(SITUACOES_DA_NOTA, s);
 
-// Fila de notas da loja do turno (ADR-006) para quem aprova: só o dono (regra do dono de 28/11; ORA-FISC-002). Sem emissor contratado
-// (A4), a emissão é feita no portal de sempre e registrada aqui pela chave de acesso.
+// Fila do Dono na loja do turno. A emissão e a conferência fiscal usam o canal habilitado para o documento.
 export default async function Notas({ searchParams }: { searchParams: Promise<{ erro?: ValorDeParametro; ok?: ValorDeParametro }> }) {
   const parametros = await searchParams;
   const erro = chaveDoCatalogo(ERROS_DAS_NOTAS, parametros.erro);
@@ -87,7 +87,7 @@ export default async function Notas({ searchParams }: { searchParams: Promise<{ 
       <Guias tela="aprovacoes" ativa="/notas" sessao={sessao} />
       {erro && <Aviso tom="perigo">{ERROS_DAS_NOTAS[erro]}</Aviso>}
       {ok && <Aviso tom="sucesso">{OK[ok]}</Aviso>}
-      <Aviso tom="info">O sistema ainda não emite nota (emissor fiscal a contratar com o contador). Emita no portal de sempre e registre a chave de acesso aqui: a aprovação nunca segura a emissão.</Aviso>
+      <Aviso tom="info">O Dono registra a aprovação nesta fila. Para mercadorias, confira a habilitação da loja no Base ERP para NF-e modelo 55. Para serviços, confirme com a contabilidade se cabe NFS-e pela Asaas. Em Dados para emitir, confira os itens e o emitente antes de usar o portal correspondente.</Aviso>
       {alerta === null
         ? <p className="text-sm text-suave"><AlarmClock aria-hidden className="mr-1 inline size-4" />Sem prazo de alerta registrado: a fila mostra só há quanto tempo cada venda foi feita (o prazo legal vem do contador).</p>
         : <p className="text-sm"><AlarmClock aria-hidden className="mr-1 inline size-4" />Alerta depois de {alerta} min da venda · fonte: {politica.data?.fonte}</p>}

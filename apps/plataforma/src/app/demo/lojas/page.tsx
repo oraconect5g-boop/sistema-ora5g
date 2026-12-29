@@ -17,7 +17,7 @@ const MATRIZ: readonly (readonly [string, string, string, string, string, string
   ["Ver vendas", "✅ todas", "✅ leitura", "🏬", "👤 + resumo da loja", "❌"],
   ["Ver custo e margem", "✅", "✅", "🏬", "❌", "❌"],
   ["Aprovar desconto acima do limite", "✅", "❌", "🏬 na alçada", "❌", "❌"],
-  ["Aprovar e emitir nota", "✅", "❌", "🏬", "❌", "❌"],
+  ["Confirmar a nota fiscal (o vendedor solicita no caixa)", "✅", "❌", "⏳", "⏳", "❌"],
   ["Conferir caixa", "✅", "❌", "🏬", "❌", "❌"],
   ["Consultar estoque", "✅", "✅", "🏬", "🏬 + outras sem custo", "❌"],
   ["Ajustar estoque / registrar perda", "✅", "❌", "⏳", "⏳", "❌"],

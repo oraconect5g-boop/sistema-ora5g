@@ -1,4 +1,4 @@
-import { PILOTO } from "../../lib/caixa/fundo";
+import { ROTULO_DO_FUNDO } from "../../lib/caixa/fundo";
 import { randomUUID } from "node:crypto";
 
 import { Wallet } from "lucide-react";
@@ -11,8 +11,8 @@ import { MoldeReal } from "../../componentes/MoldeReal";
 import { Aviso, Botao, BotaoLink, Cartao, Selo, TituloPagina } from "../../componentes/ui";
 import { permite } from "../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
-import { resumoDoCaixa } from "../../lib/caixa/resumo";
-import { ERROS_DA_SAIDA, horaDoPedido, lerNomes, lerSaidas, OK_DA_SAIDA } from "../../lib/caixa/saidas";
+import { lerResumoDoCaixa, resumoDoCaixa } from "../../lib/caixa/resumo";
+import { contarSaidasPendentes, ERROS_DA_SAIDA, horaDoPedido, lerNomes, lerSaidas, OK_DA_SAIDA } from "../../lib/caixa/saidas";
 import { centavosDoBanco } from "../../lib/dinheiro";
 import { brl } from "../../lib/formato";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../lib/parametros";
@@ -56,18 +56,16 @@ export default async function Caixa({ searchParams }: { searchParams: Promise<Pa
   if (aberto.error) throw new FalhaDoServico("caixa");
   if (fechados.error || abertosDaLoja.error) throw new FalhaDoServico("caixa_detalhes");
   const outrosAbertos = abertosDaLoja.data.filter((c) => c.operador_id !== usuario.id);
-  const [movimentos, minhas, nomes] = await Promise.all([
-    aberto.data ? supabase.from("caixa_movimentos").select("tipo, meio, valor_centavos").eq("caixa_id", aberto.data.id) : { data: [], error: null },
+  const [resumo, minhas, meusPendentes, nomes] = await Promise.all([
+    aberto.data ? lerResumoDoCaixa(supabase, aberto.data.id) : resumoDoCaixa([]),
     aberto.data ? lerSaidas(supabase, { caixa: aberto.data.id }) : null,
+    aberto.data ? contarSaidasPendentes(supabase, aberto.data.id) : null,
     lerNomes(supabase, [...(paraAutorizar?.estado === "ok" ? paraAutorizar.dados.map((s) => s.pedidaPor) : []), ...fechados.data.map((c) => c.operador_id), ...outrosAbertos.map((c) => c.operador_id)]),
   ]);
-  if (movimentos.error) throw new FalhaDoServico("caixa_detalhes");
-  const { porMeio, naGaveta } = resumoDoCaixa(movimentos.data);
-  const meusPendentes = minhas?.estado === "ok" ? minhas.dados.filter((s) => s.situacao === "pendente").length : 0;
+  const { porMeio, naGaveta } = resumo;
   // Alguém espera no balcão: o quadro de autorizar sobe para o topo.
   const urgente = paraAutorizar?.estado === "ok" && paraAutorizar.dados.some((s) => s.pedidaPor !== usuario.id);
   const quadroDeAutorizar = paraAutorizar && <SaidasParaAutorizar leitura={paraAutorizar} nomes={nomes} usuario={usuario.id} />;
-
   return (
     <MoldeReal sessao={sessao}>
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Caixa"
@@ -82,7 +80,7 @@ export default async function Caixa({ searchParams }: { searchParams: Promise<Pa
         <Cartao titulo="Abrir caixa" icone={Wallet}>
           <form action={abrirCaixa} className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="chave" value={randomUUID()} /><input type="hidden" name="voltar" value="/caixa" />
-            <label className="text-sm font-medium">{unidade === PILOTO ? "Confira e digite o fundo fixo de R$ 100,00" : "Fundo de troco (R$)"}<input name="fundo" inputMode="decimal" required defaultValue={unidade === PILOTO ? "" : "0,00"} className={campo} /></label>
+            <label className="text-sm font-medium">{ROTULO_DO_FUNDO}<input name="fundo" inputMode="decimal" required className={campo} /></label>
             <Botao type="submit">Abrir caixa</Botao>
           </form>
         </Cartao>

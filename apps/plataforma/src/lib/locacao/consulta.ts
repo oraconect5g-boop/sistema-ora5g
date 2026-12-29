@@ -34,6 +34,15 @@ export function lerContratos(dado:unknown){
 }
 export function lerFicha(dado:unknown,contrato:string,gerencia:boolean){
   if(!ehObjeto(dado)||id(dado,"id")!==contrato)throw new RespostaInesperada("locacao_contrato");
+  const estado = situacao(dado);
+  const entregueEm = textoOuNulo(dado, "entregue_em");
+  if ((estado === "ativo" || estado === "encerrado") !== (entregueEm !== null))
+    throw new RespostaInesperada("entregue_em");
+  if (entregueEm !== null) {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(entregueEm) ||
+        !Number.isFinite(Date.parse(entregueEm))) throw new RespostaInesperada("entregue_em");
+    data({ dia: entregueEm.slice(0, 10) }, "dia");
+  }
   const prazo=inteiro(dado,"prazo_meses"),diaVencimento=inteiro(dado,"dia_vencimento"),multa=inteiro(dado,"multa_bp"),juros=inteiro(dado,"juros_mes_bp"),versao=texto(dado,"versao_contrato");
   const mensalidade=valor(dado,"valor_mensal_centavos"),caucao=valor(dado,"caucao_centavos");
   if(prazo<3||prazo>36||diaVencimento<1||diaVencimento>28||multa<0||multa>200||juros<0||juros>100||
@@ -82,7 +91,7 @@ export function lerFicha(dado:unknown,contrato:string,gerencia:boolean){
   });
   if(!gerencia&&(recebimentos.length||restituicoes.length)||new Set(recebimentos.map(r=>r.id)).size!==recebimentos.length||
     new Set(restituicoes.map(r=>r.id)).size!==restituicoes.length)throw new RespostaInesperada("historico_financeiro");
-  return {id:contrato,numero:valor(dado,"numero"),situacao:situacao(dado),cliente:texto(dado,"cliente_nome"),
+  return {id:contrato,numero:valor(dado,"numero"),situacao:estado,entregueEm,cliente:texto(dado,"cliente_nome"),
     aparelho:texto(dado,"variante_nome"),imei:texto(dado,"imei"),mensalidade,caucao,prazo,diaVencimento,multa,juros,versao,modalidade,preco,parcelas,preparacao,recebimentos,restituicoes};
 }
 export type Contratos=ReturnType<typeof lerContratos>;

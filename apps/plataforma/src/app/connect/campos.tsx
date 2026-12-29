@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { centavosDoBanco } from "../../lib/dinheiro";
 import { brl } from "../../lib/formato";
 
@@ -6,7 +7,7 @@ import { brl } from "../../lib/formato";
 // no navegador) usar as mesmas peças. O que vem do banco chega pronto: o plano e os códigos das listas oficiais da Nogle e o
 // serviço pago no caixa já com o texto da opção (montado no servidor, em formularios.tsx).
 
-export const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+export { campo };
 export const rotulo = "block text-sm font-medium";
 
 /**

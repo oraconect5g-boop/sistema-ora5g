@@ -2,12 +2,12 @@
 // devolver"): o cancelamento com estorno e a devolução de um item, de ponta a ponta, no site no ar, num celular de 360 px,
 // com três pessoas da loja de teste.
 //
-// GRAVA de verdade, só na Santa Cândida (teste): o Gerente (teste) abre o caixa com R$ 150,00 de troco (para ter dinheiro
+// GRAVA de verdade, só na Santa Cândida (teste): o Gerente (teste) abre o caixa com o fundo de R$ 100,00 e lança R$ 129,00 de suprimento fictício (para ter dinheiro
 // a devolver). O Vendedor (teste) vende uma capa de proteção (R$ 79,00: R$ 50,00 em dinheiro e R$ 29,00 em Pix direto); o
 // gerente cancela com estorno: os R$ 50,00 saem do caixa dele, o Pix fica como estorno a confirmar, e ele confirma com um
 // comprovante de teste; a capa volta, ele confere (nova, lacrada) e ela volta ao estoque. O vendedor vende duas capas
 // (R$ 158,00 em dinheiro); o gerente devolve uma, com R$ 79,00 em dinheiro do caixa dele, e ela volta ao estoque. No fim, o
-// gerente fecha o caixa contando R$ 21,00, sem diferença, e o Dono (teste) confere (quem fecha não confere o próprio). Nenhum
+// gerente fecha o caixa contando R$ 100,00 (o fundo), sem diferença, e o Dono (teste) confere (quem fecha não confere o próprio). Nenhum
 // dinheiro, Pix ou estorno de verdade: os comprovantes são de teste. O caixa do vendedor fica aberto, com o dinheiro das
 // vendas (o J3-a fecha e confere quando roda).
 //
@@ -17,7 +17,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { arquivoDasContas, noAr } from "./contas-de-teste";
 import {
-  abrirCaixaCom, abrirTelaDoCaixa, cancelarVendaAberta, CAPA, cartao, concluir, conferirCaixa, fecharSemDiferenca, type Forma,
+  abrirCaixaCom, abrirTelaDoCaixa, cancelarVendaAberta, CAPA, cartao, concluir, conferirCaixa, dinheiroNaGaveta, fecharSemDiferenca, type Forma,
   horaDeBrasilia, novaVenda, pagar, pdvComCaixaAberto, porNoCarrinho,
 } from "./pdv-real";
 import { comPessoas, disponivelNaLista, DONO, GERENTE_A, LOJA_A, VENDEDOR } from "./telas-reais";
@@ -57,7 +57,17 @@ test.describe("cancelar e devolver na loja de teste (J3-c)", () => {
         }
       });
 
-      await test.step("o gerente abre o caixa com R$ 150,00 de troco, para ter dinheiro a devolver", () => abrirCaixaCom(g, "150,00"));
+      await test.step("o gerente abre o caixa com o fundo de R$ 100,00 (S3)", () => abrirCaixaCom(g, "100,00"));
+
+      await test.step("lança R$ 129,00 de suprimento fictício, para ter dinheiro a devolver sem tocar no fundo", async () => {
+        const quadro = cartao(g, "Suprimento ou sangria");
+        await quadro.getByLabel("Tipo").selectOption("suprimento");
+        await quadro.getByLabel("Valor (R$)").fill("129,00");
+        await quadro.getByLabel("Motivo").fill(`${MARCA}: suprimento fictício para as devoluções`);
+        await quadro.getByRole("button", { name: "Lançar" }).click();
+        await expect(g.getByText("Suprimento lançado.")).toBeVisible();
+        expect(await dinheiroNaGaveta(g)).toBe("229,00");
+      });
 
       const antes = await test.step(`a loja tem pelo menos duas ${CAPA.nome} livres`, async () => {
         const n = await disponivelNaLista(v, CAPA.sku);
@@ -119,10 +129,10 @@ test.describe("cancelar e devolver na loja de teste (J3-c)", () => {
         expect(await disponivelNaLista(v, CAPA.sku), "vendeu duas e voltou uma").toBe(antes - 1);
       });
 
-      await test.step("o gerente fecha o caixa contando R$ 21,00, sem diferença, e o dono confere", async () => {
+      await test.step("o gerente fecha o caixa contando R$ 100,00 (o fundo), sem diferença, e o dono confere", async () => {
         await abrirTelaDoCaixa(g);
         const marca = `${MARCA}: fecha o caixa da prova (${vez})`;
-        expect(await fecharSemDiferenca(g, marca), "R$ 150,00 de troco, menos R$ 50,00 e R$ 79,00 devolvidos").toBe("21,00");
+        expect(await fecharSemDiferenca(g, marca), "R$ 100,00 de fundo e R$ 129,00 de suprimento, menos R$ 50,00 e R$ 79,00 devolvidos").toBe("100,00");
         await conferirCaixa(d, marca, `${MARCA}: conferido`);
       });
     });

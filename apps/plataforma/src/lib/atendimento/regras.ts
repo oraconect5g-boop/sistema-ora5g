@@ -2,6 +2,8 @@
 // os nomes, os erros do banco em português e a leitura dos formulários. Quem decide é o banco (a loja do turno, a janela
 // de 24 horas, o consentimento, os limites e a história); aqui só se traduz e se confere o formato antes de mandar.
 
+import { AVISO_FUNIL_PAUSADO } from "../crm/regras";
+
 export const FILTROS = {
   padrao: "Para atender", minhas: "Minhas", sem_dono: "Sem dono", loja: "Da loja", sem_loja: "Sem loja", encerradas: "Encerradas",
 } as const;
@@ -30,6 +32,7 @@ export const EVENTOS_DA_CONVERSA: Record<string, string> = {
 };
 
 export const ERROS_DO_ATENDIMENTO = {
+  funil_pausado: AVISO_FUNIL_PAUSADO,
   permissao: "Seu papel não pode fazer isso nesta conversa ou nesta loja.",
   nao_encontrada: "Conversa, modelo ou cliente não encontrado (ou de outra loja).",
   janela: "A janela de 24 horas está fechada: o cliente não escreveu nas últimas 24 horas. Use um modelo aprovado.",

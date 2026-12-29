@@ -360,7 +360,7 @@ export function PainelDasLojas({ vendas, cadastro, turno, aqui, enderecoDaLoja, 
   regioes?: RegioesDoPainel;
 }) {
   const cartao = doVendedor
-    ? { titulo: "Onde vendi", subtitulo: "As suas vendas, por loja em que foram feitas" }
+    ? { titulo: "Minhas vendas nesta loja", subtitulo: "As suas vendas na loja do turno" }
     : { titulo: "Desempenho das lojas", subtitulo: "Vendido por loja em que a venda foi feita" };
   if (vendas.estado !== "ok") return <Cartao {...cartao}><EstadoDoPainel estado={vendas.estado} fonte="vendas" tentarDeNovo={aqui} /></Cartao>;
 

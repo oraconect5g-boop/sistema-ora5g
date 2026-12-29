@@ -155,6 +155,13 @@ describe("o comprovante em poucas rodadas (VEL-i)", () => {
     expect(primeira).toEqual(expect.arrayContaining(["vendas", "venda_itens", "venda_pagamentos", "notas_pedidos", "venda_devolucoes", "estornos_externos", "venda_retornos"]));
   });
 
+  it("achado 7 (27/12): a venda própria de outra loja não abre na loja do turno; quem vê a rede (venda.ver_todas) abre", async () => {
+    cenario.tabelas.vendas = [venda({ unidade_id: "00000000-0000-4000-8000-0000000000b2" })];
+    await expect(comprovante()).rejects.toThrow("não encontrada");
+    cenario.permissoes.add("venda.ver_todas");
+    expect(await comprovante()).toContain("Venda nº 61");
+  });
+
   it("mostra atalhos do comprovante para o PDV e o meu caixa, sem sugerir o caixa de colega", async () => {
     cenario.permissoes.add("caixa.abrir");
     const meu = await comprovante();

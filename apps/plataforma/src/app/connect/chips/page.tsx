@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { randomUUID } from "node:crypto";
 
 import { ArrowRightLeft, Cpu, Search, Store, TriangleAlert } from "lucide-react";
@@ -26,7 +27,7 @@ export const dynamic = "force-dynamic";
 const LIMITE_DA_LISTA = 300;
 /** Quantos chips para conferir a tela lista (CONNECT-f). */
 const LIMITE_DAS_DIVERGENCIAS = 100;
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const quando = (iso: string) =>
   new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", " às");
 const diaDoRepasse = (texto: string | null) => (texto && /^\d{4}-\d{2}-\d{2}/.test(texto) ? texto.slice(0, 10).split("-").reverse().join("/") : null);
@@ -142,7 +143,7 @@ export default async function ChipsDaNogle({ searchParams }: { searchParams: Pro
       {ok === "ligacao" && <Aviso tom="sucesso" className="mt-4">Ligação salva: fica na auditoria.</Aviso>}
       {ok === "transferencia" && (
         <Aviso tom="sucesso" className="mt-4">
-          {`Pedido ${numeroPedido && /^\d+$/.test(numeroPedido) ? `nº ${numeroPedido} ` : ""}registrado: o servidor envia à Nogle em até 1 minuto, uma vez, e confirma pelo estoque do PDV.`}
+          {`Pedido ${numeroPedido && /^\d+$/.test(numeroPedido) ? `nº ${numeroPedido} ` : ""}registrado na fila do servidor. A confirmação vem pelo estoque do PDV, depois da resposta da Nogle.`}
         </Aviso>
       )}
       {ok === "cancelada" && <Aviso tom="sucesso" className="mt-4">Pedido cancelado: fica na auditoria.</Aviso>}

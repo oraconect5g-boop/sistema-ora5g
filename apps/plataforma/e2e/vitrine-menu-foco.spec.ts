@@ -52,3 +52,27 @@ test("com o menu aberto, Tab e Shift+Tab ficam no topo e no menu, e o Esc devolv
     await expect(page.locator(seletor).first(), seletor).toBeFocused();
   }
 });
+
+// T1 (A35): Enter e Escape na mesma tarefa, antes dos dois quadros da abertura; e dois toques seguidos. O menu fecha e não
+// reabre depois, o resto da página volta a aceitar o foco.
+test("Escape ou segundo toque logo depois de abrir fecham o menu sem reabrir", async ({ page }) => {
+  test.skip(test.info().project.name !== "celular-360", "o menu de tela cheia só existe no celular");
+  await page.goto("/");
+  await expect(page.locator(".ora-site")).toHaveClass(/ora-vivo/);
+  const botao = page.locator(".nav__menu");
+  const menu = page.locator("#menu-vitrine");
+  for (const fechar of ["Escape", "toque"] as const) {
+    await page.evaluate((modo) => {
+      const b = document.querySelector<HTMLButtonElement>(".nav__menu");
+      b?.click();
+      if (modo === "Escape") document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      else b?.click();
+    }, fechar);
+    await page.waitForTimeout(600); // passa dos dois quadros e do tempo de esconder
+    await expect(botao, fechar).toHaveAttribute("aria-expanded", "false");
+    await expect(menu, fechar).not.toHaveClass(/is-aberto/);
+    await expect(menu, fechar).toBeHidden();
+    await page.locator(".pular").first().focus();
+    await expect(page.locator(".pular").first(), fechar).toBeFocused();
+  }
+});

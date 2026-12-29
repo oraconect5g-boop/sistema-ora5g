@@ -17,7 +17,7 @@ export type LojasNosCanais = {
   taxas: number; conciliado: number;
   /** A margem bruta (itens com custo gravado); nula sem a leitura do custo. */
   margem: number | null;
-  /** Das vendas das lojas, as que vieram de reserva do site (já dentro da receita das lojas). */
+  /** Das reservas do site CRIADAS no período, as que viraram venda concluída (a venda conta na receita das lojas pela data dela). */
   doSite: { vendas: number; valor: number } | null;
 };
 export type MarketplaceNosCanais = { canal: CanalDoMarketplace; nome: string; pedidos: number; bruto: number; taxas: number; liquido: number; lucro: number; semCusto: number };

@@ -19,6 +19,8 @@ export const ERROS_DO_INVENTARIO = {
   mesma_pessoa: "Quem abriu, contou ou enviou o inventário não decide: outra pessoa com permissão de ajuste decide.",
   mudou: "O estoque de algum item mudou desde a contagem e não comporta o ajuste: abra outro inventário e conte de novo.",
   loja_inativa: "Loja inativa.",
+  // 27/12 (achado 2): um inventário aberto por loja e item.
+  outro_aberto: "Já há um inventário aberto nesta loja com algum destes itens: termine ou cancele aquele antes.",
   permissao: "Sem permissão para esta etapa do inventário.",
   falha: "Não deu para gravar agora. Tente de novo em instantes.",
 } as const;
@@ -31,6 +33,7 @@ export function erroDoInventario(erro: { code?: string; message?: string } | nul
   if (codigo === "OR025") return "mesma_pessoa";
   if (codigo === "OR001") return "mudou";
   if (codigo === "OR019") return "loja_inativa";
+  if (codigo === "55000") return "outro_aberto";
   if (codigo === "22023") {
     const regras: [string, ErroDoInventario][] = [
       ["informe o motivo", "motivo"], ["descreva", "descricao"], ["itens para contar", "itens"], ["algum item", "itens"],

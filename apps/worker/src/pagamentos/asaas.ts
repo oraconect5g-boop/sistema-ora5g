@@ -6,7 +6,7 @@
 // ONLINE-005 (lida em 04/12/2026, https://docs.asaas.com/reference/estornar-cobranca): o estorno da cobrança
 // (POST /payments/{id}/refund), o da desistência do pedido pago pelo site (ADR-032).
 // Valores em reais com centavos na Asaas; em centavos inteiros aqui. A chave nunca vai para o log nem para mensagem de erro.
-import { avaliarPix, type CarteiraPix, type ParcelaPix } from "@ora5g/dominio/pix-automatico";
+import { avaliarPix, EVENTOS_DE_AUTORIZACAO_PIX, EVENTOS_DE_INSTRUCAO_PIX, type CarteiraPix, type ParcelaPix } from "@ora5g/dominio/pix-automatico";
 import type { RespostaHttp, Transporte } from "../connect/transporte.ts";
 
 export const ENDERECOS_DA_ASAAS = { sandbox: "https://api-sandbox.asaas.com/v3", producao: "https://api.asaas.com/v3" } as const;
@@ -156,8 +156,34 @@ const cartaoDe = (x: Record<string, unknown>) => {
 export type ConsultaDoCartao =
   | { situacao: "pago" | "estornado"; id_no_provedor: string; valor_centavos: number; cartao_final: string | null; cartao_bandeira: string | null }
   | { situacao: "nenhum" | "desconhecida" };
-/** PAY-015b: até 5 páginas de 100 cobranças de cartão por leitura; passou disso, a leitura falha (pela metade esconderia o pago). */
+/**
+ * PAY-015b: até 5 páginas de 100 por leitura (as cobranças de cartão e a procura do link); passou disso, a leitura falha
+ * (pela metade esconderia o pago, ou o link já criado).
+ */
 export const PAGINAS_DE_COBRANCAS = 5;
+
+/**
+ * A página de uma lista da Asaas lida inteira (PAY-015b): hasMore booleano, totalCount inteiro e estável entre as páginas,
+ * offset e limit iguais aos pedidos quando vierem, e a cobertura exata (cheia enquanto há mais; nada além do total).
+ */
+function paginaInteira(c: Record<string, unknown>, quantos: number, offset: number, limite: number, total: number | undefined): boolean {
+  return typeof c.hasMore === "boolean" && typeof c.totalCount === "number" &&
+    Number.isSafeInteger(c.totalCount) && c.totalCount >= 0 &&
+    (total === undefined || total === c.totalCount) &&
+    (c.offset === undefined || c.offset === offset) && (c.limit === undefined || c.limit === limite) &&
+    quantos <= limite && offset + quantos <= c.totalCount &&
+    c.hasMore === (offset + quantos < c.totalCount) &&
+    (!c.hasMore || quantos === limite);
+}
+
+/**
+ * O motivo que fica na fila quando a procura do link não deixa criar (nenhum dos dois cria outro link). O banco guarda até
+ * 120 caracteres (left(..., 120) nas três funções de criação falha).
+ */
+export const MOTIVO_DA_PROCURA = {
+  falha: "a consulta do link na Asaas ficou inconclusiva (sem resposta, lista incompleta ou fora da forma)",
+  ambiguo: "a procura achou um link apagado, inativo, fora da forma ou mais de um: conferir na Asaas",
+} as const;
 const COPIA_E_COLA = /^[ -~]{20,600}$/;
 const BASE64 = /^[A-Za-z0-9+/=]+$/;
 
@@ -197,6 +223,17 @@ function conferirAutorizacao(r:RespostaHttp,p:ContratoPix,id?:string):RetornoPix
     ...(typeof tx==="string"&&ID.test(tx)?{conciliacao:tx}:{})};
 }
 
+// Códigos documentados em docs.asaas.com/docs/motivos-de-recusa. Texto livre fica no provedor.
+const MOTIVOS_DE_RECUSA_PIX = new Set([
+  "PAYMENT_OVERDUE", "EXTERNAL_INSTITUTION_ERROR", "ACCOUNT_CLOSED", "ACCOUNT_BLOCKED",
+  "SAME_INSTITUTION_ERROR", "MAXIMUM_AMOUNT_EXCEEDED", "AMOUNT_MISMATCH", "RECEIVER_CPF_CNPJ_MISMATCH",
+  "PAYER_CPF_CNPJ_MISMATCH", "PARTICIPANT_NOT_REGISTERED", "DUE_DATE_MISMATCH", "POST_DUE_DATE_ATTEMPT_NOT_ALLOWED",
+  "RECEIVED_TOO_EARLY", "RECEIVED_TOO_LATE", "OTHER", "OUT_OF_TIME_FRAME_FOR_RETRY",
+  "INVALID_RECURRING_PAYMENT_ID", "RECURRING_PAYMENT_NOT_CONFIRMED", "PAYMENT_ALREADY_SCHEDULED", "PAYMENT_ALREADY_DONE",
+  "PAYMENT_INSTRUCTION_WITHOUT_AUTHORIZATION", "EXCEEDED_MAXIMUM_RETRY_ATTEMPTS", "PARTICIPANT_ISPB_INVALID", "INVALID_CUSTOMER_CPF_CNPJ",
+  "INCORRECT_CUSTOMER_CPF_CNPJ",
+]);
+
 export class ClienteAsaas {
   private readonly transporte: Transporte;
   private readonly chave: string;
@@ -208,6 +245,37 @@ export class ClienteAsaas {
 
   private pedir(metodo: "GET" | "POST" | "PUT" | "DELETE", caminho: string, corpo?: unknown) {
     return this.transporte({ metodo, caminho, corpo, cabecalhos: { access_token: this.chave, "User-Agent": AGENTE } });
+  }
+
+  async contaDoPix(): Promise<string | null> {
+    const r = await this.pedir("GET", "/myAccount/status/");
+    const conta = corpoDe(r)?.id;
+    return r.tipo === "resposta" && r.status === 200 && typeof conta === "string" && ID.test(conta) ? conta : null;
+  }
+
+  async instrucaoPix(id: string) {
+    if (!ID.test(id)) return null;
+    const resposta = await this.pedir("GET", "/pix/automatic/paymentInstructions/" + id);
+    const i = corpoDe(resposta);
+    if (resposta.tipo !== "resposta" || resposta.status !== 200 || i?.id !== id || !ehObjeto(i.authorization)) return null;
+    const estados = ["AWAITING_REQUEST", "SCHEDULED", "REFUSED", "CANCELLED", "DONE"];
+    if (typeof i.status !== "string" || !estados.includes(i.status) || typeof i.paymentId !== "string" ||
+      !/^pay_[A-Za-z0-9_-]{1,76}$/.test(i.paymentId) || typeof i.authorization.id !== "string" || !ID.test(i.authorization.id) ||
+      typeof i.dueDate !== "string" || !DIA.test(i.dueDate) || !Number.isFinite(Date.parse(i.dueDate)) ||
+      new Date(i.dueDate).toISOString().slice(0, 10) !== i.dueDate) return null;
+    const cliente = i.authorization.customerId;
+    if (cliente != null && (typeof cliente !== "string" || !/^cus_[A-Za-z0-9_-]{1,76}$/.test(cliente))) return null;
+    if (i.purpose != null && i.purpose !== "SCHEDULE" && i.purpose !== "RETRY_AFTER_DUE_DATE") return null;
+    // Instruções originais podem omitir o contador ou usar zero. Um número de retentativa exige sua finalidade.
+    if (i.purpose !== "RETRY_AFTER_DUE_DATE" && i.retryAttempt != null && i.retryAttempt !== 0) return null;
+    const retentativa = i.purpose === "RETRY_AFTER_DUE_DATE" ? i.retryAttempt : null;
+    if (i.purpose === "RETRY_AFTER_DUE_DATE" &&
+      (typeof retentativa !== "number" || !Number.isInteger(retentativa) || retentativa < 1 || retentativa > 3)) return null;
+    const motivo = i.refusalReason;
+    const codigo = typeof motivo === "string" && MOTIVOS_DE_RECUSA_PIX.has(motivo) ? motivo : null;
+    return { id, autorizacao: i.authorization.id, cobranca: i.paymentId, cliente: cliente ?? null,
+      data: i.dueDate, estado: i.status, retentativa: typeof retentativa === "number" ? retentativa : null,
+      motivo: i.status === "REFUSED" ? codigo : null };
   }
 
   async documentoPix(cliente:string) {
@@ -236,12 +304,18 @@ export class ClienteAsaas {
       transacao:typeof c.pixTransaction==="string"&&ID.test(c.pixTransaction)?c.pixTransaction:null};
   }
 
-  async conciliacaoPixInicial(id:string) {
-    if(!ID.test(id))return null;
-    const r=await this.pedir("GET","/pix/transactions/"+id);
-    const c=corpoDe(r);
-    return r.tipo==="resposta"&&r.status===200&&c?.id===id&&typeof c.conciliationIdentifier==="string"&&
-      ID.test(c.conciliationIdentifier)?c.conciliationIdentifier:null;
+  async conciliacaoPixInicial(transacao: string, pagamento: string): Promise<string | null> {
+    if (!ID.test(transacao)) return null;
+    const resposta = await this.pedir("GET", "/pix/transactions/" + transacao);
+    const dados = corpoDe(resposta);
+    if (resposta.tipo !== "resposta" || resposta.status !== 200 || dados?.id !== transacao) return null;
+    if (dados.payment != null && dados.payment !== pagamento) return null;
+
+    const naTransacao = dados.conciliationIdentifier;
+    const noQr = ehObjeto(dados.qrCode) ? dados.qrCode.conciliationIdentifier : null;
+    if (naTransacao != null && noQr != null && naTransacao !== noQr) return null;
+    const identificador = naTransacao ?? noQr;
+    return typeof identificador === "string" && ID.test(identificador) ? identificador : null;
   }
 
   // A fila deve reservar uma única tentativa em transação antes do envio.
@@ -308,16 +382,40 @@ export class ClienteAsaas {
     return { tipo: "criado", link: { id: c.id, url: c.url } };
   }
 
-  /** O link de um pagamento nosso, pelo externalReference (depois de um resultado desconhecido). Nulo: a Asaas não tem. */
-  async procurarLink(referencia: string): Promise<LinkDaAsaas | null | "falha"> {
-    const r = await this.pedir("GET", `/paymentLinks?externalReference=${encodeURIComponent(referencia)}&limit=10`);
-    const c = corpoDe(r);
-    if (r.tipo !== "resposta" || r.status !== 200 || !c || !Array.isArray(c.data)) return "falha";
-    for (const item of c.data as Record<string, unknown>[]) {
-      if (item && item.externalReference === referencia && item.deleted !== true && typeof item.id === "string" && ID.test(item.id)
-        && typeof item.url === "string" && URL_SEGURA.test(item.url)) return { id: item.id, url: item.url };
+  /**
+   * O link de um pagamento nosso, pelo externalReference (depois de um resultado desconhecido), lido inteiro como as cobranças
+   * de cartão: GET /paymentLinks com includeDeleted (o apagado também aparece), página por página, com o envelope conferido
+   * (paginaInteira) e IDs únicos. Nulo só quando a leitura completa prova que não há link com a referência EXATA. Um só,
+   * ativo, não apagado e na forma: é ele. Um exato apagado, inativo ou fora da forma, ou mais de um: "ambiguo". Qualquer
+   * lacuna da leitura (HTTP, página fora da forma, ID repetido, referência ausente ou fora da forma, mais de 5 páginas):
+   * "falha". Nos dois, nada de criar outro.
+   */
+  async procurarLink(referencia: string): Promise<LinkDaAsaas | null | "falha" | "ambiguo"> {
+    const vistos = new Set<string>();
+    const exatos: Record<string, unknown>[] = [];
+    let total: number | undefined;
+    const limite = 100;
+    for (let pagina = 0; pagina < PAGINAS_DE_COBRANCAS; pagina++) {
+      const offset = pagina * limite;
+      const r = await this.pedir("GET", `/paymentLinks?externalReference=${encodeURIComponent(referencia)}&includeDeleted=true&limit=${limite}&offset=${offset}`);
+      const c = corpoDe(r);
+      if (r.tipo !== "resposta" || r.status !== 200 || !c || !Array.isArray(c.data) || !paginaInteira(c, c.data.length, offset, limite, total)) return "falha";
+      total = c.totalCount as number;
+      for (const item of c.data as unknown[]) {
+        if (!ehObjeto(item) || typeof item.id !== "string" || !ID.test(item.id) || vistos.has(item.id)) return "falha";
+        // A referência é texto na resposta da Asaas: ausente, nula, vazia (ou só espaços) ou de outro tipo não vira "de outro pedido".
+        if (typeof item.externalReference !== "string" || item.externalReference.trim() === "") return "falha";
+        vistos.add(item.id);
+        if (item.externalReference === referencia) exatos.push(item);
+      }
+      if (c.hasMore) continue;
+      if (vistos.size !== total) return "falha";
+      const [unico] = exatos;
+      if (!unico) return null;
+      if (exatos.length > 1 || unico.deleted !== false || unico.active !== true || typeof unico.url !== "string" || !URL_SEGURA.test(unico.url)) return "ambiguo";
+      return { id: unico.id as string, url: unico.url };
     }
-    return null;
+    return "falha";
   }
 
   /** Desativa o link (o pedido cancelado ou vencido sem pagamento). O link que a Asaas não acha conta como desativado. */
@@ -440,23 +538,37 @@ export class ClienteAsaas {
    * PAY-015b: as cobranças de cartão criadas desde o dia (GET /payments com billingType=CREDIT_CARD e dateCreated[ge]), página
    * por página, só as que vieram de um link (a Asaas não tem a consulta das cobranças de um link: o caixa acha a do link pelo
    * paymentLink). A cobrança removida não conta. O dia no formato das datas da Asaas (AAAA-MM-DD; a confirmar no sandbox).
+   * Como no Pix (cobrancasDoQr), só vale a leitura completa: o envelope de cada página (hasMore, totalCount estável, offset
+   * e limit quando vierem) bate com a cobertura exata; os IDs são únicos; cada cobrança traz o paymentLink (null é a de
+   * fora de link; ausente ou fora da forma, falha). Qualquer lacuna é "falha": nada de ausência por leitura parcial.
    */
   async cobrancasDeCartaoDesde(dia: string): Promise<CobrancaDeCartao[] | "falha"> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return "falha";
     const todas: CobrancaDeCartao[] = [];
+    const vistos = new Set<string>();
+    let total: number | undefined;
+    const limite = 100;
     for (let pagina = 0; pagina < PAGINAS_DE_COBRANCAS; pagina++) {
-      const r = await this.pedir("GET", `/payments?billingType=CREDIT_CARD&dateCreated%5Bge%5D=${dia}&limit=100&offset=${pagina * 100}`);
+      const offset = pagina * limite;
+      const r = await this.pedir("GET", `/payments?billingType=CREDIT_CARD&dateCreated%5Bge%5D=${dia}&limit=${limite}&offset=${offset}`);
       const c = corpoDe(r);
-      if (r.tipo !== "resposta" || r.status !== 200 || !c || !Array.isArray(c.data)) return "falha";
-      for (const x of c.data as Record<string, unknown>[]) {
-        if (!x || x.deleted === true || typeof x.id !== "string" || !ID.test(x.id) || typeof x.paymentLink !== "string" || !ID.test(x.paymentLink)) continue;
+      if (r.tipo !== "resposta" || r.status !== 200 || !c || !Array.isArray(c.data) || !paginaInteira(c, c.data.length, offset, limite, total)) return "falha";
+      total = c.totalCount as number;
+      for (const item of c.data as unknown[]) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) return "falha";
+        const x = item as Record<string, unknown>;
+        if (typeof x.id !== "string" || !ID.test(x.id) || vistos.has(x.id) || !Object.hasOwn(x, "paymentLink")) return "falha";
+        if (x.paymentLink !== null && (typeof x.paymentLink !== "string" || !ID.test(x.paymentLink))) return "falha";
+        vistos.add(x.id);
+        // a removida e a de fora de link (paymentLink null) contam na cobertura, mas não entram
+        if (x.deleted === true || typeof x.paymentLink !== "string") continue;
         todas.push({
           id: x.id, link: x.paymentLink, situacao: typeof x.status === "string" ? situacaoDaAsaas(x.status, false, x) : "desconhecida",
           valor_centavos: centavosDe(x.value), ...cartaoDe(x),
           assinatura: typeof x.subscription === "string" && ID.test(x.subscription) ? x.subscription : null,
         });
       }
-      if (c.hasMore !== true) return todas;
+      if (!c.hasMore) return vistos.size === total ? todas : "falha";
     }
     return "falha";
   }
@@ -524,11 +636,22 @@ export class ClienteAsaas {
     return r.tipo === "resposta" && (r.status === 200 || r.status === 404);
   }
 
+  async eventosPixInscritos(id: string, url: string): Promise<boolean | "faltam_instrucoes"> {
+    if (!ID.test(id)) return false;
+    const r = await this.pedir("GET", "/webhooks/" + id);
+    const dados = corpoDe(r);
+    if (r.tipo !== "resposta" || r.status !== 200 || dados?.id !== id || dados.url !== url ||
+      dados.enabled !== true || dados.interrupted !== false || !Array.isArray(dados.events)) return false;
+    const eventos = new Set<unknown>(dados.events);
+    if (![...EVENTOS_DO_AVISO, ...EVENTOS_DE_AUTORIZACAO_PIX].every(nome => eventos.has(nome))) return false;
+    return EVENTOS_DE_INSTRUCAO_PIX.every(nome => eventos.has(nome)) || "faltam_instrucoes";
+  }
+
   /** Registra o aviso (webhook) com o token que o worker gerou; a Asaas o manda no cabeçalho asaas-access-token. */
-  async registrarAviso(p: { url: string; token: string; email: string }): Promise<{ id: string } | { falha: string }> {
+  async registrarAviso(p: { url: string; token: string; email: string; autorizacoesPix?: boolean }): Promise<{ id: string } | { falha: string }> {
     const r = await this.pedir("POST", "/webhooks", {
       name: "Ora 5G: pagamentos do site", url: p.url, email: p.email, enabled: true, interrupted: false, apiVersion: 3,
-      authToken: p.token, sendType: "SEQUENTIALLY", events: EVENTOS_DO_AVISO,
+      authToken: p.token, sendType: "SEQUENTIALLY", events: p.autorizacoesPix ? [...EVENTOS_DO_AVISO, ...EVENTOS_DE_AUTORIZACAO_PIX, ...EVENTOS_DE_INSTRUCAO_PIX] : EVENTOS_DO_AVISO,
     });
     if (r.tipo === "falha") return { falha: r.motivo };
     const c = corpoDe(r);

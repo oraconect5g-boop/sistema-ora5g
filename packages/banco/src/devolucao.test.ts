@@ -377,6 +377,101 @@ describe("o avariado vai para o DEFEITOS (ORA-INV-010)", () => {
     expect(await estoque(ids.lojaA, cat.capa)).toEqual({ quantidade: antes.quantidade + 1, reservado: antes.reservado });
   });
 
+  // Achado 1 da auditoria Codex de c6393a16 (27/12): a transferência da devolução avariada, cancelada ou recusada, repõe a
+  // quarentena na loja; a proveniência é a relação privada gravada pela devolução, não a chave.
+  const transferenciaDe = async (devolucao: string) => (await db.query<{ id: string; reserva_id: string | null }>(
+    "select id, reserva_id from public.transferencias where chave like $1", [`devolucao:${devolucao}:avariado:%`])).rows[0];
+  const quarentenas = async (unidade: string, variante: string) => Number((await db.query<{ n: string }>(
+    "select count(*) as n from public.estoque_reservas where unidade_id = $1 and variante_id = $2 and origem = 'avaria' and situacao = 'ativa'", [unidade, variante])).rows[0]?.n);
+  const livroEReembolso = async (devolucao: string) => JSON.stringify([
+    (await db.query("select count(*) as n, coalesce(sum(quantidade), 0) as q from public.estoque_movimentos")).rows,
+    (await db.query("select meio, valor_centavos from public.venda_devolucao_reembolsos where devolucao_id = $1 order by meio", [devolucao])).rows,
+  ]);
+
+  it("capa avariada: a origem recusa a transferência e a capa volta à quarentena (uma vez); liberar a reserva direto é recusado; livro e reembolso iguais", async () => {
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    await abrirCaixa(ana);
+    const venda = await novaVenda(ana);
+    const capa = await adicionar(ana, venda, cat.capa, null, 2);
+    await concluir(ana, venda, [{ meio: "dinheiro", valor: 15_800 }]);
+    const antes = await estoque(ids.lojaA, cat.capa);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    await abrirCaixa(dono, 50_000);
+    const feita = await devolver(dono, venda, [{ item: capa, quantidade: 2, condicao: "avariado" }], [{ meio: "dinheiro", valor: 15_800 }]);
+    const t = await transferenciaDe(feita.devolucao);
+    expect(Number((await db.query<{ n: string }>("select count(*) as n from privado.avarias_da_devolucao where transferencia_id = $1", [t?.id])).rows[0]?.n)).toBe(1);
+    expect(await errou(dono, "select public.liberar_reserva($1)", [t?.reserva_id])).toBe("42501");
+    const provas = await livroEReembolso(feita.devolucao);
+    expect(await valor(dono, "select public.transferencia_encerrar($1, 'recusada', 'Avaria fica na loja por ora') as v", [t?.id])).toBe("recusada");
+    expect(await valor(dono, "select public.transferencia_encerrar($1, 'recusada', 'Avaria fica na loja por ora') as v", [t?.id])).toBe("recusada");
+    expect(await estoque(ids.lojaA, cat.capa)).toEqual({ quantidade: antes.quantidade + 2, reservado: antes.reservado + 2 });
+    expect(await quarentenas(ids.lojaA, cat.capa)).toBe(1);
+    expect(await livroEReembolso(feita.devolucao)).toBe(provas);
+    const outra = await novaVenda(ana);
+    expect(await errou(ana, "select public.adicionar_item($1, $2, null, $3, $4)", [outra, cat.capa, antes.quantidade - antes.reservado + 1, chave("item")])).toBe("OR001");
+    expect(await divergencias()).toEqual([]);
+  });
+
+  it("aparelho avariado: cancelada a transferência já separada, o IMEI volta à quarentena e a venda dele dá OR002", async () => {
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    await abrirCaixa(ana);
+    const venda = await novaVenda(ana);
+    const aparelho = await adicionar(ana, venda, cat.aparelho, itens.a1);
+    await concluir(ana, venda, [{ meio: "dinheiro", valor: 149_900 }]);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    await abrirCaixa(dono, 200_000);
+    const imei = (await db.query<{ imei: string }>("select imei from public.itens_serializados where id = $1", [itens.a1])).rows[0]?.imei;
+    const feita = await devolver(dono, venda, [{ item: aparelho, condicao: "avariado", identificador: imei }], [{ meio: "dinheiro", valor: 149_900 }]);
+    const t = await transferenciaDe(feita.devolucao);
+    const provas = await livroEReembolso(feita.devolucao);
+    expect(await valor(dono, "select public.transferencia_encerrar($1, 'cancelada', 'Vai pela decisão da gerência') as v", [t?.id])).toBe("cancelada");
+    expect((await db.query("select situacao, condicao from public.itens_serializados where id = $1", [itens.a1])).rows).toEqual([{ situacao: "reservado", condicao: "avariado" }]);
+    expect(await quarentenas(ids.lojaA, cat.aparelho)).toBe(1);
+    expect(await livroEReembolso(feita.devolucao)).toBe(provas);
+    const outra = await novaVenda(ana);
+    expect(await errou(ana, "select public.adicionar_item($1, $2, $3, 1, $4)", [outra, cat.aparelho, itens.a1, chave("item")])).toBe("OR002");
+    expect(await divergencias()).toEqual([]);
+  });
+
+  it("chave forjada com IDs de uma devolução real (item seminovo) não cria quarentena; a relação privada é fechada", async () => {
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    await abrirCaixa(ana);
+    const venda = await novaVenda(ana);
+    const capa = await adicionar(ana, venda, cat.capa, null, 1);
+    await concluir(ana, venda, [{ meio: "dinheiro", valor: 7_900 }]);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    await abrirCaixa(dono, 50_000);
+    const feita = await devolver(dono, venda, [{ item: capa, condicao: "seminovo" }], [{ meio: "dinheiro", valor: 7_900 }]);
+    const antes = await estoque(ids.lojaA, cat.capa);
+    const forjada = await valor<string>(dono, "select public.transferencia_solicitar($1, $2, $3, 1, 'Forjada para teste', $4) as v",
+      [ids.lojaA, DEFEITOS, cat.capa, `devolucao:${feita.devolucao}:avariado:${capa}`]);
+    expect(await valor(dono, "select public.transferencia_encerrar($1, 'cancelada', 'Teste da chave forjada') as v", [forjada])).toBe("cancelada");
+    expect(await estoque(ids.lojaA, cat.capa)).toEqual(antes);
+    expect(await quarentenas(ids.lojaA, cat.capa)).toBe(0);
+    expect(Number((await db.query<{ n: string }>("select count(*) as n from privado.avarias_da_devolucao where transferencia_id = $1", [forjada])).rows[0]?.n)).toBe(0);
+    expect(await errou(dono, "select * from privado.avarias_da_devolucao")).toBe("42501");
+    expect(await errou(dono, "insert into privado.avarias_da_devolucao (transferencia_id, devolucao_item_id) values ($1, 1)", [forjada])).toBe("42501");
+  });
+
+  it("reversão da proveniência: com vínculo gravado recusa (55000); vazia, volta os textos vigentes e tira a relação", async () => {
+    const REV = "20261227011000_avaria_da_devolucao_rebloqueada.sql";
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    await abrirCaixa(ana);
+    const venda = await novaVenda(ana);
+    const capa = await adicionar(ana, venda, cat.capa, null, 1);
+    await concluir(ana, venda, [{ meio: "dinheiro", valor: 7_900 }]);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    await abrirCaixa(dono, 50_000);
+    await devolver(dono, venda, [{ item: capa, condicao: "avariado" }], [{ meio: "dinheiro", valor: 7_900 }]);
+    expect(await erroDe(() => db.exec(reversao(REV)))).toBe("55000");
+    expect((await db.query<{ t: string | null }>("select to_regclass('privado.avarias_da_devolucao')::text as t")).rows[0]?.t).toBe("privado.avarias_da_devolucao");
+    // Só para provar o caminho vazio neste banco de teste (na vida real, a decisão vem antes).
+    await db.exec("delete from privado.avarias_da_devolucao");
+    expect(await erroDe(() => db.exec(reversao(REV)))).toBeNull();
+    expect((await db.query<{ t: string | null }>("select to_regclass('privado.avarias_da_devolucao')::text as t")).rows[0]?.t).toBeNull();
+    expect((await db.query<{ src: string }>("select prosrc as src from pg_proc where proname = 'liberar_reserva'")).rows[0]?.src).not.toContain("avarias_da_devolucao");
+  });
+
   it("a reversão da migration volta ao de antes: o avariado volta ao disponível, sem transferência", async () => {
     await db.exec(reversao("20261218101628_avariado_vai_para_defeitos.sql"));
     const ana = await naLoja(ids.vendedorA, ids.lojaA);

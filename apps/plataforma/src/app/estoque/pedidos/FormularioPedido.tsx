@@ -1,5 +1,6 @@
 "use client";
 
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
@@ -11,7 +12,7 @@ import { criarPedido } from "./acoes";
 // O pedido novo (lote INV-009a): o fornecedor, a referência, a previsão, a observação e os itens (a busca é a mesma da
 // entrada de mercadoria). As linhas vão para o servidor num campo só (JSON), que o servidor e o banco conferem de novo;
 // a chave do formulário (gerada na tela do servidor) impede pedido em dobro.
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 type Linha = { chave: string; item: ItemParaEntrada | null; quantidade: string; custo: string };
 const novaLinha = (n: number): Linha => ({ chave: `l${n}`, item: null, quantidade: "1", custo: "" });
 

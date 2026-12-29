@@ -5,15 +5,17 @@
 // Lê o .env.local da pasta do worker (ORA_PASTA_AMBIENTE muda a pasta); as chaves passam por um lugar só
 // (whatsapp/configuracao.ts). Sem alguma chave fica desligado: diz "aguardando chave" com os nomes, sem erro, e não
 // chama nada. Log só com contagens: nada de telefone, nome, texto, link ou token.
+// Consulta primeiro o cofre da Central e depois o ambiente. Com --conferir, a fila permanece parada.
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { transporteHttp } from "./connect/transporte.ts";
 import { mensagemSegura } from "./identidade.ts";
+import { configurarFilasDaCentral } from "./integracoes/leitor.ts";
 import { bancoDaCaixa, bancoWhatsApp, clienteAdministrativo } from "./supabase.ts";
 import { canalDaNota, rodadaDaCaixa } from "./whatsapp/caixa.ts";
-import { configuracaoDoWhatsApp, oQueFaltaParaOWhatsApp } from "./whatsapp/configuracao.ts";
+import { configuracaoDoWhatsApp, oQueFaltaParaOWhatsApp, VARIAVEIS_DO_WHATSAPP } from "./whatsapp/configuracao.ts";
 import { rodarGanchos } from "./whatsapp/ganchos.ts";
 import { clienteDaMeta, ENDERECO_DA_META } from "./whatsapp/meta.ts";
 import { enviarPendentes } from "./whatsapp/processar.ts";
@@ -25,13 +27,21 @@ const pasta = process.env.ORA_PASTA_AMBIENTE ?? join(dirname(fileURLToPath(impor
 Object.assign(process.env, { NODE_ENV: "production" });
 loadEnvConfig(pasta, false, { info: () => {}, error: () => {} });
 
-const ler = (nome: string) => process.env[nome]?.trim() ?? "";
+const ambiente = (nome: string) => process.env[nome]?.trim() ?? "";
+const filas = await configurarFilasDaCentral(ambiente, { whatsapp: VARIAVEIS_DO_WHATSAPP }, process.argv.slice(2));
+if (!filas) process.exit(1);
+const { ler } = filas;
 const agora = new Date().toISOString();
 
 const faltando = oQueFaltaParaOWhatsApp(ler);
 const cfg = configuracaoDoWhatsApp(ler);
 if (faltando.length > 0 || !cfg) {
   console.log(`${agora} worker do WhatsApp desligado: aguardando chave (${faltando.join(", ")})`);
+  process.exit(0);
+}
+
+if (!filas.podeProcessar("whatsapp")) {
+  console.log(`${agora} WhatsApp: configuração conferida, fila parada.`);
   process.exit(0);
 }
 

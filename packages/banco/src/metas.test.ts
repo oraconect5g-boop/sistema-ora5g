@@ -200,6 +200,36 @@ describe("metas: realizado do mês pela regra de contagem 1 (G4b)", () => {
     expect(daGerenteB).toMatchObject({ loja: null, vendedores: [] });
   });
 
+  // A03/J14 (ORA-ORG-002, ORA-QUAL-002): o fim do último vínculo em A pela mudança autorizada para outra loja não apaga o
+  // histórico de A para o Dono, não leva a produção de A para a loja nova e não devolve à vendedora a leitura de A.
+  it("depois da mudança de A para C pelo Dono: o histórico de A fica com o Dono, sem dupla contagem em C e sem acesso de volta a A", async () => {
+    await connectConfirmado(ids.lojaA, ids.vendedorA);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    const daAnaAntes = await painel(await naLoja(ids.vendedorA, ids.lojaA), ids.lojaA);
+    expect(daAnaAntes.vendedores).toEqual([expect.objectContaining({ vendedor_id: ids.vendedorA, realizado: expect.objectContaining({ connect: 1 }) })]);
+    const vinculoA = (await db.query<{ id: string }>("select id from public.vinculos where usuario_id = $1 and unidade_id = $2 and papel = 'vendedor' and fim is null",
+      [ids.vendedorA, ids.lojaA])).rows[0]?.id;
+    await valor(dono, "select public.equipe_mover_vendedor($1, $2, $3) as v", [vinculoA, ids.lojaC, "Cobrir a loja C"]);
+
+    // Dono: a mesma linha de A, agora fora da equipe; a loja C não recebe a produção de A.
+    const historico = await painel(dono, ids.lojaA);
+    expect(historico.vendedores).toEqual(daAnaAntes.vendedores.map((v) => ({ ...v, metas: {} })));
+    expect(historico.loja?.realizado.connect).toBe(1);
+    const equipeA = (await valor<{ nome: string; na_equipe: boolean }[]>(dono, "select public.metas_equipe($1, $2::date) as v", [ids.lojaA, esteMes()]))
+      .filter((p) => p.nome === "vendedor.a");
+    expect(equipeA).toEqual([expect.objectContaining({ na_equipe: false })]);
+    const lojaC = await painel(dono, ids.lojaC);
+    expect(lojaC.loja?.realizado.connect).toBe(0);
+    expect(lojaC.vendedores.filter((v) => v.vendedor_id === ids.vendedorA && v.realizado.connect > 0)).toEqual([]);
+
+    // Vendedora: não escolhe mais A; da loja C, A não mostra nada; o agregado dela em C não traz o de A.
+    const ana = { usuario: ids.vendedorA, sessao: `75000000-0000-4000-8000-${String(++sessoes).padStart(12, "0")}` };
+    expect(await valor<boolean>(ana, "select public.selecionar_unidade($1) as v", [ids.lojaA])).toBe(false);
+    expect(await valor<boolean>(ana, "select public.selecionar_unidade($1) as v", [ids.lojaC])).toBe(true);
+    expect(await painel(ana, ids.lojaA)).toMatchObject({ loja: null, vendedores: [] });
+    expect((await painel(ana, ids.lojaC)).vendedores.filter((v) => v.realizado.connect > 0)).toEqual([]);
+  });
+
   it("mês sem fato nenhum: zeros, e meta não definida é ausência, não zero", async () => {
     const p = await painel(await naLoja(ids.dono, ids.lojaA), ids.lojaB);
     expect(p.loja).toEqual({ metas: {}, realizado: { vendido_liquido: 0, aparelhos: 0, connect: 0, acessorios: 0, chips: 0 } });

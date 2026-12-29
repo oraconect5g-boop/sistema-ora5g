@@ -24,7 +24,7 @@ function texto(v:unknown):string{
   return "";
 }
 const lista=()=>[{id:C,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",valor_mensal_centavos:9990,proximo_vencimento:"2027-01-10",parcelas_em_atraso:0,em_atraso_centavos:0}];
-const ficha=()=>({id:C,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",imei:"000000000000001",valor_mensal_centavos:9990,caucao_centavos:20000,prazo_meses:3,dia_vencimento:10,multa_bp:200,juros_mes_bp:100,versao_contrato:"v1",
+const ficha=()=>({id:C,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",imei:"000000000000001",valor_mensal_centavos:9990,caucao_centavos:20000,prazo_meses:3,dia_vencimento:10,multa_bp:200,juros_mes_bp:100,versao_contrato:"v1",entregue_em:"2026-12-22T01:30:00.000001+00:00",
   opcao_compra:{modalidade:"incluido_na_ultima",valor_centavos:2000,transferencia_automatica:false},
   parcelas:[{id:P,tipo:"mensalidade",numero:1,vencimento:"2026-12-16",situacao:"paga",valor_centavos:9990,valor_pago_centavos:9990}],
   recebimentos:[],caucao_restituicoes:[],
@@ -63,6 +63,22 @@ describe("lista e ficha de locação",()=>{
     cenario.permissoes=new Set(["locacao.vender"]);
     cenario.dados={...f,parcelas:[aberta],preparacao_transferencia:null};
     expect(await detalhe()).not.toContain("Cobrança de mensalidades vencidas");
+  });
+  it("mostra a data local do registro da referência manual, sem reproduzir o documento",async()=>{
+    cenario.permissoes.add("locacao.vender");
+    cenario.dados={...ficha(),preparacao_transferencia:null,assinatura_referencia:"DOCUMENTO-FICTICIO"};
+    const t=await detalhe();
+    expect(t).toContain("Referência do contrato assinado");
+    expect(t).toContain("Registrada na entrega em 21/12/2026");
+    expect(t).not.toContain("DOCUMENTO-FICTICIO");
+    cenario.dados={...ficha(),situacao:"proposta",entregue_em:null,preparacao_transferencia:null};
+    expect(await detalhe()).toContain("Sem entrega registrada");
+  });
+  it("rejeita data inválida ou incompatível com o estado do contrato",()=>{
+    const f=ficha();
+    for(const entregue_em of [undefined,null,"2026-02-30T12:00:00Z","sem-data","2026-12-22T01:30:00"])
+      expect(()=>lerFicha({...f,entregue_em},C,true)).toThrow();
+    expect(()=>lerFicha({...f,situacao:"cancelado"},C,true)).toThrow();
   });
   it("gerência vê parcelas e impedimentos, nunca um botão de transferir",async()=>{
     cenario.permissoes.add("locacao.gerir");cenario.dados=ficha();
@@ -103,7 +119,7 @@ describe("entrada nas operações de locação",()=>{
   });
   it("entrega somente na proposta e recebimento somente para gerência com mensalidades abertas",async()=>{
     cenario.permissoes.add("locacao.vender");
-    cenario.dados={...ficha(),situacao:"proposta",parcelas:[],preparacao_transferencia:null};
+    cenario.dados={...ficha(),situacao:"proposta",entregue_em:null,parcelas:[],preparacao_transferencia:null};
     expect(await detalhe()).toContain("Registrar entrega");
     expect(await detalhe()).toContain("Cancelar proposta");
     expect(await detalhe()).not.toContain("Registrar recebimento");
@@ -194,7 +210,7 @@ describe("carteira de locação",()=>{
 
 it("ficha apresenta condições congeladas e falha se prazo, versão ou encargos não forem válidos",async()=>{
   cenario.permissoes.add("locacao.vender");
-  const f={...ficha(),situacao:"proposta",parcelas:[],preparacao_transferencia:null};
+  const f={...ficha(),situacao:"proposta",entregue_em:null,parcelas:[],preparacao_transferencia:null};
   cenario.dados=f;
   const t=await detalhe();
   for(const v of ["Prazo","3 meses","Dia de vencimento","Multa por atraso","2,00%","Juros mensais","1,00%","Versão do contrato","v1"])expect(t).toContain(v);

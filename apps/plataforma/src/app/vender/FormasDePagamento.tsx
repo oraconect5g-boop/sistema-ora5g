@@ -1,5 +1,6 @@
 "use client";
 
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { nomeDoPagamento } from "@ora5g/dominio";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -8,7 +9,7 @@ import { centavosDoTexto, resumoDosPagamentos, textoDosCentavos, valorSugerido, 
 
 import { BANDEIRAS, CARTAO_POR_PROVEDOR, PIX_POR_PROVEDOR, ehBandeira, politicaDoCartao, type ProvedorManual } from "../../lib/vendas/cartao-manual";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const brl = (centavos: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(centavos / 100);
 const MAXIMO_DE_FORMAS = 8;
 

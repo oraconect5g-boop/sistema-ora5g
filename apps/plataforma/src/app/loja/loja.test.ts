@@ -57,7 +57,8 @@ function elementos(v: unknown, criterio: (p: Record<string, unknown>) => boolean
 const vitrine = async (parametros: Record<string, string> = {}) => (await Loja({ searchParams: Promise.resolve(parametros) })) as ReactElement;
 /** Os h1 da página desenhada (aceite de 07/12, axe page-has-heading-one: a loja fora do ar também tem o dela). */
 const titulosH1 = (arvore: ReactElement) => [...renderToStaticMarkup(arvore).matchAll(/<h1\b[^>]*>(.*?)<\/h1>/g)].map((m) => m[1]);
-const produto = async (id = PRODUTO) => (await ProdutoDaLoja({ params: Promise.resolve({ produto: id }) })) as ReactElement;
+const produto = async (id = PRODUTO, query: { variante?: string | string[]; loja?: string } = {}) =>
+  (await ProdutoDaLoja({ params: Promise.resolve({ produto: id }), searchParams: Promise.resolve(query) })) as ReactElement;
 
 const VITRINE = {
   categorias: [{ id: "00000000-0000-4000-8000-0000000000c1", nome: "Acessórios" }, { id: "00000000-0000-4000-8000-0000000000c2", nome: "Celulares" }],
@@ -182,6 +183,40 @@ describe("a vitrine de 60 em 60 (ONLINE-f)", () => {
 });
 
 describe("a página do produto (ONLINE-a)", () => {
+  it("abre somente a oferta anunciada, assina as fotos corretas e mantém as demais opções acessíveis", async () => {
+    const variante = "00000000-0000-4000-8000-000000000031";
+    const loja = "00000000-0000-4000-8000-000000000021";
+    const cor = { ...DETALHE.variantes[0]!, id: variante, nome: "Galaxy vermelho", foto_geral_compativel: true,
+      lojas: [{ ...DETALHE.variantes[0]!.lojas[0]!, id: loja, elegivel_feed: true }] };
+    const dados = { ...DETALHE, variantes: [...DETALHE.variantes, cor],
+      fotos: [...DETALHE.fotos, { ...DETALHE.fotos[1]!, variante, caminho: "vermelho.webp" }] };
+    cenario.respostas.loja_produto = { data: dados, error: null };
+    const tela = await produto(PRODUTO, { variante, loja });
+    expect(cenario.assinadas).toEqual([["vermelho.webp", "org/a1/produto/f1.webp"]]);
+    expect(texto(tela)).toContain("Galaxy vermelho");
+    expect(texto(tela)).not.toContain("128 GB Azul");
+    expect(elementos(tela, p => p.name === "variante").map(p => p.value)).toEqual([variante]);
+    expect(elementos(tela, p => p.name === "loja").map(p => p.value)).toEqual([loja]);
+    expect(texto(tela)).toContain("Ver todas as variantes e lojas");
+    cor.foto_geral_compativel = false;
+    cenario.assinadas = [];
+    await produto(PRODUTO, { variante, loja });
+    expect(cenario.assinadas).toEqual([["vermelho.webp"]]);
+    cor.lojas[0]!.elegivel_feed = false;
+    const indisponivel = await produto(PRODUTO, { variante, loja });
+    expect(texto(indisponivel)).toContain("Esta oferta está indisponível");
+    expect(elementos(indisponivel, p => p.name === "variante")).toHaveLength(0);
+    const legada = { ...cor, lojas: [{ ...DETALHE.variantes[0]!.lojas[0]!, id: loja }] };
+    cenario.respostas.loja_produto = { data: { ...dados, variantes: [legada] }, error: null };
+    const anterior = await produto(PRODUTO, { variante, loja });
+    expect(texto(anterior)).toContain("Últimas unidades");
+    expect(texto(anterior)).toContain("Confira a seleção do anúncio");
+    expect(elementos(anterior, p => p.href === `/loja/${PRODUTO}?variante=${variante}`)).toHaveLength(1);
+    expect(elementos(anterior, p => p.name === "variante")).toHaveLength(0);
+    for (const query of [{ variante: PRODUTO }, { variante, loja: PRODUTO }, { loja }, { variante: [variante, variante] }]) {
+      await expect(produto(PRODUTO, query)).rejects.toThrow("não encontrada");
+    }
+  });
   it("mostra as fotos, a descrição e cada loja com o preço do balcão e o estoque; fora do site, não encontrada", async () => {
     const arvore = await produto();
     const t = texto(arvore);

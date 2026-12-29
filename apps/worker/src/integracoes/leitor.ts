@@ -40,3 +40,33 @@ export async function leitorOuAmbiente(
     return ambiente;
   }
 }
+
+/** Consulta a configuração dos canais. Gravar uma chave na Central não libera sua fila. */
+export async function configurarFilasDaCentral(
+  ambiente: Leitor,
+  canais: Readonly<Record<string, readonly string[]>>,
+  argumentos: readonly string[],
+  abrir: typeof leitorDoWorker = leitorDoWorker,
+) {
+  let cofre: Cofre;
+  try {
+    cofre = await abrir(ambiente, [...new Set(Object.values(canais).flat())]);
+  } catch {
+    console.error("Cofre das integrações indisponível. A fila não foi processada.");
+    return null;
+  }
+  const canaisSolicitados = argumentos.filter(valor => valor.startsWith("--processar="));
+  return {
+    ler: cofre.ler,
+    podeProcessar(canal: string) {
+      const nomes = canais[canal];
+      if (!Object.hasOwn(canais, canal) || !nomes || argumentos.includes("--conferir")) return false;
+      if (canaisSolicitados.length > 0) return canaisSolicitados.includes(`--processar=${canal}`);
+      if (nomes.some(nome => cofre.doCofre.has(nome))) {
+        console.warn(`FILA_PAUSADA_CENTRAL canal=${canal} motivo=processamento_sem_liberacao`);
+        return false;
+      }
+      return true;
+    },
+  };
+}

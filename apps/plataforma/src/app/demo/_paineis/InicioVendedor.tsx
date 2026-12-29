@@ -2,11 +2,11 @@ import { ArrowRight, ArrowRightLeft, Clock, MapPin, MessageCircle, Package, Plus
 import Link from "next/link";
 
 import { Medidor } from "../../../componentes/graficos";
-import { BotaoLink, Cartao, Selo } from "../../../componentes/ui";
-import { alertasDoEscopo, desempenhoDe, resumoDaLoja, vendasVisiveis } from "../../../demo/consultas";
+import { BotaoLink, Cartao } from "../../../componentes/ui";
+import { alertasDoEscopo, desempenhoDe, vendasVisiveis } from "../../../demo/consultas";
 import { nomeDaLoja, pessoa, VENDEDORES } from "../../../demo/dados";
 import type { ContextoDemo } from "../../../demo/sessao";
-import { agora, brl, diaDaSemanaEData, minutosEmSaoPaulo, percentual, saudacao } from "../../../lib/formato";
+import { agora, brl, diaDaSemanaEData, minutosEmSaoPaulo, saudacao } from "../../../lib/formato";
 import { CartaoAvisos } from "./comum";
 
 const ATALHOS = [
@@ -25,9 +25,9 @@ export function InicioVendedor({ contexto }: { contexto: ContextoDemo }) {
   const hoje = agora();
   const eu = pessoa(contexto.pessoaId) ?? VENDEDORES[0];
   if (!eu) return null;
-  const meuDia = desempenhoDe(eu);
-  const nestaLoja = desempenhoDe(eu, contexto.loja);
-  const loja = resumoDaLoja(contexto.loja);
+  // J14 (decisão de 24/12): só os próprios números da loja escolhida (o seletor da demonstração troca o cenário fictício,
+  // não um turno real); nada do total da loja nem dos colegas. A meta é a referência fictícia do dia da demonstração.
+  const meuDia = desempenhoDe(eu, contexto.loja);
   const turno = eu.turnos[contexto.loja];
   const pct = eu.metaDia > 0 ? (meuDia.vendido / eu.metaDia) * 100 : 0;
   const falta = Math.max(0, eu.metaDia - meuDia.vendido);
@@ -50,11 +50,12 @@ export function InicioVendedor({ contexto }: { contexto: ContextoDemo }) {
           {turno && <span>Turno hoje: {hhmm(turno[0])} às {hhmm(turno[1])}</span>}
         </p>
         <div className="mt-5 flex items-center gap-5">
-          <div className="rounded-full bg-white p-1.5"><Medidor percentual={pct} rotulo="Meta do dia" detalhe="da meta" tamanho={104} /></div>
+          <div className="rounded-full bg-white p-1.5"><Medidor percentual={pct} rotulo="Referência fictícia do dia" detalhe="da referência" tamanho={104} /></div>
           <div className="min-w-0">
-            <p className="text-sm text-slate-300">Minhas vendas hoje</p>
+            <p className="text-sm text-slate-300">Minhas vendas hoje nesta loja</p>
             <p className="text-3xl font-bold tracking-tight">{brl(meuDia.vendido)}</p>
-            <p className="mt-1 text-sm text-slate-300">{falta > 0 ? `Faltam ${brl(falta)} para a meta de ${brl(eu.metaDia)}` : `Meta de ${brl(eu.metaDia)} batida!`}</p>
+            <p className="mt-1 text-sm text-slate-300">{falta > 0 ? `Faltam ${brl(falta)} para a referência fictícia do dia (${brl(eu.metaDia)})` : `Referência fictícia do dia (${brl(eu.metaDia)}) alcançada`}</p>
+            <p className="mt-1 text-xs text-slate-400">Não representa a meta operacional da loja.</p>
           </div>
         </div>
         <BotaoLink href="/demo/vender" tamanho="lg" className="mt-5 w-full bg-destaque text-navegacao shadow-none hover:bg-teal-300 sm:w-auto">
@@ -64,8 +65,8 @@ export function InicioVendedor({ contexto }: { contexto: ContextoDemo }) {
 
       {lojaDoTurno && turnoDela && turno && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-cartao border border-blue-200 bg-info-clara px-4 py-3 text-sm text-blue-950">
-          <p className="flex items-start gap-2"><Clock aria-hidden className="mt-0.5 size-4 shrink-0" /><span>Seu turno em {nomeDaLoja(contexto.loja)} terminou às {hhmm(turno[1])}. Agora você está escalada na <strong>{nomeDaLoja(lojaDoTurno)}</strong> ({hhmm(turnoDela[0])} às {hhmm(turnoDela[1])}).</span></p>
-          <a href={`/demo/loja/usar?l=${lojaDoTurno}&voltar=/demo`} className="inline-flex min-h-10 items-center rounded-botao bg-info px-3 text-sm font-semibold text-white hover:opacity-90">Trocar para {nomeDaLoja(lojaDoTurno)}</a>
+          <p className="flex items-start gap-2"><Clock aria-hidden className="mt-0.5 size-4 shrink-0" /><span>No cenário fictício, o turno em {nomeDaLoja(contexto.loja)} terminou às {hhmm(turno[1])} e o da <strong>{nomeDaLoja(lojaDoTurno)}</strong> vai de {hhmm(turnoDela[0])} às {hhmm(turnoDela[1])}. Trocar aqui muda só a demonstração, não um turno real.</span></p>
+          <a href={`/demo/loja/usar?l=${lojaDoTurno}&voltar=/demo`} className="inline-flex min-h-10 items-center rounded-botao bg-info px-3 text-sm font-semibold text-white hover:opacity-90">Trocar o cenário para {nomeDaLoja(lojaDoTurno)}</a>
         </div>
       )}
 
@@ -82,7 +83,7 @@ export function InicioVendedor({ contexto }: { contexto: ContextoDemo }) {
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Cartao titulo="Minha produção hoje" subtitulo="Cada item conta uma vez; telecom só depois da confirmação da operadora">
+        <Cartao titulo="Minha produção hoje nesta loja" subtitulo="Cada item conta uma vez; telecom só depois da confirmação da operadora">
           <ul className="grid grid-cols-3 gap-2 text-center">
             {[["Aparelhos", meuDia.aparelhos], ["Acessórios", meuDia.acessorios], ["Chips", meuDia.chips], ["Ativações", meuDia.ativacoes], ["Portabilidades", meuDia.portabilidades], ["Recargas", meuDia.recargas]].map(([rotulo, valor]) => (
               <li key={rotulo} className="rounded-xl bg-fundo px-2 py-3">
@@ -93,33 +94,19 @@ export function InicioVendedor({ contexto }: { contexto: ContextoDemo }) {
           </ul>
         </Cartao>
 
-        <Cartao titulo="Onde vendi hoje" subtitulo="Cada venda fica com a loja em que foi feita" icone={Store}>
-          <ul className="space-y-2">
-            {eu.lojas.map((codigo) => {
-              const daLoja = meuDia.porLoja.find((l) => l.loja === codigo);
-              return (
-                <li key={codigo} className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 ${codigo === contexto.loja ? "border-acao/40 bg-acao-clara/50" : "border-borda"}`}>
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold">{nomeDaLoja(codigo)}</span>
-                    <span className="block text-xs text-suave">{daLoja ? `${daLoja.vendas} ${daLoja.vendas === 1 ? "venda" : "vendas"}` : "Nenhuma venda hoje"}{codigo === contexto.loja ? " · loja da sessão" : ""}</span>
-                  </span>
-                  <span className="numeros text-sm font-semibold">{brl(daLoja?.vendido ?? 0)}</span>
-                </li>
-              );
-            })}
-          </ul>
-          {outrasLojas.length > 0 && <p className="mt-3 text-xs text-suave">Vai trabalhar em outra loja? Troque no seletor “Loja da sessão”, no topo. Você só vende e consulta a loja escolhida.</p>}
+        <Cartao titulo="Nesta loja hoje" subtitulo="As suas vendas na loja escolhida" icone={Store}>
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-acao/40 bg-acao-clara/50 px-3 py-2.5">
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">{nomeDaLoja(contexto.loja)}</span>
+              <span className="block text-xs text-suave">{meuDia.vendas > 0 ? `${meuDia.vendas} ${meuDia.vendas === 1 ? "venda" : "vendas"}` : "Nenhuma venda hoje"}</span>
+            </span>
+            <span className="numeros text-sm font-semibold">{brl(meuDia.vendido)}</span>
+          </div>
+          {outrasLojas.length > 0 && <p className="mt-3 text-xs text-suave">Na demonstração, o seletor “Loja da sessão”, no topo, troca só o cenário fictício, não um turno real. Você só vende e consulta a loja escolhida.</p>}
         </Cartao>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Cartao titulo={`Resumo de ${nomeDaLoja(contexto.loja)}`} subtitulo="Total da loja. Os números de cada colega ficam só com a gestão.">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <p className="numeros whitespace-nowrap text-2xl font-bold tracking-tight">{brl(loja.faturamento)}</p>
-            <Selo tom={loja.faturamento >= loja.meta ? "sucesso" : "info"} ponto>{percentual(loja.meta > 0 ? loja.faturamento / loja.meta : 0)} da meta da loja</Selo>
-          </div>
-          <p className="mt-1 text-sm text-suave">{loja.vendas} vendas hoje · minha parte nesta loja: {brl(nestaLoja.vendido)}</p>
-        </Cartao>
+      <div className="mt-4">
         <CartaoAvisos alertas={alertasDoEscopo(contexto)} limite={4} />
       </div>
 

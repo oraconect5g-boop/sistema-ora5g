@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { ArrowLeft, Layers, Sigma } from "lucide-react";
 import type { Metadata } from "next";
 import Form from "next/form";
@@ -22,7 +23,7 @@ import { textoDoParametro, type ValorDeParametro } from "../../../lib/parametros
 export const metadata: Metadata = { title: "Canais" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const dataCurta = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const plural = (n: number, um: string, varios: string) => `${numero(n)} ${n === 1 ? um : varios}`;
 /** O começo do dia em São Paulo (sem horário de verão desde 2019), mais `somar` dias. */
@@ -47,7 +48,10 @@ export default async function CanaisDeVenda({ searchParams }: { searchParams: Pr
     );
   }
   const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-  const { inicio, fim } = periodoDosAnuncios(textoDoParametro(parametros.inicio), textoDoParametro(parametros.fim), hoje);
+  const pedido = { inicio: textoDoParametro(parametros.inicio), fim: textoDoParametro(parametros.fim) };
+  const { inicio, fim } = periodoDosAnuncios(pedido.inicio, pedido.fim, hoje);
+  // T6: período pedido e recusado (data impossível, invertido, mais de 400 dias) vira os últimos 30 dias, com aviso.
+  const periodoTrocado = Boolean(pedido.inicio || pedido.fim) && (pedido.inicio !== inicio || pedido.fim !== fim);
   const janela = { inicio: comecoDoDia(inicio), fim: comecoDoDia(fim, 1) };
   const { supabase } = sessao;
   const [financeiro, margem, reservas, marketplaces, anuncios] = await Promise.all([
@@ -82,6 +86,9 @@ export default async function CanaisDeVenda({ searchParams }: { searchParams: Pr
         <Botao type="submit" tamanho="sm" variante="secundario" enquanto="Carregando…">Ver</Botao>
       </Form>
 
+      {periodoTrocado && (
+        <Aviso tom="aviso" className="mt-4">{`O período pedido não vale (data impossível, fim antes do início ou mais de 400 dias). Mostrando de ${dataCurta(inicio)} a ${dataCurta(fim)}.`}</Aviso>
+      )}
       {(faltaDaMargem === "falha" || faltaDoSite === "falha") && (
         <Aviso tom="aviso" className="mt-4" titulo="Parte dos números não pôde ser lida agora">
           {faltaDaMargem === "falha" ? "A margem das lojas não respondeu, e sem ela o resultado estimado fica sem valor. " : ""}
@@ -104,7 +111,7 @@ export default async function CanaisDeVenda({ searchParams }: { searchParams: Pr
             <p className="font-semibold">Lojas físicas · {plural(lojas.vendas, "venda", "vendas")}</p>
             <p className="numeros text-xs text-suave">Vendido {brl(lojas.vendido)} · devoluções e cancelamentos {brl(lojas.devolvidoECancelado)} · receita {brl(lojas.receita)}</p>
             <p className="numeros text-xs">Taxas dos meios {brl(lojas.taxas)} (observadas em {brl(lojas.conciliado)} conciliados) · margem bruta {textoDaMargemDasLojas(lojas.margem, faltaDaMargem, brlComSinal)}</p>
-            {lojas.doSite && lojas.doSite.vendas > 0 && <p className="numeros text-xs text-suave">Das vendas das lojas, {plural(lojas.doSite.vendas, "veio", "vieram")} de reserva do site: {brl(lojas.doSite.valor)} (já dentro da receita das lojas).</p>}
+            {lojas.doSite && lojas.doSite.vendas > 0 && <p className="numeros text-xs text-suave">Das reservas do site criadas no período, {plural(lojas.doSite.vendas, "virou venda", "viraram venda")}: {brl(lojas.doSite.valor)}. Essas vendas entram na receita das lojas pela data de cada venda, que pode cair fora deste período; não é receita líquida nem é somado de novo.</p>}
             {faltaDoSite === "falha" && <p className="text-xs text-aviso">Não deu para ler as reservas do site agora: a parte das vendas que veio do site não aparece.</p>}
           </li>
           {canais.marketplaces.map((m) => (
@@ -128,7 +135,7 @@ export default async function CanaisDeVenda({ searchParams }: { searchParams: Pr
         <ul className="list-disc space-y-1 pl-5 text-xs text-suave">
           <li>Lojas: o vendido das vendas concluídas no período, menos as devoluções e os cancelamentos (o mesmo do Financeiro); a margem bruta é a dos itens com custo gravado (a mesma dos Relatórios).</li>
           <li>As taxas dos meios são só as já observadas na conciliação: o valor conciliado menos o líquido que caiu na conta. O cartão e o Pix ainda não conciliados não entram.</li>
-          <li>O site e os anúncios trazem clientes para as lojas: a receita deles já está dentro da receita das lojas e não é somada de novo.</li>
+          <li>O site e os anúncios trazem clientes para as lojas: a receita deles já está dentro da receita das lojas e não é somada de novo. O site conta as reservas criadas no período (dia de Brasília); a venda que veio delas entra na receita pela data da venda.</li>
           <li>Marketplaces: o bruto, as tarifas, o frete pago pelo vendedor e os reembolsos do arquivo de cada canal; o lucro é o estimado da tela Marketplaces.</li>
           <li>O resultado dos canais é estimado: a margem das lojas menos as taxas observadas, mais o lucro dos marketplaces, menos o valor usado nos anúncios. Não é o lucro da empresa: despesas fixas, comissões e impostos ficam fora.</li>
         </ul>

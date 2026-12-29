@@ -21,7 +21,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 export type ItemDoFeed = {
   id: string; produto: string; nome: string; variacao: string | null; cor: string | null; capacidade: string | null; modelo: string | null;
   descricao: string | null; tipo: "aparelho" | "acessorio"; marca: string | null; categoria: string | null; gtin: string | null;
-  precoCentavos: number; fotos: string[];
+  loja: string | null; precoCentavos: number; fotos: string[];
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -39,6 +39,7 @@ export function lerItensDoFeed(dados: unknown): ItemDoFeed[] {
     const preco = Number.isSafeInteger(i.preco_centavos) && (i.preco_centavos as number) > 0 ? i.preco_centavos as number : null;
     if (typeof i.id !== "string" || !UUID.test(i.id) || typeof i.produto !== "string" || !UUID.test(i.produto) || !nome || preco === null) return [];
     if (i.tipo !== "aparelho" && i.tipo !== "acessorio") return [];
+    if (i.loja != null && (typeof i.loja !== "string" || !UUID.test(i.loja))) return [];
     const fotos = Array.isArray(i.fotos)
       ? i.fotos.flatMap((f) => (typeof f === "object" && f !== null && typeof (f as { caminho?: unknown }).caminho === "string"
         && CAMINHO_DA_FOTO.test((f as { caminho: string }).caminho) ? [(f as { caminho: string }).caminho] : []))
@@ -46,7 +47,7 @@ export function lerItensDoFeed(dados: unknown): ItemDoFeed[] {
     return [{
       id: i.id, produto: i.produto, nome, variacao: texto(i.variacao), cor: texto(i.cor), capacidade: texto(i.capacidade), modelo: texto(i.modelo),
       descricao: texto(i.descricao), tipo: i.tipo, marca: texto(i.marca), categoria: texto(i.categoria),
-      gtin: typeof i.gtin === "string" && /^\d{8,14}$/.test(i.gtin) ? i.gtin : null, precoCentavos: preco, fotos,
+      gtin: typeof i.gtin === "string" && /^\d{8,14}$/.test(i.gtin) ? i.gtin : null, loja: typeof i.loja === "string" ? i.loja : null, precoCentavos: preco, fotos,
     }];
   });
 }
@@ -65,7 +66,11 @@ export function descricaoDoItem(i: ItemDoFeed, maximo: number): string {
   return cortar(`${partes.filter(Boolean).join(". ")}.`, maximo);
 }
 export const precoDoFeed = (centavos: number): string => `${(centavos / 100).toFixed(2)} BRL`;
-export const linkDoProduto = (site: string, i: ItemDoFeed): string => `${site}/loja/${i.produto}`;
+export function linkDoProduto(site: string, i: ItemDoFeed): string {
+  const parametros = new URLSearchParams({ variante: i.id });
+  if (i.loja) parametros.set("loja", i.loja);
+  return `${site}/loja/${i.produto}?${parametros}`;
+}
 export const linkDaFoto = (site: string, caminho: string): string => `${site}/loja/foto/${caminho}`;
 const CATEGORIA_DO_CELULAR = "267";
 const MAXIMO_DE_FOTOS = 11;

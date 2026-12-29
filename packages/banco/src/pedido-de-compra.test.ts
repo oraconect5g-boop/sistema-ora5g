@@ -65,8 +65,10 @@ const itens = (...l: Record<string, unknown>[]) => JSON.stringify(l);
 async function pedir(s: Sessao, loja: string, forn: string, linhas = itens({ variante: cat.capa, quantidade: 10, custo: 1_800 }, { variante: cat.aparelho, quantidade: 2 })) {
   return valor<{ id: string; numero: number; repetido: boolean }>(s, CRIAR, [loja, forn, "COT-77", await hoje(5), linhas, "Entrega pela manhã", chave()]);
 }
+// Cada entrega com a própria nota: a mesma nota com as mesmas linhas é recusada como repetida (OR060, 20261226121000).
+let notas = 900;
 async function receber(s: Sessao, loja: string, forn: string, linhas: Record<string, unknown>[]) {
-  return valor<{ id: string; numero: number }>(s, ENTRADA, [loja, "compra", forn, "NF 900", JSON.stringify(linhas), chave(), "Compra"]);
+  return valor<{ id: string; numero: number }>(s, ENTRADA, [loja, "compra", forn, `NF ${++notas}`, JSON.stringify(linhas), chave(), "Compra"]);
 }
 type Item = { linha: number; sku: string; quantidade: number; recebida: number; custo_combinado: number | null; custo_da_nota: number | null };
 type Pedido = { situacao: string; itens: Item[]; fora_do_pedido: { sku: string; recebida: number; custo_da_nota: number | null }[]; entradas: { numero: number; situacao: string }[]; ve_custo: boolean };
@@ -138,8 +140,8 @@ describe("pedido de compra (INV-009a)", () => {
     const lista = await valor<{ id: string; unidades: number; recebidas: number; entradas: number; total_previsto: number | null }[]>(gerente, LISTA, [ids.lojaB, "aberto"]);
     // as recebidas da lista param no pedido de cada linha (10 de 10 da capa, 0 de 2 do aparelho)
     expect(lista.find((x) => x.id === pedido.id)).toMatchObject({ unidades: 12, recebidas: 10, entradas: 2, total_previsto: null });
-    // a entrada estornada deixa de contar (e continua na lista das entradas, marcada)
-    await valor(gerente, ESTORNO, [e2.id, "Nota errada"]);
+    // a entrada estornada deixa de contar (e continua na lista das entradas, marcada); só o dono estorna (20261226120000)
+    await valor(await naLoja(ids.dono, ids.lojaB), ESTORNO, [e2.id, "Nota errada"]);
     p = await valor<Pedido>(gerente, PEDIDO, [pedido.id]);
     expect(p.itens[0]?.recebida).toBe(6);
     expect(p.entradas.map((e) => e.situacao)).toEqual(["registrada", "estornada"]);

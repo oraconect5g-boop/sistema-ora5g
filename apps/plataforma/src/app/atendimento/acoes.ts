@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { ehUuid } from "../../lib/acesso/regras";
 import { obterSessao } from "../../lib/acesso/sessao";
 import {
-  ajustesDoFormulario, campanhaDoAnuncio, camposDoModelo, ehCor, ehFinalidadeDoModelo, erroDoAtendimento, textoDaResposta, type ErroDoAtendimento,
+  ajustesDoFormulario, camposDoModelo, ehCor, ehFinalidadeDoModelo, erroDoAtendimento, textoDaResposta, type ErroDoAtendimento,
 } from "../../lib/atendimento/regras";
 import type { Json } from "../../lib/supabase/tipos-banco";
 
@@ -132,24 +132,9 @@ export async function vincularCliente(dados: FormData) {
   redirect(destino(volta, { ok: "cliente" }));
 }
 
-// A oportunidade no funil (ORA-WHATS-003): origem WhatsApp e, se o cliente veio por um anúncio, a campanha dele.
+// Permite que uma conversa aberta antes da pausa volte à própria caixa.
 export async function registrarOportunidade(dados: FormData) {
-  const conversa = daConversa(dados);
-  const volta = `/atendimento/${conversa}`;
-  const interesse = texto(dados.get("interesse"));
-  if (interesse.length < 3 || interesse.length > 200) voltar(volta, "dados");
-  const { supabase } = await obterSessao({ exigirLoja: true });
-  const lida = await supabase.rpc("atendimento_conversa", { p_conversa: conversa });
-  if (lida.error) voltar(volta, erroDoAtendimento(lida.error));
-  const vista = lida.data as { cliente?: { id?: string } | null; campanha?: unknown } | null;
-  const cliente = vista?.cliente?.id;
-  if (!ehUuid(cliente)) voltar(volta, "cliente");
-  const campanha = campanhaDoAnuncio(vista?.campanha);
-  const corpo = { origem: "whatsapp", interesse, ...(campanha ? { campanha } : {}) };
-  const { data, error } = await supabase.rpc("oportunidade_registrar", { p_cliente: cliente, p_dados: corpo as unknown as Json, p_chave: chaveDe(dados) });
-  if (error) voltar(volta, "dados");
-  const id = (data as { id?: string } | null)?.id;
-  redirect(id && ehUuid(id) ? `/crm/${id}?ok=registrada` : destino(volta, { ok: "oportunidade" }));
+  return voltar(`/atendimento/${daConversa(dados)}`, "funil_pausado");
 }
 
 // --- Os ajustes (a gerência lê; o Dono muda os da rede) ---

@@ -10,6 +10,7 @@ import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { centavosDoBanco } from "../../lib/dinheiro";
 import { brl, numero } from "../../lib/formato";
 import { nomesDoRanking } from "../../lib/inicio/consulta";
+import { lerEmPaginas } from "../../lib/leitura-completa";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 import { FILTROS_DA_LISTA, inicioDoPeriodo, NOMES_DA_NOTA, ORDEM_DOS_PERIODOS, PERIODOS, resumoDasVendas, situacaoDaVenda, type FiltroDaLista, type Periodo } from "../../lib/vendas/lista";
 import { Pendencias } from "./Pendencias";
@@ -46,15 +47,19 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
   };
   const situacoes = FILTROS_DA_LISTA[filtro].situacoes;
   const filtrada = situacoes ? base().in("situacao", [...situacoes]) : base();
+  // O resumo lê o período em páginas abaixo do teto da API (lib/leitura-completa): pedir 5.000 de uma vez voltava cortado
+  // no max_rows sem aviso. Faixas por número (desc) com o id de desempate; uma página que falha derruba a tela inteira, e
+  // nunca sai um total parcial. Acima de LIMITE_DO_RESUMO, o aviso diz que há mais.
   const [lista, todasDoPeriodo] = await Promise.all([
     (numeroBuscado ? filtrada.eq("numero", Number(numeroBuscado)) : filtrada).order("numero", { ascending: false }).limit(LIMITE),
-    base().limit(LIMITE_DO_RESUMO),
+    lerEmPaginas((de, ate) => base().order("numero", { ascending: false }).order("id", { ascending: false }).range(de, ate), LIMITE_DO_RESUMO),
   ]);
-  if (lista.error || todasDoPeriodo.error) throw new FalhaDoServico("vendas");
-  const resumo = resumoDasVendas(todasDoPeriodo.data);
+  if (lista.error || !todasDoPeriodo.ok) throw new FalhaDoServico("vendas");
+  const vendasDoPeriodo = todasDoPeriodo.linhas;
+  const resumo = resumoDasVendas(vendasDoPeriodo);
   const contagem = (f: FiltroDaLista) => {
     const s = FILTROS_DA_LISTA[f].situacoes;
-    return s ? todasDoPeriodo.data.filter((v) => (s as readonly string[]).includes(v.situacao)).length : todasDoPeriodo.data.length;
+    return s ? vendasDoPeriodo.filter((v) => (s as readonly string[]).includes(v.situacao)).length : vendasDoPeriodo.length;
   };
 
   const vendaIds = lista.data.map((v) => v.id);
@@ -99,7 +104,7 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
         <Indicador rotulo="Devolvido" valor={brl(resumo.devolvido)} icone={RotateCcw} detalhe={`Líquido ${brl(resumo.liquido)}`} />
         <Indicador rotulo="Em aberto · canceladas" valor={`${numero(resumo.abertas)} · ${numero(resumo.canceladas)}`} icone={Receipt} />
       </div>
-      {todasDoPeriodo.data.length === LIMITE_DO_RESUMO && <Aviso tom="aviso">O resumo considera as primeiras {LIMITE_DO_RESUMO} vendas do período: escolha um período menor.</Aviso>}
+      {todasDoPeriodo.mais && <Aviso tom="aviso">O resumo considera as primeiras {LIMITE_DO_RESUMO} vendas do período: escolha um período menor.</Aviso>}
 
       <Cartao corpo="p-0">
         <div className="flex flex-col gap-3 border-b border-borda p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">

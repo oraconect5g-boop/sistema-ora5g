@@ -162,9 +162,7 @@ export const CONTAS: readonly Conta[] = [
   { descricao: "Fornecedor de aparelhos (boleto)", tipo: "pagar", vencimento: 2, valor: 4_820_000, loja: "rede", situacao: "A vencer" },
   { descricao: "Aluguel · Santa Cândida", tipo: "pagar", vencimento: 3, valor: 650_000, loja: "santa-candida", situacao: "A vencer" },
   { descricao: "Energia · Água Verde", tipo: "pagar", vencimento: -1, valor: 48_000, loja: "loja-03", situacao: "Vencida" },
-  { descricao: "Repasse PayJoy (vendas da semana)", tipo: "receber", vencimento: 1, valor: 1_284_000, loja: "rede", situacao: "A receber" },
   { descricao: "Liquidação cartões PicPay", tipo: "receber", vencimento: 1, valor: 2_960_000, loja: "rede", situacao: "A receber" },
-  { descricao: "Repasse Aiva (Flexphone)", tipo: "receber", vencimento: 6, valor: 412_000, loja: "rede", situacao: "A receber" },
 ];
 
 export function fluxoDeCaixa(dias = 14) {
@@ -205,10 +203,10 @@ export const CONVERSAS = [
     ],
   },
   {
-    id: "cv2", cliente: "Aline M. (fictícia)", canal: "Site", responsavel: "ana", naoLidas: 2, ultima: "Dá para parcelar pela PayJoy?",
+    id: "cv2", cliente: "Aline M. (fictícia)", canal: "Site", responsavel: "ana", naoLidas: 2, ultima: "Dá para parcelar no cartão?",
     mensagens: [
       { de: "cliente", texto: "Boa tarde! Vi o Galaxy A55 no site.", hora: "13:40" },
-      { de: "cliente", texto: "Dá para parcelar pela PayJoy?", hora: "13:41" },
+      { de: "cliente", texto: "Dá para parcelar no cartão?", hora: "13:41" },
     ],
   },
   {
@@ -220,7 +218,7 @@ export const CONVERSAS = [
 /** Sugestão da IA SUPERVISIONADA por conversa: o vendedor decide se usa. A IA nunca dá desconto. */
 export const SUGESTOES_IA: Readonly<Record<string, string>> = {
   cv1: "Confirmar a reserva e lembrar de trazer documento com foto.",
-  cv2: "Sim! Na PayJoy você dá uma entrada e parcela o restante. Posso simular para você?",
+  cv2: "Sim! No cartão de crédito, em até 18 vezes, na loja. Posso simular para você?",
   cv3: "Vou abrir uma ordem de serviço para o técnico fazer o orçamento sem compromisso.",
 };
 

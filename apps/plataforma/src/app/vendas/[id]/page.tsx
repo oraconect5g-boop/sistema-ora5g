@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { textoDoPagamento, totaisDaVenda } from "../../../lib/vendas/comprovante";
 import { randomUUID } from "node:crypto";
 
@@ -43,7 +44,7 @@ export const metadata: Metadata = { title: "Comprovante da venda" };
 export const dynamic = "force-dynamic";
 
 const nomeDoMeio = (m: string) => (Object.hasOwn(MEIOS, m) ? MEIOS[m as keyof typeof MEIOS].nome : m);
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const FISICOS = new Set(["aparelho", "chip", "acessorio"]);
 
 // Comprovante digital (as lojas não têm impressora, DEC-U22). Lido pelo RLS: o vendedor vê as
@@ -86,6 +87,9 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
   ]);
   if (venda.error) throw new FalhaDoServico("venda");
   if (!venda.data) notFound();
+  // Achado 7 da auditoria Codex de c6393a16 (27/12): o RLS deixa o vendedor de duas lojas ler a venda própria da outra; o
+  // comprovante é da loja do turno. Só quem vê a rede (venda.ver_todas: o dono e o administrador) abre o de outra loja.
+  if (venda.data.unidade_id !== situacao.unidade_id && !permite(sessao, "venda.ver_todas")) notFound();
   // Cliente da rede (L5a): quem busca cliente na loja do turno vê a ficha e liga a venda a um cadastro (vem no molde).
   const buscaCliente = permite(sessao, "cliente.buscar");
   if (itens.error || pagamentos.error || nota.error || devolucoes.error || notasDeDevolucao.error || estornos.error || retornos.error) throw new FalhaDoServico("comprovante");

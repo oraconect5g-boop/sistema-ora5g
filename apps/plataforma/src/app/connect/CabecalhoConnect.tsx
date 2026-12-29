@@ -66,7 +66,7 @@ export function CabecalhoConnect({ sessao, aba, acao, titulo, subtitulo }: {
       />
       {abas.length > 1 && (
         <div className="nao-imprimir">
-          <FiltroSegmentado rotulo={ROTULO_DAS_ABAS} opcoes={abas.map((a) => ({ href: ABAS_DA_CONNECT[a].href, rotulo: ABAS_DA_CONNECT[a].rotulo, ativo: a === aba }))} />
+          <FiltroSegmentado holofote rotulo={ROTULO_DAS_ABAS} opcoes={abas.map((a) => ({ href: ABAS_DA_CONNECT[a].href, rotulo: ABAS_DA_CONNECT[a].rotulo, ativo: a === aba }))} />
         </div>
       )}
       {titulo && (

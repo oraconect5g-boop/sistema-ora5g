@@ -41,7 +41,7 @@ export const PAPEIS = {
 export type Papel = keyof typeof PAPEIS;
 
 export function papeisQuePodeConceder(souDono: boolean): Papel[] {
-  return souDono ? ["dono", "administrador", "gerente", "vendedor", "tecnico"] : ["gerente", "vendedor", "tecnico"];
+  return souDono ? ["dono", "administrador", "gerente", "vendedor", "tecnico"] : ["gerente", "tecnico"];
 }
 
 export const ehPapel = (valor: unknown): valor is Papel => typeof valor === "string" && Object.hasOwn(PAPEIS, valor);
@@ -69,6 +69,8 @@ export const ERROS_DA_EQUIPE = {
   // T5e: mudar o vendedor de loja.
   ja_na_loja: "O vendedor já está nessa loja.",
   caixa_aberto: "O caixa do vendedor está aberto na loja de agora. Ele fecha o caixa antes de mudar de loja.",
+  // J01 (27/12): encerrar o acesso que cobre o caixa aberto da pessoa (encerrar_vinculo, 55000).
+  caixa_vinculo_aberto: "Esta pessoa tem o caixa aberto numa loja deste acesso. Feche o caixa antes de encerrar o acesso.",
   falha: "Não foi possível concluir agora. Tente de novo em instantes.",
 } as const;
 export type ErroDaEquipe = keyof typeof ERROS_DA_EQUIPE;
@@ -119,6 +121,10 @@ const DA_MUDANCA_DE_LOJA: Record<string, ErroDaEquipe> = { "23505": "ja_na_loja"
 export function erroDaMudancaDeLoja(erro: { code?: string } | null | undefined): ErroDaEquipe {
   const codigo = erro?.code;
   return codigo && Object.hasOwn(DA_MUDANCA_DE_LOJA, codigo) ? (DA_MUDANCA_DE_LOJA[codigo] as ErroDaEquipe) : erroDoBanco(erro);
+}
+// J01 (27/12): encerrar o acesso: o 55000 é o caixa aberto coberto por ele; o resto, como as outras ações da equipe.
+export function erroDoEncerramento(erro: { code?: string } | null | undefined): ErroDaEquipe {
+  return erro?.code === "55000" ? "caixa_vinculo_aberto" : erroDoBanco(erro);
 }
 
 // Senha nova: mínimo de 10 caracteres com letras e números; sem espaço nas pontas.

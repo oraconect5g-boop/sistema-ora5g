@@ -171,7 +171,8 @@ describe("o que a central mostra", () => {
     expect(t).toContain("Aguardando chave");
     expect(t).not.toContain("Ligada ");
     expect(t).toContain("NOGLE_API_BASE_URL, NOGLE_AUTH_KEY_TYPE, NOGLE_ACCESS_KEY");
-    expect(t).toContain("Documentação oficial: a definir");
+    expect(t).toContain("NF-e modelo 55 de mercadorias: Base ERP");
+    expect(t).toContain("NFS-e de serviços: Asaas");
     const links = elementos(await arvore(), (e) => e.type === "a").map((e) => [e.props.href, e.props.target, e.props.rel]);
     expect(links).toContainEqual(["https://docs.nogle.tech/", "_blank", "noopener noreferrer"]);
     expect(links).toContainEqual(["https://docs.asaas.com/", "_blank", "noopener noreferrer"]);
@@ -224,6 +225,17 @@ describe("o que a central mostra", () => {
     expect(t).toContain("fora do formato");
     expect(t).toContain("no servidor");
     expect(t).toContain("1 de 12");
+  });
+
+  it("o relato de configuração fiscal não afirma habilitação nem emissão de notas", async () => {
+    cenario.respostas.integracoes_central = { data: { chaves: [], relato: {
+      relatado_em: "2026-12-03T21:00:00Z",
+      integracoes: [{id:"fiscal",ligada:true,presentes:["FISCAL_PROVIDER", "FISCAL_API_BASE_URL", "FISCAL_API_TOKEN", "FISCAL_ENVIRONMENT"],erro:null}],
+    } }, error: null };
+    const t = await tela();
+    expect(t).toContain("Configuração conferida");
+    expect(t).toContain("dependem de adaptador e habilitação do estabelecimento");
+    expect(t).toContain("Abrir fila de notas");
   });
 
   it("a volta da ação: a mensagem e o cartão da variável em foco; parâmetro desconhecido não aparece", async () => {
@@ -368,7 +380,7 @@ describe("o que a central mostra", () => {
     const gravado = await cartaoDaNogle({ ok: "tipo", nome: "NOGLE_AUTH_KEY_TYPE" });
     expect(texto(gravado)).toContain("Trocar o tipo da chave");
     expect(elementos(gravado, (e) => e.type === "input" && e.props.type === "radio" && e.props.defaultChecked === true).map((r) => r.props.value)).toEqual(["marca"]);
-    expect(await tela({ ok: "tipo", nome: "NOGLE_AUTH_KEY_TYPE" })).toContain("Tipo gravado; a Ora Connect usa na próxima rodada, em até 1 minuto.");
+    expect(await tela({ ok: "tipo", nome: "NOGLE_AUTH_KEY_TYPE" })).toContain("Tipo gravado; a Ora Connect usa na próxima rodada da fila.");
   });
 
   it("o cartão da Nogle (15/12): se a Nogle funciona, pela última leitura do estoque; a leitura que falha não derruba a central", async () => {

@@ -1,0 +1,45 @@
+/* O holofote do Sinal (M15) sobre a guia acesa do FiltroSegmentado (só onde a tela pede: Guias e CabecalhoConnect).
+   Enfeite sem cliques, abaixo dos rótulos (o rótulo da guia fica num z-index acima) e dentro da pílula (o contorno do
+   foco fica 2px fora dela). Escondido até medir: no servidor e sem JavaScript, a guia acesa fica com o fundo dela. A mola
+   (.6s, cubic-bezier(.34,1.36,.64,1)) só depois de pintar a origem; com "reduzir movimento", sem ela. */
+.ora-holofote {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  display: none;
+  width: var(--holofote-largura, 0);
+  height: var(--holofote-altura, 0);
+  transform: translate(var(--holofote-x, 0), var(--holofote-y, 0));
+  border-radius: 9999px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ora-holofote[data-pronto] { display: block; }
+.ora-holofote[data-mola] {
+  transition: transform 0.6s cubic-bezier(0.34, 1.36, 0.64, 1), width 0.6s cubic-bezier(0.34, 1.36, 0.64, 1), height 0.6s cubic-bezier(0.34, 1.36, 0.64, 1);
+}
+.ora-holofote__cone {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(33% 0, 67% 0, 96% 100%, 4% 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-acao) 45%, transparent), transparent 85%);
+  filter: blur(3px);
+}
+.ora-holofote__linha {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(40px, 54%);
+  height: 2.5px;
+  transform: translateX(-50%);
+  border-radius: 0 0 2.5px 2.5px;
+  background: var(--color-acao);
+  box-shadow: 0 0 8px var(--color-acao);
+}
+/* O rótulo (e a contagem) da guia por cima da luz. */
+.ora-holofote-rotulo { position: relative; z-index: 2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ora-holofote[data-mola] { transition: none; }
+}

@@ -7,7 +7,7 @@
 //      o id da assinatura); a que já tem o id, pela própria assinatura e as cobranças dela. O banco confere de novo;
 //   3. cancelar na Asaas: remover a assinatura (as cobranças futuras param) ou desativar o link que ninguém usou.
 // Log só com contagens: nada de link, valor, cartão ou chave.
-import type { AssinaturaDaAsaas, CicloDaAssinatura, ClienteAsaas, CobrancaDaAssinatura, CobrancaDeCartao } from "./asaas.ts";
+import { MOTIVO_DA_PROCURA, type AssinaturaDaAsaas, type CicloDaAssinatura, type ClienteAsaas, type CobrancaDaAssinatura, type CobrancaDeCartao } from "./asaas.ts";
 import { diaSeguinte } from "./cartao.ts";
 
 export type AssinaturaACriar = { id: string; numero: number; descricao: string; valor_centavos: number; ciclo: CicloDaAssinatura; tentativa: number; validade_segundos: number };
@@ -61,8 +61,9 @@ export async function criarLinksRecorrentes(banco: BancoDasAssinaturas, asaas: A
     const expiraEm = new Date(agora() + item.validade_segundos * 1000).toISOString();
     if (item.tentativa > 1) {
       const achado = await asaas.procurarLink(item.id);
-      if (achado === "falha") {
-        await banco.assinaturaCriacaoFalhou(item.id, "a Asaas não respondeu a procura do link", false);
+      // Leitura incompleta ou link ambíguo: volta para a fila, sem criar outro.
+      if (achado === "falha" || achado === "ambiguo") {
+        await banco.assinaturaCriacaoFalhou(item.id, MOTIVO_DA_PROCURA[achado], false);
         resumo.falhas += 1;
         continue;
       }

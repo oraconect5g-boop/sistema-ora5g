@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 
+import { portaoDaDemo } from "../lib/acesso/portao-da-demo";
 import { LOJAS } from "./dados";
 import { COOKIE_LOJA, COOKIE_PERFIL, ehPerfil, LOJAS_DO_PERFIL, PERFIL_PADRAO, PERFIS, podeAcessar, REDE, type Pagina, type Perfil } from "./perfis";
 
@@ -9,7 +10,8 @@ import { COOKIE_LOJA, COOKIE_PERFIL, ehPerfil, LOJAS_DO_PERFIL, PERFIL_PADRAO, P
 // do docs/08 continua valendo para a aplicação real: nenhuma tela real usa dado da demonstração, e a demonstração não lê o
 // banco nem a sessão de verdade (src/demo/isolamento.test.ts). A função fica como o lugar único da regra, se ela voltar.
 export function garantirDemonstracaoLigada() {
-  if (process.env.ORA_DEMO_DESLIGADA === "1") notFound();
+  // 27/12: o mesmo portão do proxy, com falha fechada (lib/acesso/portao-da-demo.ts).
+  if (portaoDaDemo().tipo === "fechada") notFound();
 }
 
 /** Lojas que o perfil pode escolher. Dono e administrador: a rede inteira ou qualquer loja. */

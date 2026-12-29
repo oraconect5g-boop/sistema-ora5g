@@ -190,3 +190,59 @@ describe("REV-014 — /conta com falha na consulta (serviço simulado)", () => {
     expect(r.registros).toEqual([]);
   });
 });
+
+describe("J01 — /conta: o caminho da demonstração só para a pessoa do portão pessoal", () => {
+  const OUTRO = "00000000-0000-4000-8000-000000000002";
+  const TEXTO = "Demonstração: cinco perfis fictícios, sem acesso real e sem gravar operação";
+  const comPerfil = { perfis_usuario: { status: 200, corpo: [{ nome: "Vendedora Teste", email: USUARIO.email, status: "ativo" }] }, unidades: { status: 200, corpo: [{ id: "u1", nome: "Loja Santa Cândida", tipo: "loja_fisica" }] } };
+  const daDemo = () => links.filter((l) => l.href === "/demo/perfil");
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", SERVICO);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", CHAVE_FICTICIA);
+    vi.stubEnv("ORA_DEMO_DESLIGADA", "");
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+  const abrirCom = async (ambiente: Record<string, string>) => {
+    for (const [nome, valor] of Object.entries(ambiente)) vi.stubEnv(nome, valor);
+    const r = await abrirConta(comPerfil);
+    // O "Sair" continua em todos os casos, e o UUID do portão não vai para a tela nem para o log.
+    expect(r.html).toContain(">Sair<");
+    conferirSemVazamento(r);
+    return r;
+  };
+
+  it("homologação, portão pessoal com a pessoa logada: o link, sem pré-carga, antes do Voltar e do Sair", async () => {
+    const r = await abrirCom({ APP_ENV: "homologacao", ORA_DEMO_USUARIO_ID: USUARIO.id });
+    expect(daDemo()).toEqual([{ href: "/demo/perfil", prefetch: false }]);
+    expect(r.html).toContain(TEXTO);
+    expect(r.html.indexOf(TEXTO)).toBeLessThan(r.html.indexOf("Voltar para o início"));
+  });
+
+  it("portão pessoal de outra pessoa: sem link", async () => {
+    const r = await abrirCom({ APP_ENV: "homologacao", ORA_DEMO_USUARIO_ID: OUTRO });
+    expect(daDemo()).toEqual([]);
+    expect(r.html).not.toContain("Demonstração");
+  });
+
+  it("homologação sem UUID (portão fechado): sem link", async () => {
+    const r = await abrirCom({ APP_ENV: "homologacao", ORA_DEMO_USUARIO_ID: "" });
+    expect(daDemo()).toEqual([]);
+    expect(r.html).not.toContain("Demonstração");
+  });
+
+  it("produção, mesmo com o UUID da pessoa: sem link", async () => {
+    const r = await abrirCom({ APP_ENV: "producao", ORA_DEMO_USUARIO_ID: USUARIO.id });
+    expect(daDemo()).toEqual([]);
+    expect(r.html).not.toContain("Demonstração");
+  });
+
+  it("ORA_DEMO_DESLIGADA=1, mesmo em homologação com a pessoa: sem link", async () => {
+    const r = await abrirCom({ APP_ENV: "homologacao", ORA_DEMO_USUARIO_ID: USUARIO.id, ORA_DEMO_DESLIGADA: "1" });
+    expect(daDemo()).toEqual([]);
+    expect(r.html).not.toContain("Demonstração");
+  });
+});

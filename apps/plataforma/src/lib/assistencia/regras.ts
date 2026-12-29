@@ -51,6 +51,8 @@ export const SERVICOS = {
 } as const;
 export type ServicoDaOs = keyof typeof SERVICOS;
 export const ehServico = (v: unknown): v is ServicoDaOs => typeof v === "string" && Object.hasOwn(SERVICOS, v);
+/** ORA-OS-005: só o conserto pronto convida à retirada; o recusado pode receber novo orçamento e não há liberação explícita. */
+export const liberadaParaRetirada = (s: unknown) => s === "concluido";
 export const SITUACOES_DO_ORCAMENTO = { aguardando_cliente: "Esperando o cliente", aprovado: "Aprovado", recusado: "Recusado", substituido: "Substituído" } as const;
 export const CANAIS_DE_RESPOSTA = { loja: "Na loja", whatsapp: "Pelo WhatsApp", telefone: "Por telefone" } as const;
 export type CanalDeResposta = keyof typeof CANAIS_DE_RESPOSTA;
@@ -71,6 +73,11 @@ export const ERROS_DA_OS = {
   prazo: "O prazo combinado vai de hoje a 90 dias.",
   duplicada: "Este aparelho já tem uma OS aberta: continue por ela.",
   assistencia: "Escolha a assistência (o técnico) para onde o aparelho vai.",
+  tecnico: "Selecione um técnico disponível na assistência escolhida.",
+  atribuicao: "Esta OS já tem outro técnico responsável. Confira a atribuição atual.",
+  conferir_orcamento: "Peça à gerência da loja que confira o orçamento anterior antes de continuar.",
+  nova_aprovacao: "O cliente precisa aprovar a proposta do técnico atual antes de prosseguir com o conserto.",
+  ja_encaminhada: "A OS já foi encaminhada para outro destino. Confira a custódia atual.",
   sem_assistencia: "A rede ainda não tem a assistência cadastrada: cadastre em Lojas da rede, com o tipo assistência.",
   em_nome: "Em nome do técnico, diga como ele confirmou (mensagem, ligação, entrega em mãos).",
   motivo: "Informe o motivo (de 3 a 200 letras); ele fica na OS e na auditoria.",
@@ -136,6 +143,7 @@ export function erroDaOs(erro: { code?: string; message?: string } | null | unde
     ["resposta do cliente:", "resposta"],
     ["whatsapp", "sem_whatsapp"], ["escolha o cliente", "cliente"], ["imei inválido", "imei"], ["informe o imei", "identificacao"], ["série", "serie"],
     ["informe o aparelho", "aparelho"], ["defeito", "defeito"], ["estado em que", "estado"], ["acessório", "acessorio"], ["observação dos acessórios", "observacao_acessorios"],
+    ["orçamento vigente é de outro responsável", "nova_aprovacao"], ["conferir o orçamento anterior", "conferir_orcamento"], ["encaminhada para outro destino", "ja_encaminhada"], ["outro técnico responsável", "atribuicao"], ["técnico da assistência selecionada", "tecnico"],
     ["prazo", "prazo"], ["ainda não tem a assistência", "sem_assistencia"], ["escolha a assistência", "assistencia"], ["em nome do técnico", "em_nome"],
     ["motivo", "motivo"], ["já foi ao técnico", "ja_foi"], ["já foi encerrada", "encerrada"], ["não está no ponto", "fora_de_ordem"], ["8 fotos", "fotos_demais"],
     ["foto", "foto"], ["aviso de chegada", "aviso"],
@@ -247,7 +255,7 @@ export type AvisoDaOs = "comprovante" | "na_loja" | "orcamento" | "entrega";
 export type EntregaDoAviso = { dia: string; vendaNumero: number | null };
 export type OrcamentoDoAviso = { numero: number; diagnostico: string; pecas: readonly PecaDoOrcamento[]; mao_de_obra_centavos: number; total_centavos: number; prazo_dias: number | null };
 const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/\u00a0/g, " ");
-export type OsDoAviso = { numero: number; aparelho: string; imei: string | null; numero_serie: string | null; defeito: string; acessorios: readonly string[]; prazo: string | null; cliente_nome: string };
+export type OsDoAviso = { numero: number; aparelho: string; imei: string | null; numero_serie: string | null; defeito: string; acessorios: readonly string[]; prazo: string | null; cliente_nome: string; servico?: string | null };
 const dataBr = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 const primeiroNome = (nome: string) => nome.split(" ")[0] ?? nome;
 
@@ -262,15 +270,16 @@ export function mensagemDoAviso(aviso: AvisoDaOs, os: OsDoAviso, loja: string, o
   }
   if (aviso === "orcamento" && orcamento) {
     return [
-      `Olá, ${primeiroNome(os.cliente_nome)}! O orçamento da ordem de serviço nº ${os.numero} (${os.aparelho}, ${identificacao}) ficou pronto.`,
+      `Olá, ${primeiroNome(os.cliente_nome)}! O orçamento nº ${orcamento.numero} da ordem de serviço nº ${os.numero} (${os.aparelho}, ${identificacao}) ficou pronto.`,
       `Diagnóstico: ${orcamento.diagnostico}.`,
       ...orcamento.pecas.map((p) => `Peça: ${p.descricao}${p.quantidade > 1 ? ` (${p.quantidade} unidades)` : ""}: ${reais(p.quantidade * p.valor)}.`),
       orcamento.mao_de_obra_centavos > 0 ? `Mão de obra: ${reais(orcamento.mao_de_obra_centavos)}.` : null,
       `Total: ${reais(orcamento.total_centavos)}${orcamento.prazo_dias ? `, pronto em até ${orcamento.prazo_dias} ${orcamento.prazo_dias === 1 ? "dia" : "dias"} depois da aprovação` : ""}.`,
-      `Responda APROVO para consertar ou NÃO para receber o aparelho de volta sem conserto. Loja ${loja}, Ora 5G.`,
+      `Responda APROVO ${orcamento.numero} para consertar ou NÃO ${orcamento.numero} para receber o aparelho de volta sem conserto. A resposta vale só para o orçamento nº ${orcamento.numero}. Loja ${loja}, Ora 5G.`,
     ].filter(Boolean).join("\n");
   }
   if (aviso === "na_loja") {
+    if (!liberadaParaRetirada(os.servico)) return `Olá, ${primeiroNome(os.cliente_nome)}! Seu aparelho ${os.aparelho} (${identificacao}), da ordem de serviço nº ${os.numero}, está na loja ${loja}. Ora 5G.`;
     return `Olá, ${primeiroNome(os.cliente_nome)}! Seu aparelho ${os.aparelho} (${identificacao}), da ordem de serviço nº ${os.numero}, voltou da assistência e está na loja ${loja}. Traga este número da OS para retirar. Ora 5G.`;
   }
   const acessorios = os.acessorios.filter(ehAcessorio).map((a) => ACESSORIOS[a].toLowerCase());

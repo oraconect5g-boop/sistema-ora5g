@@ -11,6 +11,8 @@ const cenario = vi.hoisted(() => ({
   rpc: { data: "doc" as unknown, error: null as null | { code: string; message?: string } },
   enviados: [] as { caminho: string; tipo: string }[],
   chamadas: [] as { nome: string; argumentos: Record<string, unknown> }[],
+  venda: { data: { total_centavos: 123_456 } as unknown, error: null as unknown },
+  leuVenda: 0,
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
 vi.mock("next/navigation", () => ({ redirect: (d: string) => { throw new Error(`redirecionou para ${d}`); } }));
@@ -20,7 +22,10 @@ vi.mock("../../../../lib/acesso/sessao", () => ({
     usuario: { id: "u" },
     situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: "loja", unidade_nome: "Loja", turno_termina_em: "2026-11-14T23:00:00Z" },
     supabase: {
-      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: cenario.nota, error: null }) }) }) }),
+      from: (tabela: string) => ({ select: () => ({ eq: () => ({ maybeSingle: async () => {
+        if (tabela === "vendas") { cenario.leuVenda += 1; return cenario.venda; }
+        return { data: cenario.nota, error: null };
+      } }) }) }),
       storage: { from: () => ({ upload: async (caminho: string, _b: unknown, o: { contentType: string }) => { cenario.enviados.push({ caminho, tipo: o.contentType }); return cenario.envio; } }) },
       rpc: async (nome: string, argumentos: Record<string, unknown>) => { cenario.chamadas.push({ nome, argumentos }); return cenario.rpc; },
     },
@@ -46,6 +51,8 @@ beforeEach(() => {
   cenario.rpc = { data: "doc", error: null };
   cenario.enviados = [];
   cenario.chamadas = [];
+  cenario.venda = { data: { total_centavos: 123_456 }, error: null };
+  cenario.leuVenda = 0;
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
@@ -64,7 +71,7 @@ describe("/notas/[id]/documentos (L10a)", () => {
     expect(await destino(POST(pedir(new Blob(["%PDF-1.7"])), contexto))).toBe(`/vendas/${VENDA}?erro_nota=dados`);
     cenario.nota = { ...cenario.nota, situacao: "emitida" };
     expect(await destino(POST(pedir(new Blob(["<html></html>"])), contexto))).toBe(`/vendas/${VENDA}?erro_nota=documento_tipo`);
-    expect(await destino(POST(pedir(new Blob([`<nfeProc><NFe><infNFe Id="NFe${CHAVE.replace(/1$/, "2")}"></infNFe></NFe></nfeProc>`])), contexto))).toBe(`/vendas/${VENDA}?erro_nota=documento_outra_nota`);
+    expect(await destino(POST(pedir(new Blob([`<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe${CHAVE.replace(/1$/, "2")}"></infNFe></NFe></nfeProc>`])), contexto))).toBe(`/vendas/${VENDA}?erro_nota=documento_outra_nota`);
     cenario.envio = { error: { statusCode: "403" } };
     expect(await destino(POST(pedir(new Blob(["%PDF-1.7"])), contexto))).toBe(`/vendas/${VENDA}?erro_nota=falha`);
     cenario.envio = { error: null };
@@ -72,5 +79,66 @@ describe("/notas/[id]/documentos (L10a)", () => {
     expect(await destino(POST(pedir(new Blob(["%PDF-1.7"]), { protocolo: "141260000123456" }), contexto))).toBe(`/vendas/${VENDA}?erro_nota=protocolo_outro`);
     cenario.nota = null;
     expect(await destino(POST(pedir(new Blob(["%PDF-1.7"])), contexto))).toBe("status 404");
+  });
+});
+
+// T8: XML fictício de NF-e 55, mesma chave e protocolo; só muda o vNF ou a finalidade. Nada é emitido nem enviado.
+describe("/notas/[id]/documentos: vNF da NF-e 55 (T8)", () => {
+  const CHAVE55 = "41261111222333000181550010000007011123456781";
+  const nfe = (fin = "<finNFe>1</finNFe>", vnf = "1234.56") => new Blob([
+    `<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe${CHAVE55}"><ide><mod>55</mod>${fin}</ide><emit><CNPJ>11222333000181</CNPJ></emit>` +
+    `<total><ICMSTot><vNF>${vnf}</vNF></ICMSTot></total></infNFe></NFe><protNFe><infProt><chNFe>${CHAVE55}</chNFe><nProt>141260000123456</nProt></infProt></protNFe></nfeProc>`]);
+  const venda55 = (extra: Record<string, unknown> = {}) => { cenario.nota = { ...cenario.nota, chave_acesso: CHAVE55, tipo: "venda", ...extra }; };
+
+  it("vNF certo é guardado; um centavo a mais é recusado antes do Storage; o B2 do cadastro (complemento_atomico) também confere", async () => {
+    venda55();
+    expect(await destino(POST(pedir(nfe()), contexto))).toBe(`/vendas/${VENDA}?nota=documento_xml`);
+    expect(cenario.enviados).toHaveLength(1);
+    expect(await destino(POST(pedir(nfe(undefined, "1234.57")), contexto))).toBe(`/vendas/${VENDA}?erro_nota=documento_valor`);
+    expect(cenario.enviados).toHaveLength(1);
+    venda55({ complemento_atomico: true });
+    expect(await destino(POST(pedir(nfe(undefined, "1234.57")), contexto))).toBe(`/vendas/${VENDA}?erro_nota=documento_valor`);
+    expect(await destino(POST(pedir(nfe()), contexto))).toBe(`/vendas/${VENDA}?nota=documento_xml`);
+    expect(cenario.enviados).toHaveLength(2);
+  });
+
+  it("finNFe ausente, inválido ou repetido é recusado antes do Storage; 2/3/4 válidos não comparam o total", async () => {
+    venda55();
+    for (const fin of ["", "<finNFe>9</finNFe>", "<finNFe>1</finNFe><finNFe>1</finNFe>"]) {
+      expect(await destino(POST(pedir(nfe(fin)), contexto)), fin).toBe(`/vendas/${VENDA}?erro_nota=documento_finalidade`);
+    }
+    expect(cenario.enviados).toHaveLength(0);
+    for (const fin of ["2", "3", "4"]) {
+      expect(await destino(POST(pedir(nfe(`<finNFe>${fin}</finNFe>`, "1.00")), contexto)), fin).toBe(`/vendas/${VENDA}?nota=documento_xml`);
+    }
+    expect(cenario.enviados).toHaveLength(3);
+    for (const fin of ["5", "6"]) {
+      expect(await destino(POST(pedir(nfe(`<finNFe>${fin}</finNFe>`, "1.00")), contexto)), fin).toBe(`/vendas/${VENDA}?erro_nota=documento_finalidade_fora_fluxo`);
+    }
+    expect(cenario.enviados).toHaveLength(3);
+    expect(cenario.leuVenda).toBe(0);
+  });
+
+  it("J06: vNF só em comentário não conta e XML sem o namespace oficial é recusado, antes do Storage", async () => {
+    venda55();
+    const comentado = (await nfe().text()).replace("<vNF>1234.56</vNF>", "<!-- <vNF>1234.56</vNF> -->");
+    expect(await destino(POST(pedir(new Blob([comentado])), contexto))).toBe(`/vendas/${VENDA}?erro_nota=documento_valor`);
+    const semNamespace = (await nfe().text()).replace(' xmlns="http://www.portalfiscal.inf.br/nfe"', "");
+    expect(await destino(POST(pedir(new Blob([semNamespace])), contexto))).toBe(`/vendas/${VENDA}?erro_nota=documento_tipo`);
+    expect(cenario.enviados).toHaveLength(0);
+  });
+
+  it("pedido de devolução não usa o total da venda; venda que não responde vira falha, sem guardar; PDF e NFC-e seguem como antes", async () => {
+    venda55({ tipo: "devolucao" });
+    expect(await destino(POST(pedir(nfe(undefined, "1.00")), contexto))).toBe(`/vendas/${VENDA}?nota=documento_xml`);
+    expect(cenario.leuVenda).toBe(0);
+    venda55();
+    cenario.venda = { data: null, error: { code: "57014" } };
+    expect(await destino(POST(pedir(nfe()), contexto))).toBe(`/vendas/${VENDA}?erro_nota=falha`);
+    expect(await destino(POST(pedir(new Blob(["%PDF-1.7 fictício"])), contexto))).toBe(`/vendas/${VENDA}?nota=documento_pdf`);
+    cenario.nota = { ...cenario.nota, chave_acesso: CHAVE };
+    expect(await destino(POST(pedir(new Blob([`<NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe Id="NFe${CHAVE}"></infNFe></NFe>`])), contexto))).toBe(`/vendas/${VENDA}?nota=documento_xml`);
+    expect(cenario.leuVenda).toBe(1);
+    expect(cenario.enviados).toHaveLength(3);
   });
 });

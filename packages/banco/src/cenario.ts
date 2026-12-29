@@ -38,6 +38,14 @@ export async function montarCenario(db: ExecutorSql) {
   const i = ids;
   await db.exec(`
     insert into public.organizacoes (id, nome) values ('${i.organizacao}', 'Ora 5G (teste)'), ('${i.outraOrganizacao}', 'Outra rede (teste)');
+    -- S3: as redes fictícias abrem caixa com qualquer fundo; a regra do fundo de R$ 100 tem os próprios testes. O banco
+    -- montado só até uma migration antiga (criarBanco com antesDe/ate) ainda não tem a coluna: aí não há o que desligar.
+    do $fundo$ begin
+      if exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'organizacoes' and column_name = 'fundo_troco_obrigatorio') then
+        update public.organizacoes set fundo_troco_obrigatorio = false where id in ('${i.organizacao}', '${i.outraOrganizacao}');
+      end if;
+    end $fundo$;
     insert into public.empresas (id, organizacao_id, razao_social, cnpj_raiz) values
       ('${i.empresa}', '${i.organizacao}', 'Empresa Teste Ltda', '${RAIZ}'),
       ('${i.outraEmpresa}', '${i.outraOrganizacao}', 'Outra Empresa Ltda', '99888777');

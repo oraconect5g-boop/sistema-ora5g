@@ -24,6 +24,7 @@
    - Embaixo de cada uma está escrito "Ilustração, não é foto do aparelho."
    - O botão "Ver ilustração 3D" saiu, porque sem foto não há o que alternar. A correção que fez o 3D abrir continua: na V6 o código procurava o modelo por um nome errado.
 2. **O globo** ficou sem a textura de cor e sem o relevo. A textura era dita "Blue Marble da NASA", mas sem a fonte exata, e o relevo não tinha origem. A superfície agora é desenhada no código: grafite quente, com a grade de latitude e longitude a cada 15°. A luz, a rolagem, o giro com a mão e os 60 pontos não mudaram. O globo parado é o mesmo desenho, em imagem.
+   - **J09 (28/12): a textura e o relevo voltaram ao globo ao vivo**, agora com a origem comprovada (ver Créditos). São os quatro arquivos do Norte original, iguais byte a byte aos de `9f87cf41`; nenhum foi baixado nem refeito. O globo parado e o fallback sem WebGL, com movimento reduzido ou com falha de uma textura seguem com a grade (`globo-parado.webp`), que não reproduz a textura.
 3. **O topo no celular** ficou mais compacto. "Ora 5G", "Entrar", "Comprar" e "Menu" cabem numa linha só, até 320 px de largura. "Comprar" leva quem compra à loja, e "Entrar" leva a equipe à entrada do sistema.
 4. **Os textos que mudaram:**
    - "Nenhum serviço é ativado automaticamente" termina com "pelo site", no lugar de "nesta prévia".
@@ -78,6 +79,7 @@ No computador:
   - as outras telas seguem com 20 KB;
   - o 3D (three.js) só é baixado com WebGL e sem movimento reduzido;
   - sem as texturas, o globo deixou de baixar 1,6 MB no computador (a cor e o relevo de 4096 px) e 434 KB no celular (os de 2048 px).
+  - J09: com as texturas de volta, o globo ao vivo baixa um só par, depois da página: 433.834 B (2048 px, no celular e no aparelho com até 4 núcleos) ou 1.630.704 B (4096 px, no resto), nunca os dois. Sem WebGL ou com movimento reduzido, não baixa nenhum.
 
 ## Para desfazer
 
@@ -91,7 +93,10 @@ O lote não tem migration nem dados.
 
 | O quê | De onde vem | Licença |
 |---|---|---|
-| O globo, ao vivo e parado (`texturas/globo-parado.webp`) | Desenhado no código, em `movimento/globo.ts`. A imagem parada sai de `scripts/gerar-ilustracoes-da-vitrine.mjs`, que desenha o mesmo globo. | Própria |
+| O globo parado (`texturas/globo-parado.webp`) | Desenhado no código: a grade de `scripts/gerar-ilustracoes-da-vitrine.mjs`. | Própria |
+| A cor do globo ao vivo (`texturas/terra-cor-{2048,4096}.webp`, J09) | Adaptada do Blue Marble Next Generation, julho de 2004, de Reto Stöckli, NASA Earth Observatory, com a máscara de água tirada do GEBCO 2008 (Jesse Allen, GEBCO/BODC) (receita `texturas.py`/`LEIA.md` do Norte original) | NASA: uso livre com crédito, sem sugerir endosso da NASA ([science.nasa.gov/earth/faq](https://science.nasa.gov/earth/faq/)). GEBCO: os termos da linha de baixo. |
+| O relevo do globo ao vivo (`texturas/terra-relevo-{2048,4096}.webp`, J09) | Adaptado do GEBCO 2008, imagem de Jesse Allen, GEBCO/BODC (mesma receita) | Termos de uso do GEBCO ([gebco.net, terms of use](https://www.gebco.net/data-products/gridded-bathymetry/terms-of-use)): uso e adaptação, também comercial, com crédito; não serve para navegação e não sugere endosso. |
+| O desenho do globo ao vivo (luz, pontos, relevo no shader) | `movimento/globo.ts` | Própria |
 | Os aparelhos, em 3D e parados (`aparelhos/ilustracao-*.webp`) | Desenhados no código, em `movimento/aparelhos-3d.ts`, com geometria e cor, sem textura nem logo. As imagens paradas saem do mesmo script. | Própria |
 | Os chips da Ora Connect | O CSS da V6 | Própria (o desenho da V6 é do proprietário) |
 | O desenho, o texto e a rolagem da V6 | O pacote do proprietário | Do proprietário (ORA-SITE-V6-1733) |
@@ -104,6 +109,8 @@ O lote não tem migration nem dados.
 - a textura de cor do globo, dita "Blue Marble da NASA", sem o produto nem o endereço da NASA. O pacote não traz a fonte e os arquivos não têm metadados;
 - o relevo, um mapa de normais sem origem;
 - o globo parado antigo, que era feito com a mesma textura.
+
+Em J09 (28/12) a cor e o relevo voltaram, os mesmos arquivos byte a byte, porque a origem foi comprovada (a receita do Norte original e as licenças da NASA e do GEBCO, na tabela acima). O globo parado antigo não voltou.
 
 ## O que ainda falta
 

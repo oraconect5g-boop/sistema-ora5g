@@ -7,7 +7,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { aquecerConexoes, CONEXAO_PARADA_MS, CONEXOES_AQUECIDAS, AQUECER_A_CADA_MS, manterConexoesAbertas, manterConexoesAquecidas } from "./conexao-mantida";
 
-const DESPACHANTE_GLOBAL = Symbol.for("undici.globalDispatcher.1");
+const DESPACHANTE_LEGADO = Symbol.for("undici.globalDispatcher.1");
+const DESPACHANTE_ATUAL = Symbol.for("undici.globalDispatcher.2");
 const global = globalThis as unknown as Record<symbol, unknown>;
 const RESPOSTA = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: keep-alive\r\n\r\nok";
 
@@ -21,6 +22,8 @@ const ate = async (condicao: () => boolean, prazoMs: number) => {
 const pedir = async (endereco: string) => (await fetch(endereco)).text();
 
 let original: unknown;
+let legadoOriginal: unknown;
+let chaveDoDespachante: symbol;
 let servidor: Server | undefined;
 const soquetes = new Set<Socket>();
 
@@ -65,13 +68,16 @@ async function servidorQueContaConexoes(opcoes: { fechaNoSegundoPedido?: boolean
 beforeAll(async () => {
   // o despachante do Node nasce no primeiro fetch
   await (await fetch("data:,")).arrayBuffer();
-  original = global[DESPACHANTE_GLOBAL];
+  chaveDoDespachante = global[DESPACHANTE_ATUAL] === undefined ? DESPACHANTE_LEGADO : DESPACHANTE_ATUAL;
+  original = global[chaveDoDespachante];
+  legadoOriginal = global[DESPACHANTE_LEGADO];
 });
 
 afterEach(async () => {
   vi.unstubAllGlobals();
-  const usado = global[DESPACHANTE_GLOBAL] as { close?: () => Promise<void> } | undefined;
-  global[DESPACHANTE_GLOBAL] = original;
+  const usado = global[chaveDoDespachante] as { close?: () => Promise<void> } | undefined;
+  global[chaveDoDespachante] = original;
+  global[DESPACHANTE_LEGADO] = legadoOriginal;
   if (usado !== original && typeof usado?.close === "function") await usado.close();
   for (const soquete of soquetes) soquete.destroy();
   const aberto = servidor;
@@ -81,11 +87,15 @@ afterEach(async () => {
 
 describe("conexão mantida com o Supabase", () => {
   it("troca o despachante do fetch por outro da mesma classe do Node", async () => {
-    const antes = global[DESPACHANTE_GLOBAL] as object;
+    const antes = global[chaveDoDespachante] as object;
     expect(await manterConexoesAbertas()).toBe(true);
-    const depois = global[DESPACHANTE_GLOBAL] as object;
+    const depois = global[chaveDoDespachante] as object;
     expect(depois).not.toBe(antes);
     expect(depois.constructor).toBe(antes.constructor);
+    if (chaveDoDespachante === DESPACHANTE_ATUAL) {
+      expect(global[DESPACHANTE_LEGADO]).not.toBe(legadoOriginal);
+      expect((global[DESPACHANTE_LEGADO] as object).constructor).toBe((legadoOriginal as object).constructor);
+    }
   });
 
   it("o limite pedido é o que vale: parada além dele, a conexão é fechada e o pedido seguinte abre outra", async () => {
@@ -136,15 +146,15 @@ describe("conexão mantida com o Supabase", () => {
 
   it("num Node com outro despachante, não mexe em nada e devolve false", async () => {
     const estranho = { dispatch: () => false };
-    global[DESPACHANTE_GLOBAL] = estranho;
+    global[chaveDoDespachante] = estranho;
     expect(await manterConexoesAbertas()).toBe(false);
-    expect(global[DESPACHANTE_GLOBAL]).toBe(estranho);
+    expect(global[chaveDoDespachante]).toBe(estranho);
   });
 
   it("se o fetch falhar, devolve false em vez de derrubar o servidor que está subindo", async () => {
     vi.stubGlobal("fetch", () => { throw new Error("sem fetch"); });
     expect(await manterConexoesAbertas()).toBe(false);
-    expect(global[DESPACHANTE_GLOBAL]).toBe(original);
+    expect(global[chaveDoDespachante]).toBe(original);
   });
 });
 

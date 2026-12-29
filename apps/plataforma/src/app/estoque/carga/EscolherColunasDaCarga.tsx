@@ -1,5 +1,6 @@
 "use client";
 
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { useState } from "react";
 
 import { sugerirMapaDaCarga, type ColunasDaLoja, type LojaDaCarga } from "../../../lib/estoque/carga";
@@ -9,7 +10,7 @@ import { lerColunasDoArquivo } from "../../../lib/importacao/planilha";
 import { ERROS_DA_CARGA } from "../../../lib/estoque/carga-regras";
 import { colunaExcel } from "../../../lib/xlsx";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const TIPOS_ACEITOS = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.csv,text/csv";
 
 // A carga do estoque inicial por loja (lote REIN-b; ADR-021). Lê só o cabeçalho do arquivo no aparelho, para a pessoa

@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../../componentes/estilo-de-campo";
 import { ArrowLeft, FileUp } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -13,7 +14,7 @@ import { EscolherColunasDoExtrato } from "./EscolherColunasDoExtrato";
 export const metadata: Metadata = { title: "Importar extrato" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const opcao = "flex min-h-11 items-center gap-2 rounded-xl border border-borda px-3 text-sm has-[:checked]:border-acao has-[:checked]:bg-acao-clara";
 
 // Importar o extrato da maquininha ou do banco (lote EXT-a: ORA-PAY-009, ORA-PAY-010 e ORA-FIN-006; ADR-016). A pessoa

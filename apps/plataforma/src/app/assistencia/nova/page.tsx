@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { randomUUID } from "node:crypto";
 
 import { ArrowLeft, Smartphone } from "lucide-react";
@@ -17,7 +18,7 @@ import { abrirOrdem } from "../acoes";
 export const metadata: Metadata = { title: "Nova ordem de serviço" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 type Ficha = { id: string; nome: string; numero: number; situacao: string; telefone: string | null };
 
 // Abertura da OS (lote L12a: ORA-OS-001): o cliente já vem escolhido pela ficha (busca ou cadastro rápido com WhatsApp).

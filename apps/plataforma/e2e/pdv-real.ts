@@ -46,7 +46,7 @@ export async function dinheiroNaGaveta(p: Page): Promise<string> {
 /** Abre o caixa (na tela do Caixa, já aberta e fechada) com o fundo de troco dado. */
 export async function abrirCaixaCom(p: Page, troco: string) {
   const abrir = cartao(p, "Abrir caixa");
-  await abrir.getByLabel("Fundo de troco (R$)").fill(troco);
+  await abrir.getByLabel(/fundo de troco/i).fill(troco);
   await abrir.getByRole("button", { name: "Abrir caixa" }).click();
   await expect(cartao(p, "Meu caixa aberto")).toBeVisible();
   expect(await dinheiroNaGaveta(p)).toBe(troco);
@@ -82,12 +82,13 @@ export async function pdvPronto(p: Page) {
   await expect(p.getByRole("button", { name: "Nova venda" }).or(p.getByText(/Venda nº \d+/)).first()).toBeVisible();
 }
 
-/** Abre o PDV com o caixa aberto (abre com troco zero, se estiver fechado). */
+/** Abre o PDV com o caixa aberto (abre com o fundo de R$ 100,00 da loja, S3, se estiver fechado). */
 export async function pdvComCaixaAberto(p: Page) {
   await p.goto("/vender");
   await pdvPronto(p);
   const abrir = p.getByRole("button", { name: "Abrir caixa" });
   if (await abrir.isVisible()) {
+    await p.getByLabel(/fundo de troco/i).fill("100,00");
     await abrir.click();
     await expect(abrir).toBeHidden();
     await pdvPronto(p);

@@ -1,10 +1,11 @@
-import { BellRing, ShieldCheck } from "lucide-react";
+import { BellRing, Presentation, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { Marca } from "../../componentes/Marca";
 import { Aviso, Avatar, Botao, Cartao } from "../../componentes/ui";
+import { portaoDaDemo } from "../../lib/acesso/portao-da-demo";
 import { ehTipoDeLoja, TIPOS_DE_LOJA } from "../../lib/lojas/regras";
 import { clienteSupabaseServidor } from "../../lib/supabase/servidor";
 import { sair } from "../entrar/acoes";
@@ -44,6 +45,10 @@ export default async function Conta() {
   }
   const perfil = perfilResposta.data;
   const unidades = unidadesResposta.data;
+  // J01: o caminho para a demonstração só aparece para a pessoa do portão pessoal (ORA_DEMO_USUARIO_ID, logada). Só um
+  // link: não muda acesso real nem grava nada; quem decide a entrada continua sendo o proxy (portaDaDemo).
+  const portao = portaoDaDemo();
+  const daDemo = portao.tipo === "pessoal" && usuario.user.role === "authenticated" && usuario.user.id === portao.usuario;
 
   return (
     <main className="mx-auto max-w-lg px-4 py-10">
@@ -65,6 +70,11 @@ export default async function Conta() {
         <Link href="/conta/avisos" className="mt-2 flex items-center gap-2 rounded-botao border border-borda px-3 py-2.5 text-sm font-semibold text-acao hover:bg-acao-clara/40">
           <BellRing aria-hidden className="size-4" />Avisos no celular: aprovações num toque
         </Link>
+        {daDemo && (
+          <Link href="/demo/perfil" prefetch={false} className="mt-2 flex items-center gap-2 rounded-botao border border-borda px-3 py-2.5 text-sm font-semibold text-acao hover:bg-acao-clara/40">
+            <Presentation aria-hidden className="size-4" />Demonstração: cinco perfis fictícios, sem acesso real e sem gravar operação
+          </Link>
+        )}
         {/* Antes do "Sair", que tira a pessoa do sistema na hora: longe dele, o toque não erra de botão. */}
         <p className="mt-4 text-sm"><Link href="/inicio" prefetch={false} className="font-semibold text-acao hover:underline">Voltar para o início</Link></p>
         <form action={sair} className="mt-6"><Botao type="submit" variante="secundario">Sair</Botao></form>

@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import { ShoppingCart, Store } from "lucide-react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -20,6 +18,7 @@ export const dynamic = "force-dynamic";
 const OK: Record<string, string> = { posto: "Item no carrinho.", tirado: "Item tirado do carrinho." };
 const ERROS: Record<string, string> = {
   item: "Não deu para pôr este item no carrinho. Volte ao produto e tente de novo.",
+  tirar: "O item não está nessa posição. Confira o carrinho antes de tentar de novo.",
   cheio: `O carrinho leva até ${UNIDADES_NO_CARRINHO} unidades. Reserve este pedido e faça outro depois.`,
   outra_loja: "O carrinho é de uma loja só (a de retirada). Quer trocar de loja? O carrinho recomeça com este item.",
 };
@@ -61,7 +60,7 @@ export default async function Carrinho({ searchParams }: { searchParams: Promise
     return (
       <div className="mx-auto max-w-2xl space-y-4">
         <h1 className="text-2xl font-bold tracking-tight">Carrinho</h1>
-        <FormularioDoPedido key="pedido" chave={randomUUID()} vazio={(
+        <FormularioDoPedido key="pedido" vazio={(
           <>
             {avisos}
             <EstadoVazio titulo="O carrinho está vazio" icone={ShoppingCart}>Escolha um produto na <Link href="/loja" className="font-semibold text-acao">loja</Link> e toque em &quot;Pôr no carrinho&quot; na loja de retirada.</EstadoVazio>
@@ -108,7 +107,7 @@ export default async function Carrinho({ searchParams }: { searchParams: Promise
             <li key={l.indice} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
               <span className="min-w-0"><span className="block font-medium">{l.nome}</span>{l.variacao && l.variacao !== l.nome && <span className="block text-xs text-suave">{l.variacao}</span>}</span>
               <span className="flex items-center gap-2">
-                {!l.disponivel && <Selo tom="neutro">sem estoque agora</Selo>}
+                {!l.disponivel && <Selo tom="neutro">sem estoque confirmado para reserva</Selo>}
                 <span className="numeros font-bold">{brl(l.preco_centavos)}</span>
                 {tirar(l.indice, "Tirar")}
               </span>
@@ -123,8 +122,8 @@ export default async function Carrinho({ searchParams }: { searchParams: Promise
         </ul>
         <p className="mt-2 text-xs text-suave">{`Até ${UNIDADES_NO_CARRINHO} unidades de uma loja. Os preços são os do balcão hoje.`}</p>
       </section>
-      {linhas.length > 0 && fora.length === 0 ? <FormularioDoPedido key="pedido" chave={randomUUID()} pagamentoPeloSite={pagamentoPeloSite} /> : (
-        <Aviso tom="aviso">Tire do carrinho o que não está mais à venda nesta loja para reservar o pedido.</Aviso>
+      {linhas.length > 0 && fora.length === 0 && linhas.every((linha) => linha.disponivel) ? <FormularioDoPedido key="pedido" pagamentoPeloSite={pagamentoPeloSite} revisao={carrinho.chave ?? ""} /> : (
+        <Aviso tom="aviso">Para reservar o pedido, tire os itens que saíram de venda ou estão sem estoque confirmado nesta loja.</Aviso>
       )}
       <p className="text-sm"><Link href="/loja" className="font-semibold text-acao">Continuar escolhendo</Link> · <Link href="/loja/pedido" className="font-semibold text-acao">Meu pedido</Link></p>
     </div>

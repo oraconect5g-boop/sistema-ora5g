@@ -48,6 +48,7 @@ describe("abertura da OS: o formulário", () => {
     expect(erroDaOs({ code: "22023", message: "A ordem de serviço já foi ao técnico: devolva o aparelho" })).toBe("ja_foi");
     expect(erroDaOs({ code: "22023", message: "Esta ordem de serviço já tem 8 fotos" })).toBe("fotos_demais");
     expect(erroDaOs({ code: "22023", message: "Informe o motivo" })).toBe("motivo");
+    expect(erroDaOs({ code: "22023", message: "O orçamento vigente é de outro responsável: registre uma nova proposta e a aprovação do cliente" })).toBe("nova_aprovacao");
     expect(erroDaOs({ code: "57014" })).toBe("falha");
   });
 });
@@ -61,7 +62,12 @@ describe("aviso pelo WhatsApp (clique para conversar)", () => {
     }
     expect(m).not.toContain(IMEI);
     expect(mensagemDoAviso("comprovante", { ...os, acessorios: [], prazo: null, imei: null, numero_serie: "SN123" }, "Centro")).toContain("Nenhum acessório deixado.");
-    expect(mensagemDoAviso("na_loja", os, "Centro")).toContain("voltou da assistência e está na loja Centro");
+    expect(mensagemDoAviso("na_loja", { ...os, servico: "concluido" }, "Centro")).toContain("voltou da assistência e está na loja Centro. Traga este número da OS para retirar.");
+    // ORA-OS-005: recusado (pode ter novo orçamento), pendente ou sem serviço: rascunho neutro, sem convite nem indisponibilidade.
+    for (const servico of ["recusado", "aguardando_cliente", "aguardando_orcamento", "aprovado", null]) {
+      const m = mensagemDoAviso("na_loja", { ...os, servico }, "Centro");
+      expect(m).toBe("Olá, Carla! Seu aparelho Galaxy A15 (IMEI final 1481), da ordem de serviço nº 42, está na loja Centro. Ora 5G.");
+    }
   });
   it("o link do WhatsApp leva o DDI do Brasil e a mensagem codificada; número fora do padrão não vira link", () => {
     expect(linkDoWhatsApp("41987650001", "Olá & até já")).toBe("https://wa.me/5541987650001?text=Ol%C3%A1%20%26%20at%C3%A9%20j%C3%A1");
@@ -123,8 +129,9 @@ describe("orçamento (L12b)", () => {
   it("o aviso do orçamento: diagnóstico, peças, mão de obra, total, prazo e como responder", () => {
     const os = { numero: 42, aparelho: "Galaxy A15", imei: IMEI, numero_serie: null, defeito: "Tela não liga", acessorios: [], prazo: null, cliente_nome: "Carla Cliente Teste" };
     const m = mensagemDoAviso("orcamento", os, "Santa Cândida", { numero: 3, diagnostico: "Tela quebrada", pecas: [{ descricao: "Tela", quantidade: 1, valor: 25_000 }], mao_de_obra_centavos: 8_000, total_centavos: 33_000, prazo_dias: 3 });
-    for (const trecho of ["O orçamento da ordem de serviço nº 42 (Galaxy A15, IMEI final 1481) ficou pronto.", "Diagnóstico: Tela quebrada.", "Peça: Tela: R$ 250,00.",
-      "Mão de obra: R$ 80,00.", "Total: R$ 330,00, pronto em até 3 dias depois da aprovação.", "Responda APROVO"]) {
+    for (const trecho of ["O orçamento nº 3 da ordem de serviço nº 42 (Galaxy A15, IMEI final 1481) ficou pronto.", "Diagnóstico: Tela quebrada.", "Peça: Tela: R$ 250,00.",
+      "Mão de obra: R$ 80,00.", "Total: R$ 330,00, pronto em até 3 dias depois da aprovação.", "Responda APROVO 3 para consertar ou NÃO 3",
+      "A resposta vale só para o orçamento nº 3."]) {
       expect(m, trecho).toContain(trecho);
     }
   });

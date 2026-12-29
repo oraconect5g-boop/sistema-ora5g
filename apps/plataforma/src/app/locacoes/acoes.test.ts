@@ -82,7 +82,7 @@ const P2="00000000-0000-4000-8000-000000000005",P3="00000000-0000-4000-8000-0000
 const recebimento=(ids:string[]=[P2],extra:Record<string,string>={})=>{
   const f=form({contrato:ID,meio:"pix",referencia:"REC-MENSAL",valor:"99,90",pago_em:"2026-12-16",confirmacao:"sim",...extra});ids.forEach(id=>f.append("parcelas",id));return f;
 };
-const ficha=()=>({id:ID,numero:1,situacao:"ativo",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",imei:"000000000000001",valor_mensal_centavos:9990,caucao_centavos:20000,prazo_meses:3,dia_vencimento:10,multa_bp:200,juros_mes_bp:100,versao_contrato:"v1",
+const ficha=()=>({id:ID,numero:1,situacao:"ativo",entregue_em:"2026-12-01T10:00:00-03:00",cliente_nome:"Cliente fictício",variante_nome:"Aparelho fictício",imei:"000000000000001",valor_mensal_centavos:9990,caucao_centavos:20000,prazo_meses:3,dia_vencimento:10,multa_bp:200,juros_mes_bp:100,versao_contrato:"v1",
   opcao_compra:{modalidade:null,valor_centavos:null,transferencia_automatica:false},
   parcelas:[P2,P3].map((id,i)=>({id,tipo:"mensalidade",numero:i+2,vencimento:"2027-01-10",situacao:"aberta",valor_centavos:9990,valor_pago_centavos:null})),
   recebimentos:[],caucao_restituicoes:[],
@@ -232,7 +232,27 @@ describe("devolução física da locação", () => {
     c.ficha = ficha();
     for (const f of [dados({ condicao: "novo" }), dados({ confirmacao: "" })]) expect((await devolverLocacao(INICIAL, f)).erro).toBeTruthy();
     expect(c.rpc).toEqual([]);
+    c.linhas = [];
     expect((await devolverLocacao(INICIAL, dados({ imei: "000000000000002" }))).erro).toContain("IMEI");
+    expect(c.rpc).toEqual([["locacao_contrato", { p_contrato: ID }]]);
+  });
+  it("aceita o segundo IMEI apenas se ele corresponder ao mesmo item da loja", async () => {
+    c.permissoes.add("locacao.gerir");
+    c.ficha = ficha();
+    c.resultado = { id: ID, situacao: "encerrado" };
+    const segundo = "000000000000003";
+    await expect(devolverLocacao(INICIAL, dados({ imei: segundo }))).rejects.toThrow("redirect:/locacoes/" + ID);
+    expect(c.consultas).toEqual([
+      ["from", "itens_serializados"], ["select", "id"], ["eq", "unidade_id", LOJA],
+      ["eq", "imei", ficha().imei], ["eq", "imei2", segundo], ["limit", 1],
+    ]);
+    expect(c.rpc.at(-1)).toEqual(["locacao_contrato_devolver", { p_contrato: ID, p_condicao: "avariado", p_motivo: "Tela trincada" }]);
+  });
+  it("uma falha ao conferir o segundo IMEI impede a devolução", async () => {
+    c.permissoes.add("locacao.gerir");
+    c.ficha = ficha();
+    c.erroConsulta = { code: "503" };
+    expect((await devolverLocacao(INICIAL, dados({ imei: "000000000000003" }))).erro).toContain("Não foi possível conferir");
     expect(c.rpc).toEqual([["locacao_contrato", { p_contrato: ID }]]);
   });
   it.each(["avariado", "seminovo"])("confere e registra %s pela função existente", async (condicao) => {

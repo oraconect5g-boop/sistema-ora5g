@@ -161,7 +161,7 @@ export function FormularioDevolucao({ contrato }: { contrato: string }) {
     {e.erro && <Aviso tom="aviso">{e.erro}</Aviso>}
     <Aviso tom="aviso">A devolução encerra o contrato e cancela parcelas abertas com vencimento futuro. A caução é tratada à parte. O avariado fica bloqueado nesta loja até decisão da gerência.</Aviso>
     <fieldset disabled={pendente} className="grid gap-3">
-      <label>IMEI do aparelho recebido<input name="imei" inputMode="numeric" autoComplete="off" required pattern="[0-9]{15}" maxLength={15} className={CAMPO}/></label>
+      <label>IMEI do aparelho recebido (primeiro ou segundo)<input name="imei" inputMode="numeric" autoComplete="off" required pattern="[0-9]{15}" maxLength={15} className={CAMPO}/></label>
       <label>Condição<select name="condicao" required defaultValue={e.valores.condicao ?? ""} className={CAMPO}>
         <option value="">Selecione</option><option value="seminovo">Seminovo</option><option value="avariado">Avariado</option>
       </select></label>

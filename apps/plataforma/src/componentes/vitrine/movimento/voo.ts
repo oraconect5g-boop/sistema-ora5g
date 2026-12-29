@@ -14,7 +14,7 @@ const curva = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2,
 
 export function criarVoo(raiz: HTMLElement, globo: Globo, coreografia: Coreografia, sinal: Sinal, indice: number, tela: Tela, L: Medidas, reduzido: boolean) {
   const el = raiz.querySelector<HTMLElement>(".ponto-voo");
-  if (!el) return { quadro() {} };
+  if (!el) return { quadro() {}, encerrar() {} };
   const p: Projecao = { x: 0, y: 0, face: 0 };
   let estado: "globo" | "voando" | "pousado" = "globo";
 
@@ -62,5 +62,14 @@ export function criarVoo(raiz: HTMLElement, globo: Globo, coreografia: Coreograf
     el.style.width = el.style.height = `${tam.toFixed(1)}px`;
   }
 
-  return { quadro };
+  /** T7: o globo caiu (WebGL perdido); o ponto some no meio do voo, sem congelar na tela, e não volta. */
+  function encerrar() {
+    if (!el) return;
+    estado = "pousado";
+    el.classList.remove("is-voando");
+    el.style.transform = "";
+    el.style.width = el.style.height = "";
+  }
+
+  return { quadro, encerrar };
 }

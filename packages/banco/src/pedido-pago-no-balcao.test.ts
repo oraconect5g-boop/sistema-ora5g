@@ -174,11 +174,27 @@ describe("o pedido pago pelo site no balcão (PAY-014b)", () => {
     // A política da categoria da capa (até 10% sem aprovação): o desconto entra sem pedir aprovação, e a regra do pago decide.
     await db.query(`update public.categorias c set desconto_teto_pb = 1000, margem_minima_pb = 0 from public.variantes v
       join public.produtos p on p.id = v.produto_id where v.id = $1 and c.id = p.categoria_id`, [cat.capa]);
-    expect(await comoLoja(ana, "select public.aplicar_desconto($1, 300) as v", [pago?.id])).toBe("dentro_do_limite");
+    // J05 (27/12): na origem, o desconto positivo no item pago é recusado (OR048).
+    expect(await recusaALoja(ana, "select public.aplicar_desconto($1, 300) as v", [pago?.id])).toBe("OR048");
+    // O rascunho antigo que já tem desconto (gravado antes da regra) segue barrado na conclusão; zerar destrava.
+    await db.query("update public.venda_itens set desconto_centavos = 300 where id = $1", [pago?.id]);
     expect(await recusaAoConcluir(ana, venda, [])).toBe("OR009");
     await comoLoja(ana, "select public.aplicar_desconto($1, 0) as v", [pago?.id]);
-    await comoLoja(ana, "select public.adicionar_item($1, $2, null, 1, $3) as v", [venda, cat.capa, chave("item")]);
+    const extra = await comoLoja<string>(ana, "select public.adicionar_item($1, $2, null, 1, $3) as v", [venda, cat.capa, chave("item")]);
     expect(await recusaAoConcluir(ana, venda, [])).toBe("OR009"); // falta pagar a capa a mais
+    // J05: o item do balcão segue descontável pela regra da categoria.
+    expect(await comoLoja(ana, "select public.aplicar_desconto($1, 300) as v", [extra])).toBe("dentro_do_limite");
+    await comoLoja(ana, "select public.aplicar_desconto($1, 0) as v", [extra]);
+    // Achado 8 (27/12): com a reserva de estoque do item pago vencida, a conclusão orienta o reembolso (OR094), não "tire e
+    // coloque de novo" (o item pago não sai da venda: OR048).
+    await db.query("update public.estoque_reservas set expira_em = now() - interval '1 minute' where id = (select reserva_id from public.venda_itens where id = $1)", [pago?.id]);
+    expect(await recusaAoConcluir(ana, venda, [{ meio: "dinheiro", valor: 10_000 }])).toBe("OR094");
+    expect(await recusaALoja(ana, "select public.remover_item($1)", [pago?.id])).toBe("OR048");
+    await db.query("update public.estoque_reservas set expira_em = now() + interval '7 days' where id = (select reserva_id from public.venda_itens where id = $1)", [pago?.id]);
+    // Achado 5 (27/12): com a capa a mais no total, o desconto no item pago passava pela soma; agora é recusado por item.
+    await db.query("update public.venda_itens set desconto_centavos = 300 where id = $1", [pago?.id]);
+    expect(await recusaAoConcluir(ana, venda, [{ meio: "dinheiro", valor: 10_000 }])).toBe("OR009");
+    expect(await comoLoja(ana, "select public.aplicar_desconto($1, 0) as v", [pago?.id])).toBe("sem_desconto");
     const c = await concluir(ana, venda, [{ meio: "dinheiro", valor: 10_000 }]);
     expect(c).toMatchObject({ total: 15_800, troco: 2_100, recebido: 15_800, pago_pelo_site: 7_900 });
     expect((await pagamentosDa(venda)).map((x) => [x.ordem, x.meio, x.valor_centavos])).toEqual([[1, "link_pagamento", 7_900], [2, "dinheiro", 10_000]]);

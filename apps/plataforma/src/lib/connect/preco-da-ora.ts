@@ -8,6 +8,12 @@ import { centavosDoBanco } from "../dinheiro";
 
 type Cliente = Awaited<ReturnType<typeof obterSessao>>["supabase"];
 
+export const modalidadesConnect = {
+  mensal: { nome: "Mensal recorrente", condicao: "Conferir o preço mensal contratado, o primeiro vencimento, a conta recebedora e a autorização do cliente para cobranças mensais." },
+  anual_avista: { nome: "Anual à vista", condicao: "Conferir o preço anual integral contratado e a vigência para pagamento único. Esta modalidade encerra ao fim do prazo e não inclui renovação automática." },
+  anual_renovavel: { nome: "Anual com renovação", condicao: "Conferir o preço anual contratado, a data da renovação, a conta recebedora e a autorização expressa do cliente para um novo débito anual." },
+} as const;
+
 const PREFIXO = "ATV-";
 /** public.precos_vigentes lê no máximo 40 variações por vez. */
 const POR_LEITURA = 40;
@@ -30,4 +36,28 @@ export async function lerPrecosDaOra(supabase: Cliente, unidade: string): Promis
   if (lidos.some((l) => l.error)) return null;
   const vigente = new Map(lidos.flatMap((l) => l.data ?? []).map((p) => [p.variante_id, centavosDoBanco(p.preco_centavos)]));
   return new Map(servicos.map((v) => [v.sku.slice(PREFIXO.length), { variante: v.id, preco_centavos: vigente.get(v.id) ?? null }]));
+}
+
+/** Uma cotação de recarga identifica o plano comercial na rede da loja. O valor do SKU REC é o preço avulso de balcão. */
+export async function conferirPrecoDoPlano(supabase: Cliente, unidade: string, codigo: string) {
+  const local = await supabase.from("unidades").select("organizacao_id").eq("id", unidade).limit(1);
+  const org = local.data?.[0]?.organizacao_id;
+  if (local.error || !org) return { estado: "indisponivel" } as const;
+  const [lista, servicos] = await Promise.all([
+    supabase.from("connect_referencias").select("nome").eq("organizacao_id", org).eq("tipo", "plano")
+      .eq("codigo", codigo).eq("ativo", true).limit(2),
+    supabase.from("variantes").select("id, produtos!inner(tipo, ativo)").eq("organizacao_id", org)
+      .eq("sku", "REC-" + codigo).eq("ativa", true).eq("produtos.tipo", "recarga").eq("produtos.ativo", true).limit(2),
+  ]);
+  if (lista.error || servicos.error) return { estado: "indisponivel" } as const;
+  const plano = lista.data?.[0];
+  if (!plano || lista.data.length !== 1) return { estado: "sem_plano" } as const;
+  const servico = servicos.data?.[0];
+  if (!servico || servicos.data.length !== 1) return { estado: "sem_preco", nome: plano.nome } as const;
+  const leitura = await supabase.rpc("precos_vigentes", {p_variantes: [servico.id], p_unidade: unidade});
+  if (leitura.error) return { estado: "indisponivel" } as const;
+  const cotacoes = (leitura.data ?? []).filter(p => p.variante_id === servico.id);
+  if (cotacoes.length !== 1) return { estado: "sem_preco", nome: plano.nome } as const;
+  const preco = centavosDoBanco(cotacoes[0]!.preco_centavos);
+  return preco > 0 ? { estado: "cotado", nome: plano.nome, preco } as const : { estado: "sem_preco", nome: plano.nome } as const;
 }

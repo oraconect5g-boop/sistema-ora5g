@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { randomUUID } from "node:crypto";
 
 import { CalendarClock, CalendarPlus, Route } from "lucide-react";
@@ -15,7 +16,7 @@ import { criarAtividade, encerrarAtividade } from "../acoes";
 export const metadata: Metadata = { title: "Agenda" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "");
 const OK = { agendada: "Atividade agendada.", feita: "Atividade concluída.", cancelada: "Atividade cancelada." } as const;
 type Atividade = {

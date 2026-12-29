@@ -241,7 +241,11 @@ export function Rodape({ demonstracao }: { demonstracao: boolean }) {
   return (
     <footer className="rodape">
       <div className="rodape__base">
-        <p className="rodape__legal">Ora 5G · Globo e aparelhos em ilustração própria</p>
+        {/* J09: o crédito das imagens do globo (só crédito, sem sugerir endosso); detalhes em docs/aceite/ONLINE-j.md */}
+        <p className="rodape__legal">
+          Ora 5G · Aparelhos em ilustração própria · Globo adaptado de imagens da NASA Earth Observatory (Blue Marble, Reto
+          Stöckli) e do GEBCO 2008 (GEBCO/BODC)
+        </p>
         <nav className="rodape__base-links" aria-label="Rodapé">
           <Link className="link" href="/entrar">Acesso da equipe</Link>
           {demonstracao && <Link className="link" href="/demo">Ver demonstração (dados fictícios)</Link>}

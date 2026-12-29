@@ -14,10 +14,10 @@ import { lerPlanilha } from './planilha';
 import { descomprimirNoServidor } from './descomprimir-servidor';
 import { candidatoARodape, codigosDeBarrasEmBranco, dividirEmPartes, linhaDeTotal, montarLinhas, rodapeDaPlanilha, sugerirMapeamento, valoresArredondados } from './catalogo';
 
-it.skipIf(!process.env.ARQUIVO_ESTOQUE_AUDITORIA)('lê o arquivo original enviado pelo proprietário e preserva os 2271 produtos', async () => {
+it('lê o arquivo original enviado pelo proprietário e preserva os 2271 produtos', async ({ skip }) => {
   const path = process.env.ARQUIVO_ESTOQUE_AUDITORIA;
-  expect(path).toBeTruthy();
-  const p = await lerPlanilha(new Uint8Array(readFileSync(path!)), descomprimirNoServidor);
+  if (!path) return skip("Arquivo privado de auditoria do estoque não configurado");
+  const p = await lerPlanilha(new Uint8Array(readFileSync(path)), descomprimirNoServidor);
   const mapa = sugerirMapeamento(p.cabecalho);
   const total = linhaDeTotal(p, mapa);
   const produtos = p.linhas.filter((_, i) => i !== total);
@@ -27,8 +27,10 @@ it.skipIf(!process.env.ARQUIVO_ESTOQUE_AUDITORIA)('lê o arquivo original enviad
   expect(dividirEmPartes(produtos).map(x => x.length)).toEqual([2000,271]);
 });
 
-it.skipIf(!process.env.ARQUIVO_ESTOQUE_AUDITORIA)('REIN-d: no arquivo original, o rodapé sai pelas somas de outras colunas, as colunas são sugeridas e a carga não leva linha com problema', async () => {
-  const p = await lerPlanilha(new Uint8Array(readFileSync(process.env.ARQUIVO_ESTOQUE_AUDITORIA!)), descomprimirNoServidor);
+it('REIN-d: no arquivo original, o rodapé sai pelas somas de outras colunas, as colunas são sugeridas e a carga não leva linha com problema', async ({ skip }) => {
+  const path = process.env.ARQUIVO_ESTOQUE_AUDITORIA;
+  if (!path) return skip("Arquivo privado de auditoria do estoque não configurado");
+  const p = await lerPlanilha(new Uint8Array(readFileSync(path)), descomprimirNoServidor);
   const mapa = sugerirMapeamento(p.cabecalho);
   // O catálogo: o código (4 dígitos), o nome, a família como categoria, a marca, o código de barras e o custo; o preço
   // não é sugerido (são três tabelas).

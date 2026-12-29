@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { lerPedidoDoSite, type PagamentoDoPedido as Pagamento, type PedidoDoSite } from "../../../lib/loja/carrinho";
 import type { ErroDoPagamento } from "./acoes";
+import { PedidoDoSiteNaTela } from "./FormularioDoPedido";
 import { PagamentoDoPedido } from "./PagamentoDoPedido";
 
 const BASE = {
@@ -98,5 +99,35 @@ describe("a PicPay no pedido (03/12/2026): só aparece ligada", () => {
     expect(vencido).not.toContain("<svg");
     expect(tela(pedidoCom({ provedor: "picpay", situacao: "criando" } as Partial<Pagamento>))).toContain("Preparando o Pix...");
     expect(tela(pedidoCom({ provedor: "picpay", situacao: "pago", valor_centavos: 15_800 } as Partial<Pagamento>))).toContain("Pago pelo site");
+  });
+});
+
+// T4 (J09, ORA-ONLINE-002): só o pedido reservado convida a retirar ou a pagar; retirado, cancelado ou vencido mostra o
+// histórico (código, loja, total) sem convite. Pago ou não pago, nas quatro situações. Dados fictícios, nenhum provedor.
+describe("T4: o convite a retirar ou pagar só no pedido reservado", () => {
+  const naTela = (pedido: PedidoDoSite) =>
+    renderToStaticMarkup(createElement(PedidoDoSiteNaTela, { pedido, feito: false, whatsapp: null })).replace(/<!-- -->/g, "").replace(/ /g, " ");
+  const AGUARDANDO = { situacao: "aguardando", link: "https://sandbox.asaas.com/c/1", valor_centavos: 15_800 } as Partial<Pagamento>;
+  const PAGO = { situacao: "pago", valor_centavos: 15_800, pago_em: "2026-11-24T15:00:00Z" } as Partial<Pagamento>;
+
+  it("reservado: mostra o código no balcão, onde retirar e, pago, manda retirar", () => {
+    const t = naTela(pedidoCom(PAGO));
+    for (const trecho of ["Mostre este código no balcão", "Retire em", "Total, pago pelo site", "Na loja, mostre o código e retire."]) expect(t, trecho).toContain(trecho);
+    expect(naTela(pedidoCom({}))).toContain("Total na loja");
+  });
+
+  it("retirado, cancelado ou vencido: código e loja ficam, sem convite a retirar nem a pagar", () => {
+    for (const situacao of ["atendido", "cancelado", "vencido"]) {
+      for (const pagamento of [{}, PAGO, AGUARDANDO]) {
+        const t = naTela(pedidoCom(pagamento, { situacao }));
+        expect(t, `${situacao} ${JSON.stringify(pagamento)}`).toContain("PED234");
+        expect(t).toContain("Loja do pedido");
+        expect(t).toContain("Santa Cândida");
+        expect(t).not.toMatch(/Mostre este código no balcão|Retire em|retire\.|Pagar R\$|Pagar agora|Total na loja|Já paguei/);
+      }
+      expect(naTela(pedidoCom({}, { situacao }))).toContain("Total do pedido");
+    }
+    expect(naTela(pedidoCom(PAGO, { situacao: "atendido" }))).toContain("Pedido já retirado na loja.");
+    expect(naTela(pedidoCom(PAGO, { situacao: "cancelado" }))).toContain("Total, pago pelo site");
   });
 });

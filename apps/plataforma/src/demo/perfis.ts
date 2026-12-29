@@ -6,13 +6,13 @@ export const PERFIS = {
     nome: "Vendedor",
     pessoaId: "ana",
     pessoa: "Ana Souza (fictícia)",
-    descricao: "Vende pelo celular, escolhe em qual loja está trabalhando e vê só os próprios números.",
+    descricao: "Vende pelo celular e vê só os próprios números da loja. No sistema real, o Dono define a loja; aqui o seletor só simula.",
   },
   gerente: {
     nome: "Gerente",
     pessoaId: "marcos",
     pessoa: "Marcos Lima (fictício)",
-    descricao: "Cuida da loja: equipe inteira, metas, caixa e aprovações de desconto e nota.",
+    descricao: "Cuida da loja: equipe inteira, metas, caixa e aprovações de desconto. A nota fiscal só o dono confirma.",
   },
   dono: {
     nome: "Dono / diretoria",

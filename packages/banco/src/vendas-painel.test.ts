@@ -294,6 +294,43 @@ describe("vendas_painel: cada um soma só o que pode ver", () => {
     expect((await painel(beto, ids.lojaB)).totais).toMatchObject({ vendas: 1, vendido: 139_900 });
   });
 
+  it("J14: a pergunta da tela do vendedor (loja do turno + ele mesmo) soma só a loja do turno; o Dono segue com o histórico inteiro", async () => {
+    await diaDaRede();
+    // O Beto no turno da loja A: a venda de A (7.900) e o cancelamento dela, contado à parte; nada de B.
+    const beto = await naLoja(ids.vendedorAB, ids.lojaA);
+    const noTurnoA = await painel(beto, ids.lojaA, INICIO, FIM, false, ids.vendedorAB);
+    expect(noTurnoA.totais).toMatchObject({ vendas: 1, vendido: 7_900, cancelamentos: 1, cancelado: 7_900 });
+    expect(noTurnoA.lojas.map((l) => [l.nome, l.vendas, l.vendido])).toEqual([["Loja A", 1, 7_900]]);
+    // No turno da loja B, só a de B.
+    const betoB = await naLoja(ids.vendedorAB, ids.lojaB);
+    expect((await painel(betoB, ids.lojaB, INICIO, FIM, false, ids.vendedorAB)).totais).toMatchObject({ vendas: 1, vendido: 139_900, cancelamentos: 0 });
+    // O Dono, pelo vendedor e sem loja: as duas, como antes.
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    expect((await painel(dono, null, INICIO, FIM, false, ids.vendedorAB)).totais).toMatchObject({ vendas: 2, vendido: 147_800 });
+  });
+
+  // A03/J14 — COMPORTAMENTO ATUAL, DECISÃO DE ARNALDO PENDENTE: a RLS de vendas (vendas_ler) só mostra as próprias vendas
+  // em privado.unidades_visiveis(), isto é, lojas com vínculo vigente. Depois da mudança de A para C pelo Dono, as vendas
+  // que a vendedora fez em A saem do agregado pessoal dela; o Dono continua vendo tudo, atribuído a ela. Se a regra
+  // mudar, este teste muda junto; RLS, acesso e folha não foram alterados.
+  it("depois da mudança de A para C: o Dono mantém as vendas de A atribuídas à vendedora; o agregado pessoal dela perde A", async () => {
+    await diaDaRede();
+    const anaEmA = await naLoja(ids.vendedorA, ids.lojaA);
+    expect((await painel(anaEmA)).totais).toMatchObject({ vendas: 4, vendido: 331_300 });
+    await valor(anaEmA, "select count(*) as v from public.fechar_caixa(0, 'Fechamento antes de mudar de loja')");
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    const vinculoA = (await db.query<{ id: string }>("select id from public.vinculos where usuario_id = $1 and unidade_id = $2 and papel = 'vendedor' and fim is null",
+      [ids.vendedorA, ids.lojaA])).rows[0]?.id;
+    await valor(dono, "select public.equipe_mover_vendedor($1, $2, $3) as v", [vinculoA, ids.lojaC, "Cobrir a loja C"]);
+
+    expect((await painel(dono, null, INICIO, FIM, false, ids.vendedorA)).totais).toMatchObject({ vendas: 4, vendido: 331_300 });
+    const anaEmC = await naLoja(ids.vendedorA, ids.lojaC);
+    const pessoal = await painel(anaEmC);
+    expect(pessoal.totais).toMatchObject({ vendas: 0, vendido: 0 });
+    expect(pessoal.lojas).toEqual([]);
+    expect(await painel(anaEmC, ids.lojaA)).toEqual(VAZIO);
+  });
+
   it("gerente soma a loja inteira e nada de outra; dono e administrador somam a rede e filtram por loja e vendedor", async () => {
     await diaDaRede();
     const gerenteB = await naLoja(ids.gerenteB, ids.lojaB);

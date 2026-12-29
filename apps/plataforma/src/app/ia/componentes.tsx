@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { randomUUID } from "node:crypto";
 
 import { BookOpenText, CircleCheck, CircleX, FlaskConical, Gauge, History, Lightbulb, NotebookPen, ShieldCheck, SlidersHorizontal } from "lucide-react";
@@ -19,7 +20,7 @@ import { ajustar, aprovarRascunho, pedirAnalise, pedirAvaliacao, salvarBase } fr
 // Os cartões da tela /ia (ADR-031). Cada formulário chama uma ação de ./acoes (o banco confere a permissão de novo); os
 // números e os textos vêm de public.ia_painel. A IA só sugere: aqui nada envia mensagem, muda preço, campanha ou meta.
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const rotulo = "block text-sm font-medium";
 const chaveDoFormulario = () => <input type="hidden" name="chave" value={`form:${randomUUID()}`} />;
 const porMilhao = (nanoPorToken: number) => dolares(nanoPorToken * 1_000_000);

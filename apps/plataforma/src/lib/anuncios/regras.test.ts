@@ -38,6 +38,14 @@ describe("as mensagens e o período", () => {
     expect(periodoDosAnuncios("2026-11-17", "2026-11-01", "2026-11-17")).toEqual({ inicio: "2026-10-19", fim: "2026-11-17" });
     expect(periodoDosAnuncios("2026-02-30", "2026-03-01", "2026-11-17")).toEqual({ inicio: "2026-10-19", fim: "2026-11-17" });
     expect(periodoDosAnuncios("2024-01-01", "2026-11-17", "2026-11-17")).toEqual({ inicio: "2026-10-19", fim: "2026-11-17" });
+    // T6: mês impossível não lança RangeError; vazio cai nos 30 dias; 400 dias ainda vale, 401 não; virada do ano vale.
+    expect(() => periodoDosAnuncios("2026-13-01", "2026-12-31", "2026-11-17")).not.toThrow();
+    expect(periodoDosAnuncios("2026-13-01", "2026-12-31", "2026-11-17")).toEqual({ inicio: "2026-10-19", fim: "2026-11-17" });
+    expect(periodoDosAnuncios("2026-12-01", "2026-12-99", "2026-11-17")).toEqual({ inicio: "2026-10-19", fim: "2026-11-17" });
+    expect(periodoDosAnuncios(undefined, undefined, "2026-11-17")).toEqual({ inicio: "2026-10-19", fim: "2026-11-17" });
+    expect(periodoDosAnuncios("2025-10-13", "2026-11-17", "2026-11-17")).toEqual({ inicio: "2025-10-13", fim: "2026-11-17" });
+    expect(periodoDosAnuncios("2025-10-12", "2026-11-17", "2026-11-17")).toEqual({ inicio: "2026-10-19", fim: "2026-11-17" });
+    expect(periodoDosAnuncios("2026-12-31", "2027-01-01", "2027-01-01")).toEqual({ inicio: "2026-12-31", fim: "2027-01-01" });
   });
 });
 

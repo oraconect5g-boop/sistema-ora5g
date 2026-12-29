@@ -1,10 +1,11 @@
 "use client";
 
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { useEffect, useRef, useState } from "react";
 
 import type { OpcaoDePago } from "./campos";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 
 // CONNECT-l (D-062, o proprietário em 25/11: "não com o crédito da Nogle"): o Pix da Nogle é o padrão. Com o serviço recebido
 // no caixa, quem paga o link é a loja (o cliente já pagou); sem ele, o cliente paga direto à Nogle, na hora.

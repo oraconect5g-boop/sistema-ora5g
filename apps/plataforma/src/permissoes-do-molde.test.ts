@@ -18,6 +18,7 @@ const arquivos = (pasta: string): string[] =>
 
 /** Os únicos lugares que perguntam ao banco, e sobre que loja. */
 const SOBRE_OUTRA_LOJA = new Map([
+  ["app/assistencia/[id]/page.tsx", "unidadeDaPeca"],
   ["app/vendas/[id]/page.tsx", "venda.data.unidade_id"],
   ["app/estoque/inventario/[id]/page.tsx", "inv.unidade_id"],
 ]);
@@ -25,13 +26,15 @@ const SOBRE_OUTRA_LOJA = new Map([
 describe("as permissões vêm do molde da sessão (VEL-b)", () => {
   const perguntas = arquivos(RAIZ).flatMap((caminho) => {
     const texto = readFileSync(caminho, "utf8");
-    return [...texto.matchAll(/rpc\("tem_permissao", \{ p_permissao: "[a-z_.]+"(?:, p_unidade: ([^}]+?))? \}\)/g)]
-      .map((m) => ({ arquivo: relative(RAIZ, caminho), unidade: m[1]?.trim() ?? null }));
+    return [...texto.matchAll(/rpc\("tem_permissao", \{ p_permissao: "([a-z_.]+)"(?:, p_unidade: ([^}]+?))? \}\)/g)]
+      .map((m) => ({ arquivo: relative(RAIZ, caminho), permissao: m[1], unidade: m[2]?.trim() ?? null }));
   });
 
-  it("só as perguntas sobre outra loja vão ao banco: a da venda e a do inventário", () => {
+  it("só as permissões da unidade da peça, da venda ou do inventário são consultadas no banco", () => {
     expect([...new Set(perguntas.map((p) => p.arquivo))].sort()).toEqual([...SOBRE_OUTRA_LOJA.keys()].sort());
     for (const p of perguntas) expect(p.unidade, p.arquivo).toBe(SOBRE_OUTRA_LOJA.get(p.arquivo));
+    const daAssistencia = perguntas.filter((p) => p.arquivo === "app/assistencia/[id]/page.tsx");
+    expect(daAssistencia.map((p) => p.permissao)).toEqual(["os.gerir"]);
   });
 
   it("nenhum arquivo pergunta a permissão por outro caminho (lista montada, nome numa variável)", () => {

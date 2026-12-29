@@ -31,11 +31,11 @@ export function paginasDaVitrine(v: Vitrine): { total: number; pagina: number; p
   return { total, pagina: Math.max(1, Math.min(inteiro(v.pagina) ?? 1, Math.max(paginas, 1))), paginas };
 }
 export type Disponibilidade = "disponivel" | "ultimas_unidades" | "sem_estoque";
-export type LojaDaOferta = { id: string; nome: string; cidade: string | null; endereco: string | null; preco_centavos: number; disponibilidade: Disponibilidade };
+export type LojaDaOferta = { id: string; nome: string; cidade: string | null; endereco: string | null; preco_centavos: number; elegivel_feed?: boolean; disponibilidade: Disponibilidade };
 export type DetalheDoProduto = {
   id: string; nome: string; modelo: string | null; descricao: string | null; marca: string | null; categoria: string;
   fotos: { caminho: string; variante: string | null; largura: number; altura: number }[];
-  variantes: { id: string; nome: string; cor: string | null; capacidade: string | null; lojas: LojaDaOferta[] }[];
+  variantes: { id: string; nome: string; cor: string | null; capacidade: string | null; foto_geral_compativel?: boolean; lojas: LojaDaOferta[] }[];
 };
 
 export const DISPONIBILIDADES: Record<Disponibilidade, { nome: string; tom: "sucesso" | "aviso" | "neutro" }> = {

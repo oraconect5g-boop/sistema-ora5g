@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../../componentes/estilo-de-campo";
 import { ArrowLeft, CheckCheck, ListChecks, Scale, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -21,7 +22,7 @@ import { DebitoLigado, EstornosDoDebito, type EstornoDaLinha } from "./DebitoDeE
 export const metadata: Metadata = { title: "Extrato" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const dataCurta = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 /** O começo do dia em São Paulo (sem horário de verão desde 2019), mais `somar` dias, como instante. */
 const comecoDoDia = (dia: string, somar = 0) => {

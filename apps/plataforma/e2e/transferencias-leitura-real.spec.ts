@@ -47,6 +47,28 @@ test.describe("a tela de Transferências no site no ar, só lendo (TRF-d e AUD-d
     test.setTimeout(240_000);
   });
 
+  test("o leitor mantém o foco no diálogo e Escape o devolve ao botão da busca", async ({ browser }) => {
+    await comPessoas(browser, [[DONO, LOJA_A]], async (p) => {
+      const pagina = p[DONO] as Page;
+      // O aviso de digitação exercita o modal sem pedir uma câmera do computador.
+      await pagina.addInitScript(() => Object.defineProperty(window, "BarcodeDetector", { configurable: true, value: undefined }));
+      await abrirTransferencias(pagina);
+      const busca = pagina.getByRole("search", { name: "Transferências por produto ou código" });
+      const campo = busca.getByRole("textbox");
+      const abrir = busca.getByRole("button", { name: "Ler código pela câmera" });
+      await abrir.focus();
+      await pagina.keyboard.press("Enter");
+      const leitura = pagina.getByRole("dialog", { name: "Ler código pela câmera" });
+      await expect(leitura.getByRole("alert")).toContainText("Digite o número");
+      await expect(leitura.getByRole("button", { name: "Fechar" })).toBeFocused();
+      await campo.evaluate(el => (el as HTMLElement).focus());
+      await expect(campo).not.toBeFocused();
+      await pagina.keyboard.press("Escape");
+      await expect(leitura).toHaveCount(0);
+      await expect(abrir).toBeFocused();
+    });
+  });
+
   test("a tela abre com a leitura nova; as duas transferências de teste da Muffato Santa estão regularizadas; as entregas mostram os lotes", async ({ browser }) => {
     await comPessoas(browser, [[DONO, LOJA_A], [GERENTE_B]], async (p) => {
       const dono = p[DONO] as Page;

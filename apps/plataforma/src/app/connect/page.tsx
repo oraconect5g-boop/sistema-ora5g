@@ -17,7 +17,7 @@ import { ehUuid } from "../../lib/acesso/regras";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { consultarProducao } from "../../lib/connect/consulta-producao";
 import { linhaFormatada } from "../../lib/connect/consultas";
-import { ERROS_DO_CONNECT, esperaOQrDaNogle, materialDoEsimNaTela, pagamentoNaNogle, podeVerMaterialDoEsim } from "../../lib/connect/regras";
+import { atualizacoesAteOQr, ERROS_DO_CONNECT, esperaOQrDaNogle, materialDoEsimNaTela, pagamentoNaNogle, podeVerMaterialDoEsim, SEGUNDOS_ENTRE_ATUALIZACOES_DO_QR } from "../../lib/connect/regras";
 import { totalConfirmadas } from "../../lib/connect/relatorio";
 import { consultarSomas, somasDasLinhas } from "../../lib/connect/somas-do-banco";
 import { centavosDoBanco } from "../../lib/dinheiro";
@@ -41,8 +41,8 @@ const OK = {
 // T3e (ORA-CONNECT-005, 15/12): as operações recém-registradas voltam abertas na lista, com o aviso do que vem.
 const REGISTRADA = {
   qr: "Operação registrada. Quando a Nogle devolver o pagamento, o QR Code aparece aqui.",
-  saldo: "Operação registrada: o servidor envia à Nogle em até 1 minuto, e a situação aparece aqui.",
-  portabilidade: "Portabilidade registrada: o servidor envia à Nogle em até 1 minuto. A Nogle não cobra a portabilidade: se a loja cobrar, a cobrança é feita no Vender.",
+  saldo: "Operação registrada na fila do servidor. A situação aparece aqui quando a Nogle responder.",
+  portabilidade: "Portabilidade registrada na fila do servidor; a situação aparece aqui quando a Nogle responder. A Nogle não cobra a portabilidade: se a loja cobrar, a cobrança é feita no Vender.",
 } as const;
 const avisoDaRegistrada = (o: { tipo: string; metodo_pagamento: string | null }) =>
   REGISTRADA[o.tipo === "portabilidade" ? "portabilidade" : o.metodo_pagamento === "LINK" ? "qr" : "saldo"];
@@ -115,6 +115,8 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
   // atualiza sozinha.
   const esperaRecarga = lista.some((o) => o.tipo === "recarga" && esperaOQrDaNogle(o, momento));
   const esperaAtivacao = lista.some((o) => o.tipo === "ativacao" && esperaOQrDaNogle(o, momento));
+  // J10: o relógio da tela cobre os 10 minutos da espera (antes parava em 90 segundos).
+  const atualizacoesDoQr = atualizacoesAteOQr(lista, momento);
   // AUD-f: o material de instalação do eSIM, lido à parte e só das ativações que a pessoa pode ver (podeVerMaterialDoEsim).
   const comMaterial = lista.filter((o) => podeVerMaterialDoEsim(o, usuario.id, gere)).map((o) => o.id);
   // Débito da carteira é custo (#56): só para quem tem custo.ver, lido da tabela própria (o RLS também barra). Os nomes de
@@ -201,7 +203,7 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
             }))} />
           </div>
           {(esperaRecarga || esperaAtivacao) && (
-            <AtualizarEnquantoEspera aviso={`Aguardando o QR Code da ${esperaRecarga && esperaAtivacao ? "recarga e da ativação" : esperaRecarga ? "recarga" : "ativação"}…`} />
+            <AtualizarEnquantoEspera segundos={SEGUNDOS_ENTRE_ATUALIZACOES_DO_QR} vezes={atualizacoesDoQr} aviso={`Aguardando o QR Code da ${esperaRecarga && esperaAtivacao ? "recarga e da ativação" : esperaRecarga ? "recarga" : "ativação"}…`} />
           )}
           {lista.length === 0 ? <div className="p-5"><EstadoVazio titulo="Nenhuma operação aqui" icone={Signal} /></div> : (
             <ul className="divide-y divide-borda">

@@ -147,7 +147,13 @@ describe("a desistência na tela do pedido (ONLINE-005)", () => {
     expect(tela(pedidoCom("pago"), pronto({ motivo: "venda_cancelada" }))).toContain("A venda deste pedido foi cancelada na loja.");
     expect(tela(pedidoCom("pago"), pronto({ motivo: "devolvido_no_balcao" }))).toContain("Um item deste pedido já foi devolvido na loja.");
     expect(tela(pedidoCom("estornado"), pronto({ motivo: "ja_estornado" }))).toBe("");
-    expect(tela(pedidoCom("pago"), { situacao: "erro", erro: "indisponivel", arrependimento: null })).toBe("");
+    const semConsulta = { situacao: "erro", erro: "indisponivel", arrependimento: null } as const;
+    const aviso = tela(pedidoCom("pago"), semConsulta);
+    expect(aviso).toContain("A desistência pelo site não está disponível agora. Fale com a loja.");
+    expect(aviso).not.toContain("<form");
+    const historicoIndisponivel = tela(pedidoCom("estornado"), semConsulta);
+    expect(historicoIndisponivel).toContain("Não foi possível consultar o histórico de devolução");
+    expect(historicoIndisponivel).not.toContain("<form");
     const falha = tela(pedidoCom("pago"), { situacao: "erro", erro: "falha", arrependimento: null });
     expect(falha).toContain("Não deu para falar com a loja agora.");
     expect(falha).toContain('name="acao" value="ver"');

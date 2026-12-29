@@ -6,6 +6,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { iniciais, variacao as textoVariacao } from "../lib/formato";
 import { BotaoDeEnvio } from "./BotaoDeEnvio";
 import { Sparkline } from "./graficos";
+import { Holofote } from "./Holofote";
 
 // Componentes visuais básicos (docs/08: KpiCard, Badge, EmptyState, NoPermissionState...).
 // Todos funcionam no servidor; os interativos ficam em arquivos com "use client".
@@ -383,26 +384,45 @@ export function ListaDados({ itens, className = "" }: { itens: readonly (readonl
 // pré-carregava a tela (a rede, com o filtro de 14 lojas, pré-carregava 14 vezes a mesma tela a cada abertura).
 // As opções quebram em linhas em qualquer tela. No celular, era uma faixa que rolava sem barra, e a opção que não cabia
 // sumia sem sinal: as OS "Encerradas", os registros de "Caixas", o mês escolhido no fechamento (aceite de 09/12).
-export function FiltroSegmentado({ opcoes, rotulo }: { opcoes: readonly { href: string; rotulo: string; ativo: boolean; contagem?: number }[]; rotulo: string }) {
-  return (
+/**
+ * Guias em pílulas. Com `holofote` (M15, só onde a tela pede: Guias e CabecalhoConnect), um enfeite corre até a guia acesa,
+ * por baixo do rótulo, e as pílulas têm 44px de altura (alvo de toque); os links, o aria-current, a ordem, o foco e a quebra
+ * de linha são os mesmos. Sem a opção, a marcação não muda.
+ */
+export function FiltroSegmentado({ opcoes, rotulo, holofote = false }: { opcoes: readonly { href: string; rotulo: string; ativo: boolean; contagem?: number }[]; rotulo: string; holofote?: boolean }) {
+  const guias = (
     <nav aria-label={rotulo}>
       <ul className="flex flex-wrap gap-2">
-        {opcoes.map((o) => (
-          <li key={o.href}>
-            <Link
-              href={o.href}
-              prefetch={false}
-              scroll={false}
-              aria-current={o.ativo ? "true" : undefined}
-              className={`flex min-h-10 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13px] font-semibold transition ${o.ativo ? "border-navegacao bg-navegacao text-white" : "border-borda bg-white text-texto hover:border-borda-forte"}`}
-            >
+        {opcoes.map((o) => {
+          const conteudo = (
+            <>
               {o.rotulo}
               {o.contagem !== undefined && <span className={`numeros rounded-full px-1.5 text-[11px] ${o.ativo ? "bg-white/15 text-white" : "bg-slate-100 text-suave"}`}>{o.contagem}</span>}
-            </Link>
-          </li>
-        ))}
+            </>
+          );
+          return (
+            <li key={o.href}>
+              <Link
+                href={o.href}
+                prefetch={false}
+                scroll={false}
+                aria-current={o.ativo ? "true" : undefined}
+                className={`flex ${holofote ? "min-h-11" : "min-h-10"} items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13px] font-semibold transition ${o.ativo ? "border-navegacao bg-navegacao text-white" : "border-borda bg-white text-texto hover:border-borda-forte"}`}
+              >
+                {holofote ? <span className="ora-holofote-rotulo flex items-center gap-2">{conteudo}</span> : conteudo}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </nav>
+  );
+  if (!holofote) return guias;
+  return (
+    <div className="relative isolate">
+      {guias}
+      <Holofote grupo={rotulo} ativa={opcoes.find((o) => o.ativo)?.href ?? null} />
+    </div>
   );
 }
 

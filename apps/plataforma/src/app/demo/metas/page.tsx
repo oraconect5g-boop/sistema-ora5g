@@ -24,17 +24,20 @@ export default async function Metas() {
   if (!gestao) {
     const eu = pessoa(contexto.pessoaId);
     if (!eu) return null;
-    const d = desempenhoDe(eu);
+    // J14 (decisão de 24/12): o vendedor vê só os próprios números da loja escolhida na demonstração (a escolha é fictícia,
+    // de cookie, e não mexe em turno real nenhum). Os números das outras lojas continuam atribuídos a ele, fora desta tela.
+    const loja = contexto.loja;
+    const d = desempenhoDe(eu, loja);
     const pct = d.meta > 0 ? (d.vendido / d.meta) * 100 : 0;
     return (
       <>
-        <TituloPagina titulo="Minhas metas" subtitulo="Seus números de hoje em todas as lojas onde você trabalhou. O ranking com colegas aguarda a decisão dos donos (P3)." />
+        <TituloPagina titulo="Minhas metas" subtitulo="Seus números de hoje nesta loja. O ranking com colegas aguarda a decisão dos donos (P3)." />
         {/* Cartão da pessoa (visual de 10/11/2026, prints de referência): três números do dia, sem ranking (P3). */}
         <section aria-label="Seu resumo de hoje" className="mb-4 flex flex-col items-center gap-4 rounded-cartao border border-borda/80 bg-white p-5 text-center shadow-cartao sm:flex-row sm:text-left">
           <Avatar nome={eu.nome} tamanho="size-16 text-lg" />
           <div className="min-w-0 flex-1">
             <p className="text-lg font-bold tracking-tight">{eu.nome}</p>
-            <p className="text-sm text-suave">Vendas · {eu.lojas.map((l) => nomeDaLoja(l)).join(" + ")}</p>
+            <p className="text-sm text-suave">Vendas · {nomeDaLoja(loja)}</p>
           </div>
           <dl className="grid w-full grid-cols-3 divide-x divide-borda sm:w-auto">
             {([["Vendido hoje", brlCompacto(d.vendido)], ["Vendas", String(d.vendas)], ["Ticket médio", brlCompacto(d.vendas > 0 ? d.vendido / d.vendas : 0)]] as const).map(([rotulo, valor]) => (
@@ -46,18 +49,18 @@ export default async function Metas() {
           </dl>
         </section>
         <div className="grid gap-4 lg:grid-cols-3">
-          <Cartao titulo="Meta do dia" icone={Target}>
+          <Cartao titulo="Referência fictícia do dia" subtitulo="Não representa a meta operacional da loja" icone={Target}>
             <div className="flex items-center gap-5">
-              <Medidor percentual={pct} rotulo="Meta do dia" detalhe="atingido" />
+              <Medidor percentual={pct} rotulo="Referência fictícia do dia" detalhe="atingido" />
               <div className="text-sm">
                 <p className="text-2xl font-bold tracking-tight">{brl(d.vendido)}</p>
                 <p className="text-suave">de {brl(d.meta)}</p>
-                <p className="mt-2 font-medium">{d.vendido >= d.meta ? "Meta batida!" : `Faltam ${brl(d.meta - d.vendido)}`}</p>
+                <p className="mt-2 font-medium">{d.vendido >= d.meta ? "Referência alcançada" : `Faltam ${brl(d.meta - d.vendido)}`}</p>
               </div>
             </div>
           </Cartao>
-          <Cartao titulo="Por loja hoje" subtitulo="Cada venda conta para a loja onde foi feita" className="lg:col-span-2">
-            <BarrasHorizontais nomeSerie="Vendido" formatar={brl} dados={eu.lojas.map((l) => ({ rotulo: nomeDaLoja(l), valor: d.porLoja.find((x) => x.loja === l)?.vendido ?? 0, detalhe: `${d.porLoja.find((x) => x.loja === l)?.vendas ?? 0} vendas`, destaque: l === contexto.loja }))} />
+          <Cartao titulo="Nesta loja hoje" subtitulo="As suas vendas na loja escolhida" className="lg:col-span-2">
+            <BarrasHorizontais nomeSerie="Vendido" formatar={brl} dados={[{ rotulo: nomeDaLoja(loja), valor: d.vendido, detalhe: `${d.vendas} vendas`, destaque: true }]} />
           </Cartao>
         </div>
         <Cartao className="mt-4" titulo="Minha produção por categoria" subtitulo="Chips, ativações, portabilidades, recargas e assistências contam (telecom só confirmada)">

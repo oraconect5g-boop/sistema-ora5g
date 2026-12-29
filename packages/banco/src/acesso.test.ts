@@ -303,6 +303,4 @@ describe("T11 — vendedor só faz busca exata de cliente (lote L5a)", () => {
   });
 });
 
-describe("Testes que dependem de módulos futuros", () => {
-  it.todo("T12 — técnico não vê OS de outro técnico (ordem de serviço, mês 3)");
-});
+// T12 é executado com a custódia, a fila e os orçamentos em ordem-de-servico.test.ts.

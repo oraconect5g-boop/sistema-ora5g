@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { redirect } from "next/navigation";
 
+import { identificadorDigitado, termoDaBusca } from "../../lib/catalogo/termos";
 import { ehUuid } from "../../lib/acesso/regras";
 import { obterSessao } from "../../lib/acesso/sessao";
 import {
@@ -20,6 +21,22 @@ const chaveDe = (dados: FormData) => {
 const texto = (dados: FormData, nome: string, maximo = 500) => String(dados.get(nome) ?? "").trim().slice(0, maximo);
 const voltar = (erro: { code?: string } | null, ok: string, destino = "/transferencias"): never =>
   redirect(erro ? `${destino}?erro=${erroDaTransferencia(erro)}` : `${destino}?ok=${ok}`);
+
+export type BuscaDeTransferencias = {
+  itens: { numero: number; remessa: number | null; produto: string; situacao: string }[];
+  mensagem: string;
+};
+
+export async function buscarTransferencias(_anterior: BuscaDeTransferencias, dados: FormData): Promise<BuscaDeTransferencias> {
+  const termo = termoDaBusca(texto(dados, "busca", 60));
+  if (termo.length < 2 && !/^[0-9]$/.test(termo)) return { itens: [], mensagem: "Digite o número da transferência ou ao menos dois caracteres." };
+  const { supabase } = await obterSessao({ exigirLoja: true });
+  const { data, error } = await supabase.rpc("transferencias_buscar", { p_termo: identificadorDigitado(termo) ?? termo });
+  if (error) return { itens: [], mensagem: "Busca indisponível. Tente novamente ou procure pelo número." };
+  const itens = data ?? [];
+  return { itens: itens.slice(0, 30), mensagem: itens.length === 0 ? "Nenhuma transferência encontrada nesta loja."
+    : itens.length > 30 ? "Mostrando as 30 mais recentes. Refine a busca para encontrar outras." : "" };
+}
 
 export async function solicitarTransferencia(dados: FormData) {
   const origem = dados.get("origem");

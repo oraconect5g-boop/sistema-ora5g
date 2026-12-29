@@ -53,6 +53,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
   }),
 }));
 
+import { PainelDasLojas } from "../../componentes/paineis-de-vendas";
 import { definirMetas } from "./acoes";
 import ExtratoDoBonus from "./extrato/page";
 import Metas from "./page";
@@ -310,7 +311,8 @@ describe("/metas, vendedor (G4b)", () => {
     expect(p.titulo).toMatchObject({ titulo: "Minhas metas" });
     expect(p.chamadas("metas_painel")).toEqual([{ p_mes: "2026-11-01", p_unidade: LOJA }]);
     expect(p.chamadas("metas_equipe")).toEqual([]);
-    expect(p.chamadas("vendas_painel")).toEqual([{ p_inicio: "2026-11-01T03:00:00.000Z", p_fim: AGORA.toISOString(), p_por_hora: false, p_vendedor: ANA }]);
+    expect(p.chamadas("vendas_painel")).toEqual([{ p_inicio: "2026-11-01T03:00:00.000Z", p_fim: AGORA.toISOString(), p_por_hora: false, p_unidade: LOJA, p_vendedor: ANA }]);
+    expect(p.texto).not.toMatch(/todas as lojas|troque a loja/);
     const vendido = p.cartao("Valor vendido líquido");
     // 60% no dia 13 de 30 está adiantado: o medidor segue o ritmo (azul), não o corte fixo de 80%.
     expect(vendido.doTipo("Medidor")[0]).toMatchObject({ percentual: 60, tom: "marca" });
@@ -327,6 +329,16 @@ describe("/metas, vendedor (G4b)", () => {
     expect(p.doTipo("Indicador")).toEqual([]);
   });
 
+  it("J14: o ?loja do endereço não muda a loja do vendedor; metas e vendas seguem da loja do turno", async () => {
+    const p = await pagina({ loja: OUTRA });
+    expect(p.chamadas("metas_painel")).toEqual([{ p_mes: "2026-11-01", p_unidade: LOJA }]);
+    expect(p.chamadas("vendas_painel").map((c) => [c.p_unidade, c.p_vendedor])).toEqual([[LOJA, ANA]]);
+    // O cartão das vendas do vendedor e o aviso: só esta loja; o Dono aloca e o histórico fica.
+    const painel = ler(PainelDasLojas(p.doTipo("PainelDasLojas")[0] as Parameters<typeof PainelDasLojas>[0]));
+    expect(painel.doTipo("Cartao")[0]).toMatchObject({ titulo: "Minhas vendas nesta loja", subtitulo: "As suas vendas na loja do turno" });
+    expect(p.texto).toContain("As metas e as vendas desta tela são só desta loja do turno. Quem define em que loja você trabalha é o Dono; as vendas que você fez em outras lojas continuam no histórico, atribuídas a você.");
+  });
+
   it("sem linha própria no mês: zeros lidos e nenhuma meta; o mês que não começou não pergunta as vendas", async () => {
     cenario.respostas.metas_painel = { data: { ...PAINEL, loja: null, vendedores: [] }, error: null };
     let p = await pagina();
@@ -335,7 +347,7 @@ describe("/metas, vendedor (G4b)", () => {
     cenario.respostas.metas_painel = { data: { ...PAINEL, mes: "2026-12-01", dias_no_mes: 31, dias_decorridos: 0, loja: null, vendedores: [] }, error: null };
     p = await pagina({ mes: "2026-12" });
     expect(p.chamadas("vendas_painel")).toEqual([]);
-    expect(p.cartao("Onde vendi").texto).toContain("O mês ainda não começou");
+    expect(p.cartao("Minhas vendas nesta loja").texto).toContain("O mês ainda não começou");
   });
 });
 

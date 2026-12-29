@@ -37,7 +37,7 @@ export type PostgresReal = {
 };
 
 // Sobe o servidor e aplica o "Supabase simulado" e todas as migrations, como no PGlite.
-export async function iniciarPostgresReal(opcoes: { persistente?: boolean } = {}): Promise<PostgresReal> {
+export async function iniciarPostgresReal(opcoes: { persistente?: boolean; antesDe?: string } = {}): Promise<PostgresReal> {
   const pasta = mkdtempSync(join(tmpdir(), "ora5g-pg-"));
   const porta = await portaLivre();
   const servidor = new EmbeddedPostgres({
@@ -67,7 +67,10 @@ export async function iniciarPostgresReal(opcoes: { persistente?: boolean } = {}
   const admin = await conectar();
   try {
     await admin.query(supabaseSimulado());
-    for (const { sql } of migrations()) await admin.query(sql);
+    for (const { nome, sql } of migrations()) {
+      if (opcoes.antesDe && nome >= opcoes.antesDe) break;
+      await admin.query(sql);
+    }
   } finally {
     await admin.end();
   }

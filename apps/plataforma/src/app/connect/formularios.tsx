@@ -36,10 +36,12 @@ export async function lerFormulario(sessao: Sessao, tipo: TipoOperacao) {
   ]);
   if (habilitacoes.error || !referencias || pagos.error || !precosDaOra) throw new FalhaDoServico("connect_formulario");
   const usados = pagos.data.length > 0
-    ? await supabase.from("connect_operacoes").select("venda_item_id, situacao").eq("unidade_id", unidade).in("venda_item_id", pagos.data.map((p) => p.id))
+    ? await supabase.from("connect_operacoes").select("venda_item_id, situacao, tardia:evidencia->>conferencia_tardia").eq("unidade_id", unidade).in("venda_item_id", pagos.data.map((p) => p.id))
     : { data: [], error: null };
   if (usados.error) throw new FalhaDoServico("connect_formulario");
-  const ocupados = new Set(usados.data.filter((o) => VIVAS.includes(o.situacao)).map((o) => o.venda_item_id));
+  // P0 J10 (27/12): a recarga encerrada que a Nogle confirmou depois (conferencia_tardia) também prende o serviço pago; o
+  // banco recusa (OR013) e a tela não oferece de novo.
+  const ocupados = new Set(usados.data.filter((o) => VIVAS.includes(o.situacao) || (o.situacao === "cancelada" && o.tardia === "true")).map((o) => o.venda_item_id));
   return {
     liberada: habilitacoes.data.some((h) => h.tipo === tipo && h.habilitada),
     lista: (t: string) => (Object.hasOwn(referencias, t) ? referencias[t as keyof typeof referencias] : []),

@@ -57,8 +57,8 @@ const LOJA = [
   "connect.gerir", "desconto.aprovar", "nota.aprovar", "auditoria.ver", "cliente.buscar", "crm.atender", "pagamento.conciliar",
   "terminal.gerir", "metas.gerir", "metas.ver_unidade", "metas.ver_propria", "conta_pagar.gerir", "resultado.ver", "previsao.ver",
   "bonus.definir", "bonus.conferir", "bonus.aprovar", "os.abrir", "os.gerir", "os.orcar",
-  // T5e (15/12): mudar o vendedor de loja, do dono e do gerente (o gerente, na loja do turno).
-  "equipe.mover_vendedor",
+  // A leitura da lista e a alocação são capacidades diferentes.
+  "equipe.ver_vendedores", "equipe.mover_vendedor",
 ];
 
 type Situacao = {
@@ -118,7 +118,8 @@ describe("molde_da_sessao: a sessão, as permissões, o nome, os vínculos e as 
     // Só o dono aprova nota desde 15/12 (ORA-FISC-002, a regra do dono de 28/11).
     expect(achado["gerente na loja B"]).not.toContain("nota.aprovar");
     expect(achado["gerente na loja B"]).not.toContain("usuarios.gerir");
-    expect(achado["gerente na loja B"]).toContain("equipe.mover_vendedor");
+    expect(achado["gerente na loja B"]).toContain("equipe.ver_vendedores");
+    expect(achado["gerente na loja B"]).not.toContain("equipe.mover_vendedor");
     expect(achado["dono na loja A"]).toContain("equipe.mover_vendedor");
     expect(achado["administrador na loja B"]).not.toContain("equipe.mover_vendedor");
     expect(achado["técnico na assistência"]).toContain("os.orcar");

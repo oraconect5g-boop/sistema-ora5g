@@ -61,7 +61,9 @@ const categoria = async (nome: string) =>
   (await db.query<{ id: string }>("select id from public.contas_pagar_categorias where organizacao_id = $1 and nome = $2", [ids.organizacao, nome])).rows[0]?.id ?? "";
 const vencimento = async () => (await db.query<{ v: string }>("select ((now() at time zone 'America/Sao_Paulo')::date + 10)::text as v")).rows[0]?.v ?? "";
 const fornecedor = async (s: Sessao, nome: string) => (await valor<{ id: string }>(s, FORNECEDOR, [ids.organizacao, null, nome, null, null, null, "Fornecedor novo"])).id;
-const compra = async (s: Sessao, unidade: string, forn: string) => (await valor<{ id: string }>(s, ENTRADA, [unidade, "compra", forn, "NF 123", CAPAS, chave(), "Compra"])).id;
+// Cada compra com a própria nota: a mesma nota com as mesmas linhas é recusada como repetida (OR060, 20261226121000).
+let notas = 0;
+const compra = async (s: Sessao, unidade: string, forn: string) => (await valor<{ id: string }>(s, ENTRADA, [unidade, "compra", forn, `NF ${++notas}`, CAPAS, chave(), "Compra"])).id;
 async function lancar(s: Sessao, extra: Record<string, unknown>) {
   const grupo = await valor<string>(s, LANCAR, [JSON.stringify({ descricao: "Capas do fornecedor", valor: 9_000, forma: "unica", categoria: await categoria("Mercadoria (fornecedor)"), vencimento: await vencimento(), ...extra }), chave()]);
   return (await db.query<{ id: string }>("select id from public.contas_a_pagar where grupo_id = $1 and parcela = 1", [grupo])).rows[0]?.id ?? "";

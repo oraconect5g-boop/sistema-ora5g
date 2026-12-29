@@ -5,10 +5,11 @@
 //      resposta clara, procurar antes de criar de novo (pelo NOSSO identificador);
 //   3. conferir os links que esperam, os que a venda desistiu (antes de desativar) e os pagos de venda aberta (o estorno):
 //      a Asaas não tem a consulta das cobranças de um link, então o worker lê as cobranças de cartão desde o dia do link
-//      mais antigo do lote (uma leitura por rodada) e acha a de cada link pelo paymentLink; o banco confere de novo;
+//      mais antigo do lote (uma leitura por rodada) e acha a de cada link pelo paymentLink; o banco confere de novo. O link
+//      que a venda desistiu só vira cancelado depois do ACK da desativação e de uma leitura completa nova sem cobrança dele;
 //   4. desativar na Asaas os links cancelados e os vencidos.
 // Log só com contagens: nada de link, valor, cartão ou chave.
-import type { ClienteAsaas, CobrancaDeCartao, ConsultaDoCartao } from "./asaas.ts";
+import { MOTIVO_DA_PROCURA, type ClienteAsaas, type CobrancaDeCartao, type ConsultaDoCartao } from "./asaas.ts";
 
 export type LinkDoCartaoACriar = { id: string; valor_centavos: number; tentativa: number; venda_numero: number; validade_segundos: number };
 export type LinkDoCartaoAConferir = { id: string; link_id: string; valor_centavos: number; situacao: string; desde: string };
@@ -33,12 +34,18 @@ export async function situacaoDoCartao(banco: BancoDoCartao, respondeu: boolean)
   return respondeu;
 }
 
-/** As cobranças do link no formato que o banco confere: nenhuma (ou só pendente); uma paga ou estornada; o resto, desconhecida. */
-export function consultaDoLink(cobrancas: readonly CobrancaDeCartao[], link: string): ConsultaDoCartao {
-  const contam = cobrancas.filter((c) => c.link === link && c.situacao !== "pendente");
-  if (contam.length === 0) return { situacao: "nenhum" };
-  const [unica] = contam;
-  if (contam.length > 1 || !unica || (unica.situacao !== "pago" && unica.situacao !== "estornado") || unica.valor_centavos === null) {
+/**
+ * As cobranças do link no formato que o banco confere: nenhuma cobrança do link é "nenhum"; só pendentes é "pendente" (o
+ * cliente pode estar pagando: não vai ao banco, nem conta como ausência, nem deixa o link vencer e liberar o valor); uma
+ * só, paga ou estornada, é ela; mais de uma com alguma não pendente (inclusive paga ou estornada com pendente), outra
+ * situação ou sem valor, desconhecida.
+ */
+export function consultaDoLink(cobrancas: readonly CobrancaDeCartao[], link: string): ConsultaDoCartao | "pendente" {
+  const doLink = cobrancas.filter((c) => c.link === link);
+  if (doLink.length === 0) return { situacao: "nenhum" };
+  if (doLink.every((c) => c.situacao === "pendente")) return "pendente";
+  const [unica] = doLink;
+  if (doLink.length > 1 || !unica || (unica.situacao !== "pago" && unica.situacao !== "estornado") || unica.valor_centavos === null) {
     return { situacao: "desconhecida" };
   }
   return { situacao: unica.situacao, id_no_provedor: unica.id, valor_centavos: unica.valor_centavos, cartao_final: unica.final, cartao_bandeira: unica.bandeira };
@@ -54,8 +61,9 @@ export async function criarLinksDoCartao(banco: BancoDoCartao, asaas: AsaasDoCar
     // Depois de uma tentativa sem resposta clara, o link pode ter sido criado: procura antes de criar de novo.
     if (item.tentativa > 1) {
       const achado = await asaas.procurarLink(item.id);
-      if (achado === "falha") {
-        await banco.cartaoCriacaoFalhou(item.id, "a Asaas não respondeu a procura do link", false);
+      // Leitura incompleta ou link ambíguo: volta para a fila, sem criar outro.
+      if (achado === "falha" || achado === "ambiguo") {
+        await banco.cartaoCriacaoFalhou(item.id, MOTIVO_DA_PROCURA[achado], false);
         resumo.links_falhas += 1;
         continue;
       }
@@ -87,14 +95,33 @@ export async function conferirLinksDoCartao(banco: BancoDoCartao, asaas: AsaasDo
   if (cobrancas === "falha") return;
   for (const item of lote) {
     resumo.links_conferidos += 1;
-    const resultado = await banco.cartaoConsultaAplicar(item.id, { link_id: item.link_id, ...consultaDoLink(cobrancas, item.link_id) });
+    const consulta = consultaDoLink(cobrancas, item.link_id);
+    // Só pendente: o cliente pode estar pagando. Fica como está até a próxima rodada; não vence nem libera o valor.
+    if (consulta === "pendente") continue;
+    const resultado = await banco.cartaoConsultaAplicar(item.id, { link_id: item.link_id, ...consulta });
     if (resultado === "confirmado") resumo.links_pagos += 1;
-    // A venda desistiu e ninguém pagou: o link sai da Asaas agora.
-    if (resultado === "pode_desativar" && (await asaas.desativarLink(item.link_id))) {
-      await banco.cartaoLinkDesativado(item.id);
-      resumo.links_desativados += 1;
-    }
+    // A venda desistiu e a leitura completa não achou cobrança do link: desativa e confere de novo antes do terminal.
+    if (resultado === "pode_desativar" && consulta.situacao === "nenhum") await desativarEConferir(banco, asaas, resumo, item);
   }
+}
+
+/**
+ * O pagamento pode ter entrado entre a leitura e a desativação. Com o ACK da Asaas, uma leitura completa nova desde o dia do
+ * link decide: nenhuma cobrança dele, o terminal (cancelado); paga, estornada ou desconhecida, o banco aplica, sem terminal;
+ * só pendente ou a leitura sem resposta, fica para a próxima rodada. Sem o ACK, nada muda.
+ */
+async function desativarEConferir(banco: BancoDoCartao, asaas: AsaasDoCartao, resumo: ResumoDoCartao, item: LinkDoCartaoAConferir) {
+  if (!(await asaas.desativarLink(item.link_id))) return;
+  const depois = await asaas.cobrancasDeCartaoDesde(item.desde);
+  if (depois === "falha") return;
+  const consulta = consultaDoLink(depois, item.link_id);
+  if (consulta === "pendente") return;
+  if (consulta.situacao === "nenhum") {
+    await banco.cartaoLinkDesativado(item.id);
+    resumo.links_desativados += 1;
+    return;
+  }
+  if ((await banco.cartaoConsultaAplicar(item.id, { link_id: item.link_id, ...consulta })) === "confirmado") resumo.links_pagos += 1;
 }
 
 /** Passo 4. O link que não saiu fica para a próxima rodada. */

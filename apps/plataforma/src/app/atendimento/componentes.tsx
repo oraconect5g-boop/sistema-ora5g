@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { randomUUID } from "node:crypto";
 
 import type { FINALIDADES_DOS_MODELOS } from "../../lib/atendimento/regras";
@@ -5,7 +6,7 @@ import type { FINALIDADES_DOS_MODELOS } from "../../lib/atendimento/regras";
 // Os tipos do que o banco devolve à caixa de entrada (public.atendimento_caixa e public.atendimento_conversa; lote WHATS-b)
 // e o formulário de um modelo, usado na caixa (começar a conversa) e na conversa (modelo fora da janela).
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 
 export type ConversaDaCaixa = {
   id: string; numero: number; nome: string; telefone: string | null; cliente_id: string | null; atendente: string | null; atendente_id: string | null;

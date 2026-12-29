@@ -21,7 +21,7 @@ import {
 // As telas do menu de cada papel, sem o Início (lib/acesso/menu.ts, com as permissões de cada papel no banco em 19/11/2026;
 // o Assistente de IA desde a migration da IA, 04/12, ADR-031: ia.sugerir do vendedor e da gerência, nada ao administrador;
 // as Notas fiscais só com o dono desde a migration de 15/12, ORA-FISC-002: a regra do dono de 28/11;
-// a Equipe e acessos do gerente desde o T5e, 15/12, migration 20261218101637: ele muda de loja os vendedores da loja dele;
+// a gerência consulta a equipe do turno; somente o Dono aloca vendedores na organização dele;
 // o Funil de oportunidades fora do menu de todos desde o T5i, 15/12; T5c, 15/12: a lista de Vendas é da gerência e da rede, e
 // o vendedor chega às próprias vendas pelo Início; T5f, 15/12: o "Catálogo" é um item só, com o cadastro de guia; T5h, 15/12:
 // "Aprovações" com as notas de guia e "Equipe e lojas" com as lojas e a central de guias; T5g, 15/12: o "Financeiro" é um item
@@ -127,6 +127,17 @@ test.describe("as provas de acesso por papel e por loja, só lendo (J2-b)", () =
           expect(await menuDoInicio(p[nome] as Page), nome).toEqual(ordenadas(menu));
         });
       }
+    });
+  });
+
+  test("o gerente pode consultar a equipe da loja sem controles de alocação (ORG-002)", async ({ browser }) => {
+    await comPessoas(browser, [[GERENTE_A]], async (p) => {
+      const pagina = p[GERENTE_A] as Page;
+      await pagina.goto("/equipe");
+      await expect(pagina.getByRole("heading", { level: 1, name: "Equipe e acessos" })).toBeVisible();
+      await expect(pagina.getByText("O Dono da organização define a loja do vendedor.", { exact: false })).toBeVisible();
+      await expect(pagina.getByText("Mudar de loja", { exact: true })).toHaveCount(0);
+      await expect(pagina.getByText("Dar mais uma loja ou função", { exact: true })).toHaveCount(0);
     });
   });
 

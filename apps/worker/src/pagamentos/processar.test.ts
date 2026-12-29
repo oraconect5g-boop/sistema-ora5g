@@ -2,7 +2,7 @@
 // decide a situação é o banco: packages/banco/src/pagamento-pelo-site.test.ts. Dados fictícios.
 import { describe, expect, it } from "vitest";
 
-import type { ConsultaDaAsaas, ResultadoDoLink } from "./asaas.ts";
+import { MOTIVO_DA_PROCURA, type ConsultaDaAsaas, type ResultadoDoLink } from "./asaas.ts";
 import {
   criarLinks, desativarLinks, impressaoDo, ligarSeFaltar, processarAvisos, RESUMO_VAZIO,
   type Asaas, type AvisoAProcessar, type BancoDosPagamentos, type PagamentoACriar,
@@ -12,7 +12,7 @@ type Chamada = [string, ...unknown[]];
 function simulados(estado: {
   config?: { ligado: boolean; ambiente: string | null; webhook_id: string | null };
   aCriar?: PagamentoACriar[]; avisos?: AvisoAProcessar[]; aDesativar?: { id: string; link: string }[];
-  criar?: ResultadoDoLink; procurar?: { id: string; url: string } | null | "falha"; consultar?: ConsultaDaAsaas | null | "falha";
+  criar?: ResultadoDoLink; procurar?: { id: string; url: string } | null | "falha" | "ambiguo"; consultar?: ConsultaDaAsaas | null | "falha";
   registrar?: { id: string } | { falha: string }; desativar?: boolean;
 }) {
   const chamadas: Chamada[] = [];
@@ -61,6 +61,50 @@ describe("ligar (PAY-014a)", () => {
   });
 });
 
+it("a autorização recebida dispara só a conferência da autorização", async () => {
+  const a: AvisoAProcessar = { aviso:"evt_1", evento:"PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED",
+    id_no_provedor:"aut_1", link:null, pagamento:null, valor_centavos:null };
+  const s = simulados({ avisos: [a] });
+  const chamadas: string[] = [];
+  s.banco.conferirAutorizacaoPix = async aviso => { chamadas.push(aviso); return "registrado"; };
+  await processarAvisos(s.banco, s.asaas, {...RESUMO_VAZIO});
+  expect(chamadas).toEqual(["evt_1"]);
+  expect(s.chamadas).toEqual([]);
+});
+
+it("uma falha de leitura da autorização deixa o aviso pendente e segue a cobrança seguinte", async () => {
+  const a: AvisoAProcessar = { aviso:"evt_pix", evento:"PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED",
+    id_no_provedor:"aut_1", link:null, pagamento:null, valor_centavos:null };
+  const s = simulados({ avisos:[a,{...a,aviso:"evt_pagamento",evento:"PAYMENT_RECEIVED",link:"lnk_1"}] });
+  s.banco.conferirAutorizacaoPix = async () => { throw new Error("falha transitória"); };
+  await processarAvisos(s.banco,s.asaas,{...RESUMO_VAZIO});
+  expect(s.chamadas).toEqual([["avisoConcluir","evt_pagamento","link_desconhecido"]]);
+});
+
+it("a falha de uma instrução mantém a reconsulta sem parar a cobrança seguinte", async () => {
+  const a: AvisoAProcessar = { aviso:"evt_inst", evento:"PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_REFUSED",
+    id_no_provedor:null,link:null,pagamento:null,valor_centavos:null };
+  const s=simulados({avisos:[a,{...a,aviso:"evt_site",evento:"PAYMENT_RECEIVED",link:"lnk_1"}]});
+  s.banco.conferirInstrucaoPix=async()=>{ throw new Error("indisponível"); };
+  await processarAvisos(s.banco,s.asaas,{...RESUMO_VAZIO});
+  expect(s.chamadas).toEqual([["avisoConcluir","evt_site","link_desconhecido"]]);
+});
+
+it("consulta a inscrição de Pix existente sem alterar ou duplicar o webhook", async () => {
+  const s = simulados({ config:{ligado:true, ambiente:"sandbox",webhook_id:"wh_1"} });
+  const config = { ambiente:"sandbox" as const, urlDoAviso:SITE+"/aviso",email:"teste@exemplo.invalid",autorizacoesPix:true };
+  const consultas: string[] = [];
+  let inscrito = false;
+  s.asaas.eventosPixInscritos = async (id, url) => { consultas.push(id, url); return inscrito; };
+  expect(await ligarSeFaltar(s.banco, s.asaas, config)).toBe("inscricao_pix_pendente");
+  inscrito = true;
+  expect(await ligarSeFaltar(s.banco, s.asaas, config)).toBe("ja_ligado");
+  expect(consultas).toEqual(["wh_1",config.urlDoAviso,"wh_1",config.urlDoAviso]);
+  s.asaas.eventosPixInscritos = async () => "faltam_instrucoes";
+  expect(await ligarSeFaltar(s.banco,s.asaas,config)).toBe("inscricao_instrucoes_pendente");
+  expect(s.chamadas).toEqual([]);
+});
+
 describe("criar os links (PAY-014a)", () => {
   it("na primeira tentativa, cria com o código no nome e o retorno à página do pedido; criado, registra", async () => {
     const s = simulados({ aCriar: [ITEM] });
@@ -79,10 +123,18 @@ describe("criar os links (PAY-014a)", () => {
     expect(s.chamadas).toEqual([["procurarLink", ITEM.id], ["linkRegistrado", ITEM.id, "lnk_achado", "https://sandbox.asaas.com/c/9"]]);
     s = simulados({ aCriar: [{ ...ITEM, tentativa: 3 }], procurar: "falha" });
     await criarLinks(s.banco, s.asaas, SITE, { ...RESUMO_VAZIO });
-    expect(s.chamadas).toEqual([["procurarLink", ITEM.id], ["criacaoFalhou", ITEM.id, "a Asaas não respondeu a procura do link", false]]);
+    expect(s.chamadas).toEqual([["procurarLink", ITEM.id], ["criacaoFalhou", ITEM.id, MOTIVO_DA_PROCURA.falha, false]]);
     s = simulados({ aCriar: [{ ...ITEM, tentativa: 2 }], procurar: null });
     await criarLinks(s.banco, s.asaas, SITE, { ...RESUMO_VAZIO });
     expect(s.chamadas.map((c) => c[0])).toEqual(["procurarLink", "criarLink", "linkRegistrado"]);
+  });
+
+  it("P0: link ambíguo na procura (apagado, inativo, fora da forma ou mais de um): volta para a fila com o motivo, sem POST", async () => {
+    const s = simulados({ aCriar: [{ ...ITEM, tentativa: 2 }], procurar: "ambiguo" });
+    const resumo = { ...RESUMO_VAZIO };
+    await criarLinks(s.banco, s.asaas, SITE, resumo);
+    expect(s.chamadas).toEqual([["procurarLink", ITEM.id], ["criacaoFalhou", ITEM.id, MOTIVO_DA_PROCURA.ambiguo, false]]);
+    expect(resumo).toMatchObject({ criados: 0, achados: 0, falhas: 1 });
   });
 
   it("a recusa para de vez; a falha e o resultado desconhecido voltam para a fila", async () => {

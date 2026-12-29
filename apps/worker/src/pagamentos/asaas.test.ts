@@ -7,9 +7,11 @@ import type { AddressInfo } from "node:net";
 import { ambienteDaChaveDaAsaas } from "@ora5g/dominio/integracoes";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { conferirAvisoPix, enviarPixCarteira, processarAdesaoTeste } from "./pix-carteira.ts";
+import { conferirAutorizacaoPix, conferirInstrucaoPix, conferirAvisoPix, enviarPixCarteira, processarAdesaoTeste } from "./pix-carteira.ts";
 import { transporteHttp } from "../connect/transporte.ts";
-import { centavosDe, ClienteAsaas, EVENTOS_DO_AVISO, lerPagamentoDaAsaas, situacaoDaAsaas } from "./asaas.ts";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { bancoPixCarteira } from "../supabase.ts";
+import { centavosDe, ClienteAsaas, EVENTOS_DO_AVISO, lerPagamentoDaAsaas, MOTIVO_DA_PROCURA, situacaoDaAsaas } from "./asaas.ts";
 
 const CHAVE = "$aact_hmlg_000000000000ChaveFicticiaDoTeste";
 type Pedido = { metodo: string; caminho: string; cabecalhos: IncomingMessage["headers"]; corpo: unknown };
@@ -115,17 +117,7 @@ describe("o link de pagamento (PAY-014a)", () => {
     expect(await semConexao.criarLink(LINK)).toMatchObject({ tipo: "falha", motivo: expect.stringContaining("sem conexão com a Asaas") });
   });
 
-  it("procura pelo identificador (o link removido não conta); desativa com active falso (o que a Asaas não acha conta como desativado)", async () => {
-    responder = json(200, { object: "list", hasMore: false, data: [
-      { id: "lnk_velho", url: "https://sandbox.asaas.com/c/1", externalReference: LINK.referencia, deleted: true },
-      { id: "lnk_certo", url: "https://sandbox.asaas.com/c/2", externalReference: LINK.referencia, deleted: false },
-    ] });
-    expect(await cliente().procurarLink(LINK.referencia)).toEqual({ id: "lnk_certo", url: "https://sandbox.asaas.com/c/2" });
-    expect(recebidos[0]).toMatchObject({ metodo: "GET", caminho: `/v3/paymentLinks?externalReference=${LINK.referencia}&limit=10` });
-    responder = json(200, { object: "list", data: [] });
-    expect(await cliente().procurarLink(LINK.referencia)).toBeNull();
-    responder = json(503, {});
-    expect(await cliente().procurarLink(LINK.referencia)).toBe("falha");
+  it("desativa com active falso (o que a Asaas não acha conta como desativado)", async () => {
     responder = json(200, { id: "lnk_certo", active: false });
     expect(await cliente().desativarLink("lnk_certo")).toBe(true);
     expect(recebidos.at(-1)).toMatchObject({ metodo: "PUT", caminho: "/v3/paymentLinks/lnk_certo", corpo: { active: false } });
@@ -134,6 +126,117 @@ describe("o link de pagamento (PAY-014a)", () => {
     responder = json(500, {});
     expect(await cliente().desativarLink("lnk_certo")).toBe(false);
     expect(await cliente().desativarLink("../x")).toBe(false);
+  });
+});
+
+describe("a procura do link pela referência, lida inteira (PAY-014, 015b e 015c)", () => {
+  const ref = LINK.referencia;
+  const exato = (id: string, extra: Record<string, unknown> = {}) =>
+    ({ id, url: `https://sandbox.asaas.com/c/${id}`, externalReference: ref, active: true, deleted: false, ...extra });
+  const outro = (id: string) => ({ id, url: `https://sandbox.asaas.com/c/${id}`, externalReference: "outra-referencia", active: true, deleted: false });
+  /** Responde cada página pelo offset pedido: `paginas[offset / 100]`, com o envelope que o teste quiser. */
+  const porPagina = (paginas: Record<string, unknown>[]) => (req: IncomingMessage, res: ServerResponse) => {
+    const offset = Number(new URL(req.url ?? "", "http://x").searchParams.get("offset"));
+    json(200, paginas[offset / 100] ?? { object: "list", hasMore: false, totalCount: 0, data: [] })(req, res);
+  };
+  const cheia = (pagina: number, total: number, extra: unknown[] = []) =>
+    ({ object: "list", hasMore: true, totalCount: total, limit: 100, offset: pagina * 100,
+      data: [...extra, ...Array.from({ length: 100 - extra.length }, (_, i) => outro(`lnk_p${pagina}_${i}`))] });
+
+  it("um link só, ativo: reutiliza; o pedido leva includeDeleted, limit 100 e offset", async () => {
+    responder = json(200, { object: "list", hasMore: false, totalCount: 2, limit: 100, offset: 0, data: [outro("lnk_outro"), exato("lnk_certo")] });
+    expect(await cliente().procurarLink(ref)).toEqual({ id: "lnk_certo", url: "https://sandbox.asaas.com/c/lnk_certo" });
+    expect(recebidos.map((p) => [p.metodo, p.caminho])).toEqual([["GET", `/v3/paymentLinks?externalReference=${ref}&includeDeleted=true&limit=100&offset=0`]]);
+  });
+
+  it("nenhum exato em todas as páginas: nulo (só então cria); o exato numa página posterior é achado", async () => {
+    responder = porPagina([cheia(0, 150), { object: "list", hasMore: false, totalCount: 150, data: Array.from({ length: 50 }, (_, i) => outro(`lnk_f${i}`)) }]);
+    expect(await cliente().procurarLink(ref)).toBeNull();
+    expect(recebidos).toHaveLength(2);
+    recebidos.length = 0;
+    responder = porPagina([cheia(0, 101), { object: "list", hasMore: false, totalCount: 101, data: [exato("lnk_depois")] }]);
+    expect(await cliente().procurarLink(ref)).toEqual({ id: "lnk_depois", url: "https://sandbox.asaas.com/c/lnk_depois" });
+    expect(recebidos.map((p) => p.caminho.endsWith("offset=100"))).toEqual([false, true]);
+  });
+
+  it("exato apagado, inativo, sem o campo, com URL fora da forma, ou dois exatos: ambíguo (não cria)", async () => {
+    for (const [nome, data] of [
+      ["apagado", [exato("lnk_a", { deleted: true })]],
+      ["inativo", [exato("lnk_a", { active: false })]],
+      ["sem deleted", [exato("lnk_a", { deleted: undefined })]],
+      ["sem active", [exato("lnk_a", { active: undefined })]],
+      ["URL insegura", [exato("lnk_a", { url: "http://inseguro.invalid/c/1" })]],
+      ["dois exatos", [exato("lnk_a"), exato("lnk_b")]],
+      ["um válido e um apagado", [exato("lnk_a"), exato("lnk_b", { deleted: true })]],
+    ] as const) {
+      responder = json(200, { object: "list", hasMore: false, totalCount: data.length, data });
+      expect(await cliente().procurarLink(ref), nome).toBe("ambiguo");
+    }
+    // dois exatos em páginas diferentes também
+    responder = porPagina([cheia(0, 101, [exato("lnk_a")]), { object: "list", hasMore: false, totalCount: 101, data: [exato("lnk_b")] }]);
+    expect(await cliente().procurarLink(ref)).toBe("ambiguo");
+  });
+
+  it("leitura incompleta ou fora da forma: falha (nunca nulo)", async () => {
+    const casos: [string, (req: IncomingMessage, res: ServerResponse) => void][] = [
+      ["HTTP 503", json(503, {})],
+      ["sem data", json(200, { object: "list", hasMore: false, totalCount: 0 })],
+      ["sem hasMore", json(200, { object: "list", totalCount: 0, data: [] })],
+      ["hasMore texto", json(200, { object: "list", hasMore: "false", totalCount: 0, data: [] })],
+      ["sem totalCount", json(200, { object: "list", hasMore: false, data: [] })],
+      ["totalCount maior que o lido", json(200, { object: "list", hasMore: false, totalCount: 3, data: [outro("lnk_1")] })],
+      ["offset errado", json(200, { object: "list", hasMore: false, totalCount: 0, offset: 100, data: [] })],
+      ["limit errado", json(200, { object: "list", hasMore: false, totalCount: 0, limit: 10, data: [] })],
+      ["item sem id", json(200, { object: "list", hasMore: false, totalCount: 1, data: [{ externalReference: ref }] })],
+      ["item que não é objeto", json(200, { object: "list", hasMore: false, totalCount: 1, data: ["lnk_1"] })],
+      ["ID repetido na página", json(200, { object: "list", hasMore: false, totalCount: 2, data: [outro("lnk_1"), outro("lnk_1")] })],
+      ["página do meio vazia", porPagina([cheia(0, 250), { object: "list", hasMore: true, totalCount: 250, data: [] }])],
+      ["página do meio curta", porPagina([cheia(0, 250), { object: "list", hasMore: true, totalCount: 250, data: [outro("lnk_x")] }])],
+      ["totalCount muda", porPagina([cheia(0, 150), { object: "list", hasMore: false, totalCount: 151, data: Array.from({ length: 51 }, (_, i) => outro(`lnk_m${i}`)) }])],
+      ["ID repetido entre páginas", porPagina([cheia(0, 101), { object: "list", hasMore: false, totalCount: 101, data: [outro("lnk_p0_0")] }])],
+    ];
+    for (const [nome, resposta] of casos) {
+      responder = resposta;
+      expect(await cliente().procurarLink(ref), nome).toBe("falha");
+    }
+  });
+
+  it("lista vazia e completa (totalCount 0, sem mais): nulo", async () => {
+    responder = json(200, { object: "list", hasMore: false, totalCount: 0, limit: 100, offset: 0, data: [] });
+    expect(await cliente().procurarLink(ref)).toBeNull();
+  });
+
+  it("referência ausente, nula, numérica, vazia ou só espaços num item: falha (não conta como de outro pedido)", async () => {
+    for (const [nome, item] of [
+      ["ausente", { id: "lnk_a", url: "https://sandbox.asaas.com/c/a", active: true, deleted: false }],
+      ["nula", { ...outro("lnk_a"), externalReference: null }],
+      ["número", { ...outro("lnk_a"), externalReference: 123 }],
+      ["vazia", { ...outro("lnk_a"), externalReference: "" }],
+      ["só espaços", { ...outro("lnk_a"), externalReference: "   " }],
+    ] as const) {
+      responder = json(200, { object: "list", hasMore: false, totalCount: 1, data: [item] });
+      expect(await cliente().procurarLink(ref), nome).toBe("falha");
+    }
+  });
+
+  it("falha HTTP numa página do meio: falha, mesmo com a primeira cheia e sem o exato", async () => {
+    responder = (req, res) => {
+      const offset = new URL(req.url ?? "", "http://x").searchParams.get("offset");
+      json(offset === "0" ? 200 : 503, offset === "0" ? cheia(0, 150) : {})(req, res);
+    };
+    expect(await cliente().procurarLink(ref)).toBe("falha");
+    expect(recebidos).toHaveLength(2);
+  });
+
+  it("os motivos cabem no que o banco guarda (120 caracteres) e a falha diz que a consulta ficou inconclusiva", () => {
+    for (const motivo of Object.values(MOTIVO_DA_PROCURA)) expect(motivo.length, motivo).toBeLessThanOrEqual(120);
+    expect(MOTIVO_DA_PROCURA.falha).toContain("inconclusiva");
+  });
+
+  it("cinco páginas cheias e ainda hasMore: falha (o teto não vira ausência)", async () => {
+    responder = porPagina(Array.from({ length: 6 }, (_, p) => cheia(p, 1_000)));
+    expect(await cliente().procurarLink(ref)).toBe("falha");
+    expect(recebidos).toHaveLength(5);
   });
 });
 
@@ -172,6 +275,18 @@ describe("o pagamento e o aviso (PAY-014a)", () => {
       name: "Ora 5G: pagamentos do site", url: "https://ora5g.com.br/api/pagamentos/asaas", email: "pagamentos@exemplo.invalid", enabled: true,
       interrupted: false, apiVersion: 3, authToken: token, sendType: "SEQUENTIALLY", events: [...EVENTOS_DO_AVISO],
     });
+    const pix = { url: "https://ora5g.com.br/api/pagamentos/asaas", token, email: "pagamentos@exemplo.invalid", autorizacoesPix: true };
+    await cliente().registrarAviso(pix);
+    const eventos = (recebidos[1]?.corpo as { events:string[] }).events;
+    expect(eventos).toHaveLength(EVENTOS_DO_AVISO.length + 9);
+    responder = json(200,{id:"wh_1",url:pix.url,enabled:true,interrupted:false,events:eventos});
+    expect(await cliente().eventosPixInscritos("wh_1",pix.url)).toBe(true);
+    responder = json(200, { id:"wh_1", url:pix.url, enabled:true, interrupted:false,
+      events:eventos.filter(e => !e.includes("PAYMENT_INSTRUCTION")) });
+    expect(await cliente().eventosPixInscritos("wh_1",pix.url)).toBe("faltam_instrucoes");
+    responder = json(200,{id:"wh_1",url:pix.url,enabled:true,interrupted:false,events:EVENTOS_DO_AVISO});
+    expect(await cliente().eventosPixInscritos("wh_1",pix.url)).toBe(false);
+    expect(recebidos.slice(2).every(x => x.metodo === "GET")).toBe(true);
     responder = json(400, {});
     expect(await cliente().registrarAviso({ url: "https://ora5g.com.br/api/pagamentos/asaas", token, email: "x@exemplo.invalid" })).toEqual({ falha: "a Asaas respondeu 400" });
   });
@@ -305,13 +420,15 @@ describe("o cartão do caixa na Asaas (PAY-015b)", () => {
 
   it("as cobranças de cartão desde o dia: página por página, só as de link, sem as removidas; do cartão, só o final e a bandeira", async () => {
     let paginas = 0;
+    // A primeira página cheia (100): as três do caso e 97 de fora de link; a segunda fecha a cobertura (101).
+    const fora = Array.from({ length: 97 }, (_, i) => ({ id: `pay_f${i}`, status: "PENDING", value: 1, paymentLink: null }));
     responder = (req, res) => {
       paginas += 1;
       const primeira = /offset=0$/.test(req.url ?? "");
-      json(200, { object: "list", hasMore: primeira, data: primeira
+      json(200, { object: "list", hasMore: primeira, totalCount: 101, limit: 100, offset: primeira ? 0 : 100, data: primeira
         ? [{ id: "pay_1", status: "CONFIRMED", value: 79.9, paymentLink: "lnk_1", creditCard: { creditCardNumber: "8829", creditCardBrand: "VISA", creditCardToken: "tok" } },
           { id: "pay_2", status: "PENDING", value: 10, paymentLink: null },
-          { id: "pay_3", status: "RECEIVED", value: 10, paymentLink: "lnk_3", deleted: true }]
+          { id: "pay_3", status: "RECEIVED", value: 10, paymentLink: "lnk_3", deleted: true }, ...fora]
         : [{ id: "pay_4", status: "REFUNDED", value: 5, paymentLink: "lnk_4", creditCard: { creditCardNumber: "12345", creditCardBrand: "visa" } }] })(req, res);
     };
     expect(await cliente().cobrancasDeCartaoDesde("2026-11-25")).toEqual([
@@ -331,6 +448,55 @@ describe("o cartão do caixa na Asaas (PAY-015b)", () => {
     expect(recebidos).toEqual([]);
     responder = json(500, {});
     expect(await cliente().cobrancasDeCartaoDesde("2026-11-25")).toBe("falha");
+  });
+
+  it("P0: as cobranças de cartão só valem completas; envelope incoerente, ID repetido ou paymentLink ausente ou fora da forma: falha", async () => {
+    const pagina = (data: unknown[], extra: object = {}) => json(200, { object: "list", hasMore: false, totalCount: data.length, limit: 100, offset: 0, data, ...extra });
+    const um = { id: "pay_1", status: "PENDING", value: 79, paymentLink: "lnk_1" };
+    responder = pagina([um]);
+    expect(await cliente().cobrancasDeCartaoDesde("2026-11-25")).toEqual([expect.objectContaining({ id: "pay_1", link: "lnk_1", situacao: "pendente" })]);
+    responder = pagina([]);
+    expect(await cliente().cobrancasDeCartaoDesde("2026-11-25")).toEqual([]);
+    for (const [caso, resposta] of [
+      ["sem totalCount", json(200, { object: "list", hasMore: false, data: [um] })],
+      ["sem hasMore", json(200, { object: "list", totalCount: 1, data: [um] })],
+      ["cobertura curta", pagina([um], { totalCount: 2 })],
+      ["hasMore sem página cheia", pagina([um], { hasMore: true, totalCount: 200 })],
+      ["offset trocado", pagina([um], { offset: 100 })],
+      ["limit trocado", pagina([um], { limit: 10 })],
+      ["ID repetido", pagina([um, um])],
+      ["paymentLink ausente", pagina([{ id: "pay_1", status: "PENDING", value: 79 }])],
+      ["paymentLink fora da forma", pagina([{ ...um, paymentLink: "lnk 1" }])],
+      ["cobrança fora da forma", pagina([um, "x"])],
+    ] as const) {
+      responder = resposta;
+      expect(await cliente().cobrancasDeCartaoDesde("2026-11-25"), caso).toBe("falha");
+    }
+    // totalCount que muda entre as páginas: falha.
+    const cheia = Array.from({ length: 100 }, (_, i) => ({ ...um, id: `pay_c${i}` }));
+    responder = (req, res) => {
+      const primeira = /offset=0$/.test(req.url ?? "");
+      json(200, primeira ? { object: "list", hasMore: true, totalCount: 101, limit: 100, offset: 0, data: cheia }
+        : { object: "list", hasMore: false, totalCount: 102, limit: 100, offset: 100, data: [{ ...um, id: "pay_x" }] })(req, res);
+    };
+    expect(await cliente().cobrancasDeCartaoDesde("2026-11-25")).toBe("falha");
+    // ID repetido entre as páginas: falha.
+    responder = (req, res) => {
+      const primeira = /offset=0$/.test(req.url ?? "");
+      json(200, primeira ? { object: "list", hasMore: true, totalCount: 101, limit: 100, offset: 0, data: cheia }
+        : { object: "list", hasMore: false, totalCount: 101, limit: 100, offset: 100, data: [{ ...um, id: "pay_c0" }] })(req, res);
+    };
+    expect(await cliente().cobrancasDeCartaoDesde("2026-11-25")).toBe("falha");
+    // Cinco páginas cheias e ainda hasMore: falha no teto, sem sexta leitura.
+    let leituras = 0;
+    responder = (req, res) => {
+      const offset = Number(/offset=(\d+)$/.exec(req.url ?? "")?.[1]);
+      leituras += 1;
+      json(200, { object: "list", hasMore: true, totalCount: 600, limit: 100, offset,
+        data: Array.from({ length: 100 }, (_, i) => ({ ...um, id: `pay_t${offset + i}` })) })(req, res);
+    };
+    expect(await cliente().cobrancasDeCartaoDesde("2026-11-25")).toBe("falha");
+    expect(leituras).toBe(5);
   });
 });
 
@@ -436,9 +602,33 @@ describe("Pix da carteira da Ora",()=>{
     };
     await processarAdesaoTeste(banco,cliente(),"producao");
     expect(chamadas).toEqual([]);
-    responder=(req,res)=>(req.method==="GET"?json(200,{id:base.cliente,deleted:false,cpfCnpj:"529.982.247-25"}):json(400,{}))(req,res);
+    responder=json(403,{});
+    await processarAdesaoTeste(banco,cliente(),"sandbox");
+    expect(chamadas).toEqual(["fila","aguardar_conta"]);
+    expect(recebidos.map(r => r.caminho)).toEqual(["/v3/myAccount/status/"]);
+    chamadas.length = 0;
+    responder=(req,res)=>(req.url==="/v3/myAccount/status/" ? json(200,{id:"conta_1"}) :
+      req.method==="GET"?json(200,{id:base.cliente,deleted:false,cpfCnpj:"529.982.247-25"}):json(400,{}))(req,res);
     await processarAdesaoTeste(banco,cliente(),"sandbox");
     expect(chamadas).toEqual(["fila","documento","salvou","recusado"]);
+  });
+  it("amarra autorização à conta e ao ambiente e só usa a RPC local para retorno sem autorização",async()=>{
+    const chamadas: unknown[] = [];
+    const banco = { rpc: async (...args: unknown[]) => { chamadas.push(args); return {data: true, error: null}; } } as unknown as SupabaseClient;
+    expect(() => bancoPixCarteira(banco, "producao")).toThrow("somente no sandbox");
+    const fila = bancoPixCarteira(banco, "sandbox");
+    expect(await fila.responder("t","CREATED","aut_42","")).toBe(false);
+    expect(await fila.responder("t","CREATED",null,"conta_1")).toBe(false);
+    expect(await fila.responder("t","conferir","aut_42","conta_1")).toBe(false);
+    expect(chamadas).toEqual([]);
+    expect(await fila.responder("t","CREATED","aut_42","conta_1")).toBe(true);
+    expect(await fila.responder("t","conferir",null,"conta_1")).toBe(true);
+    expect(await fila.responder("t","recusado",null,"conta_1")).toBe(true);
+    expect(chamadas).toEqual([
+      ["pix_responder_na_conta",{p_id:"t",p_estado:"CREATED",p_autorizacao:"aut_42",p_conta:"conta_1",p_ambiente:"sandbox"}],
+      ["pix_carteira_responder",{p_id:"t",p_estado:"conferir",p_autorizacao:null}],
+      ["pix_carteira_responder",{p_id:"t",p_estado:"recusado",p_autorizacao:null}],
+    ]);
   });
   it("duas tentativas e uma resposta perdida não repetem o POST",async()=>{
     const p={...base,unidade:"loja",clienteLocal:"cliente",carteira:"locacao" as const,parcelas};
@@ -447,9 +637,12 @@ describe("Pix da carteira da Ora",()=>{
     const banco={reservar:async()=>{if(!livre)return null;livre=false;return "id";},
       responder:async(...args:unknown[])=>{registros.push(args);return true;}};
     responder=(req,res)=>(req.method==="GET"?json(200,{id:base.cliente,deleted:false,cpfCnpj:"529.982.247-25"}):json(500,{}))(req,res);
-    const resultados=await Promise.all([enviarPixCarteira(banco,cliente(),p),enviarPixCarteira(banco,cliente(),p)]);
+    expect(await enviarPixCarteira(banco,cliente(),p,"")).toEqual({tipo:"indisponivel"});
+    expect(recebidos).toHaveLength(0);
+    expect(livre).toBe(true);
+    const resultados=await Promise.all([enviarPixCarteira(banco,cliente(),p,"conta_1"),enviarPixCarteira(banco,cliente(),p,"conta_1")]);
     expect(recebidos.filter(x=>x.metodo==="POST")).toHaveLength(1);
-    expect(registros).toEqual([["id","conferir",null]]);
+    expect(registros).toEqual([["id","conferir",null,"conta_1"]]);
     expect(resultados.map(x=>x.tipo).sort()).toEqual(["desconhecido","indisponivel"]);
   });
   it("não envia contrato inativo, vinculado, antecipado ou vencido",async()=>{
@@ -490,6 +683,110 @@ describe("conferência de Pix sem link",()=>{
     expect(registro).toEqual(estado?[[v.id,p.id,p.dueDate,1500,estado]]:[]);
     expect(recebidos.every(x=>x.metodo==="GET")).toBe(true);
   });
+  it.each([
+    [{ payment: "pay_1", qrCode: { conciliationIdentifier: "QR123" } }, "pix_conferido"],
+    [{ payment: "pay_1", conciliationIdentifier: "QR123", qrCode: { conciliationIdentifier: "QR123" } }, "pix_conferido"],
+    [{ payment: "pay_outra", conciliationIdentifier: "QR123" }, "reconsultar"],
+    [{ payment: "pay_1", conciliationIdentifier: "QR123", qrCode: { conciliationIdentifier: "QR999" } }, "reconsultar"],
+    [{ payment: "pay_1", qrCode: {} }, "reconsultar"],
+  ] as const)("confere a cobrança e os identificadores da transação inicial %j", async (transacao, esperado) => {
+    responder = (req, res) => {
+      const rotas: Record<string, unknown> = {
+        "/v3/payments/pay_1": pagamento,
+        "/v3/pix/automatic/authorizations/aut_01": a,
+        "/v3/pix/transactions/tx_1": { id: "tx_1", ...transacao },
+      };
+      json(200, rotas[req.url ?? ""])(req, res);
+    };
+    const registros: unknown[] = [];
+    const banco = { buscar: async () => [v], conferir: async (...args: unknown[]) => { registros.push(args); return true; } };
+    expect(await conferirAvisoPix(banco, cliente(), pagamento.id)).toBe(esperado);
+    expect(registros).toHaveLength(esperado === "pix_conferido" ? 1 : 0);
+    expect(recebidos.every(r => r.metodo === "GET")).toBe(true);
+  });
+  it.each([
+    ["REFUSED", { refusalReason:"ACCOUNT_CLOSED" }, "registrado", "ACCOUNT_CLOSED"],
+    ["REFUSED", { refusalReason:"A instituição recusou o débito" }, "registrado", null],
+    ["CANCELLED", {}, "registrado", null],
+    ["DONE", {}, "registrado", null],
+    ["SCHEDULED", { dueDate:"2027-02-06", purpose:"RETRY_AFTER_DUE_DATE", retryAttempt:1 }, "registrado", null],
+    ["SCHEDULED", { dueDate:"2027-02-06", purpose:"SCHEDULE" }, "reconsultar", null],
+    ["SCHEDULED", { purpose:"RETRY_AFTER_DUE_DATE" }, "reconsultar", null],
+    ["SCHEDULED", { purpose:"SCHEDULE", retryAttempt:1 }, "reconsultar", null],
+    ["SCHEDULED", { retryAttempt:1 }, "reconsultar", null],
+    ["SCHEDULED", { purpose:"SCHEDULE", retryAttempt:0 }, "registrado", null],
+    ["SCHEDULED", { purpose:"SCHEDULE", retryAttempt:null }, "registrado", null],
+    ["SCHEDULED", { purpose:"SCHEDULE" }, "registrado", null],
+    ["SCHEDULED", { authorization:{id:"aut_errada"} }, "reconsultar", null],
+    ["SCHEDULED", { authorization:{id:"aut_01",customerId:"cus_2"} }, "reconsultar", null],
+    ["SCHEDULED", { paymentId:"pay_outra" }, "reconsultar", null],
+    ["SCHEDULED", { id:"outra" }, "reconsultar", null],
+    ["DESCONHECIDO", {}, "reconsultar", null],
+  ] as const)("confere instrução %s, autorização, assinatura e cobrança por GET %j", async (status, diferenca, esperado, motivo) => {
+    const original = "2027-02-03";
+    const instrucao = { id:"inst_1", paymentId:"pay_1", authorization:{id:v.autorizacao}, dueDate:original, status, ...diferenca };
+    responder = (req, res) => {
+      const recursos: Record<string, unknown> = {
+        "/v3/myAccount/status/": {id:"conta_1"}, "/v3/pix/automatic/paymentInstructions/inst_1": instrucao,
+        "/v3/payments/pay_1": {...pagamento,dueDate:original,subscription:"sub_1"},
+        "/v3/pix/automatic/authorizations/aut_01": a,
+      };
+      json(200,recursos[req.url ?? ""])(req,res);
+    };
+    const registros: unknown[] = [];
+    const banco = { localizar:async () => ({...v,instrucao:"inst_1",cobranca:"pay_1",conta:"conta_1"}),
+      aplicar:async (...args:unknown[]) => { registros.push(args); return true; } };
+    expect(await conferirInstrucaoPix(banco,cliente(),"aviso")).toBe(esperado);
+    if (esperado === "registrado") {
+      expect(registros).toEqual([["aviso",v.id,{vencimento:original,data:instrucao.dueDate,estado:status,
+        motivo,centavos:1500,retentativa:"purpose" in diferenca && diferenca.purpose === "RETRY_AFTER_DUE_DATE" ? 1 : null}]]);
+      expect(recebidos.map(r => r.caminho)).toContain("/v3/pix/automatic/authorizations/aut_01");
+    } else expect(registros).toEqual([]);
+    expect(recebidos.every(r => r.metodo === "GET")).toBe(true);
+  });
+
+  it.each([
+    ["origem", "outra", {}, {}],
+    ["sem assinatura", "conta_1", {subscription:null}, {}],
+    ["assinatura divergente", "conta_1", {subscription:"sub_2"}, {}],
+    ["cliente divergente", "conta_1", {customer:"cus_2"}, {}],
+    ["valor divergente", "conta_1", {value:12}, {}],
+    ["contrato divergente", "conta_1", {}, {contractId:"outro"}],
+  ] as const)("deixa instrução em conferência para %s", async (_caso, conta, mudancaPagamento, mudancaAutorizacao) => {
+    responder = (req,res) => {
+      const recursos:Record<string, unknown> = {
+        "/v3/myAccount/status/":{id:conta},
+        "/v3/pix/automatic/paymentInstructions/i":{id:"i",paymentId:"pay_1",authorization:{id:v.autorizacao},dueDate:"2027-02-03",status:"REFUSED"},
+        "/v3/payments/pay_1":{...pagamento,subscription:"sub_1",dueDate:"2027-02-03",...mudancaPagamento},
+        "/v3/pix/automatic/authorizations/aut_01":{...a,...mudancaAutorizacao},
+      };
+      json(200, recursos[req.url ?? ""])(req,res);
+    };
+    const banco={localizar:async()=>({...v,conta:"conta_1",instrucao:"i",cobranca:"pay_1"}),
+      aplicar:async()=>{throw new Error("vínculo incorreto");}};
+    expect(await conferirInstrucaoPix(banco,cliente(),"aviso")).toBe("reconsultar");
+  });
+
+  it("reconsulta a autorização pela conta autenticada e não produz pagamentos", async () => {
+    const vinculo = { ...v, conta: "conta_1" };
+    const registros: unknown[] = [];
+    const banco = { localizar: async () => vinculo, aplicar: async (...args: unknown[]) => { registros.push(args); return true; } };
+    for (const [conta, resposta, esperado] of [
+      ["conta_outra", a, "reconsultar"],
+      ["conta_1", { ...a, contractId: "outro" }, "reconsultar"],
+      ["conta_1", a, "registrado"],
+    ] as const) {
+      responder = (req, res) => json(200, req.url === "/v3/myAccount/status/" ? { id: conta } : resposta)(req, res);
+      expect(await conferirAutorizacaoPix(banco, cliente(), "evt_1")).toBe(esperado);
+    }
+    expect(registros).toEqual([["evt_1", v.id, "ACTIVE"]]);
+    expect(recebidos.map(r => r.caminho)).toEqual([
+      "/v3/myAccount/status/", "/v3/myAccount/status/", "/v3/pix/automatic/authorizations/aut_01",
+      "/v3/myAccount/status/", "/v3/pix/automatic/authorizations/aut_01",
+    ]);
+    expect(recebidos.every(r => r.metodo === "GET")).toBe(true);
+  });
+
   it("rejeita cadastro removido, divergente ou incompleto",async()=>{
     for(const x of [{deleted:true},{id:"cus_02"},{cpfCnpj:""}]){
       responder=json(200,{id:"cus_01",deleted:false,cpfCnpj:"52998224725",...x});

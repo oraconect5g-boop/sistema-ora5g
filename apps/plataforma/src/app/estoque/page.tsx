@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { randomUUID } from "node:crypto";
 
 import { ArrowRightLeft, Boxes, CheckCircle2, ClipboardCheck, History, Search } from "lucide-react";
@@ -14,6 +15,7 @@ import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { SERVICOS, SITUACOES as SITUACOES_DA_OS, ehServico } from "../../lib/assistencia/regras";
 import { tabelaAusente } from "../../lib/caixa/saidas";
 import { buscarNoCatalogo, filtroDoIdentificador, identificadorDigitado, termoDaBusca } from "../../lib/catalogo/busca";
+import { fotosDasVariantes } from "../../lib/catalogo/foto-da-variante";
 import type { FotoDaTela } from "../../lib/catalogo/tela";
 import { consultarEstoque } from "../../lib/estoque/consulta-painel";
 import { consultarListaDoEstoque } from "../../lib/estoque/lista";
@@ -36,7 +38,7 @@ import { PainelDoEstoque } from "./PainelDoEstoque";
 export const metadata: Metadata = { title: "Estoque" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const quando = (data: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(data));
 const final = (t: string | null) => (t ? t : "—");
 const POR_PAGINA_DO_SALDO = 100;
@@ -156,7 +158,8 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
           )}
           {confere ? (
             <form action={conferirPorIdentificador} className="mt-3 flex flex-wrap items-end gap-2">
-              <label className="min-w-0 flex-1 text-sm font-medium">IMEI ou ICCID do item na mão<input name="identificador" inputMode="numeric" autoComplete="off" required className={campo} /></label>
+              <label className="min-w-0 grow basis-56 text-sm font-medium">IMEI ou ICCID do item na mão<input id="conferir-identificador" name="identificador" inputMode="numeric" autoComplete="off" required className={campo} /></label>
+              <LerCodigo alvo="conferir-identificador" enviar={false} identificador />
               <Botao type="submit">Conferir</Botao>
             </form>
           ) : <p className="mt-3 text-sm text-suave">Seu papel consulta, mas não confere.</p>}
@@ -226,6 +229,7 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
   let totalDoSaldo = 0;
   let buscaCortada = false;
   let paginaDoSaldo = 1;
+  const pendenciasConhecidas = new Map<string, boolean>();
   let fotosDaLista: FotoDaTela[] | null = null;
   if (termo) {
     const achados = await buscarNoCatalogo(supabase, termo, { limite: 100, ativos: false });
@@ -249,6 +253,10 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
     paginaDoSaldo = lista.pagina;
     linhas = lista.linhas;
     fotosDaLista = lista.fotos;
+    if (lista.pendencias_foto) {
+      const pendentes = new Set(lista.pendencias_foto.map((p) => p.variante_id));
+      for (const l of linhas) pendenciasConhecidas.set(l.id, pendentes.has(l.id));
+    }
   }
   const paginasDoSaldo = Math.max(1, Math.ceil(totalDoSaldo / POR_PAGINA_DO_SALDO));
   const enderecoDoSaldo = (n: number) => {
@@ -284,15 +292,10 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
   // T5d (ORA-INV-007): ao lado do livre desta loja, o livre no resto da rede, com o critério do Vender (T3a, lib/estoque/rede.ts:
   // as lojas físicas e o depósito ativos, sem esta loja e sem o DEFEITOS), de todas as linhas da página numa leitura, ao mesmo
   // tempo que as fotos são assinadas. Se a rede não vier, a lista segue como antes, com o link "na rede".
-  const [assinadas, restoDaRede] = await Promise.all([
-    fotos.data.length ? supabase.storage.from("produtos").createSignedUrls(fotos.data.map((f) => f.caminho), 3600) : Promise.resolve({ data: [], error: null }),
+  const [fotoDe, restoDaRede] = await Promise.all([
+    fotosDasVariantes(supabase, comFoto, fotos.data, pendenciasConhecidas),
     !identificador && linhas.length ? lerRestoDaRede(supabase, linhas.map((l) => l.id), unidade) : Promise.resolve(null),
   ]);
-  const urlDe = new Map((assinadas.data ?? []).map((a) => [a.path, a.error ? null : a.signedUrl]));
-  const fotoDe = (variante: { id: string; produto_id: string }) => {
-    const f = fotos.data.find((x) => x.variante_id === variante.id) ?? fotos.data.find((x) => x.produto_id === variante.produto_id && x.variante_id === null);
-    return { url: f ? (urlDe.get(f.caminho) ?? null) : null, ilustracao: f?.ilustracao ?? false };
-  };
   // "Onde tem este produto?" (ADR-007, #60): físico, reservado (venda, transferência ou avaria), disponível
   // e chegando por local; DEFEITOS à parte, sem venda. Abre também para produto sem saldo aqui.
   const rede = ehUuid(varianteNaRede) ? await supabase.rpc("estoque_na_rede", { p_variante: varianteNaRede }) : { data: null, error: null };

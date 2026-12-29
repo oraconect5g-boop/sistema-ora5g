@@ -20,6 +20,8 @@ export type ListaDoEstoque = {
   linhas: LinhaDoSaldo[];
   /** As fotos em uso dos produtos da página; nulo quando vieram pelas leituras de antes (a tela lê as fotos à parte). */
   fotos: FotoDaTela[] | null;
+  /** Ausente no banco anterior a ORA-CAT-011. */
+  pendencias_foto?: { variante_id: string }[];
 };
 
 /** Converte a resposta de public.estoque_lista. Forma inesperada é erro (a tela mostra falha, não vazio). */
@@ -34,6 +36,9 @@ export function lerListaDoEstoque(dado: unknown): ListaDoEstoque {
       id: texto(l, "id"), nome: texto(l, "nome"), sku: texto(l, "sku"), estoque_minimo: inteiro(l, "estoque_minimo"), produto_id: texto(l, "produto_id"),
       quantidade: inteiro(l, "quantidade"), reservado: inteiro(l, "reservado"),
     })),
+    ...("pendencias_foto" in dado && {
+      pendencias_foto: lista(dado, "pendencias_foto").map((p) => ({ variante_id: texto(p, "variante_id") })),
+    }),
     fotos: lista(dado, "fotos").map((l) => ({
       id: texto(l, "id"), produto_id: texto(l, "produto_id"), variante_id: textoOuNulo(l, "variante_id"), caminho: texto(l, "caminho"), ilustracao: booleano(l, "ilustracao"),
     })),

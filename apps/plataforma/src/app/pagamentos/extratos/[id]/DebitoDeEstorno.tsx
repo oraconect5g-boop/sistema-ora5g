@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../../componentes/estilo-de-campo";
 import type { ReactNode } from "react";
 import Link from "next/link";
 
@@ -10,7 +11,7 @@ import { corrigirChargeback, ligarEstorno } from "../acoes";
 // o que o débito pendente pode provar (as sugestões do banco, com o que dá para fazer em cada uma) e, depois de ligado, de
 // qual venda ele é. O banco decide de novo em cada gravação; aqui só não se oferece o que já se sabe recusado.
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "");
 
 /** Os estornos que o débito pendente pode provar, um formulário por estorno; sem nenhum, o caminho do chargeback e o da tarifa. */

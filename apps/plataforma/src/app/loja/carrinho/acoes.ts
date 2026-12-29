@@ -1,5 +1,7 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -20,8 +22,8 @@ import { clienteSupabaseServidor } from "../../../lib/supabase/servidor";
 const DOIS_DIAS = 2 * 86_400;
 async function gravarCarrinho(valor: ReturnType<typeof lerCarrinho>) {
   const pote = await cookies();
-  if (valor.itens.length === 0) pote.delete(COOKIE_DO_CARRINHO);
-  else pote.set(COOKIE_DO_CARRINHO, escreverCarrinho(valor), { path: "/loja", sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production", maxAge: DOIS_DIAS });
+  if (valor.itens.length === 0) pote.delete({ name: COOKIE_DO_CARRINHO, path: "/loja" });
+  else pote.set(COOKIE_DO_CARRINHO, escreverCarrinho({ ...valor, chave: randomUUID() }), { path: "/loja", sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production", maxAge: DOIS_DIAS });
 }
 
 export async function adicionarAoCarrinho(dados: FormData) {
@@ -40,8 +42,12 @@ export async function adicionarAoCarrinho(dados: FormData) {
 }
 
 export async function tirarDoCarrinho(dados: FormData) {
-  const indice = Number(dados.get("indice"));
-  await gravarCarrinho(semOItem(lerCarrinho((await cookies()).get(COOKIE_DO_CARRINHO)?.value), indice));
+  const posicao = dados.get("indice");
+  if (typeof posicao !== "string" || !/^\d+$/.test(posicao)) redirect("/loja/carrinho?erro=tirar");
+  const atual = lerCarrinho((await cookies()).get(COOKIE_DO_CARRINHO)?.value);
+  const restante = semOItem(atual, Number(posicao));
+  if (restante === atual) redirect("/loja/carrinho?erro=tirar");
+  await gravarCarrinho(restante);
   redirect("/loja/carrinho?ok=tirado");
 }
 
@@ -64,10 +70,17 @@ const limitarConsultas = criarLimitador(20);
 
 export async function pedirNoSite(_anterior: EstadoDoPedido, dados: FormData): Promise<EstadoDoPedido> {
   const recusa = (erro: ErroDoPedido): EstadoDoPedido => ({ situacao: "erro", erro, digitado: digitado(dados) });
-  const chave = dados.get("chave");
-  if (typeof chave !== "string" || !/^[0-9a-f-]{36}$/.test(chave)) return recusa("falha");
   const carrinho = lerCarrinho((await cookies()).get(COOKIE_DO_CARRINHO)?.value);
   if (carrinho.itens.length === 0 || !carrinho.loja) return recusa("vazio");
+  // A chave do pedido é a do carrinho (no cookie): duas abas com a mesma versão dão o mesmo pedido. J09 (27/12): o carrinho
+  // antigo, sem chave, ganha uma agora (itens iguais) e nada é pedido neste toque; o formulário de outra versão (o carrinho
+  // mudou em outra aba) também não pede. Sem resumo do cookie: clientes diferentes têm bytes iguais.
+  if (!carrinho.chave) {
+    await gravarCarrinho(carrinho);
+    return recusa("revisao");
+  }
+  if (dados.get("revisao") !== carrinho.chave) return recusa("revisao");
+  const chave = carrinho.chave;
   const nome = nomeDoFormulario(dados.get("nome"));
   const whatsapp = whatsappDoFormulario(dados.get("whatsapp"));
   if (!nome || !whatsapp) return recusa("dados");

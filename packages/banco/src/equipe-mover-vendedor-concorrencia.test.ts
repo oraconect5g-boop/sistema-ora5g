@@ -17,6 +17,9 @@ import { executor, iniciarPostgresReal, type PostgresReal } from "./postgres-rea
 
 // Só deste arquivo: um vendedor da loja B, fora dos outros testes.
 const VENDEDOR_B = "00000000-0000-4000-8000-000000000170";
+// J01/J08 (27/12): duas pessoas só dos testes de encerrar o vínculo, cada uma com um vínculo de vendedor só.
+const SO_A = "00000000-0000-4000-8000-000000000171";
+const SO_B = "00000000-0000-4000-8000-000000000172";
 
 let servidor: PostgresReal;
 let admin: pg.Client;
@@ -32,6 +35,12 @@ beforeAll(async () => {
   await admin.query("insert into public.perfis_usuario (id, nome, email) values ($1, 'vendedor.b', 'vendedor.b@teste.invalid')", [VENDEDOR_B]);
   await admin.query(`insert into public.vinculos (usuario_id, organizacao_id, papel, escopo, unidade_id, inicio)
     values ($1, $2, 'vendedor', 'unidade', $3, now() - interval '1 day')`, [VENDEDOR_B, ids.organizacao, ids.lojaB]);
+  for (const [usuario, nome, loja] of [[SO_A, "so.a", ids.lojaA], [SO_B, "so.b", ids.lojaB]] as const) {
+    await admin.query("insert into auth.users (id, email) values ($1, $2)", [usuario, `${nome}@teste.invalid`]);
+    await admin.query("insert into public.perfis_usuario (id, nome, email) values ($1, $2, $3)", [usuario, nome, `${nome}@teste.invalid`]);
+    await admin.query(`insert into public.vinculos (usuario_id, organizacao_id, papel, escopo, unidade_id, inicio)
+      values ($1, $2, 'vendedor', 'unidade', $3, now() - interval '1 day')`, [usuario, ids.organizacao, loja]);
+  }
   for (const cliente of [(a = await servidor.conectar()), (b = await servidor.conectar())]) {
     pid.set(cliente, (await cliente.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]?.pid ?? 0);
   }
@@ -129,11 +138,11 @@ describe("abrir o caixa e mudar o vendedor de loja ao mesmo tempo, num PostgreSQ
 
   it("o caixa grava primeiro: a mudança espera e encontra o caixa aberto na loja de agora (55000); o vendedor fica lá", async () => {
     const vendedor = await naLoja(VENDEDOR_B, ids.lojaB);
-    const gerente = await naLoja(ids.gerenteB, ids.lojaB);
+    const dono = await naLoja(ids.dono, ids.lojaB);
     const naB = await vinculo(VENDEDOR_B, ids.lojaB);
     await abrir(b, vendedor);
     await b.query(ABRIR_CAIXA, ["conc:mover-caixa:3"]);
-    await abrir(a, gerente);
+    await abrir(a, dono);
     expect(await disputa(b, a, a.query(MOVER, [naB, ids.lojaC, MOTIVO]))).toBe("55000");
     expect(await caixasAbertos(VENDEDOR_B, ids.lojaB)).toBe(1);
     expect(await vinculo(VENDEDOR_B, ids.lojaB)).toBe(naB);
@@ -148,5 +157,40 @@ describe("abrir o caixa e mudar o vendedor de loja ao mesmo tempo, num PostgreSQ
       await a.query("commit");
       expect(await caixasAbertos(usuario, loja), usuario).toBe(1);
     }
+  });
+});
+
+// J01/J08 (achado 3 da auditoria Codex de c6393a16; migração 20261227012000, local): encerrar o vínculo e abrir o caixa da
+// mesma pessoa pegam a mesma trava (privado.trava_da_chave('equipe_caixa', rede, pessoa)) e releem depois da espera.
+describe("encerrar o último vínculo e abrir o caixa ao mesmo tempo, num PostgreSQL de verdade (J01/J08)", () => {
+  const ENCERRAR = "select public.encerrar_vinculo($1, 'Saiu da equipe') as v";
+
+  it("o encerramento grava primeiro: o caixa espera a trava e é recusado (42501); não fica caixa sem dono", async () => {
+    const pessoa = await naLoja(SO_A, ids.lojaA);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    const v = await vinculo(SO_A, ids.lojaA);
+    await abrir(a, dono);
+    expect((await a.query<{ v: boolean }>(ENCERRAR, [v])).rows[0]?.v).toBe(true);
+    await abrir(b, pessoa);
+    expect(await disputa(a, b, b.query(ABRIR_CAIXA, ["conc:j01:1"]))).toBe("42501");
+    expect([await caixasAbertos(SO_A, ids.lojaA), await vinculo(SO_A, ids.lojaA)]).toEqual([0, null]);
+  });
+
+  it("o caixa grava primeiro: o encerramento espera e encontra o caixa aberto (55000); o vínculo fica; fechado, encerra", async () => {
+    const pessoa = await naLoja(SO_B, ids.lojaB);
+    const dono = await naLoja(ids.dono, ids.lojaB);
+    const v = await vinculo(SO_B, ids.lojaB);
+    await abrir(b, pessoa);
+    await b.query(ABRIR_CAIXA, ["conc:j01:2"]);
+    await abrir(a, dono);
+    expect(await disputa(b, a, a.query(ENCERRAR, [v]))).toBe("55000");
+    expect([await caixasAbertos(SO_B, ids.lojaB), await vinculo(SO_B, ids.lojaB)]).toEqual([1, v]);
+    await abrir(b, pessoa);
+    await b.query("select * from public.fechar_caixa(0, 'Fechamento antes de sair')");
+    await b.query("commit");
+    await abrir(a, dono);
+    expect((await a.query<{ v: boolean }>(ENCERRAR, [v])).rows[0]?.v).toBe(true);
+    await a.query("commit");
+    expect([await caixasAbertos(SO_B, ids.lojaB), await vinculo(SO_B, ids.lojaB)]).toEqual([0, null]);
   });
 });

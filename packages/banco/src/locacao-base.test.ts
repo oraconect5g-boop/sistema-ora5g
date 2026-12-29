@@ -5,7 +5,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comDigitoLuhn, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
 
@@ -119,6 +119,7 @@ describe("a locação de aparelhos, fase 1 (LOC-a)", () => {
     const k = chave("proposta");
     const c = await comoLoja<Contrato>(ana, CRIAR, [cliente, plano, itens.a1, 10, k]);
     expect(c).toMatchObject({ situacao: "proposta" });
+    expect(await comoLoja(ana,"select public.locacao_contrato($1) as v",[c.id])).toMatchObject({entregue_em:null});
     expect(await comoLoja<Contrato>(ana, CRIAR, [cliente, plano, itens.a1, 10, k])).toMatchObject({ id: c.id, repetida: true });
     expect(await recusa(ana, CRIAR, [cliente, plano, itens.a1, 15, k])).toBe("OR004");
     expect(await recusa(ana, CRIAR, [cliente, plano, itens.a1, 10, chave("proposta")])).toBe("OR002");
@@ -132,6 +133,12 @@ describe("a locação de aparelhos, fase 1 (LOC-a)", () => {
 
   it("a entrega: o aparelho sai do estoque como locado, a caução e a 1ª mensalidade ficam pagas e as outras abertas", async () => {
     const { ana, contrato } = await contratoAtivo(10);
+    const ficha = await comoLoja<{ entregue_em: string }>(ana, "select public.locacao_contrato($1) as v", [contrato]);
+    const entrega = await um<{ instante: string }>(
+      "select to_jsonb(entregue_em) as instante from public.locacao_contratos where id=$1", [contrato]);
+    expect(ficha.entregue_em).toBe(entrega.instante);
+    expect(Number.isFinite(Date.parse(ficha.entregue_em))).toBe(true);
+    expect(ficha).not.toHaveProperty("assinatura_referencia");
     expect(await item(itens.a1)).toMatchObject({ situacao: "locado", em_estoque: false, unidade_id: ids.lojaA });
     const mov = await um<{ tipo: string; quantidade: number; referencia_tipo: string }>(
       "select tipo, quantidade, referencia_tipo from public.estoque_movimentos where item_serializado_id = $1 order by id desc limit 1", [itens.a1]);
@@ -158,6 +165,24 @@ describe("a locação de aparelhos, fase 1 (LOC-a)", () => {
     expect(await item(itens.a2)).toMatchObject({ situacao: "disponivel", em_estoque: true });
     // Outra loja não acha o contrato.
     expect(await recusa(await naLoja(ids.vendedorAB, ids.lojaB), ENTREGAR, [c.id, "assinatura-ficticia", PAGO])).toBe("P0002");
+  });
+
+  it("na devolução o segundo IMEI identifica somente o aparelho do contrato na loja", async () => {
+    const { contrato } = await contratoAtivo();
+    const segundo = comDigitoLuhn("35209900170004");
+    const outroSegundo = comDigitoLuhn("35209900170005");
+    await db.query("update public.itens_serializados set imei2=$1 where id=$2", [segundo, itens.a1]);
+    await db.query("update public.itens_serializados set imei2=$1 where id=$2", [outroSegundo, itens.a2]);
+    const gerente = await naLoja(ids.dono, ids.lojaA);
+    const ficha = await comoLoja<{ imei: string }>(gerente, "select public.locacao_contrato($1) as v", [contrato]);
+    const conferir = (sessao: Sessao, unidade: string, imei2: string) => linhas<{ id: string }>(sessao,
+      "select id from public.itens_serializados where unidade_id=$1 and imei=$2 and imei2=$3 limit 1",
+      [unidade, ficha.imei, imei2]);
+    expect(await conferir(gerente, ids.lojaA, segundo)).toEqual([{ id: itens.a1 }]);
+    expect(await conferir(gerente, ids.lojaA, outroSegundo)).toEqual([]);
+    const outraLoja = await naLoja(ids.gerenteB, ids.lojaB);
+    expect(await conferir(outraLoja, ids.lojaB, segundo)).toEqual([]);
+    expect(await conferir(outraLoja, ids.lojaA, segundo)).toEqual([]);
   });
 
   it("a baixa e o desfazer são da gerência; a carteira separa o vencido por faixa e o recebido no mês", async () => {
@@ -817,6 +842,28 @@ it("Pix Automático reserva só uma vez com ficha exata, sem baixar crédito",as
   expect((await um<{v:boolean}>(resposta,[t])).v).toBe(true);
   expect((await um<{v:boolean}>(resposta,[t])).v).toBe(false);
   expect(await linhas(s,"select parcela,numero,vencimento::text,centavos,quitada from public.credito_do_cliente($1)",[cliente])).toEqual(ficha);
+});
+
+it("instrução do Pix verifica a mensalidade original, preserva o ID prévio e não movimenta a locação", async () => {
+  const { contrato,cliente } = await contratoAtivo();
+  const lista = await parcelas(contrato);
+  const p=lista.find(x=>x.tipo==="mensalidade" && x.numero===2)!;
+  const inicio=lista.find(x=>x.tipo==="mensalidade" && x.numero===1)!.vencimento;
+  await db.query("select public.pagamento_ligar('sandbox','wh_1',repeat('a',64))");
+  const t=(await um<{id:string}>(`insert into privado.pix_carteira_tentativas
+    (carteira,contrato,unidade,cliente,inicio,fim,valor,cliente_asaas,ciclo,estado,autorizacao,conta_pix,ambiente_pix)
+    values ('locacao',$1,$2,$3,$4,$5,$6,'cus_1','MONTHLY','ACTIVE','aut','conta','sandbox') returning id`,
+    [contrato,ids.lojaA,cliente,inicio,p.vencimento,p.valor_centavos])).id;
+  await db.query(`insert into privado.pagamento_avisos(id,evento,conta_pix,ambiente_pix,instrucao_pix,autorizacao_da_instrucao,cobranca_da_instrucao)
+    values('evt','PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_CREATED','conta','sandbox','inst','aut','pay_1')`);
+  const aplicar=()=>um<{v:boolean}>("select public.pix_instrucao_atualizar('evt',$1,$2::jsonb) as v",
+    [t,JSON.stringify({vencimento:p.vencimento,data:p.vencimento,centavos:p.valor_centavos,estado:"DONE"})]);
+  await db.query("update public.locacao_parcelas set id_no_provedor='pay_outra' where id=$1",[p.id]);
+  expect((await aplicar()).v).toBe(false);
+  await db.query("update public.locacao_parcelas set id_no_provedor='pay_1' where id=$1",[p.id]);
+  expect((await aplicar()).v).toBe(true);
+  expect((await parcelas(contrato))).toEqual(lista);
+  expect((await db.query("select parcela,estado from privado.pix_carteira_instrucoes")).rows).toEqual([{parcela:p.id,estado:"DONE"}]);
 });
 
 it("Pix de locação desconsidera caução e barra mensalidade já vinculada a um provedor",async()=>{

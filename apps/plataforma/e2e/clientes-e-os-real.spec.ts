@@ -5,8 +5,7 @@
 // GRAVA de verdade, só na Santa Cândida (teste):
 // - o "Cliente (teste)", cadastrado uma vez só, com um CPF de teste (000.000.001-91, válido pelos dígitos verificadores) e
 //   um WhatsApp de teste, sem pessoa de verdade; nas vezes seguintes, a prova o acha pelo CPF;
-// - uma oportunidade no funil para ele, com uma tarefa (ligação) agendada e encerrada na agenda; a oportunidade fica em
-//   "Em contato"; a da vez anterior é marcada como perdida ("Desistiu") antes;
+// - consulta o Funil pausado e agenda e encerra uma tarefa diretamente na Agenda;
 // - uma ordem de serviço de um aparelho fictício (IMEI de teste): o Vendedor (teste) abre e envia à "Assistência (teste)";
 //   o Gerente (teste) registra, em nome do técnico, o recebimento, o orçamento (R$ 120,00 de mão de obra), o conserto e a
 //   volta; o vendedor registra a aprovação do cliente, a chegada, a cobrança no PDV (R$ 120,00 em dinheiro) e a entrega.
@@ -69,7 +68,7 @@ function amanhaAsDez(): string {
 test.describe("o cliente, o funil e a ordem de serviço na loja de teste (J3-e)", () => {
   test.skip(!arquivoDasContas || !noAr, "só no servidor, contra o site no ar (ORA_E2E_URL e ORA_E2E_CONTAS)");
 
-  test("cliente de teste, oportunidade com tarefa e uma OS do começo à entrega com a cobrança no PDV", async ({ browser }) => {
+  test("cliente de teste, Funil pausado, tarefa da Agenda e uma OS do começo à entrega com a cobrança no PDV", async ({ browser }) => {
     test.skip(test.info().project.name !== "celular-360", "basta uma vez, no celular");
     test.setTimeout(360_000);
     const vez = horaDeBrasilia();
@@ -80,45 +79,17 @@ test.describe("o cliente, o funil e a ordem de serviço na loja de teste (J3-e)"
 
       const ficha = await test.step(`o ${CLIENTE.nome}: achado pelo CPF de teste ou cadastrado`, () => fichaDoCliente(v));
 
-      await test.step("a oportunidade da vez anterior é marcada como perdida", async () => {
-        // O funil chega em partes: espera o formulário de nova oportunidade antes de contar os cartões (a contagem não espera).
-        const abrirFunil = async () => {
-          await v.goto("/crm");
-          await expect(v.locator("summary", { hasText: "Nova oportunidade" })).toBeVisible();
-        };
-        await abrirFunil();
-        const anteriores = v.getByRole("link").filter({ hasText: CLIENTE.nome }).filter({ hasText: MARCA });
-        for (let i = 0; i < 5 && (await anteriores.count()) > 0; i += 1) {
-          await anteriores.first().click();
-          const perdeu = v.locator("details").filter({ has: v.locator("summary", { hasText: /^Perdeu$/ }) });
-          await perdeu.locator("summary").click();
-          await perdeu.getByLabel("Motivo").selectOption("desistiu");
-          await perdeu.getByLabel("Observação").fill(`${MARCA}: fecha a da vez anterior`);
-          await perdeu.getByRole("button", { name: "Marcar como perdida" }).click();
-          await expect(v.getByText("Oportunidade atualizada.")).toBeVisible();
-          await abrirFunil();
-        }
-        await expect(anteriores, "nenhuma oportunidade de teste de uma vez anterior fica aberta").toHaveCount(0);
-      });
-
-      const oportunidade = await test.step("o vendedor registra a oportunidade no funil, escolhendo o cliente pelo CPF", async () => {
-        const nova = v.locator("details").filter({ has: v.locator("summary", { hasText: "Nova oportunidade" }) });
-        await nova.locator("summary").click();
-        const escolhido = await buscarPeloCpf(nova);
-        await escolhido.getByRole("button", { name: "Usar este cliente" }).click();
-        await nova.getByLabel("De onde veio").selectOption("loja");
-        await nova.getByLabel("Interesse").fill(`${MARCA}: Galaxy A15 e chip (${vez})`);
-        await nova.getByLabel(/^Valor estimado/).fill("1.299,90");
-        await nova.getByRole("button", { name: "Registrar oportunidade" }).click();
-        await expect(v.getByText("Oportunidade registrada.")).toBeVisible();
-        await expect(v.getByText(CLIENTE.nome).first()).toBeVisible();
-        return new URL(v.url()).pathname;
+      await test.step("o Funil mostra a pausa sem oferecer nova oportunidade", async () => {
+        await v.goto("/crm");
+        await expect(v.getByText(/^A criação de oportunidades/)).toBeVisible();
+        await expect(v.getByRole("button", { name: "Registrar oportunidade" })).toHaveCount(0);
+        await expect(v.locator("summary", { hasText: "Nova oportunidade" })).toHaveCount(0);
       });
 
       const tarefa = `${MARCA}: ligar para mostrar o aparelho (${vez})`;
       await test.step("agenda uma ligação para amanhã e encerra na agenda, como feita", async () => {
-        const agendar = v.locator("details").filter({ has: v.locator("summary", { hasText: "Agendar atividade" }) });
-        await agendar.locator("summary").click();
+        await v.goto("/crm/agenda");
+        const agendar = cartao(v, "Nova tarefa");
         await agendar.getByLabel("Tipo").selectOption("ligacao");
         await agendar.getByLabel("Vence em").fill(amanhaAsDez());
         await agendar.getByLabel("Descrição").fill(tarefa);
@@ -126,21 +97,12 @@ test.describe("o cliente, o funil e a ordem de serviço na loja de teste (J3-e)"
         await expect(v.getByText("Atividade agendada.")).toBeVisible();
         await v.goto("/crm/agenda");
         const item = cartao(v, "Em aberto").getByRole("listitem").filter({ hasText: tarefa });
-        await expect(item).toContainText(CLIENTE.nome);
+        await expect(item).toBeVisible();
         await item.getByLabel("Resultado").fill(`${MARCA}: liguei; ele passa na loja amanhã`);
         await item.getByLabel("Como terminou").selectOption("feita");
         await item.getByRole("button", { name: "Encerrar" }).click();
         await expect(v.getByText("Atividade concluída.")).toBeVisible();
         await expect(cartao(v, "Em aberto").getByRole("listitem").filter({ hasText: tarefa })).toHaveCount(0);
-      });
-
-      await test.step("a oportunidade passa para \"Em contato\"", async () => {
-        await v.goto(oportunidade);
-        const mudar = v.locator("details").filter({ has: v.locator("summary", { hasText: "Mudar etapa ou próximo passo" }) });
-        await mudar.getByLabel("Etapa").selectOption("contato");
-        await mudar.getByRole("button", { name: "Gravar" }).click();
-        await expect(v.getByText("Oportunidade atualizada.")).toBeVisible();
-        await expect(v.getByText("Em contato").first()).toBeVisible();
       });
 
       const os = await test.step("o vendedor abre a OS de um aparelho fictício, pela ficha do cliente", async () => {

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 
 import { CHAVE_DO_SINO } from "../lib/inicio/sino";
+import { CHAVE_DA_ABERTURA } from "../lib/visual/abertura";
 
 /**
  * A tela de entrada apaga as lembranças da aba (#96): quem chega aqui saiu, teve a sessão revogada ou vencida, e a
@@ -10,7 +11,8 @@ import { CHAVE_DO_SINO } from "../lib/inicio/sino";
  */
 export function EsquecerLembrancas() {
   useEffect(() => {
-    try { sessionStorage.removeItem(CHAVE_DO_SINO); } catch { /* aba sem armazenamento: não há o que apagar */ }
+    // 27/12: e a marca da abertura do Sinal, para o próximo login ver a abertura de novo.
+    try { sessionStorage.removeItem(CHAVE_DO_SINO); sessionStorage.removeItem(CHAVE_DA_ABERTURA); } catch { /* aba sem armazenamento: não há o que apagar */ }
   }, []);
   return null;
 }

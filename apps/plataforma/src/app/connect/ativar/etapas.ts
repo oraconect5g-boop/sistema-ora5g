@@ -1,9 +1,10 @@
 // Lote CONNECT-n (25/11/2026): as regras puras do assistente de ativação (o formato da demonstração: um passo por vez e a
 // conferência antes de enviar). Cada passo diz o que falta, em português simples, antes de avançar; o servidor (lerPedido) e o
 // banco (connect_registrar) conferem tudo de novo no registro. Nada aqui fala com a Nogle.
-import { cpfValido, iccidValido } from "@ora5g/dominio";
+import { iccidValido } from "@ora5g/dominio";
 
 import { centavosDoBanco } from "../../../lib/dinheiro";
+import { erroDoTitularParaAtivar, ERROS_DO_CONNECT } from "../../../lib/connect/regras";
 import { brl } from "../../../lib/formato";
 import type { OpcaoDePago, PlanoDaNogle } from "../campos";
 
@@ -26,19 +27,8 @@ export function faltaNaEtapa(etapa: number, dados: Dados): string | null {
     return iccidValido(iccid) ? null : "Confira o ICCID: 19 ou 20 dígitos que começam com 89, como estão impressos no chip.";
   }
   if (etapa === 1) {
-    if (texto(dados, "nome").length < 3) return "Informe o nome completo do cliente, como no documento.";
-    const documento = digitos(texto(dados, "documento"));
-    if (!(documento.length === 11 && cpfValido(documento)) && documento.length !== 14) return "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.";
-    // O banco recusa CPF sem nascimento (connect_registrar, 22023); sem este aviso o registro voltava com o formulário vazio.
-    if (documento.length === 11 && !/^\d{4}-\d{2}-\d{2}$/.test(texto(dados, "data_nascimento"))) return "Informe a data de nascimento do cliente (obrigatória para CPF).";
-    const email = texto(dados, "email");
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Confira o e-mail (ou deixe em branco).";
-    const telefone = digitos(texto(dados, "telefone"));
-    if (telefone && telefone.length !== 10 && telefone.length !== 11) return "Telefone com DDD: 10 ou 11 dígitos (ou deixe em branco).";
-    if (digitos(texto(dados, "cep")).length !== 8) return "CEP com 8 dígitos (a Nogle confere o endereço).";
-    if (!texto(dados, "id_cidade")) return "Escolha a cidade do endereço.";
-    if (!texto(dados, "rua") || !texto(dados, "numero_endereco") || !texto(dados, "bairro")) return "Informe a rua, o número e o bairro.";
-    return null;
+    const erro = erroDoTitularParaAtivar(dados);
+    return erro ? ERROS_DO_CONNECT[erro] : null;
   }
   if (etapa === 2) {
     if (!texto(dados, "plano")) return "Escolha o plano.";

@@ -487,14 +487,58 @@ describe("PDV-c histórico pré-retirada — a entrada à parte, as parcelas e o
 });
 
 
-it("fundo fixo só na unidade comercial do piloto, sem duplicar o lançamento", async () => {
-  const piloto = "f0a93b43-b594-4879-b552-0079b91d7929";
-  await db.query("insert into public.unidades (id, organizacao_id, empresa_id, codigo, nome, tipo) values ($1,$2,$3,'piloto','Piloto','loja_fisica')", [piloto, ids.organizacao, ids.empresa]);
-  const s = await naLoja(ids.dono, piloto);
-  const sql = "select public.abrir_caixa($1,$2) as v";
-  for (const n of [0, 9999, 10001]) expect(await errou(s, sql, [n, "piloto"])).toBe("22023");
-  const id = await valor<string>(s, sql, [10000, "piloto"]);
-  expect(await valor(s, sql, [10000, "piloto"])).toBe(id);
-  expect((await db.query("select valor_centavos::int as valor from public.caixa_movimentos where caixa_id=$1 and tipo='fundo'", [id])).rows).toEqual([{ valor: 10000 }]);
-  expect(await abrirCaixa(await naLoja(ids.dono, ids.lojaA), 0)).toBeTruthy();
+// S3 (26/12): o fundo de R$ 100 é de toda loja física da rede com a regra ligada (o padrão de toda rede nova); a rede
+// fictícia dos testes desliga no cenário, e aqui liga de novo dentro da transação do teste.
+describe("S3 — fundo de troco de R$ 100 por loja", () => {
+  const ligar = () => db.query("update public.organizacoes set fundo_troco_obrigatorio = true where id = $1", [ids.organizacao]);
+  const ABRIR = "select public.abrir_caixa($1,$2) as v";
+
+  it("toda loja física, a de hoje e a cadastrada depois, exige R$ 100; exceção e assistência não; rede nova nasce com a regra; o app não muda", async () => {
+    expect((await db.query("insert into public.organizacoes (nome) values ('Rede nova (teste)') returning fundo_troco_obrigatorio as v")).rows[0]).toEqual({ v: true });
+    await ligar();
+    const piloto = "f0a93b43-b594-4879-b552-0079b91d7929";
+    await db.query("insert into public.unidades (id, organizacao_id, empresa_id, codigo, nome, tipo) values ($1,$2,$3,'piloto','Piloto','loja_fisica')", [piloto, ids.organizacao, ids.empresa]);
+    const nova = (await db.query<{ id: string }>("insert into public.unidades (organizacao_id, empresa_id, codigo, nome, tipo) values ($1,$2,'loja-nova','Loja nova','loja_fisica') returning id", [ids.organizacao, ids.empresa])).rows[0]?.id as string;
+    for (const loja of [piloto, nova, ids.lojaA]) {
+      const s = await naLoja(ids.dono, loja);
+      for (const n of [0, 9_999, 10_001]) expect(await errou(s, ABRIR, [n, `s3:${loja}:${n}`]), `${loja} ${n}`).toBe("22023");
+      const id = await valor<string>(s, ABRIR, [10_000, `s3:${loja}`]);
+      expect(await valor(s, ABRIR, [10_000, `s3:${loja}`])).toBe(id);
+      expect((await db.query("select valor_centavos::int as valor from public.caixa_movimentos where caixa_id=$1 and tipo='fundo'", [id])).rows).toEqual([{ valor: 10_000 }]);
+    }
+    const defeitos = (await db.query<{ id: string }>("insert into public.unidades (organizacao_id, empresa_id, codigo, nome, tipo) values ($1,$2,'defeitos-s3','DEFEITOS','excecao') returning id", [ids.organizacao, ids.empresa])).rows[0]?.id as string;
+    const erroNaExcecao = await errou(await naLoja(ids.dono, defeitos), ABRIR, [0, "s3:defeitos"]);
+    expect(erroNaExcecao).not.toBe("22023"); // a regra do fundo não vale fora da loja física
+    // Desligar ou mudar o valor não é pelo app: o papel logado só lê.
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    expect(await errou(dono, "update public.organizacoes set fundo_troco_obrigatorio = false where id = $1", [ids.organizacao])).toBe("42501");
+    expect(await errou(dono, "update public.unidades set fundo_troco_centavos = 1 where id = $1", [ids.lojaA])).toBe("42501");
+  });
+
+  it("100 → venda em dinheiro → sangria → contagem 100; o próximo operador declara os mesmos 100; o fundo não é receita nem soma duas vezes", async () => {
+    await ligar();
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    const vendidoNaLoja = async () => {
+      const p = await valor<{ periodos: { vendido: number }[] }>(await naLoja(ids.dono, ids.lojaA), "select public.financeiro_painel(now()-interval '1 day',now()+interval '1 hour',$1,false) as v", [ids.lojaA]);
+      return p.periodos.reduce((s, x) => s + Number(x.vendido), 0);
+    };
+    const vendidoAntes = await vendidoNaLoja();
+    const caixaAna = await abrirCaixa(ana, 10_000);
+    const venda = await novaVenda(ana);
+    await adicionar(ana, venda, cat.capa, null, 1);
+    await concluir(ana, venda, [{ meio: "dinheiro", valor: 7_900 }]);
+    expect(await dinheiroNoCaixa(caixaAna)).toBe(17_900);
+    await valor(ana, "select public.movimentar_caixa('sangria', 7900, 'Depósito do dia', $1) as v", [chave("sangria")]);
+    expect(await dinheiroNoCaixa(caixaAna)).toBe(10_000);
+    const [fechou] = await linhas<{ esperado: string; diferenca: string }>(ana, "select * from public.fechar_caixa(10000, null)");
+    expect([Number(fechou?.esperado), Number(fechou?.diferenca)]).toEqual([10_000, 0]);
+    // Troca de operador na mesma gaveta: o dono abre declarando os mesmos R$ 100 (outro valor é recusado).
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    expect(await errou(dono, ABRIR, [9_000, chave("caixa")])).toBe("22023");
+    const caixaDono = await abrirCaixa(dono, 10_000);
+    expect(await dinheiroNoCaixa(caixaDono)).toBe(10_000);
+    // A receita da loja é só a venda: os dois fundos (um por turno) não entram, e a gaveta não soma 200.
+    expect(await vendidoNaLoja()).toBe(vendidoAntes + 7_900);
+    expect(Number((await db.query<{ v: string }>("select count(*) as v from public.caixa_movimentos where caixa_id in ($1,$2) and tipo='fundo'", [caixaAna, caixaDono])).rows[0]?.v)).toBe(2);
+  });
 });

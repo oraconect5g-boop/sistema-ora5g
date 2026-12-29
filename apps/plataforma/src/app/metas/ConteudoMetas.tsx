@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { Headphones, Microchip, Pencil, Signal, Smartphone, Store, Target, TrendingUp, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -22,7 +23,7 @@ import { ComoOBonusConta } from "./ConteudoBonus";
 
 const ICONES: Record<Medida, LucideIcon> = { vendido_liquido: TrendingUp, aparelhos: Smartphone, chips: Microchip, acessorios: Headphones, connect: Signal };
 const TOM_DO_INDICADOR = { sem_meta: "neutro", nao_comecou: "neutro", batida: "bom", no_ritmo: "bom", abaixo: "atencao", nao_batida: "ruim" } as const;
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const rotulo = "block text-sm font-medium";
 
 /** "42% de R$ 50 mil · No ritmo", ou "Meta não definida". */
@@ -280,15 +281,15 @@ export function MinhasMetas({ metas, mes, fase, loja, aqui, eu, ondeVendi, bonus
       {bonus}
       <div className="mt-4">
         {ondeVendi === null ? (
-          <Cartao titulo="Onde vendi" subtitulo="As suas vendas, por loja em que foram feitas">
-            <EstadoVazio titulo="O mês ainda não começou" icone={Store}>Quando o mês começar, as suas vendas aparecem aqui, por loja.</EstadoVazio>
+          <Cartao titulo="Minhas vendas nesta loja" subtitulo="As suas vendas na loja do turno">
+            <EstadoVazio titulo="O mês ainda não começou" icone={Store}>Quando o mês começar, as suas vendas nesta loja aparecem aqui.</EstadoVazio>
           </Cartao>
         ) : (
           <PainelDasLojas vendas={ondeVendi} cadastro={[]} turno={loja} aqui={aqui} enderecoDaLoja={() => aqui} doVendedor />
         )}
       </div>
       <Aviso className="mt-4" titulo={`As metas são por loja: estas são da ${loja.nome}`}>
-        Se você vende em mais de uma loja, troque a loja do turno para ver as metas de lá. As vendas de todas as lojas aparecem em &quot;Onde vendi&quot;.
+        As metas e as vendas desta tela são só desta loja do turno. Quem define em que loja você trabalha é o Dono; as vendas que você fez em outras lojas continuam no histórico, atribuídas a você.
       </Aviso>
       <ComoConta />
     </>

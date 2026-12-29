@@ -13,7 +13,7 @@ const ORG = "00000000-0000-4000-8000-00000000e103";
 
 type Linha = Record<string, unknown>;
 const cenario = vi.hoisted(() => ({
-  unidade: "", permissoes: new Set<string>(),
+  unidade: "", permissoes: new Set<string>(), permissoesPorUnidade: new Map<string, Set<string>>(),
   tabelas: {} as Record<string, Record<string, unknown>[]>,
   erros: {} as Record<string, { code: string }>,
   chamadas: [] as { nome: string; argumentos: Record<string, unknown> }[],
@@ -56,7 +56,12 @@ class Consulta {
 const supabase = {
   from: (nome: string) => new Consulta(nome),
   rpc: async (nome: string, argumentos: Record<string, unknown> = {}) => {
-    if (nome === "tem_permissao") return { data: cenario.permissoes.has(String(argumentos.p_permissao)), error: null };
+    if (nome === "tem_permissao") {
+      const unidade = String(argumentos.p_unidade ?? cenario.unidade);
+      if (cenario.respostas["permissao:" + unidade]) return cenario.respostas["permissao:" + unidade];
+      const permissoes = unidade === cenario.unidade ? cenario.permissoes : cenario.permissoesPorUnidade.get(unidade);
+      return { data: permissoes?.has(String(argumentos.p_permissao)) ?? false, error: null };
+    }
     cenario.chamadas.push({ nome, argumentos });
     return cenario.respostas[nome] ?? { data: null, error: { code: "PGRST202" } };
   },
@@ -80,14 +85,14 @@ vi.mock("../../lib/acesso/sessao", () => ({
 vi.mock("../../lib/supabase/configuracao", () => ({ configuracaoSupabase: () => ({ url: "https://projeto.supabase.co", chavePublica: "sb_publishable_teste" }) }));
 
 import {
-  abrirOrdem, avisarPeloWhatsApp, cobrarNoPdv, concluirServico, devolverPeca, entregarOrdem, orcarOrdem, passoDaOrdem, registrarFotoDaOs, responderOrcamento, usarPeca,
+  abrirOrdem, atribuirTecnico, avisarPeloWhatsApp, cobrarNoPdv, concluirServico, devolverPeca, entregarOrdem, orcarOrdem, passoDaOrdem, registrarFotoDaOs, responderOrcamento, usarPeca,
 } from "./acoes";
 import Detalhe from "./[id]/page";
 import Relatorios from "./relatorios/page";
 import NovaOrdem from "./nova/page";
 import Lista from "./page";
 
-const EXECUTAR = new Set(["BarraSegmentada", "EstadoDoPainel", "ProximosPassos", "FormularioDoPasso", "FiltroSegmentado", "ListaDados", "CartaoDoOrcamento", "CartaoDaCobranca", "CartaoDasPecas", "ConteudoDoRelatorio", "TabelaDoGrafico"]);
+const EXECUTAR = new Set(["BarraSegmentada", "EstadoDoPainel", "ProximosPassos", "AtribuirResponsavel", "FormularioDoPasso", "FiltroSegmentado", "ListaDados", "CartaoDoOrcamento", "CartaoDaCobranca", "CartaoDasPecas", "ConteudoDoRelatorio", "TabelaDoGrafico"]);
 function texto(v: unknown): string {
   const pedacos: string[] = [];
   const andar = (x: unknown): void => {
@@ -116,7 +121,7 @@ const formulario = (campos: Record<string, string | string[]>) => {
 const os = (extra: Linha = {}) => ({
   id: OS, numero: 42, organizacao_id: ORG, unidade_id: LOJA, cliente_id: CLIENTE, cliente_nome: "Carla Cliente Teste", contato_mascarado: "(41) •••••-0001",
   aparelho: "Galaxy A15", imei: "352099001761481", numero_serie: null, defeito: "Tela não liga", estado_entrada: "Tampa riscada", acessorios: ["capa", "carregador"],
-  acessorios_obs: null, prazo: "2026-11-21", local: "loja", situacao: "aberta", assistencia_id: null, aberta_por: EU, aberta_em: "2026-11-14T13:00:00Z",
+  acessorios_obs: null, prazo: "2026-11-21", local: "loja", situacao: "aberta", assistencia_id: null, tecnico_responsavel_id: null, aberta_por: EU, aberta_em: "2026-11-14T13:00:00Z",
   atualizada_em: "2026-11-14T13:00:00Z", encerrada_em: null, motivo_encerramento: null, ...extra,
 });
 const evento = (tipo: string, extra: Linha = {}) => ({ id: Math.random(), os_id: OS, tipo, local_de: null, local_para: null, observacao: null, em_nome_do_tecnico: false, usuario_id: EU, ocorrido_em: "2026-11-14T13:00:00Z", ...extra });
@@ -125,9 +130,11 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   cenario.unidade = LOJA;
   cenario.permissoes = new Set(["os.abrir"]);
+  cenario.permissoesPorUnidade.clear();
   cenario.erros = {};
   cenario.chamadas = [];
   cenario.respostas = { os_assistencias: { data: [{ id: ASSISTENCIA, nome: "Assistência central" }], error: null } };
+  cenario.respostas.os_tecnicos_disponiveis = { data: [{ assistencia_id: ASSISTENCIA, tecnico_id: EU, nome: "Técnica Ana" }], error: null };
   cenario.arquivo = null;
   cenario.semColunas = new Set();
   cenario.tabelas = {
@@ -203,13 +210,82 @@ describe("a OS: passos de cada papel, fotos, aviso e trilha (L12a)", () => {
   it("na loja, quem recebe aparelho envia ao técnico, devolve sem conserto e manda o comprovante; vê as fotos e a trilha", async () => {
     const t = await tela();
     for (const trecho of ["OS nº 42", "Na loja", "Carla Cliente Teste · WhatsApp (41) •••••-0001", "352099001761481", "Capa, Carregador", "21/11/2026",
-      "Enviar ao técnico", "Devolver ao cliente sem conserto", "Motivo da devolução sem conserto", "Mandar o comprovante", "1 de até 8", "OS aberta na loja", "Vendedora Teste"]) {
+      "Enviar ao técnico", "Devolver ao cliente sem conserto", "Motivo da devolução sem conserto", "Abrir o WhatsApp com o comprovante", "1 de até 8", "a frente, o verso e cada dano", "não registra se a mensagem foi enviada ou lida", "OS aberta na loja", "Vendedora Teste"]) {
       expect(t, trecho).toContain(trecho);
     }
     expect(t).not.toContain("Cancelar (aberta por engano)"); // só a gerência
-    expect(t).not.toContain("Avisar que o aparelho chegou"); // ainda não foi e voltou
+    expect(t).not.toContain("Abrir o WhatsApp com o aviso de retirada na loja"); // ainda não foi e voltou
     cenario.permissoes = new Set(["os.abrir", "os.gerir"]);
     expect(await tela()).toContain("Cancelar (aberta por engano)");
+  });
+
+  it("o encaminhamento mostra os destinos elegíveis e distingue uma equipe vazia de uma falha de consulta", async () => {
+    const outra = "00000000-0000-4000-8000-0000000000de";
+    cenario.respostas.os_assistencias = { data: [{ id: ASSISTENCIA, nome: "Central" }, { id: outra, nome: "Filial" }], error: null };
+    cenario.respostas.os_tecnicos_disponiveis = { data: [
+      { assistencia_id: ASSISTENCIA, tecnico_id: EU, nome: "Ana" },
+      { assistencia_id: ASSISTENCIA, tecnico_id: CLIENTE, nome: "Bia" },
+    ], error: null };
+    const t = await tela();
+    expect(t).toContain("Central · Ana");
+    expect(t).toContain("Central · Bia");
+    expect(t).toContain("Filial · sem técnico disponível");
+    cenario.respostas.os_tecnicos_disponiveis = { data: null, error: { code: "PGRST202" } };
+    expect(await tela()).toContain("Não foi possível consultar os destinos");
+    expect(await tela()).not.toContain("Enviar ao técnico");
+  });
+
+  it("a gerência só atribui uma OS aberta, em atendimento e sem responsável, com técnicos daquela assistência", async () => {
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA })];
+    cenario.respostas.os_tecnicos_disponiveis = { data: [
+      { assistencia_id: ASSISTENCIA, tecnico_id: EU, nome: "Técnica Ana" },
+      { assistencia_id: ORG, tecnico_id: CLIENTE, nome: "Técnico de outra unidade" },
+    ], error: null };
+    expect(await tela()).not.toContain("Atribuir técnico");
+    cenario.permissoes.add("os.gerir");
+    const gerencia = await tela();
+    expect(gerencia).toContain("Atribuir técnico");
+    expect(gerencia).toContain("Técnica Ana");
+    expect(gerencia).not.toContain("Técnico de outra unidade");
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU })];
+    expect(await tela()).not.toContain("Atribuir técnico");
+    cenario.respostas.os_atribuir_tecnico = { data: true, error: null };
+    expect(await destinoDe(atribuirTecnico(formulario({ os: OS, tecnico: EU })))).toBe(`/assistencia/${OS}?ok=atribuida`);
+    expect(cenario.chamadas.at(-1)).toEqual({ nome: "os_atribuir_tecnico", argumentos: { p_os: OS, p_tecnico: EU } });
+  });
+
+  it("a lista, os indicadores e o detalhe do perfil técnico acompanham somente as OS atribuídas a ele", async () => {
+    cenario.unidade = ASSISTENCIA;
+    cenario.permissoes = new Set(["os.orcar"]);
+    cenario.tabelas.ordens_servico = [
+      os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU }),
+      os({ id: CLIENTE, numero: 43, local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: CLIENTE }),
+      os({ id: ORG, numero: 44, local: "com_tecnico", assistencia_id: ASSISTENCIA }),
+    ];
+    const lista = texto(await Lista({ searchParams: Promise.resolve({ ver: "tecnico" }) }) as ReactElement);
+    expect(lista).toContain("OS nº 42");
+    expect(lista).toContain("1 ordem de serviço");
+    expect(lista).toContain("Fora da loja 1");
+    expect(lista).not.toContain("OS nº 43");
+    expect(lista).not.toContain("OS nº 44");
+    await expect(Detalhe({ params: Promise.resolve({ id: CLIENTE }), searchParams: Promise.resolve({}) })).rejects.toThrow("não encontrada");
+    await expect(Detalhe({ params: Promise.resolve({ id: ORG }), searchParams: Promise.resolve({}) })).rejects.toThrow("não encontrada");
+    expect(cenario.chamadas.some(c => c.nome === "os_tecnicos_disponiveis")).toBe(false);
+  });
+
+  it("o encaminhamento envia a assistência sem técnico para acompanhamento pela gerência e traduz uma seleção desatualizada", async () => {
+    const dados = { os: OS, passo: "enviar_ao_tecnico", destino: ASSISTENCIA + ":" };
+    cenario.respostas.os_encaminhar = { data: true, error: null };
+    expect(await destinoDe(passoDaOrdem(formulario(dados)))).toBe(`/assistencia/${OS}?ok=enviar_ao_tecnico`);
+    expect(cenario.chamadas.at(-1)).toEqual({ nome: "os_encaminhar", argumentos: { p_os: OS, p_assistencia: ASSISTENCIA, p_tecnico: null, p_observacao: null } });
+    cenario.respostas.os_encaminhar = { data: null, error: { code: "22023", message: "Escolha um técnico da assistência selecionada" } };
+    expect(await destinoDe(passoDaOrdem(formulario(dados)))).toBe(`/assistencia/${OS}?erro=tecnico`);
+    cenario.respostas.os_encaminhar = { data: null, error: { code: "22023", message: "A ordem de serviço já foi encaminhada para outro destino" } };
+    expect(await destinoDe(passoDaOrdem(formulario(dados)))).toBe(`/assistencia/${OS}?erro=ja_encaminhada`);
+    cenario.respostas.os_atribuir_tecnico = { data: null, error: { code: "22023", message: "Esta ordem de serviço já tem outro técnico responsável" } };
+    expect(await destinoDe(atribuirTecnico(formulario({ os: OS, tecnico: EU })))).toBe(`/assistencia/${OS}?erro=atribuicao`);
+    cenario.respostas.os_atribuir_tecnico = { data: null, error: { code: "22023", message: "A gerência precisa conferir o orçamento anterior desta OS" } };
+    expect(await destinoDe(atribuirTecnico(formulario({ os: OS, tecnico: EU })))).toBe(`/assistencia/${OS}?erro=conferir_orcamento`);
   });
 
   it("achado 18 (06/12): a gerência lê pela nomes_da_equipe o nome de quem abriu a OS e de quem fez o passo; quem a função não devolve fica com —", async () => {
@@ -228,7 +304,7 @@ describe("a OS: passos de cada papel, fotos, aviso e trilha (L12a)", () => {
   });
 
   it("com o técnico: o técnico registra o dele; a gerência registra em nome dele, dizendo como ele confirmou; o vendedor espera", async () => {
-    cenario.tabelas.ordens_servico = [os({ local: "a_caminho_do_tecnico", assistencia_id: ASSISTENCIA })];
+    cenario.tabelas.ordens_servico = [os({ local: "a_caminho_do_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU })];
     expect(await tela()).toContain("Nenhum passo seu agora: aguarde o técnico.");
     cenario.permissoes = new Set(["os.abrir", "os.gerir"]);
     const gerencia = await tela();
@@ -238,27 +314,35 @@ describe("a OS: passos de cada papel, fotos, aviso e trilha (L12a)", () => {
     cenario.permissoes = new Set(["os.orcar"]);
     const tecnico = await tela();
     expect(tecnico).toContain("Recebi o aparelho");
-    expect(tecnico).not.toContain("Mandar o comprovante");
+    expect(tecnico).not.toContain("Abrir o WhatsApp com o comprovante");
   });
 
   it("prévia de chegada ao técnico aparece só após recebimento e fica separada da retirada manual", async () => {
-    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA })];
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU })];
     cenario.tabelas.os_eventos = [evento("enviada_ao_tecnico")];
     expect(await tela()).not.toContain("Prévia do aviso de recebimento");
     cenario.tabelas.os_eventos = [evento("recebida_pelo_tecnico")];
     const recebido = await tela();
     expect(recebido).toContain("Prévia do aviso de recebimento");
-    expect(recebido).not.toContain("Avisar que o aparelho chegou");
-    cenario.tabelas.ordens_servico = [os({ local: "loja" })];
+    expect(recebido).not.toContain("Abrir o WhatsApp com o aviso de retirada na loja");
+    cenario.tabelas.ordens_servico = [os({ local: "loja", servico: "concluido" })];
     cenario.tabelas.os_eventos = [evento("recebida_pelo_tecnico"), evento("recebida_na_loja")];
     const voltou = await tela();
     expect(voltou).not.toContain("Prévia do aviso de recebimento");
-    expect(voltou).toContain("Avisar que o aparelho chegou");
+    expect(voltou).toContain("Abrir o WhatsApp com o aviso de retirada na loja");
   });
 
   it("de volta na loja, o aviso de chegada aparece; encerrada, mostra o motivo e nenhum passo", async () => {
     cenario.tabelas.os_eventos = [evento("aberta"), evento("enviada_ao_tecnico"), evento("recebida_na_loja")];
-    expect(await tela()).toContain("Avisar que o aparelho chegou");
+    // ORA-OS-005: retorno intermediário (recusado, com novo orçamento possível, ou pendente) não convida à retirada.
+    for (const servico of ["recusado", "aguardando_cliente", "aguardando_orcamento"]) {
+      cenario.tabelas.ordens_servico = [os({ servico })];
+      const t = await tela();
+      expect(t).toContain("Abrir o WhatsApp com o aviso de que está na loja");
+      expect(t).not.toContain("aviso de retirada na loja");
+    }
+    cenario.tabelas.ordens_servico = [os({ servico: "concluido" })];
+    expect(await tela()).toContain("Abrir o WhatsApp com o aviso de retirada na loja");
     cenario.tabelas.ordens_servico = [os({ situacao: "devolvida", local: "com_cliente", encerrada_em: "2026-11-15T10:00:00Z", motivo_encerramento: "Cliente desistiu" })];
     const t = await tela();
     expect(t).toContain("Devolvida ao cliente em");
@@ -267,9 +351,9 @@ describe("a OS: passos de cada papel, fotos, aviso e trilha (L12a)", () => {
   });
 
   it("as ações dos passos, do aviso e da foto", async () => {
-    cenario.respostas.os_custodia = { data: true, error: null };
-    expect(await destinoDe(passoDaOrdem(formulario({ os: OS, passo: "enviar_ao_tecnico", observacao: "" })))).toBe(`/assistencia/${OS}?ok=enviar_ao_tecnico`);
-    expect(cenario.chamadas.at(-1)).toEqual({ nome: "os_custodia", argumentos: { p_os: OS, p_passo: "enviar_ao_tecnico", p_assistencia: null, p_observacao: null } });
+    cenario.respostas.os_encaminhar = { data: true, error: null };
+    expect(await destinoDe(passoDaOrdem(formulario({ os: OS, passo: "enviar_ao_tecnico", destino: ASSISTENCIA + ":" + EU, observacao: "" })))).toBe(`/assistencia/${OS}?ok=enviar_ao_tecnico`);
+    expect(cenario.chamadas.at(-1)).toEqual({ nome: "os_encaminhar", argumentos: { p_os: OS, p_tecnico: EU, p_assistencia: ASSISTENCIA, p_observacao: null } });
     expect(await destinoDe(passoDaOrdem(formulario({ os: OS, passo: "devolver_ao_cliente", observacao: "ok" })))).toBe(`/assistencia/${OS}?erro=motivo`);
     expect(await destinoDe(passoDaOrdem(formulario({ os: OS, passo: "voar" })))).toBe(`/assistencia/${OS}?erro=dados`);
     cenario.respostas.os_custodia = { data: false, error: null };
@@ -281,6 +365,14 @@ describe("a OS: passos de cada papel, fotos, aviso e trilha (L12a)", () => {
     const link = await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "comprovante" })));
     expect(link.startsWith("https://wa.me/5541987650001?text=")).toBe(true);
     expect(decodeURIComponent(link.split("text=")[1] ?? "")).toContain("Ordem de serviço nº 42: Galaxy A15 (IMEI final 1481)");
+    // ORA-OS-005: a ação lê o serviço gravado; o botão forjado com na_loja não convida à retirada sem conserto pronto.
+    const naLoja = async () => decodeURIComponent((await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "na_loja" })))).split("text=")[1] ?? "");
+    for (const servico of ["recusado", "aguardando_cliente"]) {
+      cenario.tabelas.ordens_servico = [os({ servico })];
+      expect(await naLoja()).not.toContain("retirar");
+    }
+    cenario.tabelas.ordens_servico = [os({ servico: "concluido" })];
+    expect(await naLoja()).toContain("Traga este número da OS para retirar.");
     cenario.respostas.os_contato_whatsapp = { data: null, error: { code: "P0002" } };
     expect(await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "comprovante" })))).toBe(`/assistencia/${OS}?erro=nao_encontrada`);
 
@@ -306,7 +398,7 @@ describe("orçamento na OS (L12b)", () => {
   });
 
   it("com o técnico: ele registra o orçamento; a gerência em nome dele; com o orçamento esperando, a loja registra a resposta e manda pelo WhatsApp", async () => {
-    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, servico: "aguardando_orcamento" })];
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aguardando_orcamento" })];
     cenario.unidade = ASSISTENCIA;
     cenario.permissoes = new Set(["os.orcar"]);
     let t = await tela();
@@ -317,19 +409,24 @@ describe("orçamento na OS (L12b)", () => {
     cenario.unidade = LOJA;
     cenario.permissoes = new Set(["os.abrir", "os.gerir"]);
     expect(await tela()).toContain("Registrar o orçamento (em nome do técnico)");
-    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, servico: "aguardando_cliente" })];
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aguardando_cliente", orcamento_do_responsavel: true })];
     cenario.tabelas.os_orcamentos = [orcamento()];
     cenario.permissoes = new Set(["os.abrir"]);
     t = await tela();
     for (const trecho of ["Orçamento com o cliente", "Orçamento nº 3 · R$ 330,00", "Esperando o cliente", "Tela quebrada", "Tela: R$ 250,00", "Mão de obra: R$ 80,00",
-      "Prazo do conserto: 3 dias depois da aprovação", "Resposta do cliente ao orçamento nº 3", "Registrar a resposta", "Mandar o orçamento"]) {
+      "Prazo do conserto: 3 dias depois da aprovação", "Resposta do cliente ao orçamento nº 3", "Registrar a resposta", "Abrir o WhatsApp com o orçamento"]) {
       expect(t, trecho).toContain(trecho);
     }
     expect(t).not.toContain("Registrar o orçamento"); // o vendedor não orça
+    // T3 (ORA-OS-003): com o substituído na lista, a resposta é registrada no vigente e a tela pede a conferência do número.
+    cenario.tabelas.os_orcamentos = [orcamento({ id: "orc-2", numero: 2, total_centavos: 21_000, situacao: "substituido" }), orcamento({ numero: 3 })];
+    t = await tela();
+    expect(t).toContain("confira se o cliente respondeu ao orçamento nº 3 (R$ 330,00). Resposta a um orçamento anterior não vale para este.");
+    expect(t).not.toMatch(/Resposta do cliente ao orçamento nº 2|respondeu ao orçamento nº 2/);
   });
 
   it("aprovado: o técnico conclui; a resposta registrada aparece com o canal; banco sem o orçamento, o cartão some e a OS continua", async () => {
-    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, servico: "aprovado" })];
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aprovado", orcamento_do_responsavel: true })];
     cenario.tabelas.os_orcamentos = [orcamento({ situacao: "aprovado", resposta_canal: "whatsapp", respondido_por: EU, respondido_em: "2026-11-14T16:00:00Z", resposta_observacao: "Pode fazer" })];
     cenario.unidade = ASSISTENCIA;
     cenario.permissoes = new Set(["os.orcar"]);
@@ -343,6 +440,68 @@ describe("orçamento na OS (L12b)", () => {
     const semTabela = await tela();
     expect(semTabela).toContain("OS nº 42");
     expect(semTabela).not.toContain("Orçamento nº");
+  });
+
+  it("orçamento pendente de outra atribuição avisa o técnico antes do formulário e permite à gerência conferir a proposta", async () => {
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aguardando_cliente", orcamento_do_responsavel: false })];
+    cenario.unidade = ASSISTENCIA;
+    cenario.permissoes = new Set(["os.orcar"]);
+    cenario.tabelas.os_orcamentos = []; // A consulta do técnico recebeu apenas o histórico a que ele tem acesso.
+    const tecnico = await tela();
+    expect(tecnico).toContain("Há um orçamento da atribuição anterior aguardando o cliente");
+    expect(tecnico).not.toContain("Nenhum orçamento ainda");
+    expect(tecnico).not.toContain("Registrar o orçamento");
+    cenario.unidade = LOJA;
+    cenario.permissoes = new Set(["os.abrir", "os.gerir"]);
+    cenario.tabelas.os_orcamentos = [orcamento()];
+    const gerencia = await tela();
+    expect(gerencia).toContain("Registrar a resposta");
+    expect(gerencia).toContain("Registrar o orçamento (em nome do técnico)");
+  });
+
+  it("a aprovação de outra atribuição permite nova proposta e mantém conclusão e consumo bloqueados", async () => {
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aprovado", orcamento_do_responsavel: false })];
+    cenario.unidade = ASSISTENCIA;
+    cenario.permissoes = new Set(["os.orcar"]);
+    // O técnico ainda lê uma aprovação sua mais antiga, cujo escopo não autoriza o trabalho vigente.
+    cenario.tabelas.os_orcamentos = [orcamento({ situacao: "aprovado" })];
+    const t = await tela();
+    expect(t).toContain("A aprovação é de um orçamento da atribuição anterior");
+    expect(t).toContain("Registrar o orçamento");
+    expect(t).not.toContain("Conserto concluído");
+    expect(t).not.toContain("Registrar peça usada");
+  });
+
+  it("banco anterior ao indicador mantém o andamento visível e informa a falta de confirmação", async () => {
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aprovado" })];
+    cenario.semColunas.add("orcamento_do_responsavel");
+    cenario.unidade = ASSISTENCIA;
+    cenario.permissoes = new Set(["os.orcar"]);
+    const t = await tela();
+    expect(t).toContain("Aprovado pelo cliente");
+    expect(t).toContain("Não foi possível confirmar a qual atribuição pertence o orçamento vigente");
+    expect(t).not.toContain("Conserto concluído");
+    expect(t).not.toContain("Registrar peça usada");
+  });
+
+  it("a OS encerrada da base antiga mantém o histórico sem presumir uma troca de técnico", async () => {
+    cenario.unidade = LOJA;
+    cenario.permissoes = new Set(["os.abrir", "os.gerir"]);
+    const encerrada = { situacao: "devolvida", local: "com_cliente", servico: "aprovado",
+      encerrada_em: "2026-11-15T10:00:00Z", motivo_encerramento: "Cliente desistiu", assistencia_id: ASSISTENCIA };
+    cenario.tabelas.ordens_servico = [os({ ...encerrada, tecnico_responsavel_id: null, orcamento_do_responsavel: false })];
+    cenario.tabelas.os_orcamentos = [orcamento({ situacao: "aprovado" })];
+    for (const semIndicador of [false, true]) {
+      if (semIndicador) cenario.semColunas.add("orcamento_do_responsavel");
+      const historico = await tela();
+      expect(historico).toContain("Orçamento nº 3");
+      expect(historico).not.toContain("atribuição anterior");
+      expect(historico).not.toContain("vínculo do último orçamento");
+      expect(historico).not.toContain("Registrar o orçamento");
+    }
+    cenario.semColunas.clear();
+    cenario.tabelas.ordens_servico = [os({ ...encerrada, tecnico_responsavel_id: EU, orcamento_do_responsavel: false })];
+    expect(await tela()).toContain("O histórico não confirma o vínculo do último orçamento");
   });
 
   it("as ações do orçamento mandam ao banco o que foi lido e voltam com a mensagem certa", async () => {
@@ -375,6 +534,13 @@ describe("orçamento na OS (L12b)", () => {
     cenario.respostas.os_contato_whatsapp = { data: "41987650001", error: null };
     const link = await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "orcamento" })));
     expect(decodeURIComponent(link.split("text=")[1] ?? "")).toContain("Total: R$ 330,00");
+    // T3 (ORA-OS-003): dois orçamentos fictícios na mesma OS; a minuta leva só o vigente, com o número e o total dele.
+    cenario.tabelas.os_orcamentos = [orcamento({ id: "orc-2", numero: 2, total_centavos: 21_000, situacao: "substituido" }), orcamento({ numero: 3 })];
+    const minuta = decodeURIComponent((await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "orcamento" })))).split("text=")[1] ?? "");
+    expect(minuta).toContain("O orçamento nº 3 da ordem de serviço nº 42");
+    expect(minuta).toContain("Responda APROVO 3 para consertar ou NÃO 3");
+    expect(minuta).toContain("Total: R$ 330,00");
+    expect(minuta).not.toMatch(/nº 2\b|R\$ 210,00/);
     cenario.tabelas.os_orcamentos = [];
     expect(await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "orcamento" })))).toBe(`/assistencia/${OS}?erro=aviso_orcamento`);
   });
@@ -392,7 +558,7 @@ describe("cobrança no PDV e entrega (L12c)", () => {
     total_centavos: 33_000, prazo_dias: 3, situacao: "aprovado", em_nome_do_tecnico: false, observacao: null, registrado_por: EU, registrado_em: "2026-11-14T15:00:00Z",
     resposta_canal: "loja", resposta_observacao: null, respondido_por: EU, respondido_em: "2026-11-14T16:00:00Z",
   };
-  const pronta = (extra: Linha = {}) => os({ local: "loja", assistencia_id: ASSISTENCIA, servico: "concluido", venda_id: null, cobrada_em: null, ...extra });
+  const pronta = (extra: Linha = {}) => os({ local: "loja", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "concluido", venda_id: null, cobrada_em: null, ...extra });
 
   it("pronta na loja: o vendedor cobra no PDV pelo valor aprovado; não devolve sem cobrar; a gerência devolve sem cobrar, com o motivo", async () => {
     cenario.tabelas.ordens_servico = [pronta()];
@@ -439,7 +605,7 @@ describe("cobrança no PDV e entrega (L12c)", () => {
     t = await tela();
     expect(t).toContain("Entregue e cobrada");
     expect(t).toContain("conserto cobrado na venda nº 77");
-    expect(t).toContain("Mandar o comprovante da entrega");
+    expect(t).toContain("Abrir o WhatsApp com o comprovante da entrega");
     expect(t).not.toContain("Onde está e o próximo passo");
     expect(t).not.toContain("Registrar a entrega ao cliente");
   });
@@ -492,11 +658,11 @@ describe("peças da assistência na OS (L12d)", () => {
   const CHAVE = "00000000-0000-4000-8000-00000000f401";
   const tela = async () => texto(await Detalhe({ params: Promise.resolve({ id: OS }), searchParams: Promise.resolve({}) }) as ReactElement);
   const peca = (extra: Linha = {}) => ({
-    id: PECA, os_id: OS, variante_id: TELA, quantidade: 1, em_nome_do_tecnico: false, observacao: null, registrado_por: EU, registrado_em: "2026-11-14T15:30:00Z",
+    id: PECA, os_id: OS, unidade_id: ASSISTENCIA, variante_id: TELA, quantidade: 1, em_nome_do_tecnico: false, observacao: null, registrado_por: EU, registrado_em: "2026-11-14T15:30:00Z",
     devolvida_em: null, devolvida_por: null, motivo_devolucao: null, ...extra,
   });
   const comOTecnico = () => {
-    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, servico: "aprovado" })];
+    cenario.tabelas.ordens_servico = [os({ local: "com_tecnico", assistencia_id: ASSISTENCIA, tecnico_responsavel_id: EU, servico: "aprovado", orcamento_do_responsavel: true })];
     cenario.tabelas.os_pecas = [peca()];
     cenario.tabelas.variantes = [{ id: TELA, sku: "PEC-TELA-A15", nome: "Tela A15 original" }];
   };
@@ -531,6 +697,38 @@ describe("peças da assistência na OS (L12d)", () => {
     t = await tela();
     expect(t).toContain("OS nº 42");
     expect(t).not.toContain("Peças do estoque");
+  });
+
+  it("na transferência, só a gerência com mandato na assistência anterior pode devolver a peça daquela unidade", async () => {
+    const anterior = "00000000-0000-4000-8000-0000000000de";
+    comOTecnico();
+    cenario.tabelas.os_pecas = [peca({ unidade_id: anterior })];
+    cenario.unidade = ASSISTENCIA;
+    cenario.permissoes = new Set(["os.orcar"]);
+    const tecnico = await tela();
+    expect(tecnico).toContain("1 × Tela A15 original");
+    expect(tecnico).not.toContain("Devolver ao estoque");
+    cenario.unidade = LOJA;
+    cenario.permissoes = new Set(["os.abrir", "os.gerir"]);
+    expect(await tela()).not.toContain("Devolver ao estoque");
+    cenario.permissoesPorUnidade.set(anterior, new Set(["os.gerir"]));
+    expect(await tela()).toContain("Devolver ao estoque (não foi usada)");
+  });
+
+  it("a falha na permissão da origem é visível e não oferece devolver a peça daquela unidade", async () => {
+    const anterior = "00000000-0000-4000-8000-0000000000de";
+    comOTecnico();
+    cenario.tabelas.os_pecas = [peca({ unidade_id: anterior })];
+    cenario.unidade = LOJA;
+    cenario.permissoes = new Set(["os.abrir", "os.gerir"]);
+    cenario.respostas["permissao:" + anterior] = { data: null, error: { code: "57014" } };
+    const falha = await tela();
+    expect(falha).toContain("Não foi possível conferir a permissão de devolução desta peça");
+    expect(falha).not.toContain("Devolver ao estoque (não foi usada)");
+    delete cenario.respostas["permissao:" + anterior];
+    const negada = await tela();
+    expect(negada).not.toContain("Não foi possível conferir a permissão");
+    expect(negada).not.toContain("Devolver ao estoque (não foi usada)");
   });
 
   it("as ações: a peça pelo SKU (sem diferença de maiúsculas), a quantidade e os erros do banco; a devolução com o motivo", async () => {

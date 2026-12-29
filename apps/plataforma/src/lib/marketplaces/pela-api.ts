@@ -6,7 +6,7 @@ import {
   CANAIS_DE_MARKETPLACE, DESCRICOES, NOME_NO_CAMINHO, oQueFaltaAoCanal, type CanalDeMarketplace, type Ler,
 } from "@ora5g/dominio/marketplaces";
 
-/** O leitor das variáveis no site (o mesmo formato do worker): hoje o process.env; depois da junção, o cofre da central. */
+/** Configuração privada do runtime web; a leitura do Vault é exclusiva do worker (ADR-002 e ADR-026). */
 export const lerDoAmbiente: Ler = (nome) => process.env[nome]?.trim() ?? "";
 
 /** O aviso no formato da fila (privado.marketplace_avisos): a chave do canal (uma linha por chave), a conta, o recurso e o tópico. */
@@ -59,9 +59,9 @@ export const ERROS_DAS_CONTAS = {
 export type ErroDasContas = keyof typeof ERROS_DAS_CONTAS;
 
 export const OK_DAS_CONTAS = {
-  recebida: "Conta autorizada no canal. O servidor termina a conexão em até alguns minutos; atualize a página para ver a conta.",
+  recebida: "Autorização recebida. A conta aparecerá após o processamento pelo worker.",
   repetida: "Este retorno já tinha sido recebido: nada mudou.",
-  anuncio_salvo: "Anúncio salvo: as unidades ficaram reservadas, e o preço e a quantidade vão ao canal na próxima rodada do servidor.",
+  anuncio_salvo: "Anúncio salvo e unidades reservadas. A publicação no canal depende da sincronização pelo worker.",
   anuncio_encerrado: "Anúncio encerrado: as unidades que não foram vendidas voltam para a loja (o publicado vai a zero no canal antes).",
 } as const;
 export type OkDasContas = keyof typeof OK_DAS_CONTAS;

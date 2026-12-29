@@ -242,7 +242,7 @@ describe("a transferência de chips na tela (CONNECT-e)", () => {
   });
 
   it("os avisos do pedido e do cancelamento", async () => {
-    expect(await abrir({ ok: "transferencia", numero: "9" })).toContain("Pedido nº 9 registrado: o servidor envia à Nogle em até 1 minuto");
+    expect(await abrir({ ok: "transferencia", numero: "9" })).toContain("Pedido nº 9 registrado na fila do servidor. A confirmação vem pelo estoque do PDV");
     expect(await abrir({ ok: "cancelada" })).toContain("Pedido cancelado: fica na auditoria.");
     expect(await abrir({ erro_transferencia: "sem_estoque" })).toContain("Não há chips livres bastantes no estoque geral da Ora");
     expect(await abrir({ erro_transferencia: "qualquer" })).toContain("Não foi possível concluir agora.");

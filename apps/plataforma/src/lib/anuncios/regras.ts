@@ -56,7 +56,12 @@ export function textoDoProblemaDosAnuncios(linha: unknown, campo: unknown, texto
 }
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
-const diaValido = (v: unknown): v is string => typeof v === "string" && DATA.test(v) && new Date(`${v}T12:00:00Z`).toISOString().slice(0, 10) === v;
+// Mês ou dia impossível (2026-13-01) dá Invalid Date, e toISOString lançaria RangeError: confere o número antes.
+const diaValido = (v: unknown): v is string => {
+  if (typeof v !== "string" || !DATA.test(v)) return false;
+  const d = new Date(`${v}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
 const diasEntre = (a: string, b: string) => Math.round((new Date(`${b}T12:00:00Z`).getTime() - new Date(`${a}T12:00:00Z`).getTime()) / 86_400_000);
 const menosDias = (d: string, n: number) => new Date(new Date(`${d}T12:00:00Z`).getTime() - n * 86_400_000).toISOString().slice(0, 10);
 

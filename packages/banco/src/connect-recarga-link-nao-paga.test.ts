@@ -222,6 +222,50 @@ describe("T4c — a recarga pelo Pix da Nogle que não foi paga", () => {
     expect(await valor<string>(ana, REGISTRAR, [...novaTentativa, chave("op")])).toMatch(UUID);
   });
 
+  it("P0 (27/12): confirmação tardia (entregue duas vezes) prende o serviço pago — um alerta, zero produção, nova tentativa recusada (OR013); não retroage no pedido que já existia", async () => {
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    const uuid = "aaaaaaaa-0000-4000-8000-000000000027";
+    const tentativa = (item: string) => ["recarga", JSON.stringify({ linha: "51988887777", plano: 99999, metodo: "LINK", venda_item: item })];
+    const uuid2 = "aaaaaaaa-0000-4000-8000-000000000028";
+    const confirmarTarde = (op: string, u = uuid) => registrarConsulta(op, { evidencia: "confirmada", dados: { uuid: u, data_pagamento: "2026-12-07" } });
+
+    // 1) Encerrada, confirmação tardia (duas vezes), e SÓ DEPOIS a nova tentativa com chave nova: recusada.
+    const pago = await servicoPagoNoCaixa(ana);
+    const op = await enviada(ana, "recarga", JSON.parse(tentativa(pago)[1] ?? "{}"),
+      { resultado: "aceita", status_http: 200, id_externo: "4321", uuid, link_pagamento: "https://pagamento.exemplo.invalid/4321" });
+    expect(await valor<boolean>(dono, ENCERRAR, [op, MOTIVO])).toBe(true);
+    const antes = (await eventos(op)).length;
+    expect(await confirmarTarde(op)).toBe("cancelada");
+    expect(await confirmarTarde(op)).toBe("cancelada");
+    expect(await eventos(op)).toHaveLength(antes + 1);
+    expect(await producao(op)).toEqual([]);
+    expect(await errou(ana, REGISTRAR, [...tentativa(pago), chave("op")])).toBe("OR013");
+    expect(await errou(dono, REGISTRAR, [...tentativa(pago), chave("op")])).toBe("OR013");
+    expect(Number((await db.query<{ n: string }>("select count(*) as n from public.connect_operacoes where venda_item_id = $1", [pago])).rows[0]?.n)).toBe(1);
+
+    // 2) Ordem inversa: o novo pedido já existe quando a confirmação tardia chega. O alerta é gravado na cancelada e o
+    //    pedido novo segue como estava (não retroage).
+    // O segundo serviço pago, no mesmo caixa já aberto.
+    const venda2 = await valor<string>(ana, "select public.criar_venda($1) as v", [chave("venda")]);
+    const outroPago = await valor<string>(ana, "select public.adicionar_item($1, $2, null, 1, $3) as v", [venda2, cat.recarga, chave("item")]);
+    await valor(ana, "select public.concluir_venda($1, $2::jsonb, '{}'::jsonb, $3) as v", [venda2, JSON.stringify([{ meio: "dinheiro", valor: 4990 }]), chave("concluir")]);
+    const velha = await enviada(ana, "recarga", { linha: "51977776666", plano: 99999, metodo: "LINK", venda_item: outroPago },
+      { resultado: "aceita", status_http: 200, id_externo: "4322", uuid: uuid2, link_pagamento: "https://pagamento.exemplo.invalid/4322" });
+    expect(await valor<boolean>(dono, ENCERRAR, [velha, MOTIVO])).toBe(true);
+    const nova = await registrar(ana, "recarga", { linha: "51977776666", plano: 99999, metodo: "LINK", venda_item: outroPago });
+    expect(await confirmarTarde(velha, uuid2)).toBe("cancelada");
+    expect((await db.query("select evidencia->>'conferencia_tardia' as alerta from public.connect_operacoes where id=$1", [velha])).rows).toEqual([{ alerta: "true" }]);
+    expect(await operacao(nova)).toMatchObject({ situacao: "registrada" });
+    expect(await producao(velha)).toEqual([]);
+  });
+
+  it("reversão da trava do serviço já recarregado: tira só o gatilho e a função", async () => {
+    await db.exec(reversao("20261227010000_recarga_tardia_prende_o_servico_pago.sql"));
+    expect(Number((await db.query<{ n: string }>("select count(*) as n from pg_trigger where tgname = 'connect_operacoes_servico_ja_recarregado'")).rows[0]?.n)).toBe(0);
+    expect(Number((await db.query<{ n: string }>("select count(*) as n from pg_proc where proname = 'connect_servico_ja_recarregado'")).rows[0]?.n)).toBe(0);
+  });
+
   it("só a recarga pelo LINK aceita pela Nogle e sem pagamento confirmado: o crédito da carteira, a ativação e o desconhecido seguem como estavam", async () => {
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
     const dono = await naLoja(ids.dono, ids.lojaA);

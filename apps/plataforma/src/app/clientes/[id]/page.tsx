@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { CreditoProprio } from "./CreditoProprio";
 import { randomUUID } from "node:crypto";
 
@@ -44,7 +45,7 @@ const OK = {
 const ACESSOS: Record<string, string> = {
   "cliente.criado": "cadastrou", "cliente.alterado": "corrigiu", "cliente.busca": "encontrou na busca", "cliente.ficha": "abriu a ficha", "cliente.revelado": "viu",
 };
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const quando = (iso: string | null, hora = false) => (iso ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", ...(hora ? { timeStyle: "short" } : {}) }).format(new Date(iso)).replace(",", "") : "—");
 
 type Ficha = {

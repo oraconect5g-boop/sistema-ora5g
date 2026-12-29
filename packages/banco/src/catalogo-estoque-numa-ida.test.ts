@@ -38,7 +38,7 @@ type Catalogo = {
   pendencias: { produto_id: string; variante_id: string | null; sku: string | null; nome: string; motivo: string }[];
   produtos: { id: string; nome: string; tipo: string; organizacao_id: string }[];
   mais: boolean;
-  variantes: { id: string; produto_id: string; sku: string; nome: string; cor: string | null }[];
+  variantes: { id: string; produto_id: string; sku: string; nome: string; cor: string | null; ativa: boolean }[];
   fotos: { id: string; produto_id: string; variante_id: string | null; caminho: string; ilustracao: boolean }[];
   saldos: { variante_id: string; quantidade: number; reservado: number }[];
 };
@@ -56,7 +56,7 @@ describe("o Catálogo numa ida (VEL-d)", () => {
     const antes = {
       pendencias: await linhas<Catalogo["pendencias"][number]>(vendedor, "select produto_id, variante_id, sku, nome, motivo from public.pendencias_de_foto()"),
       produtos: await linhas<Catalogo["produtos"][number]>(vendedor, "select id, nome, tipo, organizacao_id from public.produtos where ativo order by nome, id"),
-      variantes: await linhas<Catalogo["variantes"][number]>(vendedor, "select id, produto_id, sku, nome, cor from public.variantes where ativa order by sku, id"),
+      variantes: await linhas<Catalogo["variantes"][number]>(vendedor, "select id, produto_id, sku, nome, cor, ativa from public.variantes where ativa order by sku, id"),
       saldos: await linhas<Catalogo["saldos"][number]>(vendedor, "select variante_id, quantidade, reservado from public.estoque_saldos where unidade_id = $1 order by variante_id", [ids.lojaA]),
     };
     expect(r.produtos).toEqual(antes.produtos);

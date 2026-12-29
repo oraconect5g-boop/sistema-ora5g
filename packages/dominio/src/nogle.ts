@@ -1315,6 +1315,8 @@ const textoQueCabe = (v: unknown, maximo: number) => { const t = textoOuNada(v);
 
 /** A resposta da /cliente/buscar para preencher (as mesmas regras de falha das consultas; o documento tem de ser o pedido). */
 export function lerCadastroParaPreencher(documento: string, statusHttp: number, corpo: unknown, hoje: Date): RespostaDaConsulta {
+  // J10 (27/12): o 429 é limite da Nogle, não ausência; antes caía em nao_encontrada e parecia liberar o cadastro.
+  if (statusHttp === 429) return { situacao: "falhou", mensagem: "A Nogle limitou as consultas. Aguarde um pouco e tente de novo." };
   if (statusHttp >= 500 || statusHttp === 0) return { situacao: "falhou", mensagem: "A Nogle não respondeu agora: tente de novo em instantes." };
   if (statusHttp === 401 || statusHttp === 403) return { situacao: "falhou", mensagem: `A Nogle recusou o acesso (HTTP ${statusHttp}).` };
   const n = normalizarResposta(statusHttp, corpo);
@@ -1351,6 +1353,8 @@ export const ORIGEM_CONFERENCIA_DO_CPF = "conferencia_do_cpf";
  * regras de falha das consultas; o CPF que a Nogle não valida, ou sem nada que sirva, vira "não encontrada".
  */
 export function lerConferenciaDoCpfParaPreencher(cpf: string, statusHttp: number, corpo: unknown, hoje: Date): RespostaDaConsulta {
+  // J10 (27/12): idem na conferência do CPF.
+  if (statusHttp === 429) return { situacao: "falhou", mensagem: "A Nogle limitou as consultas. Aguarde um pouco e tente de novo." };
   if (statusHttp >= 500 || statusHttp === 0) return { situacao: "falhou", mensagem: "A Nogle não respondeu agora: tente de novo em instantes." };
   if (statusHttp === 401 || statusHttp === 403) return { situacao: "falhou", mensagem: `A Nogle recusou o acesso (HTTP ${statusHttp}).` };
   const n = normalizarResposta(statusHttp, corpo);

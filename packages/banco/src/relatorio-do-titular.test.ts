@@ -7,6 +7,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { amrDaSenha, comDigitoLuhn, comoUsuario, cpf, criarBanco, type Sessao } from "./banco-de-teste";
+import { montarHistoricoDoFunil } from "./cenario-funil";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -124,8 +125,8 @@ describe("relatório dos dados do titular (QUAL-011a)", () => {
     const vendaDoMesclado = await vendaDeCapa(ana, jose.id, "Maria de novo");
     await valor(ana, "select public.notas_solicitar($1, '{}'::jsonb, $2) as v", [venda, chave("nota")]);
     // Funil e agenda.
-    const op = await valor<{ id: string }>(ana, "select public.oportunidade_registrar($1, $2::jsonb, $3) as v", [maria.id,
-      JSON.stringify({ origem: "whatsapp", campanha: "Black Friday", interesse: "Galaxy A15 e chip", valor_estimado: 149_900, proximo_passo: "Ligar para mostrar o aparelho", proximo_passo_em: daqui(1).toISOString() }), chave("op")]);
+    const op = await montarHistoricoDoFunil(db, () => valor<{ id: string }>(ana, "select public.oportunidade_registrar($1, $2::jsonb, $3) as v", [maria.id,
+      JSON.stringify({ origem: "whatsapp", campanha: "Black Friday", interesse: "Galaxy A15 e chip", valor_estimado: 149_900, proximo_passo: "Ligar para mostrar o aparelho", proximo_passo_em: daqui(1).toISOString() }), chave("op")]));
     await valor(ana, "select public.atividade_criar($1::jsonb, $2) as v", [JSON.stringify({ tipo: "ligacao", descricao: "Ligar sobre a proposta", vence_em: daqui(1).toISOString(), oportunidade: op.id }), chave("atividade")]);
     // Ordem de serviço da assistência.
     await valor(ana, "select public.os_abrir($1::jsonb, $2) as v", [JSON.stringify({ cliente: maria.id, aparelho: "Galaxy A15", imei: comDigitoLuhn("35209900800999"), defeito: "Tela não liga",

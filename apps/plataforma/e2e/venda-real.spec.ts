@@ -60,6 +60,7 @@ test.describe("a venda de verdade na loja de teste (J1-b)", () => {
       await pdvPronto(page);
       const abrir = page.getByRole("button", { name: "Abrir caixa" });
       if (await abrir.isVisible()) {
+        await page.getByLabel(/fundo de troco/i).fill("100,00"); // S3: o fundo fixo da loja
         await abrir.click();
         await expect(abrir).toBeHidden();
         await pdvPronto(page);

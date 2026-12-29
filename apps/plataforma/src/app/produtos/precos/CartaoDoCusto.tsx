@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 // O cartão do custo na página de preços da variação (lote CAT-008b: ORA-CAT-008): o custo que vale agora e de onde
 // veio, o histórico e, para quem cadastra o catálogo e vê custo na rede, a correção com motivo. Só apresentação: a
 // leitura é a de lib/catalogo/custos.ts, e a regra é a do banco.
@@ -9,7 +10,7 @@ import { brl } from "../../../lib/formato";
 import type { Leitura } from "../../../lib/leitura-do-banco";
 import { corrigirCusto } from "./acoes";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const rotulo = "block text-sm font-medium";
 const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "");
 

@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 
 import { ehUuid } from "../../../../lib/acesso/regras";
 import { obterSessao } from "../../../../lib/acesso/sessao";
-import { conferirDocumento } from "../../../../lib/notas/documento";
+import { conferirDocumento, conferirValorDaNfe, ehNfe55, finalidadeDaNfe } from "../../../../lib/notas/documento";
 import { erroDasNotas } from "../../../../lib/notas/regras";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +28,7 @@ export async function POST(pedido: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!ehUuid(id) || !mesmaOrigem(pedido)) return new Response("Pedido recusado.", { status: 403 });
   const { supabase } = await obterSessao({ exigirLoja: true });
-  const nota = await supabase.from("notas_pedidos").select("id, organizacao_id, unidade_id, venda_id, situacao, chave_acesso").eq("id", id).maybeSingle();
+  const nota = await supabase.from("notas_pedidos").select("id, organizacao_id, unidade_id, venda_id, situacao, chave_acesso, tipo").eq("id", id).maybeSingle();
   if (nota.error || !nota.data) return new Response("Nota não encontrada.", { status: 404 });
   const daNota = nota.data;
   const volta = (parametro: string): never => redirect(`/vendas/${daNota.venda_id}?${parametro}`);
@@ -42,6 +42,20 @@ export async function POST(pedido: Request, { params }: { params: Promise<{ id: 
   const conferido = conferirDocumento(bytes, daNota.chave_acesso as string, typeof protocolo === "string" ? protocolo : null);
   if (!conferido.ok) volta(`erro_nota=${conferido.erro}`);
   const documento = (conferido as Extract<typeof conferido, { ok: true }>).documento;
+  // T8: XML novo de NF-e 55 precisa de uma finalidade única e válida no ide; o normal (finNFe=1) do pedido de venda
+  // (inclusive o B2 do cadastro) confere o vNF com o total da venda antes do Storage. Complementar, ajuste e devolução
+  // (2/3/4), NFC-e, NFS-e e o PDF seguem só com as guardas de antes (sem base de valor validada). Crédito e débito
+  // (5/6) são reconhecidos, mas este fluxo não os recebe. J06: os campos vêm da leitura estrutural de conferirDocumento.
+  const nfe = (conferido as Extract<typeof conferido, { ok: true }>).nfe;
+  const finalidade = nfe && ehNfe55(daNota.chave_acesso as string) ? finalidadeDaNfe(nfe) : null;
+  if (finalidade === "ambigua") volta("erro_nota=documento_finalidade");
+  if (finalidade === "5" || finalidade === "6") volta("erro_nota=documento_finalidade_fora_fluxo");
+  if (nfe && finalidade === "1" && daNota.tipo === "venda") {
+    const venda = await supabase.from("vendas").select("total_centavos").eq("id", daNota.venda_id).maybeSingle();
+    if (venda.error || typeof venda.data?.total_centavos !== "number") volta("erro_nota=falha");
+    const divergencia = conferirValorDaNfe(nfe, daNota.chave_acesso as string, venda.data?.total_centavos as number);
+    if (divergencia) volta(`erro_nota=${divergencia}`);
+  }
 
   const caminho = `${daNota.organizacao_id}/${daNota.unidade_id}/${daNota.id}/${randomUUID()}.${documento.tipo}`;
   const envio = await supabase.storage.from("notas").upload(caminho, bytes, { contentType: documento.contentType, upsert: false });

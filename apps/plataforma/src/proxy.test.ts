@@ -45,8 +45,9 @@ describe("proxy de sessão", () => {
     expect(confereNoLayout(app)).toBe(false);
   });
 
-  it("não pega as páginas públicas nem a demonstração", () => {
-    for (const caminho of ["/", "/entrar", "/entrar/recuperar", "/demo", "/demo/relatorios", "/saude", "/sair"]) expect(cobre(caminho), caminho).toBe(false);
+  it("não pega as páginas públicas; a demonstração passa pelo portão (27/12)", () => {
+    for (const caminho of ["/", "/entrar", "/entrar/recuperar", "/saude", "/sair"]) expect(cobre(caminho), caminho).toBe(false);
+    for (const caminho of ["/demo", "/demo/relatorios", "/demo/perfil", "/demo/perfil/usar", "/demo/loja/usar"]) expect(cobre(caminho), caminho).toBe(true);
     // ORG-007a: a tela do código já tem sessão (a senha passou) e a renova; a Segurança da conta fica em /conta.
     for (const caminho of ["/entrar/codigo", "/conta/seguranca"]) expect(cobre(caminho), caminho).toBe(true);
   });
@@ -167,6 +168,57 @@ describe("proxy de sessão — conferência do token e log de tempos", () => {
     expect(conferido.data).toBeNull();
     expect(conferido.error?.message).toContain("Invalid JWT signature");
     expect(chamadas).toEqual(["/auth/v1/.well-known/jwks.json"]);
+  });
+
+  // Portão da demonstração (27/12; lib/acesso/portao-da-demo.ts): falha fechada; em homologação só a conta autorizada, logada.
+  describe("portão da demonstração", () => {
+    const naoEncontrada = (r: Response) => r.status === 404 && r.headers.get("cache-control") === "private, no-store";
+    const DEMO = ["/demo", "/demo/perfil", "/demo/perfil/usar?p=dono", "/demo/loja/usar?l=x"];
+
+    it("produção, APP_ENV ausente ou errado, homologação sem UUID e demo desligada: 404 sem cache, sem ir ao Supabase", async () => {
+      const servico = "https://demo-fechada.supabase.invalid";
+      usar(servico);
+      const chamadas = servicoSimulado(servico);
+      for (const ambiente of [
+        { APP_ENV: "producao", ORA_DEMO_USUARIO_ID: USUARIO.id }, { APP_ENV: "", ORA_DEMO_USUARIO_ID: USUARIO.id }, { APP_ENV: "developement" },
+        { APP_ENV: "homologacao" }, { APP_ENV: "development", ORA_DEMO_DESLIGADA: "1" },
+      ]) {
+        vi.unstubAllEnvs();
+        usar(servico);
+        for (const [nome, valor] of Object.entries(ambiente)) vi.stubEnv(nome, valor);
+        for (const caminho of DEMO) expect(naoEncontrada(await proxy(pedido(caminho))), `${JSON.stringify(ambiente)} ${caminho}`).toBe(true);
+      }
+      expect(chamadas).toEqual([]);
+    });
+
+    it("desenvolvimento explícito sem UUID: segue para as fixtures, como antes", async () => {
+      vi.stubEnv("APP_ENV", "development");
+      vi.stubEnv("ORA_DEMO_USUARIO_ID", "");
+      const r = await proxy(pedido("/demo/perfil"));
+      expect(r.headers.get("x-middleware-next")).toBe("1");
+    });
+
+    it("homologação com UUID: a conta autorizada passa sem cache; sem sessão vai para /entrar; outra conta, erro ou sem configuração, 404", async () => {
+      const servico = "https://demo-pessoal.supabase.invalid";
+      usar(servico);
+      vi.stubEnv("APP_ENV", "homologacao");
+      vi.stubEnv("ORA_DEMO_USUARIO_ID", USUARIO.id);
+      servicoSimulado(servico);
+      const cookie = await cookieDeSessao(servico, tokenDeSegredoCompartilhado());
+      for (const caminho of DEMO) expect(seguiuParaATela(await proxy(pedido(caminho, { cookie }))), caminho).toBe(true);
+      const semSessao = await proxy(pedido("/demo/perfil"));
+      expect([semSessao.status, semSessao.headers.get("location"), semSessao.headers.get("cache-control")]).toEqual([307, "/entrar", "private, no-store"]);
+      vi.stubEnv("ORA_DEMO_USUARIO_ID", "11111111-1111-4111-8111-111111111111");
+      for (const caminho of DEMO) expect(naoEncontrada(await proxy(pedido(caminho, { cookie }))), caminho).toBe(true);
+      // O Auth recusa o token: erro na conferência, 404.
+      vi.stubEnv("ORA_DEMO_USUARIO_ID", USUARIO.id);
+      vi.stubGlobal("fetch", async () => Response.json({ message: "token inválido" }, { status: 401 }));
+      expect(naoEncontrada(await proxy(pedido("/demo/perfil", { cookie })))).toBe(true);
+      // Sem a configuração do Supabase não há como conferir: 404.
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
+      expect(naoEncontrada(await proxy(pedido("/demo/perfil", { cookie })))).toBe(true);
+    });
   });
 
   it("token de segredo compartilhado (HS256): a biblioteca pergunta ao Auth em todo pedido", async () => {

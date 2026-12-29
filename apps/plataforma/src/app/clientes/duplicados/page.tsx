@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { ArrowLeft, Combine } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -13,7 +14,7 @@ import { marcarDiferentes, mesclarClientes } from "../acoes";
 export const metadata: Metadata = { title: "Cadastros duplicados" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const OK = { diferentes: "Par marcado como pessoas diferentes; ele sai da lista." } as const;
 type Lado = { id: string; numero: number; nome: string; documento: string | null; telefone: string | null; compras: number; criado_em: string };
 type Par = { motivo: string; a: Lado; b: Lado };

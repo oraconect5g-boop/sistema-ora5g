@@ -23,7 +23,9 @@ export const MOTIVOS_DE_PERDA = {
 } as const;
 export const TIPOS_DE_ATIVIDADE = { ligacao: "Ligação", mensagem: "Mensagem", visita: "Visita", tarefa: "Tarefa" } as const;
 
+export const AVISO_FUNIL_PAUSADO = "A criação de oportunidades, as mudanças de etapa ou próximo passo e a troca de responsável estão pausadas.";
 export const ERROS_DO_CRM = {
+  funil_pausado: AVISO_FUNIL_PAUSADO,
   dados: "Confira os dados digitados.",
   cliente: "Escolha o cliente pela busca (CPF ou telefone completos).",
   origem: "Escolha de onde veio o contato.",
@@ -32,7 +34,7 @@ export const ERROS_DO_CRM = {
   proximo_passo: "Informe o próximo passo e quando (os dois), de hoje até um ano.",
   motivo_perda: "Escolha o motivo da perda; em \"outro\", explique na observação.",
   venda: "A venda precisa estar concluída e ligada ao mesmo cliente.",
-  encerrada: "Oportunidade encerrada: a gerência reabre, com motivo.",
+  encerrada: "Esta oportunidade está encerrada.",
   motivo: "Informe o motivo (de 3 a 200 letras); ele fica no histórico.",
   responsavel: "O responsável precisa atender nesta loja.",
   nota: "Escreva a anotação (de 3 a 500 letras).",

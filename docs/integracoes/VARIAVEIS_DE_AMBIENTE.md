@@ -64,6 +64,14 @@ Tabela prevista: `integration_accounts` (plataforma, loja/conta, status, tokens 
 
 ---
 
+### Conferência e processamento das filas configuradas na Central
+
+O worker do WhatsApp, o de medição e o de marketplaces consultam no Vault apenas os nomes de seus canais. Para cada nome ausente no cofre, leem o ambiente oficial. Se a consulta falhar de forma inesperada, a rodada para antes de consumir a fila. Vínculo por loja, consentimento e verificações de contrato continuam aplicáveis.
+
+Com `--conferir`, o executável avalia a configuração e termina antes de consumir qualquer fila. Quando um canal usa o Vault, a execução exige `--processar=CANAL` para aquele canal. Os nomes aceitos são `whatsapp`, `google`, `meta`, `mercado_livre`, `shopee` e `tiktok_shop` nos respectivos workers. Um canal configurado exclusivamente pelo ambiente conserva o comportamento de sua chamada anterior. Para apenas conferir, use sempre `--conferir`. Agendamento ou envio depende de autorização específica.
+
+Uma fila com configuração válida vinda da Central que aguarda liberação escreve `FILA_PAUSADA_CENTRAL` no stderr, com o nome do canal e o motivo. A pausa é intencional e preserva a saída 0. A conferência explícita e os canais fora da seleção não emitem esse alerta. Uma falha inesperada do cofre interrompe a rodada destes três workers com saída 1. Ora Connect e pagamentos mantêm o comportamento definido no ADR-026, com aviso e leitura do ambiente caso o cofre fique indisponível.
+
 ## 4. Ordem de ativação sugerida (alinhada ao plano de 6 meses)
 
 | Mês | Credenciais necessárias |

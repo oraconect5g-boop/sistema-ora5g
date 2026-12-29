@@ -301,6 +301,59 @@ describe("duas conexões ao mesmo tempo no PostgreSQL 17", () => {
     expect(await contar("select count(*) as n from public.connect_operacoes where situacao = 'enviando'")).toBe(2);
   });
 
+  it("P0 J10 (27/12): a confirmação tardia em voo e a nova recarga do mesmo serviço pago ao mesmo tempo: a nova espera e recebe OR013", async () => {
+    // Preparo independente da ordem dos outros testes: habilitação e plano garantidos; o caixa da Ana na loja A conferido.
+    await admin.query(`insert into public.connect_habilitacoes (organizacao_id, tipo, habilitada, evidencia)
+      select $1, 'recarga', true, 'Teste de concorrência (fictício)'
+      where not exists (select 1 from public.connect_habilitacoes h where h.organizacao_id = $1 and h.tipo = 'recarga')`, [ids.organizacao]);
+    expect(await contar("select count(*) as n from public.connect_habilitacoes where organizacao_id = $1 and tipo = 'recarga' and habilitada", [ids.organizacao])).toBe(1);
+    await admin.query("select public.connect_worker_atualizar_referencias($1, 'plano', '[{\"codigo\":\"99999\",\"nome\":\"7 GB\",\"valor_centavos\":4490}]'::jsonb)", [ids.organizacao]);
+    await admin.query(`insert into public.precos (organizacao_id, variante_id, unidade_id, valor_centavos, inicio, origem)
+      select $1, $2, null, 4990, now() - interval '1 day', 'manual'
+      where not exists (select 1 from public.precos p where p.organizacao_id = $1 and p.variante_id = $2 and p.unidade_id is null)`, [ids.organizacao, cat.recarga]);
+    const ana = await sessaoNaLoja(ids.vendedorA, ids.lojaA);
+    const dono = await sessaoNaLoja(ids.dono, ids.lojaA);
+    const caixaDaAna = async () => (await admin.query<{ chave_abertura: string; fundo_centavos: string }>(
+      "select chave_abertura, fundo_centavos from public.caixas where operador_id = $1 and unidade_id = $2 and situacao = 'aberto'", [ids.vendedorA, ids.lojaA])).rows;
+    const existente = await caixaDaAna();
+    if (existente.length === 0) {
+      // Rodado sozinho: abre com o fundo de R$ 100 (S3a) e confere.
+      await confirmada(ana, "select public.abrir_caixa(10000, 'conc:tardia:caixa') as v", []);
+      expect((await caixaDaAna()).map((c) => [c.chave_abertura, Number(c.fundo_centavos)])).toEqual([["conc:tardia:caixa", 10_000]]);
+    } else {
+      // Na bateria inteira: é o caixa que um teste anterior abriu (a rede de teste não exige o fundo; cenario.ts), e é um só.
+      expect(existente).toHaveLength(1);
+      expect([["conc:caixa:1", 0], [`conc:83:caixa:${ids.vendedorA}`, 50_000]]).toContainEqual(existente.map((c) => [c.chave_abertura, Number(c.fundo_centavos)])[0]);
+    }
+    const venda = await confirmada<string>(ana, "select public.criar_venda('conc:tardia:venda') as v", []);
+    const item = await confirmada<string>(ana, "select public.adicionar_item($1, $2, null, 1, 'conc:tardia:item') as v", [venda, cat.recarga]);
+    await confirmada(ana, "select public.concluir_venda($1, '[{\"meio\":\"dinheiro\",\"valor\":4990}]'::jsonb, '{}'::jsonb, 'conc:tardia:concluir') as v", [venda]);
+    const pedido = (k: string) => [JSON.stringify({ linha: "51988880027", plano: 99999, metodo: "LINK", venda_item: item }), k];
+    const REGISTRAR = "select public.connect_registrar('recarga', $1::jsonb, $2) as v";
+    const op = await confirmada<string>(ana, REGISTRAR, pedido("conc:tardia:op:1"));
+    // O worker reivindica até achar ESTA operação (outras fictícias da fila podem vir junto).
+    const reivindicadas = (await admin.query<{ operacao_id: string }>("select operacao_id from public.connect_worker_reivindicar_envios($1, '{recarga}'::text[], 100)", [ids.organizacao])).rows.map((r) => r.operacao_id);
+    expect(reivindicadas).toContain(op);
+    const uuid = "aaaaaaaa-0000-4000-8000-0000000c0027";
+    await admin.query("select public.connect_worker_registrar_envio($1, $2::jsonb)", [op, JSON.stringify(
+      { resultado: "aceita", status_http: 200, id_externo: "9027", uuid, link_pagamento: "https://pagamento.exemplo.invalid/9027" })]);
+    await confirmada(dono, "select public.connect_encerrar_recarga_nao_paga($1, 'Conferi no painel da Nogle: não foi pago') as v", [op]);
+    expect(await contar("select count(*) as n from public.connect_operacoes where id = $1 and situacao = 'cancelada' and venda_item_id = $2", [op, item])).toBe(1);
+
+    // A disputa real: o worker grava o alerta (FOR UPDATE, sem confirmar); a nova recarga do mesmo serviço espera e vê o alerta.
+    await a.query("begin");
+    await a.query("set local role service_role");
+    await abrir(b, ana);
+    const final = await disputa(
+      () => a.query("select public.connect_worker_registrar_consulta($1, $2::jsonb)", [op, JSON.stringify({ evidencia: "confirmada", dados: { uuid, data_pagamento: "2026-12-07" } })]),
+      () => valor(b, REGISTRAR, pedido("conc:tardia:op:2")),
+    );
+    expect(final).toEqual({ erro: "OR013" });
+    expect(await contar("select count(*) as n from public.connect_operacoes where venda_item_id = $1", [item])).toBe(1);
+    expect(await contar("select count(*) as n from public.connect_operacoes where id = $1 and situacao = 'cancelada' and evidencia->>'conferencia_tardia' = 'true'", [op])).toBe(1);
+    expect(await contar("select count(*) as n from public.connect_producao where operacao_id = $1", [op])).toBe(0);
+  });
+
   it("duas pessoas ativando o mesmo chip vendido ao mesmo tempo: uma registra, a outra recebe OR013 (ADR-005)", async () => {
     const iccid = comDigitoLuhn("895510000000000777");
     const chip = await valor<string>(admin, "select privado.registrar_item_serializado($1, $2, null, null, $3, 'entrada_compra', $4) as v", [ids.lojaA, cat.chip, iccid, "conc:chip:entrada"]);
@@ -646,6 +699,55 @@ describe("duas conexões ao mesmo tempo no PostgreSQL 17", () => {
     expect(await contar("select count(*) as n from public.auditoria where acao = 'estoque.item_reentrada' and alvo_id = $1", [item])).toBe(1);
     expect(await contar("select count(*) as n from public.entradas_estoque where chave = 'conc:r1:reentrada:2'")).toBe(0);
     expect(await divergencias()).toEqual([]);
+  });
+
+  it("S2: a mesma compra com duas chaves ao mesmo tempo: uma entra, a outra espera a trava e recebe OR060; outra loja e outro fornecedor entram", async () => {
+    const dono = await sessaoNaLoja(ids.dono, ids.lojaA);
+    const forn = async (nome: string) => valor<string>(admin, "insert into public.fornecedores (organizacao_id, nome, criado_por) values ($1, $2, $3) returning id as v", [ids.organizacao, nome, ids.dono]);
+    const f1 = await forn("Fornecedor S2 Um");
+    const f2 = await forn("Fornecedor S2 Dois");
+    const COMPRA = "select public.estoque_registrar_entrada($1, 'compra', $2, 'NF S2-1', $3::jsonb, $4, 'Compra fictícia') as v";
+    const capas = JSON.stringify([{ variante: cat.capa, quantidade: 5, custo: 1_234 }]);
+    const antes = (await saldo(ids.lojaA, cat.capa))?.quantidade ?? 0;
+    const livro = () => contar("select count(*) as n from public.estoque_movimentos where unidade_id = $1 and variante_id = $2", [ids.lojaA, cat.capa]);
+    const livroAntes = await livro();
+
+    await abrir(a, dono);
+    await abrir(b, dono);
+    let recibo: { id: string; repetida: boolean } | undefined;
+    const final = await disputa(
+      async () => { recibo = await valor(a, COMPRA, [ids.lojaA, f1, capas, "conc:s2:1"]); },
+      () => valor(b, COMPRA, [ids.lojaA, f1, capas, "conc:s2:2"]),
+    );
+    expect(recibo?.repetida).toBe(false);
+    expect(final).toEqual({ erro: "OR060" });
+    expect(await contar("select count(*) as n from public.entradas_estoque where documento = 'NF S2-1' and unidade_id = $1", [ids.lojaA])).toBe(1);
+    expect(await contar("select count(*) as n from public.entradas_estoque where chave = 'conc:s2:2'")).toBe(0);
+    expect((await saldo(ids.lojaA, cat.capa))?.quantidade).toBe(antes + 5);
+    expect(await livro()).toBe(livroAntes + 1);
+    expect(await contar("select count(*) as n from public.custos where variante_id = $1 and valor_centavos = 1234 and origem = 'entrada'", [cat.capa])).toBe(1);
+
+    // Mesmo documento e itens em outra loja, ou de outro fornecedor: outra compra, entra.
+    await confirmada(await sessaoNaLoja(ids.dono, ids.lojaB), COMPRA, [ids.lojaB, f1, capas, "conc:s2:3"]);
+    await confirmada(dono, COMPRA, [ids.lojaA, f2, capas, "conc:s2:4"]);
+    expect((await saldo(ids.lojaA, cat.capa))?.quantidade).toBe(antes + 10);
+    expect(await contar("select count(*) as n from public.entradas_estoque where documento = 'NF S2-1'")).toBe(3);
+    expect(await divergencias()).toEqual([]);
+  });
+
+  it("S3: duas transferências da carteira Mercado Pago ao mesmo tempo, cada uma cabendo no saldo sozinha: uma passa, a outra espera e recebe OR061", async () => {
+    const dono = await sessaoNaLoja(ids.dono, ids.lojaA);
+    const REGISTRAR = "select public.carteira_registrar('mercado_pago', $1, $2, $3, '2026-12-22'::date, 'Conferido no app do Mercado Pago') as v";
+    await confirmada(dono, REGISTRAR, ["liberacao", 10_000, "conc:s3:lib"]);
+    await abrir(a, dono);
+    await abrir(b, dono);
+    const final = await disputa(
+      () => a.query(REGISTRAR, ["transferencia_banco", 8_000, "conc:s3:trf:1"]),
+      () => valor(b, REGISTRAR, ["transferencia_banco", 8_000, "conc:s3:trf:2"]),
+    );
+    expect(final).toEqual({ erro: "OR061" });
+    expect(await contar("select count(*) as n from public.carteira_movimentos where referencia like 'conc:s3:%'")).toBe(2);
+    expect(await confirmada(dono, "select public.carteira_saldo('mercado_pago') as v", [])).toMatchObject({ liberado: 10_000, transferido: 8_000, saldo: 2_000 });
   });
 });
 

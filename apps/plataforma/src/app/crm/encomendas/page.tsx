@@ -29,6 +29,7 @@ export default async function Encomendas({searchParams}: {searchParams: Promise<
   const aviso = chaveDoCatalogo(avisos, params.aviso);
   const cliente = textoDoParametro(params.cliente);
   const pagina = Math.max(0, Math.min(10000, Number.parseInt(textoDoParametro(params.pagina) ?? "", 10) || 0));
+  const contexto = ehUuid(cliente) ? "&cliente=" + cliente : "";
   const sessao = await obterSessao({ exigirLoja: true });
   if (!permite(sessao, "crm.atender") || !permite(sessao, "cliente.buscar"))
     return <MoldeReal sessao={sessao}><TituloPagina titulo="Encomendas"/><Aviso tom="aviso">Seu perfil não consulta encomendas.</Aviso></MoldeReal>;
@@ -72,8 +73,8 @@ export default async function Encomendas({searchParams}: {searchParams: Promise<
           </form>
         </details>
       </Cartao>)}
-      {pagina > 0 && <BotaoLink href={"/crm/encomendas?pagina="+(pagina-1)}>Anterior</BotaoLink>}
-      {data.length > 30 && pagina < 10000 && <BotaoLink href={"/crm/encomendas?pagina="+(pagina+1)}>Próxima</BotaoLink>}
+      {pagina > 0 && <BotaoLink href={`/crm/encomendas?pagina=${pagina - 1}${contexto}`}>Anterior</BotaoLink>}
+      {data.length > 30 && pagina < 10000 && <BotaoLink href={`/crm/encomendas?pagina=${pagina + 1}${contexto}`}>Próxima</BotaoLink>}
     </>}
   </MoldeReal>;
 }

@@ -1,4 +1,5 @@
-import { PILOTO } from "../../lib/caixa/fundo";
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
+import { ROTULO_DO_FUNDO } from "../../lib/caixa/fundo";
 import { randomUUID } from "node:crypto";
 
 import { CreditCard, QrCode, ScanLine, ShoppingCart, Wallet } from "lucide-react";
@@ -15,14 +16,15 @@ import { MoldeReal } from "../../componentes/MoldeReal";
 import { QrCode as QrCodeDoLink } from "../../componentes/QrCode";
 import { Aviso, Botao, BotaoLink, Cartao, classeBotao, Selo, TituloPagina } from "../../componentes/ui";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
-import { resumoDoCaixa } from "../../lib/caixa/resumo";
-import { horaDoPedido, lerSaidas } from "../../lib/caixa/saidas";
+import { lerResumoDoCaixa } from "../../lib/caixa/resumo";
+import { contarSaidasPendentes, horaDoPedido } from "../../lib/caixa/saidas";
 import { centavosDoBanco } from "../../lib/dinheiro";
 import { agora, brl } from "../../lib/formato";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 import { avisoDaReservaAtendida } from "../../lib/loja/reserva";
 import { soltarReservasDoSiteVencidas } from "../../lib/loja/reservas-vencidas";
 import { buscarNoCatalogo, filtroDoIdentificador, identificadorDigitado, termoDaBusca } from "../../lib/catalogo/busca";
+import { fotosDasVariantes } from "../../lib/catalogo/foto-da-variante";
 import { lerRestoDaRede } from "../../lib/estoque/rede";
 import { consultarTelaDoPdv } from "../../lib/vendas/pdv-tela";
 import { cartaoEspera, lerCartaoDaVenda, SITUACOES_DO_CARTAO, somasDoCartao } from "../../lib/vendas/cartao-asaas";
@@ -41,7 +43,7 @@ import { FormasDePagamento } from "./FormasDePagamento";
 export const metadata: Metadata = { title: "Vender" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const FISICOS = new Set(["aparelho", "chip", "acessorio"]);
 const final = (texto: string | null) => (texto ? `•••• ${texto.slice(-6)}` : "");
 // O link de pagamento não existe no PDV: "a compra online é que tem link de pagamento" (o proprietário, 18/11). PAY-015a: o
@@ -107,15 +109,13 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   ]);
   const { caixa, venda, itens, terminais } = tela;
   // T3c (ORA-PAY-006): fechar o caixa sem sair do Vender. Só com fechar=1 (o link "Fechar o caixa") e o caixa aberto, uma ida a
-  // mais, como no /caixa: os lançamentos do caixa (o dinheiro esperado na gaveta) e os pedidos de saída dele. Sem isso, as idas
+  // mais, como no /caixa: os lançamentos do caixa (o dinheiro esperado na gaveta) e o total de saídas pendentes dele. Sem isso, as idas
   // do Vender não mudam (VEL-a).
   const caixaAFechar = textoDoParametro(parametros.fechar) === "1" ? caixa : null;
-  const [movimentosDoCaixa, saidasDoCaixa] = caixaAFechar
-    ? await Promise.all([supabase.from("caixa_movimentos").select("meio, valor_centavos").eq("caixa_id", caixaAFechar.id), lerSaidas(supabase, { caixa: caixaAFechar.id })])
+  const [resumoDoFechamento, saidasPendentes] = caixaAFechar
+    ? await Promise.all([lerResumoDoCaixa(supabase, caixaAFechar.id), contarSaidasPendentes(supabase, caixaAFechar.id)])
     : [null, null];
-  if (movimentosDoCaixa?.error) throw new FalhaDoServico("caixa_detalhes");
-  const naGaveta = movimentosDoCaixa ? resumoDoCaixa(movimentosDoCaixa.data ?? []).naGaveta : undefined;
-  const saidasPendentes = saidasDoCaixa?.estado === "ok" ? saidasDoCaixa.dados.filter((s) => s.situacao === "pendente").length : 0;
+  const naGaveta = resumoDoFechamento?.naGaveta;
 
   // A busca só aparece dentro da venda aberta: sem venda, não há resultado a mostrar nem o que ler.
   const procurar = venda !== null && busca !== "";
@@ -153,7 +153,11 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   const [saldos, disponiveis, fotos, precosLidos, restoDaRede] = await Promise.all([
     resultados.length ? supabase.from("estoque_saldos").select("variante_id, quantidade, reservado").eq("unidade_id", unidade).in("variante_id", resultados) : Promise.resolve({ data: [], error: null }),
     variantesDoCatalogo.length ? supabase.from("itens_serializados").select("id, variante_id, imei, iccid").eq("unidade_id", unidade).eq("situacao", "disponivel").eq("em_estoque", true).in("variante_id", variantesDoCatalogo.map((v) => v.id)).limit(40) : Promise.resolve({ data: [], error: null }),
-    produtoIds.length ? supabase.from("fotos_produto").select("produto_id, variante_id, caminho, ilustracao").in("produto_id", produtoIds).is("substituida_em", null) : Promise.resolve({ data: [], error: null }),
+    // Só os escopos exibidos: muitas cores irmãs poderiam cortar a foto certa no teto da API.
+    produtoIds.length ? supabase.from("fotos_produto").select("produto_id, variante_id, caminho, ilustracao")
+      .in("produto_id", produtoIds).is("substituida_em", null)
+      .or(["variante_id.is.null", ...variantes.map((v) => `variante_id.eq.${v.id}`)].join(","))
+      : Promise.resolve({ data: [], error: null }),
     resultados.length ? supabase.rpc("precos_vigentes", { p_variantes: resultados, p_unidade: unidade }) : Promise.resolve({ data: [], error: null }),
     fisicos.length ? lerRestoDaRede(supabase, fisicos, unidade) : Promise.resolve(null),
   ]);
@@ -163,14 +167,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   if (precosLidos.error) throw new FalhaDoServico("precos");
   const precos = new Map<string, number | null>((precosLidos.data ?? []).map((p) => [p.variante_id, centavosDoBanco(p.preco_centavos)]));
   // 4ª ida, só com foto: o endereço assinado de cada foto (o depósito das fotos é fechado).
-  const assinadas = fotos.data.length ? await supabase.storage.from("produtos").createSignedUrls(fotos.data.map((f) => f.caminho), 3600) : { data: [], error: null };
-  const urlDe = new Map((assinadas.data ?? []).map((a) => [a.path, a.error ? null : a.signedUrl]));
-
-  const fotoDaVariante = (id: string) => {
-    const v = variante(id);
-    const f = fotos.data.find((x) => x.variante_id === id) ?? fotos.data.find((x) => x.produto_id === v?.produto_id && x.variante_id === null);
-    return { url: f ? (urlDe.get(f.caminho) ?? null) : null, ilustracao: f?.ilustracao ?? false };
-  };
+  const fotoDaVariante = await fotosDasVariantes(supabase, variantes, fotos.data);
   const livre = (id: string) => {
     const s = (saldos.data ?? []).find((x) => x.variante_id === id);
     return s ? centavosDoBanco(s.quantidade) - centavosDoBanco(s.reservado) : 0;
@@ -230,7 +227,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
         <Cartao titulo="Abra o seu caixa" subtitulo="Sem caixa aberto, a venda não é concluída." icone={Wallet}>
           <form action={abrirCaixa} className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="chave" value={randomUUID()} />
-            <label className="text-sm font-medium">{unidade === PILOTO ? "Confira e digite o fundo fixo de R$ 100,00" : "Fundo de troco (R$)"}<input name="fundo" inputMode="decimal" required defaultValue={unidade === PILOTO ? "" : "0,00"} className={campo} /></label>
+            <label className="text-sm font-medium">{ROTULO_DO_FUNDO}<input name="fundo" inputMode="decimal" required className={campo} /></label>
             <Botao type="submit" enquanto="Abrindo o caixa…">Abrir caixa</Botao>
           </form>
         </Cartao>
@@ -279,13 +276,13 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                 if (!v) return null;
                 const tipo = tipoDe(id);
                 const preco = precos.get(id);
-                const foto = fotoDaVariante(id);
+                const foto = fotoDaVariante(v);
                 const itensDoNumero = porNumero.data.filter((i) => i.variante_id === id);
                 const itensLivres = itensDoNumero.length ? itensDoNumero.filter((i) => i.situacao === "disponivel") : (disponiveis.data ?? []).filter((i) => i.variante_id === id).slice(0, 6);
                 const naRede = FISICOS.has(tipo) ? restoDaRede?.get(id) : undefined;
                 return (
                   <li key={id} className="flex gap-3 rounded-xl border border-borda p-3">
-                    <FotoAmpliavel url={foto.url} rotulo={`${v.nome} (${v.sku})`} ilustracao={foto.ilustracao} />
+                    <FotoAmpliavel {...foto} rotulo={`${v.nome} (${v.sku})`} />
                     <div className="min-w-0 flex-1 text-sm">
                       <p className="font-semibold">{v.nome}</p>
                       <p className="numeros text-xs text-suave">{v.sku} · {preco === null || preco === undefined ? "sem preço nesta loja" : brl(preco)}{FISICOS.has(tipo) ? ` · ${livre(id)} livre(s) aqui` : ""}{naRede ? ` · ${naRede.total} no resto da rede` : ""}</p>
@@ -345,7 +342,14 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                         <span className="numeros text-right font-semibold">{brl(linha - desconto)}{desconto > 0 && <span className="block text-xs font-normal text-suave">desconto {brl(desconto)}</span>}</span>
                       </div>
                       {i.pago_pelo_site ? (
-                        <p className="text-xs text-suave">Pago pelo site: sai pelo preço pago, sem desconto, e não sai da venda.</p>
+                        <div className="space-y-2">
+                          <p className="text-xs text-suave">Pago pelo site: sai pelo preço pago, sem desconto, e não sai da venda.</p>
+                          {/* J05 (27/12): o rascunho antigo com desconto só pode zerá-lo (o banco recusa desconto novo). */}
+                          {desconto > 0 && (
+                            <form action={aplicarDesconto}><input type="hidden" name="item" value={i.id} /><input type="hidden" name="desconto" value="0" />
+                              <Botao type="submit" tamanho="sm" variante="secundario" enquanto="Retirando…">Retirar desconto</Botao></form>
+                          )}
+                        </div>
                       ) : (
                       <div className="flex flex-wrap items-end gap-2">
                         <form action={aplicarDesconto} className="flex items-end gap-2">
@@ -359,7 +363,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                         {aprovacao === "negada" && <Selo tom="perigo" ponto>desconto negado</Selo>}
                       </div>
                       )}
-                      {desconto > 0 && aprovacao !== "pendente" && aprovacao !== "aprovada" && (
+                      {!i.pago_pelo_site && desconto > 0 && aprovacao !== "pendente" && aprovacao !== "aprovada" && (
                         <details><summary className="cursor-pointer text-xs font-semibold text-acao">Pedir aprovação deste desconto</summary>
                           <form action={pedirAprovacao} className="mt-2 flex flex-wrap items-end gap-2">
                             <input type="hidden" name="item" value={i.id} />
@@ -424,6 +428,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                             </div>
                           )}
                           {p.situacao === "criando" && <p className="mt-1 text-xs text-suave">O servidor está gerando o QR Code na Asaas: ele aparece aqui em alguns segundos.</p>}
+                          {p.situacao === "cancelando" && <p className="mt-1 text-xs">Cancelando na Asaas: até a exclusão ser confirmada o cliente ainda pode pagar este QR, então o valor dele não entra num QR ou link novo. Se for pago, entra como pago.</p>}
                           {p.situacao === "falhou" && p.ultima_falha && <p className="mt-1 text-xs">{p.ultima_falha}</p>}
                           {p.divergencia && <p className="mt-1 text-xs text-perigo">{p.divergencia}</p>}
                           {(p.situacao === "criando" || p.situacao === "aguardando") && (
@@ -481,6 +486,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                             </div>
                           )}
                           {c.situacao === "criando" && <p className="mt-1 text-xs text-suave">O servidor está gerando o link na Asaas: o QR Code aparece aqui em alguns segundos.</p>}
+                          {c.situacao === "cancelando" && <p className="mt-1 text-xs">Cancelando na Asaas: até a desativação ser confirmada o cliente ainda pode pagar este link, então o valor dele não entra num QR ou link novo. Se for pago, entra como pago.</p>}
                           {c.situacao === "falhou" && c.ultima_falha && <p className="mt-1 text-xs">{c.ultima_falha}</p>}
                           {c.divergencia && <p className="mt-1 text-xs text-perigo">{c.divergencia}</p>}
                           {(c.situacao === "criando" || c.situacao === "aguardando") && (

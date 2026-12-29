@@ -3,7 +3,7 @@
 // de verdade está em ponta-a-ponta.test.ts. Assinaturas FICTÍCIAS.
 import { describe, expect, it } from "vitest";
 
-import type { AssinaturaDaAsaas, CobrancaDaAssinatura, CobrancaDeCartao, ResultadoDoLink } from "./asaas.ts";
+import { MOTIVO_DA_PROCURA, type AssinaturaDaAsaas, type CobrancaDaAssinatura, type CobrancaDeCartao, type LinkDaAsaas, type ResultadoDoLink } from "./asaas.ts";
 import { assinaturaDoLink, consultaDaAssinatura, rodadaDasAssinaturas, type AsaasDasAssinaturas, type AssinaturaAConferir, type AssinaturaACriar,
   type BancoDasAssinaturas } from "./assinaturas.ts";
 
@@ -15,7 +15,7 @@ const doCartao = (link: string, assinatura: string | null): CobrancaDeCartao =>
 
 function simulados(p: { aCriar?: AssinaturaACriar[]; criar?: ResultadoDoLink[]; aConferir?: AssinaturaAConferir[]; cartao?: (CobrancaDeCartao[] | "falha")[];
   assinaturas?: (AssinaturaDaAsaas | null | "falha")[]; cobrancas?: (CobrancaDaAssinatura[] | "falha")[]; resultados?: string[];
-  aCancelar?: { id: string; assinatura_id: string | null; link_id: string | null }[] }) {
+  aCancelar?: { id: string; assinatura_id: string | null; link_id: string | null }[]; achado?: (LinkDaAsaas | null | "falha" | "ambiguo")[] }) {
   const chamadas: unknown[][] = [];
   const banco: BancoDasAssinaturas = {
     assinaturasACriar: async () => p.aCriar ?? [],
@@ -28,7 +28,7 @@ function simulados(p: { aCriar?: AssinaturaACriar[]; criar?: ResultadoDoLink[]; 
   };
   const asaas: AsaasDasAssinaturas = {
     criarLinkRecorrente: async (q) => { chamadas.push(["criarLink", q.ciclo, q.valorCentavos]); return p.criar?.shift() ?? { tipo: "falha", motivo: "sem conexão" }; },
-    procurarLink: async (r) => { chamadas.push(["procurar", r]); return null; },
+    procurarLink: async (r) => { chamadas.push(["procurar", r]); return p.achado?.length ? (p.achado.shift() as LinkDaAsaas | null | "falha" | "ambiguo") : null; },
     cobrancasDeCartaoDesde: async (dia) => { chamadas.push(["cartao", dia]); return p.cartao?.shift() ?? "falha"; },
     // A fila pode trazer null (a Asaas não conhece a assinatura): o "??" o trocaria por "falha".
     assinatura: async (id) => { chamadas.push(["assinatura", id]); return p.assinaturas?.length ? (p.assinaturas.shift() as AssinaturaDaAsaas | null | "falha") : "falha"; },
@@ -60,6 +60,22 @@ describe("a assinatura no cartão no worker (PAY-015c)", () => {
       criar: [{ tipo: "criado", link: { id: "lnk_1", url: "https://sandbox.asaas.invalid/c/lnk_1" } }, { tipo: "recusado", motivo: "a Asaas respondeu 400" }] });
     expect(await rodadaDasAssinaturas(s.banco, s.asaas)).toMatchObject({ links_criados: 1, falhas: 1 });
     expect(s.chamadas).toEqual([["criarLink", "MONTHLY", 5_490], ["registrar", "a1", "lnk_1"], ["criarLink", "YEARLY", 2_990], ["falhou", "a2", "a Asaas respondeu 400", true]]);
+  });
+
+  it("P0: da segunda tentativa, procura antes: achado reutiliza; ambíguo ou incompleto volta para a fila sem POST; ausência provada cria", async () => {
+    const item = (id: string) => ({ id, numero: 3, descricao: "Plano 10 GB", valor_centavos: 5_490, ciclo: "MONTHLY" as const, tentativa: 2, validade_segundos: 259_200 });
+    const s = simulados({
+      aCriar: [item("a1"), item("a2"), item("a3"), item("a4")],
+      achado: [{ id: "lnk_achado", url: "https://sandbox.asaas.invalid/c/lnk_achado" }, "ambiguo", "falha", null],
+      criar: [{ tipo: "criado", link: { id: "lnk_novo", url: "https://sandbox.asaas.invalid/c/lnk_novo" } }],
+    });
+    expect(await rodadaDasAssinaturas(s.banco, s.asaas)).toMatchObject({ links_criados: 2, falhas: 2 });
+    expect(s.chamadas).toEqual([
+      ["procurar", "a1"], ["registrar", "a1", "lnk_achado"],
+      ["procurar", "a2"], ["falhou", "a2", MOTIVO_DA_PROCURA.ambiguo, false],
+      ["procurar", "a3"], ["falhou", "a3", MOTIVO_DA_PROCURA.falha, false],
+      ["procurar", "a4"], ["criarLink", "MONTHLY", 5_490], ["registrar", "a4", "lnk_novo"],
+    ]);
   });
 
   it("conferir: a que espera o cartão pela cobrança do link (uma leitura); a que tem o id pela assinatura e as cobranças; a que sumiu, removida; sem resposta, nada", async () => {

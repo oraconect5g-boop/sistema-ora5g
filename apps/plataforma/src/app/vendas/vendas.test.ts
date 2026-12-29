@@ -14,6 +14,11 @@ const cenario = vi.hoisted(() => ({
   /** Achado 18 (06/12): o que a nomes_da_equipe devolve (null: o banco sem a função; o nome vem do perfil) e o que a tela leu. */
   equipe: null as { id: string; nome: string }[] | null,
   lidas: [] as string[],
+  /** O max_rows do PostgREST: corta cada resposta sem erro (null: sem teto). */
+  teto: null as number | null,
+  /** As faixas (range) pedidas às vendas, e a página (0, 1, ...) que volta com erro. */
+  faixas: [] as [number, number][],
+  falhaNaFaixa: null as number | null,
 }));
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
@@ -37,15 +42,28 @@ class Consulta {
   is(coluna: string, valor: unknown) { this.linhas = this.linhas.filter((l) => (l[coluna] ?? null) === valor); return this; }
   or() { return this; }
   gte() { return this; }
+  ordens: [string, number][] = [];
+  erro: { code: string; message: string } | null = null;
   order(coluna: string, opcoes?: { ascending?: boolean }) {
-    const sinal = opcoes?.ascending === false ? -1 : 1;
-    this.linhas.sort((a, b) => (Number(a[coluna]) - Number(b[coluna])) * sinal);
+    this.ordens.push([coluna, opcoes?.ascending === false ? -1 : 1]);
+    const comparar = (x: unknown, y: unknown) => typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
+    this.linhas.sort((a, b) => {
+      for (const [c, sinal] of this.ordens) { const d = comparar(a[c], b[c]) * sinal; if (d !== 0) return d; }
+      return 0;
+    });
     return this;
   }
   limit(n: number) { this.linhas = this.linhas.slice(0, n); return this; }
+  range(de: number, ate: number) {
+    cenario.faixas.push([de, ate]);
+    if (cenario.falhaNaFaixa === cenario.faixas.length - 1) this.erro = { code: "57014", message: "falha simulada" };
+    this.linhas = this.linhas.slice(de, ate + 1);
+    return this;
+  }
   maybeSingle() { return Promise.resolve({ data: this.linhas[0] ?? null, error: null }); }
-  then(resolver: (r: { data: Record<string, unknown>[] | null; count: number; error: null }) => unknown) {
-    return Promise.resolve({ data: this.cabeca ? null : this.linhas, count: this.linhas.length, error: null }).then(resolver);
+  then(resolver: (r: { data: Record<string, unknown>[] | null; count: number; error: { code: string; message: string } | null }) => unknown) {
+    const linhas = cenario.teto === null ? this.linhas : this.linhas.slice(0, cenario.teto);
+    return Promise.resolve(this.erro ? { data: null, count: 0, error: this.erro } : { data: this.cabeca ? null : linhas, count: linhas.length, error: null }).then(resolver);
   }
 }
 const EU = "00000000-0000-4000-8000-0000000000aa";
@@ -145,6 +163,9 @@ beforeEach(() => {
   cenario.rankingFalha = false;
   cenario.equipe = null;
   cenario.lidas = [];
+  cenario.teto = null;
+  cenario.faixas = [];
+  cenario.falhaNaFaixa = null;
 });
 
 describe("lista real de vendas", () => {
@@ -256,6 +277,57 @@ describe("lista real de vendas", () => {
     const busca = await telaDeVendas({ numero: "2" });
     expect(busca).toContain("Nº 2");
     expect(busca).not.toContain("Nº 4");
+  });
+});
+
+describe("/vendas: o resumo lido em páginas abaixo do teto da API", () => {
+  const muitas = (n: number, vendedor = EU, loja = LOJA) =>
+    Array.from({ length: n }, (_, i) => ({ ...venda(i + 1, vendedor, "concluida", 100), unidade_id: loja }));
+  const linksDaLista = async () => (await enderecosDaTela()).filter((h) => /^\/vendas\/[0-9a-f-]{36}$/.test(h)).length;
+  beforeEach(() => { cenario.permissoes = new Set(); });
+
+  it("teto de 1.000 e 1.201 vendas: o resumo soma todas, em faixas de 500; a lista segue com 100; sem aviso", async () => {
+    cenario.teto = 1_000;
+    cenario.tabelas.vendas = muitas(1_201);
+    const tela = await telaDeVendas();
+    expect(tela).toContain("Vendas concluídas 1.201");
+    expect(tela).toContain("R$ 1.201,00");
+    expect(tela).not.toContain("O resumo considera as primeiras");
+    expect(cenario.faixas).toEqual([[0, 499], [500, 999], [1_000, 1_499], [1_201, 1_700]]);
+    cenario.faixas = [];
+    expect(await linksDaLista()).toBe(100);
+  });
+
+  it("teto menor que a página (300): avança pelo que veio e soma as 1.201", async () => {
+    cenario.teto = 300;
+    cenario.tabelas.vendas = muitas(1_201);
+    expect(await telaDeVendas()).toContain("Vendas concluídas 1.201");
+    expect(cenario.faixas.slice(0, 3)).toEqual([[0, 499], [300, 799], [600, 1_099]]);
+  });
+
+  it("5.001 vendas: o resumo das primeiras 5.000 vem com o aviso de que há mais", async () => {
+    cenario.teto = 1_000;
+    cenario.tabelas.vendas = muitas(5_001);
+    const tela = await telaDeVendas();
+    expect(tela).toContain("Vendas concluídas 5.000");
+    expect(tela).toContain("O resumo considera as primeiras 5000 vendas do período: escolha um período menor.");
+  });
+
+  it("uma página do meio com erro: a tela falha inteira, sem total parcial", async () => {
+    cenario.teto = 1_000;
+    cenario.tabelas.vendas = muitas(1_201);
+    cenario.falhaNaFaixa = 1;
+    await expect(telaDeVendas()).rejects.toThrow();
+  });
+
+  it("o escopo segue: o vendedor só as dele, e nada de outra loja", async () => {
+    cenario.teto = 1_000;
+    const OUTRA_LOJA = "00000000-0000-4000-8000-0000000000dd";
+    cenario.tabelas.vendas = [...muitas(600), ...muitas(700, COLEGA).map((v) => ({ ...v, numero: v.numero + 600, id: `${v.id}b` })),
+      ...muitas(50, EU, OUTRA_LOJA).map((v) => ({ ...v, numero: v.numero + 2_000, id: `${v.id}c` }))];
+    expect(await telaDeVendas()).toContain("Vendas concluídas 600");
+    cenario.permissoes = new Set(["venda.ver_unidade"]);
+    expect(await telaDeVendas()).toContain("Vendas concluídas 1.300");
   });
 });
 

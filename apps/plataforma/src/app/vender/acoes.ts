@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { redirect } from "next/navigation";
 
-import { PILOTO } from "../../lib/caixa/fundo";
+import { fundoFixoDaLoja } from "../../lib/caixa/fundo";
 import { ehUuid } from "../../lib/acesso/regras";
 import { obterSessao } from "../../lib/acesso/sessao";
 import type { Json } from "../../lib/supabase/tipos-banco";
@@ -29,7 +29,9 @@ export async function abrirCaixa(dados: FormData) {
   const fundo = lerValor(dados.get("fundo"));
   if (fundo === null) redirect(`${destino}?erro=valor`);
   const { supabase, situacao } = await obterSessao({ exigirLoja: true });
-  if (situacao.unidade_id === PILOTO && fundo !== 10_000) redirect(`${destino}?erro=fundo_piloto`);
+  const fixo = await fundoFixoDaLoja(supabase, situacao.unidade_id as string);
+  if (fixo === "falha") redirect(`${destino}?erro=fundo_indisponivel`);
+  if (typeof fixo === "number" && fundo !== fixo) redirect(`${destino}?erro=fundo_piloto`);
   const { error }: Resultado = await supabase.rpc("abrir_caixa", { p_fundo: fundo, p_chave: chaveDe(dados) });
   voltar(destino, error);
 }

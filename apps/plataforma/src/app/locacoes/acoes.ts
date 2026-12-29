@@ -135,7 +135,16 @@ export async function devolverLocacao(_e: EstadoLocacao, f: FormData): Promise<E
   try { l = lerDevolucao(f); } catch { return erro("Confira o IMEI, a condição, o motivo e a confirmação."); }
   const ficha = await consultarFicha(sessao.supabase, l.contrato, true);
   if (ficha.estado !== "ok" || ficha.dados.situacao !== "ativo") return erro("Confira se o contrato continua ativo.");
-  if (ficha.dados.imei !== l.imei) return erro("O IMEI informado não corresponde ao contrato.");
+  if (ficha.dados.imei !== l.imei) {
+    const unidade = sessao.situacao.unidade_id;
+    if (!unidade) return erro("Confira a loja do turno antes de receber o aparelho.");
+    // O IMEI principal da ficha identifica o item do contrato. Os dois números
+    // precisam pertencer à mesma linha na loja, inclusive enquanto o item está locado.
+    const item = await sessao.supabase.from("itens_serializados").select("id")
+      .eq("unidade_id", unidade).eq("imei", ficha.dados.imei).eq("imei2", l.imei).limit(1);
+    if (item.error) return erro("Não foi possível conferir o IMEI. Tente novamente.");
+    if (!ehUuid(item.data?.[0]?.id)) return erro("O IMEI informado não corresponde ao contrato.");
+  }
   const r = await sessao.supabase.rpc("locacao_contrato_devolver", {
     p_contrato: l.contrato, p_condicao: l.condicao, p_motivo: l.motivo,
   });

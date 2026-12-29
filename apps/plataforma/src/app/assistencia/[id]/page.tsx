@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { randomUUID } from "node:crypto";
 
 import { ArrowLeft, Boxes, Camera, ClipboardList, HandCoins, History, MessageCircle, Route, Smartphone } from "lucide-react";
@@ -13,26 +14,28 @@ import { Aviso, Cartao, ListaDados, Selo, TituloPagina } from "../../../componen
 import { ehUuid } from "../../../lib/acesso/regras";
 import { permite } from "../../../lib/acesso/molde";
 import { obterSessao } from "../../../lib/acesso/sessao";
-import { assistenciasDaRede, lerOrdem, type CobrancaDaOs, type OrcamentoDaOs, type OrdemDeServico, type PecaDaOs } from "../../../lib/assistencia/consulta";
+import { assistenciasDaRede, lerOrdem, tecnicosDisponiveis, type TecnicoDisponivel, type CobrancaDaOs, type OrcamentoDaOs, type OrdemDeServico, type PecaDaOs } from "../../../lib/assistencia/consulta";
 import {
   ACESSORIOS, atrasada, CANAIS_DE_RESPOSTA, ERROS_DA_OS, EVENTOS, LINHAS_DE_PECAS, LOCAIS, PASSOS, SERVICOS, SITUACOES, SITUACOES_DO_ORCAMENTO, type Passo, type ServicoDaOs,
 } from "../../../lib/assistencia/regras";
+import { acoesDoOrcamento, avisoDaAtribuicao, unidadesParaEstorno } from "../../../lib/assistencia/permissoes-da-os";
 import { brl } from "../../../lib/formato";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../../lib/parametros";
 import { configuracaoSupabase } from "../../../lib/supabase/configuracao";
-import { avisarPeloWhatsApp, cobrarNoPdv, concluirServico, devolverPeca, entregarOrdem, orcarOrdem, passoDaOrdem, responderOrcamento, usarPeca } from "../acoes";
+import { atribuirTecnico, avisarPeloWhatsApp, cobrarNoPdv, concluirServico, devolverPeca, entregarOrdem, orcarOrdem, passoDaOrdem, responderOrcamento, usarPeca } from "../acoes";
 import { EnviarFotoDaOs } from "./EnviarFotoDaOs";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 export const dynamic = "force-dynamic";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
 const dataBr = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 const OK = {
   aberta: "Ordem de serviço aberta. Tire as fotos do aparelho e mande o comprovante pelo WhatsApp do cliente.",
   enviar_ao_tecnico: "Saída para o técnico registrada.", tecnico_recebeu: "Recebimento pelo técnico registrado.", tecnico_devolveu: "Devolução pelo técnico registrada.",
   loja_recebeu: "Chegada na loja registrada. Avise o cliente pelo WhatsApp.", devolver_ao_cliente: "Aparelho devolvido ao cliente; a OS foi encerrada.",
+  atribuida: "Técnico responsável atribuído.",
   cancelar: "Ordem de serviço cancelada; o motivo ficou registrado.", sem_mudanca: "Nada mudou: este passo já estava registrado.",
   orcamento: "Orçamento registrado. A loja manda ao cliente e registra a resposta.", orcamento_aprovado: "Aprovação do cliente registrada: o técnico pode consertar.",
   orcamento_recusado: "Recusa do cliente registrada: o aparelho volta para ser devolvido (ou o técnico faz outro orçamento).", concluido: "Conserto concluído registrado.",
@@ -56,7 +59,7 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
   const abrir = permite(sessao, "os.abrir");
   const gerir = permite(sessao, "os.gerir");
   const orcar = permite(sessao, "os.orcar");
-  const leitura = await lerOrdem(supabase, id);
+  const leitura = await lerOrdem(supabase, id, orcar && !abrir && !gerir ? sessao.usuario.id : undefined);
   if (leitura.estado === "nao_encontrada") notFound();
   if (leitura.estado !== "ok") {
     return (
@@ -66,17 +69,28 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
       </MoldeReal>
     );
   }
-  const { os, eventos, fotos, nomes, servico, orcamentos, cobranca, pecas } = leitura;
+  const { os, eventos, fotos, nomes, servico, orcamentoDoResponsavel, orcamentos, cobranca, pecas } = leitura;
   const daLoja = os.unidade_id === unidade;
-  const pela = { loja: daLoja && Boolean(abrir), gerencia: daLoja && Boolean(gerir), tecnico: os.assistencia_id === unidade && Boolean(orcar) };
+  const pela = { loja: daLoja && Boolean(abrir), gerencia: daLoja && Boolean(gerir), tecnico: os.assistencia_id === unidade && os.tecnico_responsavel_id === sessao.usuario.id && Boolean(orcar) };
   const aberta = os.situacao === "aberta";
+  const acoes = acoesDoOrcamento(servico, orcamentoDoResponsavel, aberta && os.local === "com_tecnico", pela);
   const voltouDoTecnico = eventos.some((e) => e.tipo === "recebida_na_loja");
   const foiAoTecnico = eventos.some((e) => e.tipo === "enviada_ao_tecnico");
   // L12c: o conserto pronto na loja é cobrado no PDV e só depois entregue; a OS cobrada só sai pela entrega.
   const cobrada = Boolean(cobranca?.vendaId);
   const pronta = aberta && os.local === "loja" && servico === "concluido";
   const aprovado = orcamentos?.find((o) => o.situacao === "aprovado") ?? null;
-  const assistencias = aberta && os.local === "loja" && pela.loja ? await assistenciasDaRede(supabase) : null;
+  const podeEnviar = aberta && os.local === "loja" && pela.loja && servico !== "concluido";
+  const podeAtribuir = aberta && pela.gerencia && Boolean(os.assistencia_id) && !os.tecnico_responsavel_id
+    && (os.local === "a_caminho_do_tecnico" || os.local === "com_tecnico");
+  const [assistencias, tecnicos, unidadesDeEstorno] = await Promise.all([
+    podeEnviar ? assistenciasDaRede(supabase) : null,
+    podeEnviar || podeAtribuir ? tecnicosDisponiveis(supabase) : null,
+    unidadesParaEstorno(aberta ? pecas ?? [] : [], os.assistencia_id, pela, async (unidadeDaPeca) => {
+      const { data, error } = await supabase.rpc("tem_permissao", { p_permissao: "os.gerir", p_unidade: unidadeDaPeca });
+      return error || typeof data !== "boolean" ? null : data;
+    }),
+  ]);
   const configuracao = aberta && pela.loja && fotos.length < 8 ? configuracaoSupabase() : null;
 
   return (
@@ -105,38 +119,40 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
 
       {aberta && (pela.loja || pela.gerencia || pela.tecnico) && (
         <Cartao className="mt-4" titulo="Onde está e o próximo passo" icone={Route} subtitulo={`Agora: ${LOCAIS[os.local].toLowerCase()}`}>
-          <ProximosPassos os={os} pela={pela} foiAoTecnico={foiAoTecnico} assistencias={assistencias} servico={servico} cobrada={cobrada} comCobranca={cobranca !== null} />
+          {os.tecnico_responsavel_id && <p className="mb-3 text-sm">Técnico responsável: {nomes[os.tecnico_responsavel_id] ?? (pela.tecnico ? "você" : "atribuído")}</p>}
+          {podeAtribuir && <AtribuirResponsavel os={os} tecnicos={tecnicos} />}
+          <ProximosPassos os={os} pela={pela} foiAoTecnico={foiAoTecnico} assistencias={assistencias} tecnicos={tecnicos} servico={servico} cobrada={cobrada} comCobranca={cobranca !== null} />
         </Cartao>
       )}
 
-      {orcamentos && <CartaoDoOrcamento os={os} aberta={aberta} servico={servico} orcamentos={orcamentos} pela={pela} nomes={nomes} />}
+      {orcamentos && <CartaoDoOrcamento os={os} aberta={aberta} servico={servico} orcamentos={orcamentos} pela={pela} nomes={nomes} acoes={acoes} aviso={avisoDaAtribuicao(servico, os.tecnico_responsavel_id ? orcamentoDoResponsavel : null, aberta)} />}
 
-      {pecas && <CartaoDasPecas os={os} aberta={aberta} servico={servico} pecas={pecas} pela={pela} nomes={nomes} />}
+      {pecas && <CartaoDasPecas os={os} podeUsar={acoes.podeUsarPeca} pecas={pecas} pela={pela} nomes={nomes} unidadesDeEstorno={unidadesDeEstorno} />}
 
       {cobranca && (pronta || cobrada || os.situacao === "entregue") && <CartaoDaCobranca os={os} cobranca={cobranca} pronta={pronta} aprovado={aprovado} pelaLoja={pela.loja} />}
 
       {aberta && pela.loja && (
         <Cartao className="mt-4" titulo="Aviso ao cliente pelo WhatsApp" icone={MessageCircle}
-          subtitulo="Abre a conversa no WhatsApp da loja com a mensagem pronta; quem envia é você (sem envio automático até a integração oficial).">
+          subtitulo="Abre a conversa no WhatsApp da loja com a mensagem pronta; quem envia é você (sem envio automático até a integração oficial). O sistema não registra se a mensagem foi enviada ou lida.">
           {os.local === "com_tecnico" && eventos.some(e => e.tipo === "recebida_pelo_tecnico") && (
             <p className="mb-3 text-sm">Prévia do aviso de recebimento: o técnico recebeu o aparelho da OS nº {os.numero}.</p>
           )}
           <div className="flex flex-wrap gap-2">
             <form action={avisarPeloWhatsApp}><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="comprovante" />
-              <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Mandar o comprovante</BotaoConfirmar></form>
+              <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Abrir o WhatsApp com o comprovante</BotaoConfirmar></form>
             {servico === "aguardando_cliente" && (
               <form action={avisarPeloWhatsApp}><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="orcamento" />
-                <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Mandar o orçamento</BotaoConfirmar></form>
+                <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Abrir o WhatsApp com o orçamento</BotaoConfirmar></form>
             )}
             {os.local === "loja" && voltouDoTecnico && (
               <form action={avisarPeloWhatsApp}><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="na_loja" />
-                <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Avisar que o aparelho chegou</BotaoConfirmar></form>
+                <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">{pronta ? "Abrir o WhatsApp com o aviso de retirada na loja" : "Abrir o WhatsApp com o aviso de que está na loja"}</BotaoConfirmar></form>
             )}
           </div>
         </Cartao>
       )}
 
-      <Cartao className="mt-4" titulo="Fotos do aparelho" icone={Camera} subtitulo={`${fotos.length} de até 8 · o estado em que chegou, para conferir na devolução`}>
+      <Cartao className="mt-4" titulo="Fotos do aparelho" icone={Camera} subtitulo={`${fotos.length} de até 8 · fotografe a frente, o verso e cada dano, para conferir na devolução`}>
         {fotos.length > 0 && (
           <ul className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {fotos.map((f, i) => (
@@ -169,15 +185,20 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
   );
 }
 
-function FormularioDoPasso({ os, passo, children, observacao, assistencias }: {
-  os: string; passo: Passo; children: string; observacao?: { rotulo: string; obrigatoria: boolean }; assistencias?: { id: string; nome: string }[] | null;
+function FormularioDoPasso({ os, passo, children, observacao, destinos }: {
+  os: string; passo: Passo; children: string; observacao?: { rotulo: string; obrigatoria: boolean }; destinos?: { valor: string; rotulo: string }[];
 }) {
   return (
     <form action={passoDaOrdem} className="space-y-2 rounded-xl border border-borda p-3">
       <input type="hidden" name="os" value={os} />
       <input type="hidden" name="passo" value={passo} />
-      {assistencias && assistencias.length > 1 && (
-        <label className="block text-sm font-medium">Para qual assistência<select name="assistencia" required className={campo}>{assistencias.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</select></label>
+      {destinos && (
+        <label className="block text-sm font-medium">Assistência e técnico responsável
+          <select name="destino" required defaultValue={destinos.length === 1 ? destinos[0]?.valor : ""} className={campo}>
+            <option value="" disabled>Selecione o destino</option>
+            {destinos.map((d) => <option key={d.valor} value={d.valor}>{d.rotulo}</option>)}
+          </select>
+        </label>
       )}
       {observacao && (
         <label className="block text-sm font-medium">{observacao.rotulo}<input name="observacao" required={observacao.obrigatoria} minLength={observacao.obrigatoria ? 3 : undefined} maxLength={observacao.obrigatoria ? 200 : 300} className={campo} /></label>
@@ -187,8 +208,26 @@ function FormularioDoPasso({ os, passo, children, observacao, assistencias }: {
   );
 }
 
-function ProximosPassos({ os, pela, foiAoTecnico, assistencias, servico, cobrada, comCobranca }: {
-  os: OrdemDeServico; pela: { loja: boolean; gerencia: boolean; tecnico: boolean }; foiAoTecnico: boolean; assistencias: { id: string; nome: string }[] | null;
+function AtribuirResponsavel({ os, tecnicos }: { os: OrdemDeServico; tecnicos: TecnicoDisponivel[] | null }) {
+  if (!tecnicos) return <Aviso tom="aviso">Não foi possível consultar os técnicos para atribuir esta OS. Atualize a página.</Aviso>;
+  const disponiveis = tecnicos.filter((t) => t.assistencia_id === os.assistencia_id);
+  if (!disponiveis.length) return <Aviso tom="aviso">OS sem responsável. Esta assistência não tem técnico disponível para atribuição.</Aviso>;
+  return (
+    <form action={atribuirTecnico} className="mb-3 space-y-2 rounded-xl border border-borda p-3">
+      <input type="hidden" name="os" value={os.id} />
+      <label className="block text-sm font-medium">Atribuir responsável à OS
+        <select name="tecnico" required defaultValue={disponiveis.length === 1 ? disponiveis[0]?.tecnico_id : ""} className={campo}>
+          <option value="" disabled>Selecione o técnico</option>
+          {disponiveis.map((t) => <option key={t.tecnico_id} value={t.tecnico_id}>{t.nome}</option>)}
+        </select>
+      </label>
+      <BotaoConfirmar variante="secundario" tamanho="md">Atribuir técnico</BotaoConfirmar>
+    </form>
+  );
+}
+
+function ProximosPassos({ os, pela, foiAoTecnico, assistencias, tecnicos, servico, cobrada, comCobranca }: {
+  os: OrdemDeServico; pela: { loja: boolean; gerencia: boolean; tecnico: boolean }; foiAoTecnico: boolean; assistencias: { id: string; nome: string }[] | null; tecnicos: TecnicoDisponivel[] | null;
   servico: ServicoDaOs | null; cobrada: boolean; comCobranca: boolean;
 }) {
   const passos: ReactNode[] = [];
@@ -201,8 +240,19 @@ function ProximosPassos({ os, pela, foiAoTecnico, assistencias, servico, cobrada
     passos.push(<FormularioDoPasso key="devolver" os={os.id} passo="devolver_ao_cliente" observacao={{ rotulo: "Motivo da devolução sem cobrar (garantia, cortesia)", obrigatoria: true }}>Devolver sem cobrar (gerência)</FormularioDoPasso>);
   }
   if (os.local === "loja" && pela.loja && !consertoFeito) {
-    if (assistencias && assistencias.length === 0) passos.push(<Aviso key="sem" tom="aviso">{ERROS_DA_OS.sem_assistencia}</Aviso>);
-    else passos.push(<FormularioDoPasso key="enviar" os={os.id} passo="enviar_ao_tecnico" assistencias={assistencias} observacao={{ rotulo: "Observação (opcional)", obrigatoria: false }}>{PASSOS.enviar_ao_tecnico.rotulo}</FormularioDoPasso>);
+    if (!assistencias || !tecnicos) {
+      passos.push(<Aviso key="consulta" tom="aviso">Não foi possível consultar os destinos. Atualize a página para encaminhar a OS.</Aviso>);
+    } else if (!assistencias.length) {
+      passos.push(<Aviso key="sem" tom="aviso">{ERROS_DA_OS.sem_assistencia}</Aviso>);
+    } else {
+      const destinos = assistencias.flatMap((a) => {
+        const equipe = tecnicos.filter((t) => t.assistencia_id === a.id);
+        return equipe.length
+          ? equipe.map((t) => ({ valor: `${a.id}:${t.tecnico_id}`, rotulo: `${a.nome} · ${t.nome}` }))
+          : [{ valor: `${a.id}:`, rotulo: `${a.nome} · sem técnico disponível (acompanhamento pela gerência)` }];
+      });
+      passos.push(<FormularioDoPasso key="enviar" os={os.id} passo="enviar_ao_tecnico" destinos={destinos} observacao={{ rotulo: "Observação (opcional)", obrigatoria: false }}>{PASSOS.enviar_ao_tecnico.rotulo}</FormularioDoPasso>);
+    }
     passos.push(<FormularioDoPasso key="devolver" os={os.id} passo="devolver_ao_cliente" observacao={{ rotulo: "Motivo da devolução sem conserto", obrigatoria: true }}>{PASSOS.devolver_ao_cliente.rotulo}</FormularioDoPasso>);
   }
   if (os.local === "loja" && pela.gerencia && !foiAoTecnico) {
@@ -222,19 +272,19 @@ function ProximosPassos({ os, pela, foiAoTecnico, assistencias, servico, cobrada
   return <div className="grid gap-3 sm:grid-cols-2">{passos}</div>;
 }
 
-function CartaoDoOrcamento({ os, aberta, servico, orcamentos, pela, nomes }: {
+function CartaoDoOrcamento({ os, aberta, servico, orcamentos, pela, nomes, acoes, aviso }: {
   os: OrdemDeServico; aberta: boolean; servico: ServicoDaOs | null; orcamentos: OrcamentoDaOs[];
+  acoes: Pick<ReturnType<typeof acoesDoOrcamento>, "podeOrcar" | "podeConcluir">; aviso: string | null;
   pela: { loja: boolean; gerencia: boolean; tecnico: boolean }; nomes: Record<string, string>;
 }) {
   const vigente = orcamentos.find((o) => o.situacao === "aguardando_cliente");
-  const comOTecnico = aberta && os.local === "com_tecnico";
-  const podeOrcar = comOTecnico && servico !== "concluido" && (pela.tecnico || pela.gerencia);
-  const podeConcluir = comOTecnico && servico === "aprovado" && (pela.tecnico || pela.gerencia);
+  const { podeOrcar, podeConcluir } = acoes;
   const emNome = !pela.tecnico;
   return (
     <Cartao className="mt-4" titulo="Orçamento" icone={ClipboardList}
       subtitulo={servico ? `${SERVICOS[servico]}: nada é consertado sem a resposta do cliente registrada` : "Nada é consertado sem a resposta do cliente registrada"}>
-      {orcamentos.length === 0 && <p className="text-sm text-suave">{`Nenhum orçamento ainda.${aberta && os.local !== "com_tecnico" ? " O orçamento é feito com o aparelho com o técnico." : ""}`}</p>}
+      {aviso && <Aviso tom="aviso">{aviso}</Aviso>}
+      {!aviso && orcamentos.length === 0 && <p className="text-sm text-suave">{`Nenhum orçamento ainda.${aberta && os.local !== "com_tecnico" ? " O orçamento é feito com o aparelho com o técnico." : ""}`}</p>}
       <ul className="space-y-3">
         {orcamentos.map((o) => (
           <li key={o.id} className="rounded-xl border border-borda px-4 py-3 text-sm">
@@ -261,6 +311,7 @@ function CartaoDoOrcamento({ os, aberta, servico, orcamentos, pela, nomes }: {
           <input type="hidden" name="os" value={os.id} />
           <input type="hidden" name="orcamento" value={vigente.id} />
           <p className="text-sm font-semibold sm:col-span-4">{`Resposta do cliente ao orçamento nº ${vigente.numero}`}</p>
+          <p className="text-xs text-suave sm:col-span-4">{`Antes de registrar, confira se o cliente respondeu ao orçamento nº ${vigente.numero} (${brl(vigente.total_centavos)}). Resposta a um orçamento anterior não vale para este.`}</p>
           <label className="text-sm font-medium">Resposta<select name="resposta" required className={campo}><option value="aprovado">Aprovou</option><option value="recusado">Recusou</option></select></label>
           <label className="text-sm font-medium">Por onde<select name="canal" required className={campo}>{Object.entries(CANAIS_DE_RESPOSTA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label className="text-sm font-medium sm:col-span-2">Observação <span className="font-normal text-suave">(opcional)</span><input name="observacao" maxLength={300} className={campo} /></label>
@@ -316,7 +367,7 @@ function CartaoDaCobranca({ os, cobranca, pronta, aprovado, pelaLoja }: {
           <p className="text-sm">Entregue ao cliente{os.encerrada_em ? ` em ${quando(os.encerrada_em)}` : ""}; conserto cobrado na {venda}.</p>
           {pelaLoja && (
             <form action={avisarPeloWhatsApp} className="mt-3"><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="entrega" />
-              <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Mandar o comprovante da entrega</BotaoConfirmar></form>
+              <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Abrir o WhatsApp com o comprovante da entrega</BotaoConfirmar></form>
           )}
         </>
       ) : cobranca.vendaId ? (
@@ -350,12 +401,10 @@ function CartaoDaCobranca({ os, cobranca, pronta, aprovado, pelaLoja }: {
 
 // L12d (ORA-OS-006): a peça sai do estoque da assistência só ligada à OS, registrada pelo técnico (ou pela gerência em
 // nome dele) com o aparelho com ele e o conserto aprovado; a que não foi usada volta, uma vez, com o motivo.
-function CartaoDasPecas({ os, aberta, servico, pecas, pela, nomes }: {
-  os: OrdemDeServico; aberta: boolean; servico: ServicoDaOs | null; pecas: PecaDaOs[];
+function CartaoDasPecas({ os, podeUsar, pecas, pela, nomes, unidadesDeEstorno }: {
+  os: OrdemDeServico; podeUsar: boolean; pecas: PecaDaOs[]; unidadesDeEstorno: Awaited<ReturnType<typeof unidadesParaEstorno>>;
   pela: { loja: boolean; gerencia: boolean; tecnico: boolean }; nomes: Record<string, string>;
 }) {
-  const podeUsar = aberta && os.local === "com_tecnico" && (servico === "aprovado" || servico === "concluido") && (pela.tecnico || pela.gerencia);
-  const podeDevolver = aberta && (pela.tecnico || pela.gerencia);
   const emNome = !pela.tecnico;
   if (pecas.length === 0 && !podeUsar) return null;
   return (
@@ -371,7 +420,10 @@ function CartaoDasPecas({ os, aberta, servico, pecas, pela, nomes }: {
             </p>
             <p className="mt-1 text-xs text-suave">{`Registrada em ${quando(p.registrado_em)} por ${nomes[p.registrado_por] ?? "—"}${p.em_nome_do_tecnico ? " (em nome do técnico)" : ""}${p.observacao ? `: ${p.observacao}` : ""}`}</p>
             {p.devolvida_em && <p className="mt-1 text-xs text-suave">{`Devolvida em ${quando(p.devolvida_em)} por ${nomes[p.devolvida_por ?? ""] ?? "—"}: ${p.motivo_devolucao ?? ""}`}</p>}
-            {podeDevolver && !p.devolvida_em && (
+            {unidadesDeEstorno.indisponiveis.has(p.unidade_id) && !p.devolvida_em && (
+              <Aviso tom="aviso">Não foi possível conferir a permissão de devolução desta peça na unidade de origem. Atualize a página para tentar novamente.</Aviso>
+            )}
+            {!p.devolvida_em && unidadesDeEstorno.permitidas.has(p.unidade_id) && (
               <details className="mt-2">
                 <summary className="cursor-pointer text-xs font-semibold text-acao">Devolver ao estoque (não foi usada)</summary>
                 <form action={devolverPeca} className="mt-2 flex flex-wrap items-end gap-2">

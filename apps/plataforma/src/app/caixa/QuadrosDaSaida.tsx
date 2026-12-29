@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../componentes/estilo-de-campo";
 import { randomUUID } from "node:crypto";
 
 import { Banknote, ShieldCheck } from "lucide-react";
@@ -10,7 +11,7 @@ import { cancelarSaida, decidirSaida, pedirSaida } from "./acoes";
 
 // Os quadros da saída autorizada do caixa (lote L7c), à parte da página para a conferência visual e os
 // testes. Cada estado da leitura tem a sua mensagem: tabela ausente (banco sem a migration), falha e vazio.
-export const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+export { campo };
 const NAO_LEU = "Não deu para ler os pedidos de saída agora. Atualize a página em instantes.";
 
 /** Pedir a saída e acompanhar os pedidos deste caixa (quem está com o caixa aberto). */

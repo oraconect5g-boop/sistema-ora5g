@@ -1,3 +1,4 @@
+import { classeCampo as campo } from "../../../componentes/estilo-de-campo";
 import { ArrowLeft, FileSpreadsheet, FileUp, History, ShieldAlert, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -55,7 +56,7 @@ const DESFEITO: Record<"desfeita" | "parcial" | "mantida", { texto: string; tom:
 const ORDEM_DOS_FILTROS = Object.keys(FILTROS_DA_CONFERENCIA) as FiltroDaConferencia[];
 const CAMPOS_DA_IMPORTACAO = "id, numero, arquivo_nome, situacao, totais, mapeamento, criado_por, criado_em, aplicado_em, encerrado_em, motivo, comparacao, comparado_em, desfazer";
 
-const campo = "mt-1 min-h-11 w-full rounded-botao border border-borda bg-white px-3 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
+
 const quando = (iso: string | null) =>
   iso ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "") : "—";
 const dinheiro = (v: unknown) => (v === null || v === undefined ? "—" : brl(centavosDoBanco(v)));

@@ -53,7 +53,7 @@ export async function estornarEntrada(dados: FormData) {
   if (motivo.length < 3 || motivo.length > 200) voltar({ erro: "motivo", entrada });
   const { supabase } = await obterSessao({ exigirLoja: true });
   const { data, error } = await supabase.rpc("estoque_estornar_entrada", { p_entrada: entrada, p_motivo: motivo });
-  if (error) voltar({ erro: erroDaEntrada(error), entrada, ...detalheDoErro(error) });
+  if (error) voltar({ erro: error.code === "42501" ? "estorno_dono" : erroDaEntrada(error), entrada, ...detalheDoErro(error) });
   voltar({ ok: data === "ja_estornada" ? "ja_estornada" : "estornada", entrada });
 }
 

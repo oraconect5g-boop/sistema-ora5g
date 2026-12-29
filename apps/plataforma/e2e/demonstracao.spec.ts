@@ -206,42 +206,17 @@ test("desconto acima do limite: pede aprovação, recebe a resposta (simulada) e
   await expect(page.getByText("(aprovado)")).toBeVisible();
 });
 
-test("PDV-c: a PayJoy financia só o celular, com as parcelas; a entrada é outra forma; a loja não gera link", async ({ page }) => {
+test("PDV-c (27/12): sem a PayJoy e a Aiva no balcão (financeiras encerradas) e sem link de pagamento na loja", async ({ page }) => {
   await usarPerfil(page, "vendedor");
   await page.goto("/demo/vender");
   await adicionarProduto(page, "galaxy", "Galaxy A55 256 GB");
   await page.getByRole("button", { name: /^IMEI/ }).first().click();
-  await adicionarProduto(page, "capa", "Capa de proteção");
 
-  // Nenhuma forma aparece antes do botão, e o link de pagamento não é opção na loja.
+  // Nenhuma forma aparece antes do botão, e o link de pagamento, a PayJoy e a Aiva não são opção na loja.
   await expect(page.getByText("Nenhuma forma de pagamento ainda.", { exact: false })).toBeVisible();
-  await expect(botaoExato(page, "Dinheiro")).toHaveCount(0);
   await botaoExato(page, "Adicionar forma de pagamento").click();
-  await expect(botaoExato(page, "Link de pagamento")).toHaveCount(0);
-  await botaoExato(page, "Financiamento PayJoy").click();
-
-  // O valor sugerido é só o do celular (a capa não entra no financiamento) e as parcelas são obrigatórias.
-  const financiado = page.getByLabel("Valor financiado (só o celular) R$");
-  await expect(financiado).toHaveValue("2199,00");
-  await expect(page.getByText("Financiamento PayJoy: informe as parcelas (de 1 a 48)")).toBeVisible();
-  await page.getByLabel("Parcelas (1 a 48)").fill("12");
-  await financiado.fill("2.278,00");
-  await expect(page.getByText(/financiam só o valor do celular/)).toBeVisible();
-  await financiado.fill("1.899,00");
-  await expect(page.getByText("A receber da financeira: R$ 1.899,00", { exact: false })).toBeVisible();
-
-  // A entrada é um lançamento à parte (dinheiro), e a capa é paga à parte (Pix), sem financiamento.
-  await escolherPagamento(page, "Dinheiro");
-  await page.getByLabel("Valor R$").fill("300,00");
-  await page.getByLabel("É a entrada da PayJoy ou da Aiva").check();
-  await escolherPagamento(page, "Pix na maquininha PicPay");
-  await expect(page.getByText("Pagamento confere com o total")).toBeVisible();
-
-  await concluirVenda(page);
-  await expect(page.getByText("Recebimento via PayJoy")).toBeVisible();
-  await expect(page.getByText("R$ 1.899,00 em 12x")).toBeVisible();
-  await expect(page.getByText("Entrada do financiamento (Dinheiro)")).toBeVisible();
-  await expect(page.getByText("Pix na maquininha PicPay")).toBeVisible();
+  for (const nome of ["Link de pagamento", "Financiamento PayJoy", "Financiamento Aiva (Flexphone)"]) await expect(botaoExato(page, nome)).toHaveCount(0);
+  await expect(botaoExato(page, "Cartão na maquininha PicPay")).toHaveCount(1);
 });
 
 test("pagamento misto mostra troco e o que falta", async ({ page }) => {

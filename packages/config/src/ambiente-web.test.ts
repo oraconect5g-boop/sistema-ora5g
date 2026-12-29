@@ -32,6 +32,7 @@ describe("configuração do aplicativo web na publicação (#55)", () => {
       "export APP_TIMEZONE=America/Sao_Paulo",
       "ORA_MEDIR_TEMPOS=1",
       "ORA_DEMO_DESLIGADA=1",
+      "ORA_DEMO_USUARIO_ID=00000000-0000-4000-8000-0000000000d1",
     ];
     const segredos = [
       "SUPABASE_SECRET_KEY=ficticia-1", "DATABASE_URL=postgres://ficticia", "NOGLE_ACCESS_KEY=ficticia-2",
