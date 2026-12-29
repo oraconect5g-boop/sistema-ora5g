@@ -382,7 +382,7 @@ describe("pagamentos por maquininha (REPORT-005b)", () => {
       quantidade: 2, valor: 15_800, conciliados: 1, conciliado: 7_900, liquido: 7_600, estornados: 0, estornado: 0,
     }] };
     let t = (await tela()).replace(/\s+/g, " ");
-    for (const trecho of ["Pagamentos por maquininha", "Balcão", "PicPay PP-101", "R$ 158,00", "R$ 79,00", "R$ 76,00", "2 pagamentos"]) expect(t, trecho).toContain(trecho);
+    for (const trecho of ["Pagamentos por maquininha", "somente com maquininha informada", "totais por forma de pagamento incluem também os demais registros", "Balcão", "PicPay PP-101", "R$ 158,00", "R$ 79,00", "R$ 76,00", "2 pagamentos"]) expect(t, trecho).toContain(trecho);
     cenario.erroDasMaquininhas = { code: "PGRST202" };
     expect(await tela()).not.toContain("Pagamentos por maquininha");
     vi.spyOn(console, "error").mockImplementation(() => undefined);

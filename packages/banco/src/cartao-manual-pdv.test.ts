@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
+import { prepararPixPicPayLegado } from "./financeiras-legadas-de-teste";
 
 let db: PGlite;
 beforeAll(async () => {
@@ -135,6 +136,20 @@ describe("cartão manual por linha do PDV", () => {
       expect((await db.query("select meio,terminal_id from public.venda_pagamentos where venda_id=$1",[venda])).rows).toEqual([{meio:forma.meio,terminal_id:null}]);
     }
     expect(await vender(ana,[{meio:"pix_picpay",valor:7900,comprovante:"PIX-PP-TESTE"}],true)).toBe("OR009");
+  });
+  it("Pix PicPay histórico: replay da mesma conclusão recupera a venda sem nova baixa ou recebimento", async () => {
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    await valor(ana, "select public.abrir_caixa(10000,$1) as v", [chave("caixa")]);
+    const venda = await valor<string>(ana, "select public.criar_venda($1) as v", [chave("venda")]);
+    await valor(ana, "select public.adicionar_item($1,$2,null,1,$3) as v", [venda, cat.capa, chave("item")]);
+    const pagamentos = [{ meio: "pix_picpay", valor: 7900, comprovante: "PIX-LEGADO-TESTE" }];
+    const sql = "select public.concluir_venda($1,$2::jsonb,'{}'::jsonb,$3) as v";
+    const args = [venda, JSON.stringify(pagamentos), chave("legado")];
+    const primeira = await prepararPixPicPayLegado(db, pagamentos, () => valor<{numero:number}>(ana, sql, args));
+    expect(await valor(ana, sql, args)).toMatchObject({ numero: primeira.numero, repetida: true });
+    expect((await db.query("select meio, valor_centavos from public.venda_pagamentos where venda_id=$1", [venda])).rows).toEqual([{ meio:"pix_picpay", valor_centavos:7900 }]);
+    expect((await db.query("select meio, valor_centavos from public.caixa_movimentos where venda_id=$1", [venda])).rows).toEqual([{ meio:"pix_picpay", valor_centavos:7900 }]);
+    expect((await db.query("select tipo, quantidade from public.estoque_movimentos where referencia_id=$1", [venda])).rows).toEqual([{ tipo:"venda", quantidade:-1 }]);
   });
   it("débito a 1x, Pix de terminal separado e dinheiro não recebem dados de cartão", async () => {
     const { ana, linha, mp, pb } = await cenario();

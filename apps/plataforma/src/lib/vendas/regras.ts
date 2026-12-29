@@ -11,6 +11,7 @@ export const ERROS_DA_VENDA = {
   chave: "Essa ação já foi feita com outro conteúdo. Recarregue a tela.",
   preco_mudou: "O preço de um item mudou. Tire e coloque o item de novo para ver o preço novo.",
   sem_caixa: "Abra o seu caixa antes de concluir a venda.",
+  pix_picpay_legado: "Pix PicPay não aceita novo lançamento. Consulte a venda e o comprovante anteriores; não lance novamente um pagamento já feito.",
   pagamento: "O pagamento não confere: some os valores e informe o comprovante de cartão e Pix.",
   parcelas: "Informe as parcelas: na PayJoy e na Aiva, de 1 a 48; no crédito, até 18; Simp, até 6 no Mercado Pago (1 é à vista). Dinheiro, Pix e vale-troca não têm parcelas.",
   so_celular: "A PayJoy e a Aiva financiam só o valor do celular: o chip, os acessórios e os serviços entram na mesma venda e são pagos à parte.",
@@ -117,7 +118,8 @@ export function lerPagamentos(dados: { get: (nome: string) => unknown }, linhas 
     const meio = dados.get(`pagamento_${i}_meio`);
     const valor = lerValor(bruto);
     // O pago pelo site e o Pix pela Asaas só o banco grava (na conclusão): a tela não os declara.
-    if (!ehMeio(meio) || MEIOS_SO_DO_BANCO.includes(meio) || meio === "pix_picpay" || valor === null || valor <= 0) return { ok: false, erro: valor === null ? "valor" : "pagamento" };
+    if (meio === "pix_picpay") return { ok: false, erro: "pix_picpay_legado" };
+    if (!ehMeio(meio) || MEIOS_SO_DO_BANCO.includes(meio) || valor === null || valor <= 0) return { ok: false, erro: valor === null ? "valor" : "pagamento" };
     const linha: LinhaDePagamento = { meio, valor };
     const comprovante = dados.get(`pagamento_${i}_comprovante`);
     if (typeof comprovante === "string" && comprovante.trim()) linha.comprovante = comprovante.trim().slice(0, 60);
@@ -183,7 +185,8 @@ export function lerPagamentos(dados: { get: (nome: string) => unknown }, linhas 
         linha.entrada = entrada;
         // Sem o campo, a entrada é em dinheiro; meio inválido é recusado, nunca trocado por dinheiro (#52).
         const meioEntrada = dados.get(`pagamento_${i}_meio_entrada`);
-        if (typeof meioEntrada === "string" && meioEntrada !== "" && (!ehMeio(meioEntrada) || MEIOS[meioEntrada].financeira || meioEntrada === "vale_troca" || meioEntrada === "link_pagamento" || meioEntrada === "pix_picpay")) {
+        if (meioEntrada === "pix_picpay") return { ok: false, erro: "pix_picpay_legado" };
+        if (typeof meioEntrada === "string" && meioEntrada !== "" && (!ehMeio(meioEntrada) || MEIOS[meioEntrada].financeira || meioEntrada === "vale_troca" || meioEntrada === "link_pagamento")) {
           return { ok: false, erro: "pagamento" };
         }
         linha.meio_entrada = ehMeio(meioEntrada) ? meioEntrada : "dinheiro";
@@ -199,6 +202,7 @@ export function lerPagamentos(dados: { get: (nome: string) => unknown }, linhas 
 
 /** PDV-c: a recusa do banco na conclusão (OR009) vira a mensagem da regra que falhou; o texto do banco não vai à tela. */
 export function erroDoPagamento(mensagem: string): ErroDaVenda | null {
+  if (/Pix na maquininha: somente Mercado Pago/i.test(mensagem)) return "pix_picpay_legado";
   if (/bandeira/i.test(mensagem)) return "bandeira";
   if (/acréscimo/i.test(mensagem)) return "acrescimo";
   if (/maquininha/i.test(mensagem)) return "maquininha";

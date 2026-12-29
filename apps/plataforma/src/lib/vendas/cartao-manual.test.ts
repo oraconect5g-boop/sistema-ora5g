@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { politicaDoCartao } from "./cartao-manual";
-import { lerPagamentos } from "./regras";
+import { ERROS_DA_VENDA, erroDoPagamento, lerPagamentos } from "./regras";
 
 const terminal = "00000000-0000-4000-8000-000000000101";
 function ler(dados: Record<string, string | null>) {
@@ -36,7 +36,9 @@ describe("cartão manual no formulário do PDV", () => {
     expect(ler({ terminal: "" })).toEqual({ok:true,pagamentos:[{meio:"cartao_mercado_pago",valor:5000,comprovante:"NSU-TESTE",modalidade_cartao:"credito",bandeira_cartao:"visa"}]});
     expect(ler({ terminal: "invalido" })).toEqual({ ok: false, erro: "maquininha" });
     expect(ler({ terminal: "------------------------------------" })).toEqual({ ok: false, erro: "maquininha" });
-    expect(ler({ meio:"pix_picpay",terminal:"",modalidade_cartao:null,bandeira_cartao:null })).toEqual({ok:false,erro:"pagamento"});
+    expect(ler({ meio:"pix_picpay",terminal:"",modalidade_cartao:null,bandeira_cartao:null })).toEqual({ok:false,erro:"pix_picpay_legado"});
+    expect(erroDoPagamento("Pix na maquininha: somente Mercado Pago; Pix direto é outra forma")).toBe("pix_picpay_legado");
+    expect(ERROS_DA_VENDA.pix_picpay_legado).toContain("não lance novamente");
     expect(ler({ meio:"pix_mercado_pago",terminal:"",modalidade_cartao:null,bandeira_cartao:null })).toMatchObject({ok:true,pagamentos:[{meio:"pix_mercado_pago"}]});
     expect(ler({ meio:"pix_direto",maquininha_manual:null,modalidade_cartao:null,bandeira_cartao:null })).toEqual({ok:false,erro:"maquininha"});
     expect(ler({ bandeira_cartao: null })).toEqual({ ok: false, erro: "bandeira" });

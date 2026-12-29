@@ -17,7 +17,7 @@ export function PainelDasMaquininhas({ leitura, nomeDaLoja, daRede, aqui }: {
 }) {
   const cartao = {
     titulo: "Pagamentos por maquininha", icone: CreditCard,
-    subtitulo: "Cartão e Pix nas maquininhas, pela data do registro. Conciliado é o que já foi conferido com o extrato",
+    subtitulo: "Cartão e Pix somente com maquininha informada, pela data do registro. Os totais por forma de pagamento incluem também os demais registros. Conciliado é o que já foi conferido com o extrato",
   };
   if (leitura.estado !== "ok") return <Cartao {...cartao}><EstadoDoPainel estado={leitura.estado} tentarDeNovo={aqui} /></Cartao>;
   const lista = leitura.dados;
