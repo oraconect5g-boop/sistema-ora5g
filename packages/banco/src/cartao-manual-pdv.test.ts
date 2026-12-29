@@ -94,7 +94,6 @@ describe("cartão manual por linha do PDV", () => {
     expect(await vender(ana, [{ ...simp, parcelas: 7 }], true)).toBe("OR009");
     expect(await vender(ana, [{ ...simp, meio: "cartao_picpay", terminal: pp }], true)).toBe("OR009");
     expect(await vender(ana, [{ ...simp, terminal: pp }], true)).toBe("OR009");
-    expect(await vender(ana, [{ ...simp, terminal: null }], true)).toBe("OR009");
   });
 
   it("débito a 1x, Pix de terminal separado e dinheiro não recebem dados de cartão", async () => {
@@ -104,5 +103,31 @@ describe("cartão manual por linha do PDV", () => {
     await vender(ana, [{ meio: "cartao_pagseguro", valor: 7900, terminal: pb, comprovante: "NSU-LEGADO" }]);
     expect(await vender(ana, [{ ...linha, modalidade_cartao: "debito", parcelas: 2 }], true)).toBe("OR009");
     expect(await vender(ana, [{ meio: "dinheiro", valor: 7900, acrescimo_cliente_centavos: 1 }], true)).toBe("OR009");
+  });
+
+  // 29/12/2026 (decisão do proprietário): a maquininha é só a forma de pagamento, sem cadastro por loja.
+  it("sem maquininha informada, passa na loja com e sem maquininha cadastrada; bandeira, parcelas e comprovante seguem exigidos", async () => {
+    const semTerminal = { valor: 7_900, comprovante: "NSU-TESTE", modalidade_cartao: "credito", bandeira_cartao: "visa" };
+    // O cenário tem 10 capas; as doze vendas daqui pedem mais.
+    await db.query("select privado.lancar_movimento($1, $2, 10, 'entrada_importacao', null, null, null, null, 'teste:maisCapas')", [ids.lojaA, cat.capa]);
+    const ana = await naLoja(ids.vendedorA, ids.lojaA);
+    const formas = [
+      { ...semTerminal, meio: "cartao_picpay" }, { ...semTerminal, meio: "cartao_pagseguro" }, { ...semTerminal, meio: "cartao_mercado_pago" },
+      { ...semTerminal, meio: "cartao_mercado_pago", bandeira_cartao: "simp", parcelas: 6 },
+      { meio: "pix_picpay", valor: 7_900, comprovante: "PIX-TESTE" }, { meio: "pix_mercado_pago", valor: 7_900, comprovante: "PIX-TESTE" },
+    ];
+    const passaTudo = async () => {
+      for (const forma of formas) {
+        const venda = await vender(ana, [forma]);
+        expect((await db.query("select meio, terminal_id from public.venda_pagamentos where venda_id = $1", [venda])).rows).toEqual([{ meio: forma.meio, terminal_id: null }]);
+      }
+    };
+    await passaTudo();
+    await cenario();
+    await passaTudo();
+    expect(await vender(ana, [{ ...semTerminal, meio: "cartao_picpay", bandeira_cartao: "simp" }], true)).toBe("OR009");
+    expect(await vender(ana, [{ ...semTerminal, meio: "cartao_picpay", bandeira_cartao: undefined }], true)).toBe("OR009");
+    expect(await vender(ana, [{ ...semTerminal, meio: "cartao_picpay", parcelas: 13 }], true)).toBe("OR009");
+    expect(await vender(ana, [{ ...semTerminal, meio: "cartao_picpay", comprovante: "" }], true)).toBe("OR009");
   });
 });

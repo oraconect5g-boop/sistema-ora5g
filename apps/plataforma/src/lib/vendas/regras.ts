@@ -41,7 +41,7 @@ export const ERROS_DA_VENDA = {
   defeitos: "O item avariado vai para o DEFEITOS, e a rede precisa ter um só local DEFEITOS ativo. Acerte o cadastro em Gestão → Lojas (dono ou administrador) e registre a devolução de novo: nada foi gravado.",
   bandeira: "Selecione a bandeira. Simp só passa no crédito Mercado Pago.",
   acrescimo: "Confira o total informado pela maquininha. No crédito comum, só informe acréscimo de 13x a 18x.",
-  maquininha: "Escolha a maquininha usada (da loja e do mesmo provedor do pagamento).",
+  maquininha: "Escolha qual maquininha foi usada: PicPay, PagBank ou Mercado Pago.",
   cliente: "Cliente não encontrado nesta rede (ou inativo): busque de novo pelo CPF ou telefone.",
   os_cobrada: "Esta ordem de serviço já foi cobrada em outra venda: tire o conserto do carrinho.",
   so_pela_os: "Este item só sai pela ordem de serviço: o conserto entra pela OS e a peça da assistência não se vende no PDV.",
@@ -91,7 +91,7 @@ export function lerValor(texto: unknown): number | null {
 }
 
 export type LinhaDePagamento = {
-  meio: MeioPagamento; valor: number; entrada?: number; meio_entrada?: MeioPagamento; comprovante?: string; terminal?: string;
+  meio: MeioPagamento; valor: number; entrada?: number; meio_entrada?: MeioPagamento; comprovante?: string;
   /** PDV-c: em quantas parcelas (a PayJoy e a Aiva, de 1 a 48; o cartão, de 1 a 18). */
   parcelas?: number;
   modalidade_cartao?: Modalidade;
@@ -103,7 +103,7 @@ export type LinhaDePagamento = {
 /** PDV-c: os meios que parcelam e o máximo de parcelas de cada um (a regra do domínio, a mesma do banco). */
 /** PDV-c: o máximo de parcelas e os meios da entrada do financiamento vêm do domínio (a mesma regra da tela e do banco). */
 export { MAXIMO_DE_PARCELAS, ehMeioDaEntrada };
-/** Meios que passam por maquininha (o provedor decide quais maquininhas servem: L7a). */
+/** Meios que passam por maquininha e de qual provedor. */
 export const PROVEDOR_DO_MEIO: Partial<Record<MeioPagamento, ProvedorManual>> = { pix_picpay: "picpay", cartao_picpay: "picpay", cartao_pagseguro: "pagbank", pix_mercado_pago: "mercado_pago", cartao_mercado_pago: "mercado_pago" };
 
 // Lê até N linhas do formulário (pagamento_1_meio, pagamento_1_valor...); linha sem valor é ignorada.
@@ -121,9 +121,6 @@ export function lerPagamentos(dados: { get: (nome: string) => unknown }, linhas 
     const linha: LinhaDePagamento = { meio, valor };
     const comprovante = dados.get(`pagamento_${i}_comprovante`);
     if (typeof comprovante === "string" && comprovante.trim()) linha.comprovante = comprovante.trim().slice(0, 60);
-    // Maquininha usada (L7a): só nos meios de maquininha; o banco confere se é da loja, ativa e do mesmo provedor.
-    const terminal = dados.get(`pagamento_${i}_terminal`);
-    if (PROVEDOR_DO_MEIO[meio] && typeof terminal === "string" && /^[0-9a-f-]{36}$/.test(terminal)) linha.terminal = terminal;
     if (meio === "vale_troca") {
       // O número do vale vai no campo do comprovante; o banco confere o vale e o saldo.
       const numero = (linha.comprovante ?? "").replace(/\D/g, "");
@@ -147,11 +144,12 @@ export function lerPagamentos(dados: { get: (nome: string) => unknown }, linhas 
     const bandeira = dados.get(`pagamento_${i}_bandeira_cartao`);
     const brutoTerminal = dados.get(`pagamento_${i}_total_maquininha`);
     const informouTotal = typeof brutoTerminal === "string" && brutoTerminal.trim() !== "";
-    const terminalGerenciado = dados.get(`pagamento_${i}_maquininha_manual`) === "sim" || meio === "cartao_mercado_pago" || meio === "pix_mercado_pago";
-    if (terminalGerenciado && (!provedor || !linha.terminal)) return { ok: false, erro: "maquininha" };
+    // 29/12/2026: a maquininha é só a forma de pagamento (o meio já diz qual é); não há cadastro por loja a conferir.
+    const naMaquininha = dados.get(`pagamento_${i}_maquininha_manual`) === "sim" || meio === "cartao_mercado_pago" || meio === "pix_mercado_pago";
+    if (naMaquininha && !provedor) return { ok: false, erro: "maquininha" };
     if (cartao) {
       if (modalidade !== null && modalidade !== undefined && modalidade !== "credito" && modalidade !== "debito") return { ok: false, erro: "bandeira" };
-      if ((terminalGerenciado || bandeira != null) && (!ehBandeira(bandeira) || modalidade == null)) return { ok: false, erro: "bandeira" };
+      if ((naMaquininha || bandeira != null) && (!ehBandeira(bandeira) || modalidade == null)) return { ok: false, erro: "bandeira" };
       const regra = politicaDoCartao(provedor, modalidade ?? "credito", ehBandeira(bandeira) ? bandeira : undefined);
       const parcelas = linha.parcelas ?? 1;
       if (regra.maximo === 0) return { ok: false, erro: "bandeira" };

@@ -62,7 +62,6 @@ export const TELAS_COM_GUIAS = {
       daPagina("conciliacao", "Conciliação"),
       { ...daPagina("recebiveis", "Recebíveis"), levaLoja: true },
       daPagina("financeiras", "Financeiras"),
-      daPagina("maquininhas", "Maquininhas"),
       daPagina("operacao", "Saúde da operação"),
     ],
   },

@@ -61,10 +61,10 @@ describe("menu único das telas reais", () => {
   });
 
   it("financeiro numa tela só (T5g, pedido do dono de 14/12): um item, com as telas da gestão financeira de guia, por papel", () => {
-    const telas = ["relatorios", "metas", "contas_pagar", "resultado", "previsao", "conciliacao", "recebiveis", "financeiras", "maquininhas", "operacao"] as const;
+    const telas = ["relatorios", "metas", "contas_pagar", "resultado", "previsao", "conciliacao", "recebiveis", "financeiras", "operacao"] as const;
     for (const pagina of telas) expect(PAGINAS_REAIS[pagina].guiaDe).toBe("financeiro");
     expect(menu("dono").guias.financeiro).toEqual([...telas]);
-    expect(menu("gerente").guias.financeiro).toEqual(["relatorios", "metas", "contas_pagar", "conciliacao", "recebiveis", "financeiras", "maquininhas", "operacao"]);
+    expect(menu("gerente").guias.financeiro).toEqual(["relatorios", "metas", "contas_pagar", "conciliacao", "recebiveis", "financeiras", "operacao"]);
     expect(menu("administrador").guias.financeiro).toEqual(["relatorios", "operacao"]);
     for (const papel of ["dono", "gerente", "administrador"] as const) {
       expect(menu(papel).visiveis).toContain("financeiro");
@@ -260,7 +260,7 @@ describe("menu único das telas reais", () => {
   });
 
   it("conciliação e maquininhas (L7a): gerência da loja (dono e gerente), guias do Financeiro (T5g); vendedor, administrador e técnico não", () => {
-    for (const papel of ["dono", "gerente"] as const) expect(menu(papel).guias.financeiro).toEqual(expect.arrayContaining(["conciliacao", "maquininhas"]));
+    for (const papel of ["dono", "gerente"] as const) expect(menu(papel).guias.financeiro).toEqual(expect.arrayContaining(["conciliacao"]));
     for (const papel of ["vendedor", "administrador", "tecnico"] as const) expect(abertas(menu(papel))).not.toContain("conciliacao");
     expect(PAGINAS_REAIS.conciliacao.grupo).toBe("Gestão");
   });

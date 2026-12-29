@@ -62,7 +62,7 @@ export function ConteudoRecebiveis({ leitura, filtro }: { leitura: LeituraDosRec
 }
 
 function totalDasPendencias(r: Recebiveis) {
-  return r.pendencias.semMaquininha.quantidade + r.pendencias.entradasNaMaquininha.quantidade + r.pendencias.financeiraDeVendaCancelada.quantidade;
+  return r.pendencias.entradasNaMaquininha.quantidade + r.pendencias.financeiraDeVendaCancelada.quantidade;
 }
 
 function PainelDosRecebiveis({ r }: { r: Recebiveis }) {
@@ -209,11 +209,6 @@ function Pendencias({ r, estornos, valorEstornos }: { r: Recebiveis; estornos: n
       link: { href: "/vendas", rotulo: "Ver as vendas" },
     },
     {
-      chave: "sem_maquininha", quantidade: p.semMaquininha.quantidade, valor: p.semMaquininha.valor, titulo: "Cartão ou Pix da maquininha sem a maquininha informada",
-      texto: "A conciliação desses pagamentos não sabe de qual terminal veio o dinheiro. Cadastre as maquininhas da loja: a partir daí, escolher uma é obrigatório.",
-      link: { href: "/pagamentos/maquininhas", rotulo: "Maquininhas" },
-    },
-    {
       chave: "entradas", quantidade: p.entradasNaMaquininha.quantidade, valor: p.entradasNaMaquininha.valor, titulo: "Entradas de financiamento pagas no cartão ou no Pix",
       texto: "Entram na conta com os outros pagamentos, mas ainda não se conciliam pelo sistema: confira no extrato à parte.",
     },
@@ -227,7 +222,7 @@ function Pendencias({ r, estornos, valorEstornos }: { r: Recebiveis; estornos: n
   return (
     <Cartao className="mt-4" titulo="Pendências do financeiro" icone={TriangleAlert} subtitulo={abertas.length === 0 ? "Nenhuma agora" : plural(abertas.length, "tipo de pendência", "tipos de pendência")}>
       {abertas.length === 0 ? (
-        <p className={NOTA}>Nenhum estorno a confirmar, nenhum pagamento sem maquininha, nenhuma entrada fora da conciliação e nenhum repasse de venda cancelada.</p>
+        <p className={NOTA}>Nenhum estorno a confirmar, nenhuma entrada fora da conciliação e nenhum repasse de venda cancelada.</p>
       ) : (
         <ul className="space-y-3 text-sm">
           {abertas.map((i) => (
