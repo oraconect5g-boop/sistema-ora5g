@@ -35,7 +35,7 @@ export function FormularioAlcada({vinculo,unidade,ativo}:{vinculo:string;unidade
 
 // Não há coleta, upload, envio, score ou aprovação no canal informativo.
 export function FormularioSolicitacao({contrato,unidade,etag,habilitada}:{contrato:string;unidade:string;etag:string;habilitada:boolean}){
- const [e,acao,pendente]=useActionState(gerenciarSolicitacaoLocacao,{erro:"",link:""});
+ const [e, acao, pendente] = useActionState(gerenciarSolicitacaoLocacao, { erro: "", link: "" });
  return <div className="space-y-3">
   <Aviso>Canal informativo. A coleta de documentos depende da revisão de privacidade e retenção. O link não confirma identidade, crédito ou assinatura.</Aviso>
   {!habilitada&&<Aviso tom="aviso">Emissão de link desabilitada até liberação do canal.</Aviso>}

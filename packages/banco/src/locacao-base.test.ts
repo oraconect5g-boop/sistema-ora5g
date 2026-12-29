@@ -1109,8 +1109,6 @@ describe("J11 B1 canal privado informativo",()=>{
   expect(await comoLoja(don,ALCADA,[vinculo,ids.lojaA,false,"Revogação fictícia"])).toBe(false);
   expect(await verSessao("b".repeat(64))).toBe(false);
   expect(await comoLoja(don,ALCADA,[vinculo,ids.lojaA,true,"Nova autorização fictícia"])).toBe(true);
-  // A alçada do teste usa now() (mesma transação); simula a reautorização posterior ao link.
-  await db.query("update privado.locacao_credito_alcadas set definido_em=clock_timestamp() where vinculo_id=$1",[vinculo]);
   expect(await verSessao("b".repeat(64))).toBe(false);
  });
  it("reversão descarta somente estrutura vazia/desligada, não histórico nem configuração ativa",async()=>{
@@ -1127,7 +1125,9 @@ describe("J11 B1 canal privado informativo",()=>{
   expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,"c".repeat(64),15])).toBe(true);
   expect(await abrirLink("c".repeat(64),s)).toBe(true);
   await db.exec("update privado.locacao_solicitacao_config set habilitada=false");expect(await verSessao(s)).toBe(false);
-  await ligar();expect(await verSessao(s)).toBe(true);
-  await db.query("update public.locacao_contratos set dia_vencimento=11 where id=$1",[c]);expect(await verSessao(s)).toBe(false);
+  await ligar();expect(await verSessao(s)).toBe(false);
+  expect(await comoLoja(don,criarLink,[c,ids.lojaA,etag,"d".repeat(64),15])).toBe(true);
+  expect(await abrirLink("d".repeat(64),"e".repeat(64))).toBe(true);
+  await db.query("update public.locacao_contratos set dia_vencimento=11 where id=$1",[c]);expect(await verSessao("e".repeat(64))).toBe(false);
  });
 });

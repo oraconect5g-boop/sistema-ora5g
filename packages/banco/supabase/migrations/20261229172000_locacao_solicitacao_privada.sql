@@ -1,5 +1,17 @@
 -- J11 B1: canal informativo de solicitação, sem coleta de documentos, identidade ou assinatura.
 -- Flag de banco fechada; sem RPC de habilitação, sem concessão de alçada.
+-- Uma revisão monotônica da alçada invalida capacidades anteriores, inclusive se o
+-- administrador reautoriza em transação antiga (now() não representa ordem de commit).
+alter table privado.locacao_credito_alcadas add column revisao bigint not null default 1 check(revisao>0);
+create function privado.locacao_credito_alcada_revisar() returns trigger
+language plpgsql set search_path='' as $$
+begin
+ new.revisao:=old.revisao+1;return new;
+end; $$;
+revoke all on function privado.locacao_credito_alcada_revisar() from public,anon,authenticated;
+create trigger locacao_credito_alcada_revisar before update on privado.locacao_credito_alcadas
+for each row execute function privado.locacao_credito_alcada_revisar();
+
 create table privado.locacao_solicitacao_config (
  unica boolean primary key default true check(unica), habilitada boolean not null default false
 );
@@ -14,6 +26,7 @@ create table privado.locacao_solicitacoes (
  organizacao_id uuid not null references public.organizacoes(id),
  unidade_id uuid not null, foreign key(unidade_id,organizacao_id) references public.unidades(id,organizacao_id),
  vinculo_id uuid not null references public.vinculos(id),
+ alcada_revisao bigint check(alcada_revisao>0),
  criado_por uuid not null references public.perfis_usuario(id),
  etag text not null check(etag ~ '^[0-9a-f]{32}$'),
  token_hash text not null unique check(token_hash ~ '^[0-9a-f]{64}$'),
@@ -35,6 +48,21 @@ alter table privado.locacao_solicitacoes enable row level security;
 revoke all on privado.locacao_solicitacoes from public,anon,authenticated;
 comment on table privado.locacao_solicitacoes is 'Acesso só por função. Somente hashes e vínculo à proposta; ciência do aviso não autentica cliente nem constitui assinatura ou consentimento para coleta.';
 
+-- OFF é revogação definitiva de todas as capacidades existentes. A trava da linha
+-- de configuração antecede as linhas de solicitações (também nas RPCs de emissão/troca).
+create function privado.locacao_solicitacao_desligar() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+ if old.habilitada and not new.habilitada then
+  update privado.locacao_solicitacoes set revogado_em=clock_timestamp() where revogado_em is null;
+ end if;
+ return new;
+end; $$;
+revoke all on function privado.locacao_solicitacao_desligar() from public,anon,authenticated;
+create trigger locacao_solicitacao_desligar after update on privado.locacao_solicitacao_config
+for each row execute function privado.locacao_solicitacao_desligar();
+
+
 -- A autoridade emissora ainda precisa existir: uma alçada revogada encerra acesso, sem tocar na proposta.
 create function privado.locacao_solicitacao_valida(s privado.locacao_solicitacoes)
 returns boolean language sql volatile security definer set search_path='' as $$
@@ -49,15 +77,15 @@ returns boolean language sql volatile security definer set search_path='' as $$
  where v.id=s.vinculo_id and v.usuario_id=s.criado_por and v.organizacao_id=s.organizacao_id
  and v.inicio<=clock_timestamp() and (v.fim is null or v.fim>clock_timestamp())
  and (v.escopo='organizacao' or (v.escopo='unidade' and v.unidade_id=s.unidade_id))
- and ((v.papel='dono' and v.escopo='organizacao') or (v.papel='gerente' and exists(
- select 1 from privado.locacao_credito_alcadas a where a.vinculo_id=v.id and a.unidade_id=s.unidade_id and a.organizacao_id=s.organizacao_id and a.ativo and a.definido_em<=s.criado_em)))),false);
+ and ((v.papel='dono' and v.escopo='organizacao' and s.alcada_revisao is null) or (v.papel='gerente' and s.alcada_revisao is not null and exists(
+ select 1 from privado.locacao_credito_alcadas a where a.vinculo_id=v.id and a.unidade_id=s.unidade_id and a.organizacao_id=s.organizacao_id and a.ativo and a.revisao=s.alcada_revisao)))),false);
 $$;
 revoke all on function privado.locacao_solicitacao_valida(privado.locacao_solicitacoes) from public,anon,authenticated;
 
 -- Emissão/revogação exige mesma proposta, loja, ator vigente e autenticação recente.
 create function public.locacao_solicitacao_criar(p_contrato uuid,p_unidade uuid,p_etag text,p_token_hash text,p_ttl int)
 returns boolean language plpgsql volatile security definer set search_path='' as $$
-declare c public.locacao_contratos; v uuid; ator uuid:=(select auth.uid()); instante timestamptz;
+declare c public.locacao_contratos; v uuid; ator uuid:=(select auth.uid()); instante timestamptz; revisao_alcada bigint; papel text;
 begin
  if ator is null or p_unidade is distinct from (select public.unidade_atual()) then raise exception 'Solicitação indisponível' using errcode='42501'; end if;
  select * into c from public.locacao_contratos where id=p_contrato and unidade_id=p_unidade;
@@ -67,13 +95,20 @@ begin
  v:=privado.locacao_credito_autoridade(c.organizacao_id,c.unidade_id);
  if v is null then raise exception 'Solicitação indisponível' using errcode='42501';end if;
  perform privado.exigir_autenticacao_recente();
- if not exists(select 1 from privado.locacao_solicitacao_config x where x.unica and x.habilitada) then return false;end if;
+ perform 1 from privado.locacao_solicitacao_config x where x.unica and x.habilitada for share;
+ if not found then return false;end if;
+ select w.papel into papel from public.vinculos w where w.id=v;
+ if papel='gerente' then
+  select a.revisao into revisao_alcada from privado.locacao_credito_alcadas a
+  where a.vinculo_id=v and a.unidade_id=c.unidade_id and a.organizacao_id=c.organizacao_id and a.ativo for share;
+  if revisao_alcada is null then return false; end if;
+ elsif papel is distinct from 'dono' then return false;end if;
  if c.situacao<>'proposta' or p_etag is distinct from md5(privado.locacao_credito_condicoes(c)::text)
  or coalesce(p_token_hash,'') !~ '^[0-9a-f]{64}$' or coalesce(p_ttl,0) not between 5 and 30 then return false;end if;
  instante:=clock_timestamp();
  update privado.locacao_solicitacoes s set revogado_em=instante where s.contrato_id=c.id and s.revogado_em is null;
- insert into privado.locacao_solicitacoes(contrato_id,organizacao_id,unidade_id,vinculo_id,criado_por,etag,token_hash,criado_em,expira_em,finalidade,aviso)
- values(c.id,c.organizacao_id,c.unidade_id,v,ator,p_etag,p_token_hash,instante,instante+make_interval(mins=>p_ttl),'informacao-solicitacao-v1','canal-sem-coleta-v1');
+ insert into privado.locacao_solicitacoes(contrato_id,organizacao_id,unidade_id,vinculo_id,alcada_revisao,criado_por,etag,token_hash,criado_em,expira_em,finalidade,aviso)
+ values(c.id,c.organizacao_id,c.unidade_id,v,revisao_alcada,ator,p_etag,p_token_hash,instante,instante+make_interval(mins=>p_ttl),'informacao-solicitacao-v1','canal-sem-coleta-v1');
  insert into public.auditoria(usuario_id,unidade_id,organizacao_id,acao,alvo_tipo,alvo_id,depois,motivo,origem)
  values(ator,c.unidade_id,c.organizacao_id,'locacao.solicitacao_criada','locacao',c.id::text,jsonb_build_object('estado','informativo'),'Canal informativo sem coleta','aplicacao');
  return true;
@@ -104,8 +139,9 @@ returns boolean language plpgsql volatile security definer set search_path='' as
 declare s privado.locacao_solicitacoes;
 begin
  if coalesce(p_token_hash,'') !~ '^[0-9a-f]{64}$' or coalesce(p_sessao_hash,'') !~ '^[0-9a-f]{64}$'
- or p_sessao_hash=p_token_hash or p_aviso is distinct from 'canal-sem-coleta-v1'
- or not exists(select 1 from privado.locacao_solicitacao_config x where x.unica and x.habilitada) then return false;end if;
+ or p_sessao_hash=p_token_hash or p_aviso is distinct from 'canal-sem-coleta-v1' then return false;end if;
+ perform 1 from privado.locacao_solicitacao_config x where x.unica and x.habilitada for share;
+ if not found then return false;end if;
  select * into s from privado.locacao_solicitacoes x where x.token_hash=p_token_hash for update;
  if not found or s.consumido_em is not null or not privado.locacao_solicitacao_valida(s) then return false;end if;
  update privado.locacao_solicitacoes x set sessao_hash=p_sessao_hash,consumido_em=clock_timestamp(),ciencia_em=clock_timestamp()
