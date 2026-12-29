@@ -1,6 +1,6 @@
 // A vitrine da loja online (lote ONLINE-a: ORA-ONLINE-001; ADR-009), com o Supabase SIMULADO (dados fictícios, sem rede).
 // Quem decide o que aparece é o banco: packages/banco/src/loja-online-vitrine.test.ts.
-import { isValidElement, type ReactElement } from "react";
+import { createElement, isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,6 +25,9 @@ vi.mock("../../lib/supabase/servidor", () => ({
 
 import { buscaDaVitrine, linksDasFotos, organizacaoDaLoja } from "../../lib/loja/vitrine";
 import ProdutoDaLoja from "./[produto]/page";
+import Analise from "./[produto]/analise/page";
+import { ConsultaDaLocacao } from "./[produto]/analise/ConsultaDaLocacao";
+import { entradaEmCentavos, entradaSugerida } from "../../lib/loja/analise-locacao";
 import Loja from "./page";
 import MeuPedido from "./pedido/page";
 
@@ -278,5 +281,65 @@ describe("a vitrine V6 na loja (ONLINE-001)", () => {
       // ONLINE-k: o catálogo direto também vem no desenho da V6.
       expect(elementos(arvore, (p) => p.className === "ora-site ora-brand"), JSON.stringify(direto)).toHaveLength(1);
     }
+  });
+});
+
+describe("consulta comercial por aparelho real", () => {
+  const V = "00000000-0000-4000-8000-0000000000b1", L = "00000000-0000-4000-8000-0000000000b2";
+  const oferta = (nome = "Galaxy A15", plano = true, preco = 139900, tipo = "aparelho") => ({
+    ...DETALHE, nome, tipo, variantes: [{ ...DETALHE.variantes[0]!, id: V, nome: nome + " 128 GB", plano_locacao_ativo: plano,
+      lojas: [{ ...DETALHE.variantes[0]!.lojas[0]!, id: L, preco_centavos: preco }] }]
+  });
+  const abrirAnalise = (variante: string | string[] = V, loja: string | string[] = L) =>
+    Analise({ params: Promise.resolve({ produto: PRODUTO }), searchParams: Promise.resolve({ variante, loja }) });
+  it("CTA abaixo do aparelho, não do acessório; mantém o carrinho e oferta exata", async () => {
+    cenario.respostas.loja_vitrine = { error: null, data: { ...VITRINE, produtos: VITRINE.produtos.map(p => ({ ...p, tipo: p.id === PRODUTO ? "aparelho" : "acessorio" })) } };
+    const arvore = await vitrine({ busca: "Celulares" });
+    expect(elementos(arvore, p => typeof p.href === "string" && p.href.endsWith("#analise")).map(p => p.href)).toEqual([`/loja/${PRODUTO}#analise`]);
+    cenario.respostas.loja_produto = { error: null, data: oferta() };
+    const d = await produto();
+    expect(elementos(d, p => typeof p.href === "string" && p.href.includes("/analise?")).map(p => p.href)).toEqual([`/loja/${PRODUTO}/analise?variante=${V}&loja=${L}`]);
+    expect(texto(d)).toContain("Pôr no carrinho");
+  });
+  it("iPhone e Android: lê somente a oferta vigente e não envia dados ou solicitações", async () => {
+    for (const nome of ["iPhone fictício", "Galaxy fictício"]) {
+      cenario.chamadas = [];
+      cenario.respostas.loja_produto = { error: null, data: oferta(nome, true, 149900) };
+      const a = await abrirAnalise();
+      expect(texto(a)).toContain(nome);
+      expect(texto(a)).toContain("Loja B");
+      expect(elementos(a, p => p.preco === 149900 && p.entrada === 44970 && p.planoAtivo === true)).toHaveLength(1);
+      expect(cenario.chamadas).toEqual([{ nome: "loja_produto", argumentos: { p_organizacao: ORGANIZACAO, p_produto: PRODUTO } }]);
+      expect(cenario.assinadas).toEqual([]);
+    }
+  });
+  it("ausente, acessório, variante/loja errada ou parâmetro duplicado: não simula proposta", async () => {
+    cenario.respostas.loja_produto = { error: null, data: oferta() };
+    await expect(abrirAnalise([V, V])).rejects.toThrow("não encontrada");
+    expect(cenario.chamadas).toEqual([]);
+    await expect(abrirAnalise(L, L)).rejects.toThrow("não encontrada");
+    cenario.respostas.loja_produto = { error: null, data: oferta("Capa", false, 7900, "acessorio") };
+    await expect(abrirAnalise()).rejects.toThrow("não encontrada");
+    cenario.respostas.loja_produto = { error: null, data: null };
+    await expect(abrirAnalise()).rejects.toThrow("não encontrada");
+  });
+  it("sem plano ativo: consulta comercial sem promessa ou coleta; preço alterado recalcula as sugestões", async () => {
+    cenario.respostas.loja_produto = { error: null, data: oferta("iPhone fictício", false, 169900) };
+    expect(elementos(await abrirAnalise(), p => p.preco === 169900 && p.entrada === 50970 && p.planoAtivo === false)).toHaveLength(1);
+    const html = renderToStaticMarkup(createElement(ConsultaDaLocacao, { preco: 169900, entrada: 50970, planoAtivo: false }));
+    expect(html).toContain("Não há plano ativo");
+    expect(html).toContain("Não há aprovação, solicitação registrada ou reserva de estoque");
+    expect(html).not.toContain("<form");
+    expect(html).not.toContain('name="cpf"');
+    expect(html).not.toContain('type="file"');
+    expect(html).toContain("Abrir atendimento comercial no WhatsApp");
+  });
+  it("centavos inteiros sem arredondar valor inválido, 30% aproximação explícita e editável", () => {
+    expect(entradaSugerida(5)).toBe(2);
+    expect(entradaSugerida(149900)).toBe(44970);
+    expect(entradaEmCentavos("300,50", 149900)).toBe(30050);
+    expect(entradaEmCentavos("0", 149900)).toBe(0);
+    for (const x of ["-1", "1,001", "1e2", "1500", "NaN", "9.99"]) expect(entradaEmCentavos(x, 149900)).toBeNull();
+    expect(() => entradaSugerida(Number.MAX_SAFE_INTEGER + 1)).toThrow();
   });
 });

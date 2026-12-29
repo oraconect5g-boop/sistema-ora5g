@@ -1,5 +1,6 @@
 // Sessão e RPC simuladas, componentes reais; sem credenciais e sem rede.
 import { isValidElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach,describe,expect,it,vi } from "vitest";
 const C="00000000-0000-4000-8000-0000000000cc",P="00000000-0000-4000-8000-0000000000aa";
 const cenario=vi.hoisted(()=>({permissoes:new Set<string>(),dados:null as unknown,erro:null as null|{code:string},chamadas:[] as [string,unknown][]}));
@@ -12,6 +13,9 @@ vi.mock("../../lib/acesso/sessao",()=>({FalhaDoServico:class extends Error{},obt
 import Locacoes from "./page";
 import Contrato from "./[id]/page";
 import NovaLocacao from "./nova/page";
+import Minuta from "./minuta/page";
+import { MinutaLocacao } from "./minuta/MinutaLocacao";
+import { calcularMinuta, EXEMPLO_MINUTA, MARCA_MINUTA } from "../../lib/locacao/minuta";
 import Planos from "./planos/page";
 import CarteiraLocacoes from "./carteira/page";
 import { lerCarteira } from "../../lib/locacao/carteira";
@@ -217,4 +221,34 @@ it("ficha apresenta condições congeladas e falha se prazo, versão ou encargos
   const invalidos=[{prazo_meses:0},{dia_vencimento:31},{multa_bp:201},{juros_mes_bp:101},{versao_contrato:""},{valor_mensal_centavos:undefined}];
   for(const invalido of invalidos)expect(()=>lerFicha({...f,...invalido},C,false)).toThrow();
   cenario.dados={...f,versao_contrato:""};expect(await detalhe()).toContain("Não foi possível consultar o contrato");expect(await detalhe()).not.toContain("Registrar entrega");
+});
+
+describe("minuta fictícia, não contrato", () => {
+  it("somente permissões atuais da locação; sem RPC ou formulário de entrega/assinatura", async () => {
+    expect(texto(await Minuta())).toContain("Seu papel não consulta locações");
+    expect(cenario.chamadas).toEqual([]);
+    for (const permissao of ["locacao.vender", "locacao.gerir"]) {
+      cenario.permissoes = new Set([permissao]);
+      cenario.chamadas = [];
+      const a = await Minuta();
+      expect(texto(a)).not.toContain("Seu papel não consulta locações");
+      expect(cenario.chamadas).toEqual([]);
+      expect(await tela()).toContain("Minuta fictícia");
+    }
+  });
+  it("imprimível, aviso permanente e sem assinatura, cliente real ou captura", () => {
+    const html = renderToStaticMarkup(MinutaLocacao());
+    expect(html.split(MARCA_MINUTA).length).toBe(3);
+    expect(html).toContain("Imprimir ou salvar minuta em PDF");
+    for (const s of ["minuta-ficticia-v1", "Não definido", "Segunda verificação de identidade", "sem números reais", "não somar novamente", "não transfere propriedade automaticamente"]) expect(html).toContain(s);
+    expect(html).not.toContain("<form");
+    expect(html).not.toContain("<input");
+  });
+  it("reaproveita as condições congeladas, total sem dupla contagem e caução/entrada separadas", () => {
+    const c = EXEMPLO_MINUTA;
+    expect(calcularMinuta(c)).toEqual({ mensalidades: 119880, entradaSugerida: 44970, primeiraMaisCaucao: 29990, totalDevolver: 119880, totalExercer: 119880, residualSeparado: 0 });
+    expect(calcularMinuta({ ...c, modalidade: "residual_separado", preco: 25000, caucao: 0 })).toMatchObject({ totalDevolver: 119880, totalExercer: 144880, primeiraMaisCaucao: 9990 });
+    expect(calcularMinuta({ ...c, modalidade: null, preco: null }).totalExercer).toBeNull();
+    for (const x of [{ ...c, prazo: 2 }, { ...c, modalidade: "residual_separado", preco: 0 }, { ...c, mensalidade: 9990.1 }, { ...c, juros: 101 }, { ...c, preco: 10000 }]) expect(() => calcularMinuta(x)).toThrow();
+  });
 });
