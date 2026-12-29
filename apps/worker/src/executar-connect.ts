@@ -35,7 +35,7 @@ import { transporteHttp } from "./connect/transporte.ts";
 import { leitorOuAmbiente } from "./integracoes/leitor.ts";
 import { bancoConnect, clienteAdministrativo } from "./supabase.ts";
 
-import { conferirLoteRecargas, modoConnect } from "./connect/modo.ts";
+import { conferirLoteRecargas, modoConnect, reconsultarRecargasReservadas, requisitosReconsultaRecargas } from "./connect/modo.ts";
 
 const modo = modoConnect(process.argv.slice(2));
 if (modo === null) {
@@ -79,8 +79,7 @@ const faltando = [
   tipoDaChave === "" && "NOGLE_AUTH_KEY_TYPE",
   !ler("NOGLE_ACCESS_KEY") && "NOGLE_ACCESS_KEY",
   ehTipoDeChave(tipoDaChave) && tipoDaChave !== "marca" && !ler("NOGLE_SECONDARY_KEY") && "NOGLE_SECONDARY_KEY",
-  recargas && !tipos.includes("recarga") && "recarga não habilitada",
-  recargas && ler("NOGLE_GET_COM_CORPO")!=="documentado" && "GET com corpo não habilitado",
+  ...(recargas ? requisitosReconsultaRecargas(tipos, ler("NOGLE_GET_COM_CORPO"), ler("NOGLE_CONSULTA_PAGAMENTO")) : []),
   !listas && !conciliar && !estoque && !transferencias && !consultas && !acoes && tipos.length === 0 && "NOGLE_OPERACOES_HABILITADAS",
 ].filter(Boolean);
 
@@ -184,12 +183,9 @@ try {
       throw new Error("Fila de recargas alterada ou indisponível. Confira o grupo antes de reconsultar.");
     }
     const operacoes=await banco.operacoesAConsultar(["recarga"],quantidade);
-    if(operacoes.some(x=>x.tipo!=="recarga"||x.situacao!=="aguardando_operadora")||
-      !conferirLoteRecargas(operacoes.map(x=>x.operacao_id),quantidade,lote)){
-      throw new Error("Reserva de recargas divergente. Nenhuma chamada à operadora.");
-    }
-    const r=await consultarPendentes({...banco,operacoesAConsultar:async()=>operacoes},nogle,["recarga"],quantidade,
-      {consultaPagamento:ler("NOGLE_CONSULTA_PAGAMENTO")==="habilitada"});
+    // Se a reserva divergir, o prazo pode ter sido atualizado por cinco minutos; não há reenvio
+    // nem consulta de histórico como alternativa ao UUID.
+    const r=await reconsultarRecargasReservadas(banco,nogle,operacoes,quantidade,lote);
     console.log("Reconsulta de recargas",r);
     process.exit(r.falhas+r.bloqueadas>0?1:0);
   }
