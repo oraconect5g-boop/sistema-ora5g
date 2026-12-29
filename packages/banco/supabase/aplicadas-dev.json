@@ -255,6 +255,7 @@
     { "versao": "20261227016000", "nome": "retirada_paga_vencida", "md5": "2af78b52755b45580e52ee06d0233be0", "aplicada_em": null, "conferida_em": "2026-12-28" },
     { "versao": "20261227017000", "nome": "desconto_recusado_no_item_pago", "md5": "a6e2de1025cd39331c63833c395233f7", "aplicada_em": null, "conferida_em": "2026-12-28" },
     { "versao": "20261227018000", "nome": "caixa_comprometido_no_cancelamento", "md5": "0401a755ef60197638b01ad5d97ddf21", "aplicada_em": null, "conferida_em": "2026-12-28" },
-    { "versao": "20261229020000", "nome": "mdm_cadastro_corporativo", "md5": "8ebce0b51815e6d2f92eb18ddace171b", "aplicada_em": null, "conferida_em": "2026-12-29" }
+    { "versao": "20261229020000", "nome": "mdm_cadastro_corporativo", "md5": "8ebce0b51815e6d2f92eb18ddace171b", "aplicada_em": null, "conferida_em": "2026-12-29" },
+    { "versao": "20261229130000", "nome": "maquininha_so_forma_de_pagamento", "md5": "fc8f3be396e69f57537681654001652b", "aplicada_em": null, "conferida_em": "2026-12-29" }
   ]
 }

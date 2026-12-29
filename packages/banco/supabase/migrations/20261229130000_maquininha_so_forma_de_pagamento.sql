@@ -1,9 +1,10 @@
 -- =============================================================================
--- Terminal cadastrado é opcional (decisão do proprietário de 29/12/2026). O meio já diz qual maquininha foi usada
+-- A maquininha é só uma forma de pagamento (decisão do proprietário de 29/12/2026: "a maquininha não deve ser cadastrada
+-- uma por loja, somente ser selecionada como forma de pagamento mesmo"). O meio já diz qual maquininha foi usada
 -- (cartao_picpay, pix_mercado_pago...), e o comprovante identifica o pagamento.
 --   * privado.validar_tender_manual: deixa de exigir a maquininha cadastrada no cartão com bandeira e no Mercado Pago. A
 --     bandeira, a modalidade, as parcelas, o Simp e o acréscimo seguem iguais. Texto vigente (20261126224000) menos esse
---     trecho. Pix PicPay não entra em nova venda; Pix de maquininha novo somente Mercado Pago.
+--     trecho.
 --   * privado.terminal_do_pagamento: sem maquininha informada, passa, também na loja que tem alguma cadastrada. A
 --     informada (uma tela aberta antes da troca) continua conferida e gravada. Texto vigente (20261111201342) menos a
 --     recusa.
@@ -22,10 +23,6 @@ declare
   vezes int := coalesce(parcelas, 1);
   acrescimo bigint;
 begin
-  -- Só a validação de uma NOVA venda: o meio histórico continua em extratos, estornos e relatórios.
-  if meio = 'pix_picpay' or (meio in ('payjoy','aiva') and p ->> 'meio_entrada' = 'pix_picpay') then
-    raise exception 'Pix na maquininha: somente Mercado Pago; Pix direto é outra forma' using errcode = 'OR009';
-  end if;
   if not cartao then
     if modalidade is not null or bandeira is not null or juros is not null then
       raise exception 'Bandeira, modalidade e acréscimo só no cartão manual' using errcode = 'OR009';

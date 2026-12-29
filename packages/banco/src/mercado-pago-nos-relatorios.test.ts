@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
+import { prepararPixPicPayLegado } from "./financeiras-legadas-de-teste";
 
 let db: PGlite;
 beforeAll(async () => { db = await criarBanco(); await montarCenario(db); await montarCatalogo(db); });
@@ -42,11 +43,12 @@ async function vendaConciliada(provedor: "picpay" | "mercado_pago") {
   await valor(ana, "select public.abrir_caixa(10000, $1) as v", [chave("caixa")]);
   const venda = await valor<string>(ana, "select public.criar_venda($1) as v", [chave("venda")]);
   await valor(ana, "select public.adicionar_item($1, $2, null, 1, $3) as v", [venda, cat.capa, chave("item")]);
-  await comoUsuario(db, ana, () => db.query("select public.concluir_venda($1, $2::jsonb, '{}'::jsonb, $3)", [venda, JSON.stringify([
+  const pagamentos = [
     { meio: `pix_${provedor}`, valor: 2_000, terminal, comprovante: "PIX-TESTE-1" },
     { meio: `cartao_${provedor}`, valor: 5_900, terminal, comprovante: "NSU-TESTE-1", modalidade_cartao: "credito", bandeira_cartao: "visa",
       parcelas: 15, acrescimo_cliente_centavos: 900 },
-  ]), chave("concluir")]));
+  ];
+  await prepararPixPicPayLegado(db, pagamentos, () => comoUsuario(db, ana, () => db.query("select public.concluir_venda($1, $2::jsonb, '{}'::jsonb, $3)", [venda, JSON.stringify(pagamentos), chave("concluir")])));
   const ler = async (): Promise<Relatorios> => ({
     previsao: await valor(dono, "select public.previsao_de_caixa(8, $1) as v", [ids.lojaA]),
     resultado: await valor(dono, "select public.resultado_do_mes(date_trunc('month', $1::date)::date, $2) as v", [await hoje(), ids.lojaA]),
