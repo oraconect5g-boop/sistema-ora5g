@@ -13,7 +13,7 @@ const CHAVE = "00000000-0000-4000-8000-0000000000d1";
 const cenario = vi.hoisted(() => ({
   respostas: {} as Record<string, { data: unknown; error: null | { code: string } }>,
   chamadas: [] as { nome: string; argumentos: Record<string, unknown> }[],
-  ip: "200.1.1.1",
+  ip: "203.0.113.1",
   cookies: new Map<string, string>(),
 }));
 vi.mock("next/navigation", () => ({ redirect: (destino: string) => { throw new Error(`redirecionou para ${destino}`); } }));
@@ -69,12 +69,16 @@ const PEDIDO = {
   loja: { nome: "Santa Cândida", endereco: null, cidade: "Curitiba" },
 };
 
+// TEST-NET-1 (RFC 5737): endereço distinto em cada caso; os limitadores mantêm estado no módulo.
+// O contador não reinicia durante a suíte e nunca recicla um endereço, nem se novos casos forem acrescentados.
+let enderecoDoTeste = 0;
 beforeEach(() => {
   vi.stubEnv("LOJA_ONLINE_ORGANIZACAO", ORGANIZACAO);
   cenario.respostas = {};
   cenario.chamadas = [];
   cenario.cookies = new Map();
-  cenario.ip = `200.1.1.${Math.floor(Math.random() * 250)}`;
+  if (++enderecoDoTeste > 254) throw new Error("Faixa dos endereços de teste esgotada");
+  cenario.ip = `192.0.2.${enderecoDoTeste}`;
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -213,7 +217,7 @@ describe("o carrinho (ações)", () => {
   it("a PicPay (03/12/2026): \"pagar_picpay\" pede pela PicPay, com o mesmo par; a recusa vira a mesma mensagem", async () => {
     const inicial = { pedido: lerPedidoDoSite(PEDIDO) as PedidoDoSite, whatsapp: "41987650001", erro: null };
     const PAGAR = { codigo: "PED234", whatsapp: "41987650001", acao: "pagar_picpay" };
-    cenario.ip = "200.1.2.1"; // fora da faixa sorteada: não gasta o limite de outro teste
+    cenario.ip = "198.51.100.1"; // TEST-NET-2, fora dos endereços atribuídos pelo contador
     cenario.respostas.loja_pagamento_pedir_picpay = { data: { ...PEDIDO, pagamento: { disponivel: false, picpay_disponivel: true, provedor: "picpay", situacao: "criando", valor_centavos: 15_800 } }, error: null };
     const pedindo = await acaoDoPagamento(inicial, formulario(PAGAR));
     expect(pedindo).toMatchObject({ erro: null, pedido: { pagamento: { provedor: "picpay", situacao: "criando" } } });
@@ -231,6 +235,10 @@ describe("o carrinho (ações)", () => {
     const VER = formulario({ codigo: "PED234", whatsapp: "41987650001", acao: "ver" });
     for (let i = 0; i < 120; i++) expect((await acaoDoPagamento(inicial, VER)).erro).toBeNull();
     expect((await acaoDoPagamento(inicial, VER)).erro).toBe("limite");
+    expect(cenario.chamadas).toHaveLength(120); // 121ª tentativa não chega ao banco
+    cenario.ip = "198.51.100.2"; // TEST-NET-2, distinto do caso PicPay e do contador
+    expect((await acaoDoPagamento(inicial, VER)).erro).toBeNull();
+    expect(cenario.chamadas).toHaveLength(121);
   });
 });
 
