@@ -27,6 +27,9 @@ create table public.mdm_ativos (
   unique (organizacao_id, patrimonio),
   unique (organizacao_id, chave)
 );
+-- Índices das duas FKs (a unidade é também o filtro de todas as leituras).
+create index mdm_ativos_registrado_por on public.mdm_ativos(registrado_por);
+create index mdm_ativos_unidade_organizacao on public.mdm_ativos(unidade_id, organizacao_id);
 alter table public.mdm_ativos enable row level security;
 create policy mdm_ativos_ler on public.mdm_ativos for select to authenticated using (
   unidade_id = (select public.unidade_atual()) and
@@ -68,8 +71,8 @@ begin
   else
     insert into public.mdm_ativos(organizacao_id,unidade_id,patrimonio,plataforma,termo_referencia,declaracao_corporativa,chave,registrado_por)
       values(v_org,v_unidade,p_patrimonio,p_plataforma,p_termo,true,p_chave,v_usuario) returning * into v_ativo;
-    insert into public.auditoria(usuario_id,unidade_id,acao,alvo_tipo,alvo_id,motivo)
-      values(v_usuario,v_unidade,'mdm.ativo_registrado','mdm_ativo',v_ativo.id::text,'Declaração corporativa; inscrição não verificada');
+    insert into public.auditoria(usuario_id,unidade_id,acao,alvo_tipo,alvo_id,motivo,origem)
+      values(v_usuario,v_unidade,'mdm.ativo_registrado','mdm_ativo',v_ativo.id::text,'Declaração corporativa; inscrição não verificada','mdm_registrar_ativo');
   end if;
   return jsonb_build_object('id',v_ativo.id,'patrimonio',v_ativo.patrimonio,'plataforma',v_ativo.plataforma,'situacao',v_ativo.situacao);
 end $$;

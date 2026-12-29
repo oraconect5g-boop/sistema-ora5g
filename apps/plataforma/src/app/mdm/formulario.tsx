@@ -5,7 +5,7 @@ import { cadastrarMdm } from "./acoes";
 
 const campo="mt-1 block w-full min-h-11 rounded-botao border border-borda bg-white px-3 py-2 text-sm outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
 export function CadastroMdm({chave,unidade}:{chave:string;unidade:string}){
-  const [estado,acao,pendente]=useActionState(cadastrarMdm,{erro:""});
+  const [estado, acao, pendente] = useActionState(cadastrarMdm, { erro: "" });
   return <form action={acao} className="grid gap-4 max-w-xl">
     <input type="hidden" name="chave" value={chave}/>
     <input type="hidden" name="unidade" value={unidade}/>

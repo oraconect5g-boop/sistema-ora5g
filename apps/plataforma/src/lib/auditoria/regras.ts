@@ -46,6 +46,7 @@ const ESPECIAIS: Record<string, string> = {
   "estoque.item_reentrada": "Aparelho ou chip voltou ao estoque por reentrada",
   "estoque.reserva_de_outro_liberada": "Liberou a reserva de outra pessoa",
   // Desde o aceite de 09/12, todas as ações gravadas à mão pelas funções do banco (o teste confere nas migrations).
+  "mdm.ativo_registrado": "Registrou patrimônio corporativo para MDM (inscrição não verificada)",
   "cliente.criado": "Cadastrou um cliente",
   "cliente.alterado": "Alterou o cadastro de um cliente",
   "cliente.busca": "Buscou um cliente",
@@ -79,6 +80,7 @@ const ESPECIAIS: Record<string, string> = {
 };
 // O alvo gravado à mão (singular ou outro nome) e as tabelas que não estão em ASSUNTOS.
 const ALVOS: Record<string, string> = {
+  mdm_ativo: "Patrimônio corporativo MDM",
   cliente: "Cliente", unidade: "Loja", nota: "Nota", ordem_servico: "Ordem de serviço", sessao: "Sessão", "storage.objects": "Foto",
   ia_ajustes: "Ajustes da IA", ia_base_versoes: "Base de conhecimento da IA", ia_pedidos: "Pedido à IA", ia_rascunhos: "Rascunho da IA",
   connect_condicoes_comerciais: "Condição comercial de plano da Ora Connect",
@@ -87,6 +89,7 @@ const ALVOS: Record<string, string> = {
 };
 // Quem gravou: o gatilho diz "aplicacao" (uma pessoa no sistema), "api:<papel>" ou "banco:<usuário do banco>"; as funções, o nome dela.
 const ORIGENS: Record<string, string> = {
+  mdm_registrar_ativo: "no cadastro patrimonial MDM",
   aplicacao: "pelo sistema", worker: "pela rotina do servidor", selecionar_unidade: "ao escolher a loja",
   conferir_item: "na conferência do estoque", liberar_reserva: "ao liberar a reserva",
 };
