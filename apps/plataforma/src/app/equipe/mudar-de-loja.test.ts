@@ -177,9 +177,9 @@ describe("/equipe para a gerência em modo de consulta", () => {
   });
   it("o link de horários exige auditoria.ver, sem nova leitura da auditoria", async () => {
     cenario.permissoes = new Set(["equipe.ver_vendedores"]);
-    expect((await pagina()).texto).not.toContain("Horários de seleção da loja");
+    expect((await pagina()).texto).not.toContain("Seleções sem unidade anterior registrada");
     cenario.permissoes.add("auditoria.ver");
-    expect((await pagina()).texto).toContain("Horários de seleção da loja");
+    expect((await pagina()).texto).toContain("Seleções sem unidade anterior registrada");
     expect(cenario.tabelas).not.toContain("auditoria");
   });
   it("separa equipe vazia, falha de leitura e papel sem acesso à lista", async () => {

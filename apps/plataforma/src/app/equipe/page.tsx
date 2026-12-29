@@ -63,7 +63,7 @@ export default async function Equipe({ searchParams }: { searchParams: Promise<{
   // A gerência consulta os vendedores da loja do turno. A alocação exige vínculo de Dono na organização.
   const veVendedores = permite(sessao, "equipe.ver_vendedores");
   const linkAcessos = permite(sessao, "auditoria.ver")
-    ? <Link href="/auditoria?acessos=primeiras" className={classeBotao("secundario", "md")}>Horários de seleção da loja</Link> : null;
+    ? <Link href="/auditoria?acessos=primeiras" className={classeBotao("secundario", "md")}>Seleções sem unidade anterior registrada</Link> : null;
   if (!permitido && !veVendedores) {
     return (
       <MoldeReal sessao={sessao}>

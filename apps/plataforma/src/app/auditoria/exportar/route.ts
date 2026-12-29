@@ -27,7 +27,8 @@ export async function GET(pedido: Request) {
   if (!pode) return texto("Sem permissão para exportar a auditoria.", 403);
 
   const periodo = chaveDoCatalogo(PERIODOS_DA_AUDITORIA, url.searchParams.get("periodo") ?? undefined) ?? "hoje";
-  const acessos = acessosDaAuditoria(url.searchParams.get("acessos"));
+  const valoresDeAcesso = url.searchParams.getAll("acessos");
+  const acessos = acessosDaAuditoria(valoresDeAcesso.length === 1 ? valoresDeAcesso[0] : null);
   const soAlertas = !acessos && url.searchParams.get("alertas") === "1";
   const lidos = await lerEmPaginas((de, ate) => {
     const consulta = supabase.from("auditoria").select("id, ocorrido_em, usuario_id, unidade_id, acao, alvo_tipo, alvo_id, motivo, origem")

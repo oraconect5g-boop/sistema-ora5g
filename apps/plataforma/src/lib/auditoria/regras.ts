@@ -120,11 +120,11 @@ export const acaoDeAlerta = (acao: string) => /^sessao\.(unidade_negada|fora_do_
 
 /** Filtros de seleção operacional: nunca equivalem a marcação de jornada. */
 export const ACAO_SELECAO_DA_LOJA = "sessao.unidade_selecionada";
-export const ACESSOS_DA_AUDITORIA = { selecoes: "Seleções da loja", primeiras: "Primeiras seleções na sessão" } as const;
+export const ACESSOS_DA_AUDITORIA = { selecoes: "Seleções da loja", primeiras: "Seleções sem unidade anterior registrada" } as const;
 export type AcessosDaAuditoria = keyof typeof ACESSOS_DA_AUDITORIA;
 export const acessosDaAuditoria = (valor: string | null | undefined): AcessosDaAuditoria | null =>
   valor === "selecoes" || valor === "primeiras" ? valor : null;
-export const NOTA_DOS_ACESSOS = "Horário registrado pelo sistema ao selecionar a loja. Uma nova sessão pode gerar nova primeira seleção. Não é marcação de ponto nem de jornada.";
+export const NOTA_DOS_ACESSOS = "Horário registrado pelo sistema ao selecionar a loja. Uma nova sessão ou seleções concorrentes podem gerar mais de um registro sem unidade anterior. Não é marcação de ponto nem de jornada.";
 
 export const PERIODOS_DA_AUDITORIA = { hoje: { rotulo: "Hoje", dias: 0 }, "7": { rotulo: "7 dias", dias: 6 }, "30": { rotulo: "30 dias", dias: 29 } } as const;
 // A ordem na tela: Object.keys poria "7" e "30" antes de "hoje" (chaves que parecem número vêm primeiro).

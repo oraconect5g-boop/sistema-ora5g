@@ -42,7 +42,7 @@ export default async function Auditoria({ searchParams }: { searchParams: Promis
     .gte("ocorrido_em", inicioDoPeriodo(periodo));
   if (acessos) {
     consulta.eq("unidade_id", unidade).eq("acao", ACAO_SELECAO_DA_LOJA);
-    // A função grava antes=NULL só na primeira seleção da sessão; o JSON não sai para a tela.
+    // antes=NULL indica ausência de unidade anterior registrada; não garante unicidade na sessão.
     if (acessos === "primeiras") consulta.is("antes", null);
   } else consulta.or(`unidade_id.eq.${unidade},unidade_id.is.null`);
   const eventos = await consulta.order("id", { ascending: false }).limit(LIMITE);
@@ -63,7 +63,7 @@ export default async function Auditoria({ searchParams }: { searchParams: Promis
 
   return (
     <MoldeReal sessao={sessao} largura="max-w-5xl">
-      <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Auditoria" subtitulo="Quem fez o quê e quando, nesta loja e na rede. O registro não pode ser apagado nem alterado." />
+      <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Auditoria" subtitulo={acessos ? "Seleções registradas nesta loja do turno. O registro não pode ser apagado nem alterado." : "Quem fez o quê e quando, nesta loja e na rede. O registro não pode ser apagado nem alterado."} />
       {/* Um grupo por linha, como em Relatórios e no Financeiro: lado a lado, "30 dias" e "Tudo" acesos pareciam uma barra só. */}
       <div className="flex flex-col gap-3">
         <FiltroSegmentado rotulo="Período" opcoes={ORDEM_DOS_PERIODOS_DA_AUDITORIA.map((p) => ({ href: href({ periodo: p === "hoje" ? undefined : p }), rotulo: PERIODOS_DA_AUDITORIA[p].rotulo, ativo: p === periodo }))} />
