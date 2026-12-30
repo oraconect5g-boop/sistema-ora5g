@@ -17,12 +17,14 @@ import { lerAlertaDoEstoque } from "../../lib/inicio/alerta-do-estoque";
 import { lerPendencias, type Pendencia } from "../../lib/inicio/pendencias";
 import { lerRegioesDoPainel } from "../../lib/lojas/regioes";
 import { textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
+import { EntradaOperacional } from "./EntradaOperacional";
+import { lerEntrada } from "../../lib/equipe/entrada";
 import { ConteudoInicio } from "./ConteudoInicio";
 
 export const metadata: Metadata = { title: "Início" };
 export const dynamic = "force-dynamic";
 
-type Parametros = { periodo?: ValorDeParametro; loja?: ValorDeParametro };
+type Parametros = { periodo?: ValorDeParametro; loja?: ValorDeParametro; entrada?: ValorDeParametro };
 
 // Início real: o que espera a pessoa nesta loja (revisão de 10/11/2026), os painéis de vendas do
 // período (lote G1) e os atalhos do mesmo menu das outras telas. Cada contagem só é feita para quem
@@ -53,7 +55,8 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<P
   // proibido: sem a leitura, nenhum cartão aparece, só o aviso. Os painéis voltam cada um com o próprio estado.
   // ORG-009: as regiões só servem a quem vê a rede (a soma por região na rede inteira).
   // REPORT-001b: o estoque abaixo do mínimo, só aqui (o sino não lê o painel do estoque).
-  const [pendenciasLidas, paineis, regioes, alertaDoEstoque] = await Promise.all([
+  const vendedor = sessao.molde.vinculos.some(v => v.papel === "vendedor" && v.escopo === "unidade" && v.unidade_id === unidade);
+  const [pendenciasLidas, paineis, regioes, alertaDoEstoque, entrada] = await Promise.all([
     daGestao ? Promise.resolve<Pendencia[]>([]) : lerPendencias(supabase, { usuario: usuario.id, unidade, permissoes }).catch((erro: unknown) => {
       if (!(erro instanceof FalhaDoServico)) throw erro;
       console.error("inicio: falha ao ler as pendências", { etapa: erro.etapa });
@@ -64,6 +67,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<P
       conciliar: permissoes.has("pagamento.conciliar"), estoque: permissoes.has("estoque.consultar") }),
     visao === "rede" ? lerRegioesDoPainel(supabase) : Promise.resolve(null),
     daGestao ? Promise.resolve(null) : lerAlertaDoEstoque(supabase, { rede: false, unidade, permissoes }),
+    vendedor ? supabase.rpc("entrada_operacional_atual", { p_unidade_esperada: unidade }).then(r => r.error ? null : lerEntrada(r.data)) : Promise.resolve(null),
   ]);
   const pendencias = pendenciasLidas === null ? []
     : alertaDoEstoque?.estado === "ok" && alertaDoEstoque.pendencia ? [...pendenciasLidas, alertaDoEstoque.pendencia] : pendenciasLidas;
@@ -74,6 +78,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<P
     <MoldeReal sessao={sessao} largura="max-w-6xl">
       <AberturaSinal />
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo={`Olá, ${nome ?? "bem-vindo"}`} subtitulo={fim ? `Sessão válida até ${fim}. Para trabalhar em outra loja, toque no nome da loja no topo.` : undefined} />
+      {vendedor && <EntradaOperacional unidade={unidade} entrada={entrada} recusada={textoDoParametro(parametros.entrada) === "recusada"} />}
       {pendencias.length > 0 && (
         <section aria-label="O que espera você" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {pendencias.map((p) => {

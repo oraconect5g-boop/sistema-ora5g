@@ -7,7 +7,7 @@ import { Aviso, Cartao, EstadoVazio, FiltroSegmentado, Selo, TituloPagina } from
 import { permite } from "../../lib/acesso/molde";
 import { nomesDaEquipe } from "../../lib/acesso/nomes";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
-import { ACESSOS_DA_AUDITORIA, ACAO_SELECAO_DA_LOJA, acessosDaAuditoria, acaoDeAlerta, nomeDaAcao, nomeDaOrigem, nomeDoAlvo, NOTA_DOS_ACESSOS, ORDEM_DOS_PERIODOS_DA_AUDITORIA, PERIODOS_DA_AUDITORIA } from "../../lib/auditoria/regras";
+import { ACESSOS_DA_AUDITORIA, ACAO_ENTRADA_OPERACIONAL, NOTA_DAS_ENTRADAS, ACAO_SELECAO_DA_LOJA, acessosDaAuditoria, acaoDeAlerta, nomeDaAcao, nomeDaOrigem, nomeDoAlvo, NOTA_DOS_ACESSOS, ORDEM_DOS_PERIODOS_DA_AUDITORIA, PERIODOS_DA_AUDITORIA } from "../../lib/auditoria/regras";
 import { inicioDoPeriodo } from "../../lib/vendas/lista";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 
@@ -41,7 +41,7 @@ export default async function Auditoria({ searchParams }: { searchParams: Promis
   const consulta = supabase.from("auditoria").select("id, ocorrido_em, usuario_id, unidade_id, acao, alvo_tipo, alvo_id, motivo, origem")
     .gte("ocorrido_em", inicioDoPeriodo(periodo));
   if (acessos) {
-    consulta.eq("unidade_id", unidade).eq("acao", ACAO_SELECAO_DA_LOJA);
+    consulta.eq("unidade_id", unidade).eq("acao", acessos === "entradas" ? ACAO_ENTRADA_OPERACIONAL : ACAO_SELECAO_DA_LOJA);
     // antes=NULL indica ausência de unidade anterior registrada; não garante unicidade na sessão.
     if (acessos === "primeiras") consulta.is("antes", null);
   } else consulta.or(`unidade_id.eq.${unidade},unidade_id.is.null`);
@@ -63,16 +63,16 @@ export default async function Auditoria({ searchParams }: { searchParams: Promis
 
   return (
     <MoldeReal sessao={sessao} largura="max-w-5xl">
-      <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Auditoria" subtitulo={acessos ? "Seleções registradas nesta loja do turno. O registro não pode ser apagado nem alterado." : "Quem fez o quê e quando, nesta loja e na rede. O registro não pode ser apagado nem alterado."} />
+      <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Auditoria" subtitulo={acessos === "entradas" ? "Entradas operacionais registradas nesta loja do turno." : acessos ? "Seleções registradas nesta loja do turno. O registro não pode ser apagado nem alterado." : "Quem fez o quê e quando, nesta loja e na rede. O registro não pode ser apagado nem alterado."} />
       {/* Um grupo por linha, como em Relatórios e no Financeiro: lado a lado, "30 dias" e "Tudo" acesos pareciam uma barra só. */}
       <div className="flex flex-col gap-3">
         <FiltroSegmentado rotulo="Período" opcoes={ORDEM_DOS_PERIODOS_DA_AUDITORIA.map((p) => ({ href: href({ periodo: p === "hoje" ? undefined : p }), rotulo: PERIODOS_DA_AUDITORIA[p].rotulo, ativo: p === periodo }))} />
         <FiltroSegmentado rotulo="O que mostrar" opcoes={[
           { href: href({ alertas: undefined, acessos: undefined }), rotulo: "Tudo", ativo: !soAlertas && !acessos },
           { href: href({ alertas: "1", acessos: undefined }), rotulo: "Só alertas", ativo: soAlertas },
-          ...(["selecoes", "primeiras"] as const).map((modo) => ({ href: href({ alertas: undefined, acessos: modo }), rotulo: ACESSOS_DA_AUDITORIA[modo], ativo: acessos === modo })),
+          ...(["selecoes", "primeiras", "entradas"] as const).map((modo) => ({ href: href({ alertas: undefined, acessos: modo }), rotulo: ACESSOS_DA_AUDITORIA[modo], ativo: acessos === modo })),
         ]} />
-        {acessos && <p className="text-sm text-suave">{NOTA_DOS_ACESSOS}</p>}
+        {acessos && <p className="text-sm text-suave">{acessos === "entradas" ? NOTA_DAS_ENTRADAS : NOTA_DOS_ACESSOS}</p>}
       </div>
       {/* FIN-009d: a planilha do mesmo período e do mesmo filtro, com todas as linhas (não só as 200 da tela). */}
       <Cartao corpo="p-0" titulo={`${visiveis.length} registro(s)`} icone={ScrollText} acao={<BaixarPlanilha endereco={href({}, "/auditoria/exportar")} rotulo="Planilha do período" />}>

@@ -3,7 +3,7 @@
 // do período, e não só as 200 mais recentes que a tela mostra. Quem fez, quando, onde, o quê e o motivo. O "antes" e o
 // "depois" não entram, como na tela: podem ter dado pessoal (LGPD) e a decisão de mostrar é do proprietário.
 import type { Celula, SecaoCsv } from "../csv";
-import { ACESSOS_DA_AUDITORIA, acaoDeAlerta, nomeDaAcao, NOTA_DOS_ACESSOS, PERIODOS_DA_AUDITORIA, type AcessosDaAuditoria } from "./regras";
+import { ACESSOS_DA_AUDITORIA, acaoDeAlerta, nomeDaAcao, NOTA_DAS_ENTRADAS, NOTA_DOS_ACESSOS, PERIODOS_DA_AUDITORIA, type AcessosDaAuditoria } from "./regras";
 
 export const LIMITE_DA_PLANILHA_DA_AUDITORIA = 20_000;
 
@@ -24,7 +24,7 @@ export function planilhaDaAuditoria(p: {
       linhas: [
         ["Auditoria", PERIODOS_DA_AUDITORIA[p.periodo].rotulo, p.acessos ? p.loja : `${p.loja} e a rede`],
         ["Gerado em", p.gerado, `${eventos.length.toLocaleString("pt-BR")} ${eventos.length === 1 ? "registro" : "registros"}${p.acessos ? ` (${ACESSOS_DA_AUDITORIA[p.acessos]})` : p.soAlertas ? " (só alertas)" : ""}`],
-        [p.acessos ? NOTA_DOS_ACESSOS : "Quem fez o quê e quando, do mais recente ao mais antigo. O registro não pode ser apagado nem alterado; o antes e o depois de cada mudança não saem aqui."],
+        [p.acessos === "entradas" ? NOTA_DAS_ENTRADAS : p.acessos ? NOTA_DOS_ACESSOS : "Quem fez o quê e quando, do mais recente ao mais antigo. O registro não pode ser apagado nem alterado; o antes e o depois de cada mudança não saem aqui."],
       ],
     },
     {

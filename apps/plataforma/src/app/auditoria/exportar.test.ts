@@ -201,6 +201,18 @@ describe("planilha da auditoria pela rota (FIN-009d)", () => {
     await expect(baixar("periodo=7&acessos=primeiras")).rejects.toThrow("auditoria_exportar");
   });
 
+  it("entradas operacionais: somente fatos explícitos da loja, exporta com o rótulo correto",async()=>{
+    cenario.tabelas.auditoria=[evento(1,{acao:"equipe.entrada_operacional",alvo_tipo:"entrada_operacional",alvo_id:"registro1"}), evento(2,{acao:"equipe.entrada_operacional",unidade_id:OUTRA}),evento(3,{acao:"sessao.unidade_selecionada"})];
+    const {r,linhas}=await folha("periodo=7&acessos=entradas");
+    expect(r.headers.get("content-disposition")).toContain("-acessos-entradas-");
+    expect(linhas[1]?.[2]).toContain("Entradas operacionais");
+    expect(linhas[2]?.[0]).toContain("Não comprova jornada");
+    expect(linhas.slice(5)).toHaveLength(1);
+    expect(linhas[5]?.[2]).toBe("equipe.entrada_operacional");
+    cenario.permissao=false;
+    expect((await baixar("acessos=entradas")).status).toBe(403);
+  });
+
   it("sem permissão, nem a consulta de primeiras seleções lê o banco", async () => {
     cenario.permissao = false;
     expect((await baixar("acessos=primeiras")).status).toBe(403);
