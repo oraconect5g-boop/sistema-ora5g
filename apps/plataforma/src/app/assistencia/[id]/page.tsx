@@ -162,7 +162,7 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
               <li key={f.id}>
                 {f.url
                   // eslint-disable-next-line @next/next/no-img-element -- link assinado e temporário do Storage privado
-                  ? <a href={f.url} target="_blank" rel="noreferrer"><img src={f.url} alt={`Foto ${i + 1} do aparelho`} className="aspect-square w-full rounded-lg border border-borda object-cover" /></a>
+                  ? <img src={f.url} referrerPolicy="no-referrer" alt={`Foto ${i + 1} do aparelho`} className="w-full rounded-lg border border-borda object-contain" />
                   : <span className="grid aspect-square place-items-center rounded-lg border border-dashed border-borda text-xs text-suave">foto indisponível agora</span>}
                 <p className="mt-1 text-xs text-suave">{f.fase&&f.lado?`${f.fase==="entrada"?"Entrada":"Retorno"} · ${f.lado}`:"Foto anterior, sem classificação comprovada"}</p>
               </li>

@@ -2,7 +2,7 @@
 
 import { Camera } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Botao } from "../../../componentes/ui";
 import { dimensionar } from "../../../lib/catalogo/fotos";
@@ -27,7 +27,14 @@ async function preparar(arquivo: File): Promise<{ blob: Blob; url: string; tipo:
   return { blob, url: URL.createObjectURL(blob), tipo: blob.type };
 }
 
-export function EnviarFotoDaOs({ unidade, os, evento, fase }: {unidade:string;os:string;evento:number;fase:FaseDaFoto}) {
+type ContextoFoto = {unidade:string;os:string;evento:number;fase:FaseDaFoto};
+
+// Mesmo componente RSC atualizado não deve conservar Blob, lado ou chave da custódia anterior.
+export function EnviarFotoDaOs(contexto: ContextoFoto) {
+  return <FotoDaCustodia key={JSON.stringify([contexto.os,contexto.unidade,contexto.evento,contexto.fase])} {...contexto}/>;
+}
+
+function FotoDaCustodia({ unidade, os, evento, fase }: ContextoFoto) {
   const router = useRouter();
   const entrada = useRef<HTMLInputElement>(null);
   const [previa, setPrevia] = useState<{ blob: Blob; url: string; tipo: TipoDaFoto } | null>(null);
@@ -35,8 +42,17 @@ export function EnviarFotoDaOs({ unidade, os, evento, fase }: {unidade:string;os
   const [lado,setLado]=useState<LadoDaFoto|"">("");
   const [erro, setErro] = useState<ErroDaOs | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const urlAtiva=useRef<string|null>(null);
+  const selecao=useRef(0);
+  useEffect(() => () => {
+    selecao.current++;
+    if(urlAtiva.current)URL.revokeObjectURL(urlAtiva.current);
+    urlAtiva.current=null;
+  },[]);
   const limpar = () => {
-    if (previa) URL.revokeObjectURL(previa.url);
+    selecao.current++;
+    if (urlAtiva.current) URL.revokeObjectURL(urlAtiva.current);
+    urlAtiva.current=null;
     setPrevia(null);
     setChave(null);
     setLado("");
@@ -46,13 +62,20 @@ export function EnviarFotoDaOs({ unidade, os, evento, fase }: {unidade:string;os
   async function escolher(arquivo: File | undefined) {
     setErro(null);
     if (!arquivo) return;
+    const tentativa=++selecao.current;
     const resultado = await preparar(arquivo).catch(() => null);
+    // A preparação assíncrona pode terminar após a desmontagem ou nova escolha.
+    if(tentativa!==selecao.current){
+      if(resultado)URL.revokeObjectURL(resultado.url);
+      return;
+    }
     if (!resultado) {
       setErro("foto");
       if (entrada.current) entrada.current.value = "";
       return;
     }
-    if(previa)URL.revokeObjectURL(previa.url);
+    if(urlAtiva.current)URL.revokeObjectURL(urlAtiva.current);
+    urlAtiva.current=resultado.url;
     setChave(crypto.randomUUID());setLado("");
     setPrevia(resultado);
   }
