@@ -8844,6 +8844,7 @@ export type Database = {
           organizacao_id: string
           os_id: string | null
           preco_id: string | null
+          preco_tabela_centavos: number | null
           preco_unitario_centavos: number
           quantidade: number
           reserva_id: string | null
@@ -8862,6 +8863,7 @@ export type Database = {
           organizacao_id: string
           os_id?: string | null
           preco_id?: string | null
+          preco_tabela_centavos?: number | null
           preco_unitario_centavos: number
           quantidade: number
           reserva_id?: string | null
@@ -8879,6 +8881,7 @@ export type Database = {
           organizacao_id?: string
           os_id?: string | null
           preco_id?: string | null
+          preco_tabela_centavos?: number | null
           preco_unitario_centavos?: number
           quantidade?: number
           reserva_id?: string | null
@@ -10524,6 +10527,10 @@ export type Database = {
       decidir_aprovacao: {
         Args: { p_aprovacao: string; p_aprovar: boolean; p_observacao: string }
         Returns: boolean
+      }
+      definir_preco_do_item: {
+        Args: { p_item: string; p_preco: number }
+        Returns: number
       }
       devolucao_estorno_conferido: {
         Args: { p_consulta: Json; p_devolucao: string }

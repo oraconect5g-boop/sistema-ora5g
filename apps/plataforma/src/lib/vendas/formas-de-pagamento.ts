@@ -2,6 +2,7 @@
 // pessoa tocar em "Adicionar forma de pagamento" e escolher; cada uma mostra só os campos dela. Regras puras e sem
 // dependência, usadas pelo componente do navegador; o servidor (lib/vendas/regras.ts) e o banco conferem tudo de novo.
 
+import { LIMITE_TECNICO_VENDA_CENTAVOS } from "@ora5g/dominio";
 import type { Bandeira, ProvedorManual } from "./cartao-manual";
 
 export type OpcaoDeMeio = {
@@ -25,7 +26,7 @@ export function centavosDoTexto(texto: string): number | null {
   if (!/^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(t)) return null;
   const [inteiro = "0", fracao = ""] = t.replace(/\./g, "").split(",");
   const centavos = Number(inteiro) * 100 + Number(fracao.padEnd(2, "0"));
-  return Number.isSafeInteger(centavos) ? centavos : null;
+  return Number.isSafeInteger(centavos) && centavos <= LIMITE_TECNICO_VENDA_CENTAVOS ? centavos : null;
 }
 /** Centavos → "1299,90", o formato que o campo de valor aceita. */
 export const textoDosCentavos = (centavos: number) => (centavos / 100).toFixed(2).replace(".", ",");
@@ -36,6 +37,7 @@ export function resumoDosPagamentos(total: number, linhas: readonly LinhaNaTela[
   let emDinheiro = 0;
   let financiado = 0;
   let invalidas = 0;
+  let limiteExcedido = false;
   for (const l of linhas) {
     const valor = centavosDoTexto(l.valor);
     if (valor === null || valor <= 0) {
@@ -43,13 +45,14 @@ export function resumoDosPagamentos(total: number, linhas: readonly LinhaNaTela[
       continue;
     }
     const opcao = opcoes.find((o) => o.meio === l.meio);
+    if (lancado > LIMITE_TECNICO_VENDA_CENTAVOS - valor) { limiteExcedido = true; invalidas++; continue; }
     lancado += valor;
     if (opcao?.aceitaTroco) emDinheiro += valor;
     if (opcao?.financeira) financiado += valor;
   }
   const excedente = Math.max(0, lancado - total);
   const troco = Math.min(excedente, emDinheiro);
-  return { lancado, falta: Math.max(0, total - lancado), troco, sobraSemTroco: excedente - troco, financiado, invalidas };
+  return { lancado, falta: Math.max(0, total - lancado), troco, sobraSemTroco: excedente - troco, financiado, invalidas, ...(limiteExcedido ? { limiteExcedido: true as const } : {}) };
 }
 
 /**

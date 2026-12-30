@@ -69,6 +69,17 @@ export async function removerItem(dados: FormData) {
   voltar("/vender", error);
 }
 
+/** O preço cobrado é comercial; o banco revalida a tabela, a loja, a venda e os limites. */
+export async function definirPreco(dados: FormData) {
+  const item = dados.get("item");
+  const preco = lerValor(dados.get("preco"));
+  if (!ehUuid(item) || dados.getAll("item").length !== 1 || dados.getAll("preco").length !== 1) redirect("/vender?erro=dados");
+  if (preco === null) redirect("/vender?erro=valor");
+  const { supabase } = await obterSessao({ exigirLoja: true });
+  const { error }: Resultado = await supabase.rpc("definir_preco_do_item", { p_item: item, p_preco: preco });
+  voltar("/vender", error);
+}
+
 export async function aplicarDesconto(dados: FormData) {
   const item = dados.get("item");
   // Vazio ou ilegível não apaga o desconto atual com zero (REV-050, #52): tirar o desconto é digitar 0,00.

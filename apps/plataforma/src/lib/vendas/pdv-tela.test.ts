@@ -28,7 +28,7 @@ const OS = "00000000-0000-4000-8000-000000000501";
 const MAQUININHA = "00000000-0000-4000-8000-000000000701";
 
 const item = (mudar: Record<string, unknown> = {}) => ({
-  id: ITEM_CAPA, variante_id: CAPA, item_serializado_id: null, tipo: "acessorio", quantidade: 2, preco_unitario_centavos: 3990, desconto_centavos: 0,
+  id: ITEM_CAPA, variante_id: CAPA, item_serializado_id: null, tipo: "acessorio", quantidade: 2, preco_unitario_centavos: 3990, desconto_centavos: 0, preco_tabela_centavos: null,
   preco_id: null, os_id: null, variante: { sku: "ACE-0001", nome: "Capa de proteção" }, serial: null, preco: null, os: null, aprovacao: null,
   loja_reserva_id: null,
   ...mudar,
@@ -66,7 +66,7 @@ describe("lerTelaDoPdv", () => {
     expect(tela.terminais).toEqual([{ id: MAQUININHA, provedor: "picpay", apelido: "Balcão", identificador: "PP-0001" }]);
     expect(tela.itens.map((i) => i.id)).toEqual([ITEM_CAPA, ITEM_APARELHO, ITEM_CONSERTO]);
     expect(tela.itens[0]).toEqual({
-      id: ITEM_CAPA, variante_id: CAPA, item_serializado_id: null, tipo: "acessorio", quantidade: 2, preco_unitario_centavos: 3990, desconto_centavos: 0,
+      id: ITEM_CAPA, variante_id: CAPA, item_serializado_id: null, tipo: "acessorio", quantidade: 2, preco_unitario_centavos: 3990, desconto_centavos: 0, preco_tabela_centavos: null,
       variante: { sku: "ACE-0001", nome: "Capa de proteção" }, serial: null, os: null, aprovacao: null,
       regra: { texto: "Campanha da loja: Semana da capa (até 14/11, 23:59)", campanha: true }, pago_pelo_site: false,
     });

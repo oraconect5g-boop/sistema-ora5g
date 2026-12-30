@@ -184,11 +184,13 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
       ))}
       <dl className="numeros grid grid-cols-2 gap-1 text-sm" aria-live="polite">
         <dt>{jaPago > 0 ? "A cobrar além do já pago" : "Total da venda"}</dt><dd className="text-right">{brl(total)}</dd>
+        {resumo.limiteExcedido ? <p role="alert" className="col-span-2 font-semibold text-perigo">Soma dos pagamentos acima do limite técnico. Confira os valores.</p> : <>
         <dt>Lançado</dt><dd className="text-right">{brl(resumo.lancado)}</dd>
         {resumo.falta > 0 && <><dt className="font-semibold text-aviso">Falta</dt><dd className="text-right font-semibold text-aviso">{brl(resumo.falta)}</dd></>}
         {resumo.troco > 0 && <><dt>Troco (do dinheiro)</dt><dd className="text-right">{brl(resumo.troco)}</dd></>}
         {resumo.sobraSemTroco > 0 && <><dt className="font-semibold text-perigo">Passou do total sem dinheiro para troco</dt><dd className="text-right font-semibold text-perigo">{brl(resumo.sobraSemTroco)}</dd></>}
         {resumo.financiado > valorDosCelulares && <><dt className="font-semibold text-perigo">Financiado acima do celular</dt><dd className="text-right font-semibold text-perigo">{brl(resumo.financiado - valorDosCelulares)}</dd></>}
+        </>}
       </dl>
     </div>
   );

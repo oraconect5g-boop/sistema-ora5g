@@ -3,6 +3,12 @@ import { describe, expect, it } from "vitest";
 import { conferirPagamentos, ehMeioDaEntrada, nomeDoPagamento, textoDasParcelas } from "./pagamento";
 
 describe("pagamento misto", () => {
+  it("recusa total técnico excedido pela soma, sem arredondar", () => {
+    expect(conferirPagamentos(500_000_000_000_000, [
+      { meio: "dinheiro", valor: 500_000_000_000_000 },
+      { meio: "dinheiro", valor: 500_000_000_000_000 },
+    ])).toMatchObject({ valido: false, recebidoNaLoja: 0, troco: 0, erros: ["Soma dos pagamentos acima do limite técnico"] });
+  });
   it("dinheiro + Pix PicPay + cartão fecha o total", () => {
     const r = conferirPagamentos(357_800, [
       { meio: "dinheiro", valor: 50_000 },

@@ -95,7 +95,9 @@ describe("devolução parcial (ORA-POS-010)", () => {
     await abrirCaixa(ana);
     const venda = await novaVenda(ana);
     const capa = await adicionar(ana, venda, cat.capa, null, 3);
-    expect(await valor<string>(ana, "select public.aplicar_desconto($1, 100) as v", [capa])).toBe("dentro_do_limite");
+    expect(await valor<string>(ana, "select public.aplicar_desconto($1, 100) as v", [capa])).toBe("precisa_aprovacao");
+    const pedidoDesconto = await valor<string>(ana, "select public.pedir_aprovacao($1, 'Desconto sintético') as v", [capa]);
+    expect(await valor(await naLoja(ids.dono, ids.lojaA), "select public.decidir_aprovacao($1, true, null) as v", [pedidoDesconto])).toBe(true);
     await concluir(ana, venda, [{ meio: "dinheiro", valor: 23_600 }]);
     const antes = await saldo(ids.lojaA, cat.capa);
 

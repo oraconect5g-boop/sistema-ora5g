@@ -1,7 +1,7 @@
 // Regras puras das telas de venda e caixa (ADR-004). O banco decide tudo de novo; aqui só se lê
 // o formulário e se escolhe a mensagem. Mensagem só por código de catálogo (o endereço não injeta texto).
 import { CARTAO_POR_PROVEDOR, ehBandeira, politicaDoCartao, type Bandeira, type Modalidade, type ProvedorManual } from "./cartao-manual";
-import { MAXIMO_DE_PARCELAS, MEIOS, MEIOS_SO_DO_BANCO, ehMeioDaEntrada, type MeioPagamento, lerReais } from "@ora5g/dominio";
+import { MAXIMO_DE_PARCELAS, MEIOS, MEIOS_SO_DO_BANCO, ehMeioDaEntrada, type MeioPagamento, lerReais, LIMITE_TECNICO_VENDA_CENTAVOS } from "@ora5g/dominio";
 
 export const ERROS_DA_VENDA = {
   financeiras_encerradas: "Novas contratações PayJoy e Aiva foram encerradas. Escolha outra forma de pagamento.",
@@ -9,7 +9,9 @@ export const ERROS_DA_VENDA = {
   indisponivel: "Este aparelho ou chip não está disponível (já reservado, vendido ou com a reserva vencida). Tire e coloque de novo.",
   outra_loja: "Este IMEI/ICCID é de outra loja.",
   chave: "Essa ação já foi feita com outro conteúdo. Recarregue a tela.",
-  preco_mudou: "O preço de um item mudou. Tire e coloque o item de novo para ver o preço novo.",
+  preco_mudou: "O preço de um item mudou. Confira o carrinho: atualize o preço cobrado no balcão ou siga a orientação do item.",
+  abaixo_da_tabela: "O preço cadastrado é o mínimo. Para cobrar menos, peça a aprovação de um desconto.",
+  limite_tecnico: "O valor passa do limite técnico de centavos do sistema. Confira o carrinho e os pagamentos.",
   sem_caixa: "Abra o seu caixa antes de concluir a venda.",
   pix_picpay_legado: "Pix PicPay não aceita novo lançamento. Consulte a venda e o comprovante anteriores; não lance novamente um pagamento já feito.",
   pagamento: "O pagamento não confere: some os valores e informe o comprovante de cartão e Pix.",
@@ -73,7 +75,7 @@ const DO_BANCO: Record<string, ErroDaVenda> = {
   OR008: "sem_caixa", OR009: "pagamento", OR010: "aprovacao", "42501": "sem_permissao", P0002: "nao_encontrado",
   "22023": "dados", "23505": "ja_aberto", "23514": "limite", OR013: "connect", OR015: "nota_emitida", OR016: "financiada", OR017: "com_devolucao", OR018: "vale",
   OR032: "os_cobrada", OR038: "loja_sem_cnpj", OR043: "deposito", OR048: "pago_pelo_site", OR058: "pix_desligado", OR059: "pix_esperando",
-  OR075: "desistencia_do_site", OR080: "defeitos", OR093: "financeiras_encerradas", OR094: "retirada_vencida",
+  OR075: "desistencia_do_site", OR080: "defeitos", OR093: "financeiras_encerradas", OR094: "retirada_vencida", OR095: "abaixo_da_tabela", OR096: "limite_tecnico",
 };
 export function erroDaVenda(erro: { code?: string } | null | undefined): ErroDaVenda {
   const codigo = erro?.code;
@@ -196,6 +198,7 @@ export function lerPagamentos(dados: { get: (nome: string) => unknown }, linhas 
     }
     pagamentos.push(linha);
   }
+  if (pagamentos.reduce((s, p) => s + BigInt(p.valor), 0n) > BigInt(LIMITE_TECNICO_VENDA_CENTAVOS)) return { ok: false, erro: "limite_tecnico" };
   if (pagamentos.some((p) => p.entrada_do_financiamento) && !pagamentos.some((p) => MEIOS[p.meio].financeira)) return { ok: false, erro: "entrada" };
   return pagamentos.length || pagoPeloSite ? { ok: true, pagamentos } : { ok: false, erro: "pagamento" };
 }

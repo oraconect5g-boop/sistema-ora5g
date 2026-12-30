@@ -1,4 +1,4 @@
-import { exigirCentavos, type Centavos } from "./dinheiro";
+import { exigirCentavos, LIMITE_TECNICO_VENDA_CENTAVOS, type Centavos } from "./dinheiro";
 
 // Pagamento misto (ORA-POS-007) e venda financiada (DEC-U38):
 // na PayJoy/Aiva lança-se o preço do aparelho e a entrada; o restante fica "a receber da
@@ -82,6 +82,11 @@ export type ResultadoPagamento = {
  */
 export function conferirPagamentos(total: Centavos, pagamentos: readonly Pagamento[], opcoes: { valorDosCelulares?: Centavos } = {}): ResultadoPagamento {
   exigirCentavos(total, "total da venda");
+  // Confere a magnitude antes de somar em Number: jamais devolver totais arredondados.
+  const soma = pagamentos.reduce((t, p) => Number.isSafeInteger(p.valor) && p.valor > 0 ? t + BigInt(p.valor) : t, 0n);
+  if (total > LIMITE_TECNICO_VENDA_CENTAVOS || soma > BigInt(LIMITE_TECNICO_VENDA_CENTAVOS)) {
+    return { valido: false, recebidoNaLoja: 0, aReceberDeFinanceiras: 0, troco: 0, falta: total, erros: ["Soma dos pagamentos acima do limite técnico"] };
+  }
   const erros: string[] = [];
   let recebidoNaLoja = 0;
   let aReceberDeFinanceiras = 0;

@@ -183,7 +183,7 @@ describe("o pedido pago pelo site no balcão (PAY-014b)", () => {
     const extra = await comoLoja<string>(ana, "select public.adicionar_item($1, $2, null, 1, $3) as v", [venda, cat.capa, chave("item")]);
     expect(await recusaAoConcluir(ana, venda, [])).toBe("OR009"); // falta pagar a capa a mais
     // J05: o item do balcão segue descontável pela regra da categoria.
-    expect(await comoLoja(ana, "select public.aplicar_desconto($1, 300) as v", [extra])).toBe("dentro_do_limite");
+    expect(await comoLoja(ana, "select public.aplicar_desconto($1, 300) as v", [extra])).toBe("precisa_aprovacao");
     await comoLoja(ana, "select public.aplicar_desconto($1, 0) as v", [extra]);
     // Achado 8 (27/12): com a reserva de estoque do item pago vencida, a conclusão orienta o reembolso (OR094), não "tire e
     // coloque de novo" (o item pago não sai da venda: OR048).

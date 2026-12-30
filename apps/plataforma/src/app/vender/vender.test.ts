@@ -224,7 +224,7 @@ import { FotoAmpliavel } from "../catalogo/FotoAmpliavel";
 import { FormularioDoFechamento } from "../caixa/FechamentoDoCaixa";
 import { BuscaDeCliente } from "../clientes/BuscaDeCliente";
 import { abrirCaixa, adicionarItem, aplicarDesconto, cancelarCartaoAsaas, cancelarPixAsaas, cancelarVenda, concluirVenda, novaVenda, pedirAprovacao, pedirCartaoAsaas,
-  pedirPixAsaas, removerItem } from "./acoes";
+  pedirPixAsaas, removerItem, definirPreco } from "./acoes";
 import { FormasDePagamento } from "./FormasDePagamento";
 import Vender from "./page";
 
@@ -268,7 +268,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 
 /** Um item do carrinho como public.pdv_tela devolve: todos os campos do combinado. */
 const item = (mudar: Linha = {}): Linha => ({
-  id: ITEM_CAPA, variante_id: V_CAPA, item_serializado_id: null, tipo: "acessorio", quantidade: 2, preco_unitario_centavos: 6_900, desconto_centavos: 0,
+  id: ITEM_CAPA, variante_id: V_CAPA, item_serializado_id: null, tipo: "acessorio", quantidade: 2, preco_unitario_centavos: 6_900, desconto_centavos: 0, preco_tabela_centavos: null,
   preco_id: null, os_id: null, variante: { sku: "ACE-0001", nome: "Capa Galaxy A15 transparente" }, serial: null, preco: null, os: null, aprovacao: null,
   loja_reserva_id: null, ...mudar,
 });
@@ -500,6 +500,16 @@ describe("o que o PDV mostra", () => {
     expect(descontos).toEqual(["0,00", "50,00", "0,00"]);
   });
 
+  it("preço cobrado alterável no balcão, cadastrado visível, orçamento OS intocado", async () => {
+    cenario.pdv = tela({ itens: [item({ preco_unitario_centavos: 7_900, preco_tabela_centavos: 6_900 }), CARRINHO[2]] });
+    const arvore = await abrir();
+    const fs = formularios(arvore, definirPreco);
+    expect(fs.map((f) => f.escondidos)).toEqual([{ item: ITEM_CAPA }]);
+    expect(fs[0]?.elementos.find((e) => e.props.name === "preco")?.props.defaultValue).toBe("79,00");
+    expect(texto(arvore)).toContain("Preço cadastrado: R$ 69,00");
+    expect(texto(arvore)).toContain("Subtotal R$ 488,00");
+  });
+
   // PDV-c (pedido do proprietário de 18/11): as formas de pagamento por botão. O componente recebe o total, o valor dos
   // celulares (o único que a PayJoy e a Aiva financiam), as formas da loja (sem o link de pagamento) e as maquininhas.
   it("pagamento: o botão das formas recebe o total, o valor dos celulares, as formas da loja sem o link e as maquininhas", async () => {
@@ -531,6 +541,7 @@ describe("o que o PDV mostra", () => {
     expect(t).toContain("Pago pelo site: sai pelo preço pago, sem desconto, e não sai da venda.");
     expect(t).toContain("Pedido pago pelo site: esta venda não se cancela por aqui.");
     expect(formularios(arvore, removerItem).map((f) => f.escondidos)).toEqual([{ item: id("a009") }]);
+    expect(formularios(arvore, definirPreco).map((f) => f.escondidos)).toEqual([{ item: id("a009") }]);
     expect(formularios(arvore, aplicarDesconto).map((f) => f.escondidos)).toEqual([{ item: id("a009") }]);
     expect(formularios(arvore, cancelarVenda)).toEqual([]);
     const formas = elementos(arvore).find((e) => e.type === FormasDePagamento);

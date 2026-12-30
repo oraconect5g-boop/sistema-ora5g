@@ -279,10 +279,13 @@ describe("B — desconto e aprovação", () => {
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
     const venda = await novaVenda(ana);
     const capa = await adicionar(ana, venda, cat.capa, null, 1);
-    // preço 7900, custo 1800: teto 10% = 790; pela margem de 30% sobraria 5328; vale o menor.
-    expect(await valor<string>(ana, "select public.aplicar_desconto($1, 790) as v", [capa])).toBe("dentro_do_limite");
-    expect(await valor<string>(ana, "select public.aplicar_desconto($1, 791) as v", [capa])).toBe("precisa_aprovacao");
-    expect(await valor<string>(ana, "select public.aplicar_desconto($1, 7000) as v", [capa])).toBe("abaixo_do_custo");
+    // Na tabela, até um centavo abaixo exige aprovação. No preço maior, o teto e a margem continuam valendo.
+    expect(await valor<string>(ana, "select public.aplicar_desconto($1, 1) as v", [capa])).toBe("precisa_aprovacao");
+    await valor(ana, "select public.definir_preco_do_item($1, 9000) as v", [capa]);
+    // Tabela 7900, preço 9000, teto 10% = 900 (<1100 de margem até a tabela).
+    expect(await valor<string>(ana, "select public.aplicar_desconto($1, 900) as v", [capa])).toBe("dentro_do_limite");
+    expect(await valor<string>(ana, "select public.aplicar_desconto($1, 901) as v", [capa])).toBe("precisa_aprovacao");
+    expect(await valor<string>(ana, "select public.aplicar_desconto($1, 8000) as v", [capa])).toBe("abaixo_do_custo");
   });
 });
 

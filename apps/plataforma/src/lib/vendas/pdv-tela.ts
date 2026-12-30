@@ -4,6 +4,7 @@
 // ativas da loja. Antes a tela juntava isso em até nove pedidos, em cinco idas seguidas.
 // Aqui fica a leitura estrita da resposta: forma fora do combinado é erro (a tela mostra falha), nunca carrinho vazio,
 // caixa fechado nem valor zero.
+import { LIMITE_TECNICO_VENDA_CENTAVOS } from "@ora5g/dominio";
 import { ehUuid } from "../acesso/regras";
 import { FalhaDoServico, type obterSessao } from "../acesso/sessao";
 import { RespostaInesperada } from "../financeiro/painel";
@@ -20,6 +21,7 @@ export type ItemDoCarrinho = {
   tipo: string;
   quantidade: number;
   preco_unitario_centavos: number;
+  preco_tabela_centavos: number | null;
   desconto_centavos: number;
   /** O nome e o SKU da variação; nulo só se quem pede não a lê mais (a tela mostra "Item"). */
   variante: { sku: string; nome: string } | null;
@@ -84,6 +86,7 @@ function lerItem(l: Linha): ItemDoCarrinho {
     tipo: texto(l, "tipo"),
     quantidade: contagem(l, "quantidade"),
     preco_unitario_centavos: contagem(l, "preco_unitario_centavos"),
+    preco_tabela_centavos: centavosOuNulo(l, "preco_tabela_centavos"),
     desconto_centavos: contagem(l, "desconto_centavos"),
     variante: variante && { sku: texto(variante, "sku"), nome: texto(variante, "nome") },
     serial: serial && { imei: textoOuNulo(serial, "imei"), iccid: textoOuNulo(serial, "iccid") },
@@ -100,6 +103,16 @@ export function lerTelaDoPdv(dado: unknown): TelaDoPdv {
   const caixa = objetoOuNulo(dado, "caixa");
   const venda = objetoOuNulo(dado, "venda");
   const itens = lista(dado, "itens").map(lerItem);
+  const limite = BigInt(LIMITE_TECNICO_VENDA_CENTAVOS);
+  let bruto = 0n;
+  for (const i of itens) {
+    const linha = BigInt(i.preco_unitario_centavos) * BigInt(i.quantidade);
+    bruto += linha;
+    if (i.quantidade < 1 || BigInt(i.desconto_centavos) > linha || bruto > limite ||
+        (i.preco_tabela_centavos !== null && (i.preco_tabela_centavos >= i.preco_unitario_centavos || i.os !== null || i.pago_pelo_site))) {
+      throw new RespostaInesperada("valores do carrinho");
+    }
+  }
   // Item sem venda em andamento não existe: é resposta fora do combinado, não um carrinho solto.
   if (!venda && itens.length > 0) throw new RespostaInesperada("itens");
   return {
