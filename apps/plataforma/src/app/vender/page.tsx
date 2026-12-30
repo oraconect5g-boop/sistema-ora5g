@@ -144,6 +144,9 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   const cartaoIndisponivel = venda !== null && lidoDoCartao?.venda !== venda.id;
   const cartaoDaVenda = lidoDoCartao && venda && lidoDoCartao.venda === venda.id ? lidoDoCartao : { ligado: lidoDoCartao?.ligado ?? false, venda: null, cartoes: [] };
 
+  // O preço só é editável se a leitura de todos os estados das duas listas estiver comprovada.
+  const leituraCompletaParaPreco = lidoDoPix?.leituraCompleta === true && lidoDoCartao?.leituraCompleta === true;
+
   // As variações dos resultados (a do aparelho achado pelo número vem nula quando quem pede não a lê).
   const variantesDoCatalogo = [...new Map((procurar ? [...(porCodigoExato.data ?? []), ...porNome.data] : []).map((v) => [v.id, v])).values()].slice(0, 8);
   const variantes = [...variantesDoCatalogo, ...porNumero.data.flatMap((i) => (i.variantes ? [i.variantes] : []))];
@@ -374,10 +377,10 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                         </div>
                       ) : (
                       <div className="flex flex-wrap items-end gap-2">
-                        {!os && (pixIndisponivel || cartaoIndisponivel || pixPendente || cartaoPendente || pix.pago > 0 || cartao.pago > 0) && (
+                        {!os && (!leituraCompletaParaPreco || pixIndisponivel || cartaoIndisponivel || pixPendente || cartaoPendente || pix.pago > 0 || cartao.pago > 0) && (
                           <p className="basis-full text-xs text-aviso">Não é possível mudar o preço até confirmar o estado do Pix e do cartão Asaas e resolver pagamentos pendentes ou pagos.</p>
                         )}
-                        {!os && !pixIndisponivel && !cartaoIndisponivel && !pixPendente && !cartaoPendente && pix.pago === 0 && cartao.pago === 0 && (
+                        {!os && leituraCompletaParaPreco && !pixIndisponivel && !cartaoIndisponivel && !pixPendente && !cartaoPendente && pix.pago === 0 && cartao.pago === 0 && (
                           <form action={definirPreco} className="flex flex-wrap items-end gap-2">
                             <input type="hidden" name="item" value={i.id} />
                             <label className="text-xs font-medium">{i.quantidade > 1 ? "Preço de cada (R$)" : "Preço cobrado (R$)"}<input name="preco" inputMode="decimal" required defaultValue={(i.preco_unitario_centavos / 100).toFixed(2).replace(".", ",")} className={`${campo} min-h-11 w-28`} /></label>

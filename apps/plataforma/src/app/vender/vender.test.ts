@@ -525,7 +525,7 @@ describe("o que o PDV mostra", () => {
   it("falha, resposta inválida ou de outra venda de Pix/cartão impede mudar preço", async () => {
     cenario.pdv=tela({itens:[item()]});
     const pixOK=cenario.pix, cartaoOK=cenario.cartao;
-    for(const falha of [{data:null,error:{code:"57014"}},{data:null,error:null},{data:{ligado:false,venda:id("d999"),pix:[],cartoes:[]},error:null}]) {
+    for(const falha of [{data:null,error:{code:"57014"}},{data:null,error:null},{data:{ligado:false,venda:id("d999"),pix:[],cartoes:[]},error:null}, {data:{ligado:false,venda:VENDA},error:null}, {data:{ligado:false,venda:VENDA,pix:[{situacao:"pago"}],cartoes:[{situacao:"pago"}]},error:null}]) {
       cenario.pix=falha;
       cenario.cartao=cartaoOK;
       expect(formularios(await abrir(),definirPreco)).toEqual([]);

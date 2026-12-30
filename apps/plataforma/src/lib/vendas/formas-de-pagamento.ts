@@ -48,8 +48,10 @@ export function resumoDosPagamentos(total: number, linhas: readonly LinhaNaTela[
     const opcao = opcoes.find((o) => o.meio === l.meio);
     const politica = l.meio === "credito_manual" ? politicaDoCartao(l.provedor, "credito", l.bandeira) : null;
     const temJuros = politica?.jurosApartirDe != null && Number(l.parcelas) >= politica.jurosApartirDe;
-    const totalNaMaquininha = temJuros ? centavosDoTexto(l.totalNaMaquininha ?? "") : valor;
-    if (totalNaMaquininha === null || (temJuros && totalNaMaquininha <= valor)) {
+    // Simp no Mercado Pago mantém a regra de até 6 parcelas, com total do terminal opcional.
+    const simpInformado = l.meio === "credito_manual" && l.provedor === "mercado_pago" && l.bandeira === "simp" && Boolean(l.totalNaMaquininha?.trim());
+    const totalNaMaquininha = temJuros || simpInformado ? centavosDoTexto(l.totalNaMaquininha ?? "") : valor;
+    if (totalNaMaquininha === null || totalNaMaquininha < valor || (temJuros && totalNaMaquininha === valor)) {
       invalidas++;
       bruto += BigInt(valor); // preserva o principal; juros ainda não informados não são estimados.
     } else bruto += BigInt(totalNaMaquininha);

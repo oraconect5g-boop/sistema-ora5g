@@ -24,8 +24,20 @@ describe("o cartão pela Asaas na tela do caixa (PAY-015b)", () => {
       [UUID("1"), "aguardando", 2_000, "https://sandbox.asaas.invalid/c/lnk1", null, null],
       [UUID("2"), "pago", 5_000, null, "8829", "VISA"],
       [UUID("5"), "pago", 100, null, null, null]]);
-    expect(lerCartaoDaVenda(null)).toEqual({ ligado: false, venda: null, cartoes: [] });
-    expect(lerCartaoDaVenda({ ligado: "sim", venda: "x", cartoes: "nada" })).toEqual({ ligado: false, venda: null, cartoes: [] });
+    expect(lerCartaoDaVenda(null)).toEqual({ leituraCompleta: false, ligado: false, venda: null, cartoes: [] });
+    expect(lerCartaoDaVenda({ ligado: "sim", venda: "x", cartoes: "nada" })).toEqual({ leituraCompleta: false, ligado: false, venda: null, cartoes: [] });
+  });
+
+  it("leitura completa só com envelope e todos os estados íntegros", () => {
+    const base={ligado:false,venda:UUID("d1")};
+    const linha={id:UUID("1"),numero:1,valor_centavos:"100",situacao:"cancelado",link_url:"<script>"};
+    expect(lerCartaoDaVenda({...base,cartoes:[]})).toMatchObject({leituraCompleta:true});
+    expect(lerCartaoDaVenda({...base,cartoes:[linha]})).toMatchObject({leituraCompleta:true,cartoes:[{link_url:null}]});
+    expect(lerCartaoDaVenda(base)).toMatchObject({leituraCompleta:false});
+    for(const incorreta of [{...linha,situacao:"desconhecida"},{...linha,valor_centavos:true},{...linha,numero:null}]) {
+      expect(lerCartaoDaVenda({...base,cartoes:[incorreta]})).toMatchObject({leituraCompleta:false});
+    }
+    expect(lerCartaoDaVenda({...base,cartoes:[linha,linha]})).toMatchObject({leituraCompleta:false});
   });
 
   it("o que segura a conclusão e as somas: o pago entra; o que espera (gerando, esperando ou cancelando) conta à parte; cada situação tem rótulo", () => {
