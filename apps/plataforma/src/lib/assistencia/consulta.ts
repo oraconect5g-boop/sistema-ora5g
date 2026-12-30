@@ -79,7 +79,7 @@ export type OrdemDeServico = {
   encerrada_em: string | null; motivo_encerramento: string | null;
 };
 export type EventoDaOs = { id: number; tipo: string; local_de: string | null; local_para: string | null; observacao: string | null; em_nome_do_tecnico: boolean; usuario_id: string; ocorrido_em: string };
-export type FotoDaOs = { id: string; caminho: string; url: string | null; enviada_em: string };
+export type FotoDaOs = { id: string; caminho: string; url: string | null; enviada_em: string; lado:"frente"|"verso"|"outro"|null;fase:"entrada"|"retorno"|null;custodia_evento_id:number|null };
 export type OrcamentoDaOs = {
   id: string; numero: number; diagnostico: string; pecas: PecaDoOrcamento[]; mao_de_obra_centavos: number; pecas_centavos: number; total_centavos: number;
   prazo_dias: number | null; situacao: "aguardando_cliente" | "aprovado" | "recusado" | "substituido"; em_nome_do_tecnico: boolean; observacao: string | null;
@@ -127,7 +127,7 @@ export async function lerOrdem(supabase: Cliente, id: string, tecnico?: string):
   if (!ehLocal(linha.local) || !ehSituacao(linha.situacao)) return { estado: "falha" };
   const [eventos, fotos, servico, orcamentos, cobranca, pecas] = await Promise.all([
     supabase.from("os_eventos").select("id, tipo, local_de, local_para, observacao, em_nome_do_tecnico, usuario_id, ocorrido_em").eq("os_id", id).order("id"),
-    supabase.from("os_fotos").select("id, caminho, enviada_em").eq("os_id", id).order("enviada_em").order("id"),
+    supabase.from("os_fotos").select("id, caminho, enviada_em, lado, fase, custodia_evento_id").eq("os_id", id).order("enviada_em").order("id"),
     // L12b, lidos à parte: num banco sem o orçamento, a coluna e a tabela faltam e a OS continua aparecendo.
     lerAndamento(supabase, id),
     supabase.from("os_orcamentos").select("id, numero, diagnostico, pecas, mao_de_obra_centavos, pecas_centavos, total_centavos, prazo_dias, situacao, em_nome_do_tecnico, "
@@ -194,7 +194,7 @@ export async function lerOrdem(supabase: Cliente, id: string, tecnico?: string):
   for (const p of perfis.data ?? []) nomes[p.id] = p.nome;
   return {
     estado: "ok", os: linha, eventos: eventos.data as EventoDaOs[],
-    fotos: fotos.data.map((f) => ({ id: f.id, caminho: f.caminho, url: urlDe(f.caminho), enviada_em: f.enviada_em })), nomes,
+    fotos: fotos.data.map((f) => ({ id: f.id, caminho: f.caminho, url: urlDe(f.caminho), enviada_em: f.enviada_em, lado:f.lado==="frente"||f.lado==="verso"||f.lado==="outro"?f.lado:null, fase:f.fase==="entrada"||f.fase==="retorno"?f.fase:null, custodia_evento_id:Number.isSafeInteger(f.custodia_evento_id)?f.custodia_evento_id:null })), nomes,
     servico: ehServico(daServico) ? daServico : null, orcamentos: listaDeOrcamentos,
     orcamentoDoResponsavel: typeof andamento?.orcamento_do_responsavel === "boolean" ? andamento.orcamento_do_responsavel : null,
     cobranca: daCobranca ? { vendaId: daCobranca.venda_id, cobradaEm: daCobranca.cobrada_em, vendaNumero, vendaVisivel, fatoEntrega } : null,

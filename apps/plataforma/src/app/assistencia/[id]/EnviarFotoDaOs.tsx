@@ -6,20 +6,20 @@ import { useRef, useState } from "react";
 
 import { Botao } from "../../../componentes/ui";
 import { dimensionar } from "../../../lib/catalogo/fotos";
-import { caminhoDaFotoDaOs, ERROS_DA_OS, type ErroDaOs, LIMITE_DA_FOTO, type TipoDaFoto } from "../../../lib/assistencia/regras";
-import { clienteDoNavegador } from "../../../lib/supabase/navegador";
-import { registrarFotoDaOs } from "../acoes";
+import { ERROS_DA_OS, type ErroDaOs, LIMITE_DA_FOTO, type TipoDaFoto, type LadoDaFoto, type FaseDaFoto } from "../../../lib/assistencia/regras";
 
 // Foto do aparelho na abertura da OS (lote L12a): reduzida no próprio celular (lado maior 1600 px, sem cortar), gravada
-// no bucket privado "os" como a pessoa logada e registrada pelo servidor, que confere o conteúdo.
+// por POST no servidor, com validação antes do Storage e vínculo atômico.
 async function preparar(arquivo: File): Promise<{ blob: Blob; url: string; tipo: TipoDaFoto } | null> {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(arquivo.type)) return null;
+  if (arquivo.size>20*1024*1024||!["image/jpeg", "image/png", "image/webp"].includes(arquivo.type)) return null;
   const imagem = await createImageBitmap(arquivo);
   const { largura, altura } = dimensionar(imagem.width, imagem.height);
   const tela = document.createElement("canvas");
   tela.width = largura;
   tela.height = altura;
-  tela.getContext("2d")?.drawImage(imagem, 0, 0, largura, altura);
+  const ctx=tela.getContext("2d");
+  if(!ctx){imagem.close();return null;}
+  ctx.drawImage(imagem,0,0,largura,altura);imagem.close();
   const gerar = (tipo: string) => new Promise<Blob | null>((resolver) => tela.toBlob(resolver, tipo, 0.85));
   let blob = await gerar("image/webp");
   if (!blob || blob.type !== "image/webp") blob = await gerar("image/jpeg");
@@ -27,19 +27,19 @@ async function preparar(arquivo: File): Promise<{ blob: Blob; url: string; tipo:
   return { blob, url: URL.createObjectURL(blob), tipo: blob.type };
 }
 
-export function EnviarFotoDaOs({ supabaseUrl, chavePublica, organizacao, unidade, os }: {
-  supabaseUrl: string; chavePublica: string; organizacao: string; unidade: string; os: string;
-}) {
+export function EnviarFotoDaOs({ unidade, os, evento, fase }: {unidade:string;os:string;evento:number;fase:FaseDaFoto}) {
   const router = useRouter();
   const entrada = useRef<HTMLInputElement>(null);
   const [previa, setPrevia] = useState<{ blob: Blob; url: string; tipo: TipoDaFoto } | null>(null);
-  const [enviado, setEnviado] = useState<string | null>(null);
+  const [chave,setChave]=useState<string|null>(null);
+  const [lado,setLado]=useState<LadoDaFoto|"">("");
   const [erro, setErro] = useState<ErroDaOs | null>(null);
   const [enviando, setEnviando] = useState(false);
   const limpar = () => {
     if (previa) URL.revokeObjectURL(previa.url);
     setPrevia(null);
-    setEnviado(null);
+    setChave(null);
+    setLado("");
     if (entrada.current) entrada.current.value = "";
   };
 
@@ -52,31 +52,23 @@ export function EnviarFotoDaOs({ supabaseUrl, chavePublica, organizacao, unidade
       if (entrada.current) entrada.current.value = "";
       return;
     }
-    setEnviado(null);
+    if(previa)URL.revokeObjectURL(previa.url);
+    setChave(crypto.randomUUID());setLado("");
     setPrevia(resultado);
   }
 
   async function enviar() {
-    if (!previa) return;
+    if (!previa||!chave||!lado) return;
     setEnviando(true);
     setErro(null);
     try {
-      // Caminho já enviado para esta prévia: se o registro falhar, o novo clique só registra de novo.
-      let caminho = enviado;
-      if (!caminho) {
-        const novo = caminhoDaFotoDaOs(organizacao, unidade, os, crypto.randomUUID(), previa.tipo);
-        const supabase = await clienteDoNavegador(supabaseUrl, chavePublica);
-        const envio = await supabase.storage.from("os").upload(novo, previa.blob, { contentType: previa.tipo, upsert: false });
-        if (envio.error) {
-          setErro(/row-level security|unauthorized|403/i.test(envio.error.message) ? "sem_permissao" : "falha");
-          return;
-        }
-        caminho = novo;
-        setEnviado(novo);
-      }
-      const registro = await registrarFotoDaOs({ os, caminho });
-      if (!registro.ok) {
-        setErro(registro.erro);
+      const dados=new FormData();
+      dados.set("arquivo",new File([previa.blob],"foto",{type:previa.tipo}));
+      dados.set("chave",chave);dados.set("lado",lado);dados.set("unidade",unidade);dados.set("evento",String(evento));
+      const resposta=await fetch(`/assistencia/${os}/foto`,{method:"POST",body:dados});
+      const registro=await resposta.json().catch(()=>null);
+      if(!resposta.ok||registro?.ok!==true){
+        setErro(registro?.erro&&Object.hasOwn(ERROS_DA_OS,registro.erro)?registro.erro:"foto_nao_confirmada");
         return;
       }
       limpar();
@@ -97,12 +89,18 @@ export function EnviarFotoDaOs({ supabaseUrl, chavePublica, organizacao, unidade
         <div className="space-y-2 rounded-xl border border-borda p-2">
           {/* eslint-disable-next-line @next/next/no-img-element -- prévia local antes do envio */}
           <img src={previa.url} alt="Prévia da foto do aparelho" className="max-h-56 w-full rounded-lg object-contain" />
+          <label className="block text-sm font-medium">Lado da foto • {fase==="entrada"?"Entrada":"Retorno"}
+            <select value={lado} required disabled={enviando} onChange={e=>setLado(e.target.value as LadoDaFoto|"")} className="mt-1 w-full min-h-11 rounded-lg border border-borda bg-white px-2 text-sm">
+              <option value="">Selecione</option><option value="frente">Frente</option><option value="verso">Verso</option><option value="outro">Outro</option>
+            </select>
+          </label>
           <div className="flex gap-2">
-            <Botao type="button" tamanho="sm" onClick={() => void enviar()} disabled={enviando}>{enviando ? "Enviando…" : "Guardar esta foto"}</Botao>
+            <Botao type="button" tamanho="sm" onClick={() => void enviar()} disabled={enviando||!lado}>{enviando ? "Enviando…" : "Guardar esta foto"}</Botao>
             <Botao type="button" tamanho="sm" variante="fantasma" onClick={limpar} disabled={enviando}>Descartar</Botao>
           </div>
         </div>
       )}
+      <p className="text-xs text-suave">Fotografe somente o aparelho, sem documentos, IMEI visível ou dados do cliente.</p>
       {erro && <p role="alert" className="text-xs text-perigo">{ERROS_DA_OS[erro]}</p>}
     </div>
   );

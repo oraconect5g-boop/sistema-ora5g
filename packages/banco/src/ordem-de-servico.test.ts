@@ -6,7 +6,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comDigitoLuhn, comoUsuario, cpf, criarBanco, type Sessao } from "./banco-de-teste";
+import { comDigitoLuhn, comoUsuario, cpf, criarBanco, migrations, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -57,7 +57,7 @@ const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Pau
 const somarDias = (dia: string, n: number) => new Date(new Date(`${dia}T12:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
 const ABRIR = "select public.os_abrir($1::jsonb, $2) as v";
 const PASSO = "select public.os_custodia($1, $2, $3, $4) as v";
-const FOTO = "select public.os_anexar_foto($1, $2, $3) as v";
+const FOTO = "select public.os_anexar_foto_classificada($1,$2,$3,'frente',(select id from public.os_eventos where os_id=$1 and tipo in ('aberta','recebida_na_loja') order by id desc limit 1),(select public.unidade_atual())) as v";
 const CONTATO = "select public.os_contato_whatsapp($1, $2) as v";
 let imeis = 0;
 const imei = () => comDigitoLuhn(`35209900${String(800_000 + ++imeis).padStart(6, "0")}`);
@@ -262,6 +262,9 @@ describe("quem vê e quem mexe (L12a)", () => {
     expect(await enviar(ana, primeira)).toBeNull();
     const f1 = await valor<string>(ana, FOTO, [id, primeira, sha]);
     expect(await valor(ana, FOTO, [id, primeira, sha])).toBe(f1);
+    expect(await valor(ana,"select public.os_anexar_foto($1,$2,$3) v",[id,primeira,sha])).toBe(f1);
+    expect(await codigo(ana,FOTO,[id,primeira,"c".repeat(64)])).toBe("OR004");
+    expect((await db.query("select fase,lado from public.os_fotos where id=$1",[f1])).rows).toEqual([{fase:"entrada",lado:"frente"}]);
     expect(await codigo(ana, FOTO, [id, `${pasta}/${randomUUID()}.jpg`, sha])).toBe("P0002"); // não chegou ao Storage
     expect(await codigo(ana, FOTO, [id, `${ids.organizacao}/${ids.lojaA}/${randomUUID()}/${randomUUID()}.jpg`, sha])).toBe("22023");
     expect(await codigo(ana, FOTO, [id, primeira.replace(".jpg", ".gif"), sha])).toBe("22023");
@@ -284,8 +287,47 @@ describe("quem vê e quem mexe (L12a)", () => {
     const tecnico = await naLoja(ids.tecnico, ids.assistencia);
     expect(await comoLinhas(tecnico, "select name from storage.objects where bucket_id = 'os'")).toEqual([]);
     await valor(ana, PASSO, [id, "enviar_ao_tecnico", ids.assistencia, null]);
-    expect((await comoLinhas(tecnico, "select name from storage.objects where bucket_id = 'os'")).length).toBe(10);
+    expect((await comoLinhas(tecnico, "select name from storage.objects where bucket_id = 'os'")).length).toBe(8);
     expect((await comoLinhas(tecnico, "select id from public.os_fotos")).length).toBe(8);
+  });
+
+  it("classificação por evento de custódia, legado legível e sem obrigatório para entrega",async()=>{
+    const ana=await naLoja(ids.vendedorA,ids.lojaA),dono=await naLoja(ids.dono,ids.lojaA);
+    await db.exec(reversao("20261230161000_os_fotos_custodia_classificada.sql"));
+    const {id}=await abrir(ana,await cliente(ana));
+    const pasta=`${ids.organizacao}/${ids.lojaA}/${id}`,sha="a".repeat(64);
+    const enviar=(p:string,t="image/jpeg")=>codigo(ana,"insert into storage.objects(bucket_id,name,metadata) values('os',$1,$2)",[p,JSON.stringify({mimetype:t,size:800})]);
+    const antiga=`${pasta}/${randomUUID()}.jpg`;await enviar(antiga);
+    await valor(ana,"select public.os_anexar_foto($1,$2,$3) v",[id,antiga,sha]);
+    await db.exec(migrations().find(m=>m.nome==="20261230161000_os_fotos_custodia_classificada.sql")!.sql);
+    expect((await db.query("select lado,fase,custodia_evento_id from public.os_fotos where caminho=$1",[antiga])).rows).toEqual([{lado:null,fase:null,custodia_evento_id:null}]);
+    expect(await comoLinhas(ana,"select name from storage.objects where bucket_id='os'")).toEqual([{name:antiga}]);
+    const evento=async()=> (await db.query<{id:string}>("select id::text id from public.os_eventos where os_id=$1 and tipo in('aberta','recebida_na_loja') order by os_eventos.id desc limit 1",[id])).rows[0]!.id;
+    const entrada=await evento(),entradaFoto=`${pasta}/${randomUUID()}.jpg`;
+    const nova="select public.os_anexar_foto_classificada($1,$2,$3,$4,$5,$6) v";
+    expect(await enviar(entradaFoto)).toBeNull();
+    expect(await comoLinhas(ana,"select name from storage.objects where name=$1",[entradaFoto])).toEqual([]);
+    expect(await codigo(ana,"select public.os_anexar_foto($1,$2,$3) v",[id,entradaFoto,sha])).toBe("OR004");
+    expect(await codigo(ana,nova,[id,entradaFoto,sha,"lado-inventado",entrada,ids.lojaA])).toBe("22023");
+    const f=await valor(ana,nova,[id,entradaFoto,sha,"verso",entrada,ids.lojaA]);
+    expect(await codigo(ana,nova,[id,entradaFoto,sha,"frente",entrada,ids.lojaA])).toBe("OR004");
+    await valor(ana,PASSO,[id,"enviar_ao_tecnico",ids.assistencia,null]);
+    expect(await enviar(`${pasta}/${randomUUID()}.jpg`)).toBe("42501");
+    await valor(dono,PASSO,[id,"tecnico_recebeu",null,"Recebeu"]);
+    await valor(dono,PASSO,[id,"tecnico_devolveu",null,"Devolveu"]);
+    await valor(ana,PASSO,[id,"loja_recebeu",null,null]);
+    const retorno=await evento(),retornoFoto=`${pasta}/${randomUUID()}.jpg`;
+    await enviar(retornoFoto);
+    expect(await codigo(ana,nova,[id,retornoFoto,sha,"frente",entrada,ids.lojaA])).toBe("OR004");
+    expect(await codigo(ana,nova,[id,retornoFoto,sha,"frente",retorno,ids.lojaB])).toBe("P0002");
+    await valor(ana,nova,[id,retornoFoto,sha,"frente",retorno,ids.lojaA]);
+    expect((await db.query("select lado,fase,custodia_evento_id::text e from public.os_fotos where caminho=$1",[retornoFoto])).rows).toEqual([{lado:"frente",fase:"retorno",e:retorno}]);
+    expect(await valor(ana,nova,[id,entradaFoto,sha,"verso",entrada,ids.lojaA])).toBe(f);
+    await db.exec("savepoint rev_ocupada");
+    await expect(db.exec(reversao("20261230161000_os_fotos_custodia_classificada.sql"))).rejects.toMatchObject({code:"55000"});
+    await db.exec("rollback to savepoint rev_ocupada");
+    // Nenhum bloqueio novo de devolução por faltantes; só os critérios vigentes da OS.
+    expect(await valor(ana,PASSO,[id,"devolver_ao_cliente",null,"Retirada conferida"])).toBe(true);
   });
 
   it("contato para o aviso pelo WhatsApp: só para a loja da OS; fica na trilha e na auditoria sem o número", async () => {

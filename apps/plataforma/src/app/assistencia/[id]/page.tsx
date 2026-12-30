@@ -21,7 +21,7 @@ import {
 import { acoesDoOrcamento, avisoDaAtribuicao, unidadesParaEstorno } from "../../../lib/assistencia/permissoes-da-os";
 import { brl } from "../../../lib/formato";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../../lib/parametros";
-import { configuracaoSupabase } from "../../../lib/supabase/configuracao";
+import { faseDaFoto,ladosFaltantes } from "../../../lib/assistencia/regras";
 import { atribuirTecnico, avisarPeloWhatsApp, cobrarNoPdv, concluirServico, devolverPeca, entregarOrdem, orcarOrdem, passoDaOrdem, responderOrcamento, usarPeca } from "../acoes";
 import { EnviarFotoDaOs } from "./EnviarFotoDaOs";
 
@@ -91,7 +91,10 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
       return error || typeof data !== "boolean" ? null : data;
     }),
   ]);
-  const configuracao = aberta && pela.loja && fotos.length < 8 ? configuracaoSupabase() : null;
+  const faseAtual=faseDaFoto(eventos,os.local,os.situacao);
+  const podeFoto=aberta&&pela.loja&&fotos.length<8&&faseAtual;
+  const entrada=eventos.find(e=>e.tipo==="aberta");
+  const ultimoRetorno=eventos.filter(e=>e.tipo==="recebida_na_loja").sort((a,b)=>b.id-a.id)[0];
 
   return (
     <MoldeReal sessao={sessao}>
@@ -161,12 +164,18 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
                   // eslint-disable-next-line @next/next/no-img-element -- link assinado e temporário do Storage privado
                   ? <a href={f.url} target="_blank" rel="noreferrer"><img src={f.url} alt={`Foto ${i + 1} do aparelho`} className="aspect-square w-full rounded-lg border border-borda object-cover" /></a>
                   : <span className="grid aspect-square place-items-center rounded-lg border border-dashed border-borda text-xs text-suave">foto indisponível agora</span>}
+                <p className="mt-1 text-xs text-suave">{f.fase&&f.lado?`${f.fase==="entrada"?"Entrada":"Retorno"} · ${f.lado}`:"Foto anterior, sem classificação comprovada"}</p>
               </li>
             ))}
           </ul>
         )}
-        {configuracao ? (
-          <EnviarFotoDaOs supabaseUrl={configuracao.url} chavePublica={configuracao.chavePublica} organizacao={os.organizacao_id} unidade={os.unidade_id} os={os.id} />
+        <div className="space-y-1 text-xs text-suave">
+          <p>Entrada: {entrada ? (ladosFaltantes(fotos,entrada.id).length?"faltam "+ladosFaltantes(fotos,entrada.id).join(", "):"frente e verso registrados") : "custódia não confirmada"}</p>
+          <p>Retorno mais recente: {ultimoRetorno ? (ladosFaltantes(fotos,ultimoRetorno.id).length?"faltam "+ladosFaltantes(fotos,ultimoRetorno.id).join(", "):"frente e verso registrados") : "ainda sem retorno registrado"}</p>
+          <p>As fotos faltantes são informativas; não bloqueiam encaminhamento nem entrega.</p>
+        </div>
+        {podeFoto ? (
+          <EnviarFotoDaOs unidade={os.unidade_id} os={os.id} evento={podeFoto.evento} fase={podeFoto.fase}/>
         ) : fotos.length === 0 && <p className="text-sm text-suave">Nenhuma foto guardada.</p>}
       </Cartao>
 

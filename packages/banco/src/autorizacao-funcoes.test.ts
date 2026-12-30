@@ -1316,6 +1316,11 @@ const CASOS: Record<string, Caso> = {
     A: () => ["select public.os_anexar_foto($1, $2, $3)", [alvo.osA, `${ids.organizacao}/${ids.lojaA}/${alvo.osA}/00000000-0000-4000-a000-000000000011.jpg`, "a".repeat(64)]],
     B: () => ["select public.os_anexar_foto($1, $2, $3)", [alvo.osB, `${ids.organizacao}/${ids.lojaB}/${alvo.osB}/00000000-0000-4000-a000-000000000012.jpg`, "a".repeat(64)]],
   },
+
+  "os_anexar_foto_classificada(uuid,text,text,text,bigint,uuid)": {
+    A: () => ["select public.os_anexar_foto_classificada($1,$2,$3,'frente',1,(select public.unidade_atual()))", [alvo.osA, `${ids.organizacao}/${ids.lojaA}/${alvo.osA}/00000000-0000-4000-a000-000000000011.jpg`, "a".repeat(64)]],
+    B: () => ["select public.os_anexar_foto_classificada($1,$2,$3,'frente',1,(select public.unidade_atual()))", [alvo.osB, `${ids.organizacao}/${ids.lojaB}/${alvo.osB}/00000000-0000-4000-a000-000000000012.jpg`, "a".repeat(64)]],
+  },
   "os_assistencias()": { leitura: true, A: () => ["select public.os_assistencias() as v", []] },
   // Orçamento da OS (L12b): orçar e concluir são do técnico ou da gerência (o vendedor da loja A é recusado: "sem permissão");
   // registrar a resposta do cliente é da loja da OS (o vendedor da loja A é legítimo: sem o caso "sem permissão").
@@ -1949,7 +1954,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(363); // + 2 RPCs de PDV com unidade esperada, com casos acima.
+    expect(expostas).toHaveLength(364); // + 2 RPCs de PDV com unidade esperada, com casos acima.
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

@@ -7129,6 +7129,9 @@ export type Database = {
         Row: {
           bytes: number
           caminho: string
+          lado: string | null
+          fase: string | null
+          custodia_evento_id: number | null
           enviada_em: string
           enviada_por: string
           id: string
@@ -7141,6 +7144,9 @@ export type Database = {
         Insert: {
           bytes: number
           caminho: string
+          lado?: string | null
+          fase?: string | null
+          custodia_evento_id?: number | null
           enviada_em?: string
           enviada_por: string
           id?: string
@@ -7152,6 +7158,9 @@ export type Database = {
         Update: {
           bytes?: number
           caminho?: string
+          lado?: string | null
+          fase?: string | null
+          custodia_evento_id?: number | null
           enviada_em?: string
           enviada_por?: string
           id?: string
@@ -11847,6 +11856,10 @@ export type Database = {
       os_abrir: { Args: { p_chave: string; p_dados: Json }; Returns: Json }
       os_anexar_foto: {
         Args: { p_caminho: string; p_os: string; p_sha256: string }
+        Returns: string
+      }
+      os_anexar_foto_classificada: {
+        Args: {p_os:string;p_caminho:string;p_sha256:string;p_lado:string;p_evento_esperado:number;p_unidade_esperada:string}
         Returns: string
       }
       os_assistencias: { Args: Record<PropertyKey, never>; Returns: Json }
