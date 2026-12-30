@@ -129,3 +129,19 @@ it("código antigo que coincide com identificador pessoal não aparece na tela",
   expect(html).toContain("Código a revisar");
   expect(html).not.toContain("11144477735");
 });
+
+it("lote acima de 51, ID repetido ou linha inválida falha fechado, sem paginação ou cadastro confirmado", async () => {
+  c.permissoes.add("mdm.consultar");
+  const linhas = Array.from({ length: 52 }, (_, i) => ({
+    id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+    patrimonio: `ORA-${String(i + 1).padStart(3, "0")}`,
+    plataforma: "android", situacao: "inscricao_nao_verificada",
+  }));
+  for (const data of [linhas, [linhas[0], linhas[0]], [{ ...linhas[0], situacao: "inscrito" }]]) {
+    c.rpc.mockResolvedValueOnce({ data, error: null });
+    const html = await render();
+    expect(html).toContain("Consulta indisponível");
+    expect(html).not.toContain("Próxima página");
+    expect(html).not.toContain("ORA-001");
+  }
+});
