@@ -30,7 +30,6 @@ import { lerRestoDaRede } from "../../lib/estoque/rede";
 import { consultarTelaDoPdv } from "../../lib/vendas/pdv-tela";
 import { cartaoEspera, lerCartaoDaVenda, SITUACOES_DO_CARTAO, somasDoCartao } from "../../lib/vendas/cartao-asaas";
 import { horaDe, lerPixDaVenda, pixEspera, SITUACOES_DO_PIX, somasDoPix } from "../../lib/vendas/pix-asaas";
-import { ehProvedorManual, PROVEDORES_MANUAIS } from "../../lib/vendas/cartao-manual";
 import type { OpcaoDeMeio } from "../../lib/vendas/formas-de-pagamento";
 import { ERROS_DA_VENDA, MAXIMO_DE_PARCELAS, PROVEDOR_DO_MEIO, ehMeioDaEntrada } from "../../lib/vendas/regras";
 import { FormularioDoFechamento } from "../caixa/FechamentoDoCaixa";
@@ -57,9 +56,9 @@ const OPCOES_DE_PAGAMENTO: OpcaoDeMeio[] = MEIOS_DA_LOJA.filter((m) => !PROVEDOR
 }));
 
 OPCOES_DE_PAGAMENTO.splice(2, 0,
-  { meio: "pix_maquininha", nome: "Pix na maquininha", financeira: false, comprovante: true, maximoDeParcelas: null, provedor: null, aceitaTroco: false, podeSerEntrada: true },
-  { meio: "credito_manual", nome: "Crédito na maquininha", financeira: false, comprovante: true, maximoDeParcelas: 18, provedor: null, aceitaTroco: false, podeSerEntrada: true },
-  { meio: "debito_manual", nome: "Débito na maquininha", financeira: false, comprovante: true, maximoDeParcelas: 1, provedor: null, aceitaTroco: false, podeSerEntrada: true },
+  { meio: "pix_maquininha", nome: "Pix na maquininha", financeira: false, comprovante: false, maximoDeParcelas: null, provedor: null, aceitaTroco: false, podeSerEntrada: true },
+  { meio: "credito_manual", nome: "Crédito na maquininha", financeira: false, comprovante: false, maximoDeParcelas: 18, provedor: null, aceitaTroco: false, podeSerEntrada: true },
+  { meio: "debito_manual", nome: "Débito na maquininha", financeira: false, comprovante: false, maximoDeParcelas: 1, provedor: null, aceitaTroco: false, podeSerEntrada: true },
 );
 
 // PDV real (ADR-004): loja do turno, caixa aberto, carrinho com reserva, desconto com aprovação,
@@ -113,7 +112,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
       : Promise.resolve({ data: [], error: null }),
     codigoLido ? organizacaoDaUnidade(supabase, unidade).then(org => codigoExatoDaEmbalagem(supabase, org, codigoLido)) : Promise.resolve(null),
   ]);
-  const { caixa, venda, itens, terminais } = tela;
+  const { caixa, venda, itens } = tela;
   // T3c (ORA-PAY-006): fechar o caixa sem sair do Vender. Só com fechar=1 (o link "Fechar o caixa") e o caixa aberto, uma ida a
   // mais, como no /caixa: os lançamentos do caixa (o dinheiro esperado na gaveta) e o total de saídas pendentes dele. Sem isso, as idas
   // do Vender não mudam (VEL-a).
@@ -558,8 +557,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
             <Cartao titulo="Registrar e concluir" subtitulo="Adicione cada forma usada pelo cliente. Os pagamentos confirmados pela Asaas já entram na venda.">
               <form action={concluirVenda} className="space-y-3">
                 <input type="hidden" name="venda" value={venda.id} /><input type="hidden" name="chave" value={randomUUID()} />
-                <FormasDePagamento total={aCobrar} pagoPeloSite={pagoPeloSite} pagoNoPix={pix.pago} pagoNoCartao={cartao.pago} valorDosCelulares={valorDosCelulares} opcoes={OPCOES_DE_PAGAMENTO}
-                  terminais={terminais.flatMap((m) => ehProvedorManual(m.provedor) ? [{ id: m.id, provedor: m.provedor, rotulo: `${m.apelido} · ${PROVEDORES_MANUAIS[m.provedor]} ${m.identificador}` }] : [])} />
+                <FormasDePagamento total={aCobrar} pagoPeloSite={pagoPeloSite} pagoNoPix={pix.pago} pagoNoCartao={cartao.pago} valorDosCelulares={valorDosCelulares} opcoes={OPCOES_DE_PAGAMENTO} />
                 <IdentificarCliente>
                   {permissoes.has("cliente.buscar") && (
                     <div>

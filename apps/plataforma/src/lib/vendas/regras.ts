@@ -120,7 +120,6 @@ export function lerPagamentos(dados: { get: (nome: string) => unknown }, linhas 
     const meio = dados.get(`pagamento_${i}_meio`);
     const valor = lerValor(bruto);
     // O pago pelo site e o Pix pela Asaas só o banco grava (na conclusão): a tela não os declara.
-    if (meio === "pix_picpay") return { ok: false, erro: "pix_picpay_legado" };
     if (!ehMeio(meio) || MEIOS_SO_DO_BANCO.includes(meio) || valor === null || valor <= 0) return { ok: false, erro: valor === null ? "valor" : "pagamento" };
     const linha: LinhaDePagamento = { meio, valor };
     const comprovante = dados.get(`pagamento_${i}_comprovante`);

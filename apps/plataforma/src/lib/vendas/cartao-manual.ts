@@ -8,12 +8,12 @@ export type Modalidade = "credito" | "debito";
 export type ProvedorManual = "picpay" | "pagbank" | "mercado_pago";
 export const PROVEDORES_MANUAIS = { picpay: "PicPay", pagbank: "PagBank", mercado_pago: "Mercado Pago" } as const;
 export const CARTAO_POR_PROVEDOR = { picpay: "cartao_picpay", pagbank: "cartao_pagseguro", mercado_pago: "cartao_mercado_pago" } as const;
-// Sem configuração comprovada, a origem fica indeterminada; operador pode indicar o provedor verdadeiro.
+// A origem indeterminada segue aceita pelo servidor e pelo banco, com o vínculo de evidência em Conciliação.
 export type OrigemManual = ProvedorManual | "indeterminada";
-export const PROVEDOR_PADRAO: OrigemManual = "indeterminada";
-export const PIX_POR_PROVEDOR = { mercado_pago: "pix_mercado_pago" } as const;
-export const provedoresDaForma = (pix: boolean): ProvedorManual[] =>
-  pix ? ["mercado_pago"] : (Object.keys(PROVEDORES_MANUAIS) as ProvedorManual[]);
+// 29/12 (o proprietário): a loja só usa a maquininha da PicPay e não distingue máquina no lançamento; a tela lança tudo nela.
+export const PROVEDOR_DA_LOJA: ProvedorManual = "picpay";
+export const CARTAO_DA_MAQUININHA = CARTAO_POR_PROVEDOR.picpay;
+export const PIX_DA_MAQUININHA = "pix_picpay";
 export const ehBandeira = (valor: unknown): valor is Bandeira => typeof valor === "string" && Object.hasOwn(BANDEIRAS, valor);
 export const ehProvedorManual = (valor: string): valor is ProvedorManual => Object.hasOwn(PROVEDORES_MANUAIS, valor);
 

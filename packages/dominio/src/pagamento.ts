@@ -10,7 +10,7 @@ import { exigirCentavos, LIMITE_TECNICO_VENDA_CENTAVOS, type Centavos } from "./
 export const MEIOS = {
   dinheiro: { nome: "Dinheiro", aceitaTroco: true, financeira: false, comprovante: false },
   pix_direto: { nome: "Pix direto", aceitaTroco: false, financeira: false, comprovante: true },
-  pix_picpay: { nome: "Pix na maquininha PicPay", aceitaTroco: false, financeira: false, comprovante: true },
+  pix_picpay: { nome: "Pix na maquininha PicPay", aceitaTroco: false, financeira: false, comprovante: false },
   cartao_picpay: { nome: "Cartão na maquininha PicPay", aceitaTroco: false, financeira: false, comprovante: true },
   pix_mercado_pago: { nome: "Pix na maquininha Mercado Pago", aceitaTroco: false, financeira: false, comprovante: true },
   cartao_mercado_pago: { nome: "Cartão na maquininha Mercado Pago", aceitaTroco: false, financeira: false, comprovante: true },

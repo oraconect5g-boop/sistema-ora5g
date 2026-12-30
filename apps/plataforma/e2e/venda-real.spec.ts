@@ -104,36 +104,25 @@ test.describe("a venda de verdade na loja de teste (J1-b)", () => {
       await expect(carrinho.getByRole("button", { name: "Tirar" })).toHaveCount(1);
     });
 
-    await test.step("formas independem de cadastro; origem indeterminada ou provedor comprovado", async () => {
+    await test.step("maquininha é só a forma e o valor: PicPay, sem origem, terminal, bandeira nem NSU", async () => {
       // Só seleção local do formulário, sem submeter cartão/Pix ou provocar qualquer cobrança.
       const acrescentar = async (nome: string) => {
         await page.getByRole("button", { name: "Adicionar forma de pagamento" }).click();
         await page.getByRole("group", { name: "Escolha a forma de pagamento" }).getByRole("button", { name: nome, exact: true }).click();
       };
+      const meio = page.locator('input[name="pagamento_1_meio"]');
+      const semCamposDaMaquina = async () => {
+        for (const nome of ["terminal", "bandeira_cartao", "comprovante"]) await expect(page.locator(`[name="pagamento_1_${nome}"]`)).toHaveCount(0);
+        await expect(page.getByLabel("Origem (se conhecida)", { exact: true })).toHaveCount(0);
+      };
       await acrescentar("Crédito na maquininha");
-      const provedor = page.getByLabel("Origem (se conhecida)", { exact: true });
-      await expect(provedor).toHaveValue("indeterminada");
-      await expect(page.locator('input[name="pagamento_1_meio"]')).toHaveValue("cartao_indeterminado");
-      await provedor.selectOption("picpay");
-      await expect(page.locator('input[name="pagamento_1_meio"]')).toHaveValue("cartao_picpay");
-      await provedor.selectOption("pagbank");
-      await expect(page.locator('input[name="pagamento_1_meio"]')).toHaveValue("cartao_pagseguro");
-      await provedor.selectOption("mercado_pago");
-      await expect(page.locator('input[name="pagamento_1_meio"]')).toHaveValue("cartao_mercado_pago");
-      await page.getByLabel("Bandeira").selectOption("simp");
-      await expect(page.getByLabel("Parcelas no cartão").locator("option")).toHaveCount(6);
-      const terminal = page.getByLabel("Terminal cadastrado (opcional)");
-      if (await terminal.count()) {
-        await expect(terminal).toHaveValue("");
-        await expect(terminal).not.toHaveAttribute("required","");
-      }
+      await expect(meio).toHaveValue("cartao_picpay");
+      await expect(page.getByLabel("Parcelas no cartão").locator("option")).toHaveCount(18);
+      await semCamposDaMaquina();
       await page.getByRole("button", {name:"Tirar esta forma"}).click();
       await acrescentar("Pix na maquininha");
-      await expect(page.getByLabel("Origem (se conhecida)", {exact:true})).toHaveValue("indeterminada");
-      await expect(page.getByLabel("Origem (se conhecida)", {exact:true}).locator("option")).toHaveCount(2);
-      await expect(page.locator('input[name="pagamento_1_meio"]')).toHaveValue("pix_maquininha_indeterminado");
-      await page.getByLabel("Origem (se conhecida)", {exact:true}).selectOption("mercado_pago");
-      await expect(page.locator('input[name="pagamento_1_meio"]')).toHaveValue("pix_mercado_pago");
+      await expect(meio).toHaveValue("pix_picpay");
+      await semCamposDaMaquina();
       await page.getByRole("button", {name:"Tirar esta forma"}).click();
       // O vendedor não recebe acesso à configuração opcional de terminais.
       await expect(page.getByRole("link", {name:"Maquininhas", exact:true})).toHaveCount(0);

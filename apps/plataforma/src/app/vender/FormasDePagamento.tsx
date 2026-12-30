@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { centavosDoTexto, resumoDosPagamentos, textoDosCentavos, valorSugerido, type LinhaNaTela, type OpcaoDeMeio } from "../../lib/vendas/formas-de-pagamento";
 
-import { BANDEIRAS, CARTAO_POR_PROVEDOR, PIX_POR_PROVEDOR, PROVEDORES_MANUAIS, PROVEDOR_PADRAO, ehBandeira, ehProvedorManual, politicaDoCartao, provedoresDaForma, type ProvedorManual } from "../../lib/vendas/cartao-manual";
+import { CARTAO_DA_MAQUININHA, PIX_DA_MAQUININHA, PROVEDOR_DA_LOJA, politicaDoCartao } from "../../lib/vendas/cartao-manual";
 
 
 const brl = (centavos: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(centavos / 100);
@@ -20,11 +20,12 @@ const MAXIMO_DE_FORMAS = 8;
 // PAY-014b: na venda do pedido pago pelo site, o pago aparece como uma linha fixa (o banco grava a linha dele na
 // conclusão) e `total` é só o que falta cobrar além dele (um item a mais no balcão). PAY-015a: o Pix pela Asaas já pago no
 // caixa entra do mesmo jeito (o banco grava a linha de cada QR pago); PAY-015b: o cartão pela Asaas também.
-export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais, pagoPeloSite = 0, pagoNoPix = 0, pagoNoCartao = 0 }: {
+// 29/12 (o proprietário): a loja só usa a maquininha da PicPay e o comprovante vai com o fechamento. Na maquininha a tela pede
+// a forma, o valor e, no crédito, as parcelas: sem origem, terminal, bandeira nem NSU. O banco segue aceitando os outros provedores.
+export function FormasDePagamento({ total, valorDosCelulares, opcoes, pagoPeloSite = 0, pagoNoPix = 0, pagoNoCartao = 0 }: {
   total: number;
   valorDosCelulares: number;
   opcoes: OpcaoDeMeio[];
-  terminais: { id: string; rotulo: string; provedor: ProvedorManual }[];
   pagoPeloSite?: number;
   pagoNoPix?: number;
   pagoNoCartao?: number;
@@ -41,7 +42,7 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
     const valor = valorSugerido(opcao, total, valorDosCelulares, linhas, opcoes);
     setLinhas([...linhas, {
       chave: proxima, meio: opcao.meio, valor: valor > 0 ? textoDosCentavos(valor) : "",
-      parcelas: opcao.maximoDeParcelas !== null && !opcao.financeira ? "1" : "", comprovante: "", provedor: PROVEDOR_PADRAO, terminal: "", entrada: false,
+      parcelas: opcao.maximoDeParcelas !== null && !opcao.financeira ? "1" : "", comprovante: "", provedor: PROVEDOR_DA_LOJA, terminal: "", entrada: false,
     }]);
     setProxima(proxima + 1);
     setEscolhendo(false);
@@ -82,10 +83,8 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
         const modalidade = l.meio === "credito_manual" ? "credito" : l.meio === "debito_manual" ? "debito" : null;
         const pixTerminal = l.meio === "pix_maquininha";
         const manual = modalidade !== null || pixTerminal;
-        const provedor = manual ? l.provedor : opcao.provedor ?? undefined;
-        const doProvedor = provedor ? terminais.filter((t) => t.provedor === provedor) : [];
-        const meioReal = pixTerminal ? (l.provedor === "mercado_pago" ? PIX_POR_PROVEDOR.mercado_pago : "pix_maquininha_indeterminado") : modalidade ? (l.provedor === "indeterminada" ? "cartao_indeterminado" : CARTAO_POR_PROVEDOR[l.provedor]) : l.meio;
-        const politica = modalidade ? politicaDoCartao(provedor, modalidade, l.bandeira) : null;
+        const meioReal = pixTerminal ? PIX_DA_MAQUININHA : modalidade ? CARTAO_DA_MAQUININHA : l.meio;
+        const politica = modalidade ? politicaDoCartao(PROVEDOR_DA_LOJA, modalidade, undefined) : null;
         const maximo = politica?.maximo ?? opcao.maximoDeParcelas;
         const juros = politica?.jurosApartirDe != null && Number(l.parcelas) >= politica.jurosApartirDe;
         const totalMaquininha = centavosDoTexto(l.totalNaMaquininha ?? "");
@@ -100,35 +99,6 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
               <input name={`pagamento_${n}_valor`} inputMode="decimal" required value={l.valor} onChange={(e) => mudar(l.chave, { valor: e.target.value })}
                 aria-invalid={l.valor !== "" && valorLido === null} className={campo} />
             </label>
-            {manual && (
-              <label className="text-xs font-medium">Origem (se conhecida)
-                <select aria-label="Origem (se conhecida)" value={provedor} onChange={(e) => (ehProvedorManual(e.target.value) || e.target.value === "indeterminada") && mudar(l.chave, {
-                  provedor: e.target.value, terminal: "", ...(modalidade ? { bandeira: undefined, parcelas: "1", totalNaMaquininha: "" } : {}),
-                })} className={campo}>
-                  <option value="indeterminada">Origem não identificada</option>
-                  {provedoresDaForma(pixTerminal).map((p) => <option key={p} value={p}>{PROVEDORES_MANUAIS[p]}</option>)}
-                </select>
-              </label>
-            )}
-            {doProvedor.length > 0 && (
-              <label className="text-xs font-medium">Terminal cadastrado (opcional)
-                <select name={`pagamento_${n}_terminal`} value={l.terminal} onChange={(e) => mudar(l.chave,{terminal:e.target.value})} className={campo}>
-                  <option value="">Não informar</option>
-                  {doProvedor.map((t) => <option key={t.id} value={t.id}>{t.rotulo}</option>)}
-                </select>
-              </label>
-            )}
-            {modalidade && (
-              <label className="text-xs font-medium">Bandeira (opcional)
-                <select name={`pagamento_${n}_bandeira_cartao`} value={l.bandeira ?? ""} onChange={(e) => mudar(l.chave, {
-                  bandeira: ehBandeira(e.target.value) ? e.target.value : undefined, parcelas: "1", totalNaMaquininha: "",
-                })} className={campo}>
-                  <option value="">Não informar</option>
-                  {Object.entries(BANDEIRAS).filter(([b]) => b !== "simp" || (provedor === "mercado_pago" && modalidade === "credito"))
-                    .map(([b, nome]) => <option key={b} value={b}>{nome}</option>)}
-                </select>
-              </label>
-            )}
             {maximo !== null && (opcao.financeira ? (
               <label className="text-xs font-medium">{`Parcelas (1 a ${opcao.maximoDeParcelas})`}
                 <input name={`pagamento_${n}_parcelas`} inputMode="numeric" pattern="[0-9]{1,2}" required value={l.parcelas}
@@ -141,9 +111,9 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
                 </select>
               </label>
             ))}
-            {modalidade === "credito" && (juros || l.bandeira === "simp") && (
-              <label className="text-xs font-medium">Total cobrado na maquininha {l.bandeira === "simp" ? "(se diferente)" : "(com juros do cliente)"}
-                <input name={`pagamento_${n}_total_maquininha`} required={juros} inputMode="decimal" value={l.totalNaMaquininha ?? ""}
+            {modalidade === "credito" && juros && (
+              <label className="text-xs font-medium">Total cobrado na maquininha (com juros do cliente)
+                <input name={`pagamento_${n}_total_maquininha`} required inputMode="decimal" value={l.totalNaMaquininha ?? ""}
                   onChange={(e) => mudar(l.chave, { totalNaMaquininha: e.target.value })} className={campo} />
                 <span className="block text-suave">{valorLido !== null && totalMaquininha !== null && totalMaquininha >= valorLido
                   ? `Acréscimo do cliente: ${brl(totalMaquininha - valorLido)} (não altera a venda)`
@@ -151,8 +121,8 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
               </label>
             )}
             {(opcao.comprovante || opcao.financeira) && (
-              <label className="text-xs font-medium">{l.meio === "vale_troca" ? "Nº do vale" : opcao.financeira ? "Nº do contrato (opcional)" : manual ? "NSU ou código do comprovante (opcional)" : "Comprovante (código do Pix)"}
-                <input name={`pagamento_${n}_comprovante`} autoComplete="off" minLength={manual ? 4 : undefined} maxLength={60} required={opcao.comprovante && !manual} value={l.comprovante}
+              <label className="text-xs font-medium">{l.meio === "vale_troca" ? "Nº do vale" : opcao.financeira ? "Nº do contrato (opcional)" : "Comprovante (código do Pix)"}
+                <input name={`pagamento_${n}_comprovante`} autoComplete="off" maxLength={60} required={opcao.comprovante} value={l.comprovante}
                   onChange={(e) => mudar(l.chave, { comprovante: e.target.value })} className={campo} />
               </label>
             )}

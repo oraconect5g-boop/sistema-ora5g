@@ -71,7 +71,7 @@ test.describe("a venda com desconto aprovado e pagamento misto na loja de teste 
         await pagar(v, [
           { nome: "Dinheiro", valor: "30,00" },
           { nome: "Pix direto", valor: "20,00", comprovante: `PIX-TESTE-${vez.replace(/\D/g, "")}` },
-          { nome: "Cartão na maquininha PicPay", valor: "24,00", comprovante: `NSU-TESTE-${vez.replace(/\D/g, "")}` },
+          { nome: "Cartão na maquininha PicPay", valor: "24,00" },
         ]);
         return concluir(v);
       });

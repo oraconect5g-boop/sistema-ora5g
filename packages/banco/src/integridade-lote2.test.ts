@@ -70,7 +70,8 @@ const imeiDe = async (item: string) => (await db.query<{ imei: string | null; ic
 const divergencias = async () => (await db.query("select regra from privado.divergencias_estoque()")).rows;
 
 describe("Histórico pré-retirada #46 — entrada de financiamento por Pix ou cartão exige comprovante", () => {
-  it.each(["pix_direto", "pix_picpay", "cartao_picpay", "cartao_pagseguro"])("entrada %s sem comprovante é recusada sem baixa nem conta a receber; com comprovante conclui", async (meio) => {
+  // O Pix PicPay saiu daqui em 30/12: o código dele é opcional, e como entrada de financeira ele nem é aceito em venda nova.
+  it.each(["pix_direto", "cartao_picpay", "cartao_pagseguro"])("entrada %s sem comprovante é recusada sem baixa nem conta a receber; com comprovante conclui", async (meio) => {
     const ana = await naLoja(ids.vendedorA);
     await abrirCaixa(ana);
     const { venda } = await vendaCom(ana);

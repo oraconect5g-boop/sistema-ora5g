@@ -117,9 +117,8 @@ describe("pagamento manual de origem não identificada",()=>{
     expect(linha).toMatchObject({meio:"cartao_pagseguro",comprovante:null,terminal_id:null,bandeira_cartao:null,modalidade_cartao:"debito"});
     expect(await errou(await naLoja(ids.dono,ids.lojaA),ASSOC,[linha.id,"picpay","RECUSA-ORIGEM"])).toBe("22023");
   });
-  it("Pix neutro permite origem comprovada histórica, Pix direto/PicPay não são confundidos",async()=>{
+  it("Pix neutro permite origem comprovada histórica, Pix direto não é confundido",async()=>{
     const {ana,venda}=await comCapa();
-    expect(await errou(ana,CONCLUIR,[venda,JSON.stringify([{meio:"pix_picpay",valor:7900}]),chave("legado")])).toBe("OR009");
     expect(await errou(ana,CONCLUIR,[venda,JSON.stringify([{meio:"pix_direto",valor:7900}]),chave("direto")])).toBe("OR009");
     expect(await valor(ana,CONCLUIR,[venda,JSON.stringify([{meio:"pix_maquininha_indeterminado",valor:7900}]),chave("pix")])).toMatchObject({total:7900});
     const pg=(await db.query<{id:string}>("select id from public.venda_pagamentos where venda_id=$1",[venda])).rows[0]!.id;
