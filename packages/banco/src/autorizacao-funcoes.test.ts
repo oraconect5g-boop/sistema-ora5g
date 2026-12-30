@@ -992,6 +992,10 @@ const CASOS: Record<string, Caso> = {
   },
   // K1c (#76): pedir o envio da nota pelo WhatsApp (vendedor da venda ou quem aprova) e conferir o desconhecido (quem aprova).
   // INTEG-c (#101): a conferência do destinatário é da gerência (nota.aprovar) da loja da nota.
+  "nota_conferir_pdf(uuid,uuid,text,text,uuid,bigint,boolean)": {
+    A: () => ["select public.nota_conferir_pdf($1,$2,repeat('a',64),repeat('1',44),$3,1,true)",[alvo.notaA,randomUUID(),randomUUID()]],
+    B: () => ["select public.nota_conferir_pdf($1,$2,repeat('a',64),repeat('1',44),$3,1,true)",[alvo.notaB,randomUUID(),randomUUID()]],semPermissao:true,
+  },
   "nota_confirmar_destinatario(uuid,text)": {
     A: () => ["select public.nota_confirmar_destinatario($1, 'Conferi o CPF no PDF da nota')", [alvo.notaA]],
     B: () => ["select public.nota_confirmar_destinatario($1, 'Conferi o CPF no PDF da nota')", [alvo.notaB]], semPermissao: true,
@@ -1945,7 +1949,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(362); // + 2 RPCs de PDV com unidade esperada, com casos acima.
+    expect(expostas).toHaveLength(363); // + 2 RPCs de PDV com unidade esperada, com casos acima.
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

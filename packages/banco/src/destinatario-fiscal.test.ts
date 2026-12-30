@@ -158,6 +158,7 @@ describe("a nota de um cliente não vai ao WhatsApp de outro (#88, REV-PROMPT-00
     await comoUsuario(db, n.dono, () => db.query("insert into storage.objects (bucket_id, name, metadata) values ('notas', $1, $2::jsonb)",
       [caminho, JSON.stringify({ size: 50_000, mimetype: "application/pdf" })]), { criarSessao: false });
     await valor(n.dono, "select public.notas_anexar_documento_na_chave($1, 'pdf', $2, $3, null,(select chave_acesso from public.notas_pedidos where id=$1)) as v", [n.pedido, caminho, "c".repeat(64)]);
+    await valor(n.dono,"select public.nota_conferir_pdf(p.id,d.id,d.sha256,p.chave_acesso,p.cliente_id,p.conferencia_pdf_revisao,true) v from public.notas_pedidos p join public.notas_documentos d on d.pedido_id=p.id and d.tipo='pdf' and d.substituido_em is null where p.id=$1 and p.cliente_id is not null",[n.pedido]);
   }
   const ENVIAR = "select public.nota_enviar_whatsapp($1, $2, null) as v";
   const vincular = (s: Sessao, venda: string, cliente: string) =>
@@ -172,6 +173,8 @@ describe("a nota de um cliente não vai ao WhatsApp de outro (#88, REV-PROMPT-00
     expect(await tentar(n.ana, ENVIAR, [n.pedido, chave("envio")])).toMatchObject({ codigo: "22023", mensagem: expect.stringContaining("O cliente da venda mudou depois do pedido da nota") });
     expect((await db.query("select count(*)::int as n from public.whatsapp_envios where pedido_id = $1", [n.pedido])).rows).toEqual([{ n: 0 }]);
     expect(await vincular(n.ana, n.venda, n.alfa)).toBe(true);
+    expect(await tentar(n.ana,ENVIAR,[n.pedido,chave("envio")])).toMatchObject({codigo:"22023",mensagem:expect.stringContaining("Dono precisa conferir")});
+    await valor(n.dono,"select public.nota_conferir_pdf(p.id,d.id,d.sha256,p.chave_acesso,p.cliente_id,p.conferencia_pdf_revisao,true) v from public.notas_pedidos p join public.notas_documentos d on d.pedido_id=p.id and d.tipo='pdf' and d.substituido_em is null where p.id=$1",[n.pedido]);
     const envio = await valor<string>(n.ana, ENVIAR, [n.pedido, chave("envio")]);
     const r = (await db.query<{ cliente_id: string; telefone: string; destinatario_nome: string }>(
       `select e.cliente_id, d.telefone, p.destinatario_nome from public.whatsapp_envios e join public.notas_pedidos p on p.id = e.pedido_id
@@ -194,6 +197,7 @@ describe("a nota de um cliente não vai ao WhatsApp de outro (#88, REV-PROMPT-00
     // De volta à Alfa, um novo pedido (com motivo, porque o anterior terminou) vai; se o WhatsApp do cadastro mudar antes
     // de expedir, também não sai.
     await vincular(n.ana, n.venda, n.alfa);
+    await valor(n.dono,"select public.nota_conferir_pdf(p.id,d.id,d.sha256,p.chave_acesso,p.cliente_id,p.conferencia_pdf_revisao,true) v from public.notas_pedidos p join public.notas_documentos d on d.pedido_id=p.id and d.tipo='pdf' and d.substituido_em is null where p.id=$1",[n.pedido]);
     const segundo = await valor<string>(n.ana, "select public.nota_enviar_whatsapp($1, $2, 'Cliente da venda corrigido') as v", [n.pedido, chave("envio")]);
     await valor(n.ana, "select public.cliente_salvar($1, $2::jsonb, 'Cliente trocou de número', $3) as v", [n.alfa, JSON.stringify({
       tipo: "pessoa_fisica", nome: "Cliente Alfa", telefone: "41987009999", documento: cpf("529982201"), finalidades: ["nota_fiscal"], endereco: ENDERECO,

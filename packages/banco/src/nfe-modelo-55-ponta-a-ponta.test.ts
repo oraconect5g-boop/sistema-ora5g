@@ -169,6 +169,7 @@ describe("NF-e modelo 55 no fluxo interno, de ponta a ponta (27/11/2026)", () =>
     const caminho = `${ids.organizacao}/${ids.lojaA}/${pedido}/00000000-0000-4000-a000-000000000955.pdf`;
     await comoUsuario(db, dono, () => db.query("insert into storage.objects (bucket_id, name, metadata) values ('notas', $1, $2)", [caminho, JSON.stringify({ size: 50_000, mimetype: "application/pdf" })]));
     await valor(dono, "select public.notas_anexar_documento_na_chave($1, 'pdf', $2, $3, null,(select chave_acesso from public.notas_pedidos where id=$1)) as v", [pedido, caminho, "c".repeat(64)]);
+    await valor(dono,"select public.nota_conferir_pdf(p.id,d.id,d.sha256,p.chave_acesso,p.cliente_id,p.conferencia_pdf_revisao,true) v from public.notas_pedidos p join public.notas_documentos d on d.pedido_id=p.id and d.tipo='pdf' and d.substituido_em is null where p.id=$1",[pedido]);
     const envio = await valor<string>(ana, ENVIAR, [pedido, "form:envio:0955", null]);
     expect(await valor<string>(ana, ENVIAR, [pedido, "form:envio:0955", null])).toBe(envio);
     expect(await valor<string>(dono, ENVIAR, [pedido, "form:envio:0956", null])).toBe(envio);

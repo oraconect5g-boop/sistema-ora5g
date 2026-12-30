@@ -184,6 +184,8 @@ describe("#101: a nota antiga só vai pelo WhatsApp com a identidade do destinat
     const caminho=`${ids.organizacao}/${ids.lojaA}/${n.pedido}/00000000-0000-4000-a000-000000000002.pdf`;
     await comoUsuario(db,n.dono,()=>db.query("insert into storage.objects(bucket_id,name,metadata) values('notas',$1,$2::jsonb)",[caminho,JSON.stringify({size:50000,mimetype:"application/pdf"})]),{criarSessao:false});
     await m.valor(n.dono,"select public.notas_anexar_documento_na_chave($1,'pdf',$2,$3,null,(select chave_acesso from public.notas_pedidos where id=$1)) v",[n.pedido,caminho,"d".repeat(64)]);
+    expect(await m.tentar(n.ana,m.ENVIAR,[n.pedido,m.chave("envio")])).toMatchObject({codigo:"22023",mensagem:expect.stringContaining("Dono precisa conferir")});
+    await m.valor(n.dono,"select public.nota_conferir_pdf(p.id,d.id,d.sha256,p.chave_acesso,p.cliente_id,p.conferencia_pdf_revisao,true) v from public.notas_pedidos p join public.notas_documentos d on d.pedido_id=p.id and d.tipo='pdf' and d.substituido_em is null where p.id=$1",[n.pedido]);
     expect(await m.valor<string>(n.ana, m.ENVIAR, [n.pedido, m.chave("envio")])).toBeTruthy();
     expect(await m.envios(n.pedido)).toMatchObject([{ situacao: "na_fila", cliente_id: n.alfa }]);
   });

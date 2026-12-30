@@ -62,6 +62,7 @@ const ESPECIAIS: Record<string, string> = {
   "pagamento.origem_associada": "Registrou origem informada após conferência",
   "venda.preco_item_alterado": "Alterou o preço cobrado do item no balcão",
   "nota.dados_para_emitir": "Abriu os dados para emitir a nota",
+  "notas_pdf.conferida": "Conferiu o PDF vigente e o destinatário",
   "notas_pedidos.destinatario_conferido": "Confirmou o destinatário da nota",
   "connect.definir_condicao": "Definiu a condição comercial de um plano da Ora Connect",
   "connect.pix_mensal_pedir": "Solicitou autorização mensal do Pix Automático da Ora Connect",
@@ -100,6 +101,7 @@ const ALVOS: Record<string, string> = {
 };
 // Quem gravou: o gatilho diz "aplicacao" (uma pessoa no sistema), "api:<papel>" ou "banco:<usuário do banco>"; as funções, o nome dela.
 const ORIGENS: Record<string, string> = {
+  nota_conferir_pdf: "na conferência humana do PDF",
   mdm_registrar_ativo: "no cadastro patrimonial MDM",
   aplicacao: "pelo sistema", worker: "pela rotina do servidor", selecionar_unidade: "ao escolher a loja",
   conferir_item: "na conferência do estoque", liberar_reserva: "ao liberar a reserva",
