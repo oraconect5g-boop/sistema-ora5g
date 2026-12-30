@@ -1,4 +1,6 @@
 -- Reversão segura apenas sem fatos novos. Nunca apagar snapshot já persistido.
+-- Nenhum vínculo pode entrar entre a conferência e retirada da coluna.
+lock table public.notas_documentos in access exclusive mode;
 do $$ begin
   if exists(select 1 from public.notas_documentos where chave_acesso_no_vinculo is not null) then
     raise exception 'Reversão destrutiva recusada: vínculos com chave conferida já existem' using errcode='55000';

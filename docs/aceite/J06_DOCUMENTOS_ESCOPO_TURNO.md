@@ -16,3 +16,12 @@ O upload valida o XML/PDF conforme a chave lida pelo servidor. A RPC nova recebe
 Compatibilidade: durante a janela banco primeiro → app novo, o cliente antigo **não guarda um documento novo**; a RPC antiga só permite replay comprovado, sem efeitos novos. Não autorizar nova publicação sem aceitar esta janela (avisar a operação) e verificar schema/cache, SHA servido, tela nova e teste isolado. Reabrir tela atualizada. Reversão SQL vazia restaura RPC e schema anteriores; com snapshot persistido recusa 55000 (não descartar prova). REIN segue oficial. Nenhum anexo real foi feito. A tela de venda de outra loja autorizada preserva leitura histórica e pede seleção da unidade em vez de oferecer o botão de guardar.
 
 Provas isoladas: 52 cenários banco, incluindo PG17 4 (dois sentidos turno e chave); 19 interface/rota/regras e 4 ACL, total 75; tipos/lint. A prova de identidade exata do DANFE para WhatsApp e a real homologação do Storage/provedor permanecem pendentes.
+
+
+## 20261230084000 — PDF da chave vigente antes do envio
+
+A fila da nota conserva identidade do destinatário e consentimento existentes; agora exige também documento vigente, da organização/unidade/pedido/venda corretos e snapshot igual à chave atual. Documento sem snapshot ou de chave anterior permanece legível por quem tem acesso, identificado como histórico, sem botão de envio. Snapshot não autentica o DANFE; homologação e conferência de conteúdo continuam pendentes.
+
+- Enfileirar trava a venda antes da nota; reivindicar trava a nota primeiro e o envio em seguida (SKIP LOCKED). Corrigir chave com envio em andamento ou desconhecido é recusado até resultado/conferência; não presume que mensagem não saiu. Correção anterior ao claim: o worker pula a nota travada e, depois, marca apenas a fila ainda não expedida como falhou, com motivo e zero nova tentativa. Não altera outros fluxos WhatsApp. Finalização, aviso e resolução existentes travam só envio e evento, sem voltar à nota.
+- Reversão 082000 agora trava a tabela antes da conferência de fatos, na mesma transação. PG17 provou que vínculo não confirmado segura a reversão, que depois recusa 55000 com snapshot intacto. Reversão 084000 restaura os três corpos literais anteriores; não desfaz estados; só reverter com rotina pausada, sem liberar operação insegura.
+- Provas focais 83 (58 banco incluindo 7 PG17, 21 UI/regras e 4 ACL), com precedência de identidade preservada e caso legado exigindo PDF novo. Nenhuma emissão, consulta a Storage/Meta real, ativação de worker ou publicação. Não liberar envio apenas com essa prova.

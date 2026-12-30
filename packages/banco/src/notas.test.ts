@@ -283,6 +283,7 @@ describe("documentos da nota emitida (L10a)", () => {
   });
 
   it("reversão vazia restaura ambas versões e preserva documento legado",async()=>{
+    await db.exec(reversao("20261230084000_whatsapp_nota_chave_vigente.sql"));
     await db.exec(reversao("20261230082000_notas_documentos_chave_esperada.sql"));
     const ana=await naLoja(ids.vendedorA,ids.lojaA),dono=await naLoja(ids.dono,ids.lojaA);
     const nota=await emitida(dono,ana,706),pdf=caminho(nota.id,"pdf");
@@ -327,6 +328,7 @@ describe("documentos da nota emitida (L10a)", () => {
 
   it("PDF histórico sem snapshot e PDF de chave corrigida não ganham replay como documento da nova chave",async()=>{
     // Simula documento realmente anterior à migração, sem inventar seu snapshot.
+    await db.exec(reversao("20261230084000_whatsapp_nota_chave_vigente.sql"));
     await db.exec(reversao("20261230082000_notas_documentos_chave_esperada.sql"));
     const ana=await naLoja(ids.vendedorA,ids.lojaA),dono=await naLoja(ids.dono,ids.lojaA);
     const nota=await emitida(dono,ana,712),pdf=caminho(nota.id,"pdf");
@@ -334,6 +336,7 @@ describe("documentos da nota emitida (L10a)", () => {
     const nova="select public.notas_anexar_documento_na_chave($1,'pdf',$2,$3,null,$4) v";
     await como(dono,ENVIAR,[pdf,meta("application/pdf")]);const historico=await valor(dono,legado,[nota.id,pdf,SHA]);
     await db.exec(migrations().find(m=>m.nome==="20261230082000_notas_documentos_chave_esperada.sql")!.sql);
+    await db.exec(migrations().find(m=>m.nome==="20261230084000_whatsapp_nota_chave_vigente.sql")!.sql);
     expect(await errou(dono,legado,[nota.id,pdf,SHA])).toBe("OR004");
     expect(await errou(dono,nova,[nota.id,pdf,SHA,chaveDeAcesso(cnpjA,712)])).toBe("OR004");
     expect(await como(ana,"select id from public.notas_documentos where id=$1",[historico])).toEqual([{id:historico}]);

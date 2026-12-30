@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { randomUUID } from "node:crypto";
 import { afterAll,beforeAll,expect,it } from "vitest";
-import { amrDaSenha } from "./banco-de-teste";
+import { amrDaSenha, cpf, reversao } from "./banco-de-teste";
 import { ids,montarCenario } from "./cenario";
 import { cat,montarCatalogo } from "./cenario-catalogo";
 import { executor,iniciarPostgresReal,type PostgresReal } from "./postgres-real";
@@ -50,6 +50,18 @@ async function carregar(tipo="pdf"){
   await admin.query("insert into storage.objects(bucket_id,name,metadata) values('notas',$1,$2::jsonb)",[caminho,JSON.stringify({size:800,mimetype:tipo==="xml"?"application/xml":"application/pdf"})]);await admin.query("commit");
   return caminho;
 }
+it("reversão com vínculo não confirmado espera e depois recusa 55000 sem apagar snapshot",async()=>{
+  const caminho=await carregar();
+  await entrar(a);const id=await valor(a,rpc,[nota,caminho,"f".repeat(64)]);
+  await b.query("begin");
+  // A reversão anterior ao schema 084000 exige remover primeiro a função dependente; aqui a trava precede o guard,
+  // cuja recusa impede qualquer DROP mesmo se o chamador tiver esquecido ordem de migração.
+  const r=b.query(reversao("20261230082000_notas_documentos_chave_esperada.sql")).then(()=>({ok:true}),(e:{code:string})=>({erro:e.code}));
+  try{await esperaBloqueio();await a.query("commit");expect(await r).toEqual({erro:"55000"});}
+  finally{await a.query("rollback");await r;await b.query("rollback");}
+  expect((await admin.query("select chave_acesso_no_vinculo from public.notas_documentos where id=$1",[id])).rows).toEqual([{chave_acesso_no_vinculo:chaveDeAcesso(cnpj)}]);
+});
+
 it("upload A, troca A→B concorrente: vínculo espera e recusa, objeto órfão não é legível",async()=>{
   const caminho=await carregar();
   await entrar(a);await turno(a,ids.lojaB);await entrar(b);
@@ -86,4 +98,43 @@ it("XML B vinculado primeiro: correção concorrente aguarda e recusa nova chave
   try{await esperaBloqueio();await a.query("commit");expect(await r).toEqual({erro:"22023"});}
   finally{await a.query("rollback");await r;await b.query("rollback");}
   expect((await admin.query("select chave_acesso_no_vinculo from public.notas_documentos where id=$1",[id])).rows).toEqual([{chave_acesso_no_vinculo:chaveDeAcesso(cnpj,714)}]);
+});
+
+async function prepararEnvio(numero:number){
+  await entrar(admin,ids.vendedorA,vendedor);await turno(admin,ids.lojaA);
+  const cliente=(await admin.query<{v:{id:string}}>("select public.cliente_salvar(null,$1::jsonb,null,$2) v",[JSON.stringify({tipo:"pessoa_fisica",nome:"Cliente fictício",documento:cpf(String(529982200+numero)),telefone:"4198765"+String(numero).padStart(4,"0")}),randomUUID()])).rows[0]!.v.id;
+  await valor(admin,"select public.cliente_consentir($1,'whatsapp','servico',true,'loja') v",[cliente]);
+  const venda=await valor(admin,"select public.criar_venda($1) v",[randomUUID()]);
+  await valor(admin,"select public.adicionar_item($1,$2,null,1,$3) v",[venda,cat.capa,randomUUID()]);
+  await valor(admin,"select public.concluir_venda($1,$2::jsonb,$3::jsonb,$4) v",[venda,JSON.stringify([{meio:"dinheiro",valor:7900}]),JSON.stringify({id:cliente}),randomUUID()]);
+  const pedido=await valor(admin,"select public.notas_solicitar($1,'{}'::jsonb,$2) v",[venda,randomUUID()]);
+  await admin.query("commit");
+  await entrar(admin);await turno(admin,ids.lojaA);
+  const chave=chaveDeAcesso(cnpj,numero);
+  await valor(admin,"select public.notas_registrar_emissao($1,$2,null) v",[pedido,chave]);
+  const caminho=`${ids.organizacao}/${ids.lojaA}/${pedido}/${randomUUID()}.pdf`;
+  await admin.query("insert into storage.objects(bucket_id,name,metadata) values('notas',$1,$2::jsonb)",[caminho,JSON.stringify({size:600,mimetype:"application/pdf"})]);
+  await valor(admin,"select public.notas_anexar_documento_na_chave($1,'pdf',$2,$3,null,$4) v",[pedido,caminho,"e".repeat(64),chave]);
+  await admin.query("commit");await entrar(admin,ids.vendedorA,vendedor);
+  const envio=await valor(admin,"select public.nota_enviar_whatsapp($1,$2,null) v",[pedido,randomUUID()]);await admin.query("commit");
+  return {pedido,envio,chave};
+}
+async function worker(c:pg.Client){await c.query("begin");await c.query("set local role service_role");}
+it("correção primeiro: claim pula nota travada, rodada seguinte bloqueia PDF antigo sem envio",async()=>{
+  const n=await prepararEnvio(730);
+  await entrar(a);await valor(a,corrigir,[n.pedido,chaveDeAcesso(cnpj,731)]);
+  await worker(b);
+  try{expect((await b.query("select envio_id from public.whatsapp_worker_reivindicar(5)")).rows).toEqual([]);await b.query("commit");await a.query("commit");}
+  finally{await a.query("rollback");await b.query("rollback");}
+  await worker(b);expect((await b.query("select envio_id from public.whatsapp_worker_reivindicar(5)")).rows).toEqual([]);await b.query("commit");
+  expect((await admin.query("select situacao,tentativas from public.whatsapp_envios where id=$1",[n.envio])).rows).toEqual([{situacao:"falhou",tentativas:0}]);
+});
+it("claim primeiro: correção espera e recusa, resultado fica em andamento",async()=>{
+  const n=await prepararEnvio(732);
+  await worker(a);expect((await a.query("select envio_id from public.whatsapp_worker_reivindicar(5)")).rows).toEqual([{envio_id:n.envio}]);
+  await entrar(b);const r=b.query(corrigir,[n.pedido,chaveDeAcesso(cnpj,733)]).then(x=>({v:x.rows[0]?.v}),(e:{code:string})=>({erro:e.code}));
+  try{await esperaBloqueio();await a.query("commit");expect(await r).toEqual({erro:"22023"});}
+  finally{await a.query("rollback");await r;await b.query("rollback");}
+  expect((await admin.query("select situacao,tentativas from public.whatsapp_envios where id=$1",[n.envio])).rows).toEqual([{situacao:"enviando",tentativas:1}]);
+  expect((await admin.query("select chave_acesso from public.notas_pedidos where id=$1",[n.pedido])).rows).toEqual([{chave_acesso:n.chave}]);
 });
