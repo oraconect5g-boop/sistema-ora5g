@@ -147,11 +147,13 @@ export type Forma = { nome: string; valor: string; comprovante?: string };
 export async function pagar(p: Page, formas: readonly Forma[]) {
   for (const [i, forma] of formas.entries()) {
     await p.getByRole("button", { name: "Adicionar forma de pagamento" }).click();
-    await p.getByRole("group", { name: "Escolha a forma de pagamento" }).getByRole("button", { name: forma.nome, exact: true }).click();
+    const maquininha = ({ "Cartão na maquininha PicPay": "picpay", "Cartão na maquininha PagSeguro": "pagbank", "Cartão na maquininha Mercado Pago": "mercado_pago" } as Record<string,string>)[forma.nome];
+    await p.getByRole("group", { name: "Escolha a forma de pagamento" }).getByRole("button", { name: maquininha ? "Crédito na maquininha" : forma.nome, exact: true }).click();
     const linha = p.locator("fieldset").filter({ has: p.locator("legend", { hasText: `Pagamento ${i + 1} · ` }) });
     await expect(linha).toBeVisible();
     await linha.getByLabel(/^Valor/).fill(forma.valor);
-    if (forma.comprovante) await linha.getByLabel(/^Comprovante/).fill(forma.comprovante);
+    if (maquininha) await linha.getByLabel("Maquininha", {exact:true}).selectOption(maquininha);
+    if (forma.comprovante) await linha.getByLabel(/^(Comprovante|NSU)/).fill(forma.comprovante);
   }
 }
 

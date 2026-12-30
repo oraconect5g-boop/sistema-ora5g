@@ -57,6 +57,7 @@ const ESPECIAIS: Record<string, string> = {
   "cliente.mesclado": "Juntou dois cadastros de cliente",
   "cliente.recebeu_mesclagem": "Recebeu os dados de um cadastro juntado",
   "cliente.documento_na_nota": "Usou o documento do cliente na nota",
+  "pagamento.origem_associada": "Associou origem comprovada do pagamento",
   "venda.preco_item_alterado": "Alterou o preço cobrado do item no balcão",
   "nota.dados_para_emitir": "Abriu os dados para emitir a nota",
   "notas_pedidos.destinatario_conferido": "Confirmou o destinatário da nota",

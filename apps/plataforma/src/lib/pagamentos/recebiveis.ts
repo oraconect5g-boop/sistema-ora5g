@@ -11,11 +11,11 @@ import { textoDoParametro, type ValorDeParametro } from "../parametros";
 // A Mercado Pago (o #112, maquininha da loja) entra como as outras: sem ela, a primeira venda na maquininha Mercado Pago
 // derrubava a tela inteira (a leitura estrita recusa adquirente desconhecida). O teste confere que toda maquininha que o
 // site conhece (PROVEDORES) está aqui.
-export const ADQUIRENTES = { picpay: "PicPay", pagbank: "PagBank", mercado_pago: "Mercado Pago", conta: "Pix direto na conta", payjoy: "PayJoy", aiva: "Aiva" } as const;
+export const ADQUIRENTES = { picpay: "PicPay", pagbank: "PagBank", mercado_pago: "Mercado Pago", conta: "Pix direto na conta", indeterminada: "Origem não identificada no lançamento", payjoy: "PayJoy", aiva: "Aiva" } as const;
 export type Adquirente = keyof typeof ADQUIRENTES;
 const ehAdquirente = (v: unknown): v is Adquirente => typeof v === "string" && Object.hasOwn(ADQUIRENTES, v);
 /** Os que se conciliam com o extrato (cartão e Pix) e os que pagam por repasse (financeiras). */
-export const DO_EXTRATO: readonly Adquirente[] = ["picpay", "pagbank", "mercado_pago", "conta"];
+export const DO_EXTRATO: readonly Adquirente[] = ["picpay", "pagbank", "mercado_pago", "conta", "indeterminada"];
 export const DAS_FINANCEIRAS: readonly Adquirente[] = ["payjoy", "aiva"];
 
 /** Janelas do recebido, em dias (o banco aceita de 7 a 90). */

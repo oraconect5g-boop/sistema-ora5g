@@ -153,7 +153,7 @@ export type MeioRecebido = { meio: string; nome: string; valor: number; quantida
  * Os meios que se conciliam com o extrato: os mesmos de privado.meio_liquidavel (lote L7a), que pagamento_conciliar confere.
  * ORA-FIN-006 (15/12): com o Pix e o cartão da maquininha Mercado Pago, que o banco já concilia desde 26/11.
  */
-export const MEIOS_CONCILIAVEIS: ReadonlySet<string> = new Set(["pix_direto", "pix_picpay", "pix_mercado_pago", "cartao_picpay", "cartao_pagseguro", "cartao_mercado_pago"]);
+export const MEIOS_CONCILIAVEIS: ReadonlySet<string> = new Set(["pix_direto", "pix_picpay", "pix_mercado_pago", "cartao_picpay", "cartao_pagseguro", "cartao_mercado_pago", "cartao_indeterminado", "pix_maquininha_indeterminado"]);
 type Conciliacao = { quantidade: number; valor: number; conciliados: number; conciliado: number; liquido: number };
 export type MeioConciliado = Conciliacao & { meio: string; nome: string; aConciliar: number; pagamentosAConciliar: number; diferenca: number };
 const completar = <T extends Conciliacao>(c: T) => ({ ...c, aConciliar: c.valor - c.conciliado, pagamentosAConciliar: c.quantidade - c.conciliados, diferenca: c.conciliado - c.liquido });

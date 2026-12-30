@@ -14,7 +14,7 @@ export const ERROS_DA_VENDA = {
   limite_tecnico: "O valor passa do limite técnico de centavos do sistema. Confira o carrinho e os pagamentos.",
   sem_caixa: "Abra o seu caixa antes de concluir a venda.",
   pix_picpay_legado: "Pix PicPay não aceita novo lançamento. Consulte a venda e o comprovante anteriores; não lance novamente um pagamento já feito.",
-  pagamento: "O pagamento não confere: some os valores e informe o comprovante de cartão e Pix.",
+  pagamento: "O pagamento não confere. Confira os valores, a modalidade e os dados exigidos pela forma.",
   parcelas: "Informe as parcelas: na PayJoy e na Aiva, de 1 a 48; no crédito, até 18; Simp, até 6 no Mercado Pago (1 é à vista). Dinheiro, Pix e vale-troca não têm parcelas.",
   so_celular: "A PayJoy e a Aiva financiam só o valor do celular: o chip, os acessórios e os serviços entram na mesma venda e são pagos à parte.",
   entrada: "A entrada da PayJoy ou da Aiva é um pagamento à parte, em dinheiro, Pix ou cartão, numa venda com o financiamento.",
@@ -149,16 +149,20 @@ export function lerPagamentos(dados: { get: (nome: string) => unknown }, linhas 
       return { ok: false, erro: "parcelas" };
     }
     const provedor = PROVEDOR_DO_MEIO[meio];
-    const cartao = provedor !== undefined && CARTAO_POR_PROVEDOR[provedor] === meio;
+    if ((provedor || meio === "cartao_indeterminado" || meio === "pix_maquininha_indeterminado") && typeof comprovante === "string" && comprovante.trim() && (comprovante.trim().length < 4 || comprovante.trim().length > 60)) return { ok: false, erro: "pagamento" };
+    const cartao = meio === "cartao_indeterminado" || (provedor !== undefined && CARTAO_POR_PROVEDOR[provedor] === meio);
     const modalidade = dados.get(`pagamento_${i}_modalidade_cartao`);
-    const bandeira = dados.get(`pagamento_${i}_bandeira_cartao`);
+    const bandeiraBruta = dados.get(`pagamento_${i}_bandeira_cartao`);
+    const bandeira = bandeiraBruta === "" ? null : bandeiraBruta;
     const brutoTerminal = dados.get(`pagamento_${i}_total_maquininha`);
     const informouTotal = typeof brutoTerminal === "string" && brutoTerminal.trim() !== "";
-    const terminalGerenciado = dados.get(`pagamento_${i}_maquininha_manual`) === "sim" || meio === "cartao_mercado_pago" || meio === "pix_mercado_pago";
-    if (terminalGerenciado && !provedor) return { ok: false, erro: "maquininha" };
+    const terminalGerenciado = dados.get(`pagamento_${i}_maquininha_manual`) === "sim" || meio === "cartao_mercado_pago" || meio === "pix_mercado_pago" || meio === "cartao_indeterminado" || meio === "pix_maquininha_indeterminado";
+    if (terminalGerenciado && !provedor && meio !== "cartao_indeterminado" && meio !== "pix_maquininha_indeterminado") return { ok: false, erro: "maquininha" };
     if (cartao) {
       if (modalidade !== null && modalidade !== undefined && modalidade !== "credito" && modalidade !== "debito") return { ok: false, erro: "bandeira" };
-      if ((terminalGerenciado || bandeira != null) && (!ehBandeira(bandeira) || modalidade == null)) return { ok: false, erro: "bandeira" };
+      if ((terminalGerenciado || bandeira != null || !linha.comprovante) && modalidade == null) return { ok: false, erro: "bandeira" };
+      if (bandeira != null && !ehBandeira(bandeira)) return { ok: false, erro: "bandeira" };
+      if (modalidade != null && linha.parcelas === undefined && (meio === "cartao_indeterminado" || (linha.comprovante ?? "").length < 4)) return { ok: false, erro: "parcelas" };
       const regra = politicaDoCartao(provedor, modalidade ?? "credito", ehBandeira(bandeira) ? bandeira : undefined);
       const parcelas = linha.parcelas ?? 1;
       if (regra.maximo === 0) return { ok: false, erro: "bandeira" };

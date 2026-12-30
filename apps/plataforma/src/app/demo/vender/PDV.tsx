@@ -18,6 +18,7 @@ import { avisoDeLimite, conferirQuantidade, podeAumentar } from "./estoque";
 import { assinaturaDoCarrinho, lerParcelas, lerSeguro, reaisParaTexto, type Aprovacao, type Cliente, type DadosPdv, type ItemCarrinho, type LinhaPagamento } from "./tipos";
 
 const ICONE_MEIO: Record<MeioPagamento, typeof QrCode> = {
+  cartao_indeterminado: CreditCard, pix_maquininha_indeterminado: QrCode,
   pix_mercado_pago: QrCode, cartao_mercado_pago: CreditCard, pix_picpay: QrCode, pix_direto: QrCode, cartao_picpay: CreditCard, cartao_pagseguro: CreditCard, dinheiro: Banknote, link_pagamento: Link2, payjoy: HandCoins, aiva: HandCoins,
   vale_troca: Banknote, pix_asaas: QrCode, cartao_asaas: CreditCard,
 };

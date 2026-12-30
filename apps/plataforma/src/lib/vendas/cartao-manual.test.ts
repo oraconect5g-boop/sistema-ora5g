@@ -39,7 +39,7 @@ describe("cartão manual no formulário do PDV", () => {
     expect(ler({ parcelas: "13", total_maquininha: "49,99" })).toEqual({ ok: false, erro: "acrescimo" });
     expect(ler({ parcelas: "19" })).toEqual({ ok: false, erro: "parcelas" });
   });
-  it("Simp até 6x, bandeira exigida e terminal opcional", () => {
+  it("Simp até 6x, bandeira e terminal opcionais", () => {
     expect(ler({ bandeira_cartao: "simp", parcelas: "6" })).toMatchObject({ ok: true });
     expect(ler({ bandeira_cartao: "simp", parcelas: "6", total_maquininha: "50,13" })).toMatchObject({ ok: true });
     expect(ler({ bandeira_cartao: "simp", parcelas: "7" })).toEqual({ ok: false, erro: "parcelas" });
@@ -52,6 +52,8 @@ describe("cartão manual no formulário do PDV", () => {
     expect(ERROS_DA_VENDA.pix_picpay_legado).toContain("não lance novamente");
     expect(ler({ meio:"pix_mercado_pago",terminal:"",modalidade_cartao:null,bandeira_cartao:null })).toMatchObject({ok:true,pagamentos:[{meio:"pix_mercado_pago"}]});
     expect(ler({ meio:"pix_direto",maquininha_manual:null,modalidade_cartao:null,bandeira_cartao:null })).toEqual({ok:false,erro:"maquininha"});
-    expect(ler({ bandeira_cartao: null })).toEqual({ ok: false, erro: "bandeira" });
+    expect(ler({ bandeira_cartao: null })).toMatchObject({ok:true});
+    expect(ler({meio:"cartao_indeterminado",terminal:"",bandeira_cartao:null,comprovante:"",parcelas:"1"})).toEqual({ok:true,pagamentos:[{meio:"cartao_indeterminado",valor:5000,modalidade_cartao:"credito",parcelas:1}]});
+    expect(ler({meio:"cartao_indeterminado",terminal:"",bandeira_cartao:null,comprovante:"",parcelas:null})).toEqual({ok:false,erro:"parcelas"});
   });
 });

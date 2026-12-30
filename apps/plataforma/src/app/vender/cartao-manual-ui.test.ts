@@ -57,11 +57,16 @@ describe("campo de cartão no PDV", () => {
   });
 });
 
-it("Pix máquina usa somente Mercado Pago, sem cadastro; Pix direto continua separado",()=>{
+it("Pix máquina permite origem indeterminada ou Mercado Pago; Pix direto separado",()=>{
   const pix={...credito,meio:"pix_maquininha",nome:"Pix na maquininha",maximoDeParcelas:null};
-  const html=tela({},false,pix);
-  expect(html).toContain('name="pagamento_1_meio" value="pix_mercado_pago"');
-  expect(html).toContain('<option value="mercado_pago" selected="">Mercado Pago</option>');
+  const html=tela({provedor:"indeterminada"},false,pix);
+  expect(html).toContain('name="pagamento_1_meio" value="pix_maquininha_indeterminado"');
+  expect(html).toContain('<option value="indeterminada" selected="">Origem não identificada</option>');
+  expect(tela({provedor:"mercado_pago"},false,pix)).toContain('name="pagamento_1_meio" value="pix_mercado_pago"');
+  const creditoNeutro=tela({provedor:"indeterminada"},false);
+  expect(creditoNeutro).toContain('name="pagamento_1_meio" value="cartao_indeterminado"');
+  expect(creditoNeutro).not.toMatch(/<select[^>]+required[^>]*name="pagamento_1_bandeira_cartao"/);
+  expect(creditoNeutro).not.toMatch(/<input[^>]+required[^>]*name="pagamento_1_comprovante"/);
   expect(html).not.toContain('value="picpay"');
   expect(html).not.toContain('value="pagbank"');
   expect(html).not.toContain("pagamento_1_terminal");

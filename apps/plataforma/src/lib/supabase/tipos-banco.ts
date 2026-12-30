@@ -11831,6 +11831,7 @@ export type Database = {
         Args: { p_limite?: number }
         Returns: Json
       }
+      pagamento_origem_associar: { Args: { p_pagamento: string; p_provedor: string; p_referencia: string }; Returns: boolean };
       pagamento_conciliar: {
         Args: {
           p_liquidado_em: string
