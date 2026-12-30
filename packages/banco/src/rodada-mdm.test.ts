@@ -136,8 +136,8 @@ it("reversão das duas migrations preserva os ativos e a definição literal leg
     (await db.query<{v:{id:string}}>("select public.mdm_registrar_ativo('ORA-REVERSAO','apple','TERMO-FICTICIO',true,$1,$2) as v",[randomUUID(),ids.lojaA])).rows[0]!.v);
   const legado=()=>db.query("select prosrc,proacl from pg_proc where oid='public.mdm_listar_ativos()'::regprocedure");
   const antes=await legado();
-  await db.exec(reversao("20261230160100_mdm_paginacao_loja.sql"));
-  await db.exec(reversao("20261230160000_mdm_identificadores_corporativos.sql"));
+  await db.exec(reversao("20261230175000_mdm_paginacao_loja.sql"));
+  await db.exec(reversao("20261230174000_mdm_identificadores_corporativos.sql"));
   expect(await legado()).toEqual(antes);
   expect((await db.query<{v:string|null}>("select to_regprocedure('public.mdm_listar_pagina(uuid,uuid)')::text as v")).rows[0]?.v).toBeNull();
   expect(await comoUsuario(db,sessao,async()=>(await db.query<{v:unknown[]}>("select public.mdm_listar_ativos() v")).rows[0]?.v)).toEqual([ativo]);

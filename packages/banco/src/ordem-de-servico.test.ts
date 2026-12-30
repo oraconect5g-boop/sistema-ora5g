@@ -293,13 +293,13 @@ describe("quem vê e quem mexe (L12a)", () => {
 
   it("classificação por evento de custódia, legado legível e sem obrigatório para entrega",async()=>{
     const ana=await naLoja(ids.vendedorA,ids.lojaA),dono=await naLoja(ids.dono,ids.lojaA);
-    await db.exec(reversao("20261230161000_os_fotos_custodia_classificada.sql"));
+    await db.exec(reversao("20261230180000_os_fotos_custodia_classificada.sql"));
     const {id}=await abrir(ana,await cliente(ana));
     const pasta=`${ids.organizacao}/${ids.lojaA}/${id}`,sha="a".repeat(64);
     const enviar=(p:string,t="image/jpeg")=>codigo(ana,"insert into storage.objects(bucket_id,name,metadata) values('os',$1,$2)",[p,JSON.stringify({mimetype:t,size:800})]);
     const antiga=`${pasta}/${randomUUID()}.jpg`;await enviar(antiga);
     await valor(ana,"select public.os_anexar_foto($1,$2,$3) v",[id,antiga,sha]);
-    await db.exec(migrations().find(m=>m.nome==="20261230161000_os_fotos_custodia_classificada.sql")!.sql);
+    await db.exec(migrations().find(m=>m.nome==="20261230180000_os_fotos_custodia_classificada.sql")!.sql);
     expect((await db.query("select lado,fase,custodia_evento_id from public.os_fotos where caminho=$1",[antiga])).rows).toEqual([{lado:null,fase:null,custodia_evento_id:null}]);
     expect(await comoLinhas(ana,"select name from storage.objects where bucket_id='os'")).toEqual([{name:antiga}]);
     const evento=async()=> (await db.query<{id:string}>("select id::text id from public.os_eventos where os_id=$1 and tipo in('aberta','recebida_na_loja') order by os_eventos.id desc limit 1",[id])).rows[0]!.id;
@@ -324,7 +324,7 @@ describe("quem vê e quem mexe (L12a)", () => {
     expect((await db.query("select lado,fase,custodia_evento_id::text e from public.os_fotos where caminho=$1",[retornoFoto])).rows).toEqual([{lado:"frente",fase:"retorno",e:retorno}]);
     expect(await valor(ana,nova,[id,entradaFoto,sha,"verso",entrada,ids.lojaA])).toBe(f);
     await db.exec("savepoint rev_ocupada");
-    await expect(db.exec(reversao("20261230161000_os_fotos_custodia_classificada.sql"))).rejects.toMatchObject({code:"55000"});
+    await expect(db.exec(reversao("20261230180000_os_fotos_custodia_classificada.sql"))).rejects.toMatchObject({code:"55000"});
     await db.exec("rollback to savepoint rev_ocupada");
     // Nenhum bloqueio novo de devolução por faltantes; só os critérios vigentes da OS.
     expect(await valor(ana,PASSO,[id,"devolver_ao_cliente",null,"Retirada conferida"])).toBe(true);

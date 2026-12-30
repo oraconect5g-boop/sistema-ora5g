@@ -27,7 +27,7 @@ A fila da nota conserva identidade do destinatário e consentimento existentes; 
 - Provas focais 83 (58 banco incluindo 7 PG17, 21 UI/regras e 4 ACL), com precedência de identidade preservada e caso legado exigindo PDF novo. Nenhuma emissão, consulta a Storage/Meta real, ativação de worker ou publicação. Não liberar envio apenas com essa prova.
 
 
-## 20261230091000 — conferência humana explícita do PDF vigente
+## 20261230173000 — conferência humana explícita do PDF vigente
 
 Somente Dono da unidade, com permissão nota.aprovar e autenticação recente, registra declaração de conferência do arquivo e destinatário. O formulário exige abrir o link do PDF disponível e confirmar explicitamente; envia documento, chave, digest, cliente e revisão lidos. O banco trava contexto → vínculo do Dono → venda → nota → documento, compara os valores e registra evento append-only idempotente. ACL da evidência permite somente pedido/documento/revisão a quem lê a nota; demais campos ficam restritos. Sem backfill, sem assinatura/autenticidade fiscal.
 

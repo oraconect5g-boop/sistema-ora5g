@@ -225,7 +225,7 @@ describe("PDF da chave vigente (J06)",()=>{
     expect(await eventos(id)).toEqual(["na_fila/pedido","falhou/worker"]);
   });
   it("snapshot ausente legado bloqueia fila já existente e novos pedidos; não finge identidade",async()=>{
-    await db.exec(reversao("20261230091000_notas_pdf_conferencia_humana.sql"));
+    await db.exec(reversao("20261230173000_notas_pdf_conferencia_humana.sql"));
     await db.exec(reversao("20261230084000_whatsapp_nota_chave_vigente.sql"));
     await db.exec(reversao("20261230082000_notas_documentos_chave_esperada.sql"));
     const n=await notaEmitida(823,{comPdf:false});
@@ -233,7 +233,7 @@ describe("PDF da chave vigente (J06)",()=>{
     await comoUsuario(db,n.dono,()=>db.query("insert into storage.objects(bucket_id,name,metadata) values('notas',$1,$2)",[caminho,JSON.stringify({size:800,mimetype:"application/pdf"})]));
     await valor(n.dono,"select public.notas_anexar_documento($1,'pdf',$2,$3,null) v",[n.pedido,caminho,"a".repeat(64)]);
     const id=await valor<string>(n.ana,ENVIAR,[n.pedido,chave("envio"),null]);
-    for(const nome of ["20261230082000_notas_documentos_chave_esperada.sql","20261230084000_whatsapp_nota_chave_vigente.sql","20261230091000_notas_pdf_conferencia_humana.sql"])await db.exec(migrations().find(m=>m.nome===nome)!.sql);
+    for(const nome of ["20261230082000_notas_documentos_chave_esperada.sql","20261230084000_whatsapp_nota_chave_vigente.sql","20261230173000_notas_pdf_conferencia_humana.sql"])await db.exec(migrations().find(m=>m.nome===nome)!.sql);
     expect(await tentar(n.ana,ENVIAR,[n.pedido,chave("envio"),null])).toMatchObject({codigo:"22023"});
     expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toEqual([]);
     expect(await envio(id)).toMatchObject({situacao:"falhou",tentativas:0});
@@ -277,7 +277,7 @@ describe("conferência humana do PDF vigente (J06)",()=>{
     const id=await valor(n.ana,ENVIAR,[n.pedido,chave("envio"),null]);expect(id).toBeTruthy();
     expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toHaveLength(1);
     await db.exec("savepoint reversao_ocupada");
-    await expect(db.exec(reversao("20261230091000_notas_pdf_conferencia_humana.sql"))).rejects.toMatchObject({code:"55000"});
+    await expect(db.exec(reversao("20261230173000_notas_pdf_conferencia_humana.sql"))).rejects.toMatchObject({code:"55000"});
     await db.exec("rollback to savepoint reversao_ocupada");
   });
   it("troca de chave A→B→A invalida prova antiga, fila falha e exige nova conferência e motivo",async()=>{
@@ -297,10 +297,10 @@ describe("conferência humana do PDF vigente (J06)",()=>{
     expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toHaveLength(1);
   });
   it("fila anterior sem prova vinculada continua bloqueada mesmo depois de nova conferência",async()=>{
-    await db.exec(reversao("20261230091000_notas_pdf_conferencia_humana.sql"));
+    await db.exec(reversao("20261230173000_notas_pdf_conferencia_humana.sql"));
     const n=await notaEmitida(836,{conferencia:false});
     const id=await valor<string>(n.ana,ENVIAR,[n.pedido,chave("envio"),null]);
-    await db.exec(migrations().find(m=>m.nome==="20261230091000_notas_pdf_conferencia_humana.sql")!.sql);
+    await db.exec(migrations().find(m=>m.nome==="20261230173000_notas_pdf_conferencia_humana.sql")!.sql);
     expect(await valor(n.dono,CONFERIR_ATUAL,[n.pedido])).toBe(true);
     expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toEqual([]);
     expect(await envio(id)).toMatchObject({situacao:"falhou",tentativas:0,erro:expect.stringContaining("Conferência vinculada ao envio")});

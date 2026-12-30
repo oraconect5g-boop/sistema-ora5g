@@ -129,7 +129,7 @@ it("reversão da conferência espera prova não confirmada e depois recusa 55000
   const n=await prepararEnvio(736,false);
   const sql="select public.nota_conferir_pdf($1,$2,$3,$4,$5,$6,true) v";
   await entrar(a);expect(await valor(a,sql,[n.pedido,n.doc.id,n.doc.sha256,n.chave,n.doc.cliente_id,n.doc.conferencia_pdf_revisao])).toBe(true);
-  await b.query("begin");const r=b.query(reversao("20261230091000_notas_pdf_conferencia_humana.sql")).then(()=>({ok:true}),(e:{code:string})=>({erro:e.code}));
+  await b.query("begin");const r=b.query(reversao("20261230173000_notas_pdf_conferencia_humana.sql")).then(()=>({ok:true}),(e:{code:string})=>({erro:e.code}));
   try{await esperaBloqueio();await a.query("commit");expect(await r).toEqual({erro:"55000"});}
   finally{await a.query("rollback");await r;await b.query("rollback");}
   expect((await admin.query("select count(*)::int n from public.notas_pdf_conferencias where pedido_id=$1",[n.pedido])).rows).toEqual([{n:1}]);

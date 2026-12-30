@@ -10,9 +10,9 @@ Pacote Work: SHA-256 db2d63ba8d65afefaf622996670e61b99159fb592294ed823b675671b77
 | bec2380 | cbcdc166 |
 | 4fb18d5 | b59a29e9 |
 
-Correção da compatibilidade posterior: migração e reversão 20261230160100 não redefinem a RPC legada mdm_listar_ativos (limite original 500). Tela nova usa páginas de 50, sentinela 51 e cursor UUID na unidade atual; lote inválido, duplicado, excessivo ou cursor fora da unidade não vira frota vazia. Consulta paginada precisa existir antes de publicar a tela.
+Correção da compatibilidade posterior: migração e reversão 20261230175000 não redefinem a RPC legada mdm_listar_ativos (limite original 500). Tela nova usa páginas de 50, sentinela 51 e cursor UUID na unidade atual; lote inválido, duplicado, excessivo ou cursor fora da unidade não vira frota vazia. Consulta paginada precisa existir antes de publicar a tela.
 
-A migração 20261230160000 recusa CPF/IMEI com checksum válido (inclusive hífen), referência só de separadores e preserva código numérico legítimo, lock e escopo. Tela mascara identificador antigo quando reconhecido; isso **não** anonimiza o banco, não prova ausência de PII fora desses formatos e não autoriza alterar registros antigos. Reversões das duas novas migrações preservam ativos; não reaplicar/reverter a criação histórica do cadastro.
+A migração 20261230174000 recusa CPF/IMEI com checksum válido (inclusive hífen), referência só de separadores e preserva código numérico legítimo, lock e escopo. Tela mascara identificador antigo quando reconhecido; isso **não** anonimiza o banco, não prova ausência de PII fora desses formatos e não autoriza alterar registros antigos. Reversões das duas novas migrações preservam ativos; não reaplicar/reverter a criação histórica do cadastro.
 
 Os adaptadores Android/Apple continuam desconectados, GET-only. Inventário de referências incompleto/excedente ou resposta inválida falha fechado. Apple aceita somente versão de iOS válida. Não se afirma inscrição/controle, completude absoluta do provedor nem propriedade: as referências corporativas precisam ser conferidas previamente. Conta Free, escopo e dispositivo físico continuam pendentes.
 

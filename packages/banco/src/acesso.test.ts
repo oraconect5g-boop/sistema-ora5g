@@ -49,7 +49,7 @@ beforeAll(async () => {
 it("J01 reversão antes do uso restaura seleção anterior, mantendo grants; transação desfeita",async()=>{
   await db.exec("begin");
   try {
-    await db.exec(reversao("20261230085000_selecao_vendedor_no_turno.sql"));
+    await db.exec(reversao("20261230171000_selecao_vendedor_no_turno.sql"));
     expect((await db.query("select column_name from information_schema.columns where table_schema='public' and table_name='contexto_sessao' and column_name='unidade_vendedor_do_turno'")).rows).toEqual([]);
     const s=novaSessao(ids.vendedorAB);
     expect(await selecionar(s,ids.lojaA)).toBe(true);
@@ -129,7 +129,7 @@ describe("T2/T3 — a unidade vem da sessão no servidor, não da requisição",
     expect(antes.rows).toEqual([{unidade_atual_id:ids.lojaA,unidade_vendedor_do_turno:ids.lojaA}]);
     const trilha=await db.query("select id,acao from public.auditoria where usuario_id=$1 order by id",[s.usuario]);
     await db.exec("begin");
-    try {await expect(db.exec(reversao("20261230085000_selecao_vendedor_no_turno.sql"))).rejects.toMatchObject({code:"55000"});}
+    try {await expect(db.exec(reversao("20261230171000_selecao_vendedor_no_turno.sql"))).rejects.toMatchObject({code:"55000"});}
     finally {await db.exec("rollback");}
     expect((await db.query("select unidade_atual_id,unidade_vendedor_do_turno from public.contexto_sessao where sessao_id=$1",[s.sessao])).rows).toEqual(antes.rows);
     expect((await db.query("select id,acao from public.auditoria where usuario_id=$1 order by id",[s.usuario])).rows).toEqual(trilha.rows);

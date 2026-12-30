@@ -66,7 +66,7 @@ it("duplo clique na mesma sessão espera e grava apenas um evento; troca de pess
   await expect(como(aa,"select count(*)::int as v from privado.entradas_operacionais",[])).rejects.toMatchObject({code:"42501"});
   expect(await total()).toBe(2);
   await admin.query("begin");
-  try { await expect(admin.query(reversao("20261230090000_entrada_operacional_vendedor.sql"))).rejects.toMatchObject({code:"55000"}); }
+  try { await expect(admin.query(reversao("20261230172000_entrada_operacional_vendedor.sql"))).rejects.toMatchObject({code:"55000"}); }
   finally { await admin.query("rollback"); }
   expect(await total()).toBe(2);
 });
