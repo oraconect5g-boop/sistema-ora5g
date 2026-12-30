@@ -6,19 +6,26 @@ import { describe, expect, it, vi } from "vitest";
 
 import { lerPedidoDoSite, type PagamentoDoPedido as Pagamento, type PedidoDoSite } from "../../../lib/loja/carrinho";
 import type { ErroDoPagamento } from "./acoes";
-import { PedidoDoSiteNaTela } from "./FormularioDoPedido";
-import { acompanharRelogio, PagamentoDoPedido, prazoDoPedido } from "./PagamentoDoPedido";
+import { PedidoDoSiteNaTela, TelaDoPedido } from "./FormularioDoPedido";
+import { acompanharRelogio, PagamentoDoPedido, prazoDoPedido, TelaDoPagamento } from "./PagamentoDoPedido";
 
 const AGORA = Date.parse("2026-12-03T23:00:00Z");
 const BASE = {
-  codigo: "PED234", situacao: "reservado", expira_em: "2099-11-19T03:00:00Z", total_centavos: 15_800, unidades: 2,
+  convites_verificados: true, codigo: "PED234", situacao: "reservado", expira_em: "2099-11-19T03:00:00Z", total_centavos: 15_800, unidades: 2,
   itens: [{ produto: "Capa", variacao: "Azul", preco_centavos: 7_900 }, { produto: "Capa", variacao: "Azul", preco_centavos: 7_900 }],
   loja: { nome: "Santa Cândida", endereco: null, cidade: "Curitiba" },
 };
 const pedidoCom = (pagamento: Partial<Pagamento>, mais: Record<string, unknown> = {}) =>
   lerPedidoDoSite({ ...BASE, ...mais, pagamento: { disponivel: true, situacao: null, link: null, valor_centavos: null, pago_em: null, ...pagamento } }) as PedidoDoSite;
+const props = (pedido: PedidoDoSite, whatsapp: string | null = "41987650001", erro: ErroDoPagamento | null = null, instante = AGORA, enviando = false) =>
+  ({ pedido, whatsapp, erro, enviar: () => undefined, enviando, instante });
 const tela = (pedido: PedidoDoSite, whatsapp: string | null = "41987650001", erro: ErroDoPagamento | null = null, instante = AGORA, enviando = false) =>
-  renderToStaticMarkup(createElement(PagamentoDoPedido, { pedido, whatsapp, erro, enviar: () => undefined, enviando, instante })).replace(/<!-- -->/g, "");
+  renderToStaticMarkup(createElement(TelaDoPagamento, { ...props(pedido, whatsapp, erro, instante, enviando), hidratado: true, vezes: 0 })).replace(/<!-- -->/g, "");
+const telaPedido = (pedido: PedidoDoSite, feito = false, instante = AGORA, whatsapp: string | null = null) =>
+  renderToStaticMarkup(createElement(TelaDoPedido, { pedido, feito, whatsapp,
+    prazo: prazoDoPedido(pedido, instante),
+    pix: createElement(TelaDoPagamento, { ...props(pedido, whatsapp, null, instante), hidratado: true, vezes: 0 })
+  })).replace(/<!-- -->/g, "");
 
 describe("o Pix do pedido na tela (PAY-014a)", () => {
   it("ligado e sem pagamento começado: o botão de pagar com o total, os campos escondidos e a loja como alternativa", () => {
@@ -26,8 +33,7 @@ describe("o Pix do pedido na tela (PAY-014a)", () => {
     expect(html).toContain("Pagar agora com Pix (R$ 158,00)");
     for (const campo of ['name="codigo" value="PED234"', 'name="whatsapp" value="41987650001"', 'name="acao" value="pagar"']) expect(html, campo).toContain(campo);
     expect(html).toContain("Ou pague na loja, na retirada.");
-    // Antes da hidratação (a renderização no servidor), o botão vem desligado: o envio sem o React perderia o pedido aberto.
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Pagar agora com Pix/);
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Pagar agora com Pix/);
   });
 
   it("desligado ou sem o WhatsApp: só o texto da loja, sem botão", () => {
@@ -47,8 +53,8 @@ describe("o Pix do pedido na tela (PAY-014a)", () => {
     for (const trecho of ["Pago pelo site", "R$ 158,00 pagos com Pix em 24/11, 12:00", "Na loja, mostre o código e retire."]) expect(pago.replace(/ /g, " "), trecho).toContain(trecho.replace(/ /g, " "));
     expect(pago).not.toContain("<form");
     expect(tela(pedidoCom({ situacao: "estornado" }))).toContain("O pagamento pelo site foi devolvido (estornado).");
-    expect(tela(pedidoCom({ situacao: "falhou" }))).toContain("Não deu para preparar o Pix deste pedido. Pague na loja, na retirada.");
-    expect(tela(pedidoCom({ situacao: "cancelado" }))).toContain("O Pix deste pedido não vale mais. Pague na loja, na retirada.");
+    expect(tela(pedidoCom({ situacao: "falhou" }))).toContain("O pedido precisa de conferência com a loja.");
+    expect(tela(pedidoCom({ situacao: "cancelado" }))).toContain("O pedido precisa de conferência com a loja.");
   });
 
   it("a recusa volta como aviso: a do pagamento desligado e a do pedido que não se paga mais, sem tom de erro", () => {
@@ -94,7 +100,7 @@ describe("a PicPay no pedido (03/12/2026): só aparece ligada", () => {
       expect(html, trecho).toContain(trecho);
     }
     expect(html).not.toContain("target=\"_blank\"");
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>.*Copiar o código do Pix/);
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>.*Copiar o código do Pix/);
     const vencido = tela(pedidoCom({ provedor: "picpay", situacao: "aguardando", valor_centavos: 15_800, pix: null, pix_expira_em: null } as Partial<Pagamento>));
     expect(vencido).toContain("O Pix deste pedido não está disponível neste momento.");
     expect(vencido).toContain("não pague novamente");
@@ -109,7 +115,7 @@ describe("a PicPay no pedido (03/12/2026): só aparece ligada", () => {
 // histórico (código, loja, total) sem convite. Pago ou não pago, nas quatro situações. Dados fictícios, nenhum provedor.
 describe("T4: o convite a retirar ou pagar só no pedido reservado", () => {
   const naTela = (pedido: PedidoDoSite, feito = false) =>
-    renderToStaticMarkup(createElement(PedidoDoSiteNaTela, { pedido, feito, whatsapp: null })).replace(/<!-- -->/g, "").replace(/ /g, " ");
+    telaPedido(pedido, feito);
   const AGUARDANDO = { situacao: "aguardando", link: "https://sandbox.asaas.com/c/1", valor_centavos: 15_800 } as Partial<Pagamento>;
   const PAGO = { situacao: "pago", valor_centavos: 15_800, pago_em: "2026-11-24T15:00:00Z" } as Partial<Pagamento>;
 
@@ -174,7 +180,7 @@ describe("J09: prazos locais limitam ações mas não inventam situação", () =
   it("enquanto prepara ou espera pagamento, mostra total do pedido e não induz retirada na loja", () => {
     for (const pagamento of [{ situacao: "criando" }, { situacao: "aguardando", link: "https://sandbox.asaas.com/c/1" }] as Partial<Pagamento>[]) {
       for (const feito of [false, true]) {
-        const html = renderToStaticMarkup(createElement(PedidoDoSiteNaTela, { pedido: pedidoCom(pagamento), feito, whatsapp: null })).replace(/<!-- -->/g, "");
+        const html = telaPedido(pedidoCom(pagamento), feito);
         expect(html).toContain("Total do pedido");
         expect(html).not.toMatch(/Total na loja|Retire em|Mostre este código no balcão|pague na loja, na retirada/i);
       }
@@ -187,7 +193,7 @@ describe("J09: prazos locais limitam ações mas não inventam situação", () =
     for (const situacao of ["reservado", "vencido", "cancelado"]) {
       const pedido = pedidoCom({ situacao: "pago", pago_em: "2026-12-03T23:30:00Z" }, { situacao, expira_em: "2020-01-01T00:00:00Z" });
       for (const feito of [true, false]) {
-        const html = renderToStaticMarkup(createElement(PedidoDoSiteNaTela, { pedido, feito, whatsapp: null })).replace(/<!-- -->/g, "");
+        const html = telaPedido(pedido, feito);
         expect(html).toContain("Pago pelo site");
         expect(html).toContain("Total, pago pelo site");
         expect(html).not.toMatch(/Pedido reservado|Retire em|Mostre este código no balcão|Pagar agora|estornado/i);
@@ -197,7 +203,7 @@ describe("J09: prazos locais limitam ações mas não inventam situação", () =
   });
   it("em caso de data inválida, exibe informação e não quebra; erro de ação conserva consulta segura", () => {
     const pedido = pedidoCom({}, { expira_em: "inválida" });
-    const html = renderToStaticMarkup(createElement(PedidoDoSiteNaTela, { pedido, feito: true, whatsapp: null }));
+    const html = telaPedido(pedido, true);
     expect(html).toContain("Prazo não disponível");
     expect(html).not.toContain("Retire em");
     semPagamentoNovo(tela(pedido));
@@ -231,6 +237,63 @@ describe("J09: prazos locais limitam ações mas não inventam situação", () =
     } finally {
       vi.unstubAllGlobals();
       vi.useRealTimers();
+    }
+  });
+});
+
+describe("J09 revisão: sem convite sem prova e sem ação de pagamento antes da hidratação", () => {
+  const pix = "00020101021226ficticio-do-teste-5204000053039865802BR6304ABCD";
+  const semConvite = (html: string) => {
+    expect(html).not.toMatch(/Pagar agora|Pagar R\$|Pague R\$|name="acao" value="pagar|Mostre este código no balcão|Retire em|Total na loja|QR Code do Pix|Copiar o código do Pix|pague na loja, na retirada|mostre o código e retire/i);
+  };
+  it("não oferece segundo pagamento nem retirada quando o pagamento falhou/cancelou, mesmo com reserva ativa", () => {
+    for (const situacao of ["falhou", "cancelado"] as const) {
+      for (const convites_verificados of [false, true]) {
+        const pedido = pedidoCom({ situacao }, { convites_verificados });
+        expect(prazoDoPedido(pedido, AGORA).retirar).toBe(false);
+        const html = telaPedido(pedido, true, AGORA, "41987650001");
+        semConvite(html);
+        expect(html).toContain("não pague novamente");
+        expect(html).toContain('name="acao" value="ver"');
+      }
+    }
+  });
+  it("reserva sem prova ou divergência conserva pagamento confirmado mas não convida a retirar/pagar", () => {
+    for (const flag of [undefined, null, "true", 1, false]) {
+      for (const pagamento of [{}, { situacao: "pago" }, { situacao: "aguardando", provedor: "picpay", pix, pix_expira_em: "2026-12-03T23:30:00Z" }] as Partial<Pagamento>[]) {
+        const pedido = pedidoCom(pagamento, { convites_verificados: flag });
+        expect(pedido.convites_verificados).toBe(false);
+        const html = telaPedido(pedido, true, AGORA, "41987650001");
+        semConvite(html);
+        expect(html).not.toContain(pix);
+        expect(html).toContain('name="acao" value="ver"');
+        if (pagamento.situacao === "pago") expect(html).toContain("Pago pelo site");
+      }
+    }
+    expect(telaPedido(pedidoCom({}), true)).toContain("Retire em");
+    expect(telaPedido(pedidoCom({ situacao: "pago" }), true)).toContain("Retire em");
+  });
+  it("SSR real sem JS nunca gera href, SVG/QR, texto Pix/textarea, copiar ou form de nova cobrança; após hidratação só prazo válido", () => {
+    const link = "https://sandbox.asaas.com/c/1";
+    for (const pagamento of [{}, { situacao: "aguardando", link } as const,
+      { situacao: "aguardando", provedor: "picpay", pix, pix_expira_em: "2026-12-03T23:30:00Z" } as const]) {
+      const pedido = pedidoCom(pagamento);
+      for (const html of [
+        renderToStaticMarkup(createElement(PagamentoDoPedido, props(pedido))),
+        renderToStaticMarkup(createElement(PedidoDoSiteNaTela, { pedido, feito: true, whatsapp: "41987650001" }))
+      ]) {
+        expect(html).not.toContain(link);
+        expect(html).not.toContain(pix);
+        expect(html).not.toContain("<textarea");
+        expect(html).not.toMatch(/name="acao" value="pagar|QR Code do Pix|Copiar o código do Pix/);
+      }
+      const apos = tela(pedido);
+      if ("link" in pagamento) expect(apos).toContain(link);
+      if ("pix" in pagamento) expect(apos).toContain(pix);
+      const expirado = tela(pedido, "41987650001", null, NaN);
+      expect(expirado).not.toContain(link);
+      expect(expirado).not.toContain(pix);
+      semConvite(expirado);
     }
   });
 });

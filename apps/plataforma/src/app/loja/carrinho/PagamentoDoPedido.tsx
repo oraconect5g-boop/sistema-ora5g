@@ -29,15 +29,17 @@ export function prazoDoPedido(pedido: PedidoDoSite, instante: number, conferido 
   const reserva = pedido.situacao === "reservado" && valido && fim > instante;
   const pg = pedido.pagamento;
   const fimPix = pg.pix_expira_em ? Date.parse(pg.pix_expira_em) : NaN;
-  const pix = conferido && reserva && pg.situacao === "aguardando" &&
+  const verificado = pedido.convites_verificados === true;
+  const pix = conferido && verificado && reserva && pg.situacao === "aguardando" &&
     (pg.provedor === "picpay" ? !!pg.pix && Number.isFinite(fimPix) && fimPix > instante : !!pg.link);
-  const retirar = conferido && reserva && (pg.situacao === null || pg.situacao === "pago" || pg.situacao === "falhou" || pg.situacao === "cancelado");
-  return { reserva, pix, retirar, valido, passou: valido && fim <= instante };
+  const retirar = conferido && verificado && reserva && (pg.situacao === null || pg.situacao === "pago");
+  return { reserva, pix, retirar, verificado, valido, passou: valido && fim <= instante };
 }
 
 // Reavalia ao voltar à aba, inclusive após suspensão do telefone, e limpa todas as assinaturas.
 // Snapshot primitivo: não devolve um Date novo a cada chamada do React.
 const relogio = () => Math.ceil(agora().getTime() / 1_000) * 1_000;
+const semRelogio = () => NaN;
 export function acompanharRelogio(atualizar: () => void) {
   const intervalo = window.setInterval(atualizar, 1_000);
   window.addEventListener("focus", atualizar);
@@ -72,7 +74,7 @@ export function ComOPix({ pedido, whatsapp, children }: {
   pedido: PedidoDoSite; whatsapp: string | null; children: (pedido: PedidoDoSite, pix: ReactNode, prazo: ReturnType<typeof prazoDoPedido>) => ReactNode;
 }) {
   const [estado, enviar, enviando] = useActionState<EstadoDoPagamento, FormData>(acaoDoPagamento, { pedido, whatsapp: whatsapp ?? "", erro: null });
-  const instante = useSyncExternalStore(estado.pedido.situacao === "reservado" ? acompanharRelogio : semAssinatura, relogio, relogio);
+  const instante = useSyncExternalStore(estado.pedido.situacao === "reservado" ? acompanharRelogio : semAssinatura, relogio, semRelogio);
   return children(estado.pedido,
     <PagamentoDoPedido pedido={estado.pedido} whatsapp={whatsapp === null ? null : estado.whatsapp} erro={estado.erro} enviar={enviar} enviando={enviando} instante={instante} />,
     prazoDoPedido(estado.pedido, instante, estado.erro === null && !enviando));
@@ -90,7 +92,7 @@ export function PagamentoDoPedido({ pedido, whatsapp, erro, enviar, enviando, in
   // React de qualquer jeito (a espera pelo link e a conferência).
   const hidratado = useSyncExternalStore(semAssinatura, () => true, () => false);
   const [vezes, setVezes] = useState(0);
-  const esperando = prazo.reserva && pg.situacao === "criando" && whatsapp !== null;
+  const esperando = hidratado && prazo.reserva && pg.situacao === "criando" && whatsapp !== null;
   useEffect(() => {
     if (!esperando || enviando || vezes >= VEZES_DA_ESPERA) return;
     const espera = setTimeout(() => {
@@ -105,6 +107,13 @@ export function PagamentoDoPedido({ pedido, whatsapp, erro, enviar, enviando, in
     return () => clearTimeout(espera);
   }, [esperando, enviando, vezes, pedido, whatsapp, enviar]);
 
+  return <TelaDoPagamento pedido={pedido} whatsapp={whatsapp} erro={erro} enviar={enviar} enviando={enviando} instante={instante} hidratado={hidratado} vezes={vezes} />;
+}
+
+/** O desenho usa somente o estado recebido e depende de hidratação para expor as ações de pagamento. */
+export function TelaDoPagamento({ pedido, whatsapp, erro, enviar, enviando, instante, hidratado, vezes }: Props & { hidratado: boolean; vezes: number }) {
+  const pg = pedido.pagamento;
+  const prazo = prazoDoPedido(pedido, instante, erro === null && !enviando);
   const campos = (acao: "pagar" | "pagar_picpay" | "ver") => (
     <>
       <input type="hidden" name="codigo" value={pedido.codigo} />
@@ -135,6 +144,11 @@ export function PagamentoDoPedido({ pedido, whatsapp, erro, enviar, enviando, in
     );
   } else if (pg.situacao === "estornado") {
     corpo = <p className="text-sm">O pagamento pelo site foi devolvido (estornado).</p>;
+  } else if (pg.situacao === "falhou" || pg.situacao === "cancelado" || (pedido.situacao === "reservado" && !prazo.verificado)) {
+    corpo = <div className="space-y-2"><p className="text-sm">O pedido precisa de conferência com a loja. Se você já efetuou o pagamento, não pague novamente. Confira a situação antes de pagar ou retirar.</p>{verDeNovo("Conferir situação")}</div>;
+  } else if (!hidratado && pedido.situacao === "reservado") {
+    // Sem hidratação não há link, QR ou dados copiáveis nem formulário de nova cobrança.
+    corpo = <p className="text-sm">As opções de pagamento serão exibidas quando a conferência estiver disponível.</p>;
   } else if (erro && prazo.reserva) {
     corpo = <div className="space-y-2"><p className="text-sm">Confira a situação antes de pagar ou retirar.</p>{verDeNovo("Conferir situação")}</div>;
   } else if (!prazo.reserva || (pg.situacao === "aguardando" && !prazo.pix && !enviando)) {
@@ -184,8 +198,7 @@ export function PagamentoDoPedido({ pedido, whatsapp, erro, enviar, enviando, in
       </div>
     );
   } else if (pg.situacao !== null) {
-    // Falhou, cancelado ou o link desativado: o Pix deste pedido não vale; o pedido segue na loja.
-    corpo = pedido.situacao === "reservado" && <p className="text-sm">{pg.situacao === "falhou" ? "Não deu para preparar o Pix deste pedido." : "O Pix deste pedido não vale mais."} Pague na loja, na retirada.</p>;
+    corpo = <p className="text-sm">Confira a situação do pagamento.</p>;
   } else if (formas.length > 0) {
     corpo = (
       <div className="space-y-2">

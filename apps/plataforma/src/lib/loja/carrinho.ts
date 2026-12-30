@@ -63,6 +63,8 @@ export type PedidoDoSite = {
   itens: { produto: string; variacao: string; preco_centavos: number }[];
   loja: { nome: string; endereco: string | null; cidade: string | null };
   pagamento: PagamentoDoPedido;
+  /** Projeção positiva do banco; ausente, malformada ou inconclusiva não autoriza convites. */
+  convites_verificados: boolean;
 };
 
 // O pagamento pelo site (lote PAY-014a; ADR-025): a situação do Pix do pedido, como o banco diz. PicPay (03/12/2026): o
@@ -115,7 +117,7 @@ export const FOLGA_DA_PICPAY_MS = 5 * 60_000;
  */
 export function formasDePagarPeloSite(pedido: PedidoDoSite, agora: number): ProvedorDoSite[] {
   const pg = pedido.pagamento;
-  if (pg.situacao !== null || pedido.situacao !== "reservado") return [];
+  if (pedido.convites_verificados !== true || pg.situacao !== null || pedido.situacao !== "reservado") return [];
   const vence = Date.parse(pedido.expira_em);
   const formas: ProvedorDoSite[] = [];
   if (pg.disponivel && vence > agora) formas.push("asaas");
@@ -140,11 +142,15 @@ export function lerPedidoDoSite(v: unknown): PedidoDoSite | null {
       ? { produto: i.produto, variacao: typeof i.variacao === "string" ? i.variacao : "", preco_centavos: i.preco_centavos as number } : null;
   });
   if (lidos.some((x) => x === null)) return null;
+  const pagamento = lerPagamentoDoPedido(p.pagamento);
+  const bruto = p.pagamento;
+  const situacaoValida = bruto !== null && typeof bruto === "object" && !Array.isArray(bruto)
+    && ((bruto as Record<string, unknown>).situacao === null || (SITUACOES_DO_PAGAMENTO as readonly unknown[]).includes((bruto as Record<string, unknown>).situacao));
   return {
     codigo: p.codigo, situacao: p.situacao as PedidoDoSite["situacao"], expira_em: p.expira_em, total_centavos: p.total_centavos as number,
     unidades: p.unidades as number, itens: lidos as PedidoDoSite["itens"],
     loja: { nome: loja.nome, endereco: typeof loja.endereco === "string" ? loja.endereco : null, cidade: typeof loja.cidade === "string" ? loja.cidade : null },
-    pagamento: lerPagamentoDoPedido(p.pagamento),
+    pagamento, convites_verificados: p.convites_verificados === true && situacaoValida,
   };
 }
 

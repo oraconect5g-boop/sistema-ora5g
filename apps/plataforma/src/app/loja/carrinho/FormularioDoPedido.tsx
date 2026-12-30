@@ -9,7 +9,7 @@ import { brl } from "../../../lib/formato";
 import { ERROS_DO_PEDIDO, nomeDoItem, type PedidoDoSite } from "../../../lib/loja/carrinho";
 import { DesistenciaDoPedido } from "../pedido/DesistenciaDoPedido";
 import { pedirNoSite, type EstadoDoPedido } from "./acoes";
-import { ComOPix } from "./PagamentoDoPedido";
+import { ComOPix, type prazoDoPedido } from "./PagamentoDoPedido";
 
 const campo = "mt-1 min-h-12 w-full rounded-botao border border-borda bg-white px-3.5 text-[15px] outline-none focus:border-acao focus:ring-2 focus:ring-acao/20";
 const dataHora = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -19,8 +19,17 @@ const SITUACOES: Record<PedidoDoSite["situacao"], string> = { reservado: "Reserv
 export function PedidoDoSiteNaTela({ pedido: inicial, feito, whatsapp }: { pedido: PedidoDoSite; feito: boolean; whatsapp: string | null }) {
   // O Pix do pedido (PAY-014a) devolve a visão do pedido de novo: a tela inteira acompanha (pago, vale até, total).
   return <ComOPix pedido={inicial} whatsapp={whatsapp}>{(pedido, pix, prazo) => (
+    <TelaDoPedido pedido={pedido} feito={feito} whatsapp={whatsapp} pix={pix} prazo={prazo} />
+  )}</ComOPix>;
+}
+
+/** O desenho do pedido acompanha o retorno da consulta e os prazos verificados. */
+export function TelaDoPedido({ pedido, feito, whatsapp, pix, prazo }: {
+  pedido: PedidoDoSite; feito: boolean; whatsapp: string | null; pix: ReactNode; prazo: ReturnType<typeof prazoDoPedido>;
+}) {
+  return (
     <section className="space-y-4 rounded-cartao border border-sucesso/30 bg-white p-5" aria-live="polite">
-      <p className={`flex items-center gap-2 font-semibold ${prazo.reserva ? "text-sucesso" : "text-suave"}`}>{prazo.reserva ? <CheckCircle2 aria-hidden className="size-5" /> : <Info aria-hidden className="size-5" />} {feito && prazo.reserva ? "Pedido reservado" : `Pedido: ${SITUACOES[pedido.situacao]}`}{pedido.situacao === "reservado" && !prazo.reserva ? " (última situação consultada)" : ""}</p>
+      <p className={`flex items-center gap-2 font-semibold ${prazo.reserva && prazo.verificado ? "text-sucesso" : "text-suave"}`}>{prazo.reserva && prazo.verificado ? <CheckCircle2 aria-hidden className="size-5" /> : <Info aria-hidden className="size-5" />} {feito && prazo.reserva && prazo.verificado ? "Pedido reservado" : `Pedido: ${SITUACOES[pedido.situacao]}`}{pedido.situacao === "reservado" && (!prazo.reserva || !prazo.verificado) ? " (última situação consultada)" : ""}</p>
       <div className="rounded-cartao bg-acao-clara px-4 py-5 text-center">
         <p className="text-sm text-suave">{prazo.retirar ? "Mostre este código no balcão" : "Código do pedido"}</p>
         <p className="numeros mt-1 text-4xl font-extrabold tracking-[0.25em] text-acao">{pedido.codigo}</p>
@@ -46,7 +55,7 @@ export function PedidoDoSiteNaTela({ pedido: inicial, feito, whatsapp }: { pedid
       <p className="text-xs text-suave">Guarde o código: com ele e o seu WhatsApp, você acompanha o pedido em &quot;Meu pedido&quot;.{prazo.reserva && " Confira a situação antes de retirar se o prazo informado tiver passado."}</p>
       <Link href="/loja" className="inline-flex min-h-10 items-center text-sm font-semibold text-acao">Voltar à loja</Link>
     </section>
-  )}</ComOPix>;
+  );
 }
 
 /**

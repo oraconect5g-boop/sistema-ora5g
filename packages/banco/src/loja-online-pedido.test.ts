@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { cnpj, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { cnpj, comoUsuario, criarBanco, migrations, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario, RAIZ } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -94,7 +94,7 @@ describe("o pedido pelo visitante (ONLINE-d)", () => {
     expect((await lojasDoAparelho()).some((l) => l.id === ids.lojaA)).toBe(false);
     const cadastrar = "insert into privado.referencias_comerciais (unidade_id, organizacao_id, cnpj) values ($1, $2, $3)";
     const documento = cnpj(RAIZ, "0090");
-    expect(await erroDe(() => db.query(cadastrar, [ids.lojaB, ids.outraOrganizacao, documento]))).toBe("23503");
+    expect(await erroDe(() => db.query(cadastrar, [ids.lojaB, "00000000-0000-4000-8000-000000000099", documento]))).toBe("23503");
     expect(await erroDe(() => db.query(cadastrar, [ids.lojaB, ids.organizacao, RAIZ]))).toBe("23514");
     expect(await recusaALoja(lojaA, cadastrar, [ids.lojaB, ids.organizacao, documento])).toBe("42501");
     expect(await recusaALoja(lojaA, "select cnpj from privado.referencias_comerciais")).toBe("42501");
@@ -157,7 +157,7 @@ describe("o pedido pelo visitante (ONLINE-d)", () => {
     await publicar();
     const capaAntes = await saldo(ids.lojaA, cat.capa);
     const p = await pedir([cat.capa, cat.capa, cat.aparelho], ids.lojaA, "(41) 98765-0001");
-    expect(p).toMatchObject({ situacao: "reservado", unidades: 3, total_centavos: 7_900 * 2 + 149_900, loja: { nome: "Loja A" } });
+    expect(p).toMatchObject({ convites_verificados: true, situacao: "reservado", unidades: 3, total_centavos: 7_900 * 2 + 149_900, loja: { nome: "Loja A" } });
     expect(p.codigo).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
     expect(p.itens.map((i) => i.produto)).toEqual(["Capa de proteção", "Capa de proteção", "Galaxy A15"]);
     expect(JSON.stringify(p)).not.toContain("Cliente do Site");
@@ -168,9 +168,10 @@ describe("o pedido pelo visitante (ONLINE-d)", () => {
     expect(reservas.map((r) => [r.situacao, r.item_serializado_id === null])).toEqual([["ativa", true], ["ativa", true], ["ativa", false]]);
     expect((await db.query("select whatsapp from privado.loja_pedidos_contato where pedido_id = $1", [linha.id])).rows).toEqual([{ whatsapp: "41987650001" }]);
     // O visitante acompanha pelo código e pelo WhatsApp; sem o par certo, nada.
-    expect(await consultar(p.codigo, "41987650001")).toMatchObject({ codigo: p.codigo, situacao: "reservado", unidades: 3 });
+    expect(await consultar(p.codigo, "41987650001")).toMatchObject({ convites_verificados: true, codigo: p.codigo, situacao: "reservado", unidades: 3 });
     expect(await consultar(p.codigo, "41987650002")).toBeNull();
     expect(await consultar("AAAAAA", "41987650001")).toBeNull();
+    expect((await comoUsuario(db, null, () => db.query(CONSULTAR, [ids.outraOrganizacao, p.codigo, "41987650001"]))).rows).toEqual([{v:null}]);
   });
 
   it("tudo ou nada: faltou uma unidade, nenhuma fica reservada (OR001); a mesma chave devolve o mesmo pedido", async () => {
@@ -251,5 +252,30 @@ describe("o pedido na loja (ONLINE-d)", () => {
     expect(await saldo(ids.lojaA, cat.capa)).toEqual(antes);
     expect(await consultar(p.codigo, "41987650008")).toMatchObject({ situacao: "cancelado" });
     expect(await recusaALoja(ana, "select public.loja_pedido_atender($1, $2)", [id, chave("atender")])).toBe("22023");
+  });
+});
+
+describe("J09: projeção pública de convites", () => {
+  const nome = "20261230062000_pedido_site_convites_verificados.sql";
+  it("só confirma com todas as reservas ativas; reversão literal remove campo, preserva fatos e ACL", async () => {
+    await publicar();
+    const p = await pedir([cat.capa, cat.capa, cat.aparelho], ids.lojaA, "41987650001");
+    expect(p).toMatchObject({convites_verificados:true, unidades:3});
+    const id = (await pedidoDoCodigo(p.codigo)).id;
+    const antes = await consultar(p.codigo, "41987650001");
+    const acl = () => db.query("select has_function_privilege('anon','privado.pedido_do_site_em_json(public.loja_pedidos)','execute') as anon, has_function_privilege('authenticated','privado.pedido_do_site_em_json(public.loja_pedidos)','execute') as autenticado");
+    expect((await acl()).rows).toEqual([{anon:false, autenticado:false}]);
+    await db.exec(reversao(nome));
+    const sem = await consultar(p.codigo, "41987650001");
+    expect(sem).not.toHaveProperty("convites_verificados");
+    expect({...sem, convites_verificados:true}).toEqual(antes);
+    expect((await acl()).rows).toEqual([{anon:false, autenticado:false}]);
+    const arquivo = migrations().find(m => m.nome === nome);
+    expect(arquivo).toBeDefined();
+    await db.exec(arquivo!.sql);
+    expect(await consultar(p.codigo, "41987650001")).toEqual(antes);
+    await db.query("select privado.encerrar_reserva(r.estoque_reserva_id,'liberada') from public.loja_reservas r where r.pedido_id=$1 and r.item_serializado_id is null limit 1",[id]);
+    expect(await consultar(p.codigo, "41987650001")).toMatchObject({situacao:"reservado", convites_verificados:false});
+    expect((await pedidoDoCodigo(p.codigo)).situacao).toBe("reservado");
   });
 });
