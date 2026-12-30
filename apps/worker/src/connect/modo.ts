@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { montarConsulta, type OperacaoParaConsultar, type PedidoNogle, type TipoOperacao } from "@ora5g/dominio/nogle";
+import type { Cofre } from "../integracoes/cofre.ts";
+import type { Transporte } from "./transporte.ts";
 import { consultarPendentes, type BancoConnect, type Nogle } from "./processar.ts";
 
 // Só a invocação sem argumentos pode entrar no ciclo normal de envio e consulta.
@@ -44,6 +46,32 @@ export function requisitosReconsultaRecargas(tipos: readonly TipoOperacao[], get
   ].filter((motivo): motivo is string => typeof motivo === "string");
 }
 
+// O modo restrito não pode escolher credenciais alternativas do ambiente.
+export function leitorRestritoRecargas(cofre: Cofre) {
+  if (cofre.situacao !== "lido" || !cofre.doCofre.has("NOGLE_AUTH_KEY_TYPE") ||
+      !cofre.doCofre.has("NOGLE_ACCESS_KEY") || cofre.ler("NOGLE_AUTH_KEY_TYPE") !== "marca" ||
+      !cofre.ler("NOGLE_ACCESS_KEY")) {
+    throw new Error("Reconsulta restrita exige tipo marca e chave de acesso cadastrados no cofre.");
+  }
+  return cofre.ler;
+}
+
+// Conta somente tentativas do GET de pagamento no transporte, não login nem reserva.
+// Falha depois de conectar é transmissão possível, e não confirmação de entrega.
+export function contabilizarReconsulta(transporte: Transporte) {
+  const contadores = { get_com_resposta: 0, get_possivelmente_enviado: 0, get_sem_conexao: 0 };
+  const chamar: Transporte = async pedido => {
+    const r = await transporte(pedido);
+    if (pedido.metodo === "GET" && pedido.caminho === "/consultaPagamento") {
+      if (r.tipo === "resposta") contadores.get_com_resposta++;
+      else if (r.enviada) contadores.get_possivelmente_enviado++;
+      else contadores.get_sem_conexao++;
+    }
+    return r;
+  };
+  return { chamar, contadores };
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function ehConsultaExataDaRecarga(pedido: PedidoNogle | null, uuid: string): boolean {
@@ -80,6 +108,24 @@ export async function reconsultarRecargasReservadas(banco: BancoConnect, nogle: 
       return nogle.chamar(pedido);
     },
   };
-  return consultarPendentes({ ...banco, operacoesAConsultar: async () => [...operacoes] },
-    somenteUuid, ["recarga"], quantidade, { consultaPagamento: true });
+  const resumo = { reservadas: quantidade, examinadas: 0, confirmadas: 0, bloqueadas: 0, falhas: 0, sem_prova: 0, nao_examinadas: quantidade };
+  for (const op of operacoes) {
+    let prova = false;
+    const r = await consultarPendentes({ ...banco, operacoesAConsultar: async () => [op],
+      registrarConsulta: async (id, evidencia) => {
+        prova = evidencia.evidencia === "confirmada";
+        return banco.registrarConsulta(id, evidencia);
+      },
+    }, somenteUuid, ["recarga"], 1, { consultaPagamento: true });
+    resumo.examinadas += r.consultadas;
+    resumo.nao_examinadas -= r.consultadas;
+    resumo.confirmadas += prova ? r.confirmadas : 0;
+    resumo.bloqueadas += r.bloqueadas;
+    resumo.falhas += r.falhas;
+    if (!prova || r.confirmadas !== 1 || r.bloqueadas || r.falhas) {
+      resumo.sem_prova += 1;
+      break;
+    }
+  }
+  return resumo;
 }

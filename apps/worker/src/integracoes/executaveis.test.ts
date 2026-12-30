@@ -141,3 +141,23 @@ describe("as novas filas consultam somente as chaves do próprio canal", () => {
     expect(previa.stdout).toContain(texto + ": configuração conferida, fila parada.");
   });
 });
+
+describe("reconsulta restrita falha fechada antes da reserva",()=>{
+  it.each(["erro","sem_chave","tipo_errado"])("%s: cofre é obrigatório mesmo se ambiente contém credenciais",caso=>{
+    const chave = "chave-ficticia-ambiente";
+    const antes = `globalThis.fetch = async (url) => {
+      if(new URL(url).pathname!=="/rest/v1/rpc/integracoes_cofre_ler"){console.error("CHAMADA_EXTRA");throw new Error("proibido")}
+      const caso=${JSON.stringify(caso)};
+      return caso==="erro"?new Response("",{status:503}):new Response(JSON.stringify(caso==="sem_chave"?{NOGLE_AUTH_KEY_TYPE:"marca"}:{NOGLE_AUTH_KEY_TYPE:"pdv",NOGLE_ACCESS_KEY:"chave-ficticia-cofre"}),{status:200,headers:{"Content-Type":"application/json"}});
+    }`;
+    const r=rodar("src/executar-connect.ts",{...COFRE_FORA_DO_AR,NOGLE_ACCESS_KEY:chave,NOGLE_AUTH_KEY_TYPE:"marca",
+      NOGLE_API_BASE_URL:"https://nogle.exemplo.invalid",NOGLE_OPERACOES_HABILITADAS:"recarga",
+      NOGLE_GET_COM_CORPO:"documentado",NOGLE_CONSULTA_PAGAMENTO:"habilitada"},
+      {antes,argumentos:["--reconsultar-recargas","1","a".repeat(64)]});
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain("configuração do cofre não comprovada. Nenhuma reserva ou chamada à Nogle.");
+    expect(r.stdout+r.stderr).not.toContain("CHAMADA_EXTRA");
+    expect(r.stdout+r.stderr).not.toContain(chave);
+    expect(r.stdout+r.stderr).not.toContain("chave-ficticia-cofre");
+  });
+});

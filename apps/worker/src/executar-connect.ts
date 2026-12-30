@@ -32,10 +32,10 @@ import {
   sincronizarReferencias,
 } from "./connect/processar.ts";
 import { transporteHttp } from "./connect/transporte.ts";
-import { leitorOuAmbiente } from "./integracoes/leitor.ts";
+import { leitorDoWorker, leitorOuAmbiente } from "./integracoes/leitor.ts";
 import { bancoConnect, clienteAdministrativo } from "./supabase.ts";
 
-import { conferirLoteRecargas, modoConnect, reconsultarRecargasReservadas, requisitosReconsultaRecargas } from "./connect/modo.ts";
+import { contabilizarReconsulta, conferirLoteRecargas, leitorRestritoRecargas, modoConnect, reconsultarRecargasReservadas, requisitosReconsultaRecargas } from "./connect/modo.ts";
 
 const modo = modoConnect(process.argv.slice(2));
 if (modo === null) {
@@ -53,10 +53,21 @@ const doAmbiente = (nome: string) => process.env[nome]?.trim() ?? "";
 // INTEG-CENTRAL (ADR-026): as chaves da Nogle que o Dono colou na central vêm do cofre (lido com a chave secreta); sem
 // elas, do ambiente, como antes. Os controles (NOGLE_OPERACOES_HABILITADAS e os outros) ficam só no ambiente. O cofre
 // que não abre não para a Ora Connect: o aviso vai ao log, sem segredo, e o worker segue com o ambiente.
-const ler = await leitorOuAmbiente(doAmbiente, INTEGRACOES_DA_MATRIZ.find((i) => i.id === "nogle")?.variaveis ?? [],
-  (linha) => console.error(`${new Date().toISOString()} worker da Ora Connect: ${linha}`));
 const agora = new Date().toISOString();
 const recargas = modo === "--reconsultar-recargas";
+const nomes = INTEGRACOES_DA_MATRIZ.find((i) => i.id === "nogle")?.variaveis ?? [];
+let ler;
+if (recargas) {
+  try {
+    ler = leitorRestritoRecargas(await leitorDoWorker(doAmbiente, nomes));
+  } catch {
+    console.error(`${agora} reconsulta restrita: configuração do cofre não comprovada. Nenhuma reserva ou chamada à Nogle.`);
+    process.exit(2);
+  }
+} else {
+  ler = await leitorOuAmbiente(doAmbiente, nomes,
+    (linha) => console.error(`${new Date().toISOString()} worker da Ora Connect: ${linha}`));
+}
 const listas = modo === "--listas";
 const conciliar = modo === "--conciliar";
 const estoque = modo === "--estoque";
@@ -104,15 +115,18 @@ if (!ler("NEXT_PUBLIC_SUPABASE_URL").startsWith("https://")) {
   process.exit(2);
 }
 
+let medicao: ReturnType<typeof contabilizarReconsulta> | null = null;
 try {
   const cliente=clienteAdministrativo(ler("NEXT_PUBLIC_SUPABASE_URL"), ler("SUPABASE_SECRET_KEY"));
   const banco = bancoConnect(cliente, ler("ORA_ORGANIZACAO_ID"));
+  const transporte = transporteHttp(ler("NOGLE_API_BASE_URL"), 20_000, "Nogle", recargas);
+  medicao = recargas ? contabilizarReconsulta(transporte) : null;
   const nogle = new ClienteNogle(
     { tipo: tipoDaChave as "franquia" | "marca" | "pdv", chaveAcesso: ler("NOGLE_ACCESS_KEY"), chaveSecundaria: ler("NOGLE_SECONDARY_KEY") || undefined },
-    transporteHttp(ler("NOGLE_API_BASE_URL")),
+    medicao?.chamar ?? transporte,
     // GET com corpo: a Nogle confirmou em 10/11/2026 (o próprio /pdv/estoque e o /consultaPagamento
     // levam o corpo). Liga com "documentado" no ambiente do worker.
-    { getComCorpo: ler("NOGLE_GET_COM_CORPO") === "documentado" },
+    { getComCorpo: ler("NOGLE_GET_COM_CORPO") === "documentado", renovarEm401: !recargas },
   );
   if (acoes) {
     // As ações que mudam algo na Nogle (CONNECT-j): cada uma sai uma vez; o log só quando algo aconteceu.
@@ -186,8 +200,8 @@ try {
     // Se a reserva divergir, o prazo pode ter sido atualizado por cinco minutos; não há reenvio
     // nem consulta de histórico como alternativa ao UUID.
     const r=await reconsultarRecargasReservadas(banco,nogle,operacoes,quantidade,lote);
-    console.log("Reconsulta de recargas",r);
-    process.exit(r.falhas+r.bloqueadas>0?1:0);
+    console.log("Reconsulta de recargas", { solicitadas: quantidade, ...r, ...medicao?.contadores });
+    process.exit(r.confirmadas!==quantidade||r.falhas+r.bloqueadas>0?1:0);
   }
   if (modo === "--somente-reconsulta") {
     const r = await consultarPendentes(banco, nogle, tipos, 10, { consultaPagamento: ler("NOGLE_CONSULTA_PAGAMENTO") === "habilitada" });
@@ -203,6 +217,11 @@ try {
     `consulta: ${consulta.consultadas} consultadas, ${consulta.confirmadas} confirmadas, ${consulta.bloqueadas} bloqueadas, ${consulta.falhas} falhas`);
   process.exit(envio.devolvidas + envio.desconhecidas + consulta.falhas > 0 ? 1 : 0);
 } catch (erro) {
-  console.error(`${agora} worker da Ora Connect falhou: ${mensagemSegura(erro)}`);
+  if (recargas) {
+    console.error(`${agora} reconsulta restrita interrompida; conferir reserva e estado no banco antes de nova consulta.`,
+      { ...(medicao?.contadores ?? { get_com_resposta:0, get_possivelmente_enviado:0, get_sem_conexao:0 }) });
+  } else {
+    console.error(`${agora} worker da Ora Connect falhou: ${mensagemSegura(erro)}`);
+  }
   process.exit(1);
 }

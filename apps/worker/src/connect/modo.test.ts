@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
-import { conferirLoteRecargas, ehConsultaExataDaRecarga, modoConnect, reconsultarRecargasReservadas, requisitosReconsultaRecargas } from "./modo.ts";
+import { contabilizarReconsulta, leitorRestritoRecargas, conferirLoteRecargas, ehConsultaExataDaRecarga, modoConnect, reconsultarRecargasReservadas, requisitosReconsultaRecargas } from "./modo.ts";
 import type { OperacaoParaConsultar, PedidoNogle } from "@ora5g/dominio/nogle";
+import { ClienteNogle } from "./cliente-nogle.ts";
+import type { Transporte, RespostaHttp } from "./transporte.ts";
+import type { Cofre } from "../integracoes/cofre.ts";
 import type { BancoConnect, Nogle } from "./processar.ts";
 
 describe("opções do processador da Nogle", () => {
@@ -74,7 +77,7 @@ describe("reconsulta restrita das recargas por UUID", () => {
   it("consulta nove UUIDs distintos uma vez, somente GET, sem reservar de novo ou enviar recarga", async () => {
     const s = falsos();
     const resumo = await reconsultarRecargasReservadas(s.banco, { chamar: s.chamar }, lotes, 9, hash);
-    expect(resumo).toMatchObject({ consultadas: 9, confirmadas: 9, bloqueadas: 0, falhas: 0 });
+    expect(resumo).toMatchObject({ reservadas: 9, examinadas: 9, confirmadas: 9, bloqueadas: 0, falhas: 0, sem_prova:0, nao_examinadas:0 });
     expect(s.chamar.mock.calls.map(([p]) => p)).toEqual(lotes.map(op => ({
       metodo: "GET", caminho: "/consultaPagamento", corpo: { tipo: "ATIVREC", uuid: op.uuid_externo },
     })));
@@ -82,6 +85,49 @@ describe("reconsulta restrita das recargas por UUID", () => {
     expect(s.reivindicarEnvios).not.toHaveBeenCalled();
     expect(s.registrarEnvio).not.toHaveBeenCalled();
     expect(s.operacoesAConsultar).not.toHaveBeenCalled();
+  });
+  it.each([
+    {tipo:"resposta",status:401,corpo:{}}, {tipo:"resposta",status:403,corpo:{}},
+    {tipo:"resposta",status:429,corpo:{}}, {tipo:"falha",enviada:true,motivo:"tempo esgotado"},
+    {tipo:"falha",enviada:false,motivo:"sem conexão"},
+    {tipo:"resposta",status:200,corpo:{status:false}},
+    {tipo:"resposta",status:200,corpo:{status:true}},
+  ] as RespostaHttp[])("para na primeira prova ausente via ClienteNogle real: %j",async resposta=>{
+    const s=falsos();
+    const http=vi.fn<Transporte>(async pedido=>pedido.caminho==="/auth/token"
+      ? {tipo:"resposta",status:200,corpo:{retorno:true,mensagem:"",token:"ficticio"}} : resposta);
+    const medicao=contabilizarReconsulta(http);
+    const cliente=new ClienteNogle({tipo:"marca",chaveAcesso:"ficticia"},medicao.chamar,{getComCorpo:true,renovarEm401:false});
+    const resumo=await reconsultarRecargasReservadas(s.banco,cliente,lotes,9,hash);
+    expect(resumo).toMatchObject({reservadas:9,examinadas:1,confirmadas:0,sem_prova:1,nao_examinadas:8});
+    expect(http.mock.calls.map(([p])=>[p.metodo,p.caminho])).toEqual([["POST","/auth/token"],["GET","/consultaPagamento"]]);
+    expect(medicao.contadores).toEqual({
+      get_com_resposta: resposta.tipo==="resposta"?1:0,
+      get_possivelmente_enviado: resposta.tipo==="falha"&&resposta.enviada?1:0,
+      get_sem_conexao: resposta.tipo==="falha"&&!resposta.enviada?1:0,
+    });
+    expect(s.registrarConsulta).toHaveBeenCalledTimes(1);
+    expect(s.reivindicarEnvios).not.toHaveBeenCalled();
+  });
+  it("sem acesso no login: não confunde exame com transmissão GET",async()=>{
+    const s=falsos();
+    const http=vi.fn<Transporte>(async()=>({tipo:"resposta",status:401,corpo:{}}));
+    const medicao=contabilizarReconsulta(http);
+    const cliente=new ClienteNogle({tipo:"marca",chaveAcesso:"ficticia"},medicao.chamar,{getComCorpo:true,renovarEm401:false});
+    expect(await reconsultarRecargasReservadas(s.banco,cliente,lotes,9,hash)).toMatchObject({examinadas:1,confirmadas:0,nao_examinadas:8});
+    expect(http.mock.calls.map(([p])=>p.caminho)).toEqual(["/auth/token"]);
+    expect(medicao.contadores).toEqual({get_com_resposta:0,get_possivelmente_enviado:0,get_sem_conexao:0});
+  });
+  it("exige credencial marca proveniente do cofre e recusa fallback",()=>{
+    const ler=(nome:string)=>nome==="NOGLE_AUTH_KEY_TYPE"?"marca":"ficticia";
+    const cofre:Cofre={situacao:"lido",ler,doCofre:new Set(["NOGLE_AUTH_KEY_TYPE","NOGLE_ACCESS_KEY"])};
+    expect(leitorRestritoRecargas(cofre)).toBe(ler);
+    for(const outro of [
+      {...cofre,situacao:"sem_migration" as const},{...cofre,situacao:"sem_organizacao" as const},
+      {...cofre,doCofre:new Set(["NOGLE_AUTH_KEY_TYPE"])},{...cofre,doCofre:new Set(["NOGLE_ACCESS_KEY"])},
+      {...cofre,ler:(nome:string)=>nome==="NOGLE_AUTH_KEY_TYPE"?"pdv":"ficticia"},
+      {...cofre,ler:(nome:string)=>nome==="NOGLE_AUTH_KEY_TYPE"?"marca":""},
+    ])expect(()=>leitorRestritoRecargas(outro)).toThrow("cofre");
   });
   it("recusa o lote inteiro antes de qualquer chamada se qualquer UUID, ID, estado ou tipo divergir", async () => {
     const ruins: Partial<OperacaoParaConsultar>[] = [
