@@ -4,7 +4,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comoUsuario, criarBanco, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -222,8 +222,9 @@ describe("documentos da nota emitida (L10a)", () => {
     expect((await db.query("select tipo, bytes, sha256, enviado_por from public.notas_documentos where id = $1", [doc])).rows[0])
       .toEqual({ tipo: "pdf", bytes: 80_000, sha256: SHA, enviado_por: ids.dono });
     expect((await db.query("select protocolo from public.notas_pedidos where id = $1", [nota.id])).rows[0]).toEqual({ protocolo: "141260000123456" });
-    // Repetir o mesmo arquivo devolve o mesmo registro; outro protocolo é recusado.
+    // Repetir o mesmo arquivo devolve o mesmo registro; outro hash e protocolo são recusados.
     expect(await valor<string>(dono, ANEXAR, [nota.id, "pdf", pdf, SHA, null])).toBe(doc);
+    expect(await errou(dono, ANEXAR, [nota.id, "pdf", pdf, "f".repeat(64), null])).toBe("OR004");
     const xml = caminho(nota.id, "xml");
     await como(dono, ENVIAR, [xml, meta("application/xml", 20_000)]);
     expect(await errou(dono, ANEXAR, [nota.id, "xml", xml, SHA, "141260000999999"])).toBe("22023");
@@ -244,7 +245,7 @@ describe("documentos da nota emitida (L10a)", () => {
     const venda = await vendaConcluida(ana);
     const pendente = await valor<string>(ana, SOLICITAR, [venda, "{}", chave("nota")]);
     const naoEmitida = caminho(pendente, "pdf");
-    await como(dono, ENVIAR, [naoEmitida, meta("application/pdf")]);
+    expect(await errou(dono, ENVIAR, [naoEmitida, meta("application/pdf")])).toBe("42501");
     expect(await errou(dono, ANEXAR, [pendente, "pdf", naoEmitida, SHA, null])).toBe("22023");
     const nota = await emitida(dono, ana, 702);
     const outra = await emitida(dono, ana, 703);
@@ -258,6 +259,43 @@ describe("documentos da nota emitida (L10a)", () => {
     expect(await errou(dono, ANEXAR, [nota.id, "pdf", trocado.replace(".pdf", ".exe"), SHA, null])).toBe("22023");
   });
 
+  it("recusa caminho cruzado, não UUID, metadados ausentes/fora dos limites e turno trocado",async()=>{
+    const ana=await naLoja(ids.vendedorA,ids.lojaA),dono=await naLoja(ids.dono,ids.lojaA);
+    const nota=await emitida(dono,ana,705);
+    await db.query("insert into public.vinculos(usuario_id,organizacao_id,papel,escopo,unidade_id,inicio) values($1,$2,'gerente','unidade',$3,now()-interval '1 day')",[ids.gerenteB,ids.organizacao,ids.lojaA]);
+    const gerente=await naLoja(ids.gerenteB,ids.lojaA);
+    const outro=await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg);
+    const valido=caminho(nota.id,"pdf");
+    for(const p of [valido.replace(ids.organizacao,ids.outraOrganizacao),valido.replace(ids.lojaA,ids.lojaB),valido.replace(nota.id,ids.lojaA),valido.replace(/[0-9a-f-]{36}\.pdf$/,"------------------------------------.pdf")])
+      expect(await errou(dono,ENVIAR,[p,meta("application/pdf")])).toBe("42501");
+    expect(await errou(gerente,ENVIAR,[valido,meta("application/pdf")])).toBe("42501");
+    expect(await errou(outro,ENVIAR,[valido,meta("application/pdf")])).toBe("42501");
+    for(const m of [{size:8000},{mimetype:"application/pdf"},{size:0,mimetype:"application/pdf"},{size:5242881,mimetype:"application/pdf"},{size:"1.5",mimetype:"application/pdf"}]){
+      const p=caminho(nota.id,"pdf");await como(dono,ENVIAR,[p,JSON.stringify(m)]);
+      expect(await errou(dono,ANEXAR,[nota.id,"pdf",p,SHA,null])).toBe("22023");
+    }
+    await como(dono,ENVIAR,[valido,meta("application/pdf")]);
+    await como(dono,"select public.selecionar_unidade($1)",[ids.lojaB]);
+    expect(await errou(dono,ANEXAR,[nota.id,"pdf",valido,SHA,null])).toBe("P0002");
+    expect(await como(dono,"select name from storage.objects where bucket_id='notas'")).toEqual([]);
+    expect(await como(ana,"select name from storage.objects where bucket_id='notas'")).toEqual([]);
+    expect((await db.query("select count(*)::int n from public.notas_documentos where pedido_id=$1",[nota.id])).rows).toEqual([{n:0}]);
+  });
+
+  it("reversão restaura política e função sem alterar documento vigente",async()=>{
+    const ana=await naLoja(ids.vendedorA,ids.lojaA),dono=await naLoja(ids.dono,ids.lojaA);
+    const nota=await emitida(dono,ana,706),pdf=caminho(nota.id,"pdf");
+    await como(dono,ENVIAR,[pdf,meta("application/pdf")]);
+    const id=await valor<string>(dono,ANEXAR,[nota.id,"pdf",pdf,SHA,null]);
+    const def=()=>db.query<{v:string}>("select pg_get_functiondef('public.notas_anexar_documento(uuid,text,text,text,text)'::regprocedure) v");
+    expect((await def()).rows[0]?.v).toContain("for share of cs,u");
+    await db.exec(reversao("20261230080700_notas_documentos_escopo.sql"));
+    expect((await def()).rows[0]?.v).not.toContain("for share of cs,u");
+    expect(await como(ana,"select name from storage.objects where bucket_id='notas'")).toEqual([{name:pdf}]);
+    expect(await valor(dono,ANEXAR,[nota.id,"pdf",pdf,SHA,null])).toBe(id);
+    expect(await errou(ana,ANEXAR,[nota.id,"pdf",pdf,SHA,null])).toBe("P0002");
+  });
+
   it("vendedor não envia; quem pode ler o pedido lê o documento; outra loja e outra rede não", async () => {
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
     const dono = await naLoja(ids.dono, ids.lojaA);
@@ -265,6 +303,8 @@ describe("documentos da nota emitida (L10a)", () => {
     const pdf = caminho(nota.id, "pdf");
     expect(await errou(ana, ENVIAR, [pdf, meta("application/pdf")])).toBe("42501"); // o vendedor não envia
     await como(dono, ENVIAR, [pdf, meta("application/pdf")]);
+    expect(await como(ana, "select name from storage.objects where bucket_id = 'notas'")).toEqual([]);
+    expect(await como(dono, "select name from storage.objects where bucket_id = 'notas'")).toEqual([]);
     await valor(dono, ANEXAR, [nota.id, "pdf", pdf, SHA, null]);
     expect(await errou(ana, ANEXAR, [nota.id, "pdf", pdf, SHA, null])).toBe("P0002");
     // A vendedora lê o documento da nota da venda dela (o mesmo RLS do pedido).

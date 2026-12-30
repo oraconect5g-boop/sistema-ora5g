@@ -7,8 +7,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 
 import { ehUuid } from "../../../../lib/acesso/regras";
+import { permite } from "../../../../lib/acesso/molde";
 import { obterSessao } from "../../../../lib/acesso/sessao";
-import { conferirDocumento, conferirValorDaNfe, ehNfe55, finalidadeDaNfe } from "../../../../lib/notas/documento";
+import { conferirDocumento, conferirValorDaNfe, ehNfe55, finalidadeDaNfe, TAMANHO_MAXIMO_DO_DOCUMENTO } from "../../../../lib/notas/documento";
 import { erroDasNotas } from "../../../../lib/notas/regras";
 
 export const dynamic = "force-dynamic";
@@ -27,16 +28,21 @@ function mesmaOrigem(pedido: Request): boolean {
 export async function POST(pedido: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!ehUuid(id) || !mesmaOrigem(pedido)) return new Response("Pedido recusado.", { status: 403 });
-  const { supabase } = await obterSessao({ exigirLoja: true });
+  const sessao = await obterSessao({ exigirLoja: true });
+  if (!permite(sessao, "nota.aprovar")) return new Response("Pedido recusado.", { status: 403 });
+  const { supabase } = sessao;
   const nota = await supabase.from("notas_pedidos").select("id, organizacao_id, unidade_id, venda_id, situacao, chave_acesso, tipo").eq("id", id).maybeSingle();
   if (nota.error || !nota.data) return new Response("Nota não encontrada.", { status: 404 });
   const daNota = nota.data;
+  if (daNota.unidade_id !== sessao.situacao.unidade_id || daNota.id !== id || !ehUuid(daNota.organizacao_id) || !ehUuid(daNota.unidade_id))
+    return new Response("Pedido recusado.", { status: 403 });
   const volta = (parametro: string): never => redirect(`/vendas/${daNota.venda_id}?${parametro}`);
   if (daNota.situacao !== "emitida" || !daNota.chave_acesso) volta("erro_nota=dados");
 
   const dados = await pedido.formData();
   const arquivo = dados.get("arquivo");
   if (!(arquivo instanceof File)) volta("erro_nota=documento_tipo");
+  if ((arquivo as File).size > TAMANHO_MAXIMO_DO_DOCUMENTO) volta("erro_nota=documento_grande");
   const bytes = new Uint8Array(await (arquivo as File).arrayBuffer());
   const protocolo = dados.get("protocolo");
   const conferido = conferirDocumento(bytes, daNota.chave_acesso as string, typeof protocolo === "string" ? protocolo : null);
@@ -65,6 +71,8 @@ export async function POST(pedido: Request, { params }: { params: Promise<{ id: 
   }
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const { error } = await supabase.rpc("notas_anexar_documento", { p_pedido: daNota.id, p_tipo: documento.tipo, p_caminho: caminho, p_sha256: sha256, p_protocolo: documento.protocolo as string });
+  // O upload usa caminho único. Se o registro falhar, não apagar (resultado pode ter sido confirmado no banco);
+  // a política de leitura não expõe objetos sem vínculo. A reconciliação de órfãos é uma rotina separada.
   if (error) volta(`erro_nota=${erroDasNotas(error)}`);
   return volta(`nota=documento_${documento.tipo}`);
 }

@@ -4,9 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const PEDIDO = "00000000-0000-4000-9000-0000000000f1";
 const VENDA = "00000000-0000-4000-9000-0000000000f2";
+const ORG = "00000000-0000-4000-9000-0000000000a1";
+const LOJA = "00000000-0000-4000-9000-0000000000b1";
 const CHAVE = "41261111222333000181650010000007011123456781";
 const cenario = vi.hoisted(() => ({
   nota: null as Record<string, unknown> | null,
+  permissoes: new Set<string>(),
+  unidade: "",
   envio: { error: null as null | { statusCode?: string } },
   rpc: { data: "doc" as unknown, error: null as null | { code: string; message?: string } },
   enviados: [] as { caminho: string; tipo: string }[],
@@ -20,7 +24,8 @@ vi.mock("../../../../lib/acesso/sessao", () => ({
   FalhaDoServico: class extends Error {},
   obterSessao: async () => ({
     usuario: { id: "u" },
-    situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: "loja", unidade_nome: "Loja", turno_termina_em: "2026-11-14T23:00:00Z" },
+    molde: { permissoes: cenario.permissoes },
+    situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: cenario.unidade, unidade_nome: "Loja", turno_termina_em: "2026-11-14T23:00:00Z" },
     supabase: {
       from: (tabela: string) => ({ select: () => ({ eq: () => ({ maybeSingle: async () => {
         if (tabela === "vendas") { cenario.leuVenda += 1; return cenario.venda; }
@@ -46,7 +51,8 @@ const destino = async (r: Promise<Response>) => {
 const contexto = { params: Promise.resolve({ id: PEDIDO }) };
 
 beforeEach(() => {
-  cenario.nota = { id: PEDIDO, organizacao_id: "org", unidade_id: "loja", venda_id: VENDA, situacao: "emitida", chave_acesso: CHAVE };
+  cenario.permissoes = new Set(["nota.aprovar"]); cenario.unidade=LOJA;
+  cenario.nota = { id: PEDIDO, organizacao_id: ORG, unidade_id: LOJA, venda_id: VENDA, situacao: "emitida", chave_acesso: CHAVE };
   cenario.envio = { error: null };
   cenario.rpc = { data: "doc", error: null };
   cenario.enviados = [];
@@ -57,10 +63,17 @@ beforeEach(() => {
 });
 
 describe("/notas/[id]/documentos (L10a)", () => {
+  it("sem permissão ou unidade do turno divergente rejeita antes de upload ou RPC",async()=>{
+    cenario.permissoes.clear();
+    expect(await destino(POST(pedir(new Blob(["%PDF-1.7"])),contexto))).toBe("status 403");
+    cenario.permissoes.add("nota.aprovar"); cenario.unidade="00000000-0000-4000-9000-0000000000b2";
+    expect(await destino(POST(pedir(new Blob(["%PDF-1.7"])),contexto))).toBe("status 403");
+    expect(cenario.enviados).toHaveLength(0);expect(cenario.chamadas).toHaveLength(0);
+  });
   it("PDF conferido vai para o Storage no caminho da nota e o banco registra com o SHA-256", async () => {
     expect(await destino(POST(pedir(new Blob(["%PDF-1.7 fictício"])), contexto))).toBe(`/vendas/${VENDA}?nota=documento_pdf`);
     expect(cenario.enviados).toHaveLength(1);
-    expect(cenario.enviados[0]?.caminho).toMatch(new RegExp(`^org/loja/${PEDIDO}/[0-9a-f-]{36}\\.pdf$`));
+    expect(cenario.enviados[0]?.caminho).toMatch(new RegExp(`^${ORG}/${LOJA}/${PEDIDO}/[0-9a-f-]{36}\\.pdf$`));
     expect(cenario.chamadas[0]).toMatchObject({ nome: "notas_anexar_documento", argumentos: { p_pedido: PEDIDO, p_tipo: "pdf", p_protocolo: null } });
     expect(String(cenario.chamadas[0]?.argumentos.p_sha256)).toMatch(/^[0-9a-f]{64}$/);
   });
