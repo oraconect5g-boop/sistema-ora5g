@@ -1,4 +1,8 @@
 -- Volta a recusar o Pix PicPay em venda nova. Não apaga nem reclassifica pagamento já lançado sem código.
+-- A conclusão já trava vendas FOR UPDATE antes de validar o tender. Esperar só pelo INSERT seria tarde.
+-- NOWAIT recusa uma reversão concorrente sem bloquear o caixa; as duas travas valem até o fim da transação.
+lock table public.vendas in exclusive mode nowait;
+lock table public.venda_pagamentos in share mode nowait;
 do $$ begin
   if exists (select 1 from public.venda_pagamentos p where p.meio = 'pix_picpay' and p.comprovante is null) then
     raise exception 'Há Pix PicPay lançado sem código; preserve as regras e o histórico' using errcode = '55000';
