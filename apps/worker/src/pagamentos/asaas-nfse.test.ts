@@ -50,6 +50,14 @@ describe("NFS-e leitura isolada, sem emissão",()=>{
     ]);
     expect(await montar(r(nota)).leitor.lerPorId(nota.id,esperada)).toEqual({situacao:"localizada",nota:{id:nota.id,estado:"SCHEDULED"}});
   });
+  it("lista encontrou ID mas detalhe 404 é evidência contraditória",async()=>{
+    const {leitor,http}=montar(r(pagina([nota])),r(null,404));
+    expect(await leitor.localizarReferencia(esperada)).toEqual({situacao:"inconclusiva"});
+    expect(http.mock.calls.map(([p])=>[p.metodo,p.caminho])).toEqual([
+      ["GET","/invoices?externalReference=ora-ficticia&limit=100&offset=0"],
+      ["GET","/invoices/inv_ficticia"],
+    ]);
+  });
   it("zero de lista completa é não localizada, mas não autoriza criar nota",async()=>{
     expect(await montar(r(pagina([]))).leitor.localizarReferencia(esperada)).toEqual({situacao:"nao_localizada"});
     expect(await montar(r(null,404)).leitor.lerPorId(nota.id,esperada)).toEqual({situacao:"nao_localizada"});

@@ -71,7 +71,9 @@ export function prepararLeitorNfse(cofre:Cofre, ambiente:AmbienteDaAsaas, fabric
         }
         if(!r.corpo.hasMore){
           if(vistos.size!==total)return {situacao:"inconclusiva"};
-          return id?lerPorId(id,esperada):{situacao:"nao_localizada"};
+          if(!id)return {situacao:"nao_localizada"};
+          const detalhe=await lerPorId(id,esperada);
+          return detalhe.situacao==="nao_localizada"?{situacao:"inconclusiva"}:detalhe;
         }
       }
       return {situacao:"inconclusiva"};
