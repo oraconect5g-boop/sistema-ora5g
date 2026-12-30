@@ -114,7 +114,11 @@ export async function reconsultarRecargasReservadas(banco: BancoConnect, nogle: 
     const r = await consultarPendentes({ ...banco, operacoesAConsultar: async () => [op],
       registrarConsulta: async (id, evidencia) => {
         prova = evidencia.evidencia === "confirmada";
-        return banco.registrarConsulta(id, evidencia);
+        // A mensagem livre do provedor não é evidência e pode conter dados privados.
+        // Preserve somente o enum, os dados estruturados já validados e texto neutro.
+        return banco.registrarConsulta(id, prova ? evidencia : {
+          ...evidencia, mensagem: "Reconsulta restrita sem confirmação suficiente. Confira antes de prosseguir.",
+        });
       },
     }, somenteUuid, ["recarga"], 1, { consultaPagamento: true });
     resumo.examinadas += r.consultadas;

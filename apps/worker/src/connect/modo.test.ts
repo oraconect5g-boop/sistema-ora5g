@@ -90,7 +90,7 @@ describe("reconsulta restrita das recargas por UUID", () => {
     {tipo:"resposta",status:401,corpo:{}}, {tipo:"resposta",status:403,corpo:{}},
     {tipo:"resposta",status:429,corpo:{}}, {tipo:"falha",enviada:true,motivo:"tempo esgotado"},
     {tipo:"falha",enviada:false,motivo:"sem conexão"},
-    {tipo:"resposta",status:200,corpo:{status:false}},
+    {tipo:"resposta",status:200,corpo:{status:false,mensagem:"MARCADOR_PRIVADO_FICTICIO"}},
     {tipo:"resposta",status:200,corpo:{status:true}},
   ] as RespostaHttp[])("para na primeira prova ausente via ClienteNogle real: %j",async resposta=>{
     const s=falsos();
@@ -107,6 +107,9 @@ describe("reconsulta restrita das recargas por UUID", () => {
       get_sem_conexao: resposta.tipo==="falha"&&!resposta.enviada?1:0,
     });
     expect(s.registrarConsulta).toHaveBeenCalledTimes(1);
+    expect(s.registrarConsulta.mock.calls[0]?.[1].mensagem).toBe("Reconsulta restrita sem confirmação suficiente. Confira antes de prosseguir.");
+    expect(JSON.stringify(s.registrarConsulta.mock.calls)).not.toContain("MARCADOR_PRIVADO_FICTICIO");
+    expect(JSON.stringify(resumo)).not.toContain("MARCADOR_PRIVADO_FICTICIO");
     expect(s.reivindicarEnvios).not.toHaveBeenCalled();
   });
   it("sem acesso no login: não confunde exame com transmissão GET",async()=>{
