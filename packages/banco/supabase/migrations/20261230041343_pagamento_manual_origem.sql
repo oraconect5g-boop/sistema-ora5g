@@ -1639,6 +1639,21 @@ begin
   if l.valor_centavos >= 0 then
     raise exception 'Só um débito do extrato é o estorno de uma venda' using errcode = '22023';
   end if;
+  -- Linha → venda → estorno → pagamento → evidência, na mesma ordem da confirmação/associação.
+  -- A associação (inclusive replay) trava o pagamento antes da evidência; não inverta essa ordem.
+  select * into v from public.vendas x where x.id=s.venda_id for update;
+  select * into s from public.estornos_externos x where x.id=p_estorno for update;
+  select * into e from public.extratos x where x.id=l.extrato_id;
+  if s.id is null or v.id is null or s.venda_id is distinct from v.id or s.organizacao_id<>e.organizacao_id
+     or (e.unidade_id is not null and s.unidade_id<>e.unidade_id)
+     or not (select privado.extrato_e_meu(e.organizacao_id,e.unidade_id))
+     or not (select public.tem_permissao('pagamento.conciliar',s.unidade_id)) then
+    raise exception 'Estorno não encontrado para você' using errcode='42501';
+  end if;
+  if s.pagamento_id is not null then
+    perform 1 from public.venda_pagamentos p where p.id=s.pagamento_id and p.venda_id=v.id and p.organizacao_id=s.organizacao_id for no key update;
+    if not found then raise exception 'Pagamento do estorno não encontrado' using errcode='22023'; end if;
+  end if;
   if s.meio in ('cartao_indeterminado','pix_maquininha_indeterminado') then
     perform privado.travar_evidencia_manual(o.organizacao_id,o.unidade_id,o.provedor,o.data_origem,o.familia,o.referencia)
       from privado.pagamento_origem o where o.pagamento_id=s.pagamento_id and o.organizacao_id=s.organizacao_id and o.unidade_id=s.unidade_id;
@@ -1655,9 +1670,6 @@ begin
   if l.data < (v.concluida_em at time zone 'America/Sao_Paulo')::date then
     raise exception 'O débito é de antes da venda: não é o estorno dela' using errcode = '22023';
   end if;
-  -- Depois da linha, a venda e o estorno (a ordem de public.confirmar_estorno_externo); o estorno é relido com a trava.
-  perform 1 from public.vendas x where x.id = s.venda_id for update;
-  select * into s from public.estornos_externos x where x.id = p_estorno for update;
   if exists (select 1 from public.extrato_linhas o where o.estorno_id = s.id and o.id <> l.id) then
     raise exception 'Este estorno já tem o débito dele em outra linha de extrato' using errcode = '22023';
   end if;

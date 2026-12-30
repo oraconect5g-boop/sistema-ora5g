@@ -133,4 +133,47 @@ describe("origem gerencial concorrente no PostgreSQL 17",()=>{
     await a.query("rollback");
     expect((await admin.query("select conciliado_em from public.venda_pagamentos where id=$1",[n2.pg])).rows).toEqual([{conciliado_em:null}]);
   });
+
+  it("último estorno pelo extrato espera pagamento do replay de origem, sem ciclo 40P01",async()=>{
+    const ana=await sessaoNaLoja(ids.vendedorA,ids.lojaA);
+    const dono=await sessaoNaLoja(ids.dono,ids.lojaA);
+    await abrir(admin,ana);
+    if(!(await admin.query("select id from public.caixas where operador_id=$1 and situacao='aberto'",[ana.usuario])).rows.length) await admin.query("select public.abrir_caixa(0,'conc:est-origem:caixa')");
+    const venda=await valor<string>(admin,"select public.criar_venda('conc:est-origem:venda') as v",[]);
+    await admin.query("select public.adicionar_item($1,$2,null,1,'conc:est-origem:item')",[venda,cat.capa]);
+    await admin.query("select public.concluir_venda($1,$2::jsonb,'{}'::jsonb,'conc:est-origem:fim')",[venda,JSON.stringify([{meio:"cartao_indeterminado",valor:7900,modalidade_cartao:"credito",parcelas:1}])]);
+    await admin.query("commit");
+    const pg=(await admin.query<{id:string}>("select id from public.venda_pagamentos where venda_id=$1",[venda])).rows[0]!.id;
+    const assoc="select public.pagamento_origem_associar($1,'pagbank','ORIGEM-ESTORNO-RACE') as v";
+    await abrir(admin,dono);
+    if(!(await admin.query("select id from public.caixas where operador_id=$1 and situacao='aberto'",[dono.usuario])).rows.length) await admin.query("select public.abrir_caixa(0,'conc:est-origem:dono')");
+    expect(await valor(admin,assoc,[pg])).toBe(true);
+    await admin.query("select public.cancelar_venda($1,'Cancelamento fictício')",[venda]);
+    const dia=(await admin.query<{d:string}>("select (now() at time zone 'America/Sao_Paulo')::date::text as d")).rows[0]!.d;
+    const ext=await valor<{extrato:string}>(admin,"select public.extrato_importar($1,'maquininha','Extrato fictício',array['cartao_pagseguro'],'extrato.csv',$2,$3::jsonb,'{}'::jsonb) as v",[ids.lojaA,"a".repeat(64),JSON.stringify([{numero:1,data:dia,valor:-7900,referencia:"DEB-ESTORNO-RACE"}])]);
+    await admin.query("commit");
+    const est=(await admin.query<{id:string}>("select id from public.estornos_externos where pagamento_id=$1",[pg])).rows[0]!.id;
+    const linha=(await admin.query<{id:string}>("select id from public.extrato_linhas where extrato_id=$1",[ext!.extrato])).rows[0]!.id;
+    const casar="select public.extrato_casar_estorno($1,$2,false) as v";
+
+    // B congela a primeira metade do replay: trava o pagamento antes do advisory de evidência.
+    // A chega por extrato e deve esperar B no pagamento, sem segurar o advisory que B ainda precisa.
+    await b.query("begin");
+    await b.query("select id from public.venda_pagamentos where id=$1 for no key update",[pg]);
+    await b.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub:dono.usuario,session_id:dono.sessao,role:"authenticated",amr:amrDaSenha()})]);
+    await b.query("set local role authenticated");
+    await abrir(a,dono);
+    const tentativa=valor(a,casar,[linha,est]).then(ok=>({ok}), (e:{code?:string})=>({erro:e.code}));
+    await esperarTrava(a);
+    expect(await valor(b,assoc,[pg])).toBe(false);
+    await b.query("commit");
+    const r=await tentativa;
+    await a.query("erro" in r?"rollback":"commit");
+    expect(r).toMatchObject({ok:{ligada:true,repetida:false,confirmou:true}});
+    await abrir(a,dono);
+    expect(await valor(a,casar,[linha,est])).toMatchObject({ligada:true,repetida:true});
+    await a.query("commit");
+    expect((await admin.query("select count(*)::int n from public.extrato_linhas where estorno_id=$1 and situacao='estorno'",[est])).rows).toEqual([{n:1}]);
+    expect((await admin.query("select situacao from public.venda_pagamentos where id=$1",[pg])).rows).toEqual([{situacao:"estornado"}]);
+  });
 });
