@@ -23,6 +23,8 @@ export type ConfigInventarioApple = {
   habilitado?: boolean;
   contaExclusivamenteCorporativaConfirmada?: boolean;
   privilegioDeConsultaConfirmado?: boolean;
+  // Identificadores já vinculados ao patrimônio corporativo pelo caller autorizado.
+  referenciasCorporativasPermitidas?: readonly string[];
   // Apenas no worker autorizado, nunca em browser, log, fixture real ou relatório.
   tokenDeAcesso?: string;
 };
@@ -171,8 +173,11 @@ async function getApple(url: URL, token: string, buscar: typeof fetch, limite: n
 export async function consultarInventarioApple(config: ConfigInventarioApple = {}, buscar: typeof fetch = fetch): Promise<ResultadoInventarioApple> {
   if (config.habilitado !== true || config.contaExclusivamenteCorporativaConfirmada !== true || config.privilegioDeConsultaConfirmado !== true)
     return { estado: "desligado" };
-  const token = config.tokenDeAcesso;
-  if (typeof token !== "string" || !/^[!-~]{1,8192}$/.test(token)) return { estado: "falha", codigo: "configuracao" };
+  const token = config.tokenDeAcesso, refs = config.referenciasCorporativasPermitidas;
+  if (typeof token !== "string" || !/^[!-~]{1,8192}$/.test(token) || !Array.isArray(refs) ||
+      refs.length > MAX_ATIVOS || Array.from(refs).some(r => !idValido(r)) || new Set(refs).size !== refs.length)
+    return { estado: "falha", codigo: "configuracao" };
+  const autorizados = new Set(refs);
   try {
     const limite = performance.now() + PRAZO_LOTE_MS;
     const listados = new Map<string, string | null>();
@@ -195,6 +200,7 @@ export async function consultarInventarioApple(config: ConfigInventarioApple = {
       for (const item of r.data as unknown[]) {
         if (!objeto(item) || item.type !== "mdmDevices" || !idValido(item.id) || !objeto(item.attributes) || item.attributes.productFamily !== FAMILIA)
           return falhar("resposta_invalida");
+        if (!autorizados.has(item.id)) return falhar("nao_autorizado");
         if (listados.has(item.id)) return falhar("inventario_incompleto");
         listados.set(item.id, textoOpcional(item.attributes.model));
       }
@@ -214,6 +220,8 @@ export async function consultarInventarioApple(config: ConfigInventarioApple = {
       cursores.add(proximo);
       cursor = proximo;
     }
+    // Só detalhar depois de conferir a lista completa e o conjunto patrimonial esperado.
+    if (listados.size !== autorizados.size) return falhar("inventario_incompleto");
     const ativos: IphoneInventarioApple[] = [];
     for (const [id, modelo] of listados) {
       const url = urlDetalhe(id);

@@ -84,6 +84,20 @@ describe("MDM-F1 corporativo",()=>{
     expect(await lista(dono)).toEqual([]);
     expect(await ficha(dono,["12345","android","TERMO-TESTE-001",true,"chave-teste-001",ids.lojaA])).toMatchObject({patrimonio:"12345"});
   });
+  it("reversão da trava restaura o contrato anterior e preserva ativo e ACL",async()=>{
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    const ativo=await ficha(dono);
+    const assinatura="public.mdm_registrar_ativo(text,text,text,boolean,text,uuid)";
+    const def=()=>db.query<{v:string}>("select pg_get_functiondef($1::regprocedure) v",[assinatura]);
+    expect((await def()).rows[0]?.v).toContain("for share of cs,u");
+    await db.exec(reversao("20261230061000_mdm_turno_travado.sql"));
+    expect((await def()).rows[0]?.v).not.toContain("for share of cs,u");
+    expect(await lista(dono)).toEqual([ativo]);
+    expect(await ficha(dono)).toEqual(ativo);
+    const gerente=await naLoja(ids.gerenteB,ids.lojaB);
+    expect(await recusa(gerente,rpc,args)).toBe("42501");
+    expect(await recusa(null,rpc,args)).toBe("42501");
+  });
   it("formulário A antigo no mesmo turno agora em B recusa sem criar registro ou audit",async()=>{
     const dono=await naLoja(ids.dono,ids.lojaA);
     await ler(dono,"select public.selecionar_unidade($1) as v",[ids.lojaB]);

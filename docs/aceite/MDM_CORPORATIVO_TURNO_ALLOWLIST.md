@@ -1,0 +1,9 @@
+# MDM corporativo — cadastro por turno e allowlist Apple
+
+Base beeb563becd236b1f7d267b8d84fbfc0ea504be1. Sem alteração de Android, locação, referências patrimoniais ou termos.
+
+- Apple F2: configuração exige conjunto explícito de IDs corporativos já autorizados (validado, sem duplicatas). A lista ORGO/iPhone deve ser completa e corresponder ao conjunto; ausência/extra/erro recusa o lote, antes de abrir detalhes. Somente GET dos endpoints e campos existentes. Sem autorização/configuração não há rede. A lista explicitamente vazia só retorna vazia se o provedor apresentar lista completa vazia. IDs privados não aparecem em tela/log. Prova: 37 cenários fictícios.
+- MDM F1: migração/reversão 20261230061000 troca apenas o corpo da RPC existente. Contexto da sessão e unidade ativa com FOR SHARE antes da comparação da unidade esperada; mesma permissão, chave, declaração e dados. O parâmetro não autoriza a unidade. Reversão restaura o corpo/grants anteriores sem editar fatos. PGlite 6 cenários (replay, ACL, reversão, integridade) e PG17 5 cenários (replay simultâneo, disputa e troca do turno nos dois sentidos). Tipos/lint worker e banco.
+- A allowlist não prova por si só propriedade ou inscrição. Não há vínculo de patrimônio com ID externo implementado, acesso real à conta ou dispositivo, registro de localização/controle, emissão de token, integração no worker nem habilitação. Exigir conta exclusivamente corporativa, autorização de consulta, mapeamento patrimonial comprovado por responsável e dispositivo oficialmente inscrito antes de futura homologação. Locados não entram nesta lista.
+- Código numérico curto válido e histórico permanecem; critérios adicionais para detectar referências sensíveis ficam em decisão separada, sem reescrita ou ocultação.
+- Nenhuma chamada a provedor ou migração ativa/publicação nesta rodada.
