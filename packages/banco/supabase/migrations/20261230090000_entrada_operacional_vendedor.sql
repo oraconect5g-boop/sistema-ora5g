@@ -50,7 +50,8 @@ begin
  if not exists(select 1 from public.vinculos v where v.usuario_id=v_usuario and v.papel='vendedor' and v.escopo='unidade'
    and v.unidade_id=v_unidade and v.organizacao_id=v_org and v.inicio<=clock_timestamp() and (v.fim is null or v.fim>clock_timestamp()))
    or not exists(select 1 from privado.vinculos_vigentes() v where v.papel='vendedor' and v.unidade_id=v_unidade and v.organizacao_id=v_org)
-   or not exists(select 1 from auth.sessions s where s.id=v_sessao and s.user_id=v_usuario and privado.turno_valido(s.created_at,clock_timestamp())) then
+   or not exists(select 1 from auth.sessions s where s.id=v_sessao and s.user_id=v_usuario and privado.turno_valido(s.created_at,clock_timestamp())
+     and (s.not_after is null or s.not_after>clock_timestamp())) then
    raise exception 'Entrada operacional reservada ao vendedor da loja do turno' using errcode='42501';
  end if;
  select * into v_entrada from privado.entradas_operacionais where sessao_id=v_sessao and usuario_id=v_usuario;

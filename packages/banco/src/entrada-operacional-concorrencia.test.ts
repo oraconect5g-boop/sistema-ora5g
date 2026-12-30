@@ -70,3 +70,33 @@ it("duplo clique na mesma sessão espera e grava apenas um evento; troca de pess
   finally { await admin.query("rollback"); }
   expect(await total()).toBe(2);
 });
+
+it("a fila da entrada ou replay expira em auth.sessions.not_after durante a espera, sem novo fato",async()=>{
+  const vendedor=ids.vendedorA;
+  const inicial=await total();
+  for(const replay of [false,true]) {
+    const s=await sessao(vendedor,ids.lojaA);
+    if(replay) await como(s,registrar,[ids.lojaA]);
+    const antes=await total();
+    const auditoriaAntes=(await admin.query("select count(*)::int n from public.auditoria where acao='equipe.entrada_operacional'")).rows[0]?.n;
+    await admin.query("update auth.sessions set not_after=clock_timestamp()+interval '3 seconds' where id=$1",[s.sessao]);
+    await a.query("begin");
+    await a.query("select pg_advisory_xact_lock(privado.trava_da_chave('equipe_caixa',$1::uuid,$2))",[ids.organizacao,vendedor]);
+    const p1=(await a.query("select pg_backend_pid() as pid")).rows[0]?.pid;
+    const p2=(await b.query("select pg_backend_pid() as pid")).rows[0]?.pid;
+    await abrir(b,s);
+    const tentativa=b.query(registrar,[ids.lojaA]).then(r=>({v:r.rows[0]?.v}),(e:{code:string})=>({codigo:e.code}));
+    try {
+      await expect.poll(async()=>(await admin.query("select $1::int=any(pg_blocking_pids($2)) as v",[p1,p2])).rows[0]?.v,{timeout:2000}).toBe(true);
+      await expect.poll(async()=>(await admin.query("select not_after<=clock_timestamp() as v from auth.sessions where id=$1",[s.sessao])).rows[0]?.v,{timeout:5000}).toBe(true);
+    } finally { await a.query("commit"); }
+    expect(await tentativa).toEqual({codigo:"42501"}); await b.query("rollback");
+    expect(await total()).toBe(antes);
+    expect((await admin.query("select count(*)::int n from public.auditoria where acao='equipe.entrada_operacional'")).rows[0]?.n).toBe(auditoriaAntes);
+  }
+  expect(await total()).toBe(inicial+1);
+  const limites=(await admin.query(`select privado.turno_valido('2026-11-09 18:00-03','2026-11-09 23:59:59-03') as antes,
+    privado.turno_valido('2026-11-09 18:00-03','2026-11-10 00:00-03') as depois`)).rows[0];
+  expect(limites).toEqual({antes:true,depois:false});
+  expect(await total()).toBe(inicial+1);
+},15000);
