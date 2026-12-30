@@ -11654,6 +11654,10 @@ export type Database = {
         Returns: number
       }
       mdm_listar_ativos: { Args: Record<PropertyKey, never>; Returns: Json }
+      mdm_listar_pagina: {
+        Args: { p_unidade_esperada: string; p_apos?: string }
+        Returns: Json
+      }
       mdm_registrar_ativo: {
         Args: { p_chave: string; p_corporativo: boolean; p_patrimonio: string; p_plataforma: string; p_termo: string; p_unidade_esperada: string }
         Returns: Json
