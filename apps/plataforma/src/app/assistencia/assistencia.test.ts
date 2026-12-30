@@ -124,6 +124,9 @@ const os = (extra: Linha = {}) => ({
   acessorios_obs: null, prazo: "2026-11-21", local: "loja", situacao: "aberta", assistencia_id: null, tecnico_responsavel_id: null, aberta_por: EU, aberta_em: "2026-11-14T13:00:00Z",
   atualizada_em: "2026-11-14T13:00:00Z", encerrada_em: null, motivo_encerramento: null, ...extra,
 });
+const minutaDaOs = (servico = "aguardando_orcamento", orcamento: unknown = null, entrega: unknown = null) => ({
+  telefone:"41987650001",loja:"Santa Cândida (teste)",os:os({servico}),orcamento,entrega,
+});
 const evento = (tipo: string, extra: Linha = {}) => ({ id: Math.random(), os_id: OS, tipo, local_de: null, local_para: null, observacao: null, em_nome_do_tecnico: false, usuario_id: EU, ocorrido_em: "2026-11-14T13:00:00Z", ...extra });
 
 beforeEach(() => {
@@ -361,19 +364,22 @@ describe("a OS: passos de cada papel, fotos, aviso e trilha (L12a)", () => {
     cenario.respostas.os_custodia = { data: null, error: { code: "22023", message: "Em nome do técnico, diga como ele confirmou" } };
     expect(await destinoDe(passoDaOrdem(formulario({ os: OS, passo: "tecnico_recebeu" })))).toBe(`/assistencia/${OS}?erro=em_nome`);
 
-    cenario.respostas.os_contato_whatsapp = { data: "41987650001", error: null };
+    cenario.respostas.os_minuta_whatsapp = { data: minutaDaOs(), error: null };
     const link = await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "comprovante" })));
     expect(link.startsWith("https://wa.me/5541987650001?text=")).toBe(true);
     expect(decodeURIComponent(link.split("text=")[1] ?? "")).toContain("Ordem de serviço nº 42: Galaxy A15 (IMEI final 1481)");
     // ORA-OS-005: a ação lê o serviço gravado; o botão forjado com na_loja não convida à retirada sem conserto pronto.
-    const naLoja = async () => decodeURIComponent((await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "na_loja" })))).split("text=")[1] ?? "");
+    const naLoja = async (servico:string) => {
+      cenario.respostas.os_minuta_whatsapp={data:minutaDaOs(servico),error:null};
+      return decodeURIComponent((await destinoDe(avisarPeloWhatsApp(formulario({os:OS,aviso:"na_loja",servico})))).split("text=")[1] ?? "");
+    };
     for (const servico of ["recusado", "aguardando_cliente"]) {
       cenario.tabelas.ordens_servico = [os({ servico })];
-      expect(await naLoja()).not.toContain("retirar");
+      expect(await naLoja(servico)).not.toContain("retirar");
     }
     cenario.tabelas.ordens_servico = [os({ servico: "concluido" })];
-    expect(await naLoja()).toContain("Traga este número da OS para retirar.");
-    cenario.respostas.os_contato_whatsapp = { data: null, error: { code: "P0002" } };
+    expect(await naLoja("concluido")).toContain("Traga este número da OS para retirar.");
+    cenario.respostas.os_minuta_whatsapp = { data: null, error: { code: "P0002" } };
     expect(await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "comprovante" })))).toBe(`/assistencia/${OS}?erro=nao_encontrada`);
 
     expect(await registrarFotoDaOs({ os: OS, caminho: `${ORG}/${LOJA}/${OS}/b.jpg` })).toEqual({ ok: false, erro: "foto" }); // nada no Storage
@@ -531,18 +537,19 @@ describe("orçamento na OS (L12b)", () => {
 
     // O aviso do orçamento leva o que espera o cliente.
     cenario.tabelas.os_orcamentos = [orcamento()];
-    cenario.respostas.os_contato_whatsapp = { data: "41987650001", error: null };
-    const link = await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "orcamento" })));
+    cenario.respostas.os_minuta_whatsapp = { data: minutaDaOs("aguardando_cliente",orcamento()), error: null };
+    const link = await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "orcamento",orcamento:ORC })));
     expect(decodeURIComponent(link.split("text=")[1] ?? "")).toContain("Total: R$ 330,00");
     // T3 (ORA-OS-003): dois orçamentos fictícios na mesma OS; a minuta leva só o vigente, com o número e o total dele.
     cenario.tabelas.os_orcamentos = [orcamento({ id: "orc-2", numero: 2, total_centavos: 21_000, situacao: "substituido" }), orcamento({ numero: 3 })];
-    const minuta = decodeURIComponent((await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "orcamento" })))).split("text=")[1] ?? "");
+    const minuta = decodeURIComponent((await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "orcamento",orcamento:ORC })))).split("text=")[1] ?? "");
     expect(minuta).toContain("O orçamento nº 3 da ordem de serviço nº 42");
     expect(minuta).toContain("Responda APROVO 3 para consertar ou NÃO 3");
     expect(minuta).toContain("Total: R$ 330,00");
     expect(minuta).not.toMatch(/nº 2\b|R\$ 210,00/);
     cenario.tabelas.os_orcamentos = [];
-    expect(await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "orcamento" })))).toBe(`/assistencia/${OS}?erro=aviso_orcamento`);
+    cenario.respostas.os_minuta_whatsapp={data:null,error:{code:"22023",message:"Orçamento mudou; confira o orçamento vigente"}};
+    expect(await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "orcamento",orcamento:ORC })))).toBe(`/assistencia/${OS}?erro=aviso_orcamento`);
   });
 });
 
@@ -602,12 +609,21 @@ describe("cobrança no PDV e entrega (L12c)", () => {
     expect(t).toContain("Conserto cobrado no PDV");
     cenario.tabelas.ordens_servico = [pronta({ venda_id: VENDA, cobrada_em: "2026-11-14T17:00:00Z", situacao: "entregue", local: "com_cliente",
       encerrada_em: "2026-11-14T17:30:00Z", motivo_encerramento: "Entregue ao cliente, cobrada na venda nº 77" })];
+    cenario.respostas.os_cobranca_entrega={data:{estado:"cobranca_registrada",vendaNumero:77},error:null};
     t = await tela();
-    expect(t).toContain("Entregue e cobrada");
-    expect(t).toContain("conserto cobrado na venda nº 77");
+    expect(t).toContain("Entregue ao cliente");
+    expect(t).toContain("Cobrança registrada na venda nº 77");
     expect(t).toContain("Abrir o WhatsApp com o comprovante da entrega");
     expect(t).not.toContain("Onde está e o próximo passo");
     expect(t).not.toContain("Registrar a entrega ao cliente");
+    cenario.respostas.os_cobranca_entrega={data:{estado:"devolucao_registrada",vendaNumero:77},error:null};
+    t = await tela();
+    expect(t).toContain("isso não confirma o estorno financeiro");
+    expect(t).not.toContain("Cobrança registrada na venda nº 77");
+    cenario.respostas.os_cobranca_entrega={data:null,error:{code:"57014"}};
+    t = await tela();
+    expect(t).toContain("Não foi possível conferir a cobrança.");
+    expect(t).not.toContain("Cobrança registrada na venda nº 77");
   });
 
   it("as ações: cobrar usa a venda aberta (ou abre uma) e leva ao PDV; entregar; o comprovante da entrega pelo WhatsApp", async () => {
@@ -643,12 +659,19 @@ describe("cobrança no PDV e entrega (L12c)", () => {
     // O comprovante da entrega leva o dia da entrega e a venda da trilha.
     cenario.tabelas.ordens_servico = [pronta({ situacao: "entregue", local: "com_cliente", encerrada_em: "2026-11-14T17:30:00Z" })];
     cenario.tabelas.os_eventos = [evento("cobrada", { observacao: "Venda nº 77" })];
-    cenario.respostas.os_contato_whatsapp = { data: "41987650001", error: null };
+    cenario.respostas.os_minuta_whatsapp = { data: minutaDaOs(), error: null };
+    cenario.respostas.os_minuta_whatsapp={data:minutaDaOs("concluido",null,{dia:"2026-11-14",estado:"cobranca_registrada",vendaNumero:77}),error:null};
     const link = await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, aviso: "entrega" })));
     const mensagem = decodeURIComponent(link.split("text=")[1] ?? "");
     expect(mensagem).toContain("da ordem de serviço nº 42, foi entregue em 14/11/2026 na loja Santa Cândida (teste).");
-    expect(mensagem).toContain("Conserto pago na venda nº 77.");
-    expect(cenario.chamadas.at(-1)).toEqual({ nome: "os_contato_whatsapp", argumentos: { p_os: OS, p_aviso: "entrega" } });
+    expect(mensagem).toContain("Cobrança do conserto registrada na venda nº 77.");
+    cenario.respostas.os_minuta_whatsapp={data:minutaDaOs("concluido",null,{dia:"2026-11-14",estado:"devolucao_registrada",vendaNumero:77}),error:null};
+    const devolvida=decodeURIComponent((await destinoDe(avisarPeloWhatsApp(formulario({os:OS,aviso:"entrega"})))).split("text=")[1]??"");
+    expect(devolvida).toContain("Devolução do conserto da venda nº 77 registrada.");
+    expect(devolvida).not.toContain("Conserto pago");
+    cenario.respostas.os_minuta_whatsapp={data:minutaDaOs("concluido",null,{dia:null,estado:"cobranca_registrada",vendaNumero:77}),error:null};
+    expect(await destinoDe(avisarPeloWhatsApp(formulario({os:OS,aviso:"entrega"})))).toBe(`/assistencia/${OS}?erro=aviso_indisponivel`);
+    expect(cenario.chamadas.at(-1)).toEqual({ nome: "os_minuta_whatsapp", argumentos: { p_os: OS, p_aviso: "entrega" } });
   });
 });
 

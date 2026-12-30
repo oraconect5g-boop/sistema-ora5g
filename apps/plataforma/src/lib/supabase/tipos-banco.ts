@@ -11780,6 +11780,8 @@ export type Database = {
         Args: { p_observacao: string; p_os: string }
         Returns: boolean
       }
+      os_cobranca_entrega: { Args: { p_os: string }; Returns: Json };
+      os_minuta_whatsapp: { Args: { p_os: string; p_aviso: string; p_orcamento_esperado?: string; p_servico_esperado?: string }; Returns: Json };
       os_contato_whatsapp: {
         Args: { p_aviso: string; p_os: string }
         Returns: string

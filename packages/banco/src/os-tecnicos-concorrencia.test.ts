@@ -165,3 +165,28 @@ it("duas atribuições simultâneas de uma OS antiga preservam o responsável e 
       and depois->>'tecnico_responsavel_id'=$2`, [semDono,tecnicoA.usuario])).rows)
     .toEqual([{usuario_id:gerente.usuario,unidade_id:ids.lojaB,motivo:expect.any(String)}]);
 });
+
+it("J13 minuta A aguarda a trava da OS e recusa após B substituir o orçamento", async () => {
+  const id=await abrirOrdem();
+  await pela(gerente,encaminhar,[id,ids.assistencia,tecnicoA.usuario]);
+  await pela(tecnicoA,custodia,[id,"tecnico_recebeu",null]);
+  const orcar="select public.os_orcar($1,$2::jsonb,$3) as v";
+  const a=await pela<{id:string;numero:number}>(tecnicoA,orcar,[id,JSON.stringify({diagnostico:"Avaliação A",mao_de_obra:2500,pecas:[],prazo_dias:3}),randomUUID()]);
+  const p1=(await c1.query<{pid:number}>("select pg_backend_pid() as pid")).rows[0]!.pid;
+  const p2=(await c2.query<{pid:number}>("select pg_backend_pid() as pid")).rows[0]!.pid;
+  await entrar(c1,tecnicoA);
+  const b=(await c1.query<{v:{id:string;numero:number}}>(orcar,[id,JSON.stringify({diagnostico:"Avaliação B",mao_de_obra:3500,pecas:[],prazo_dias:3}),randomUUID()])).rows[0]!.v;
+  await entrar(c2,loja);
+  const minuta="select public.os_minuta_whatsapp($1,'orcamento',$2) as v";
+  const tentativa=c2.query(minuta,[id,a.id]).then(r=>({v:r.rows[0]?.v}), (e:{code:string})=>({codigo:e.code}));
+  try {
+    await expect.poll(async()=>(await admin.query<{bloqueada:boolean}>("select $1::int=any(pg_blocking_pids($2)) as bloqueada",[p1,p2])).rows[0]?.bloqueada,{timeout:5000}).toBe(true);
+  } finally {
+    await c1.query("commit");
+  }
+  expect(await tentativa).toEqual({codigo:"22023"});
+  await c2.query("rollback");
+  expect((await admin.query("select count(*)::int n from public.os_eventos where os_id=$1 and tipo='aviso_whatsapp'",[id])).rows).toEqual([{n:0}]);
+  expect(await pela(loja,minuta,[id,b.id])).toMatchObject({orcamento:{numero:b.numero,diagnostico:"Avaliação B",total_centavos:3500},os:{servico:"aguardando_cliente"}});
+  expect((await admin.query("select observacao from public.os_eventos where os_id=$1 and tipo='aviso_whatsapp'",[id])).rows).toEqual([{observacao:`Orçamento nº ${b.numero}`}]);
+});

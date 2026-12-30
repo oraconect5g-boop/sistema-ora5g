@@ -153,10 +153,13 @@ describe("cobrança no PDV e entrega (L12c)", () => {
   });
   it("o comprovante da entrega: OS, aparelho com o final do IMEI, dia, loja e a venda que cobrou", () => {
     const os = { numero: 42, aparelho: "Galaxy A15", imei: IMEI, numero_serie: null, defeito: "Tela não liga", acessorios: [], prazo: null, cliente_nome: "Carla Cliente Teste" };
-    const m = mensagemDoAviso("entrega", os, "Santa Cândida", undefined, { dia: "2026-11-14", vendaNumero: 77 });
+    const m = mensagemDoAviso("entrega", os, "Santa Cândida", undefined, { dia: "2026-11-14", vendaNumero: 77, estado: "cobranca_registrada" });
     expect(m).toBe("Olá, Carla! Seu aparelho Galaxy A15 (IMEI final 1481), da ordem de serviço nº 42, foi entregue em 14/11/2026 na loja Santa Cândida.\n"
-      + "Conserto pago na venda nº 77.\nGuarde esta mensagem como comprovante da entrega. Ora 5G.");
+      + "Cobrança do conserto registrada na venda nº 77.\nGuarde esta mensagem como comprovante da entrega. Ora 5G.");
     expect(mensagemDoAviso("entrega", os, "Santa Cândida")).not.toContain("venda nº");
+    const devolvida=mensagemDoAviso("entrega",os,"Santa Cândida",undefined,{dia:"2026-11-14",vendaNumero:77,estado:"devolucao_registrada"});
+    expect(devolvida).toContain("Devolução do conserto da venda nº 77 registrada.");
+    expect(devolvida).not.toContain("Conserto pago");
   });
 });
 

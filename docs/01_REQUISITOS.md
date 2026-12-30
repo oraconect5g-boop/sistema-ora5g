@@ -281,6 +281,8 @@ Cada ID deve se tornar issue(s) de GitHub, ligar PR/arquivos alterados, testes e
 | ORA-OS-005 | P1 | Avisos ao cliente e ao técnico (comprovante, orçamento, aparelho pronto, entrega) | Botão que abre o WhatsApp com a mensagem pronta até a API oficial; depois, envio pela API oficial com consentimento; sem automação não oficial. |
 | ORA-OS-006 | P1 | Entrega com cobrança pelo PDV e produção do vendedor; peças só saem do estoque ligadas a uma OS | Serviço cobrado na venda conta uma vez na produção; peça consumida sem OS aparece como divergência; relatórios de OS sem venda, por vendedor, tempo de conserto e peças × serviços. |
 
+**Nota técnica J13 (30/12):** a minuta manual usa a OS e o orçamento vigente esperado na mesma transação; orçamento substituído exige reabrir a ficha. A entrega informa somente cobrança/devolução efetivamente registrada no vínculo OS/venda, sem presumir liquidação de estorno. A função anterior permanece durante a troca de versão. Isso não comprova envio ou recebimento por WhatsApp. As fotos da OS ainda não distinguem frente/verso por categoria ou fase: propor identificação explícita de cada imagem, mantendo legados sem classificação e aviso de falta, sem bloquear entrega até definição de regra operacional. Não constitui aceite.
+
 ## Checklist anti-omissão por requisito
 
 Todo requisito entregue deverá ter, antes do fechamento:

@@ -3,7 +3,7 @@
 import { nomesDaEquipe } from "../acesso/nomes";
 import type { obterSessao } from "../acesso/sessao";
 import type { Leitura } from "../leitura-do-banco";
-import { ehLocal, ehServico, ehSituacao, type Local, type PecaDoOrcamento, type ServicoDaOs, type SituacaoDaOs } from "./regras";
+import { lerFatoCobrancaEntrega, type FatoCobrancaEntrega, ehLocal, ehServico, ehSituacao, type Local, type PecaDoOrcamento, type ServicoDaOs, type SituacaoDaOs } from "./regras";
 
 type Cliente = Awaited<ReturnType<typeof obterSessao>>["supabase"];
 const SEM_TABELA = new Set(["PGRST205", "42P01", "PGRST202", "42883"]);
@@ -91,7 +91,7 @@ export type PecaDaOs = {
   registrado_por: string; registrado_em: string; devolvida_em: string | null; devolvida_por: string | null; motivo_devolucao: string | null;
 };
 /** A venda que cobrou o conserto (L12c). O número vem da venda, quando quem vê pode lê-la, ou da trilha da OS. */
-export type CobrancaDaOs = { vendaId: string | null; cobradaEm: string | null; vendaNumero: number | null; vendaVisivel: boolean };
+export type CobrancaDaOs = { vendaId: string | null; cobradaEm: string | null; vendaNumero: number | null; vendaVisivel: boolean; fatoEntrega: FatoCobrancaEntrega | null };
 export type LeituraDaOs =
   | { estado: "ok"; os: OrdemDeServico; eventos: EventoDaOs[]; fotos: FotoDaOs[]; nomes: Record<string, string>;
       /** L12b: nulo quando o banco ainda não tem o orçamento (migration orcamento_da_os): a tela esconde o cartão, sem inventar. */
@@ -184,6 +184,8 @@ export async function lerOrdem(supabase: Cliente, id: string, tecnico?: string):
       vendaNumero = numero ? Number(numero) : null;
     }
   }
+  const leituraEntrega = linha.situacao === "entregue" ? await supabase.rpc("os_cobranca_entrega", { p_os: id }) : null;
+  const fatoEntrega = leituraEntrega && !leituraEntrega.error ? lerFatoCobrancaEntrega(leituraEntrega.data) : null;
   const pessoas = [...new Set([linha.aberta_por, ...(linha.tecnico_responsavel_id ? [linha.tecnico_responsavel_id] : []), ...eventos.data.map((e) => e.usuario_id), ...(listaDeOrcamentos ?? []).flatMap((o) => [o.registrado_por, o.respondido_por]).filter((x): x is string => Boolean(x)),
     ...(listaDePecas ?? []).flatMap((p) => [p.registrado_por, p.devolvida_por]).filter((x): x is string => Boolean(x))])];
   // Achado 18 (06/12): o gerente lê o nome da equipe da loja pela nomes_da_equipe; quem ele não pode ver fica sem nome ("—").
@@ -195,7 +197,7 @@ export async function lerOrdem(supabase: Cliente, id: string, tecnico?: string):
     fotos: fotos.data.map((f) => ({ id: f.id, caminho: f.caminho, url: urlDe(f.caminho), enviada_em: f.enviada_em })), nomes,
     servico: ehServico(daServico) ? daServico : null, orcamentos: listaDeOrcamentos,
     orcamentoDoResponsavel: typeof andamento?.orcamento_do_responsavel === "boolean" ? andamento.orcamento_do_responsavel : null,
-    cobranca: daCobranca ? { vendaId: daCobranca.venda_id, cobradaEm: daCobranca.cobrada_em, vendaNumero, vendaVisivel } : null,
+    cobranca: daCobranca ? { vendaId: daCobranca.venda_id, cobradaEm: daCobranca.cobrada_em, vendaNumero, vendaVisivel, fatoEntrega } : null,
     pecas: listaDePecas,
   };
 }

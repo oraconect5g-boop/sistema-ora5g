@@ -140,12 +140,12 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
           <div className="flex flex-wrap gap-2">
             <form action={avisarPeloWhatsApp}><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="comprovante" />
               <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Abrir o WhatsApp com o comprovante</BotaoConfirmar></form>
-            {servico === "aguardando_cliente" && (
-              <form action={avisarPeloWhatsApp}><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="orcamento" />
+            {servico === "aguardando_cliente" && orcamentos?.some(o => o.situacao === "aguardando_cliente") && (
+              <form action={avisarPeloWhatsApp}><input type="hidden" name="orcamento" value={orcamentos.find(o => o.situacao === "aguardando_cliente")?.id} /><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="orcamento" />
                 <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Abrir o WhatsApp com o orçamento</BotaoConfirmar></form>
             )}
-            {os.local === "loja" && voltouDoTecnico && (
-              <form action={avisarPeloWhatsApp}><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="na_loja" />
+            {os.local === "loja" && voltouDoTecnico && servico && (
+              <form action={avisarPeloWhatsApp}><input type="hidden" name="servico" value={servico} /><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="na_loja" />
                 <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">{pronta ? "Abrir o WhatsApp com o aviso de retirada na loja" : "Abrir o WhatsApp com o aviso de que está na loja"}</BotaoConfirmar></form>
             )}
           </div>
@@ -364,7 +364,7 @@ function CartaoDaCobranca({ os, cobranca, pronta, aprovado, pelaLoja }: {
       subtitulo="O conserto feito é cobrado no PDV (conta na produção de quem cobra) e só depois é entregue ao cliente">
       {os.situacao === "entregue" ? (
         <>
-          <p className="text-sm">Entregue ao cliente{os.encerrada_em ? ` em ${quando(os.encerrada_em)}` : ""}; conserto cobrado na {venda}.</p>
+          <p className="text-sm">Entregue ao cliente{os.encerrada_em ? ` em ${quando(os.encerrada_em)}` : ""}. {cobranca.fatoEntrega?.estado === "cobranca_registrada" ? <>Cobrança registrada na venda nº {cobranca.fatoEntrega.vendaNumero}.</> : cobranca.fatoEntrega?.estado === "devolucao_registrada" ? <>Devolução do conserto da venda nº {cobranca.fatoEntrega.vendaNumero} registrada; isso não confirma o estorno financeiro.</> : "Não foi possível conferir a cobrança."}</p>
           {pelaLoja && (
             <form action={avisarPeloWhatsApp} className="mt-3"><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="entrega" />
               <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Abrir o WhatsApp com o comprovante da entrega</BotaoConfirmar></form>
