@@ -91,11 +91,11 @@ describe("maquininhas por loja (ORA-PAY-012) e no pagamento (ORA-PAY-001)", () =
     expect((await vender(ana, [{ meio: "cartao_picpay", valor: 7_900, comprovante: "NSU-3", terminal: pagbank }])).r).toMatchObject({ codigo: "OR009" });
     expect((await vender(ana, [{ meio: "cartao_picpay", valor: 7_900, comprovante: "NSU-4", terminal: daOutraLoja }])).r).toMatchObject({ codigo: "OR009" });
     expect((await vender(ana, [{ meio: "dinheiro", valor: 7_900, terminal: picpay }])).r).toMatchObject({ codigo: "OR009" });
-    expect((await vender(ana, [{ meio: "pix_picpay", valor: 7900, comprovante: "E2E-PIX-1", terminal: picpay }])).r).toMatchObject({ codigo: "OR009" });
+    expect((await vender(ana, [{ meio: "pix_picpay", valor: 7900, comprovante: "E2E-PIX-1", terminal: picpay }])).r).not.toHaveProperty("codigo");
     expect((await vender(ana, [{ meio: "cartao_picpay", valor: 7900, comprovante: "NSU-5", terminal: "invalido" }])).r).toMatchObject({ codigo: "OR009" });
     await valor(dono,SALVAR,[picpay,null,null,null,"Balcão",false,"Inativa"]);
     expect((await vender(ana,[{meio:"cartao_picpay",valor:7900,comprovante:"NSU-6",terminal:picpay}])).r).toMatchObject({codigo:"OR009"});
-    // Pix na maquininha é exclusivamente Mercado Pago; terminal é opcional também sem cadastro.
+    // Pix na maquininha: o terminal é opcional também sem cadastro.
     const { venda, r } = await vender(ana, [{ meio: "pix_mercado_pago", valor: 7_900, comprovante: "E2E-PIX-MP" }]);
     expect(r).not.toHaveProperty("codigo");
     expect((await db.query("select meio, terminal_id from public.venda_pagamentos where venda_id = $1", [venda])).rows).toEqual([{ meio: "pix_mercado_pago", terminal_id: null }]);

@@ -1,7 +1,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comoUsuario, criarBanco, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 import { prepararPixPicPayLegado } from "./financeiras-legadas-de-teste";
@@ -125,17 +125,47 @@ describe("cartão manual por linha do PDV", () => {
     expect((await db.query("select regra from privado.divergencias_estoque()")).rows).toEqual([]);
   });
 
-  it("sem terminal, cartão PicPay/PagBank/Mercado Pago e Pix MP passam; Pix PicPay novo é recusado", async () => {
+  it("sem terminal, cartão PicPay/PagBank/Mercado Pago, Pix MP e Pix PicPay passam", async () => {
     const ana = await naLoja(ids.vendedorA,ids.lojaA);
     const formas = [
       ...["cartao_picpay","cartao_pagseguro","cartao_mercado_pago"].map(meio=>({meio,valor:7900,comprovante:"NSU-TESTE",modalidade_cartao:"credito",bandeira_cartao:"visa"})),
-      {meio:"pix_mercado_pago",valor:7900,comprovante:"PIX-MP-TESTE"}
+      {meio:"pix_mercado_pago",valor:7900,comprovante:"PIX-MP-TESTE"},
+      {meio:"pix_picpay",valor:7900,comprovante:"PIX-PP-TESTE"}
     ];
     for(const forma of formas){
       const venda=await vender(ana,[forma]);
       expect((await db.query("select meio,terminal_id from public.venda_pagamentos where venda_id=$1",[venda])).rows).toEqual([{meio:forma.meio,terminal_id:null}]);
     }
+  });
+  it("29/12: na maquininha PicPay a forma e o valor bastam; o caixa recebe na PicPay e a conciliação aceita sem associar origem", async () => {
+    const ana = await naLoja(ids.vendedorA,ids.lojaA);
+    const formas = [
+      {meio:"pix_picpay",valor:7900},
+      {meio:"cartao_picpay",valor:7900,modalidade_cartao:"credito",parcelas:3},
+      {meio:"cartao_picpay",valor:7900,modalidade_cartao:"debito",parcelas:1},
+    ];
+    for(const forma of formas){
+      const venda=await vender(ana,[forma]);
+      const [pg]=(await db.query<{id:string}>("select id,meio,comprovante,bandeira_cartao,terminal_id,situacao from public.venda_pagamentos where venda_id=$1",[venda])).rows;
+      expect(pg).toMatchObject({meio:forma.meio,comprovante:null,bandeira_cartao:null,terminal_id:null,situacao:"confirmado"});
+      expect((await db.query("select meio,valor_centavos from public.caixa_movimentos where venda_id=$1",[venda])).rows).toEqual([{meio:forma.meio,valor_centavos:7900}]);
+      const dono=await naLoja(ids.dono,ids.lojaA);
+      expect(await valor(dono,"select public.pagamento_conciliar($1,$2,7800,(now() at time zone 'America/Sao_Paulo')::date) as v",[pg?.id,`EXTRATO-${String(venda).slice(0,8)}`])).toBe(true);
+    }
+    expect(await vender(ana,[{meio:"pix_picpay",valor:7900,comprovante:"123"}],true)).toBe("OR009");
+    expect(await vender(ana,[{meio:"pix_direto",valor:7900}],true)).toBe("OR009");
+  });
+  it("a reversão recusa apagar a regra depois do primeiro Pix PicPay sem código e, sem ele, volta a recusar o meio", async () => {
+    const ana = await naLoja(ids.vendedorA,ids.lojaA);
+    const nome = "20261230170000_pix_picpay_no_balcao.sql";
+    await db.exec("savepoint antes_da_reversao");
+    await db.exec(reversao(nome));
     expect(await vender(ana,[{meio:"pix_picpay",valor:7900,comprovante:"PIX-PP-TESTE"}],true)).toBe("OR009");
+    await db.exec("rollback to savepoint antes_da_reversao");
+    await vender(ana,[{meio:"pix_picpay",valor:7900}]);
+    await db.exec("savepoint com_historico");
+    await expect(db.exec(reversao(nome))).rejects.toMatchObject({code:"55000"});
+    await db.exec("rollback to savepoint com_historico");
   });
   it("Pix PicPay histórico: replay da mesma conclusão recupera a venda sem nova baixa ou recebimento", async () => {
     const ana = await naLoja(ids.vendedorA, ids.lojaA);

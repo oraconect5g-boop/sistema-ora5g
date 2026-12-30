@@ -89,20 +89,21 @@ test.describe("o financeiro da loja de teste (J3-f)", () => {
         await expect(g.getByText("Conta cancelada; o motivo ficou na auditoria.")).toBeVisible();
       });
 
-      const nsu = `NSU-TESTE-${numero}`;
-      await test.step("o vendedor vende uma capa no cartão da maquininha PicPay", async () => {
+      const noCartao = await test.step("o vendedor vende uma capa no cartão da maquininha PicPay", async () => {
         expect(await disponivelNaLista(v, CAPA.sku), "a loja de teste precisa de uma capa livre").toBeGreaterThanOrEqual(1);
         await pdvComCaixaAberto(v);
         await cancelarVendaAberta(v, "teste automático: a venda anterior ficou incompleta");
         await novaVenda(v);
         await porNoCarrinho(v, CAPA);
-        await pagar(v, [{ nome: "Cartão na maquininha PicPay", valor: "79,00", comprovante: nsu }]);
+        await pagar(v, [{ nome: "Cartão na maquininha PicPay", valor: "79,00" }]);
         await concluir(v);
+        const titulo = await v.getByRole("heading", { level: 1, name: /^Venda nº \d+$/ }).innerText();
+        return (/\d+/.exec(titulo) as RegExpExecArray)[0];
       });
 
       await test.step("o gerente concilia o pagamento do cartão com o extrato fictício", async () => {
         await g.goto("/pagamentos/conciliacao");
-        const pagamento = () => cartao(g, "Cartão e Pix do período").getByRole("listitem").filter({ hasText: `comprovante ${nsu}` });
+        const pagamento = () => cartao(g, "Cartão e Pix do período").getByRole("listitem").filter({ has: g.getByRole("link", { name: `Venda nº ${noCartao}`, exact: true }) });
         await expect(pagamento()).toContainText("R$ 79,00");
         await pagamento().getByLabel("Referência do extrato").fill(`EXTRATO-TESTE-${numero}`);
         await pagamento().getByLabel("Valor líquido (R$)").fill("76,71");

@@ -21,12 +21,13 @@ export async function comFinanceirasLegadas<T>(db: ExecutorSql, acao: () => Prom
     throw e;
   }
 }
-// Pix PicPay é histórico a partir de 29/12. Somente a fixture anterior à retirada pode originar
+// Pix PicPay como ENTRADA de financeira é só histórico (a venda nova com Pix PicPay voltou em 20261230170000). Somente a
+// fixture anterior à retirada pode originar
 // esses fatos; o bloqueio novo é restaurado ANTES do relatório/conciliação/estorno sob teste.
 const trocaMaquininha = migrations().find(m => m.nome.endsWith("_pix_maquininha_somente_mercado_pago.sql"));
 if (!trocaMaquininha) throw new Error("Migration Pix de maquininha ausente");
 export async function prepararPixPicPayLegado<T>(db: ExecutorSql, pagamentos: readonly object[], acao: () => Promise<T>): Promise<T> {
-  if (!pagamentos.some(p => ("meio" in p && p.meio === "pix_picpay") || ("meio_entrada" in p && p.meio_entrada === "pix_picpay"))) return acao();
+  if (!pagamentos.some(p => "meio_entrada" in p && p.meio_entrada === "pix_picpay")) return acao();
   await db.exec("savepoint fixture_pix_picpay_legado");
   try {
     // Recoloca apenas o validador vigente antes da retirada, não a antiga obrigação de terminal.
