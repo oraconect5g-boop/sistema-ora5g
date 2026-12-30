@@ -711,7 +711,7 @@ const CASOS: Record<string, Caso> = {
     A:()=>["select public.connect_pix_mensal_pedir($1,'99999',$2,'41999990000',5490,'connect-mensal-pix-v1',gen_random_uuid())",[ids.lojaA,alvo.clienteA]],
     B:()=>["select public.connect_pix_mensal_pedir($1,'99999',$2,'41999990000',5490,'connect-mensal-pix-v1',gen_random_uuid())",[ids.lojaB,alvo.clienteA]],
   },
-  "connect_pix_mensal_minhas(uuid,timestamp with time zone,uuid)": {leitura:true,A:()=>["select public.connect_pix_mensal_minhas($1,null,null) as v",[ids.lojaA]],B:()=>["select public.connect_pix_mensal_minhas($1,null,null) as v",[ids.lojaB]],outroVendedor:true},
+  "connect_pix_mensal_minhas(uuid,timestamp with time zone,uuid,uuid)": {leitura:true,A:()=>["select public.connect_pix_mensal_minhas($1,null,null) as v",[ids.lojaA]],B:()=>["select public.connect_pix_mensal_minhas($1,null,null) as v",[ids.lojaB]],outroVendedor:true},
   "connect_pix_mensal_estado(uuid)": {leitura:true,A:()=>["select public.connect_pix_mensal_estado($1) as v",[alvo.pixConnectA]],B:()=>["select public.connect_pix_mensal_estado($1) as v",[alvo.pixConnectB]],outroVendedor:true},
   "connect_pix_mensal_cancelar(uuid)": {A:()=>["select public.connect_pix_mensal_cancelar($1)",[alvo.pixConnectA]],B:()=>["select public.connect_pix_mensal_cancelar($1)",[alvo.pixConnectB]],outroVendedor:true},
   "connect_definir_condicao(uuid,text,text,bigint,date,date,text,uuid)": {
@@ -1574,9 +1574,9 @@ const ultimaAuditoria = async () => Number((await db.query<{ v: string }>("selec
 // "Na rede" pode listar as lojas da rede de quem pergunta, zeradas, mas nunca uma loja da rede atacada.
 const LOJAS_DA_REDE_ATACADA = new Set([ids.lojaA, ids.lojaB, ids.lojaC, ids.online, ids.assistencia]);
 function vazio(funcao: string, linhas: Record<string, unknown>[]) {
-  if(funcao==="connect_pix_mensal_minhas(uuid,timestamp with time zone,uuid)"){
+  if(funcao==="connect_pix_mensal_minhas(uuid,timestamp with time zone,uuid,uuid)"){
     const v=linhas[0]?.v as {itens?:unknown[];proximo?:unknown}|undefined;
-    return linhas.length===1&&!!v&&Object.keys(v).sort().join(",")==="itens,proximo"&&Array.isArray(v.itens)&&v.itens.length===0&&v.proximo===null;
+    return linhas.length===1&&!!v&&Object.keys(v).sort().join(",")==="detalhe,itens,proximo"&&Array.isArray(v.itens)&&v.itens.length===0&&v.proximo===null&&(v as {detalhe?:unknown}).detalhe===null;
   }
   if (funcao === "locacao_contratos_pagina(text,text,text,integer)") {
     const v=linhas[0]?.v as {linhas?:unknown[];proximo?:unknown;autoridade?:unknown}|undefined;

@@ -32,7 +32,7 @@ export const ehInstantePix=(v:unknown):v is string=>typeof v==="string"&&/^\d{4}
 export function lerPaginaPixMensal(x:unknown){
  if(!x||typeof x!=="object"||Array.isArray(x))return null;
  const r=x as Record<string,unknown>;
- if(!Array.isArray(r.itens)||r.itens.length>50||!Object.hasOwn(r,"proximo"))return null;
+ if(!Array.isArray(r.itens)||r.itens.length>50||!Object.hasOwn(r,"proximo")||!Object.hasOwn(r,"detalhe"))return null;
  const itens=r.itens.flatMap(raw=>{
   if(!raw||typeof raw!=="object")return [];
   const a=raw as Record<string,unknown>;const valor=Number(a.valor_centavos);
@@ -44,9 +44,18 @@ export function lerPaginaPixMensal(x:unknown){
    cancelando:a.cancelamento_solicitado===true&&a.estado!=="CANCELLED",linhaFinal:a.linha_final}];
  });
  if(itens.length!==r.itens.length||new Set(itens.map(i=>i.id)).size!==itens.length)return null;
- if(r.proximo===null)return {itens,proximo:null};
+ let detalhe:{id:string;plano:string;linhaFinal:string}|null=null;
+ if(r.detalhe!==null){
+  if(!r.detalhe||typeof r.detalhe!=="object")return null;
+  const d=r.detalhe as Record<string,unknown>;
+  if(!ehUuid(d.id)||typeof d.plano!=="string"||!d.plano||typeof d.linha_final!=="string"||!/^\*{4}\d{4}$/.test(d.linha_final))return null;
+  detalhe={id:d.id,plano:d.plano,linhaFinal:d.linha_final};
+  const daPagina=itens.find(i=>i.id===detalhe?.id);
+  if(daPagina&&(daPagina.plano!==detalhe.plano||daPagina.linhaFinal!==detalhe.linhaFinal))return null;
+ }
+ if(r.proximo===null)return {itens,proximo:null,detalhe};
  if(!r.proximo||typeof r.proximo!=="object"||itens.length!==50)return null;
  const proximo=r.proximo as Record<string,unknown>,ultimo=itens.at(-1);
  return ehUuid(proximo.id)&&ehInstantePix(proximo.em)&&proximo.id===ultimo?.id&&proximo.em===ultimo.em
-  ?{itens,proximo:{id:proximo.id,em:proximo.em}}:null;
+  ?{itens,proximo:{id:proximo.id,em:proximo.em},detalhe}:null;
 }

@@ -18,13 +18,16 @@ describe("página de adesões próprias",()=>{
   inicio:"2026-12-29",solicitado_em:em,estado:"ACTIVE",cancelamento_solicitado:false,linha_final:"****1234"}));
  const proximo={id:itens[49]!.id,em};
  it("preserva microsegundos e cursor exato sem passar por Date",()=>{
-  const p=lerPaginaPixMensal({itens,proximo});
+  const p=lerPaginaPixMensal({itens,proximo,detalhe:null});
   expect(p?.itens).toHaveLength(50);expect(p?.proximo).toEqual(proximo);
   expect(p?.itens[0]?.em).toBe(em);
+  const detalhe={id:itens[0]!.id,plano:"1718",linha_final:"****1234"};
+  expect(lerPaginaPixMensal({itens,proximo,detalhe})?.detalhe).toEqual({id:detalhe.id,plano:"1718",linhaFinal:"****1234"});
+  expect(lerPaginaPixMensal({itens,proximo,detalhe:{...detalhe,linha_final:"****9999"}})).toBeNull();
  });
  it("página parcial inválida, duplicata, cursor divergente e número exposto não viram vazio",()=>{
-  for(const r of [{itens:[itens[0],{}],proximo:null},{itens:[itens[0],itens[0]],proximo:null},{itens,proximo:{...proximo,em:"2026-12-29T12:00:00.123Z"}},
-   {itens:[{...itens[0],linha_final:"41999991234"}],proximo:null},{itens:[]}])expect(lerPaginaPixMensal(r)).toBeNull();
-  expect(lerPaginaPixMensal({itens:[],proximo:null})).toEqual({itens:[],proximo:null});
+  for(const r of [{itens:[itens[0],{}],proximo:null,detalhe:null},{itens:[itens[0],itens[0]],proximo:null,detalhe:null},{itens,proximo:{...proximo,em:"2026-12-29T12:00:00.123Z"},detalhe:null},
+   {itens:[{...itens[0],linha_final:"41999991234"}],proximo:null,detalhe:null},{itens:[]}])expect(lerPaginaPixMensal(r)).toBeNull();
+  expect(lerPaginaPixMensal({itens:[],proximo:null,detalhe:null})).toEqual({itens:[],proximo:null,detalhe:null});
  });
 });

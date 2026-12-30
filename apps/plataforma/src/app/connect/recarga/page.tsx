@@ -47,11 +47,19 @@ export default async function Recarga({ searchParams }: { searchParams: Promise<
   const cursorEm=textoDoParametro(consulta.pixAntesEm),cursorId=textoDoParametro(consulta.pixAntesId);
   const cursorInformado=consulta.pixAntesEm!==undefined||consulta.pixAntesId!==undefined;
   const cursorValido=!cursorInformado||(ehInstantePix(cursorEm)&&ehUuid(cursorId));
+  const tentouPix=consulta.pixAdesao!==undefined;
+  const pixId=ehUuid(consulta.pixAdesao)?consulta.pixAdesao:null;
+  const hrefAdesao=(id:string)=>{
+    const p=new URLSearchParams({pixAdesao:id});
+    if(ehInstantePix(cursorEm)&&ehUuid(cursorId)){p.set("pixAntesEm",cursorEm);p.set("pixAntesId",cursorId);}
+    return "/connect/recarga?"+p+"#minhas-adesoes";
+  };
   const [f,listaPix] = await Promise.all([
     lerFormulario(sessao,"recarga").catch(()=>null),
-    cursorValido?Promise.resolve(sessao.supabase.rpc("connect_pix_mensal_minhas",{p_unidade:loja,p_antes_em:cursorEm??null,p_antes_id:cursorId??null})).catch(()=>null):null,
+    cursorValido?Promise.resolve(sessao.supabase.rpc("connect_pix_mensal_minhas",{p_unidade:loja,p_antes_em:cursorEm??null,p_antes_id:cursorId??null,p_detalhe:pixId})).catch(()=>null):null,
   ]);
   const minhas=lerPaginaPixMensal(listaPix?.error?null:listaPix?.data);
+  const identidade=minhas?.detalhe?.id===pixId?minhas.detalhe:null;
   const planos = f?.lista("plano")??[];
   const modo = chaveDoCatalogo(modalidades, consulta.modalidade);
   const codigo = textoDoParametro(consulta.planoConsulta);
@@ -63,11 +71,10 @@ export default async function Recarga({ searchParams }: { searchParams: Promise<
     sessao.supabase.rpc("connect_condicao_do_plano", { p_unidade: loja, p_plano: codigo, p_modalidade: modo }),
   ]) : [null, null];
   const condicao = contrato?.data?.[0];
-  const tentouPix=consulta.pixAdesao!==undefined;
-  const pixId=ehUuid(consulta.pixAdesao)?consulta.pixAdesao:null;
+
   const pixCotacao=modo==="mensal"&&codigoValido?await sessao.supabase.rpc("connect_pix_mensal_cotacao",{p_unidade:loja,p_plano:codigo}):null;
   const pix=lerCotacaoPixMensal(pixCotacao?.error?null:pixCotacao?.data);
-  const pixEstadoLido=pixId?await Promise.resolve(sessao.supabase.rpc("connect_pix_mensal_estado",{p_id:pixId})).catch(()=>null):null;
+  const pixEstadoLido=pixId&&identidade?await Promise.resolve(sessao.supabase.rpc("connect_pix_mensal_estado",{p_id:pixId})).catch(()=>null):null;
   const pixEstado=lerEstadoPixMensal(pixEstadoLido?.error?null:pixEstadoLido?.data);
   const pixLigado=process.env.ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO==="1"&&pix?.habilitada===true;
 
@@ -78,26 +85,27 @@ export default async function Recarga({ searchParams }: { searchParams: Promise<
       <Cartao className="mt-4" titulo="Minhas adesões Pix mensal" subtitulo="Solicitações que você registrou nesta loja, inclusive planos antigos.">
         <div id="minhas-adesoes" className="space-y-3 text-sm">
           {!minhas?<Aviso tom="aviso">Não foi possível consultar suas adesões. Confira antes de solicitar outra.</Aviso>:minhas.itens.length===0?<p>Nenhuma adesão nesta página.</p>:(
-            <ul className="divide-y divide-borda">{minhas.itens.map(a=><li key={a.id} className="py-2">
+            <ul className="divide-y divide-borda">{minhas.itens.map(a=><li key={a.id} className="py-2" aria-current={a.id===pixId?"true":undefined}>
               <p><strong>Plano {a.plano} · final {a.linhaFinal}</strong> · {brl(a.valor)} ao mês</p>
               <p>Registrada em {new Date(a.em).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})} · Início {dataComercial(a.inicio)} · {a.rotulo}{a.cancelando?" · Cancelamento solicitado":""}</p>
-              <Link href={`/connect/recarga?pixAdesao=${a.id}#minhas-adesoes`} className="font-semibold underline">Conferir adesão</Link>
+              <Link id={`pix-adesao-${a.id}`} href={hrefAdesao(a.id)} className="font-semibold underline">{a.id===pixId?"Adesão selecionada":"Conferir adesão"}</Link>
             </li>)}</ul>
           )}
           {minhas?.proximo&&<Link href={"/connect/recarga?"+new URLSearchParams({pixAntesEm:minhas.proximo.em,pixAntesId:minhas.proximo.id})+"#minhas-adesoes"} className="font-semibold underline">Próxima página</Link>}
           {cursorInformado&&<Link href="/connect/recarga#minhas-adesoes" className="block underline">Voltar à primeira página</Link>}
           {consulta.pix&&<Aviso tom="aviso">Não foi possível registrar a solicitação. Confira o estado antes de repetir.</Aviso>}
-          {pixEstado&&pixId&&<div className="mt-3 space-y-2 text-sm" aria-live="polite">
+          {pixEstado&&pixId&&identidade&&<div className="mt-3 space-y-2 text-sm" aria-live="polite">
+            <p><strong>Adesão selecionada: plano {identidade.plano} · linha final {identidade.linhaFinal}</strong></p>
             <p>Valor contratado: {brl(pixEstado.valor)} ao mês · início {dataComercial(pixEstado.inicio)}</p>
             <p><strong>{pixEstado.rotulo}</strong>{pixEstado.cancelando?" · Cancelamento solicitado, aguardando confirmação":""}</p>
             {pixEstado.codigo&&<><p>Código Pix para o cliente autorizar no banco:</p><code className="break-all select-all">{pixEstado.codigo}</code></>}
             {pixEstado.pagamentos.map(p=><p key={p.ciclo}>{dataComercial(p.ciclo)}: {brl(p.valor)} · {p.situacao}</p>)}
             {!pixEstado.pagamentos.length&&<p>Nenhum pagamento confirmado nesta adesão.</p>}
             {!pixEstado.cancelando&&!['CANCELLED','REFUSED','EXPIRED','recusada'].includes(pixEstado.estado)&&<form action={cancelarPixMensal}>
-              <input type="hidden" name="adesao" value={pixId}/><input type="hidden" name="plano" value={codigo??""}/><Botao type="submit" variante="secundario">Solicitar cancelamento da recorrência</Botao>
+              <input type="hidden" name="adesao" value={pixId}/><input type="hidden" name="plano" value={identidade.plano}/>{ehInstantePix(cursorEm)&&ehUuid(cursorId)&&<><input type="hidden" name="pixAntesEm" value={cursorEm}/><input type="hidden" name="pixAntesId" value={cursorId}/></>}<Botao type="submit" variante="secundario">Solicitar cancelamento da recorrência</Botao>
             </form>}
             <p>Estado terminal não confirma liberação da linha para nova adesão; aguarde a conciliação.</p>
-            <Link href={`/connect/recarga?pixAdesao=${pixId}#minhas-adesoes`} className="underline">Atualizar situação</Link>
+            <Link href={hrefAdesao(pixId)} className="underline">Atualizar situação</Link>
           </div>}
           {tentouPix&&!pixEstado&&<Aviso tom="aviso">Não foi possível conferir a adesão. Não solicite outra até verificar o estado.</Aviso>}
         </div>

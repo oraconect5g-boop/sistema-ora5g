@@ -11,7 +11,7 @@ import { obterSessao } from "../../lib/acesso/sessao";
 import { documentoParaBuscar, erroDoCadastro, lerRespostaDoCadastro, type ErroDoCadastro, type EstadoDoCadastro } from "../../lib/connect/cadastro-da-nogle";
 import { cepParaBuscar, erroDoCep, lerRespostaDoCep, type ErroDoCep, type EstadoDoCep } from "../../lib/connect/cep";
 import { modalidadesConnect } from "../../lib/connect/preco-da-ora";
-import { TERMOS_PIX_MENSAL } from "../../lib/connect/pix-mensal";
+import { ehInstantePix, TERMOS_PIX_MENSAL } from "../../lib/connect/pix-mensal";
 import { chaveDoCatalogo } from "../../lib/parametros";
 import { centavosDoTexto } from "../../lib/vendas/formas-de-pagamento";
 import { erroDoConnect, lerPedido } from "../../lib/connect/regras";
@@ -75,7 +75,10 @@ export async function pedirPixMensal(dados: FormData) {
 
 export async function cancelarPixMensal(dados:FormData){
   const id=dados.get("adesao"),plano=String(dados.get("plano")??"");
-  const voltarPix="/connect/recarga?"+new URLSearchParams({planoConsulta:plano,modalidade:"mensal"});
+  const params=new URLSearchParams({planoConsulta:plano,modalidade:"mensal"});
+  const cursorEm=dados.get("pixAntesEm"),cursorId=dados.get("pixAntesId");
+  if(ehInstantePix(cursorEm)&&ehUuid(cursorId)){params.set("pixAntesEm",cursorEm);params.set("pixAntesId",cursorId);}
+  const voltarPix="/connect/recarga?"+params;
   if(!ehUuid(id))redirect(voltarPix+"&pix=dados#minhas-adesoes");
   const sessao=await obterSessao({exigirLoja:true});
   const {data,error}=await sessao.supabase.rpc("connect_pix_mensal_cancelar",{p_id:id});
