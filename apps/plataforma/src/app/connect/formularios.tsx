@@ -3,6 +3,7 @@ import type { TipoOperacao } from "@ora5g/dominio/nogle";
 import { FalhaDoServico, type obterSessao } from "../../lib/acesso/sessao";
 import { lerPrecosDaOra } from "../../lib/connect/preco-da-ora";
 import { lerReferenciasDaNogle } from "../../lib/connect/referencias";
+import { lerEscopoConnect, lerHabilitacoesDaNogle } from "../../lib/connect/escopo";
 import { inicioDaJanela, planoDoServico } from "../../lib/connect/regras";
 import { centavosDoBanco } from "../../lib/dinheiro";
 import { brl } from "../../lib/formato";
@@ -19,22 +20,24 @@ const VIVAS = ["registrada", "enviando", "aguardando_operadora", "resultado_desc
 
 /** O que o formulário de um tipo de operação precisa: se ele está liberado, as listas da Nogle e os serviços pagos livres. */
 export async function lerFormulario(sessao: Sessao, tipo: TipoOperacao) {
-  const { supabase, situacao } = sessao;
-  const unidade = situacao.unidade_id as string;
-  // AUD-f: as listas oficiais por tipo e inteiras (páginas de 1.000: a leitura única de antes cortava em 1.000 itens, e uma
+  const { supabase } = sessao;
+  const escopo = await lerEscopoConnect(sessao);
+  if (!escopo) throw new FalhaDoServico("connect_formulario");
+  const { unidade, organizacao } = escopo;
+  // AUD-f: as listas oficiais por rede e tipo e inteiras (a leitura única de antes cortava em 1.000 itens, e uma
   // lista grande podia esconder outra); os serviços pagos dos últimos 7 dias, os mais novos primeiro (até 200); e quais deles já
   // têm operação viva, pelos próprios serviços (não pelas 200 operações mais recentes da loja).
   // T3f (ORA-CAT-004): na ativação, também o preço de venda da Ora de cada plano nesta loja (o serviço ATV-<plano> no caixa).
   const [habilitacoes, referencias, pagos, precosDaOra] = await Promise.all([
-    supabase.from("connect_habilitacoes").select("tipo, habilitada"),
-    lerReferenciasDaNogle(supabase, ["plano", "cidade", "ddd", "operadora"]),
+    lerHabilitacoesDaNogle(supabase, organizacao),
+    lerReferenciasDaNogle(supabase, organizacao, ["plano", "cidade", "ddd", "operadora"]),
     // CONNECT-f: o nome da variação é o do plano (REC-<plano>, ATV-<plano>): a pessoa vê qual plano foi pago.
     supabase.from("venda_itens").select("id, tipo, preco_unitario_centavos, quantidade, desconto_centavos, variantes(nome, sku), vendas!inner(numero, situacao, unidade_id, concluida_em)")
       .eq("tipo", tipo).eq("vendas.situacao", "concluida").eq("vendas.unidade_id", unidade).gte("vendas.concluida_em", inicioDaJanela(7))
       .order("criado_em", { ascending: false }).order("id", { ascending: false }).limit(200),
-    tipo === "ativacao" ? lerPrecosDaOra(supabase, unidade) : Promise.resolve(new Map<string, never>()),
+    tipo === "ativacao" ? lerPrecosDaOra(supabase, unidade, organizacao) : Promise.resolve(new Map<string, never>()),
   ]);
-  if (habilitacoes.error || !referencias || pagos.error || !precosDaOra) throw new FalhaDoServico("connect_formulario");
+  if (!habilitacoes || !referencias || pagos.error || !precosDaOra) throw new FalhaDoServico("connect_formulario");
   const usados = pagos.data.length > 0
     ? await supabase.from("connect_operacoes").select("venda_item_id, situacao, tardia:evidencia->>conferencia_tardia").eq("unidade_id", unidade).in("venda_item_id", pagos.data.map((p) => p.id))
     : { data: [], error: null };
@@ -43,7 +46,7 @@ export async function lerFormulario(sessao: Sessao, tipo: TipoOperacao) {
   // banco recusa (OR013) e a tela não oferece de novo.
   const ocupados = new Set(usados.data.filter((o) => VIVAS.includes(o.situacao) || (o.situacao === "cancelada" && o.tardia === "true")).map((o) => o.venda_item_id));
   return {
-    liberada: habilitacoes.data.some((h) => h.tipo === tipo && h.habilitada),
+    liberada: habilitacoes.some((h) => h.tipo === tipo && h.habilitada),
     lista: (t: string) => (Object.hasOwn(referencias, t) ? referencias[t as keyof typeof referencias] : []),
     /** T3f: o preço da Ora do plano nesta loja (só na ativação; null: o plano sem preço no caixa). */
     precoDaOra: (codigo: string) => precosDaOra.get(codigo)?.preco_centavos ?? null,

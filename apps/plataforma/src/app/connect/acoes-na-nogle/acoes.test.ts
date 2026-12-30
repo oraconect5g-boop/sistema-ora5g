@@ -20,18 +20,19 @@ class Consulta {
   order() { return this; }
   limit() { return this; }
   range(de: number, ate: number) { this.linhas = this.linhas.slice(de, ate + 1); return this; }
-  eq() { return this; }
+  eq(campo: string, valor: unknown) { this.linhas = this.linhas.filter(l => l[campo] === valor); return this; }
   in(campo: string, valores: unknown[]) { this.linhas = this.linhas.filter((l) => valores.includes(l[campo])); return this; }
   then(resolver: (r: { data: unknown; error: null }) => unknown) { return Promise.resolve({ data: this.linhas, error: null }).then(resolver); }
 }
 const TABELAS: Record<string, () => Record<string, unknown>[]> = {
   connect_acoes: () => cenario.acoes,
   connect_referencias: () => [
-    { tipo: "plano", codigo: "1718", nome: "10 GB", uf: null, valor_centavos: 5490 },
-    { tipo: "cidade", codigo: "7703", nome: "Curitiba", uf: "PR", valor_centavos: null },
+    { organizacao_id: "rede", ativo: true, tipo: "plano", codigo: "1718", nome: "10 GB", uf: null, valor_centavos: 5490 },
+    { organizacao_id: "rede", ativo: true, tipo: "cidade", codigo: "7703", nome: "Curitiba", uf: "PR", valor_centavos: null },
+    { organizacao_id: "outra", ativo: true, tipo: "plano", codigo: "1718", nome: "OUTRA REDE", uf: null, valor_centavos: 9900 },
   ],
   connect_pdvs: () => [{ pdv_id: 7101, nome: "SUPERCELL AGUA VERDE", unidade_id: LOJA_A, ativo: true }],
-  unidades: () => [{ id: LOJA_A, nome: "Água Verde" }],
+  unidades: () => [{ id: LOJA_A, nome: "Água Verde", organizacao_id: "rede", status: "ativa" }],
 };
 const sessaoFicticia = {
   usuario: { id: "eu" },
@@ -94,6 +95,7 @@ describe("a tela Ações na Nogle (CONNECT-j)", () => {
 
   it("quem gere: as ações da linha, do cliente, a compra de chip e os PDVs, com o aviso de que mudam algo de verdade", async () => {
     const t = await abrir();
+    expect(t).not.toContain("OUTRA REDE");
     emOrdem(t, "Ações na Nogle", "mudam algo de verdade na Nogle", "Linha do cliente", "Bloquear a linha", "PERDA", "Desbloquear a linha",
       "Bloquear a recarga automática", "Desbloquear a recarga automática", "Mudar o apelido da linha", "Programar recarga pelo saldo", "10 GB · R$ 54,90",
       "Reenviar o SMS da portabilidade", "Cliente na Nogle", "Cadastrar o cliente na Nogle", "Curitiba (PR)", "Compra de chip com entrega",

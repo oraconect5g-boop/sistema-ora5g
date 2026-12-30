@@ -14,6 +14,7 @@ import {
 } from "../../../lib/connect/acoes-na-nogle";
 import { CAMPOS_DAS_ACOES } from "../../../lib/connect/cadastro-da-nogle";
 import { lerReferenciasDaNogle } from "../../../lib/connect/referencias";
+import { lerEscopoConnect } from "../../../lib/connect/escopo";
 import { brl } from "../../../lib/formato";
 import { textoDoParametro, type ValorDeParametro } from "../../../lib/parametros";
 import { cancelarAcao, pedirAcao } from "./acoes";
@@ -41,11 +42,13 @@ export default async function AcoesNaNogle({ searchParams }: { searchParams: Pro
     return <MoldeReal sessao={sessao} largura={LARGURA_DA_CONNECT}><CabecalhoConnect sessao={sessao} aba="atendimento" /><Aviso tom="aviso" className="mt-4">As ações na Nogle são do dono e dos gerentes.</Aviso></MoldeReal>;
   }
   const { supabase } = sessao;
+  const escopo = await lerEscopoConnect(sessao);
+  if (!escopo) throw new FalhaDoServico("connect_referencias");
   const [acoesLidas, referencias, pdvsLidos, lojasLidas] = await Promise.all([
     supabase.from("connect_acoes").select("id, numero, tipo, alvo, parametros, motivo, situacao, mensagem, resultado, pedida_em, concluida_em")
       .order("pedida_em", { ascending: false }).limit(30),
-    // AUD-f: os planos e as cidades por tipo e inteiros (páginas de 1.000), sem uma lista esconder a outra.
-    lerReferenciasDaNogle(supabase, ["plano", "cidade"]),
+    // AUD-f: os planos e as cidades por rede e tipo e inteiros, sem uma lista esconder a outra.
+    lerReferenciasDaNogle(supabase, escopo.organizacao, ["plano", "cidade"]),
     supabase.from("connect_pdvs").select("pdv_id, nome, unidade_id, ativo").order("nome").limit(500),
     supabase.from("unidades").select("id, nome").limit(300),
   ]);
