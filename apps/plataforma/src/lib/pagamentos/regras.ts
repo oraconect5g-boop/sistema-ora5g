@@ -32,6 +32,10 @@ export const ERROS_DOS_PAGAMENTOS = {
   motivo: "Informe o motivo (de 3 a 200 letras); ele fica na auditoria.",
   permissao: "Sem permissão para esta ação.",
   nao_encontrado: "Não encontrado (ou não é desta loja).",
+  evidencia_duplicada: "A evidência já está vinculada ou corresponde a outro pagamento. Confira o documento e indique uma referência distinta, sem repetir o lançamento.",
+  origem_ja_registrada: "A origem já foi registrada. Preserve a evidência e solicite revisão gerencial se houver divergência.",
+  referencia_liquidacao_duplicada: "A referência de liquidação já foi usada neste provedor, loja e data. Confira o extrato antes de conciliar.",
+  origem_ausente: "Registre a origem conferida antes de conciliar.",
   falha: "Não deu para gravar agora. Tente de novo em instantes.",
 } as const;
 export type ErroDosPagamentos = keyof typeof ERROS_DOS_PAGAMENTOS;
@@ -41,6 +45,10 @@ export function erroDosPagamentos(erro: { code?: string; message?: string } | nu
   const m = (erro?.message ?? "").toLowerCase();
   const porCodigo: Record<string, ErroDosPagamentos> = { "42501": "permissao", P0002: "nao_encontrado", OR020: "repetida", OR030: "ja_conciliado" };
   if (Object.hasOwn(porCodigo, codigo)) return porCodigo[codigo] as ErroDosPagamentos;
+  if (m.includes("evidência já associada") || m.includes("evidência corresponde") || m.includes("evidência já liquidada")) return "evidencia_duplicada";
+  if (m.includes("origem já registrada")) return "origem_ja_registrada";
+  if (m.includes("referência já conciliada neste provedor")) return "referencia_liquidacao_duplicada";
+  if (m.includes("identifique a origem com evidência")) return "origem_ausente";
   if (codigo !== "22023") return "falha";
   const regras: [string, ErroDosPagamentos][] = [
     ["provedor", "provedor"], ["número do terminal", "identificador"], ["apelido", "apelido"], ["referência", "referencia"],

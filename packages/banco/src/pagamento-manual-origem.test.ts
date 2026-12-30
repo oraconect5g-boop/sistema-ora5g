@@ -127,3 +127,127 @@ describe("pagamento manual de origem não identificada",()=>{
     expect((await db.query("select meio,conciliado_em from public.venda_pagamentos where id=$1",[pg])).rows).toEqual([{meio:"pix_maquininha_indeterminado",conciliado_em:null}]);
   });
 });
+
+const NEUTRO={meio:"cartao_indeterminado",valor:7900,modalidade_cartao:"credito",parcelas:1};
+const CONHECIDO={...NEUTRO,meio:"cartao_pagseguro"};
+async function outraVenda(ana:Sessao,pagamento:Record<string,unknown>) {
+  const venda=await valor<string>(ana,"select public.criar_venda($1) as v",[chave("venda")]);
+  const item=await valor<string>(ana,"select public.adicionar_item($1,$2,null,1,$3) as v",[venda,cat.capa,chave("item")]);
+  await valor(ana,CONCLUIR,[venda,JSON.stringify([pagamento]),chave("concluir")]);
+  const pg=(await db.query<{id:string}>("select id from public.venda_pagamentos where venda_id=$1",[venda])).rows[0]!.id;
+  return {venda,item,pg};
+}
+async function primeira(pagamento:Record<string,unknown>) {
+  const {ana,venda,item}=await comCapa();
+  await valor(ana,CONCLUIR,[venda,JSON.stringify([pagamento]),chave("concluir")]);
+  const pg=(await db.query<{id:string}>("select id from public.venda_pagamentos where venda_id=$1",[venda])).rows[0]!.id;
+  return {ana,venda,item,pg};
+}
+const IMP="select public.extrato_importar($1,'maquininha','Extrato fictício',$2::text[],'extrato.csv',$3,$4::jsonb,'{}'::jsonb) as v";
+async function extrato(dono:Sessao,meio:string,quantia:number) {
+  const dia=(await db.query<{d:string}>("select (now() at time zone 'America/Sao_Paulo')::date::text as d")).rows[0]!.d;
+  const {extrato}=await valor<{extrato:string}>(dono,IMP,[ids.lojaA,[meio],(++n).toString(16).padStart(64,"0"),JSON.stringify([{numero:1,data:dia,valor:quantia,referencia:"DOC-EXTRATO-"+n}])]);
+  const linha=(await db.query<{id:string}>("select id from public.extrato_linhas where extrato_id=$1",[extrato])).rows[0]!.id;
+  return {extrato,linha};
+}
+const sugestoes=(s:Sessao,extrato:string)=>valor<Record<string,unknown>[]>(s,"select coalesce(jsonb_agg(x),'[]'::jsonb) as v from public.extrato_sugestoes($1) x",[extrato]);
+const sugestoesEstorno=(s:Sessao,extrato:string)=>valor<Record<string,unknown>[]>(s,"select coalesce(jsonb_agg(x),'[]'::jsonb) as v from public.extrato_sugestoes_de_estorno($1) x",[extrato]);
+describe("evidência manual por provedor, modalidade, data e loja",()=>{
+  it("conhecido primeiro: conflito de NSU normalizado bloqueia associação neutra; outro provedor legítimo permitido",async()=>{
+    const {ana,pg}=await primeira({...CONHECIDO,comprovante:"NSU-X"});
+    const neutro=await outraVenda(ana,NEUTRO);
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    expect(await errou(dono,ASSOC,[neutro.pg,"pagbank"," nsu-x "])).toBe("22023");
+    expect(await valor(dono,ASSOC,[neutro.pg,"picpay","NSU-X"])).toBe(true);
+    expect(await valor(dono,CONCILIAR,[pg,"EXTRATO-REF",7800])).toBe(true);
+    expect(await valor(dono,CONCILIAR,[neutro.pg,"EXTRATO-REF",7800])).toBe(true);
+  });
+  it("associação primeiro: conhecido posterior mantém fato, neutralização não liquida por outra referência",async()=>{
+    const {ana,pg}=await primeira(NEUTRO);
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    expect(await valor(dono,ASSOC,[pg,"pagbank","NSU-Y"])).toBe(true);
+    const conhecido=await outraVenda(ana,{...CONHECIDO,comprovante:"nsu-y"});
+    expect(await errou(dono,CONCILIAR,[pg,"EXTRATO-NEUTRO",7800])).toBe("22023");
+    expect(await valor(dono,CONCILIAR,[conhecido.pg,"EXTRATO-CONHECIDO",7800])).toBe(true);
+    expect((await db.query("select conciliado_em from public.venda_pagamentos where id=$1",[pg])).rows).toEqual([{conciliado_em:null}]);
+  });
+  it("neutralizado primeiro: conhecido posterior não liquida a mesma evidência outra vez",async()=>{
+    const {ana,pg}=await primeira(NEUTRO);
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    await valor(dono,ASSOC,[pg,"pagbank","NSU-Z"]);
+    await valor(dono,CONCILIAR,[pg,"EXTRATO-NEUTRO",7800]);
+    const conhecido=await outraVenda(ana,{...CONHECIDO,comprovante:"NSU-Z"});
+    expect(await errou(dono,CONCILIAR,[conhecido.pg,"EXTRATO-CONHECIDO",7800])).toBe("22023");
+  });
+  it("referência repetida não é NSU global: datas reais diferentes no mesmo provedor",async()=>{
+    const {ana,venda,pg}=await primeira(NEUTRO);
+    // Fixture histórica sintética: o primeiro lançamento ocorreu ontem, antes da associação.
+    await db.query("update public.vendas set concluida_em=concluida_em-interval '1 day' where id=$1",[venda]);
+    const hoje=await outraVenda(ana,NEUTRO);
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    expect(await valor(dono,ASSOC,[pg,"pagbank","NSU-MESMO"])).toBe(true);
+    expect(await valor(dono,ASSOC,[hoje.pg,"pagbank","NSU-MESMO"])).toBe(true);
+    expect(await valor(dono,"select public.pagamento_conciliar($1,'REF-MESMA',7800,(now() at time zone 'America/Sao_Paulo')::date-1) as v",[pg])).toBe(true);
+    expect(await valor(dono,CONCILIAR,[hoje.pg,"REF-MESMA",7800])).toBe(true);
+  });
+  it("extrato do PagBank: neutro só aparece com vínculo exato; errado, sem associação ou automático nunca",async()=>{
+    const {pg}=await primeira(NEUTRO);
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    const correto=await extrato(dono,"cartao_pagseguro",7900);
+    const errado=await extrato(dono,"cartao_picpay",7900);
+    expect(await sugestoes(dono,correto.extrato)).toEqual([]);
+    expect(await errou(dono,"select public.extrato_conciliar($1,$2)",[correto.linha,pg])).toBe("22023");
+    await valor(dono,ASSOC,[pg,"pagbank","ORIGEM-PROVADA"]);
+    expect(await sugestoes(dono,correto.extrato)).toMatchObject([{pagamento_id:pg,meio:"cartao_indeterminado"}]);
+    expect(await sugestoes(dono,errado.extrato)).toEqual([]);
+    expect(await errou(dono,"select public.extrato_conciliar($1,$2)",[errado.linha,pg])).toBe("22023");
+    expect(await valor(dono,"select public.extrato_conciliar_certas($1) as v",[correto.extrato])).toEqual({conciliadas:0});
+    expect(await valor(dono,"select public.extrato_conciliar($1,$2) as v",[correto.linha,pg])).toMatchObject({conciliada:true,repetida:false});
+    expect(await valor(dono,"select public.extrato_conciliar($1,$2) as v",[correto.linha,pg])).toMatchObject({conciliada:true,repetida:true});
+    const dia=(await db.query<{d:string}>("select (now() at time zone 'America/Sao_Paulo')::date::text d")).rows[0]!.d;
+    expect(await errou(dono,IMP,[ids.lojaA,["cartao_indeterminado"],(++n).toString(16).padStart(64,"0"),JSON.stringify([{numero:1,data:dia,valor:7900}])])).toBe("22023");
+  });
+  it("Pix associado não vira cartão; Pix PagBank sem forma e MP/PicPay com forma histórica",async()=>{
+    const {ana,pg}=await primeira({meio:"pix_maquininha_indeterminado",valor:7900});
+    const mp=await outraVenda(ana,{meio:"pix_maquininha_indeterminado",valor:7900});
+    const pp=await outraVenda(ana,{meio:"pix_maquininha_indeterminado",valor:7900});
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    await valor(dono,ASSOC,[pg,"pagbank","PIX-PB"]);
+    await valor(dono,ASSOC,[mp.pg,"mercado_pago","PIX-MP"]);
+    await valor(dono,ASSOC,[pp.pg,"picpay","PIX-PP"]);
+    const pbExt=await extrato(dono,"cartao_pagseguro",7900);
+    expect(await sugestoes(dono,pbExt.extrato)).toEqual([]);
+    const mpExt=await extrato(dono,"pix_mercado_pago",7900);
+    expect(await sugestoes(dono,mpExt.extrato)).toMatchObject([{pagamento_id:mp.pg}]);
+    const ppExt=await extrato(dono,"pix_picpay",7900);
+    expect(await sugestoes(dono,ppExt.extrato)).toMatchObject([{pagamento_id:pp.pg}]);
+    expect(await valor(dono,"select public.extrato_conciliar_certas($1) as v",[ppExt.extrato])).toEqual({conciliadas:0});
+  });
+  it("cancelamento: origem pode ser associada ao pagamento do estorno pendente; débito manual uma vez",async()=>{
+    const {venda,pg}=await primeira(NEUTRO);
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    await valor(dono,"select public.abrir_caixa(10000,$1) as v",[chave("caixa-dono")]);
+    expect(await errou(dono,"select public.cancelar_venda($1,'Cancelamento fictício') as v",[venda])).toBeNull();
+    const e=(await db.query<{id:string}>("select id from public.estornos_externos where pagamento_id=$1",[pg])).rows[0]!.id;
+    const correto=await extrato(dono,"cartao_pagseguro",-7900);
+    expect(await sugestoesEstorno(dono,correto.extrato)).toEqual([]);
+    expect(await errou(dono,"select public.extrato_casar_estorno($1,$2,false)",[correto.linha,e])).toBe("22023");
+    expect(await errou(dono,ASSOC,[pg,"pagbank","ORIGEM-CANCELAMENTO"])).toBeNull();
+    expect(await sugestoesEstorno(dono,correto.extrato)).toMatchObject([{estorno_id:e,meio:"cartao_indeterminado"}]);
+    expect(await errou(dono,"select public.extrato_casar_estorno($1,$2,false) as v",[correto.linha,e])).toBeNull();
+    expect((await db.query("select situacao from public.estornos_externos where id=$1",[e])).rows).toEqual([{situacao:"confirmado"}]);
+    expect(await valor(dono,"select public.extrato_casar_estorno($1,$2,false) as v",[correto.linha,e])).toMatchObject({ligada:true,repetida:true});
+  });
+  it("devolução sem vínculo exato: nem a origem associada de venda autoriza inferir pelo valor",async()=>{
+    const {venda,pg,item}=await primeira(NEUTRO);
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    await valor(dono,ASSOC,[pg,"pagbank","ORIGEM-DEVOLUCAO"]);
+    await valor(dono,"select public.abrir_caixa(10000,$1) as v",[chave("caixa")]);
+    const {devolucao}=await valor<{devolucao:string}>(dono,"select public.devolver_itens($1,$2::jsonb,$3::jsonb,'Retorno fictício',$4) as v",[venda,JSON.stringify([{item,quantidade:1,condicao:"novo"}]),JSON.stringify([{meio:NEUTRO.meio,valor:7900}]),chave("devolver")]);
+    const e=(await db.query<{id:string;pagamento_id:string|null}>("select id,pagamento_id from public.estornos_externos where devolucao_id=$1",[devolucao])).rows[0]!;
+    expect(e.pagamento_id).toBeNull();
+    const ext=await extrato(dono,"cartao_pagseguro",-7900);
+    expect(await sugestoesEstorno(dono,ext.extrato)).toEqual([]);
+    expect(await errou(dono,"select public.extrato_casar_estorno($1,$2,false)",[ext.linha,e.id])).toBe("22023");
+  });
+});

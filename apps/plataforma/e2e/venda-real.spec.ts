@@ -111,7 +111,7 @@ test.describe("a venda de verdade na loja de teste (J1-b)", () => {
         await page.getByRole("group", { name: "Escolha a forma de pagamento" }).getByRole("button", { name: nome, exact: true }).click();
       };
       await acrescentar("Crédito na maquininha");
-      const provedor = page.getByLabel("Maquininha", { exact: true });
+      const provedor = page.getByLabel("Origem (se conhecida)", { exact: true });
       await expect(provedor).toHaveValue("indeterminada");
       await expect(page.locator('input[name="pagamento_1_meio"]')).toHaveValue("cartao_indeterminado");
       await provedor.selectOption("picpay");
@@ -129,10 +129,10 @@ test.describe("a venda de verdade na loja de teste (J1-b)", () => {
       }
       await page.getByRole("button", {name:"Tirar esta forma"}).click();
       await acrescentar("Pix na maquininha");
-      await expect(page.getByLabel("Maquininha", {exact:true})).toHaveValue("indeterminada");
-      await expect(page.getByLabel("Maquininha", {exact:true}).locator("option")).toHaveCount(2);
+      await expect(page.getByLabel("Origem (se conhecida)", {exact:true})).toHaveValue("indeterminada");
+      await expect(page.getByLabel("Origem (se conhecida)", {exact:true}).locator("option")).toHaveCount(2);
       await expect(page.locator('input[name="pagamento_1_meio"]')).toHaveValue("pix_maquininha_indeterminado");
-      await page.getByLabel("Maquininha", {exact:true}).selectOption("mercado_pago");
+      await page.getByLabel("Origem (se conhecida)", {exact:true}).selectOption("mercado_pago");
       await expect(page.locator('input[name="pagamento_1_meio"]')).toHaveValue("pix_mercado_pago");
       await page.getByRole("button", {name:"Tirar esta forma"}).click();
       // O vendedor não recebe acesso à configuração opcional de terminais.

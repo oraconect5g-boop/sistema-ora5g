@@ -118,8 +118,15 @@ describe("telas e ações (L7a)", () => {
     expect(cenario.chamadas.at(-1)).toEqual({nome:"pagamento_origem_associar",argumentos:{p_pagamento:PAG,p_provedor:"pagbank",p_referencia:"REF-9000"}});
     cenario.respostas.pagamentos_do_periodo={data:{totais:{a_liquidar:{quantidade:1,valor:9000,liquido:null}},pagamentos:[{...pg,origem_associada:{provedor:"pagbank",referencia:"REF-9000"}}]},error:null};
     const depois=limpar(await Conciliacao({searchParams:Promise.resolve({})}) as ReactElement);
-    expect(depois).toContain("Origem comprovada: PagBank");
+    expect(depois).toContain("Origem informada pela gerência após conferência: PagBank");
     expect(depois).toContain("Valor líquido (R$)");
+    cenario.respostas.pagamentos_do_periodo={data:{totais:{estorno_pendente:{quantidade:1,valor:9000,liquido:null}},pagamentos:[{...pg,dinheiro:"estorno_pendente",pode_associar_estorno:true,origem_associada:null}]},error:null};
+    const estorno=limpar(await Conciliacao({searchParams:Promise.resolve({})}) as ReactElement);
+    expect(estorno).toContain("Associar origem");
+    expect(estorno).not.toContain("Valor líquido (R$)");
+    expect(erroDosPagamentos({code:"23505",message:"Evidência já associada"})).toBe("evidencia_duplicada");
+    expect(erroDosPagamentos({code:"22023",message:"Origem já registrada; não sobrescreva a evidência"})).toBe("origem_ja_registrada");
+    expect(erroDosPagamentos({code:"22023",message:"Referência já conciliada neste provedor/loja/data"})).toBe("referencia_liquidacao_duplicada");
   });
   it("conciliação: totais por situação do dinheiro, a liquidar com formulário e conciliado com taxa", async () => {
     cenario.permissoes = new Set(["pagamento.conciliar"]);

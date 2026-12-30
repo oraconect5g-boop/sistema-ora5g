@@ -152,7 +152,7 @@ export async function pagar(p: Page, formas: readonly Forma[]) {
     const linha = p.locator("fieldset").filter({ has: p.locator("legend", { hasText: `Pagamento ${i + 1} · ` }) });
     await expect(linha).toBeVisible();
     await linha.getByLabel(/^Valor/).fill(forma.valor);
-    if (maquininha) await linha.getByLabel("Maquininha", {exact:true}).selectOption(maquininha);
+    if (maquininha) await linha.getByLabel("Origem (se conhecida)", {exact:true}).selectOption(maquininha);
     if (forma.comprovante) await linha.getByLabel(/^(Comprovante|NSU)/).fill(forma.comprovante);
   }
 }

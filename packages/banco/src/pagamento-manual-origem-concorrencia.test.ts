@@ -101,4 +101,36 @@ describe("origem gerencial concorrente no PostgreSQL 17",()=>{
     await expect(valor(a,associar,[pg,"picpay","OUTRA-EVIDENCIA"])).rejects.toMatchObject({code:"22023"});
     await a.query("rollback");
   });
+
+  it("mesma evidência em conhecido/neutro disputa nos dois sentidos sem duplicar liquidação",async()=>{
+    const ana=await sessaoNaLoja(ids.vendedorA,ids.lojaA);
+    const dono=await sessaoNaLoja(ids.dono,ids.lojaA);
+    await abrir(admin,ana);
+    if(!(await admin.query("select id from public.caixas where operador_id=$1 and situacao='aberto'",[ana.usuario])).rows.length) await admin.query("select public.abrir_caixa(0,'conc:ref:caixa')");
+    await admin.query("commit");
+    const novo=async(k:string,neutro:boolean)=>{
+      await abrir(admin,ana);
+      const venda=await valor<string>(admin,"select public.criar_venda($1) as v",[k+":v"]);
+      await admin.query("select public.adicionar_item($1,$2,null,1,$3)",[venda,cat.capa,k+":i"]);
+      if(neutro) await admin.query("select public.concluir_venda($1,$2::jsonb,'{}'::jsonb,$3)",[venda,JSON.stringify([{meio:"cartao_indeterminado",valor:7900,modalidade_cartao:"credito",parcelas:1}]),k+":fim"]);
+      await admin.query("commit");
+      const pg=neutro?(await admin.query<{id:string}>("select id from public.venda_pagamentos where venda_id=$1",[venda])).rows[0]!.id:null;
+      return {venda,pg};
+    };
+    const assoc="select public.pagamento_origem_associar($1,'pagbank',$2) as v";
+    const concluir="select public.concluir_venda($1,$2::jsonb,'{}'::jsonb,$3) as v";
+    const pago=(ref:string)=>JSON.stringify([{meio:"cartao_pagseguro",valor:7900,modalidade_cartao:"credito",parcelas:1,comprovante:ref}]);
+    const n1=await novo("conc:ref:n1",true), k1=await novo("conc:ref:k1",false);
+    await abrir(a,ana);await abrir(b,dono);
+    const r1=await disputa(()=>valor(a,concluir,[k1.venda,pago("NSU-RACE-1"),"conc:ref:k1:fim"]),()=>valor(b,assoc,[n1.pg,"NSU-RACE-1"]));
+    expect(r1).toEqual({erro:"22023"});
+    const n2=await novo("conc:ref:n2",true), k2=await novo("conc:ref:k2",false);
+    await abrir(a,dono);await abrir(b,ana);
+    const r2=await disputa(()=>valor(a,assoc,[n2.pg,"NSU-RACE-2"]),()=>valor(b,concluir,[k2.venda,pago("NSU-RACE-2"),"conc:ref:k2:fim"]));
+    expect(r2).toMatchObject({ok:{total:7900,repetida:false}});
+    await abrir(a,dono);
+    await expect(valor(a,"select public.pagamento_conciliar($1,'EXTRATO-DISTINTO',7800,(now() at time zone 'America/Sao_Paulo')::date) as v",[n2.pg])).rejects.toMatchObject({code:"22023"});
+    await a.query("rollback");
+    expect((await admin.query("select conciliado_em from public.venda_pagamentos where id=$1",[n2.pg])).rows).toEqual([{conciliado_em:null}]);
+  });
 });

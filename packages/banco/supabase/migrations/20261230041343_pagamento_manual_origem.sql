@@ -4,6 +4,8 @@ create table privado.pagamento_origem (
   organizacao_id uuid not null references public.organizacoes(id),
   unidade_id uuid not null references public.unidades(id),
   provedor text not null check (provedor in ('picpay','pagbank','mercado_pago')),
+  data_origem date not null,
+  familia text not null check (familia in ('cartao','pix')),
   referencia text not null check (length(referencia) between 4 and 80),
   associado_por uuid not null references public.perfis_usuario(id),
   associado_em timestamptz not null default now()
@@ -11,10 +13,55 @@ create table privado.pagamento_origem (
 create index pagamento_origem_organizacao on privado.pagamento_origem(organizacao_id);
 create index pagamento_origem_unidade on privado.pagamento_origem(unidade_id);
 create index pagamento_origem_ator on privado.pagamento_origem(associado_por);
-create unique index pagamento_origem_ref_unica on privado.pagamento_origem(organizacao_id,unidade_id,provedor,lower(referencia));
+create unique index pagamento_origem_ref_unica on privado.pagamento_origem(organizacao_id,unidade_id,provedor,data_origem,familia,lower(referencia));
 alter table privado.pagamento_origem enable row level security;
 revoke all on privado.pagamento_origem from public, anon, authenticated, service_role;
 comment on table privado.pagamento_origem is 'Evidência gerencial da origem do pagamento manual indeterminado. Fato de venda, provedor contabilizado e liquidação não mudam; escrita só por função.';
+
+-- NSU não é global. Sem terminal comprovado, conflito no mesmo provedor/loja/data/família exige evidência distinta.
+create or replace function privado.ref_manual(p text)
+returns text language sql immutable set search_path='' as $$
+  select nullif(lower(regexp_replace(trim(coalesce(p,'')), '\s+', ' ', 'g')), '')
+$$;
+create or replace function privado.familia_manual(p text)
+returns text language sql immutable set search_path='' as $$
+  select case when p in ('cartao_picpay','cartao_pagseguro','cartao_mercado_pago','cartao_indeterminado') then 'cartao'
+    when p in ('pix_picpay','pix_mercado_pago','pix_maquininha_indeterminado') then 'pix' end
+$$;
+create or replace function privado.travar_evidencia_manual(p_org uuid,p_unidade uuid,p_provedor text,p_data date,p_familia text,p_ref text)
+returns void language sql volatile set search_path='' as $$
+  select pg_advisory_xact_lock(hashtextextended(concat_ws('|','origem-manual',p_org,p_unidade,p_provedor,p_data,p_familia,privado.ref_manual(p_ref)),0))
+$$;
+create or replace function privado.conflito_origem_conhecida(p_pagamento uuid,p_org uuid,p_unidade uuid,p_provedor text,p_data date,p_familia text,p_ref text)
+returns boolean language sql stable set search_path='' as $$
+  select exists(select 1 from public.venda_pagamentos p join public.vendas v on v.id=p.venda_id
+    where p.id<>p_pagamento and p.organizacao_id=p_org and v.organizacao_id=p_org and v.unidade_id=p_unidade
+      and (v.concluida_em at time zone 'America/Sao_Paulo')::date=p_data
+      and privado.meio_provedor(p.meio)=p_provedor and privado.familia_manual(p.meio)=p_familia
+      and privado.ref_manual(p.comprovante)=privado.ref_manual(p_ref))
+$$;
+create or replace function privado.provedor_efetivo_manual(p_pagamento uuid,p_org uuid,p_unidade uuid,p_meio text)
+returns text language sql stable set search_path='' as $$
+  select case when p_meio in ('cartao_indeterminado','pix_maquininha_indeterminado')
+    then (select o.provedor from privado.pagamento_origem o where o.pagamento_id=p_pagamento and o.organizacao_id=p_org and o.unidade_id=p_unidade and o.familia=privado.familia_manual(p_meio))
+    else coalesce(privado.meio_provedor(p_meio),case when p_meio='pix_direto' then 'conta' end) end
+$$;
+-- Apenas correspondência da forma do extrato; não confirma liquidação nem infere vínculo por valor/data.
+create or replace function privado.meio_do_extrato_manual(p_pagamento uuid,p_org uuid,p_unidade uuid,p_meio text,p_meios text[])
+returns boolean language sql stable set search_path='' as $$
+  select case when p_meio not in ('cartao_indeterminado','pix_maquininha_indeterminado') then p_meio=any(p_meios)
+    else coalesce((select (case when p_meio='cartao_indeterminado' then
+      case o.provedor when 'picpay' then 'cartao_picpay' when 'pagbank' then 'cartao_pagseguro' when 'mercado_pago' then 'cartao_mercado_pago' end
+      else case o.provedor when 'picpay' then 'pix_picpay' when 'mercado_pago' then 'pix_mercado_pago' end end)=any(p_meios)
+      from privado.pagamento_origem o join public.venda_pagamentos p on p.id=o.pagamento_id join public.vendas v on v.id=p.venda_id
+      where o.pagamento_id=p_pagamento and o.organizacao_id=p_org and o.unidade_id=p_unidade
+        and p.meio=p_meio and p.organizacao_id=p_org and v.organizacao_id=p_org and v.unidade_id=p_unidade
+        and o.familia=privado.familia_manual(p_meio)
+        and not privado.conflito_origem_conhecida(o.pagamento_id,o.organizacao_id,o.unidade_id,o.provedor,o.data_origem,o.familia,o.referencia)),false) end
+$$;
+revoke all on function privado.ref_manual(text),privado.familia_manual(text),privado.travar_evidencia_manual(uuid,uuid,text,date,text,text),
+  privado.conflito_origem_conhecida(uuid,uuid,uuid,text,date,text,text),privado.provedor_efetivo_manual(uuid,uuid,uuid,text),
+  privado.meio_do_extrato_manual(uuid,uuid,uuid,text,text[]) from public,anon,authenticated,service_role;
 
 create or replace function public.pagamento_origem_associar(p_pagamento uuid,p_provedor text,p_referencia text)
 returns boolean language plpgsql volatile security definer set search_path='' as $$
@@ -23,6 +70,8 @@ declare
   venda public.vendas;
   anterior privado.pagamento_origem;
   ref text:=regexp_replace(trim(coalesce(p_referencia,'')), '\s+', ' ', 'g');
+  v_data_origem date;
+  v_familia text;
 begin
   select * into pgto from public.venda_pagamentos p where p.id=p_pagamento for no key update;
   select * into venda from public.vendas v where v.id=pgto.venda_id;
@@ -31,17 +80,27 @@ begin
      or not coalesce(public.tem_permissao('pagamento.conciliar',venda.unidade_id),false) then
     raise exception 'Pagamento não encontrado para você' using errcode='P0002';
   end if;
-  if pgto.meio not in ('cartao_indeterminado','pix_maquininha_indeterminado') or pgto.situacao<>'confirmado'
+  if pgto.meio not in ('cartao_indeterminado','pix_maquininha_indeterminado') or (pgto.situacao<>'confirmado' and not (pgto.situacao='estorno_pendente' and exists (select 1 from public.estornos_externos e where e.pagamento_id=pgto.id and e.venda_id=venda.id and e.organizacao_id=venda.organizacao_id and e.unidade_id=venda.unidade_id and e.meio=pgto.meio and e.situacao='pendente')))
      or p_provedor is null or p_provedor not in ('picpay','pagbank','mercado_pago') or length(ref) not between 4 and 80 then
     raise exception 'Informe a origem comprovada e referência do pagamento' using errcode='22023';
   end if;
+  v_data_origem:=(venda.concluida_em at time zone 'America/Sao_Paulo')::date;
+  v_familia:=privado.familia_manual(pgto.meio);
+  if v_data_origem is null then raise exception 'Venda sem data comprovada' using errcode='22023'; end if;
+  perform privado.travar_evidencia_manual(venda.organizacao_id,venda.unidade_id,p_provedor,v_data_origem,v_familia,ref);
   select * into anterior from privado.pagamento_origem o where o.pagamento_id=pgto.id;
   if found then
-    if anterior.provedor=p_provedor and anterior.referencia=ref then return false; end if;
+    if anterior.provedor=p_provedor and privado.ref_manual(anterior.referencia)=privado.ref_manual(ref) then return false; end if;
     raise exception 'Origem já registrada; não sobrescreva a evidência' using errcode='22023';
   end if;
-  insert into privado.pagamento_origem(pagamento_id,organizacao_id,unidade_id,provedor,referencia,associado_por)
-  values(pgto.id,venda.organizacao_id,venda.unidade_id,p_provedor,ref,(select auth.uid()));
+  if privado.conflito_origem_conhecida(pgto.id,venda.organizacao_id,venda.unidade_id,p_provedor,v_data_origem,v_familia,ref) then
+    raise exception 'Evidência corresponde a pagamento conhecido nesta loja/data/provedor. Confira uma referência distinta.' using errcode='22023';
+  end if;
+  if exists(select 1 from privado.pagamento_origem o where o.organizacao_id=venda.organizacao_id and o.unidade_id=venda.unidade_id and o.provedor=p_provedor and o.data_origem=v_data_origem and o.familia=v_familia and privado.ref_manual(o.referencia)=privado.ref_manual(ref)) then
+    raise exception 'Evidência já associada a outro pagamento nesta loja/data/provedor' using errcode='23505';
+  end if;
+  insert into privado.pagamento_origem(pagamento_id,organizacao_id,unidade_id,provedor,data_origem,familia,referencia,associado_por)
+  values(pgto.id,venda.organizacao_id,venda.unidade_id,p_provedor,v_data_origem,v_familia,ref,(select auth.uid()));
   insert into public.auditoria(usuario_id,unidade_id,organizacao_id,acao,alvo_tipo,alvo_id,depois,origem)
   values((select auth.uid()),venda.unidade_id,venda.organizacao_id,'pagamento.origem_associada','venda_pagamentos',pgto.id::text,jsonb_build_object('provedor',p_provedor,'referencia',ref),'aplicacao');
   return true;
@@ -320,6 +379,14 @@ begin
   -- Pagamentos: a mesma regra de packages/dominio/src/pagamento.ts
   tem_financeira := exists (select 1 from jsonb_array_elements(p_pagamentos) e
                            where jsonb_typeof(e) = 'object' and e ->> 'meio' in ('payjoy', 'aiva'));
+  -- Ordem estável das travas de evidência: duas vendas mistas não as pedem em ordem inversa.
+  for pagamento in select value from jsonb_array_elements(p_pagamentos)
+    where privado.meio_provedor(value->>'meio') is not null and privado.ref_manual(value->>'comprovante') is not null
+    order by privado.meio_provedor(value->>'meio'),privado.familia_manual(value->>'meio'),privado.ref_manual(value->>'comprovante')
+  loop
+    perform privado.travar_evidencia_manual(venda.organizacao_id,venda.unidade_id,privado.meio_provedor(pagamento->>'meio'),
+      (now() at time zone 'America/Sao_Paulo')::date,privado.familia_manual(pagamento->>'meio'),pagamento->>'comprovante');
+  end loop;
   for pagamento in select value from jsonb_array_elements(p_pagamentos) loop
     meio := pagamento ->> 'meio';
     if meio is null or not privado.meio_valido(meio) then
@@ -1096,6 +1163,7 @@ begin
       'pagamentos', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'venda_id', p.venda_id, 'venda_numero', p.venda_numero, 'concluida_em', p.concluida_em,
                                 'meio', p.meio, 'valor', p.valor_centavos, 'comprovante', p.comprovante, 'terminal', p.terminal, 'dinheiro', p.dinheiro,
                                 'liquidado_em', p.liquidado_em, 'valor_liquido', p.valor_liquido_centavos, 'referencia', p.referencia_conciliacao,
+                                'pode_associar_estorno', (p.situacao='estorno_pendente' and exists (select 1 from public.estornos_externos s where s.pagamento_id=p.id and s.venda_id=p.venda_id and s.situacao='pendente' and s.meio=p.meio)),
                                 'origem_associada', (select jsonb_build_object('provedor', o.provedor, 'referencia', o.referencia) from privado.pagamento_origem o where o.pagamento_id=p.id))
                               order by p.concluida_em, p.ordem)
                               from pags p where privado.meio_liquidavel(p.meio)), '[]'::jsonb)));
@@ -1113,6 +1181,10 @@ declare
   v_p public.venda_pagamentos;
   v_venda public.vendas;
   v_referencia text := regexp_replace(trim(coalesce(p_referencia, '')), '\s+', ' ', 'g');
+  origem privado.pagamento_origem;
+  provedor_efetivo text;
+  familia_efetiva text;
+  data_venda date;
 begin
   select * into v_p from public.venda_pagamentos p where p.id = p_pagamento for no key update;
   select * into v_venda from public.vendas v where v.id = v_p.venda_id;
@@ -1124,18 +1196,6 @@ begin
   end if;
   if length(v_referencia) not between 3 and 80 then
     raise exception 'Informe a referência do extrato (de 3 a 80 letras): NSU, código ou linha do extrato' using errcode = '22023';
-  end if;
-  if v_p.meio in ('cartao_indeterminado','pix_maquininha_indeterminado')
-     and not exists(select 1 from privado.pagamento_origem o where o.pagamento_id=v_p.id) then
-    raise exception 'Identifique a origem com evidência antes de conciliar' using errcode='22023';
-  end if;
-  -- Não reutilizar evidência de origem indeterminada, em nenhuma ordem; lotes legados conhecidos permanecem válidos.
-  perform pg_advisory_xact_lock(hashtextextended(v_venda.organizacao_id::text||'|'||v_venda.unidade_id::text||'|'||lower(v_referencia),0));
-  if exists(select 1 from public.venda_pagamentos p join public.vendas v on v.id=p.venda_id
-    where p.id<>v_p.id and v.organizacao_id=v_venda.organizacao_id and v.unidade_id=v_venda.unidade_id
-      and p.conciliado_em is not null and lower(p.referencia_conciliacao)=lower(v_referencia)
-      and (p.meio in ('cartao_indeterminado','pix_maquininha_indeterminado') or v_p.meio in ('cartao_indeterminado','pix_maquininha_indeterminado'))) then
-    raise exception 'Referência já conciliada nesta loja' using errcode='22023';
   end if;
   if p_valor_liquido is null or p_valor_liquido < 0 or p_valor_liquido > v_p.valor_centavos then
     raise exception 'Valor líquido entre zero e o valor do pagamento' using errcode = '22023';
@@ -1149,6 +1209,35 @@ begin
       return false;
     end if;
     raise exception 'Pagamento já conciliado: desfaça a conciliação antes de mudar' using errcode = 'OR030';
+  end if;
+  provedor_efetivo:=privado.provedor_efetivo_manual(v_p.id,v_venda.organizacao_id,v_venda.unidade_id,v_p.meio);
+  familia_efetiva:=coalesce(privado.familia_manual(v_p.meio),v_p.meio);
+  data_venda:=(v_venda.concluida_em at time zone 'America/Sao_Paulo')::date;
+  if v_p.meio in ('cartao_indeterminado','pix_maquininha_indeterminado') then
+    select * into origem from privado.pagamento_origem o where o.pagamento_id=v_p.id and o.organizacao_id=v_venda.organizacao_id and o.unidade_id=v_venda.unidade_id;
+    if origem.pagamento_id is null then raise exception 'Identifique a origem com evidência antes de conciliar' using errcode='22023'; end if;
+    perform privado.travar_evidencia_manual(origem.organizacao_id,origem.unidade_id,origem.provedor,origem.data_origem,origem.familia,origem.referencia);
+    if privado.conflito_origem_conhecida(v_p.id,origem.organizacao_id,origem.unidade_id,origem.provedor,origem.data_origem,origem.familia,origem.referencia) then
+      raise exception 'Evidência corresponde a pagamento conhecido nesta loja/data/provedor. Confira uma referência distinta.' using errcode='22023';
+    end if;
+  elsif provedor_efetivo is not null and privado.ref_manual(v_p.comprovante) is not null then
+    perform privado.travar_evidencia_manual(v_venda.organizacao_id,v_venda.unidade_id,provedor_efetivo,data_venda,familia_efetiva,v_p.comprovante);
+    if exists(select 1 from privado.pagamento_origem o join public.venda_pagamentos p on p.id=o.pagamento_id
+      where o.organizacao_id=v_venda.organizacao_id and o.unidade_id=v_venda.unidade_id and o.provedor=provedor_efetivo
+        and o.data_origem=data_venda and o.familia=familia_efetiva and privado.ref_manual(o.referencia)=privado.ref_manual(v_p.comprovante)
+        and p.conciliado_em is not null) then
+      raise exception 'Evidência já liquidada em outro pagamento; confira antes de conciliar' using errcode='22023';
+    end if;
+  end if;
+  -- Referência de liquidação não é NSU global; não bloquear outro provedor/família/dia legítimos.
+  perform pg_advisory_xact_lock(hashtextextended(concat_ws('|','liquidacao-manual',v_venda.organizacao_id,v_venda.unidade_id,provedor_efetivo,familia_efetiva,p_liquidado_em,privado.ref_manual(v_referencia)),0));
+  if exists(select 1 from public.venda_pagamentos p join public.vendas v on v.id=p.venda_id
+    where p.id<>v_p.id and v.organizacao_id=v_venda.organizacao_id and v.unidade_id=v_venda.unidade_id
+      and p.conciliado_em is not null and p.liquidado_em=p_liquidado_em and privado.ref_manual(p.referencia_conciliacao)=privado.ref_manual(v_referencia)
+      and privado.provedor_efetivo_manual(p.id,v.organizacao_id,v.unidade_id,p.meio)=provedor_efetivo
+      and coalesce(privado.familia_manual(p.meio),p.meio)=familia_efetiva
+      and (p.meio in ('cartao_indeterminado','pix_maquininha_indeterminado') or v_p.meio in ('cartao_indeterminado','pix_maquininha_indeterminado'))) then
+    raise exception 'Referência já conciliada neste provedor/loja/data' using errcode='22023';
   end if;
   perform set_config('ora.motivo', 'Conciliação manual com o extrato: ' || v_referencia, true);
   update public.venda_pagamentos p set liquidado_em = p_liquidado_em, valor_liquido_centavos = p_valor_liquido, referencia_conciliacao = v_referencia,
@@ -1280,5 +1369,319 @@ begin
       )
     )
   );
+end;
+$$;
+
+
+create or replace function public.extrato_importar(
+  p_unidade uuid, p_tipo text, p_fonte text, p_meios text[], p_arquivo text, p_impressao text, p_linhas jsonb, p_mapeamento jsonb
+)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  usuario uuid := (select auth.uid());
+  organizacao uuid;
+  v_fonte text := regexp_replace(btrim(coalesce(p_fonte, '')), '\s+', ' ', 'g');
+  v_arquivo text := left(btrim(coalesce(p_arquivo, '')), 200);
+  v_meios text[] := (select array_agg(distinct m order by m) from unnest(p_meios) m);
+  existente public.extratos;
+  v_extrato public.extratos;
+  invalidas int;
+begin
+  if p_unidade is null then
+    select u.organizacao_id into organizacao from public.unidades u where u.id = (select public.unidade_atual());
+  else
+    select u.organizacao_id into organizacao from public.unidades u where u.id = p_unidade;
+  end if;
+  if usuario is null or organizacao is null or not (select privado.extrato_e_meu(organizacao, p_unidade)) then
+    raise exception 'Sem permissão para conciliar pagamentos aqui' using errcode = '42501';
+  end if;
+  if p_tipo is null or p_tipo not in ('maquininha', 'banco') or length(v_fonte) not between 2 and 80
+     or length(v_arquivo) = 0 or coalesce(p_impressao, '') !~ '^[0-9a-f]{64}$' then
+    raise exception 'Extrato inválido' using errcode = '22023';
+  end if;
+  -- Os meios que o extrato cobre: cartão e Pix (os que se conciliam), ao menos um.
+  if v_meios is null or exists (select 1 from unnest(v_meios) m where m is null or m in ('cartao_indeterminado','pix_maquininha_indeterminado') or not privado.meio_liquidavel(m)) then
+    raise exception 'Escolha os meios de pagamento do extrato: Pix ou cartão' using errcode = '22023';
+  end if;
+  if p_linhas is null or jsonb_typeof(p_linhas) <> 'array' or jsonb_array_length(p_linhas) not between 1 and 5000 then
+    raise exception 'O extrato leva de 1 a 5.000 linhas' using errcode = '22023';
+  end if;
+  -- O mesmo arquivo (a mesma impressão digital) devolve o mesmo extrato.
+  perform pg_advisory_xact_lock(privado.trava_da_chave('extratos', organizacao, p_impressao));
+  select * into existente from public.extratos e where e.organizacao_id = organizacao and e.impressao = p_impressao;
+  if found then
+    if existente.unidade_id is distinct from p_unidade then
+      raise exception 'Este arquivo já foi importado em outro lugar (outra loja ou a rede)' using errcode = '22023';
+    end if;
+    return jsonb_build_object('extrato', existente.id, 'numero', existente.numero, 'linhas', existente.linhas, 'repetido', true);
+  end if;
+  -- Cada linha: número, data, valor com sinal (diferente de zero) e os opcionais no formato.
+  select count(*) into invalidas
+  from jsonb_array_elements(p_linhas) l
+  where jsonb_typeof(l) <> 'object'
+     or coalesce(l ->> 'numero', '') !~ '^[1-9][0-9]{0,5}$'
+     or coalesce(l ->> 'data', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+     or coalesce(l ->> 'valor', '') !~ '^-?[1-9][0-9]{0,11}$'
+     or (l ? 'taxa' and l ->> 'taxa' is not null and l ->> 'taxa' !~ '^[0-9]{1,12}$')
+     or (l ? 'liquido' and l ->> 'liquido' is not null and l ->> 'liquido' !~ '^-?[0-9]{1,12}$')
+     or (l ? 'data_liquidacao' and l ->> 'data_liquidacao' is not null and l ->> 'data_liquidacao' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+     or length(coalesce(l ->> 'referencia', '')) > 80 or length(coalesce(l ->> 'terminal', '')) > 40
+     or length(coalesce(l ->> 'descricao', '')) > 200;
+  if invalidas > 0 then
+    raise exception 'Linha do extrato fora do formato' using errcode = '22023';
+  end if;
+  if (select count(distinct (l ->> 'numero')::int) from jsonb_array_elements(p_linhas) l) <> jsonb_array_length(p_linhas) then
+    raise exception 'Linha repetida no extrato' using errcode = '22023';
+  end if;
+  perform set_config('ora.motivo', 'Extrato importado: ' || v_fonte, true);
+  insert into public.extratos (organizacao_id, unidade_id, tipo, fonte, meios, arquivo, impressao, periodo_inicio, periodo_fim, linhas,
+    mapeamento, importado_por)
+  select organizacao, p_unidade, p_tipo, v_fonte, v_meios, v_arquivo, p_impressao, min((l ->> 'data')::date), max((l ->> 'data')::date),
+    jsonb_array_length(p_linhas), case when jsonb_typeof(p_mapeamento) = 'object' then p_mapeamento else '{}'::jsonb end, usuario
+  from jsonb_array_elements(p_linhas) l
+  returning * into v_extrato;
+  insert into public.extrato_linhas (extrato_id, organizacao_id, numero, data, valor_centavos, taxa_centavos, liquido_centavos,
+    data_liquidacao, referencia, terminal, descricao)
+  select v_extrato.id, organizacao, (l ->> 'numero')::int, (l ->> 'data')::date, (l ->> 'valor')::bigint,
+    nullif(l ->> 'taxa', '')::bigint, nullif(l ->> 'liquido', '')::bigint, nullif(l ->> 'data_liquidacao', '')::date,
+    nullif(btrim(regexp_replace(coalesce(l ->> 'referencia', ''), '\s+', ' ', 'g')), ''),
+    nullif(btrim(regexp_replace(coalesce(l ->> 'terminal', ''), '\s+', ' ', 'g')), ''),
+    nullif(btrim(regexp_replace(coalesce(l ->> 'descricao', ''), '\s+', ' ', 'g')), '')
+  from jsonb_array_elements(p_linhas) l;
+  return jsonb_build_object('extrato', v_extrato.id, 'numero', v_extrato.numero, 'linhas', v_extrato.linhas, 'repetido', false);
+exception when invalid_datetime_format or datetime_field_overflow then
+  raise exception 'Data fora do calendário no extrato' using errcode = '22023';
+end;
+$$;
+
+create or replace function public.extrato_sugestoes(p_extrato uuid)
+returns table (linha_id uuid, pagamento_id uuid, venda_numero bigint, meio text, valor_centavos bigint, concluida_em timestamptz,
+  loja text, terminal text, pela_referencia boolean)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  e public.extratos;
+begin
+  select * into e from public.extratos x where x.id = p_extrato;
+  if not found or not (select privado.extrato_e_meu(e.organizacao_id, e.unidade_id)) then
+    raise exception 'Extrato não encontrado para você' using errcode = '42501';
+  end if;
+  return query
+  select l.id, p.id, v.numero, p.meio, p.valor_centavos, v.concluida_em, u.nome, t.identificador,
+    (l.referencia is not null and p.comprovante is not null and l.referencia = btrim(p.comprovante))
+  from public.extrato_linhas l
+  join public.venda_pagamentos p on p.valor_centavos = l.valor_centavos
+  join public.vendas v on v.id = p.venda_id
+  join public.unidades u on u.id = v.unidade_id
+  left join public.terminais t on t.id = p.terminal_id
+  where l.extrato_id = e.id and l.situacao = 'pendente' and l.valor_centavos > 0
+    and v.organizacao_id = e.organizacao_id and (e.unidade_id is null or v.unidade_id = e.unidade_id)
+    and v.unidade_id in (select privado.unidades_com_permissao('pagamento.conciliar'))
+    and privado.meio_do_extrato_manual(p.id,v.organizacao_id,v.unidade_id,p.meio,e.meios) and p.situacao = 'confirmado' and p.conciliado_em is null
+    and v.situacao = 'concluida'
+    and (v.concluida_em at time zone 'America/Sao_Paulo')::date between l.data - 1 and l.data + 1
+    and (l.terminal is null or t.identificador is null or t.identificador = l.terminal)
+    and not exists (select 1 from public.extrato_linhas o where o.pagamento_id = p.id and o.situacao = 'conciliada')
+  order by l.numero, (l.referencia is not null and p.comprovante is not null and l.referencia = btrim(p.comprovante)) desc, v.concluida_em;
+end;
+$$;
+
+create or replace function public.extrato_conciliar(p_linha uuid, p_pagamento uuid)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  l public.extrato_linhas;
+  e public.extratos;
+  v_venda public.vendas;
+  v_pagamento public.venda_pagamentos;
+  v_data date;
+  v_liquido bigint;
+begin
+  select * into l from public.extrato_linhas x where x.id = p_linha for update;
+  select * into e from public.extratos x where x.id = l.extrato_id;
+  if l.id is null or not (select privado.extrato_e_meu(e.organizacao_id, e.unidade_id)) then
+    raise exception 'Linha do extrato não encontrada para você' using errcode = '42501';
+  end if;
+  select * into v_pagamento from public.venda_pagamentos p where p.id = p_pagamento;
+  select * into v_venda from public.vendas v where v.id = v_pagamento.venda_id;
+  if v_pagamento.id is null or v_venda.organizacao_id <> e.organizacao_id or (e.unidade_id is not null and v_venda.unidade_id <> e.unidade_id)
+     or not (select public.tem_permissao('pagamento.conciliar', v_venda.unidade_id)) then
+    raise exception 'Pagamento não encontrado para você' using errcode = '42501';
+  end if;
+  if l.situacao = 'conciliada' and l.pagamento_id = p_pagamento then
+    return jsonb_build_object('conciliada', true, 'repetida', true);
+  end if;
+  -- AUD-c: a linha que é o recebimento de um repasse não concilia uma venda (a mesma trava de casar o repasse).
+  if l.situacao = 'repasse' or exists (select 1 from public.marketplace_repasses r where r.linha_id = l.id) then
+    raise exception 'Esta linha é o recebimento de um repasse de marketplace: desfaça o repasse antes' using errcode = 'OR046';
+  end if;
+  -- FIN-006a: a linha que é o depósito de uma maquininha também já tem o uso dela.
+  if l.situacao = 'deposito' then
+    raise exception 'Esta linha é o depósito de uma maquininha: desfaça o depósito antes' using errcode = 'OR046';
+  end if;
+  if l.situacao <> 'pendente' then
+    raise exception 'Esta linha do extrato já foi decidida: desfaça antes' using errcode = '22023';
+  end if;
+  if not (privado.meio_do_extrato_manual(v_pagamento.id,v_venda.organizacao_id,v_venda.unidade_id,v_pagamento.meio,e.meios)) then
+    raise exception 'Este pagamento não é de um meio deste extrato' using errcode = '22023';
+  end if;
+  if l.valor_centavos <> v_pagamento.valor_centavos then
+    raise exception 'O valor da linha não é o do pagamento' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.extrato_linhas o where o.pagamento_id = p_pagamento and o.situacao = 'conciliada' and o.id <> l.id) then
+    raise exception 'Este pagamento já está conciliado com outra linha de extrato' using errcode = '22023';
+  end if;
+  -- A data em que o dinheiro caiu: a do repasse (ou a da linha), nunca antes do dia da venda.
+  v_data := greatest(coalesce(l.data_liquidacao, l.data), (v_venda.concluida_em at time zone 'America/Sao_Paulo')::date);
+  if v_data > (now() at time zone 'America/Sao_Paulo')::date then
+    raise exception 'O dinheiro desta linha ainda não caiu: concilie no dia do repasse' using errcode = '22023';
+  end if;
+  v_liquido := coalesce(l.liquido_centavos, l.valor_centavos - coalesce(l.taxa_centavos, 0));
+  -- A conciliação de sempre (L7a), com a referência (a da linha, ou o número do extrato e da linha), o líquido e a data.
+  perform public.pagamento_conciliar(p_pagamento,
+    case when length(l.referencia) >= 3 then l.referencia else format('Extrato %s, linha %s', e.numero, l.numero) end, v_liquido, v_data);
+  update public.extrato_linhas x set situacao = 'conciliada', pagamento_id = p_pagamento, decidida_por = (select auth.uid()), decidida_em = now()
+  where x.id = l.id;
+  return jsonb_build_object('conciliada', true, 'repetida', false);
+end;
+$$;
+
+create or replace function public.extrato_sugestoes_de_estorno(p_extrato uuid)
+returns table (linha_id uuid, estorno_id uuid, estorno_numero bigint, venda_id uuid, venda_numero bigint, meio text, valor_centavos bigint,
+  situacao text, solicitado_em timestamptz, confirmado_em timestamptz, comprovante text, loja text, de_devolucao boolean,
+  pela_referencia boolean, pode_confirmar boolean, na_loja_do_turno boolean)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  e public.extratos;
+  v_atual uuid := (select public.unidade_atual());
+begin
+  select * into e from public.extratos x where x.id = p_extrato;
+  if not found or not (select privado.extrato_e_meu(e.organizacao_id, e.unidade_id)) then
+    raise exception 'Extrato não encontrado para você' using errcode = '42501';
+  end if;
+  return query
+  select l.id, s.id, s.numero, v.id, v.numero, s.meio, s.valor_centavos, s.situacao, s.solicitado_em, s.confirmado_em, s.comprovante, u.nome,
+    s.devolucao_id is not null,
+    (l.referencia is not null and s.comprovante is not null and l.referencia = btrim(s.comprovante)),
+    -- Confirmar o estorno pendente é da gerência da loja da venda (venda.cancelar), na loja do turno.
+    (select public.tem_permissao('venda.cancelar', s.unidade_id)),
+    s.unidade_id is not distinct from v_atual
+  from public.extrato_linhas l
+  join public.estornos_externos s on s.valor_centavos = -l.valor_centavos
+  join public.vendas v on v.id = s.venda_id
+  join public.unidades u on u.id = s.unidade_id
+  where l.extrato_id = e.id and l.situacao = 'pendente' and l.valor_centavos < 0
+    and s.organizacao_id = e.organizacao_id and (e.unidade_id is null or s.unidade_id = e.unidade_id)
+    and s.unidade_id in (select privado.unidades_com_permissao('pagamento.conciliar'))
+    and privado.meio_do_extrato_manual(s.pagamento_id,s.organizacao_id,s.unidade_id,s.meio,e.meios)
+    and l.data <= (now() at time zone 'America/Sao_Paulo')::date
+    and l.data >= (v.concluida_em at time zone 'America/Sao_Paulo')::date
+    and l.data between (s.solicitado_em at time zone 'America/Sao_Paulo')::date - 60 and (s.solicitado_em at time zone 'America/Sao_Paulo')::date + 60
+    and not exists (select 1 from public.extrato_linhas o where o.estorno_id = s.id)
+  order by l.numero, (l.referencia is not null and s.comprovante is not null and l.referencia = btrim(s.comprovante)) desc,
+    abs(l.data - (s.solicitado_em at time zone 'America/Sao_Paulo')::date), s.numero;
+end;
+$$;
+
+create or replace function public.extrato_casar_estorno(p_linha uuid, p_estorno uuid, p_chargeback boolean)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  l public.extrato_linhas;
+  e public.extratos;
+  s public.estornos_externos;
+  v public.vendas;
+  v_chargeback boolean := coalesce(p_chargeback, false);
+  v_confirmou boolean := false;
+  v_codigo text;
+begin
+  -- A trava da linha vem primeiro (a ordem dos extratos).
+  select * into l from public.extrato_linhas x where x.id = p_linha for update;
+  select * into e from public.extratos x where x.id = l.extrato_id;
+  if l.id is null or not (select privado.extrato_e_meu(e.organizacao_id, e.unidade_id)) then
+    raise exception 'Linha do extrato não encontrada para você' using errcode = '42501';
+  end if;
+  select * into s from public.estornos_externos x where x.id = p_estorno;
+  if s.id is null or s.organizacao_id <> e.organizacao_id or (e.unidade_id is not null and s.unidade_id <> e.unidade_id)
+     or not (select public.tem_permissao('pagamento.conciliar', s.unidade_id)) then
+    raise exception 'Estorno não encontrado para você' using errcode = '42501';
+  end if;
+  select * into v from public.vendas x where x.id = s.venda_id;
+  -- O mesmo pedido de novo devolve o que já estava gravado.
+  if l.situacao = 'estorno' and l.estorno_id = s.id then
+    return jsonb_build_object('ligada', true, 'repetida', true, 'confirmou', l.confirmou_o_estorno, 'chargeback', l.chargeback, 'estorno', s.numero, 'venda', v.numero);
+  end if;
+  if l.situacao <> 'pendente' then
+    raise exception 'Esta linha do extrato já foi decidida: desfaça antes' using errcode = '22023';
+  end if;
+  if l.valor_centavos >= 0 then
+    raise exception 'Só um débito do extrato é o estorno de uma venda' using errcode = '22023';
+  end if;
+  if s.meio in ('cartao_indeterminado','pix_maquininha_indeterminado') then
+    perform privado.travar_evidencia_manual(o.organizacao_id,o.unidade_id,o.provedor,o.data_origem,o.familia,o.referencia)
+      from privado.pagamento_origem o where o.pagamento_id=s.pagamento_id and o.organizacao_id=s.organizacao_id and o.unidade_id=s.unidade_id;
+  end if;
+  if not (privado.meio_do_extrato_manual(s.pagamento_id,s.organizacao_id,s.unidade_id,s.meio,e.meios)) then
+    raise exception 'O meio do estorno não é deste extrato' using errcode = '22023';
+  end if;
+  if s.valor_centavos <> -l.valor_centavos then
+    raise exception 'O débito não tem o valor do estorno' using errcode = '22023';
+  end if;
+  if l.data > (now() at time zone 'America/Sao_Paulo')::date then
+    raise exception 'O débito desta linha ainda não aconteceu: ligue no dia dele' using errcode = '22023';
+  end if;
+  if l.data < (v.concluida_em at time zone 'America/Sao_Paulo')::date then
+    raise exception 'O débito é de antes da venda: não é o estorno dela' using errcode = '22023';
+  end if;
+  -- Depois da linha, a venda e o estorno (a ordem de public.confirmar_estorno_externo); o estorno é relido com a trava.
+  perform 1 from public.vendas x where x.id = s.venda_id for update;
+  select * into s from public.estornos_externos x where x.id = p_estorno for update;
+  if exists (select 1 from public.extrato_linhas o where o.estorno_id = s.id and o.id <> l.id) then
+    raise exception 'Este estorno já tem o débito dele em outra linha de extrato' using errcode = '22023';
+  end if;
+  if s.situacao = 'pendente' then
+    -- Confirmar continua sendo da gerência da loja da venda, na loja do turno: a função de sempre confere de novo.
+    if not (select public.tem_permissao('venda.cancelar', s.unidade_id)) then
+      raise exception 'Confirmar o estorno é da gerência da loja da venda' using errcode = '42501';
+    end if;
+    if s.unidade_id is distinct from (select public.unidade_atual()) then
+      raise exception 'Para confirmar o estorno, entre na loja da venda' using errcode = '22023';
+    end if;
+    v_codigo := case when length(l.referencia) between 4 and 60 then l.referencia else format('EXTRATO-%s-L%s', e.numero, l.numero) end;
+    -- A marca de chargeback fica só na linha (onde pode ser corrigida); a observação do estorno, que é fixa, não a repete.
+    perform public.confirmar_estorno_externo(s.id, v_codigo,
+      left(format('Confirmado pelo débito do extrato nº %s (%s), linha %s, de %s', e.numero, e.fonte, l.numero, to_char(l.data, 'DD/MM/YYYY')), 500));
+    v_confirmou := true;
+  end if;
+  perform set_config('ora.motivo', format('Débito do extrato ligado ao estorno nº %s da venda nº %s%s%s', s.numero, v.numero,
+    case when v_confirmou then ' (o débito confirmou o estorno)' else ' (o estorno já estava confirmado)' end,
+    case when v_chargeback then '; chargeback' else '' end), true);
+  update public.extrato_linhas x
+  set situacao = 'estorno', estorno_id = s.id, confirmou_o_estorno = v_confirmou, chargeback = v_chargeback,
+      decidida_por = (select auth.uid()), decidida_em = now()
+  where x.id = l.id;
+  return jsonb_build_object('ligada', true, 'repetida', false, 'confirmou', v_confirmou, 'chargeback', v_chargeback, 'estorno', s.numero, 'venda', v.numero);
 end;
 $$;

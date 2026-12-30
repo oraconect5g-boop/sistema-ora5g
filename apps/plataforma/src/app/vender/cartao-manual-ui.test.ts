@@ -72,5 +72,5 @@ it("Pix máquina permite origem indeterminada ou Mercado Pago; Pix direto separa
   expect(html).not.toContain("pagamento_1_terminal");
   const direto=tela({},false,{...pix,meio:"pix_direto",nome:"Pix direto"});
   expect(direto).toContain('name="pagamento_1_meio" value="pix_direto"');
-  expect(direto).not.toContain('aria-label="Maquininha"');
+  expect(direto).not.toContain('aria-label="Origem (se conhecida)"');
 });

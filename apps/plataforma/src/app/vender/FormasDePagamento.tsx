@@ -102,7 +102,7 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
             </label>
             {manual && (
               <label className="text-xs font-medium">Origem (se conhecida)
-                <select aria-label="Maquininha" value={provedor} onChange={(e) => (ehProvedorManual(e.target.value) || e.target.value === "indeterminada") && mudar(l.chave, {
+                <select aria-label="Origem (se conhecida)" value={provedor} onChange={(e) => (ehProvedorManual(e.target.value) || e.target.value === "indeterminada") && mudar(l.chave, {
                   provedor: e.target.value, terminal: "", ...(modalidade ? { bandeira: undefined, parcelas: "1", totalNaMaquininha: "" } : {}),
                 })} className={campo}>
                   <option value="indeterminada">Origem não identificada</option>
