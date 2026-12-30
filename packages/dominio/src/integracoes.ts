@@ -40,7 +40,7 @@ export const INTEGRACOES_DA_MATRIZ: readonly ItemDaCentral[] = [
     documentacao: "https://docs.nogle.tech/", quemFornece: "A Nogle (chaves, respostas, linha de teste e a fonte das comissões), pelo proprietário",
   },
   {
-    id: "fiscal", nome: "Emissor fiscal (NFC-e, NF-e, NFS-e)", origem: "matriz",
+    id: "fiscal", nome: "Emissor fiscal de mercadorias (Base ERP)", origem: "matriz",
     variaveis: ["FISCAL_PROVIDER", "FISCAL_API_BASE_URL", "FISCAL_API_TOKEN", "FISCAL_ENVIRONMENT"], opcionais: [],
     documentacao: "", quemFornece: "O Dono providencia os acessos. O contador orienta a parametrização técnica.",
   },

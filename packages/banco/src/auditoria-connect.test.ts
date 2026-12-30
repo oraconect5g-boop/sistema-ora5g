@@ -256,11 +256,17 @@ describe("AUD-f — o cadastro do cliente na Nogle para preencher (parte B)", ()
     expect(await ler(await usuario(ids.vendedorAB), id, CPF)).toBeNull(); // outra sessão da mesma pessoa
     expect(await ler(await usuario(ids.vendedorA), id, CPF)).toBeNull(); // outra pessoa
     expect(await valor<number>(s, "select count(*)::int as v from public.connect_consultas where id = $1", [id])).toBe(0);
-    // Outra loja na mesma sessão: nada; de volta à loja do pedido, a resposta.
-    await comoUsuario(db, s, () => db.query("select public.selecionar_unidade($1)", [ids.lojaB]));
-    expect(await ler(s, id, CPF)).toBeNull();
-    await comoUsuario(db, s, () => db.query("select public.selecionar_unidade($1)", [ids.lojaA]));
+    // J01: o vendedor não troca unilateralmente; sua resposta mantém a loja original.
+    expect(await valor<boolean>(s, "select public.selecionar_unidade($1) as v", [ids.lojaB])).toBe(false);
     expect(await ler(s, id, CPF)).toEqual(respondida);
+    // Para o Dono, a troca legítima na mesma sessão continua preservando o isolamento da resposta.
+    const dono = await usuario(ids.dono);
+    const outra = await pedir(dono, CPF);
+    expect(await ler(dono, outra, CPF)).toEqual({ situacao: "na_fila", mensagem: null, resposta: null });
+    expect(await valor<boolean>(dono, "select public.selecionar_unidade($1) as v", [ids.lojaB])).toBe(true);
+    expect(await ler(dono, outra, CPF)).toBeNull();
+    expect(await valor<boolean>(dono, "select public.selecionar_unidade($1) as v", [ids.lojaA])).toBe(true);
+    expect(await ler(dono, outra, CPF)).toEqual({ situacao: "na_fila", mensagem: null, resposta: null });
     // Depois de 15 minutos, nada (mesmo antes da limpeza do worker).
     await db.query("update public.connect_consultas set pedida_em = now() - interval '16 minutes' where id = $1", [id]);
     expect(await ler(s, id, CPF)).toBeNull();

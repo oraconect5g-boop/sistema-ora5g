@@ -1,0 +1,31 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { lerEntrada } from "../../lib/equipe/entrada";
+import { registrarEntradaOperacional } from "./acoes";
+import { EntradaOperacional } from "./EntradaOperacional";
+import { renderToStaticMarkup } from "react-dom/server";
+const LOJA="00000000-0000-4000-8000-0000000000cc";
+const OUTRA="00000000-0000-4000-8000-0000000000dd";
+const c=vi.hoisted(()=>({rpc:vi.fn(),unidade:"",resposta:{} as unknown}));
+vi.mock("next/navigation",()=>({redirect:(url:string)=>{throw new Error(url);}}));
+vi.mock("../../lib/acesso/sessao",()=>({obterSessao:async()=>({supabase:{rpc:c.rpc},situacao:{unidade_id:c.unidade}})}));
+beforeEach(()=>{c.unidade=LOJA;c.rpc.mockReset();c.rpc.mockResolvedValue({data:{estado:"registrada",registrada_em:"2026-12-30T13:00:00Z"},error:null});});
+const form=(...unidades:string[])=>{const d=new FormData(); unidades.forEach(u=>d.append("unidade_esperada",u));return d;};
+it("formulário explícito: rejeita loja trocada, ausente e duplicada antes da RPC",async()=>{
+  for(const dados of [form(),form(OUTRA),form(LOJA,LOJA)]) await expect(registrarEntradaOperacional(dados)).rejects.toThrow("/inicio?entrada=recusada");
+  expect(c.rpc).not.toHaveBeenCalled();
+  await expect(registrarEntradaOperacional(form(LOJA))).rejects.toThrow("/inicio");
+  expect(c.rpc).toHaveBeenCalledExactlyOnceWith("entrada_operacional_registrar",{p_unidade_esperada:LOJA});
+  c.rpc.mockResolvedValue({data:{estado:"registrada"},error:null});
+  await expect(registrarEntradaOperacional(form(LOJA))).rejects.toThrow("/inicio?entrada=recusada");
+});
+it("leitura inválida falha fechada, entrada registrada não tem botão, nova sessão oferece botão sem marca automática",()=>{
+  expect(lerEntrada({estado:"registrada",registrada_em:"não é data"})).toBeNull();
+  const html=(entrada:ReturnType<typeof lerEntrada>)=>renderToStaticMarkup(EntradaOperacional({unidade:LOJA,entrada,recusada:false}));
+  expect(html({estado:"sem_entrada"})).toContain("Registrar minha entrada");
+  expect(html({estado:"registrada",registrada_em:"2026-12-30T13:00:00Z"})).toContain("Entrada registrada em");
+  expect(html({estado:"registrada",registrada_em:"2026-12-30T13:00:00Z"})).not.toContain("Registrar minha entrada");
+  expect(html(null)).not.toContain("Registrar minha entrada");
+  expect(html({estado:"outra_loja"})).toContain("não será alterada");
+  expect(html({estado:"sem_entrada"})).toContain("Não é ponto eletrônico");
+  expect(c.rpc).not.toHaveBeenCalled();
+});

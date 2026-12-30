@@ -38,8 +38,10 @@ const OPERACOES: Record<string, string> = {
   criado: "criado", alterado: "alterado", removido: "removido", encerrado: "encerrado", bloqueado: "bloqueado", desbloqueado: "desbloqueado",
 };
 const ESPECIAIS: Record<string, string> = {
+  "equipe.entrada_operacional": "Entrada operacional registrada",
   "sessao.unidade_selecionada": "Escolheu a loja do turno",
   "sessao.unidade_negada": "Tentou entrar numa loja sem acesso",
+  "sessao.troca_vendedor_negada": "Tentou mudar a loja do vendedor durante a sessão sem nova alocação",
   "sessao.fora_do_turno": "Tentou usar uma sessão fora do turno",
   "sessao.de_outro_usuario": "Tentou usar a sessão de outra pessoa",
   "estoque.item_conferido": "Conferiu um aparelho ou chip",
@@ -60,6 +62,7 @@ const ESPECIAIS: Record<string, string> = {
   "pagamento.origem_associada": "Registrou origem informada após conferência",
   "venda.preco_item_alterado": "Alterou o preço cobrado do item no balcão",
   "nota.dados_para_emitir": "Abriu os dados para emitir a nota",
+  "notas_pdf.conferida": "Conferiu o PDF vigente e o destinatário",
   "notas_pedidos.destinatario_conferido": "Confirmou o destinatário da nota",
   "connect.definir_condicao": "Definiu a condição comercial de um plano da Ora Connect",
   "connect.pix_mensal_pedir": "Solicitou autorização mensal do Pix Automático da Ora Connect",
@@ -88,7 +91,7 @@ const ESPECIAIS: Record<string, string> = {
 // O alvo gravado à mão (singular ou outro nome) e as tabelas que não estão em ASSUNTOS.
 const ALVOS: Record<string, string> = {
   mdm_ativo: "Patrimônio corporativo MDM",
-  cliente: "Cliente", unidade: "Loja", nota: "Nota", ordem_servico: "Ordem de serviço", sessao: "Sessão", "storage.objects": "Foto",
+  entrada_operacional: "Entrada operacional", cliente: "Cliente", unidade: "Loja", nota: "Nota", ordem_servico: "Ordem de serviço", sessao: "Sessão", "storage.objects": "Foto",
   ia_ajustes: "Ajustes da IA", ia_base_versoes: "Base de conhecimento da IA", ia_pedidos: "Pedido à IA", ia_rascunhos: "Rascunho da IA",
   connect_condicoes_comerciais: "Condição comercial de plano da Ora Connect",
   connect_pix_mensal: "Pix Automático mensal da Ora Connect",
@@ -98,6 +101,7 @@ const ALVOS: Record<string, string> = {
 };
 // Quem gravou: o gatilho diz "aplicacao" (uma pessoa no sistema), "api:<papel>" ou "banco:<usuário do banco>"; as funções, o nome dela.
 const ORIGENS: Record<string, string> = {
+  nota_conferir_pdf: "na conferência humana do PDF",
   mdm_registrar_ativo: "no cadastro patrimonial MDM",
   aplicacao: "pelo sistema", worker: "pela rotina do servidor", selecionar_unidade: "ao escolher a loja",
   conferir_item: "na conferência do estoque", liberar_reserva: "ao liberar a reserva",
@@ -125,16 +129,19 @@ export function nomeDaOrigem(origem: string): string {
 }
 
 /** Tentativas negadas e bloqueios aparecem destacados. */
-export const acaoDeAlerta = (acao: string) => /^sessao\.(unidade_negada|fora_do_turno|de_outro_usuario)$|\.bloqueado$|^vinculos\.encerrado$/.test(acao);
+export const acaoDeAlerta = (acao: string) => /^sessao\.(unidade_negada|troca_vendedor_negada|fora_do_turno|de_outro_usuario)$|\.bloqueado$|^vinculos\.encerrado$/.test(acao);
 
 /** Filtros de seleção operacional: nunca equivalem a marcação de jornada. */
 export const ACAO_SELECAO_DA_LOJA = "sessao.unidade_selecionada";
-export const ACESSOS_DA_AUDITORIA = { selecoes: "Seleções da loja", primeiras: "Seleções sem unidade anterior registrada" } as const;
+export const ACAO_ENTRADA_OPERACIONAL = "equipe.entrada_operacional";
+export const ACESSOS_DA_AUDITORIA = { entradas: "Entradas operacionais", selecoes: "Seleções da loja", primeiras: "Seleções sem unidade anterior registrada" } as const;
 export type AcessosDaAuditoria = keyof typeof ACESSOS_DA_AUDITORIA;
 export const acessosDaAuditoria = (valor: string | null | undefined): AcessosDaAuditoria | null =>
-  valor === "selecoes" || valor === "primeiras" ? valor : null;
+  valor === "entradas" || valor === "selecoes" || valor === "primeiras" ? valor : null;
 export const NOTA_DOS_ACESSOS = "Horário registrado pelo sistema ao selecionar a loja. Uma nova sessão ou seleções concorrentes podem gerar mais de um registro sem unidade anterior. Não é marcação de ponto nem de jornada.";
 
 export const PERIODOS_DA_AUDITORIA = { hoje: { rotulo: "Hoje", dias: 0 }, "7": { rotulo: "7 dias", dias: 6 }, "30": { rotulo: "30 dias", dias: 29 } } as const;
 // A ordem na tela: Object.keys poria "7" e "30" antes de "hoje" (chaves que parecem número vêm primeiro).
 export const ORDEM_DOS_PERIODOS_DA_AUDITORIA: readonly (keyof typeof PERIODOS_DA_AUDITORIA)[] = ["hoje", "7", "30"];
+
+export const NOTA_DAS_ENTRADAS = "Entrada solicitada pelo próprio vendedor nesta loja, uma por sessão. Nova sessão pode gerar outra entrada. Não comprova jornada, presença física, saída ou pausa.";

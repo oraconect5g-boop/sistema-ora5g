@@ -3124,6 +3124,7 @@ export type Database = {
           sessao_id: string
           trocado_em: string
           unidade_atual_id: string
+          unidade_vendedor_do_turno: string | null
           usuario_id: string
         }
         ComputedFields: never
@@ -3132,6 +3133,7 @@ export type Database = {
           sessao_id: string
           trocado_em?: string
           unidade_atual_id: string
+          unidade_vendedor_do_turno?: string | null
           usuario_id: string
         }
         Update: {
@@ -3139,6 +3141,7 @@ export type Database = {
           sessao_id?: string
           trocado_em?: string
           unidade_atual_id?: string
+          unidade_vendedor_do_turno?: string | null
           usuario_id?: string
         }
         Relationships: [
@@ -6480,6 +6483,49 @@ export type Database = {
           },
         ]
       }
+      notas_pdf_conferencias: {
+        Row: {
+          id: string
+          organizacao_id: string
+          unidade_id: string
+          pedido_id: string
+          documento_id: string
+          cliente_id: string
+          revisao: number
+          sha256: string
+          chave_acesso: string
+          conferido_por: string
+          conferido_em: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          organizacao_id: string
+          unidade_id: string
+          pedido_id: string
+          documento_id: string
+          cliente_id: string
+          revisao: number
+          sha256: string
+          chave_acesso: string
+          conferido_por: string
+          conferido_em?: string
+        }
+        Update: {
+          id?: string
+          organizacao_id?: string
+          unidade_id?: string
+          pedido_id?: string
+          documento_id?: string
+          cliente_id?: string
+          revisao?: number
+          sha256?: string
+          chave_acesso?: string
+          conferido_por?: string
+          conferido_em?: string
+        }
+        Relationships: []
+      }
       notas_pedidos: {
         Row: {
           aprovado_em: string | null
@@ -6494,6 +6540,7 @@ export type Database = {
           cliente_id: string | null
           cliente_origem: string | null
           complemento_atomico: boolean
+          conferencia_pdf_revisao: number
           criado_em: string
           destinatario_mascarado: string | null
           destinatario_nome: string | null
@@ -6532,6 +6579,7 @@ export type Database = {
           cliente_id?: string | null
           cliente_origem?: string | null
           complemento_atomico?: boolean
+          conferencia_pdf_revisao?: number
           criado_em?: string
           destinatario_mascarado?: string | null
           destinatario_nome?: string | null
@@ -6569,6 +6617,7 @@ export type Database = {
           cliente_id?: string | null
           cliente_origem?: string | null
           complemento_atomico?: boolean
+          conferencia_pdf_revisao?: number
           criado_em?: string
           destinatario_mascarado?: string | null
           destinatario_nome?: string | null
@@ -7080,6 +7129,9 @@ export type Database = {
         Row: {
           bytes: number
           caminho: string
+          lado: string | null
+          fase: string | null
+          custodia_evento_id: number | null
           enviada_em: string
           enviada_por: string
           id: string
@@ -7092,6 +7144,9 @@ export type Database = {
         Insert: {
           bytes: number
           caminho: string
+          lado?: string | null
+          fase?: string | null
+          custodia_evento_id?: number | null
           enviada_em?: string
           enviada_por: string
           id?: string
@@ -7103,6 +7158,9 @@ export type Database = {
         Update: {
           bytes?: number
           caminho?: string
+          lado?: string | null
+          fase?: string | null
+          custodia_evento_id?: number | null
           enviada_em?: string
           enviada_por?: string
           id?: string
@@ -9564,6 +9622,7 @@ export type Database = {
           cliente_id: string
           destino_mascarado: string
           documento_id: string
+          conferencia_pdf_id: string | null
           enviando_desde: string | null
           erro: string | null
           finalidade: string
@@ -9587,6 +9646,7 @@ export type Database = {
           cliente_id: string
           destino_mascarado: string
           documento_id: string
+          conferencia_pdf_id?: string | null
           enviando_desde?: string | null
           erro?: string | null
           finalidade?: string
@@ -9609,6 +9669,7 @@ export type Database = {
           cliente_id?: string
           destino_mascarado?: string
           documento_id?: string
+          conferencia_pdf_id?: string | null
           enviando_desde?: string | null
           erro?: string | null
           finalidade?: string
@@ -11602,6 +11663,10 @@ export type Database = {
         Returns: number
       }
       mdm_listar_ativos: { Args: Record<PropertyKey, never>; Returns: Json }
+      mdm_listar_pagina: {
+        Args: { p_unidade_esperada: string; p_apos?: string }
+        Returns: Json
+      }
       mdm_registrar_ativo: {
         Args: { p_chave: string; p_corporativo: boolean; p_patrimonio: string; p_plataforma: string; p_termo: string; p_unidade_esperada: string }
         Returns: Json
@@ -11650,6 +11715,18 @@ export type Database = {
           id: string
           nome: string
         }[]
+      }
+      nota_conferir_pdf: {
+        Args: {
+          p_pedido: string
+          p_documento: string
+          p_sha256: string
+          p_chave_acesso: string
+          p_cliente: string
+          p_revisao: number
+          p_conferi: boolean
+        }
+        Returns: boolean
       }
       nota_confirmar_destinatario: {
         Args: { p_motivo: string; p_pedido: string }
@@ -11781,6 +11858,10 @@ export type Database = {
         Args: { p_caminho: string; p_os: string; p_sha256: string }
         Returns: string
       }
+      os_anexar_foto_classificada: {
+        Args: {p_os:string;p_caminho:string;p_sha256:string;p_lado:string;p_evento_esperado:number;p_unidade_esperada:string}
+        Returns: string
+      }
       os_assistencias: { Args: Record<PropertyKey, never>; Returns: Json }
       os_atribuir_tecnico: {
         Args: { p_os: string; p_tecnico: string }
@@ -11795,6 +11876,8 @@ export type Database = {
         Returns: boolean
       }
       os_cobranca_entrega: { Args: { p_os: string }; Returns: Json };
+      entrada_operacional_atual: { Args: { p_unidade_esperada: string }; Returns: Json };
+      entrada_operacional_registrar: { Args: { p_unidade_esperada: string }; Returns: Json };
       os_minuta_whatsapp: { Args: { p_os: string; p_aviso: string; p_unidade_esperada: string; p_orcamento_esperado?: string; p_servico_esperado?: string }; Returns: Json };
       os_contato_whatsapp: {
         Args: { p_aviso: string; p_os: string }

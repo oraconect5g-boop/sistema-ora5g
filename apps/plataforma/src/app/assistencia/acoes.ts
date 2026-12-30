@@ -1,14 +1,12 @@
 "use server";
 
-import { createHash } from "node:crypto";
-
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { ehUuid } from "../../lib/acesso/regras";
 import { obterSessao } from "../../lib/acesso/sessao";
 import {
-  ehCanal, erroDaOs, ehPasso, ehServico, lerAbertura, lerMinutaDaOs, lerOrcamento, lerPeca, linkDoWhatsApp, mensagemDoAviso, skuExato, tipoDaImagem, type AvisoDaOs,
+  ehCanal, erroDaOs, ehPasso, ehServico, lerAbertura, lerMinutaDaOs, lerOrcamento, lerPeca, linkDoWhatsApp, mensagemDoAviso, skuExato, type AvisoDaOs,
   type ErroDaOs,
 } from "../../lib/assistencia/regras";
 
@@ -98,19 +96,10 @@ export async function avisarPeloWhatsApp(dados: FormData) {
   redirect(link as string);
 }
 
-/** Depois do envio ao Storage pelo celular: o servidor baixa o arquivo, confere que é imagem e registra com o SHA-256. */
+// Cliente anterior: não lê órfão nem vincula arquivo sem classificação. Atualize a tela.
 export async function registrarFotoDaOs(dados: { os: string; caminho: string }): Promise<{ ok: true } | { ok: false; erro: ErroDaOs }> {
-  if (!ehUuid(dados.os) || typeof dados.caminho !== "string" || dados.caminho.length > 300) return { ok: false, erro: "dados" };
-  const { supabase } = await obterSessao({ exigirLoja: true });
-  const arquivo = await supabase.storage.from("os").download(dados.caminho);
-  if (arquivo.error || !arquivo.data) return { ok: false, erro: "foto" };
-  const bytes = new Uint8Array(await arquivo.data.arrayBuffer());
-  if (!tipoDaImagem(bytes)) return { ok: false, erro: "foto" };
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
-  const { error } = await supabase.rpc("os_anexar_foto", { p_os: dados.os, p_caminho: dados.caminho, p_sha256: sha256 });
-  if (error) return { ok: false, erro: erroDaOs(error) };
-  revalidatePath(`/assistencia/${dados.os}`);
-  return { ok: true };
+  if(!ehUuid(dados.os))return {ok:false,erro:"dados"};
+  return {ok:false,erro:"foto_nao_confirmada"};
 }
 
 // ---------------------------------------------------------------------------------------------

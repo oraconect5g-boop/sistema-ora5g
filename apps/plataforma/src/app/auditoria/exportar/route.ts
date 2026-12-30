@@ -7,7 +7,7 @@ import { permite } from "../../../lib/acesso/molde";
 import { nomesDaEquipe } from "../../../lib/acesso/nomes";
 import { FalhaDoServico, obterSessao } from "../../../lib/acesso/sessao";
 import { LIMITE_DA_PLANILHA_DA_AUDITORIA as LIMITE, planilhaDaAuditoria } from "../../../lib/auditoria/planilha";
-import { ACAO_SELECAO_DA_LOJA, acessosDaAuditoria, PERIODOS_DA_AUDITORIA } from "../../../lib/auditoria/regras";
+import { ACAO_ENTRADA_OPERACIONAL, ACAO_SELECAO_DA_LOJA, acessosDaAuditoria, PERIODOS_DA_AUDITORIA } from "../../../lib/auditoria/regras";
 import { formatoPedido, geradoEm, parteDoNome } from "../../../lib/csv";
 import { lerEmPaginas } from "../../../lib/leitura-completa";
 import { chaveDoCatalogo } from "../../../lib/parametros";
@@ -34,7 +34,7 @@ export async function GET(pedido: Request) {
     const consulta = supabase.from("auditoria").select("id, ocorrido_em, usuario_id, unidade_id, acao, alvo_tipo, alvo_id, motivo, origem")
       .gte("ocorrido_em", inicioDoPeriodo(periodo));
     if (acessos) {
-      consulta.eq("unidade_id", unidade).eq("acao", ACAO_SELECAO_DA_LOJA);
+      consulta.eq("unidade_id", unidade).eq("acao", acessos === "entradas" ? ACAO_ENTRADA_OPERACIONAL : ACAO_SELECAO_DA_LOJA);
       if (acessos === "primeiras") consulta.is("antes", null);
     } else consulta.or(`unidade_id.eq.${unidade},unidade_id.is.null`);
     return consulta.order("id", { ascending: false }).range(de, ate);

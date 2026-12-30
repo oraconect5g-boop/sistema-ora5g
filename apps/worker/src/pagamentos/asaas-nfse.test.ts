@@ -1,0 +1,84 @@
+import { describe, expect, it, vi } from "vitest";
+import type { Cofre } from "../integracoes/cofre.ts";
+import type { Transporte, RespostaHttp } from "../connect/transporte.ts";
+import { prepararLeitorNfse } from "./asaas-nfse.ts";
+const chave="$aact_hmlg_"+"f".repeat(30);
+const cofre:Cofre={situacao:"lido",doCofre:new Set(["ASAAS_API_KEY"]),ler:n=>n==="ASAAS_API_KEY"?chave:""};
+const esperada={referencia:"ora-ficticia",valor_centavos:5490};
+const nota={object:"invoice",type:"NFS-e",id:"inv_ficticia",value:54.9,externalReference:esperada.referencia,status:"SCHEDULED",customer:"cliente-ficticio",pdfUrl:"https://exemplo.invalid/privado"};
+const r=(corpo:unknown,status=200):RespostaHttp=>({tipo:"resposta",status,corpo});
+const pagina=(data:unknown[],totalCount=data.length,hasMore=false)=>({data,totalCount,hasMore});
+function montar(...respostas:RespostaHttp[]){
+  const http=vi.fn<Transporte>();
+  for(const resposta of respostas)http.mockResolvedValueOnce(resposta);
+  const fabricante=vi.fn(()=>http);
+  const leitor=prepararLeitorNfse(cofre,"sandbox",fabricante,true)!;
+  return {leitor,http,fabricante};
+}
+
+describe("NFS-e leitura isolada, sem emissão",()=>{
+  it("default OFF, chave ausente/no ambiente e sandbox incompatível não constroem transporte",()=>{
+    const f=vi.fn<()=>Transporte>();
+    expect(prepararLeitorNfse(cofre,"sandbox",f)).toBeNull();
+    expect(prepararLeitorNfse({...cofre,doCofre:new Set()},"sandbox",f,true)).toBeNull();
+    expect(prepararLeitorNfse({...cofre,situacao:"sem_migration"},"sandbox",f,true)).toBeNull();
+    expect(prepararLeitorNfse(cofre,"producao",f,true)).toBeNull();
+    expect(f).not.toHaveBeenCalled();
+  });
+  it("lê configuração sem devolver conteúdo privado nem supor autorização",async()=>{
+    const {leitor,http,fabricante}=montar(r({serviceProvisionCityDefaultType:null,private:"ficticio"}));
+    expect(await leitor.consultarConfiguracao()).toBe("configuracao_retornada");
+    expect(fabricante).toHaveBeenCalledWith("https://api-sandbox.asaas.com/v3");
+    expect(http.mock.calls).toEqual([[{metodo:"GET",caminho:"/fiscalInfo/",cabecalhos:{access_token:chave,"User-Agent":"Ora5G-Plataforma/1.0"}}]]);
+  });
+  it.each([401,403,429,500])("HTTP %i fica inconclusivo sem tentativa extra",async status=>{
+    const {leitor,http}=montar(r({mensagem:"privada"},status));
+    expect(await leitor.consultarConfiguracao()).toBe("inconclusiva");
+    expect(http).toHaveBeenCalledTimes(1);
+  });
+  it("404 explícito e resposta inesperada, sem fingir configuração",async()=>{
+    expect(await montar(r(null,404)).leitor.consultarConfiguracao()).toBe("sem_configuracao");
+    expect(await montar(r({})).leitor.consultarConfiguracao()).toBe("inconclusiva");
+    expect(await montar({tipo:"falha",enviada:true,motivo:"timeout"}).leitor.consultarConfiguracao()).toBe("inconclusiva");
+  });
+  it("ref exata localizada, GET por ID, sem raw; SCHEDULED é distinto de AUTHORIZED",async()=>{
+    const {leitor,http}=montar(r(pagina([nota])),r({...nota,status:"AUTHORIZED"}));
+    expect(await leitor.localizarReferencia(esperada)).toEqual({situacao:"localizada",nota:{id:nota.id,estado:"AUTHORIZED"}});
+    expect(http.mock.calls.map(([p])=>[p.metodo,p.caminho,p.corpo])).toEqual([
+      ["GET","/invoices?externalReference=ora-ficticia&limit=100&offset=0",undefined],
+      ["GET","/invoices/inv_ficticia",undefined],
+    ]);
+    expect(await montar(r(nota)).leitor.lerPorId(nota.id,esperada)).toEqual({situacao:"localizada",nota:{id:nota.id,estado:"SCHEDULED"}});
+  });
+  it("lista encontrou ID mas detalhe 404 é evidência contraditória",async()=>{
+    const {leitor,http}=montar(r(pagina([nota])),r(null,404));
+    expect(await leitor.localizarReferencia(esperada)).toEqual({situacao:"inconclusiva"});
+    expect(http.mock.calls.map(([p])=>[p.metodo,p.caminho])).toEqual([
+      ["GET","/invoices?externalReference=ora-ficticia&limit=100&offset=0"],
+      ["GET","/invoices/inv_ficticia"],
+    ]);
+  });
+  it("zero de lista completa é não localizada, mas não autoriza criar nota",async()=>{
+    expect(await montar(r(pagina([]))).leitor.localizarReferencia(esperada)).toEqual({situacao:"nao_localizada"});
+    expect(await montar(r(null,404)).leitor.lerPorId(nota.id,esperada)).toEqual({situacao:"nao_localizada"});
+  });
+  it.each([
+    pagina([nota,{...nota,id:"inv_outra"}]), pagina([nota,nota]),
+    pagina([nota],2,true), pagina([] ,1,false), {data:[nota]},
+    pagina([{...nota,externalReference:"outra"}]), pagina([{...nota,value:55}]),
+    pagina([{...nota,status:"NOVO"}]), pagina([{...nota,type:"NF-e"}]),
+  ])("lista incompleta, duplicada ou divergente não confirma e não obtém outra nota: %j",async corpo=>{
+    const {leitor,http}=montar(r(corpo));
+    expect(await leitor.localizarReferencia(esperada)).toEqual({situacao:"inconclusiva"});
+    expect(http).toHaveBeenCalledTimes(1);
+  });
+  it("ID ou ref incompatível no detalhe e entrada malformada nunca confirmam",async()=>{
+    const {leitor,http}=montar(r(pagina([nota])),r({...nota,id:"inv_outra"}));
+    expect(await leitor.localizarReferencia(esperada)).toEqual({situacao:"inconclusiva"});
+    expect(http).toHaveBeenCalledTimes(2);
+    const outro=montar();
+    expect(await outro.leitor.lerPorId("inv_../x",esperada)).toEqual({situacao:"inconclusiva"});
+    expect(await outro.leitor.localizarReferencia({...esperada,referencia:"x&customer=y"})).toEqual({situacao:"inconclusiva"});
+    expect(outro.http).not.toHaveBeenCalled();
+  });
+});

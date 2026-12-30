@@ -166,7 +166,7 @@ export const PAGINAS_DE_COBRANCAS = 5;
  * A página de uma lista da Asaas lida inteira (PAY-015b): hasMore booleano, totalCount inteiro e estável entre as páginas,
  * offset e limit iguais aos pedidos quando vierem, e a cobertura exata (cheia enquanto há mais; nada além do total).
  */
-function paginaInteira(c: Record<string, unknown>, quantos: number, offset: number, limite: number, total: number | undefined): boolean {
+export function paginaInteira(c: Record<string, unknown>, quantos: number, offset: number, limite: number, total: number | undefined): boolean {
   return typeof c.hasMore === "boolean" && typeof c.totalCount === "number" &&
     Number.isSafeInteger(c.totalCount) && c.totalCount >= 0 &&
     (total === undefined || total === c.totalCount) &&

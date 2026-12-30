@@ -9,6 +9,7 @@ const LOJA = "00000000-0000-4000-8000-0000000000cc";
 const VENDA = "00000000-0000-4000-8000-00000000d101";
 const PEDIDO = "00000000-0000-4000-8000-00000000d102";
 const CLIENTE = "00000000-0000-4000-8000-00000000d103";
+const DOCUMENTO="00000000-0000-4000-8000-00000000d105";
 const ENVIO = "00000000-0000-4000-8000-00000000d104";
 
 type Linha = Record<string, unknown>;
@@ -98,8 +99,9 @@ beforeEach(() => {
   cenario.tabelas = {
     vendas: [{ id: VENDA, numero: 51, situacao: "concluida", unidade_id: LOJA, vendedor_id: EU, cliente_nome: "Carla Cliente", cliente_id: CLIENTE, total_centavos: 7_900, subtotal_centavos: 7_900, desconto_centavos: 0, troco_centavos: 0, recebido_centavos: 7_900, a_receber_centavos: 0, devolvido_centavos: 0, concluida_em: "2026-11-14T13:00:00Z", cancelada_em: null, motivo_cancelamento: null }],
     venda_itens: [],
-    notas_pedidos: [{ id: PEDIDO, venda_id: VENDA, tipo: "venda", situacao: "emitida", solicitado_por: EU, destinatario_nome: null, destinatario_mascarado: null, observacao: null, chave_acesso: "4".repeat(44), modelo: "65", serie: 1, numero_documento: 801, protocolo: "141260000123456", cliente_id: CLIENTE, cliente_origem: "pedido" }],
-    notas_documentos: [{ id: "doc1", pedido_id: PEDIDO, tipo: "pdf", chave_acesso_no_vinculo: "4".repeat(44), caminho: `org/loja/${PEDIDO}/a.pdf`, bytes: 51_200, enviado_em: "2026-11-14T13:30:00Z" }],
+    notas_pedidos: [{ id: PEDIDO, venda_id: VENDA, tipo: "venda", situacao: "emitida", solicitado_por: EU, destinatario_nome: null, destinatario_mascarado: null, observacao: null, chave_acesso: "4".repeat(44), modelo: "65", serie: 1, numero_documento: 801, protocolo: "141260000123456", cliente_id: CLIENTE, cliente_origem: "pedido", conferencia_pdf_revisao:1 }],
+    notas_documentos: [{ id: DOCUMENTO, pedido_id: PEDIDO, tipo: "pdf", chave_acesso_no_vinculo: "4".repeat(44), sha256:"a".repeat(64), caminho: `org/loja/${PEDIDO}/a.pdf`, bytes: 51_200, enviado_em: "2026-11-14T13:30:00Z" }],
+    notas_pdf_conferencias:[{pedido_id:PEDIDO,documento_id:DOCUMENTO,revisao:1}],
     whatsapp_envios: [],
     unidades: [{ id: LOJA, nome: "Santa Cândida (teste)", cnpj: null }],
     perfis_usuario: [{ id: EU, nome: "Vendedora Teste" }],
@@ -131,6 +133,14 @@ describe("documentos e envio da nota na tela da venda (L10a, K1c)", () => {
     }
   });
 
+  it("sem conferência do PDF exato só Dono registra; depois da prova oferece envio",async()=>{
+    cenario.tabelas.notas_pdf_conferencias=[];
+    let t=await tela();expect(t).toContain("Registrar conferência do PDF");expect(t).not.toContain("Enviar a nota pelo WhatsApp");
+    cenario.permissoes.delete("nota.aprovar");t=await tela();expect(t).not.toContain("Registrar conferência do PDF");expect(t).not.toContain("Enviar a nota pelo WhatsApp");
+    cenario.tabelas.notas_pdf_conferencias=[{pedido_id:PEDIDO,documento_id:DOCUMENTO,revisao:1}];
+    t=await tela();expect(t).toContain("Enviar a nota pelo WhatsApp");
+  });
+
   it("na fila não oferece outro envio; desconhecido pede a conferência de quem aprova; terminado oferece o reenvio com motivo", async () => {
     cenario.tabelas.whatsapp_envios = [envio("na_fila")];
     let t = await tela();
@@ -154,7 +164,7 @@ describe("documentos e envio da nota na tela da venda (L10a, K1c)", () => {
     cenario.tabelas.vendas = [{ ...cenario.tabelas.vendas![0], cliente_id: null }];
     expect(await tela()).toContain("Para enviar pelo WhatsApp, a nota precisa ter sido pedida com o cliente da rede ligado à venda.");
     // INTEG-a (#88): o cliente da venda trocado depois do pedido da nota: sem o botão, com o motivo.
-    cenario.tabelas.notas_documentos = [{ id: "doc1", pedido_id: PEDIDO, tipo: "pdf", chave_acesso_no_vinculo: "4".repeat(44), caminho: `org/loja/${PEDIDO}/a.pdf`, bytes: 51_200, enviado_em: "2026-11-14T13:30:00Z" }];
+    cenario.tabelas.notas_documentos = [{ id: DOCUMENTO, pedido_id: PEDIDO, tipo: "pdf", chave_acesso_no_vinculo: "4".repeat(44), sha256:"a".repeat(64), caminho: `org/loja/${PEDIDO}/a.pdf`, bytes: 51_200, enviado_em: "2026-11-14T13:30:00Z" }];
     cenario.tabelas.vendas = [{ ...cenario.tabelas.vendas![0], cliente_id: "00000000-0000-4000-8000-0000000000b9" }];
     const trocado = await tela();
     expect(trocado).toContain("O cliente da venda mudou depois do pedido da nota");
@@ -233,4 +243,16 @@ describe("a nota antiga sem a identidade do destinatário comprovada (INTEG-c, #
     expect(await destinoDe(enviarNotaPeloWhatsApp(formulario({ pedido: PEDIDO, venda: VENDA, chave: "00000000-0000-4000-8000-00000000c011" })))).toBe(`/vendas/${VENDA}?erro_nota=whatsapp_consentimento`);
     expect(ERROS_DAS_NOTAS.whatsapp_consentimento).toMatch(/ficha/);
   });
+});
+
+import { conferirPdfDaNota } from "../notas/acoes";
+
+it("ação de conferência exige declaração, manda snapshot exato e retorna à venda após reauth",async()=>{
+  const f={pedido:PEDIDO,venda:VENDA,documento:DOCUMENTO,cliente:CLIENTE,sha:"a".repeat(64),chave_acesso:"4".repeat(44),revisao:"1",conferi:"sim"};
+  expect(await destinoDe(conferirPdfDaNota(formulario({...f,conferi:"nao"})))).toBe("/vendas?erro=dados");
+  cenario.respostas.nota_conferir_pdf={data:null,error:{code:"OR033"}};
+  expect(await destinoDe(conferirPdfDaNota(formulario(f)))).toBe(`/conta/confirmar?volta=%2Fvendas%2F${VENDA}`);
+  expect(cenario.chamadas.at(-1)).toEqual({nome:"nota_conferir_pdf",argumentos:{p_pedido:PEDIDO,p_documento:DOCUMENTO,p_sha256:f.sha,p_chave_acesso:f.chave_acesso,p_cliente:CLIENTE,p_revisao:1,p_conferi:true}});
+  cenario.respostas.nota_conferir_pdf={data:true,error:null};
+  expect(await destinoDe(conferirPdfDaNota(formulario(f)))).toBe(`/vendas/${VENDA}?nota=pdf_conferido`);
 });

@@ -283,6 +283,8 @@ Cada ID deve se tornar issue(s) de GitHub, ligar PR/arquivos alterados, testes e
 
 **Nota técnica J13 (30/12):** a minuta manual usa a OS e o orçamento vigente esperado na mesma transação; orçamento substituído exige reabrir a ficha. A entrega informa somente cobrança/devolução efetivamente registrada no vínculo OS/venda, sem presumir liquidação de estorno. A função anterior permanece durante a troca de versão. Isso não comprova envio ou recebimento por WhatsApp. As fotos da OS ainda não distinguem frente/verso por categoria ou fase: propor identificação explícita de cada imagem, mantendo legados sem classificação e aviso de falta, sem bloquear entrega até definição de regra operacional. Não constitui aceite.
 
+**J14 — entrada operacional explícita:** cada vendedor pode registrar a entrada da própria sessão na loja do turno, uma vez, com hora do servidor. Login, caixa, mudança de dispositivo e expiração não registram entrada por si. A gestão consulta a trilha da sua loja autorizada, sem reatribuir vendas, salários ou bônus. Nova sessão pode ter outra entrada; isto não prova presença física, saída, pausa, ponto, escala 12×36 ou folha. Não constitui aceite de jornada trabalhista.
+
 ## Checklist anti-omissão por requisito
 
 Todo requisito entregue deverá ter, antes do fechamento:

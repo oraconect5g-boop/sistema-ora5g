@@ -10,9 +10,9 @@ const sessao=randomUUID(),vendedor=randomUUID();
 let nota:string;
 let cnpj:string;
 const rpc="select public.notas_anexar_documento_na_chave($1,'pdf',$2,$3,null,(select chave_acesso from public.notas_pedidos where id=$1)) v";
-async function entrar(c:pg.Client,usuario:string=ids.dono,session:string=sessao){
+async function entrar(c:pg.Client,usuario:string=ids.dono,session:string=sessao,amr=amrDaSenha()){
   await c.query("begin");
-  await c.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub:usuario,session_id:session,role:"authenticated",amr:amrDaSenha()})]);
+  await c.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub:usuario,session_id:session,role:"authenticated",amr})]);
   await c.query("set local role authenticated");
 }
 async function turno(c:pg.Client,unidade:string){await c.query("select public.selecionar_unidade($1)",[unidade]);}
@@ -100,7 +100,7 @@ it("XML B vinculado primeiro: correção concorrente aguarda e recusa nova chave
   expect((await admin.query("select chave_acesso_no_vinculo from public.notas_documentos where id=$1",[id])).rows).toEqual([{chave_acesso_no_vinculo:chaveDeAcesso(cnpj,714)}]);
 });
 
-async function prepararEnvio(numero:number){
+async function prepararEnvio(numero:number,comEnvio=true){
   await entrar(admin,ids.vendedorA,vendedor);await turno(admin,ids.lojaA);
   const cliente=(await admin.query<{v:{id:string}}>("select public.cliente_salvar(null,$1::jsonb,null,$2) v",[JSON.stringify({tipo:"pessoa_fisica",nome:"Cliente fictício",documento:cpf(String(529982200+numero)),telefone:"4198765"+String(numero).padStart(4,"0")}),randomUUID()])).rows[0]!.v.id;
   await valor(admin,"select public.cliente_consentir($1,'whatsapp','servico',true,'loja') v",[cliente]);
@@ -115,11 +115,26 @@ async function prepararEnvio(numero:number){
   const caminho=`${ids.organizacao}/${ids.lojaA}/${pedido}/${randomUUID()}.pdf`;
   await admin.query("insert into storage.objects(bucket_id,name,metadata) values('notas',$1,$2::jsonb)",[caminho,JSON.stringify({size:600,mimetype:"application/pdf"})]);
   await valor(admin,"select public.notas_anexar_documento_na_chave($1,'pdf',$2,$3,null,$4) v",[pedido,caminho,"e".repeat(64),chave]);
-  await admin.query("commit");await entrar(admin,ids.vendedorA,vendedor);
+  const doc=(await admin.query<{id:string,sha256:string,cliente_id:string,conferencia_pdf_revisao:number}>("select d.id,d.sha256,p.cliente_id,p.conferencia_pdf_revisao from public.notas_pedidos p join public.notas_documentos d on d.pedido_id=p.id where p.id=$1",[pedido])).rows[0]!;
+  if(comEnvio)await valor(admin,"select public.nota_conferir_pdf(p.id,d.id,d.sha256,p.chave_acesso,p.cliente_id,p.conferencia_pdf_revisao,true) v from public.notas_pedidos p join public.notas_documentos d on d.pedido_id=p.id and d.tipo='pdf' and d.substituido_em is null where p.id=$1",[pedido]);
+  await admin.query("commit");
+  if(!comEnvio)return {pedido,envio:null,chave,doc};
+  await entrar(admin,ids.vendedorA,vendedor);
   const envio=await valor(admin,"select public.nota_enviar_whatsapp($1,$2,null) v",[pedido,randomUUID()]);await admin.query("commit");
-  return {pedido,envio,chave};
+  return {pedido,envio,chave,doc};
 }
 async function worker(c:pg.Client){await c.query("begin");await c.query("set local role service_role");}
+it("reversão da conferência espera prova não confirmada e depois recusa 55000",async()=>{
+  expect((await admin.query("select count(*)::int n from public.notas_pdf_conferencias")).rows).toEqual([{n:0}]);
+  const n=await prepararEnvio(736,false);
+  const sql="select public.nota_conferir_pdf($1,$2,$3,$4,$5,$6,true) v";
+  await entrar(a);expect(await valor(a,sql,[n.pedido,n.doc.id,n.doc.sha256,n.chave,n.doc.cliente_id,n.doc.conferencia_pdf_revisao])).toBe(true);
+  await b.query("begin");const r=b.query(reversao("20261230173000_notas_pdf_conferencia_humana.sql")).then(()=>({ok:true}),(e:{code:string})=>({erro:e.code}));
+  try{await esperaBloqueio();await a.query("commit");expect(await r).toEqual({erro:"55000"});}
+  finally{await a.query("rollback");await r;await b.query("rollback");}
+  expect((await admin.query("select count(*)::int n from public.notas_pdf_conferencias where pedido_id=$1",[n.pedido])).rows).toEqual([{n:1}]);
+});
+
 it("correção primeiro: claim pula nota travada, rodada seguinte bloqueia PDF antigo sem envio",async()=>{
   const n=await prepararEnvio(730);
   await entrar(a);await valor(a,corrigir,[n.pedido,chaveDeAcesso(cnpj,731)]);
@@ -138,3 +153,40 @@ it("claim primeiro: correção espera e recusa, resultado fica em andamento",asy
   expect((await admin.query("select situacao,tentativas from public.whatsapp_envios where id=$1",[n.envio])).rows).toEqual([{situacao:"enviando",tentativas:1}]);
   expect((await admin.query("select chave_acesso from public.notas_pedidos where id=$1",[n.pedido])).rows).toEqual([{chave_acesso:n.chave}]);
 });
+
+it("conferência primeiro: correção espera e invalida prova, sem reativar ABA; formulário antigo perde corrida",async()=>{
+  const n=await prepararEnvio(740,false);
+  const sql="select public.nota_conferir_pdf($1,$2,$3,$4,$5,$6,true) v";
+  const params=[n.pedido,n.doc.id,n.doc.sha256,n.chave,n.doc.cliente_id,n.doc.conferencia_pdf_revisao];
+  await entrar(a);expect(await valor(a,sql,params)).toBe(true);
+  await entrar(b);const r=b.query(corrigir,[n.pedido,chaveDeAcesso(cnpj,741)]);
+  try{await esperaBloqueio();await a.query("commit");await r;await b.query("commit");}
+  finally{await a.query("rollback");await r.catch(()=>{});await b.query("rollback");}
+  await entrar(a);await valor(a,corrigir,[n.pedido,n.chave]);await entrar(b);
+  const r2=b.query(sql,params).then(x=>({v:x.rows[0]?.v}),(e:{code:string})=>({erro:e.code}));
+  try{await esperaBloqueio();await a.query("commit");expect(await r2).toEqual({erro:"OR004"});}
+  finally{await a.query("rollback");await r2;await b.query("rollback");}
+  expect((await admin.query("select count(*)::int n from public.notas_pdf_conferencias where pedido_id=$1",[n.pedido])).rows).toEqual([{n:1}]);
+  await entrar(admin);expect(await valor(admin,sql,[...params.slice(0,5),Number(n.doc.conferencia_pdf_revisao)+2])).toBe(true);await admin.query("commit");
+});
+
+it("expiração real da sessão, vínculo e reauth durante espera da nota recusam sem prova",async()=>{
+  for(const [tipo,numero,codigo] of [["sessao",750,"42501"],["vinculo",751,"42501"],["reauth",752,"OR033"]] as const){
+    const n=await prepararEnvio(numero,false);
+    const sql="select public.nota_conferir_pdf($1,$2,$3,$4,$5,$6,true) v";
+    const params=[n.pedido,n.doc.id,n.doc.sha256,n.chave,n.doc.cliente_id,n.doc.conferencia_pdf_revisao];
+    await a.query("begin");await a.query("select id from public.notas_pedidos where id=$1 for update",[n.pedido]);
+    if(tipo==="sessao")await admin.query("update auth.sessions set not_after=clock_timestamp()+interval '2 seconds' where id=$1",[sessao]);
+    if(tipo==="vinculo")await admin.query("update public.vinculos set fim=clock_timestamp()+interval '2 seconds' where usuario_id=$1 and organizacao_id=$2 and papel='dono'",[ids.dono,ids.organizacao]);
+    await entrar(b,ids.dono,sessao,tipo==="reauth"?amrDaSenha(1797):amrDaSenha());
+    const r=b.query(sql,params).then(x=>({v:x.rows[0]?.v}),(e:{code:string})=>({erro:e.code}));
+    try{await esperaBloqueio();await admin.query("select pg_sleep($1)",[tipo==="reauth"?4:2.2]);await a.query("commit");expect(await r).toEqual({erro:codigo});}
+    finally{
+      await a.query("rollback");await r;await b.query("rollback");
+      await admin.query("update auth.sessions set not_after=null where id=$1",[sessao]);
+      await admin.query("update public.vinculos set fim=null where usuario_id=$1 and organizacao_id=$2 and papel='dono'",[ids.dono,ids.organizacao]);
+    }
+    expect((await admin.query("select count(*)::int n from public.notas_pdf_conferencias where pedido_id=$1",[n.pedido])).rows).toEqual([{n:0}]);
+    expect((await admin.query("select count(*)::int n from public.auditoria where acao='notas_pdf.conferida' and alvo_id=$1",[n.pedido])).rows).toEqual([{n:0}]);
+  }
+},20_000);

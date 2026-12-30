@@ -53,6 +53,19 @@ export async function enviarNotaPeloWhatsApp(dados: FormData) {
 
 // INTEG-c (#101): a nota antiga, sem a identidade do destinatário comprovada. Quem aprova a nota confere o PDF e
 // confirma que o destinatário é o cliente de hoje da venda; o banco grava quem, quando e o motivo (auditoria).
+export async function conferirPdfDaNota(dados: FormData) {
+  const pedido=dados.get("pedido"), venda=dados.get("venda"), documento=dados.get("documento"), cliente=dados.get("cliente");
+  const sha=dados.get("sha"), chave=dados.get("chave_acesso"), revisao=dados.get("revisao");
+  if(!ehUuid(pedido)||!ehUuid(venda)||!ehUuid(documento)||!ehUuid(cliente)||typeof sha!=="string"||!/^[0-9a-f]{64}$/.test(sha)
+    ||typeof chave!=="string"||!/^[0-9]{44}$/.test(chave)||typeof revisao!=="string"||!/^\d+$/.test(revisao)
+    ||!Number.isSafeInteger(Number(revisao))||Number(revisao)<1||dados.get("conferi")!=="sim") redirect("/vendas?erro=dados");
+  const {supabase}=await obterSessao({exigirLoja:true});
+  const {data,error}=await supabase.rpc("nota_conferir_pdf",{p_pedido:pedido,p_documento:documento,p_sha256:sha,p_chave_acesso:chave,p_cliente:cliente,p_revisao:Number(revisao),p_conferi:true});
+  const volta=`/vendas/${venda}`;
+  if(precisaConfirmar(error))redirect(enderecoDaConfirmacao(volta));
+  redirect(error?`${volta}?erro_nota=${erroDasNotas(error)}`:data===true?`${volta}?nota=pdf_conferido`:`${volta}?erro_nota=falha`);
+}
+
 export async function confirmarDestinatarioDaNota(dados: FormData) {
   const pedido = dados.get("pedido");
   const venda = dados.get("venda");

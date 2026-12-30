@@ -391,15 +391,9 @@ describe("a OS: passos de cada papel, fotos, aviso e trilha (L12a)", () => {
     cenario.respostas.os_minuta_whatsapp = { data: null, error: { code: "P0002" } };
     expect(await destinoDe(avisarPeloWhatsApp(formulario({ os: OS, unidade_esperada: LOJA, aviso: "comprovante" })))).toBe(`/assistencia/${OS}?erro=nao_encontrada`);
 
-    expect(await registrarFotoDaOs({ os: OS, caminho: `${ORG}/${LOJA}/${OS}/b.jpg` })).toEqual({ ok: false, erro: "foto" }); // nada no Storage
-    cenario.arquivo = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0, 0, 0, 0, 0, 0, 0, 0]);
-    expect(await registrarFotoDaOs({ os: OS, caminho: `${ORG}/${LOJA}/${OS}/b.jpg` })).toEqual({ ok: false, erro: "foto" }); // PDF não é foto
-    cenario.arquivo = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8]);
-    cenario.respostas.os_anexar_foto = { data: "f2", error: null };
-    expect(await registrarFotoDaOs({ os: OS, caminho: `${ORG}/${LOJA}/${OS}/b.jpg` })).toEqual({ ok: true });
-    const anexar = cenario.chamadas.at(-1);
-    expect(anexar?.nome).toBe("os_anexar_foto");
-    expect(anexar?.argumentos.p_sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(await registrarFotoDaOs({ os: OS, caminho: `${ORG}/${LOJA}/${OS}/b.jpg` })).toEqual({ ok: false, erro: "foto_nao_confirmada" });
+    expect(cenario.chamadas.some(c=>c.nome==="os_anexar_foto")).toBe(false);
+
   });
 });
 

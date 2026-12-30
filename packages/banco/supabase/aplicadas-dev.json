@@ -1,7 +1,7 @@
 {
   "projeto": "ora5g-dev (qgnbeuugklzzcevdzrvg)",
   "regra": "REV-018 / #17: o nome do arquivo usa a versão que o Supabase gravou no histórico (supabase_migrations.schema_migrations). Migration aplicada não muda mais: o teste src/migrations.test.ts compara o md5 do arquivo com o registrado aqui. Correção = migration nova.",
-  "conferido_em": "2026-12-29",
+  "conferido_em": "2026-12-30",
   "reconciliacao_20261228": {
     "conferida_em": "2026-12-28",
     "registro_publicacao": "https://github.com/oraconect5g-boop/sistema-ora5g/blob/registro/publicacoes/publicacoes.jsonl",
@@ -39,6 +39,15 @@
     "versao_inicial": "20261229172000",
     "versao_final": "20261229174000",
     "prova": "Integracao Supabase do PR161 confirmada pelo agente de release (tres IDs e quatro rotinas conferidas); consulta SELECT do ledger reafirmou 250 migrations, ultima 20261229174000 e nomes dos tres IDs. MD5 dos arquivos Git exatos; nao afirma igualdade byte a byte dos statements do ledger, autoria ou data individual de aplicacao. Registro de reconciliacao nao comprova publicacao do dominio."
+  },
+  "reconciliacao_20261230_261": {
+    "conferida_em": "2026-12-30",
+    "registrado_em": "2026-12-30T20:08:41Z",
+    "commit_de_referencia": "977468db52250d10b3579498ca193ec83432c59c",
+    "versao_inicial": "20261229175000",
+    "versao_final": "20261230170000",
+    "registro_publicacao": "https://github.com/oraconect5g-boop/sistema-ora5g/blob/registro/publicacoes/publicacoes.jsonl",
+    "prova": "PR162 e PR163 publicados conforme agente de release. SELECT read-only do ledger confirmou 261 versoes, hash SHA256 7e498d6812476c6542f092921d4891369b95be704e1102185318ebc432d9f8c3, igual ao tree Git publicado, e nomes dos 11 IDs. MD5 dos arquivos Git exatos; nao afirma igualdade byte a byte dos statements do ledger, autoria ou data individual de aplicacao. Seis pares locais renumerados nao aplicados ficam fora."
   },
   "migrations": [
     { "versao": "20261107140352", "nome": "fundacao_acesso", "md5": "a8f160b848c860269fed9b3dced6aae5", "aplicada_em": "2026-11-07" },
@@ -290,6 +299,17 @@
     { "versao": "20261229171000", "nome": "locacao_credito_decisao_humana", "md5": "b3e3a3a3a54e3f93ec92325bdec51e14", "aplicada_em": null, "conferida_em": "2026-12-29" },
     { "versao": "20261229172000", "nome": "locacao_solicitacao_privada", "md5": "1d880a6370c7e4624eb3a517f7c808f0", "aplicada_em": null, "conferida_em": "2026-12-29" },
     { "versao": "20261229173000", "nome": "transferencia_leitura_temporaria", "md5": "5e76b4ec9f21bde78f98f3b638ac1b63", "aplicada_em": null, "conferida_em": "2026-12-29" },
-    { "versao": "20261229174000", "nome": "locacao_lista_credito", "md5": "9a3f382c4c793d95fee9cb40224c6227", "aplicada_em": null, "conferida_em": "2026-12-29" }
+    { "versao": "20261229174000", "nome": "locacao_lista_credito", "md5": "9a3f382c4c793d95fee9cb40224c6227", "aplicada_em": null, "conferida_em": "2026-12-29" },
+    { "versao": "20261229175000", "nome": "integracoes_tipo_nogle", "md5": "86e014dd9b631b070a95c2dd090ec02b", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230031217", "nome": "preco_cobrado_do_balcao", "md5": "11e2f2be459c83fd108686d73aa7145e", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230041343", "nome": "pagamento_manual_origem", "md5": "55b293debbbc3c3d4003f7fafbef348e", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230052300", "nome": "connect_pdv_da_rede_do_turno", "md5": "c52d3eac3768b870456446bb17feeb23", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230061000", "nome": "mdm_turno_travado", "md5": "af05ee26e649b62e4a5f9881e9c34d58", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230062000", "nome": "pedido_site_convites_verificados", "md5": "5b416ccea3a6d938f58f85088681ee83", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230072515", "nome": "os_minuta_whatsapp_verificada", "md5": "8034fa31dc780a1909d74525b7047174", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230080700", "nome": "notas_documentos_escopo", "md5": "2b9b516cd7ecb6cfdb33ca2ba547f6af", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230082000", "nome": "notas_documentos_chave_esperada", "md5": "98427f7a17ddacdbf70901fc70d0194c", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230084000", "nome": "whatsapp_nota_chave_vigente", "md5": "fb56943ece8faef9852b1ce024f0c26b", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230170000", "nome": "pix_picpay_no_balcao", "md5": "46fb362d6262eb52c7809da132f1fb11", "aplicada_em": null, "conferida_em": "2026-12-30" }
   ]
 }

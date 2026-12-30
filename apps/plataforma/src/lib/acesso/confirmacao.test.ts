@@ -40,3 +40,9 @@ describe("confirmação de senha recente (ORG-006b)", () => {
     }
   });
 });
+
+it("volta exata à venda da conferência do PDF, não a subrotas",()=>{
+  const v="/vendas/00000000-0000-4000-8000-00000000d101";
+  expect(voltaDaConfirmacao(v)).toBe(v);
+  for(const x of [v+"/../equipe",v+"?volta=https://fora.invalid","/vendas/nao-uuid"])expect(voltaDaConfirmacao(x)).toBe("/inicio");
+});

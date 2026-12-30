@@ -30,9 +30,9 @@ export class ClienteNogle {
   private token: string | null = null;
   private readonly credenciais: Credenciais;
   private readonly transporte: Transporte;
-  private readonly opcoes: { getComCorpo: boolean };
+  private readonly opcoes: { getComCorpo: boolean; renovarEm401?: boolean };
 
-  constructor(credenciais: Credenciais, transporte: Transporte, opcoes: { getComCorpo: boolean }) {
+  constructor(credenciais: Credenciais, transporte: Transporte, opcoes: { getComCorpo: boolean; renovarEm401?: boolean }) {
     this.credenciais = credenciais;
     this.transporte = transporte;
     this.opcoes = opcoes;
@@ -62,7 +62,7 @@ export class ClienteNogle {
       }
       const r = await this.transporte({ metodo: pedido.metodo, caminho: pedido.caminho, corpo: temCorpo ? pedido.corpo : undefined, token: this.token ?? undefined });
       // 401: o token venceu e o pedido não foi processado; pede outro token uma vez e repete.
-      if (r.tipo === "resposta" && r.status === 401 && tentativa === 0) {
+      if (r.tipo === "resposta" && r.status === 401 && tentativa === 0 && this.opcoes.renovarEm401 !== false) {
         this.token = null;
         continue;
       }

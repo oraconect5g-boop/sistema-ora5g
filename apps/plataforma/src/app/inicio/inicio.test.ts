@@ -35,6 +35,7 @@ const cenario = vi.hoisted(() => ({
   permissoes: new Set<string>(),
   /** A sessão chega sem o nome de quem entrou (perfil que o banco não deixa ler). */
   semNome: false,
+  vinculoEntrada: false,
   vendas: null as unknown,
   anterior: null as unknown,
   erroDeVendas: null as null | { code: string },
@@ -142,6 +143,7 @@ const supabase = {
     // As permissões (as do menu e as três só do Início) e o nome chegam com a sessão (public.molde_da_sessao, lote VEL-a).
     if (nome === "tem_permissao") throw new Error("o Início não pergunta permissão ao banco: ela chega com a sessão (molde)");
     // A janela atual termina "agora"; qualquer outra é a do período anterior.
+    if (nome === "entrada_operacional_atual") return responder(null,{estado:"sem_entrada"});
     if (nome === "vendas_painel") return argumentos.p_fim === AGORA.toISOString() ? responder(cenario.erroDeVendas, cenario.vendas) : responder(cenario.erroDoAnterior, cenario.anterior);
     if (nome === "financeiro_painel") return responder(cenario.erroDoFinanceiro, cenario.financeiro);
     if (nome === "margem_painel") return responder(cenario.erroDaMargem, cenario.margem);
@@ -161,7 +163,7 @@ const sessao = () => ({
   usuario: { id: cenario.usuario },
   situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: LOJA, unidade_nome: "Santa Cândida (teste)", turno_termina_em: "2026-11-10T23:00:00Z" },
   // O molde da sessão: as permissões e o nome, lidos junto com a sessão. A tela não vai ao banco por eles.
-  molde: { permissoes: cenario.permissoes, nome: cenario.semNome ? null : (NOMES_DE_QUEM_ENTRA[cenario.usuario] ?? null), vinculos: [], pendencias: { aprovacoes: 0, notas: 0 } },
+  molde: { permissoes: cenario.permissoes, nome: cenario.semNome ? null : (NOMES_DE_QUEM_ENTRA[cenario.usuario] ?? null), vinculos: cenario.vinculoEntrada ? [{papel:"vendedor",escopo:"unidade",unidade_id:LOJA}] : [], pendencias: { aprovacoes: 0, notas: 0 } },
   supabase,
 });
 vi.mock("../../lib/acesso/sessao", () => ({
@@ -382,6 +384,7 @@ const PERFIS = {
   tecnico: [],
 } as const;
 function entrar(perfil: keyof typeof PERFIS, usuario = GESTOR) {
+  cenario.vinculoEntrada=false;
   cenario.permissoes = new Set<string>(PERFIS[perfil]);
   cenario.usuario = usuario;
 }
@@ -1835,4 +1838,16 @@ describe("Início: o painel da gestão (T5a)", () => {
     expect(p.cartao("Vendedor destaque do dia").texto).toContain("Ana Teste");
     expect(p.indicador("Vendas realizadas")).toMatchObject({ valor: "3" });
   });
+});
+
+it("entrada operacional visível apenas quando há vínculo vendedor da loja; carregar a página não grava",async()=>{
+  entrar("vendedor",ANA);
+  cenario.vinculoEntrada=true;
+  const p=await pagina();
+  expect(p.doTipo("EntradaOperacional")).toEqual([expect.objectContaining({unidade:LOJA,entrada:{estado:"sem_entrada"}})]);
+  expect(cenario.chamadas.entrada_operacional_atual).toEqual([{p_unidade_esperada:LOJA}]);
+  expect(cenario.chamadas.entrada_operacional_registrar).toBeUndefined();
+  cenario.vinculoEntrada=false;
+  const sem=await pagina();
+  expect(sem.doTipo("EntradaOperacional")).toHaveLength(0);
 });

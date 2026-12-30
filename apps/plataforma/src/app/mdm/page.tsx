@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { Smartphone } from "lucide-react";
 import { MoldeReal } from "../../componentes/MoldeReal";
@@ -11,19 +12,38 @@ import { CadastroMdm } from "./formulario";
 export const metadata: Metadata={title:"MDM corporativo"};
 export const dynamic="force-dynamic";
 
-export default async function Mdm(){
+const TAMANHO_PAGINA = 50;
+type Parametros = { apos?: string | string[]; unidade?: string | string[] };
+
+export default async function Mdm({ searchParams }: { searchParams: Promise<Parametros> }){
+
   const sessao=await obterSessao({exigirLoja:true});
   if(!permite(sessao,"mdm.consultar"))return <MoldeReal sessao={sessao}><TituloPagina titulo="MDM corporativo"/><Aviso tom="aviso">Seu papel não consulta patrimônio MDM.</Aviso></MoldeReal>;
-  const r=await sessao.supabase.rpc("mdm_listar_ativos");
-  const ativos=r.error?null:lerAtivosMdm(r.data);
+  const { apos, unidade } = await searchParams;
+  const loja = sessao.situacao.unidade_id;
+  const primeira = apos === undefined && unidade === undefined;
+  const continuacao = typeof apos === "string" && ehUuid(apos) && unidade === loja;
+  const resposta = ehUuid(loja) && (primeira || continuacao)
+    ? await sessao.supabase.rpc("mdm_listar_pagina", {
+        p_unidade_esperada: loja,
+        ...(continuacao ? { p_apos: apos } : {}),
+      })
+    : null;
+  const lote = resposta && !resposta.error ? lerAtivosMdm(resposta.data) : null;
+  const ativos = lote && lote.length <= TAMANHO_PAGINA + 1 ? lote.slice(0, TAMANHO_PAGINA) : null;
+  const proxima = lote?.length === TAMANHO_PAGINA + 1 ? ativos?.at(-1)?.id : undefined;
   return <MoldeReal sessao={sessao}>
     <TituloPagina sobretitulo={sessao.situacao.unidade_nome} titulo="MDM corporativo" subtitulo="Patrimônio declarado da loja do turno."/>
     <Aviso tom="aviso" titulo="Inscrição ainda não verificada">Este cadastro não consulta, inscreve ou controla celulares. Nenhuma cobrança ou locação cria vínculo MDM.</Aviso>
     {permite(sessao,"mdm.cadastrar")&&ehUuid(sessao.situacao.unidade_id)&&<Cartao titulo="Cadastrar aparelho corporativo" subtitulo="Somente patrimônio próprio autorizado, informado pelo responsável. Não inclua informações pessoais."><CadastroMdm chave={randomUUID()} unidade={sessao.situacao.unidade_id}/></Cartao>}
-    <Cartao titulo="Patrimônio cadastrado" icone={Smartphone} subtitulo="Até 500 registros ordenados por código patrimonial. A inscrição precisa de confirmação independente.">
+    <Cartao titulo="Patrimônio cadastrado" icone={Smartphone} subtitulo="Registros ordenados por código patrimonial.">
       {ativos===null?<Aviso tom="aviso" titulo="Consulta indisponível">Não foi possível confirmar o cadastro. Tente novamente.</Aviso>:!ativos.length?<EstadoVazio titulo="Nenhum aparelho declarado nesta loja" icone={Smartphone}/>:<Tabela legenda="Patrimônio MDM corporativo" colunas={["Patrimônio","Plataforma","Inscrição"]} minimo="min-w-[26rem]">
         {ativos.map(a=><tr key={a.id}><Celula className="break-words">{a.patrimonio}</Celula><Celula>{a.plataforma==="apple"?"Apple":"Android"}</Celula><Celula><Selo tom="neutro">Não verificada</Selo></Celula></tr>)}
       </Tabela>}
+      {(!primeira || proxima) && <nav aria-label="Páginas do patrimônio" className="mt-4 flex gap-4">
+        {!primeira && <Link href="/mdm">Voltar ao início</Link>}
+        {proxima && <Link href={{ pathname: "/mdm", query: { unidade: loja, apos: proxima } }}>Próxima página</Link>}
+      </nav>}
     </Cartao>
   </MoldeReal>;
 }

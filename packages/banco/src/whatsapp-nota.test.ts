@@ -4,7 +4,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, cpf, criarBanco, migrations, reversao, type Sessao } from "./banco-de-teste";
+import { amrDaSenha, comoUsuario, cpf, criarBanco, migrations, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -72,13 +72,14 @@ function chaveDeAcesso(cnpj: string, numero: number) {
   return base + String(resto < 2 ? 0 : 11 - resto);
 }
 
+const CONFERIR_ATUAL="select public.nota_conferir_pdf(p.id,d.id,d.sha256,p.chave_acesso,p.cliente_id,p.conferencia_pdf_revisao,true) v from public.notas_pedidos p join public.notas_documentos d on d.pedido_id=p.id and d.tipo='pdf' and d.substituido_em is null where p.id=$1";
 const ENVIAR = "select public.nota_enviar_whatsapp($1, $2, $3) as v";
 const envio = async (id: string) => (await db.query<Record<string, unknown>>(
   "select situacao, tentativas, provedor_id, destino_mascarado, motivo, erro from public.whatsapp_envios where id = $1", [id])).rows[0];
 const eventos = async (id: string) => (await db.query<{ situacao: string; origem: string }>("select situacao, origem from public.whatsapp_envio_eventos where envio_id = $1 order by id", [id])).rows.map((e) => `${e.situacao}/${e.origem}`);
 
 /** Venda da Ana com a cliente Carla (WhatsApp no cadastro), nota emitida pelo dono e o PDF guardado. */
-async function notaEmitida(numero: number, opcoes: { comPdf?: boolean; cliente?: "com_whatsapp" | "sem_cliente"; consentimento?: boolean } = {}) {
+async function notaEmitida(numero: number, opcoes: { comPdf?: boolean; cliente?: "com_whatsapp" | "sem_cliente"; consentimento?: boolean; conferencia?: boolean } = {}) {
   const ana = await naLoja(ids.vendedorA, ids.lojaA);
   const dono = await naLoja(ids.dono, ids.lojaA);
   await valor(ana, "select public.abrir_caixa(10000, $1) as v", [chave("caixa")]).catch(() => undefined);
@@ -96,6 +97,9 @@ async function notaEmitida(numero: number, opcoes: { comPdf?: boolean; cliente?:
     const caminho = `${ids.organizacao}/${ids.lojaA}/${pedido}/00000000-0000-4000-a000-${String(numero).padStart(12, "0")}.pdf`;
     await comoUsuario(db, dono, () => db.query("insert into storage.objects (bucket_id, name, metadata) values ('notas', $1, $2)", [caminho, JSON.stringify({ size: 50_000, mimetype: "application/pdf" })]));
     await valor(dono, "select public.notas_anexar_documento_na_chave($1, 'pdf', $2, $3, null,(select chave_acesso from public.notas_pedidos where id=$1)) as v", [pedido, caminho, "c".repeat(64)]);
+    if(opcoes.conferencia!==false && opcoes.cliente!=="sem_cliente" && (await db.query<{ok:boolean}>("select to_regclass('public.notas_pdf_conferencias') is not null ok")).rows[0]?.ok)
+      await valor(dono,CONFERIR_ATUAL,[pedido]);
+
   }
   return { ana, dono, carla, venda, pedido };
 }
@@ -221,6 +225,7 @@ describe("PDF da chave vigente (J06)",()=>{
     expect(await eventos(id)).toEqual(["na_fila/pedido","falhou/worker"]);
   });
   it("snapshot ausente legado bloqueia fila já existente e novos pedidos; não finge identidade",async()=>{
+    await db.exec(reversao("20261230173000_notas_pdf_conferencia_humana.sql"));
     await db.exec(reversao("20261230084000_whatsapp_nota_chave_vigente.sql"));
     await db.exec(reversao("20261230082000_notas_documentos_chave_esperada.sql"));
     const n=await notaEmitida(823,{comPdf:false});
@@ -228,7 +233,7 @@ describe("PDF da chave vigente (J06)",()=>{
     await comoUsuario(db,n.dono,()=>db.query("insert into storage.objects(bucket_id,name,metadata) values('notas',$1,$2)",[caminho,JSON.stringify({size:800,mimetype:"application/pdf"})]));
     await valor(n.dono,"select public.notas_anexar_documento($1,'pdf',$2,$3,null) v",[n.pedido,caminho,"a".repeat(64)]);
     const id=await valor<string>(n.ana,ENVIAR,[n.pedido,chave("envio"),null]);
-    for(const nome of ["20261230082000_notas_documentos_chave_esperada.sql","20261230084000_whatsapp_nota_chave_vigente.sql"])await db.exec(migrations().find(m=>m.nome===nome)!.sql);
+    for(const nome of ["20261230082000_notas_documentos_chave_esperada.sql","20261230084000_whatsapp_nota_chave_vigente.sql","20261230173000_notas_pdf_conferencia_humana.sql"])await db.exec(migrations().find(m=>m.nome===nome)!.sql);
     expect(await tentar(n.ana,ENVIAR,[n.pedido,chave("envio"),null])).toMatchObject({codigo:"22023"});
     expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toEqual([]);
     expect(await envio(id)).toMatchObject({situacao:"falhou",tentativas:0});
@@ -243,5 +248,75 @@ describe("PDF da chave vigente (J06)",()=>{
     expect(await envio(id)).toMatchObject({situacao:"desconhecido",tentativas:1});
     await valor(n.dono,"select public.whatsapp_envio_resolver($1,'Conferido com cliente') v",[id]);
     expect(await valor(n.dono,corr,params)).toBe(true);
+  });
+});
+
+
+describe("conferência humana do PDF vigente (J06)",()=>{
+  it("sem conferência não enfileira; Dono reauth e declaração exata; idempotência e ACL",async()=>{
+    const n=await notaEmitida(831,{conferencia:false});
+    expect(await tentar(n.ana,ENVIAR,[n.pedido,chave("envio"),null])).toMatchObject({codigo:"22023",mensagem:expect.stringContaining("Dono precisa conferir")});
+    expect(await codigo(n.ana,CONFERIR_ATUAL,[n.pedido])).toBe("42501");
+    const falso=CONFERIR_ATUAL.replace(",true) v",",false) v");
+    const errado=CONFERIR_ATUAL.replace("d.sha256","repeat('f',64)");
+    expect(await codigo(n.dono,falso,[n.pedido])).toBe("OR004");
+    expect(await codigo(n.dono,errado,[n.pedido])).toBe("OR004");
+    const outroDono=await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg);
+    expect(await codigo(outroDono,"select public.nota_conferir_pdf($1,$2,repeat('a',64),repeat('1',44),$3,1,true)",[n.pedido,n.pedido,n.carla])).toBe("42501");
+
+    expect(await codigo({...n.dono,amr:amrDaSenha(7200)},CONFERIR_ATUAL,[n.pedido])).toBe("OR033");
+    expect(await valor(n.dono,CONFERIR_ATUAL,[n.pedido])).toBe(true);
+    expect(await valor(n.dono,CONFERIR_ATUAL,[n.pedido])).toBe(true);
+    expect((await db.query("select count(*)::int n from public.notas_pdf_conferencias where pedido_id=$1",[n.pedido])).rows).toEqual([{n:1}]);
+    expect((await db.query("select count(*)::int n from public.auditoria where acao='notas_pdf.conferida' and alvo_id=$1",[n.pedido])).rows).toEqual([{n:1}]);
+    const outro=await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg);
+    expect(await valor(outro,"select count(pedido_id)::int v from public.notas_pdf_conferencias")).toBe(0);
+    expect(await codigo(n.dono,"select sha256 from public.notas_pdf_conferencias")).toBe("42501");
+    expect(await codigo(n.dono,"delete from public.notas_pdf_conferencias")).toBe("42501");
+    expect(await codigo(n.dono,"select privado.nota_pdf_conferencia_atual($1,$2)",[n.pedido,n.pedido])).toBe("42501");
+    const id=await valor(n.ana,ENVIAR,[n.pedido,chave("envio"),null]);expect(id).toBeTruthy();
+    expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toHaveLength(1);
+    await db.exec("savepoint reversao_ocupada");
+    await expect(db.exec(reversao("20261230173000_notas_pdf_conferencia_humana.sql"))).rejects.toMatchObject({code:"55000"});
+    await db.exec("rollback to savepoint reversao_ocupada");
+  });
+  it("troca de chave A→B→A invalida prova antiga, fila falha e exige nova conferência e motivo",async()=>{
+    const n=await notaEmitida(832),id=await valor<string>(n.ana,ENVIAR,[n.pedido,chave("envio"),null]);
+    const corr="select public.notas_corrigir_chave($1,$2,'Conferencia da chave no emissor') v";
+    await valor(n.dono,corr,[n.pedido,chaveDeAcesso(cnpjA,833)]);
+    await valor(n.dono,corr,[n.pedido,chaveDeAcesso(cnpjA,832)]);
+    const antiga=(await db.query<{id:string}>("select conferencia_pdf_id id from public.whatsapp_envios where id=$1",[id])).rows[0]!.id;
+    expect(await tentar(n.ana,ENVIAR,[n.pedido,chave("envio"),"Conferência atualizada"])).toMatchObject({codigo:"22023"});
+    expect(await valor(n.dono,CONFERIR_ATUAL,[n.pedido])).toBe(true);
+    expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toEqual([]);
+    expect(await envio(id)).toMatchObject({situacao:"falhou",tentativas:0,erro:expect.stringContaining("Conferência vinculada ao envio")});
+    expect((await db.query("select conferencia_pdf_id from public.whatsapp_envios where id=$1",[id])).rows).toEqual([{conferencia_pdf_id:antiga}]);
+    const novo=await valor<string>(n.ana,ENVIAR,[n.pedido,chave("envio"),"Conferência atualizada"]);
+    expect(novo).not.toBe(id);
+    expect((await db.query("select conferencia_pdf_id from public.whatsapp_envios where id=$1",[novo])).rows[0]).not.toEqual({conferencia_pdf_id:antiga});
+    expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toHaveLength(1);
+  });
+  it("fila anterior sem prova vinculada continua bloqueada mesmo depois de nova conferência",async()=>{
+    await db.exec(reversao("20261230173000_notas_pdf_conferencia_humana.sql"));
+    const n=await notaEmitida(836,{conferencia:false});
+    const id=await valor<string>(n.ana,ENVIAR,[n.pedido,chave("envio"),null]);
+    await db.exec(migrations().find(m=>m.nome==="20261230173000_notas_pdf_conferencia_humana.sql")!.sql);
+    expect(await valor(n.dono,CONFERIR_ATUAL,[n.pedido])).toBe(true);
+    expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toEqual([]);
+    expect(await envio(id)).toMatchObject({situacao:"falhou",tentativas:0,erro:expect.stringContaining("Conferência vinculada ao envio")});
+    expect((await db.query("select conferencia_pdf_id from public.whatsapp_envios where id=$1",[id])).rows).toEqual([{conferencia_pdf_id:null}]);
+    expect(await valor(n.ana,ENVIAR,[n.pedido,chave("envio"),"Nova solicitação da nota conferida"])).not.toBe(id);
+    expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toHaveLength(1);
+  });
+  it("substituição do PDF invalida prova exata sem apagar histórico",async()=>{
+    const n=await notaEmitida(834),id=await valor(n.ana,ENVIAR,[n.pedido,chave("envio"),null]);
+    const caminho=`${ids.organizacao}/${ids.lojaA}/${n.pedido}/00000000-0000-4000-a000-000000000835.pdf`;
+    await comoUsuario(db,n.dono,()=>db.query("insert into storage.objects(bucket_id,name,metadata) values('notas',$1,$2)",[caminho,JSON.stringify({size:600,mimetype:"application/pdf"})]));
+    await valor(n.dono,"select public.notas_anexar_documento_na_chave($1,'pdf',$2,$3,null,(select chave_acesso from public.notas_pedidos where id=$1)) v",[n.pedido,caminho,"d".repeat(64)]);
+    expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toEqual([]);
+    expect(await envio(String(id))).toMatchObject({situacao:"falhou"});
+    expect(await tentar(n.ana,ENVIAR,[n.pedido,chave("envio"),"PDF atualizado"])).toMatchObject({codigo:"22023"});
+    expect(await valor(n.dono,CONFERIR_ATUAL,[n.pedido])).toBe(true);
+    expect((await db.query("select count(*)::int n from public.notas_pdf_conferencias where pedido_id=$1",[n.pedido])).rows).toEqual([{n:2}]);
   });
 });

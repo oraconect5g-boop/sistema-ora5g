@@ -225,7 +225,7 @@ export async function consultarInventarioManageEngine(config: ConfigInventarioMa
       if (r.paging !== undefined && r.paging !== null && !objeto(r.paging)) return falhar("resposta_invalida");
       const proxima = proximaPagina(objeto(r.paging) ? r.paging.next : undefined, pagina, r.devices.length, modo);
       if (!proxima) {
-        if (ativos.length !== total) return falhar("inventario_incompleto");
+        if (ativos.length !== total || vistos.size !== autorizados.size) return falhar("inventario_incompleto");
         break;
       }
       if (r.devices.length === 0 || ativos.length >= total) return falhar("inventario_incompleto");

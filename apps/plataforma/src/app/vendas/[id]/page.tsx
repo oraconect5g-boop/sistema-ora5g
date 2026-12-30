@@ -29,7 +29,7 @@ import { CONDICOES_DE_RETORNO, ERROS_DA_VENDA } from "../../../lib/vendas/regras
 import { vincularClienteNaVenda } from "../../clientes/acoes";
 import { BuscaDeCliente } from "../../clientes/BuscaDeCliente";
 import {
-  cadastrarClienteNaVenda, completarClienteEPedirNota, conferirEnvioDesconhecido, confirmarDestinatarioDaNota, corrigirChaveDaNota, corrigirNota, enviarNotaPeloWhatsApp, pedirNota,
+  cadastrarClienteNaVenda, completarClienteEPedirNota, conferirEnvioDesconhecido, confirmarDestinatarioDaNota, conferirPdfDaNota, corrigirChaveDaNota, corrigirNota, enviarNotaPeloWhatsApp, pedirNota,
   registrarCancelamentoNoFisco,
 } from "../../notas/acoes";
 import { ERROS_DO_CLIENTE } from "../../../lib/clientes/regras";
@@ -76,7 +76,7 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
     supabase.from("vendas").select("id, numero, situacao, unidade_id, vendedor_id, cliente_nome, cliente_id, total_centavos, subtotal_centavos, desconto_centavos, troco_centavos, recebido_centavos, a_receber_centavos, devolvido_centavos, concluida_em, cancelada_em, motivo_cancelamento").eq("id", id).maybeSingle(),
     supabase.from("venda_itens").select("id, variante_id, item_serializado_id, tipo, quantidade, preco_unitario_centavos, desconto_centavos").eq("venda_id", id).order("criado_em"),
     supabase.from("venda_pagamentos").select("ordem, meio, valor_centavos, entrada_centavos, comprovante, situacao, parcelas, entrada_do_financiamento, bandeira_cartao, modalidade_cartao, acrescimo_cliente_centavos").eq("venda_id", id).order("ordem"),
-    supabase.from("notas_pedidos").select("id, situacao, solicitado_por, destinatario_nome, destinatario_mascarado, observacao, chave_acesso, modelo, serie, numero_documento, cliente_id")
+    supabase.from("notas_pedidos").select("id, situacao, solicitado_por, destinatario_nome, destinatario_mascarado, observacao, chave_acesso, modelo, serie, numero_documento, cliente_id, conferencia_pdf_revisao")
       .eq("venda_id", id).eq("tipo", "venda").neq("situacao", "cancelada").maybeSingle(),
     supabase.from("venda_devolucoes").select("id, numero, valor_centavos, motivo, criado_em, venda_devolucao_itens(venda_item_id, quantidade, valor_centavos, condicao), venda_devolucao_reembolsos(meio, valor_centavos), vales_troca(numero, saldo_centavos)")
       .eq("venda_id", id).order("criado_em"),
@@ -119,7 +119,7 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
       : Promise.resolve({ data: [], error: null }),
     // L10a (FISC-005): o PDF e o XML da nota emitida e o protocolo, lidos à parte. Banco sem a migration (sem a
     // tabela ou a coluna) ou falha de leitura não derrubam a venda: o bloco só não aparece.
-    notaEmitida ? supabase.from("notas_documentos").select("id, tipo, caminho, bytes, enviado_em, chave_acesso_no_vinculo").eq("pedido_id", notaEmitida.id).is("substituido_em", null).order("tipo") : Promise.resolve(null),
+    notaEmitida ? supabase.from("notas_documentos").select("id, tipo, caminho, bytes, enviado_em, chave_acesso_no_vinculo, sha256").eq("pedido_id", notaEmitida.id).is("substituido_em", null).order("tipo") : Promise.resolve(null),
     notaEmitida ? supabase.from("notas_pedidos").select("protocolo").eq("id", notaEmitida.id).maybeSingle() : Promise.resolve(null),
     // INTEG-c (#101): de onde vem a identidade do cliente da nota, também à parte.
     notaEmitida ? supabase.from("notas_pedidos").select("cliente_origem").eq("id", notaEmitida.id).maybeSingle() : Promise.resolve(null),
@@ -160,7 +160,8 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
   const envios = enviosDaNota && !enviosDaNota.error ? enviosDaNota.data : null;
   const ultimoEnvio = envios?.[0] ?? null;
   const temPdf = Boolean(documentosLidos?.some((d) => d.tipo === "pdf"));
-  const temPdfAtual = Boolean(notaEmitida?.chave_acesso && documentosLidos?.some(d=>d.tipo==="pdf" && d.chave_acesso_no_vinculo===notaEmitida.chave_acesso));
+  const pdfAtual = notaEmitida?.chave_acesso ? documentosLidos?.find(d=>d.tipo==="pdf" && d.chave_acesso_no_vinculo===notaEmitida.chave_acesso) : undefined;
+  const temPdfAtual=Boolean(pdfAtual);
   const cartas = cartasDaNota && !cartasDaNota.error ? cartasDaNota.data : null;
   const osAEntregar = [...daOs.values()].filter((o) => o.situacao === "aberta");
   const comCancelamentoNoFisco = Boolean(canceladasDoBanco && !canceladasDoBanco.error);
@@ -169,14 +170,18 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
     .sort((a, b) => a.cancelada_no_fisco_em.localeCompare(b.cancelada_no_fisco_em));
   const anexos = anexosLidos && !anexosLidos.error ? anexosLidos.data : null;
   // Os links assinados dos documentos da nota e dos da venda, juntos, por último.
-  const [linksDosDocumentos, linksDosAnexos] = await Promise.all([
+  const [linksDosDocumentos, linksDosAnexos, conferenciaPdfLida] = await Promise.all([
     documentosLidos && documentosLidos.length
       ? supabase.storage.from("notas").createSignedUrls(documentosLidos.map((d) => d.caminho), 600)
       : Promise.resolve({ data: [], error: null }),
     anexos && anexos.some((a) => !a.retirado_em)
       ? supabase.storage.from("anexos").createSignedUrls(anexos.filter((a) => !a.retirado_em).map((a) => a.caminho), 600)
       : Promise.resolve({ data: [], error: null }),
+    pdfAtual && notaEmitida && Number.isSafeInteger(notaEmitida.conferencia_pdf_revisao)
+      ? supabase.from("notas_pdf_conferencias").select("documento_id,revisao").eq("pedido_id",notaEmitida.id).eq("documento_id",pdfAtual.id).eq("revisao",notaEmitida.conferencia_pdf_revisao).maybeSingle()
+      : Promise.resolve(null),
   ]);
+  const pdfConferido=Boolean(pdfAtual && conferenciaPdfLida && !conferenciaPdfLida.error && conferenciaPdfLida.data?.documento_id===pdfAtual.id && conferenciaPdfLida.data.revisao===notaEmitida?.conferencia_pdf_revisao);
   const linkDe = new Map((linksDosDocumentos.data ?? []).map((l) => [l.path, l.error ? null : l.signedUrl]));
   const linkDoAnexo = (caminho: string) => (linksDosAnexos.error ? null : linksDosAnexos.data?.find((l) => l.path === caminho && !l.error)?.signedUrl ?? null);
   const dataHora = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
@@ -245,7 +250,8 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
       {textoDoParametro(parametros.anexo) === "guardado" && <Aviso tom="sucesso">Documento guardado em privado: quem lê esta venda abre pelo link.</Aviso>}
       {textoDoParametro(parametros.anexo) === "retirado" && <Aviso tom="sucesso">Documento retirado; o registro e o motivo ficaram.</Aviso>}
       {textoDoParametro(parametros.anexo) === "sem_mudanca" && <Aviso tom="info">Nada mudou: o documento já tinha sido retirado.</Aviso>}
-      {textoDoParametro(parametros.nota) === "destinatario_conferido" && <Aviso tom="sucesso">Destinatário conferido e confirmado: a nota pode ir pelo WhatsApp. A conferência ficou na auditoria.</Aviso>}
+      {textoDoParametro(parametros.nota) === "pdf_conferido" && <Aviso tom="sucesso">Conferência humana do PDF registrada; não comprova autenticidade fiscal nem envio.</Aviso>}
+      {textoDoParametro(parametros.nota) === "destinatario_conferido" && <Aviso tom="sucesso">Destinatário confirmado. Confira também o PDF vigente antes do envio. A conferência ficou na auditoria.</Aviso>}
       {textoDoParametro(parametros.nota) === "whatsapp_conferido" && <Aviso tom="sucesso">Conferência registrada: o envio ficou como &quot;não chegou&quot; e a nota pode ser reenviada.</Aviso>}
       {textoDoParametro(parametros.nota) === "cancelada_no_fisco" && <Aviso tom="sucesso">Cancelamento da nota registrado: agora a venda pode ser cancelada ou pedir outra nota.</Aviso>}
       {textoDoParametro(parametros.nota) === "chave_corrigida" && <Aviso tom="sucesso">Chave da nota corrigida; a anterior ficou no histórico da nota.</Aviso>}
@@ -369,12 +375,29 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
                         </form>
                       )}
                       {/* INTEG-a (#88): a nota vai só ao cliente que estava na venda quando ela foi pedida. */}
-                      {v.cliente_id && nota.data.cliente_id === v.cliente_id && temPdfAtual && identidadeComprovada && (!ultimoEnvio || !["na_fila", "enviando", "desconhecido"].includes(ultimoEnvio.situacao)) && (
+                      {v.cliente_id && nota.data.cliente_id === v.cliente_id && temPdfAtual && pdfConferido && identidadeComprovada && (!ultimoEnvio || !["na_fila", "enviando", "desconhecido"].includes(ultimoEnvio.situacao)) && (
                         <form action={enviarNotaPeloWhatsApp} className="flex flex-wrap items-end gap-2">
                           <input type="hidden" name="pedido" value={notaEmitida.id} /><input type="hidden" name="venda" value={v.id} /><input type="hidden" name="chave" value={randomUUID()} />
                           {ultimoEnvio && <label className="text-xs font-medium">Motivo do reenvio<input name="motivo" required minLength={3} maxLength={200} className={campo} /></label>}
                           <Botao type="submit" tamanho="sm">{ultimoEnvio ? "Reenviar pelo WhatsApp" : "Enviar a nota pelo WhatsApp"}</Botao>
                         </form>
+                      )}
+                      {pdfAtual && !pdfConferido && identidadeComprovada && v.cliente_id && nota.data.cliente_id===v.cliente_id && (
+                        <div className="space-y-2 text-xs">
+                          <p className="text-suave">O Dono precisa conferir este PDF vigente e o destinatário antes do envio. Isso não é autenticação fiscal.</p>
+                          {aprovaNota.data && permite(sessao,"nota.aprovar") && v.unidade_id===situacao.unidade_id && linkDe.get(pdfAtual.caminho)
+                            && /^[0-9a-f]{64}$/.test(pdfAtual.sha256) && Number.isSafeInteger(notaEmitida.conferencia_pdf_revisao) && (
+                            <form action={conferirPdfDaNota} className="space-y-2">
+                              <a href={linkDe.get(pdfAtual.caminho) ?? undefined} target="_blank" rel="noreferrer" className="font-semibold text-acao">Abrir PDF vigente para conferir</a>
+                              <input type="hidden" name="pedido" value={notaEmitida.id}/><input type="hidden" name="venda" value={v.id}/>
+                              <input type="hidden" name="documento" value={pdfAtual.id}/><input type="hidden" name="sha" value={pdfAtual.sha256}/>
+                              <input type="hidden" name="chave_acesso" value={notaEmitida.chave_acesso ?? ""}/><input type="hidden" name="cliente" value={v.cliente_id}/>
+                              <input type="hidden" name="revisao" value={notaEmitida.conferencia_pdf_revisao}/>
+                              <label className="flex gap-2 items-start"><input type="checkbox" name="conferi" value="sim" required className="mt-1 accent-acao"/>Conferi no PDF a chave da nota e o destinatário correspondente ao cliente desta venda.</label>
+                              <Botao type="submit" tamanho="sm" variante="secundario">Registrar conferência do PDF</Botao>
+                            </form>
+                          )}
+                        </div>
                       )}
                       {/* INTEG-c (#101): a nota antiga sem a identidade do destinatário comprovada: quem aprova confere o PDF e confirma. */}
                       {v.cliente_id && nota.data.cliente_id === v.cliente_id && temPdfAtual && !identidadeComprovada && (aprovaNota.data ? (

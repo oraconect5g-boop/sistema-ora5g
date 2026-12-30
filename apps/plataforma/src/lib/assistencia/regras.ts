@@ -87,6 +87,7 @@ export const ERROS_DA_OS = {
   sem_permissao: "Este passo não é do seu papel nesta loja.",
   nao_encontrada: "Ordem de serviço não encontrada (ou não é desta loja).",
   fotos_demais: "Esta OS já tem 8 fotos.",
+  foto_nao_confirmada: "Não foi possível confirmar a foto. Atualize a OS e confira as fotos guardadas antes de tentar de novo.",
   foto: "A foto não foi aceita: use JPEG, PNG ou WebP de até 5 MB.",
   aviso: "O aviso de chegada é depois que o aparelho volta do técnico para a loja.",
   orcamento_local: "O orçamento e o conserto são registrados com o aparelho com o técnico.",
@@ -388,3 +389,19 @@ export function lerPeca(dados: Formulario): { ok: true; sku: string; quantidade:
 
 /** O SKU como padrão exato do ilike (sem diferença de maiúsculas, como o índice do catálogo): % e _ viram literais. */
 export const skuExato = (sku: string) => sku.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+
+export type LadoDaFoto="frente"|"verso"|"outro";
+export type FaseDaFoto="entrada"|"retorno";
+const EVENTOS_CUSTODIA=new Set(["aberta","enviada_ao_tecnico","recebida_pelo_tecnico","devolvida_pelo_tecnico","recebida_na_loja","devolvida_ao_cliente","cancelada"]);
+export function faseDaFoto(eventos:readonly {id:number;tipo:string;local_para:string|null}[],local:string,situacao:string){
+  if(local!=="loja"||situacao!=="aberta")return null;
+  const ultimo=eventos.filter(e=>EVENTOS_CUSTODIA.has(e.tipo)).sort((a,b)=>b.id-a.id)[0];
+  if(!ultimo||!Number.isSafeInteger(ultimo.id)||ultimo.id<1||ultimo.local_para!=="loja")return null;
+  if(ultimo.tipo==="aberta")return {evento:ultimo.id,fase:"entrada" as const};
+  if(ultimo.tipo==="recebida_na_loja")return {evento:ultimo.id,fase:"retorno" as const};
+  return null;
+}
+export function ladosFaltantes(fotos:readonly {lado?:LadoDaFoto|null;custodia_evento_id?:number|null}[],evento:number){
+  return (["frente","verso"] as const).filter(lado=>!fotos.some(f=>f.custodia_evento_id===evento&&f.lado===lado));
+}

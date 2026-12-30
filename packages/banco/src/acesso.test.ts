@@ -3,7 +3,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { cnpj, comoUsuario, cpf, criarBanco, type Sessao } from "./banco-de-teste";
+import { cnpj, comoUsuario, cpf, criarBanco, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario, RAIZ } from "./cenario";
 
 let db: PGlite;
@@ -46,6 +46,18 @@ beforeAll(async () => {
   await montarCenario(db);
 });
 
+it("J01 reversão antes do uso restaura seleção anterior, mantendo grants; transação desfeita",async()=>{
+  await db.exec("begin");
+  try {
+    await db.exec(reversao("20261230171000_selecao_vendedor_no_turno.sql"));
+    expect((await db.query("select column_name from information_schema.columns where table_schema='public' and table_name='contexto_sessao' and column_name='unidade_vendedor_do_turno'")).rows).toEqual([]);
+    const s=novaSessao(ids.vendedorAB);
+    expect(await selecionar(s,ids.lojaA)).toBe(true);
+    expect(await selecionar(s,ids.lojaB)).toBe(true);
+    expect((await db.query("select has_function_privilege('anon','public.selecionar_unidade(uuid)','execute') as anon, has_function_privilege('authenticated','public.selecionar_unidade(uuid)','execute') as autenticado")).rows).toEqual([{anon:false,autenticado:true}]);
+  } finally {await db.exec("rollback");}
+});
+
 describe("T1 — vendedor de uma unidade não vê outra", () => {
   it("vendedor da loja A vê só a loja A", async () => {
     expect(await unidadesVisiveis(novaSessao(ids.vendedorA))).toEqual([ids.lojaA]);
@@ -86,27 +98,72 @@ describe("T2/T3 — a unidade vem da sessão no servidor, não da requisição",
     expect(await pode(s, "venda.registrar", ids.lojaB)).toBe(false);
   });
 
-  it("ao trocar para B, perde A no mesmo turno e a troca é auditada", async () => {
+  it("vendedor com dois vínculos não troca para B sozinho no turno; preserva A e audita a recusa", async () => {
     const s = novaSessao(ids.vendedorAB);
-    await selecionar(s, ids.lojaA);
-    await selecionar(s, ids.lojaB);
-
-    expect(await pode(s, "venda.registrar", ids.lojaA)).toBe(false);
-    expect(await pode(s, "venda.registrar", ids.lojaB)).toBe(true);
-    const [troca] = (await db.query<{ antes: unknown; depois: unknown }>(
-      "select antes, depois from public.auditoria where usuario_id = $1 and acao = 'sessao.unidade_selecionada' order by id desc limit 1",
-      [ids.vendedorAB],
-    )).rows;
-    expect(troca).toEqual({ antes: { unidade_id: ids.lojaA }, depois: { unidade_id: ids.lojaB } });
+    expect(await selecionar(s, ids.lojaA)).toBe(true);
+    const estado = async () => (await db.query(
+      "select c.unidade_atual_id,c.trocado_em,p.ultimo_acesso_em from public.contexto_sessao c join public.perfis_usuario p on p.id=c.usuario_id where c.sessao_id=$1", [s.sessao])).rows;
+    const antes = await estado();
+    expect(await selecionar(s, ids.lojaB)).toBe(false);
+    expect(await estado()).toEqual(antes);
+    expect(await pode(s, "venda.registrar", ids.lojaA)).toBe(true);
+    expect(await pode(s, "venda.registrar", ids.lojaB)).toBe(false);
+    const [negada] = (await db.query<{ antes: unknown; depois: unknown; motivo: string }>(
+      "select antes,depois,motivo from public.auditoria where usuario_id=$1 and acao='sessao.troca_vendedor_negada' order by id desc limit 1",
+      [ids.vendedorAB])).rows;
+    expect(negada).toMatchObject({ antes: { unidade_id: ids.lojaA }, depois: null, motivo: expect.stringContaining("Dono") });
+    expect(await unidadesVisiveis(s)).toEqual([ids.lojaA, ids.lojaB]);
+    expect(await selecionar(s, ids.lojaA)).toBe(true);
+    const nova = novaSessao(ids.vendedorAB);
+    expect(await selecionar(nova,ids.lojaB)).toBe(true);
+    expect(await pode(nova,"venda.registrar",ids.lojaB)).toBe(true);
   });
 
-  it("primeira seleção na sessão, repetição, troca e nova sessão se distinguem no registro existente", async () => {
+  it("J01 contexto anterior sem marcador: conserva a loja válida; reversão após uso não descarta restrição",async()=>{
+    const s=novaSessao(ids.vendedorAB);
+    await linhas(s,"select 1");
+    await db.query("insert into public.contexto_sessao(sessao_id,usuario_id,unidade_atual_id) values($1,$2,$3)",[s.sessao,s.usuario,ids.lojaA]);
+    expect(await selecionar(s,ids.lojaB)).toBe(false);
+    expect(await selecionar(s,ids.lojaA)).toBe(true);
+    const antes=await db.query("select unidade_atual_id,unidade_vendedor_do_turno from public.contexto_sessao where sessao_id=$1",[s.sessao]);
+    expect(antes.rows).toEqual([{unidade_atual_id:ids.lojaA,unidade_vendedor_do_turno:ids.lojaA}]);
+    const trilha=await db.query("select id,acao from public.auditoria where usuario_id=$1 order by id",[s.usuario]);
+    await db.exec("begin");
+    try {await expect(db.exec(reversao("20261230171000_selecao_vendedor_no_turno.sql"))).rejects.toMatchObject({code:"55000"});}
+    finally {await db.exec("rollback");}
+    expect((await db.query("select unidade_atual_id,unidade_vendedor_do_turno from public.contexto_sessao where sessao_id=$1",[s.sessao])).rows).toEqual(antes.rows);
+    expect((await db.query("select id,acao from public.auditoria where usuario_id=$1 order by id",[s.usuario])).rows).toEqual(trilha.rows);
+  });
+
+  it("Dono e administrador da rede e gerente de duas lojas mantêm seleção autorizada; papel de outra rede não libera troca de vendedor", async()=>{
+    await db.exec("begin");
+    try {
+      await db.query("insert into public.vinculos(usuario_id,organizacao_id,papel,escopo,unidade_id) values($1,$2,'gerente','unidade',$3)",[ids.gerenteB,ids.organizacao,ids.lojaA]);
+      for(const usuario of [ids.dono,ids.administrador,ids.gerenteB]) {
+        const s=novaSessao(usuario);
+        expect(await selecionar(s,ids.lojaA)).toBe(true);
+        expect(await selecionar(s,ids.lojaB)).toBe(true);
+        expect(await valor(s,"select public.unidade_atual() as v")).toBe(ids.lojaB);
+      }
+      await db.query("insert into public.vinculos(usuario_id,organizacao_id,papel,escopo) values($1,$2,'administrador','organizacao')",[ids.vendedorAB,ids.outraOrganizacao]);
+      const misto=novaSessao(ids.vendedorAB);
+      expect(await selecionar(misto,ids.lojaA)).toBe(true);
+      expect(await selecionar(misto,ids.lojaB)).toBe(false);
+      expect(await selecionar(misto,ids.lojaOutraOrg)).toBe(true);
+      expect(await selecionar(misto,ids.lojaB)).toBe(false);
+      expect(await valor(misto,"select public.unidade_atual() as v")).toBe(ids.lojaOutraOrg);
+      expect(await pode(misto,"venda.registrar",ids.lojaB)).toBe(false);
+      expect(await selecionar(misto,ids.lojaA)).toBe(true);
+    } finally { await db.exec("rollback"); }
+  });
+
+  it("primeira seleção na sessão, repetição, tentativa negada e nova sessão se distinguem no registro existente", async () => {
     const usuario = ids.vendedorAB;
     const inicio = (await db.query<{ id: number }>("select coalesce(max(id),0)::int as id from public.auditoria")).rows[0]!.id;
     const s = novaSessao(usuario);
     expect(await selecionar(s, ids.lojaA)).toBe(true);
     expect(await selecionar(s, ids.lojaA)).toBe(true);
-    expect(await selecionar(s, ids.lojaB)).toBe(true);
+    expect(await selecionar(s, ids.lojaB)).toBe(false);
     const nova = novaSessao(usuario);
     expect(await selecionar(nova, ids.lojaB)).toBe(true);
     const negada = novaSessao(ids.vendedorA);
@@ -114,7 +171,7 @@ describe("T2/T3 — a unidade vem da sessão no servidor, não da requisição",
     const { rows } = await db.query<{ unidade_id: string; primeira: boolean; tem_horario: boolean }>(
       "select unidade_id, antes is null as primeira, ocorrido_em is not null as tem_horario from public.auditoria where id>$1 and acao='sessao.unidade_selecionada' order by id", [inicio]);
     expect(rows.map((r) => [r.unidade_id, r.primeira, r.tem_horario])).toEqual([
-      [ids.lojaA, true, true], [ids.lojaA, false, true], [ids.lojaB, false, true], [ids.lojaB, true, true],
+      [ids.lojaA, true, true], [ids.lojaA, false, true], [ids.lojaB, true, true],
     ]);
     expect(await linhas(nova, "select id from public.auditoria where acao='sessao.unidade_selecionada' and antes is null")).toEqual([]);
   });
