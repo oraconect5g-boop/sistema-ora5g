@@ -118,6 +118,9 @@ export default async function CentralDeIntegracoes({ searchParams }: {
             <CartaoDaIntegracao cartao={cartao} emFoco={emFoco} nogle={cartao.item.id === "nogle" ? nogle : undefined} />
           </li>
         ))}
+        <li id="integracao-nfse-asaas" className="min-w-0 scroll-mt-24">
+          <CartaoNfse chave={cartoes.find(c => c.item.id === "pagamento_online")?.variaveis.find(v => v.nome === "ASAAS_API_KEY")} />
+        </li>
       </ul>
 
       <Cartao titulo="O que fica fora da central" subtitulo="Continua no servidor, como antes." icone={ServerCog} className="mt-4">
@@ -131,6 +134,17 @@ export default async function CentralDeIntegracoes({ searchParams }: {
       </Cartao>
     </MoldeReal>
   );
+}
+
+// O cartão de NFS-e é informativo: compartilha a única credencial do Asaas e não conta
+// como uma integração conferida. Nenhuma forma de gravação de chave aqui.
+function CartaoNfse({ chave }: { chave?: VariavelNoCartao }) {
+  return <Cartao titulo={<span className="flex flex-wrap items-center gap-2">NFS-e de serviços: Asaas <Selo tom="neutro" ponto>Emissão não habilitada</Selo></span>} icone={PlugZap} className="h-full">
+    <p className="text-sm">{chave?.noCofre ? "Chave de API Asaas cadastrada no cofre." : chave?.noServidor ? "Chave de API Asaas identificada no servidor." : "Cadastro da chave de API Asaas ainda não comprovado."} A NFS-e usa essa mesma credencial, não uma chave fiscal adicional.</p>
+    <p className="mt-2 text-xs text-suave">A transmissão e o retorno fiscal dependem de adaptador e habilitação do estabelecimento: conta emissora, permissões fiscais, município, serviço e tributação aplicável. Cadastro da chave não prova autorização de emissão.</p>
+    <p className="mt-3 text-sm"><Link href="/integracoes#integracao-pagamento_online" className="font-semibold underline">Ver a chave de API Asaas</Link>{" · "}<Link href="/notas" className="font-semibold underline">Abrir fila de notas</Link></p>
+    <p className="mt-2 text-sm"><a href="https://docs.asaas.com/docs/notas-fiscais" target="_blank" rel="noopener noreferrer" className="font-semibold underline">Documentação de NFS-e</a></p>
+  </Cartao>;
 }
 
 function CartaoDaIntegracao({ cartao, emFoco, nogle }: { cartao: CartaoDaCentral; emFoco: string | null; nogle?: SituacaoDaNogle }) {
@@ -186,7 +200,7 @@ function CartaoDaIntegracao({ cartao, emFoco, nogle }: { cartao: CartaoDaCentral
           </a>
         ) : (
           fiscal ? (
-            <span className="text-suave">NF-e modelo 55 de mercadorias: Base ERP. NFS-e de serviços: Asaas, conforme o enquadramento da loja. A transmissão e o retorno fiscal dependem de adaptador e habilitação do estabelecimento. <Link href="/notas" className="font-semibold underline">Abrir fila de notas</Link></span>
+            <span className="text-suave">NF-e modelo 55 de mercadorias: Base ERP. Cadastro, URL e ambiente são configuração técnica; o token do Base ERP não é a chave da NFS-e Asaas. A transmissão e o retorno fiscal dependem de adaptador e habilitação do estabelecimento. <Link href="/notas" className="font-semibold underline">Abrir fila de notas</Link></span>
           ) : <span className="text-suave">Documentação oficial ainda não vinculada.</span>
         )}
       </p>

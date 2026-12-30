@@ -73,7 +73,7 @@ import { gravarChave, gravarTipoDaNogle } from "./acoes";
 import CentralDeIntegracoes from "./page";
 
 /** Os componentes da própria tela, que os ajudantes abaixo chamam para ver o que eles mostram. */
-const DA_TELA = ["CartaoDaIntegracao", "LinhaDaVariavel", "ConfigurarAsaas", "ConfigurarTipoDaNogle", "ConfigurarNogle"];
+const DA_TELA = ["CartaoNfse", "CartaoDaIntegracao", "LinhaDaVariavel", "ConfigurarAsaas", "ConfigurarTipoDaNogle", "ConfigurarNogle"];
 /** O texto da árvore; os componentes da própria tela são chamados para ver o que eles mostram. */
 function texto(v: unknown): string {
   if (Array.isArray(v)) return v.map(texto).join(" ");
@@ -147,7 +147,7 @@ describe("quem abre a central", () => {
     const t = await tela();
     expect(cenario.chamadas).toEqual([{ nome: "integracoes_central", argumentos: {} }]);
     expect(cenario.consultas).toEqual(["unidades", "connect_leituras_nogle"]);
-    for (const nome of ["Nogle (Ora Connect)", "Asaas (Pix, cartão e link de pagamento)", "WhatsApp Business Platform (Cloud API)", "Mercado Livre", "Emissor fiscal (NFC-e, NF-e, NFS-e)"]) {
+    for (const nome of ["Nogle (Ora Connect)", "Asaas (Pix, cartão e link de pagamento)", "WhatsApp Business Platform (Cloud API)", "Mercado Livre", "Emissor fiscal de mercadorias (Base ERP)"]) {
       expect(t).toContain(nome);
     }
     expect(t).not.toContain("Sem permissão");
@@ -227,6 +227,18 @@ describe("o que a central mostra", () => {
     expect(t).toContain("fora do formato");
     expect(t).toContain("no servidor");
     expect(t).toContain("1 de 12");
+  });
+
+  it("NFS-e somente referencia a chave Asaas existente, sem novo campo nem prontidão",async()=>{
+    cenario.respostas.integracoes_central = {data:{chaves:[{nome:"ASAAS_API_KEY",final:"9876",gravada_em:"2026-12-04T16:47:30Z",gravada_por:"Dono"}],relato:null},error:null};
+    const raiz=await arvore();
+    const nfse=elementos(raiz,e=>e.props.id==="integracao-nfse-asaas")[0]!;
+    expect(texto(nfse)).toContain("Chave de API Asaas cadastrada no cofre");
+    expect(texto(nfse)).toContain("Emissão não habilitada");
+    expect(texto(nfse)).not.toContain("9876");
+    expect(elementos(nfse,e=>e.type==="form")).toHaveLength(0);
+    expect(elementos(nfse,e=>e.type==="input")).toHaveLength(0);
+    expect(elementos(nfse,e=>typeof e.props.href==="string").map(e=>e.props.href)).toContain("/integracoes#integracao-pagamento_online");
   });
 
   it("o relato de configuração fiscal não afirma habilitação nem emissão de notas", async () => {
