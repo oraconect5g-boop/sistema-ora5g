@@ -32,6 +32,7 @@ export type LeituraDaTela = {
 export const NOME_DO_TIPO: Record<string, string> = { fisico: "Físico", esim: "eSIM" };
 
 export const ERROS_DOS_CHIPS = {
+  turno: "A loja do turno mudou. Reabra a tela e confira o PDV.",
   ja_ligada: "Essa loja já está ligada a outro PDV da Nogle: desligue aquele antes.",
   so_loja_fisica: "Só uma loja física da rede se liga a um PDV da Nogle.",
   sem_permissao: "Ligar o PDV à loja é de quem gere a Ora Connect na rede (o dono) ou as integrações (o administrador).",
@@ -147,6 +148,7 @@ export const SITUACOES_DA_TRANSFERENCIA: Record<string, { rotulo: string; tom: "
 };
 
 export const ERROS_DA_TRANSFERENCIA = {
+  turno: "A loja do turno mudou. Reabra a tela e confira o destino.",
   sem_estoque: "Não há chips livres bastantes no estoque geral da Ora na última leitura (ou o chip já está num PDV).",
   em_andamento: "Algum desses chips já está num pedido em andamento.",
   ja_saiu: "Esse pedido já saiu para a Nogle: não dá mais para cancelar.",

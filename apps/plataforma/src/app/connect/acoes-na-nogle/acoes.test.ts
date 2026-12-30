@@ -25,13 +25,13 @@ class Consulta {
   then(resolver: (r: { data: unknown; error: null }) => unknown) { return Promise.resolve({ data: this.linhas, error: null }).then(resolver); }
 }
 const TABELAS: Record<string, () => Record<string, unknown>[]> = {
-  connect_acoes: () => cenario.acoes,
+  connect_acoes: () => cenario.acoes.map(a=>({organizacao_id:"rede",...a})),
   connect_referencias: () => [
     { organizacao_id: "rede", ativo: true, tipo: "plano", codigo: "1718", nome: "10 GB", uf: null, valor_centavos: 5490 },
     { organizacao_id: "rede", ativo: true, tipo: "cidade", codigo: "7703", nome: "Curitiba", uf: "PR", valor_centavos: null },
     { organizacao_id: "outra", ativo: true, tipo: "plano", codigo: "1718", nome: "OUTRA REDE", uf: null, valor_centavos: 9900 },
   ],
-  connect_pdvs: () => [{ pdv_id: 7101, nome: "SUPERCELL AGUA VERDE", unidade_id: LOJA_A, ativo: true }],
+  connect_pdvs: () => [{ organizacao_id:"rede",pdv_id: 7101, nome: "SUPERCELL AGUA VERDE", unidade_id: LOJA_A, ativo: true },{organizacao_id:"outra",pdv_id:7101,nome:"PDV OUTRA",unidade_id:"outra",ativo:true}],
   unidades: () => [{ id: LOJA_A, nome: "Água Verde", organizacao_id: "rede", status: "ativa" }],
 };
 const sessaoFicticia = {
@@ -67,6 +67,7 @@ const abrir = async (busca: Record<string, string> = {}) => texto(await AcoesNaN
 const emOrdem = (t: string, ...partes: string[]) => expect(t).toMatch(new RegExp(partes.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*?")));
 const enviar = (acao: (d: FormData) => Promise<unknown>, campos: Record<string, string>) => {
   const dados = new FormData();
+  dados.set("unidade_do_turno",LOJA_A);
   for (const [k, v] of Object.entries(campos)) dados.set(k, v);
   return acao(dados);
 };
@@ -96,6 +97,7 @@ describe("a tela Ações na Nogle (CONNECT-j)", () => {
   it("quem gere: as ações da linha, do cliente, a compra de chip e os PDVs, com o aviso de que mudam algo de verdade", async () => {
     const t = await abrir();
     expect(t).not.toContain("OUTRA REDE");
+    expect(t).not.toContain("PDV OUTRA");
     emOrdem(t, "Ações na Nogle", "mudam algo de verdade na Nogle", "Linha do cliente", "Bloquear a linha", "PERDA", "Desbloquear a linha",
       "Bloquear a recarga automática", "Desbloquear a recarga automática", "Mudar o apelido da linha", "Programar recarga pelo saldo", "10 GB · R$ 54,90",
       "Reenviar o SMS da portabilidade", "Cliente na Nogle", "Cadastrar o cliente na Nogle", "Curitiba (PR)", "Compra de chip com entrega",
@@ -127,11 +129,13 @@ describe("a tela Ações na Nogle (CONNECT-j)", () => {
     await expect(enviar(pedirAcao, { tipo: "pdv_usuario", chave: "k2", motivo: "Usuário novo", pdv: "7101", usuario_nome: "Pessoa", usuario_email: "p@teste.invalid", usuario_senha: "senha-1234" }))
       .rejects.toThrow("ok=pedido");
     expect(cenario.rpc).toEqual([
-      { nome: "connect_pedir_acao", argumentos: { p_tipo: "linha_bloquear", p_chave: "k1", p_motivo: "Roubo do celular", p_parametros: { linha: "41999998888", motivo_bloqueio: "ROUBO" } } },
-      { nome: "connect_pedir_acao", argumentos: { p_tipo: "pdv_usuario", p_chave: "k2", p_motivo: "Usuário novo", p_parametros: { pdv: "7101" },
+      { nome: "connect_pedir_acao", argumentos: { p_tipo: "linha_bloquear", p_chave: "k1", p_motivo: "Roubo do celular", p_parametros: { unidade_do_turno: LOJA_A, linha: "41999998888", motivo_bloqueio: "ROUBO" } } },
+      { nome: "connect_pedir_acao", argumentos: { p_tipo: "pdv_usuario", p_chave: "k2", p_motivo: "Usuário novo", p_parametros: { unidade_do_turno: LOJA_A, pdv: "7101" },
         p_dados: { nome: "Pessoa", email: "p@teste.invalid", senha: "senha-1234" } } },
     ]);
     cenario.rpc = [];
+    await expect(enviar(pedirAcao,{tipo:"linha_bloquear",chave:"stale",motivo:"Teste",linha:"41999998888",motivo_bloqueio:"ROUBO",unidade_do_turno:"outra"})).rejects.toThrow("erro=turno");
+    expect(cenario.rpc).toEqual([]);
     await expect(enviar(pedirAcao, { tipo: "pdv_inativar", chave: "k3", motivo: "Loja fechou", pdv: "7101" })).rejects.toThrow("erro=confirmacao");
     expect(cenario.rpc).toEqual([]);
     cenario.erroDaRpc = { code: "42501" };

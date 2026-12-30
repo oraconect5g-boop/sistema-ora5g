@@ -10226,6 +10226,10 @@ export type Database = {
         Args: { p_pdv: number; p_unidade?: string }
         Returns: Json
       }
+      connect_ligar_pdv_no_turno: {
+        Args: { p_pdv: number; p_unidade_esperada: string; p_unidade?: string }
+        Returns: Json
+      }
       connect_painel: {
         Args: {
           p_fim: string
@@ -10283,6 +10287,19 @@ export type Database = {
           p_pdv: number
           p_quantidade?: number
           p_tipo: string
+        }
+        Returns: Json
+      }
+      connect_transferir_chips_no_turno: {
+        Args: {
+          p_chave: string
+          p_iccid?: string
+          p_iccid_final?: string
+          p_motivo?: string
+          p_pdv: number
+          p_quantidade?: number
+          p_tipo: string
+          p_unidade_esperada: string
         }
         Returns: Json
       }

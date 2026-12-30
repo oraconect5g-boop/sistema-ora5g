@@ -15,8 +15,10 @@ export async function ligarPdv(dados: FormData) {
   if (typeof pdv !== "string" || !/^[1-9]\d{0,8}$/.test(pdv)) redirect("/connect/chips?erro=dados");
   const volta = `/connect/chips?pdv=${pdv}`;
   if (unidade !== "" && !ehUuid(unidade)) redirect(`${volta}&erro=dados`);
-  const { supabase } = await obterSessao({ exigirLoja: true });
-  const { error } = await supabase.rpc("connect_ligar_pdv", unidade === "" ? { p_pdv: Number(pdv) } : { p_pdv: Number(pdv), p_unidade: unidade });
+  const sessao = await obterSessao({ exigirLoja: true });
+  const turno = sessao.situacao.unidade_id;
+  if (!turno || dados.get("unidade_do_turno") !== turno) redirect(`${volta}&erro=turno`);
+  const { error } = await sessao.supabase.rpc("connect_ligar_pdv_no_turno", { p_unidade_esperada: turno, p_pdv: Number(pdv), ...(unidade !== "" ? {p_unidade: unidade} : {}) });
   redirect(error ? `${volta}&erro=${erroDosChips(error)}` : `${volta}&ok=ligacao`);
 }
 
@@ -27,9 +29,11 @@ export async function pedirTransferencia(dados: FormData) {
   const lido = lerPedidoDeTransferencia(dados);
   if (!lido.ok) redirect(`/connect/chips?erro_transferencia=${lido.erro}`);
   const p = lido.pedido;
-  const { supabase } = await obterSessao({ exigirLoja: true });
-  const { data, error } = await supabase.rpc("connect_transferir_chips", {
-    p_tipo: p.tipo, p_pdv: p.pdv, p_chave: p.chave,
+  const sessao = await obterSessao({ exigirLoja: true });
+  const turno = sessao.situacao.unidade_id;
+  if (!turno || dados.get("unidade_do_turno") !== turno) redirect("/connect/chips?erro_transferencia=turno");
+  const { data, error } = await sessao.supabase.rpc("connect_transferir_chips_no_turno", {
+    p_unidade_esperada: turno, p_tipo: p.tipo, p_pdv: p.pdv, p_chave: p.chave,
     ...(p.iccid ? { p_iccid: p.iccid } : {}),
     ...(p.iccidFinal ? { p_iccid_final: p.iccidFinal } : {}),
     ...(p.quantidade !== null ? { p_quantidade: p.quantidade } : {}),

@@ -31,6 +31,7 @@ export const SITUACOES_DA_ACAO: Record<string, { rotulo: string; tom: "info" | "
 };
 
 export const ERROS_DA_ACAO = {
+  turno: "A loja do turno mudou. Reabra a tela e confira o destino antes de pedir.",
   dados: "Confira os dados digitados (a linha com DDD, o CPF ou CNPJ, o CEP, a cidade e os campos obrigatórios).",
   motivo: "Escreva o motivo (fica na auditoria).",
   plano: "Escolha um plano da lista da Nogle.",

@@ -26,6 +26,8 @@ class Consulta {
   select() { return this; }
   order() { return this; }
   limit(n: number) { this.linhas = this.linhas.slice(0, n); return this; }
+  range(de:number,ate:number) { this.linhas=this.linhas.slice(de,ate+1); return this; }
+  in(campo:string,valores:unknown[]) { this.linhas=this.linhas.filter(l=>valores.includes(l[campo]));return this; }
   eq(campo: string, valor: unknown) { this.linhas = this.linhas.filter((l) => l[campo] === valor); return this; }
   is(campo: string, valor: unknown) { this.linhas = this.linhas.filter((l) => l[campo] === valor); return this; }
   like(campo: string, padrao: string) { this.linhas = this.linhas.filter((l) => String(l[campo]).endsWith(padrao.replace(/^%/, ""))); return this; }
@@ -67,14 +69,14 @@ const abrir = async (busca: Record<string, string> = {}) => texto(await ChipsDaN
 // Os pedaços na ordem (entre eles, o texto achatado traz as classes dos elementos).
 const emOrdem = (t: string, ...partes: string[]) => expect(t).toMatch(new RegExp(partes.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*?")));
 const haMinutos = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
-const PDV_1 = { pdv_id: 5231, nome: "SUPERCELL AGUA VERDE", cidade: "Curitiba", uf: "PR", estoque_minimo: 10, unidade_id: LOJA_1, ativo: true, estoque_lido_em: haMinutos(5), fisicos: 2, esims: 0 };
-const PDV_2 = { pdv_id: 5221, nome: "SUPERCELL BUTIATUVINHA", cidade: "Curitiba", uf: "PR", estoque_minimo: 10, unidade_id: LOJA_2, ativo: true, estoque_lido_em: haMinutos(5), fisicos: 1, esims: 5 };
-const REVENDA = { pdv_id: 5250, nome: "Revenda (fictícia)", cidade: "São Paulo", uf: "SP", estoque_minimo: null, unidade_id: null, ativo: true, estoque_lido_em: haMinutos(5), fisicos: 0, esims: 1 };
-const LEITURA = { numero: 3, lida_em: haMinutos(5), pdvs: 3, pdvs_lidos: 3, mvno_fisicos: 470, mvno_esims: 223, falhas: 0 };
+const PDV_1 = { organizacao_id: "rede", pdv_id: 5231, nome: "SUPERCELL AGUA VERDE", cidade: "Curitiba", uf: "PR", estoque_minimo: 10, unidade_id: LOJA_1, ativo: true, estoque_lido_em: haMinutos(5), fisicos: 2, esims: 0 };
+const PDV_2 = { organizacao_id: "rede", pdv_id: 5221, nome: "SUPERCELL BUTIATUVINHA", cidade: "Curitiba", uf: "PR", estoque_minimo: 10, unidade_id: LOJA_2, ativo: true, estoque_lido_em: haMinutos(5), fisicos: 1, esims: 5 };
+const REVENDA = { organizacao_id: "rede", pdv_id: 5250, nome: "Revenda (fictícia)", cidade: "São Paulo", uf: "SP", estoque_minimo: null, unidade_id: null, ativo: true, estoque_lido_em: haMinutos(5), fisicos: 0, esims: 1 };
+const LEITURA = { organizacao_id: "rede", numero: 3, lida_em: haMinutos(5), pdvs: 3, pdvs_lidos: 3, mvno_fisicos: 470, mvno_esims: 223, falhas: 0 };
 const CHIPS = [
-  { iccid: I1, pdv_id: 5231, tipo: "fisico", repassado_em: "2022-03-21 22:31:23.58", lido_em: haMinutos(5) },
-  { iccid: I2, pdv_id: 5231, tipo: "fisico", repassado_em: null, lido_em: haMinutos(5) },
-  { iccid: I3, pdv_id: null, tipo: "esim", repassado_em: null, lido_em: haMinutos(5) },
+  { organizacao_id:"rede", iccid: I1, pdv_id: 5231, tipo: "fisico", repassado_em: "2022-03-21 22:31:23.58", lido_em: haMinutos(5) },
+  { organizacao_id:"rede", iccid: I2, pdv_id: 5231, tipo: "fisico", repassado_em: null, lido_em: haMinutos(5) },
+  { organizacao_id:"rede", iccid: I3, pdv_id: null, tipo: "esim", repassado_em: null, lido_em: haMinutos(5) },
 ];
 
 beforeEach(() => {
@@ -86,7 +88,7 @@ beforeEach(() => {
     connect_pdvs: [PDV_1, PDV_2, REVENDA],
     connect_leituras_nogle: [LEITURA],
     connect_chips_nogle: CHIPS,
-    unidades: [{ id: LOJA_1, nome: "Água Verde", tipo: "loja_fisica" }, { id: LOJA_2, nome: "Butiatuvinha", tipo: "loja_fisica" }, { id: "x", nome: "Loja Online", tipo: "online" }],
+    unidades: [{ organizacao_id:"rede",status:"ativa", id: LOJA_1, nome: "Água Verde", tipo: "loja_fisica" }, { organizacao_id:"rede",status:"ativa", id: LOJA_2, nome: "Butiatuvinha", tipo: "loja_fisica" }, { organizacao_id:"rede",status:"ativa", id: "x", nome: "Loja Online", tipo: "online" }],
     connect_transferencias_chips: [],
   };
 });
@@ -188,6 +190,7 @@ describe("os chips para conferir (CONNECT-f)", () => {
 describe("a ligação do PDV com a loja (CONNECT-d)", () => {
   const enviar = (campos: Record<string, string>) => {
     const dados = new FormData();
+    dados.set("unidade_do_turno",LOJA_1);
     for (const [k, v] of Object.entries(campos)) dados.set(k, v);
     return ligarPdv(dados);
   };
@@ -195,14 +198,15 @@ describe("a ligação do PDV com a loja (CONNECT-d)", () => {
     await expect(enviar({ pdv: "5250", unidade: LOJA_2 })).rejects.toThrow("redirecionou para /connect/chips?pdv=5250&ok=ligacao");
     await expect(enviar({ pdv: "5250", unidade: "" })).rejects.toThrow("redirecionou para /connect/chips?pdv=5250&ok=ligacao");
     expect(cenario.rpc).toEqual([
-      { nome: "connect_ligar_pdv", argumentos: { p_pdv: 5250, p_unidade: LOJA_2 } },
-      { nome: "connect_ligar_pdv", argumentos: { p_pdv: 5250 } },
+      { nome: "connect_ligar_pdv_no_turno", argumentos: { p_unidade_esperada:LOJA_1,p_pdv: 5250, p_unidade: LOJA_2 } },
+      { nome: "connect_ligar_pdv_no_turno", argumentos: { p_unidade_esperada:LOJA_1,p_pdv: 5250 } },
     ]);
     cenario.erroDaRpc = { code: "OR051" };
     await expect(enviar({ pdv: "5250", unidade: LOJA_1 })).rejects.toThrow("redirecionou para /connect/chips?pdv=5250&erro=ja_ligada");
     cenario.rpc = [];
     await expect(enviar({ pdv: "abc", unidade: LOJA_1 })).rejects.toThrow("redirecionou para /connect/chips?erro=dados");
     await expect(enviar({ pdv: "5250", unidade: "loja" })).rejects.toThrow("redirecionou para /connect/chips?pdv=5250&erro=dados");
+    await expect(enviar({pdv:"5250",unidade:LOJA_2,unidade_do_turno:LOJA_2})).rejects.toThrow("erro=turno");
     expect(cenario.rpc).toEqual([]);
   });
 });
@@ -211,11 +215,24 @@ describe("a transferência de chips na tela (CONNECT-e)", () => {
   const T1 = "00000000-0000-4000-9000-0000000000d1";
   const T2 = "00000000-0000-4000-9000-0000000000d2";
   const PEDIDOS = [
-    { id: T1, numero: 7, tipo: "esim", pdv_id: 5221, iccid: null, iccid_final: null, quantidade: 1, motivo: "Reposição", situacao: "confirmada",
+    { organizacao_id:"rede", id: T1, numero: 7, tipo: "esim", pdv_id: 5221, iccid: null, iccid_final: null, quantidade: 1, motivo: "Reposição", situacao: "confirmada",
       pedida_em: haMinutos(30), concluida_em: haMinutos(29), mensagem: "Sucesso.", resultado: { novos: [I3] } },
-    { id: T2, numero: 8, tipo: "unidade", pdv_id: 5231, iccid: I1, iccid_final: null, quantidade: 1, motivo: null, situacao: "registrada",
+    { organizacao_id:"rede", id: T2, numero: 8, tipo: "unidade", pdv_id: 5231, iccid: I1, iccid_final: null, quantidade: 1, motivo: null, situacao: "registrada",
       pedida_em: haMinutos(1), concluida_em: null, mensagem: null, resultado: {} },
   ];
+
+  it("PDV repetido em outra rede não entra no seletor nem serve de rótulo ao histórico", async () => {
+    cenario.tabelas.connect_pdvs!.push({...PDV_1,organizacao_id:"outra",nome:"PDV DA OUTRA REDE",unidade_id:"outra-loja"});
+    cenario.tabelas.unidades!.push({id:"outra-loja",organizacao_id:"outra",status:"ativa",tipo:"loja_fisica",nome:"LOJA OUTRA"});
+    cenario.tabelas.connect_chips_nogle!.push({organizacao_id:"outra",pdv_id:5231,iccid:"8955170110000000099",tipo:"fisico",repassado_em:null,lido_em:haMinutos(1)});
+    cenario.tabelas.connect_transferencias_chips=[{...PEDIDOS[1]!,id:T1,organizacao_id:"outra"},{...PEDIDOS[1]!}];
+    const t=await abrir({pdv:"5231"});
+    expect(t).toContain("PDV DA OUTRA REDE (PDV 5231, outra rede)");
+    expect(t).not.toContain("LOJA OUTRA");
+    expect(t).not.toContain("8955 1701 1000 0000 099");
+    expect(t).toContain("Água Verde (PDV 5231)");
+    expect(t).not.toContain("PDV DA OUTRA REDE (PDV 5231)"); // não aparece como destino
+  });
 
   it("o dono vê o formulário, com as lojas e os PDVs ativos como destino, e os pedidos com a situação e o que chegou", async () => {
     cenario.tabelas = { ...cenario.tabelas, connect_transferencias_chips: PEDIDOS };
@@ -251,6 +268,7 @@ describe("a transferência de chips na tela (CONNECT-e)", () => {
   it("as ações: cada tipo vai ao banco só com os seus campos; o erro vira a mensagem; o cancelamento pede o motivo", async () => {
     const enviar = (acao: (d: FormData) => Promise<unknown>, campos: Record<string, string>) => {
       const dados = new FormData();
+      dados.set("unidade_do_turno",LOJA_1);
       for (const [k, v] of Object.entries(campos)) dados.set(k, v);
       return acao(dados);
     };
@@ -259,13 +277,14 @@ describe("a transferência de chips na tela (CONNECT-e)", () => {
     await expect(enviar(pedirTransferencia, { tipo: "esim", pdv: "5221", quantidade: "2", iccid: I1, chave: CHAVE })).rejects.toThrow("redirecionou para /connect/chips?ok=transferencia");
     await expect(enviar(pedirTransferencia, { tipo: "lote", pdv: "5250", iccid: I1, iccid_final: I2, motivo: "Revenda", chave: CHAVE })).rejects.toThrow("ok=transferencia");
     expect(cenario.rpc).toEqual([
-      { nome: "connect_transferir_chips", argumentos: { p_tipo: "esim", p_pdv: 5221, p_chave: CHAVE, p_quantidade: 2 } },
-      { nome: "connect_transferir_chips", argumentos: { p_tipo: "lote", p_pdv: 5250, p_chave: CHAVE, p_iccid: I1, p_iccid_final: I2, p_motivo: "Revenda" } },
+      { nome: "connect_transferir_chips_no_turno", argumentos: { p_unidade_esperada:LOJA_1,p_tipo: "esim", p_pdv: 5221, p_chave: CHAVE, p_quantidade: 2 } },
+      { nome: "connect_transferir_chips_no_turno", argumentos: { p_unidade_esperada:LOJA_1,p_tipo: "lote", p_pdv: 5250, p_chave: CHAVE, p_iccid: I1, p_iccid_final: I2, p_motivo: "Revenda" } },
     ]);
     cenario.erroDaRpc = { code: "OR052" };
     await expect(enviar(pedirTransferencia, { tipo: "esim", pdv: "5221", quantidade: "500", chave: CHAVE })).rejects.toThrow("redirecionou para /connect/chips?erro_transferencia=sem_estoque");
     cenario.erroDaRpc = null;
     cenario.rpc = [];
+    await expect(enviar(pedirTransferencia,{tipo:"esim",pdv:"5221",quantidade:"1",chave:CHAVE,unidade_do_turno:LOJA_2})).rejects.toThrow("erro_transferencia=turno");
     await expect(enviar(pedirTransferencia, { tipo: "esim", pdv: "5221", quantidade: "0", chave: CHAVE })).rejects.toThrow("erro_transferencia=dados");
     await expect(enviar(cancelarTransferencia, { transferencia: T2, motivo: "x" })).rejects.toThrow("erro_transferencia=motivo");
     expect(cenario.rpc).toEqual([]);

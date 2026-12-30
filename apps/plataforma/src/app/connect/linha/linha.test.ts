@@ -24,6 +24,7 @@ class Consulta {
   order() { return this; }
   limit(n: number) { this.linhas = this.linhas.slice(0, n); return this; }
   eq(campo: string, valor: unknown) { this.linhas = this.linhas.filter((l) => l[campo] === undefined || l[campo] === valor); return this; }
+  range(de:number,ate:number) { this.linhas=this.linhas.slice(de,ate+1); return this; }
   async maybeSingle() { return { data: this.linhas[0] ?? null, error: null }; }
   then(resolver: (r: { data: unknown; error: null }) => unknown) { return Promise.resolve({ data: this.linhas, error: null }).then(resolver); }
 }
@@ -59,13 +60,13 @@ function texto(v: unknown): string {
 }
 const abrir = async (busca: Record<string, string> = {}) => texto(await ConsultarLinha({ searchParams: Promise.resolve(busca) } as never)).replace(/\s+/g, " ");
 const emOrdem = (t: string, ...partes: string[]) => expect(t).toMatch(new RegExp(partes.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*?")));
-const CONSULTA = { mensagem: null, pedida_em: "2026-11-25T13:00:00Z", respondida_em: "2026-11-25T13:00:03Z", resposta_apagada_em: null };
+const CONSULTA = { organizacao_id: "rede", mensagem: null, pedida_em: "2026-11-25T13:00:00Z", respondida_em: "2026-11-25T13:00:03Z", resposta_apagada_em: null };
 
 beforeEach(() => {
   cenario.permissoes = new Set(["connect.operar"]);
   cenario.vinculos = [{ papel: "vendedor", escopo: "unidade", unidade_id: "loja" }];
   cenario.consultas = [];
-  cenario.planos = [{ codigo: "1718", nome: "10 GB", tipo: "plano" }];
+  cenario.planos = [{ organizacao_id:"rede", codigo: "1718", nome: "10 GB", tipo: "plano", uf:null, valor_centavos:5490 }];
   cenario.rpc = [];
   cenario.erroDaRpc = null;
 });
@@ -125,6 +126,20 @@ describe("a tela Consultar linha (CONNECT-g)", () => {
     emOrdem(t, "Situação da linha · (41) 99999-0000", "Não encontrada", "Linha não encontrada.");
     emOrdem(t, "Número do chip · 8955170110000000016", "Na fila");
     expect(t).toContain("Consultando a Nogle…");
+  });
+
+  it("histórico próprio de duas redes resolve o mesmo código pelo registro, também no detalhe", async () => {
+    cenario.planos=[...Array.from({length:600},(_,i)=>({organizacao_id:"rede",tipo:"plano",codigo:`p${i}`,nome:`Plano ${i}`,uf:null,valor_centavos:null})),
+      {organizacao_id:"rede",tipo:"plano",codigo:"1718",nome:"Flexi A",uf:null,valor_centavos:5490},
+      {organizacao_id:"outra",tipo:"plano",codigo:"1718",nome:"Flexi B",uf:null,valor_centavos:9900}];
+    const a="00000000-0000-4000-9000-0000000000e1",b="00000000-0000-4000-9000-0000000000e2";
+    const consulta=(id:string,organizacao_id:string,linha:string)=>({...CONSULTA,id,organizacao_id,tipo:"iccid_plano_pago",parametro:"8955170110000000016",situacao:"respondida",resposta:{plano_pago:"1718",linha}});
+    cenario.consultas=[consulta(a,"rede","41999998888"),consulta(b,"outra","41999997777")];
+    const lista=await abrir();expect(lista).toContain("Flexi A");expect(lista).toContain("Flexi B");
+    // O relatório de recargas usa a mesma resolução do código da rede do registro.
+    cenario.consultas=[consulta(b,"outra","41999997777")];
+    const detalhe=texto(await RelatorioDaConsulta({params:Promise.resolve({id:b})} as never));
+    expect(detalhe).toContain("Flexi B");expect(detalhe).not.toContain("Flexi A");
   });
 
   it("os avisos de erro do pedido", async () => {

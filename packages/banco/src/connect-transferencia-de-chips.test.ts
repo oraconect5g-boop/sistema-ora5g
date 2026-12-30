@@ -4,7 +4,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comDigitoLuhn, comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comDigitoLuhn, comoUsuario, criarBanco, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 
 let db: PGlite;
@@ -106,6 +106,44 @@ describe("a transferência de chips pela Nogle (CONNECT-e; ORA-INV-011)", () => 
     const auditoria = (await db.query<{ motivo: string }>(
       "select motivo from public.auditoria where alvo_tipo = 'connect_transferencias_chips' and alvo_id = $1", [e.id])).rows;
     expect(auditoria.map((a) => a.motivo)).toEqual(["Pedido de transferência de 2 chip(s) (esim) para o PDV 5216 da Nogle (SUPERCELL LOJA A): Reposição da loja"]);
+  });
+
+  it("PDV homônimo em A/B: novo RPC fixa o turno na transação, legado ambíguo recusa e replay conserva pedido", async () => {
+    const dono=await estoque();
+    await db.query("insert into public.vinculos(usuario_id,organizacao_id,papel,escopo,inicio) values($1,$2,'dono','organizacao',now()-interval '1 day')",[ids.dono,ids.outraOrganizacao]);
+    await comoServico(()=>db.query("select public.connect_worker_gravar_estoque($1,$2::jsonb)",[ids.outraOrganizacao,JSON.stringify({
+      pdvs:[{id:5216,nome:"PDV B"}],mvno:[{iccid:E1,tipo:"esim"}],estoques:[],falhas:0
+    })]));
+    const ligar="select public.connect_ligar_pdv_no_turno($1,5216,$2) as v";
+    const novo="select public.connect_transferir_chips_no_turno($1,'esim',5216,$2,p_quantidade=>1) as v";
+    expect(await erroComo(dono,"select public.connect_ligar_pdv(5216,null)")).toBe("42501");
+    expect(await erroAoPedir(dono,"esim",5216,null,null,1,"ambiguo")).toBe("42501");
+    expect(await erroComo(dono,ligar,[ids.lojaOutraOrg,ids.lojaA])).toBe("42501");
+    expect(await erroComo(dono,ligar,[ids.lojaA,ids.lojaOutraOrg])).toBe("22023");
+    expect(await erroComo(dono,novo,[ids.lojaOutraOrg,"stale"])).toBe("42501");
+    expect(await erroComo(dono,"select privado.connect_ligar_pdv_no_turno($1,false,5216,null)",[ids.lojaA])).toBe("42501");
+    const A=await comoUsuario(db,dono,async()=>(await db.query<{v:Pedido}>(novo,[ids.lojaA,"nova-a"])).rows[0]!.v);
+    expect(A).toMatchObject({repetido:false,quantidade:1});
+    expect(await comoUsuario(db,dono,async()=>(await db.query<{v:Pedido}>(novo,[ids.lojaA,"nova-a"])).rows[0]!.v)).toMatchObject({id:A.id,repetido:true});
+    // O mesmo usuário pode escolher B. Uma aba anterior de A não é reencaminhada ao PDV B.
+    await comoUsuario(db,dono,()=>db.query("select public.selecionar_unidade($1)",[ids.lojaOutraOrg]));
+    expect(await erroComo(dono,ligar,[ids.lojaA,null])).toBe("42501");
+    expect(await erroComo(dono,novo,[ids.lojaA,"stale-a"])).toBe("42501");
+    expect(await comoUsuario(db,dono,async()=>(await db.query<{v:unknown}>(ligar,[ids.lojaOutraOrg,ids.lojaOutraOrg])).rows[0]!.v)).toMatchObject({unidade:ids.lojaOutraOrg});
+    const B=await comoUsuario(db,dono,async()=>(await db.query<{v:Pedido}>(novo,[ids.lojaOutraOrg,"nova-b"])).rows[0]!.v);
+    expect(B).toMatchObject({repetido:false,quantidade:1});
+    expect((await db.query("select organizacao_id from public.connect_transferencias_chips order by numero")).rows).toEqual([{organizacao_id:ids.organizacao},{organizacao_id:ids.outraOrganizacao}]);
+    expect((await db.query("select unidade_id from public.connect_pdvs where organizacao_id=$1 and pdv_id=5216",[ids.organizacao])).rows).toEqual([{unidade_id:ids.lojaA}]);
+    // PDV inativo não recebe transferência nova nem ligação nova; desligar o vínculo atual é permitido.
+    await db.query("update public.connect_pdvs set ativo=false where organizacao_id=$1 and pdv_id=5216",[ids.outraOrganizacao]);
+    expect(await erroComo(dono,novo,[ids.lojaOutraOrg,"inativo"])).toBe("22023");
+    await comoUsuario(db,dono,()=>db.query(ligar,[ids.lojaOutraOrg,null]));
+    expect(await erroComo(dono,ligar,[ids.lojaOutraOrg,ids.lojaOutraOrg])).toBe("22023");
+    // Reversão exata retira as RPCs novas e preserva fatos.
+    await db.exec(reversao("20261230052300_connect_pdv_da_rede_do_turno.sql"));
+    expect((await db.query("select to_regprocedure('public.connect_ligar_pdv_no_turno(uuid,integer,uuid)')::text v")).rows).toEqual([{v:null}]);
+    expect((await db.query("select count(*)::int n from public.connect_transferencias_chips")).rows).toEqual([{n:2}]);
+    expect((await db.query<{v:string}>("select pg_get_functiondef('public.connect_transferir_chips(text,integer,text,text,text,integer,text)'::regprocedure) v")).rows[0]?.v).not.toContain("privado.connect_transferir_chips_no_turno");
   });
 
   it("só o dono pede e cancela; o administrador lê; quem opera a loja e o dono de outra rede, nada", async () => {
