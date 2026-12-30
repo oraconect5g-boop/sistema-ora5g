@@ -55,12 +55,12 @@ describe("ManageEngine F2 Android: inventário corporativo privado GET-only", ()
     const f = fake(resposta(lista([],"0")));
     expect(await consultarInventarioManageEngine({ ...CONFIG, referenciasCorporativasPermitidas: [] }, f)).toEqual({ estado: "ok", ativos: [] });
     const g = fake(resposta({ devices: [item(ID1, { model: undefined, os_version: undefined })], metadata: { total_record_count: "1" } }));
-    expect(await consultarInventarioManageEngine(CONFIG, g)).toEqual({ estado: "ok", ativos: [{ ...esperado(ID1), modelo: null, versaoOs: null }] });
+    expect(await consultarInventarioManageEngine({ ...CONFIG, referenciasCorporativasPermitidas: [ID1] }, g)).toEqual({ estado: "ok", ativos: [{ ...esperado(ID1), modelo: null, versaoOs: null }] });
   });
   it("chave escapada uma vez e texto com : e escapes não causam falso positivo", async () => {
     const r = JSON.stringify({ devices: [item(ID1, { user: { user_name: 'texto:"aspa"\\e dois:pontos', nested: [{ x: 1 }] } })],
       metadata: { total_record_count: 1 } }).replace('"device_id"', '"devic\\u0065_id"');
-    expect(await consultarInventarioManageEngine(CONFIG, fake(bruto(r)))).toEqual({ estado: "ok", ativos: [esperado(ID1)] });
+    expect(await consultarInventarioManageEngine({ ...CONFIG, referenciasCorporativasPermitidas: [ID1] }, fake(bruto(r)))).toEqual({ estado: "ok", ativos: [esperado(ID1)] });
   });
   it.each([
     '"device_id":1e1', '"device_id":-1', '"device_id":0', '"device_id":1.0', '"device_id":9007199254741000.1',
