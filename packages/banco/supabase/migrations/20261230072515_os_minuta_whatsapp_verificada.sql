@@ -23,7 +23,7 @@ returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare os public.ordens_servico;
 begin
   select * into os from public.ordens_servico o where o.id=p_os;
-  if os.id is null or os.situacao<>'entregue' or not (
+  if os.id is null or (os.situacao<>'entregue' and not (os.situacao='aberta' and os.venda_id is not null)) or not (
     os.unidade_id in (select privado.unidades_com_permissao('os.abrir'))
     or os.unidade_id in (select privado.unidades_com_permissao('os.gerir'))
   ) then raise exception 'Ordem de serviço não encontrada' using errcode='P0002'; end if;
@@ -35,10 +35,12 @@ grant execute on function public.os_cobranca_entrega(uuid) to authenticated;
 
 -- A autorização e os dados da minuta saem da mesma transação. O orçamento esperado impede
 -- que um botão antigo autorize o orçamento substituto ou compose dados de instantes distintos.
-create or replace function public.os_minuta_whatsapp(p_os uuid,p_aviso text,p_orcamento_esperado uuid default null,p_servico_esperado text default null)
+create or replace function public.os_minuta_whatsapp(p_os uuid,p_aviso text,p_unidade_esperada uuid,p_orcamento_esperado uuid default null,p_servico_esperado text default null)
 returns jsonb language plpgsql volatile security definer set search_path='' as $$
 declare
-  v_unidade uuid:=(select public.unidade_atual());
+  v_usuario uuid:=(select auth.uid());
+  v_unidade uuid;
+  v_org uuid;
   os public.ordens_servico;
   orc public.os_orcamentos;
   v_telefone text;
@@ -50,8 +52,17 @@ begin
   if p_aviso is null or p_aviso not in ('comprovante','na_loja','orcamento','entrega') then
     raise exception 'Aviso desconhecido' using errcode='22023';
   end if;
+  -- A seleção do turno atualiza contexto_sessao; a trava impede mudança durante a minuta.
+  select u.id,u.organizacao_id into v_unidade,v_org
+  from public.contexto_sessao cs join public.unidades u on u.id=cs.unidade_atual_id
+  where cs.sessao_id=(select privado.sessao_atual()) and cs.usuario_id=v_usuario
+    and u.id=(select public.unidade_atual()) and u.status='ativa'
+  for share of cs,u;
+  if v_usuario is null or v_unidade is null or p_unidade_esperada is distinct from v_unidade then
+    raise exception 'Loja do turno mudou; reabra a ficha na loja certa' using errcode='P0002';
+  end if;
   select * into os from public.ordens_servico o where o.id=p_os for update;
-  if os.id is null or os.unidade_id is distinct from v_unidade or not coalesce((select public.tem_permissao('os.abrir',v_unidade)),false) then
+  if os.id is null or os.unidade_id is distinct from v_unidade or os.organizacao_id is distinct from v_org or not coalesce((select public.tem_permissao('os.abrir',v_unidade)),false) then
     raise exception 'Ordem de serviço não encontrada' using errcode='P0002';
   end if;
   if os.situacao<>'aberta' and not (p_aviso='entrega' and os.situacao='entregue') then
@@ -92,5 +103,5 @@ begin
     'orcamento',v_orcamento,'entrega',v_entrega);
 end;
 $$;
-revoke all on function public.os_minuta_whatsapp(uuid,text,uuid,text) from public,anon;
-grant execute on function public.os_minuta_whatsapp(uuid,text,uuid,text) to authenticated;
+revoke all on function public.os_minuta_whatsapp(uuid,text,uuid,uuid,text) from public,anon;
+grant execute on function public.os_minuta_whatsapp(uuid,text,uuid,uuid,text) to authenticated;

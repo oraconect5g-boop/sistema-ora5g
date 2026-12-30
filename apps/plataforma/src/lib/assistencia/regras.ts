@@ -38,7 +38,7 @@ export const ehPasso = (v: unknown): v is Passo => typeof v === "string" && Obje
 export const EVENTOS = {
   aberta: "OS aberta na loja", enviada_ao_tecnico: "Saiu da loja para o técnico", recebida_pelo_tecnico: "O técnico recebeu",
   devolvida_pelo_tecnico: "O técnico mandou de volta", recebida_na_loja: "Chegou de volta na loja", devolvida_ao_cliente: "Devolvida ao cliente sem conserto",
-  cancelada: "Cancelada", foto: "Foto guardada", aviso_whatsapp: "Aviso pelo WhatsApp",
+  cancelada: "Cancelada", foto: "Foto guardada", aviso_whatsapp: "Minuta de WhatsApp solicitada",
   orcamento: "Orçamento registrado", resposta_do_cliente: "Resposta do cliente ao orçamento", servico_concluido: "Conserto concluído",
   cobrada: "Conserto cobrado no PDV", cobranca_desfeita: "Cobrança desfeita: a venda foi cancelada", entregue_ao_cliente: "Entregue ao cliente",
   peca_usada: "Peça usada do estoque", peca_devolvida: "Peça devolvida ao estoque",
@@ -46,7 +46,7 @@ export const EVENTOS = {
 
 /** O andamento do serviço (L12b), à parte da custódia. */
 export const SERVICOS = {
-  aguardando_orcamento: "Aguardando orçamento", aguardando_cliente: "Orçamento com o cliente", aprovado: "Aprovado pelo cliente",
+  aguardando_orcamento: "Aguardando orçamento", aguardando_cliente: "Aguardando resposta do cliente", aprovado: "Aprovado pelo cliente",
   recusado: "Recusado pelo cliente", concluido: "Conserto pronto",
 } as const;
 export type ServicoDaOs = keyof typeof SERVICOS;

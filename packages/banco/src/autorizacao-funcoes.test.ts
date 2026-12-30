@@ -1321,9 +1321,9 @@ const CASOS: Record<string, Caso> = {
   "os_concluir_servico(uuid,text)": {
     A: () => ["select public.os_concluir_servico($1, 'Intruso')", [alvo.osA]], B: () => ["select public.os_concluir_servico($1, 'Intruso')", [alvo.osB]], semPermissao: true,
   },
-  "os_minuta_whatsapp(uuid,text,uuid,text)": {
-    A: () => ["select public.os_minuta_whatsapp($1, 'comprovante', null, null)", [alvo.osA]],
-    B: () => ["select public.os_minuta_whatsapp($1, 'comprovante', null, null)", [alvo.osB]],
+  "os_minuta_whatsapp(uuid,text,uuid,uuid,text)": {
+    A: () => ["select public.os_minuta_whatsapp($1, 'comprovante', $2, null, null)", [alvo.osA,ids.lojaA]],
+    B: () => ["select public.os_minuta_whatsapp($1, 'comprovante', $2, null, null)", [alvo.osB,ids.lojaB]],
   },
   "os_cobranca_entrega(uuid)": {
     A: () => ["select public.os_cobranca_entrega($1)", [alvo.osA]],

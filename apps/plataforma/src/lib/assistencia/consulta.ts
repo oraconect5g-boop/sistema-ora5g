@@ -184,7 +184,7 @@ export async function lerOrdem(supabase: Cliente, id: string, tecnico?: string):
       vendaNumero = numero ? Number(numero) : null;
     }
   }
-  const leituraEntrega = linha.situacao === "entregue" ? await supabase.rpc("os_cobranca_entrega", { p_os: id }) : null;
+  const leituraEntrega = (linha.situacao === "entregue" || (linha.situacao === "aberta" && daCobranca?.venda_id)) ? await supabase.rpc("os_cobranca_entrega", { p_os: id }) : null;
   const fatoEntrega = leituraEntrega && !leituraEntrega.error ? lerFatoCobrancaEntrega(leituraEntrega.data) : null;
   const pessoas = [...new Set([linha.aberta_por, ...(linha.tecnico_responsavel_id ? [linha.tecnico_responsavel_id] : []), ...eventos.data.map((e) => e.usuario_id), ...(listaDeOrcamentos ?? []).flatMap((o) => [o.registrado_por, o.respondido_por]).filter((x): x is string => Boolean(x)),
     ...(listaDePecas ?? []).flatMap((p) => [p.registrado_por, p.devolvida_por]).filter((x): x is string => Boolean(x))])];

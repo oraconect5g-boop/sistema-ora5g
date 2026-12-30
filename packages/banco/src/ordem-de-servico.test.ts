@@ -676,7 +676,7 @@ describe("cobrança no PDV e entrega (L12c, ORA-OS-006 e ORA-OS-005)", () => {
     ]);
     // O comprovante da entrega pelo WhatsApp é depois dela; os outros avisos não valem mais.
     expect(await valor(ana, CONTATO, [id, "entrega"])).toBe("41987650001");
-    expect(await valor(ana,"select public.os_minuta_whatsapp($1,'entrega') as v",[id])).toMatchObject({telefone:"41987650001",entrega:{dia:hoje(),estado:"cobranca_registrada",vendaNumero:r.numero}});
+    expect(await valor(ana,"select public.os_minuta_whatsapp($1,'entrega',$2) as v",[id,ids.lojaA])).toMatchObject({telefone:"41987650001",entrega:{dia:hoje(),estado:"cobranca_registrada",vendaNumero:r.numero}});
     expect(await valor(ana,"select public.os_cobranca_entrega($1) as v",[id])).toEqual({estado:"cobranca_registrada",vendaNumero:r.numero});
     expect(await codigo(ana, CONTATO, [id, "na_loja"])).toBe("22023");
     // Entregue, a OS não volta a ser cobrada nem entra em outro carrinho; a produção não muda.
@@ -709,16 +709,17 @@ describe("cobrança no PDV e entrega (L12c, ORA-OS-006 e ORA-OS-005)", () => {
     const dono = await comCaixa(await naLoja(ids.dono, ids.lojaA));
     await valor(dono, "select public.devolver_itens($1, $2::jsonb, $3::jsonb, $4, $5) as v",
       [venda, JSON.stringify([{ item, quantidade: 1 }]), cartao, "Conserto não resolveu", chave("dev")]);
+    expect(await valor(ana,"select public.os_cobranca_entrega($1) as v",[id])).toMatchObject({estado:"devolucao_registrada"});
     expect(await valor(ana, ENTREGAR, [id, null])).toBe(true);
     // Depois da entrega o estorno do cartão segue pendente (nada o deu por pago) e o texto não afirma reembolso.
     expect((await db.query("select situacao from public.estornos_externos")).rows).toEqual([{ situacao: "pendente" }]);
     expect((await os(id))?.motivo_encerramento).toMatch(/sem nova cobrança: devolução integral .* registrada$/);
-    const minuta=await valor(ana,"select public.os_minuta_whatsapp($1,'entrega') as v",[id]);
+    const minuta=await valor(ana,"select public.os_minuta_whatsapp($1,'entrega',$2) as v",[id,ids.lojaA]);
     const fato=await valor(ana,"select public.os_cobranca_entrega($1) as v",[id]);
     expect(minuta).toMatchObject({entrega:{dia:hoje(),estado:"devolucao_registrada"}});
     expect(fato).toMatchObject({estado:"devolucao_registrada"});
     expect((await db.query("select situacao from public.estornos_externos")).rows).toEqual([{situacao:"pendente"}]);
-    expect(await codigo(await naLoja(ids.vendedorAB,ids.lojaB),"select public.os_minuta_whatsapp($1,'entrega') as v",[id])).toBe("P0002");
+    expect(await codigo(await naLoja(ids.vendedorAB,ids.lojaB),"select public.os_minuta_whatsapp($1,'entrega',$2) as v",[id,ids.lojaA])).toBe("P0002");
     expect(await codigo(await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg),"select public.os_cobranca_entrega($1) as v",[id])).toBe("P0002");
   });
 
@@ -1058,13 +1059,13 @@ describe("minuta J13 com orçamento e estado esperados",()=>{
     const a=await valor<{id:string}>(tecnico,ORCAR,[id,JSON.stringify(orcamento()),chave("orc-a")]);
     const b=await valor<{id:string;numero:number}>(tecnico,ORCAR,[id,JSON.stringify(orcamento({diagnostico:"Nova avaliação",mao_de_obra:4000,pecas:[]})),chave("orc-b")]);
     const antes=(await eventos(id)).length;
-    const minuta="select public.os_minuta_whatsapp($1,'orcamento',$2) as v";
-    expect(await codigo(ana,minuta,[id,a.id])).toBe("22023");
-    expect(await codigo(tecnico,minuta,[id,b.id])).toBe("P0002");
-    expect(await codigo(await naLoja(ids.vendedorAB,ids.lojaB),minuta,[id,b.id])).toBe("P0002");
-    expect(await codigo(await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg),minuta,[id,b.id])).toBe("P0002");
+    const minuta="select public.os_minuta_whatsapp($1,'orcamento',$3,$2) as v";
+    expect(await codigo(ana,minuta,[id,a.id,ids.lojaA])).toBe("22023");
+    expect(await codigo(tecnico,minuta,[id,b.id,ids.lojaA])).toBe("P0002");
+    expect(await codigo(await naLoja(ids.vendedorAB,ids.lojaB),minuta,[id,b.id,ids.lojaA])).toBe("P0002");
+    expect(await codigo(await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg),minuta,[id,b.id,ids.lojaA])).toBe("P0002");
     expect((await eventos(id)).length).toBe(antes);
-    expect(await valor(ana,minuta,[id,b.id])).toMatchObject({telefone:"41987650001",os:{numero:expect.any(Number),servico:"aguardando_cliente"},orcamento:{numero:b.numero,diagnostico:"Nova avaliação",total_centavos:4000}});
+    expect(await valor(ana,minuta,[id,b.id,ids.lojaA])).toMatchObject({telefone:"41987650001",os:{numero:expect.any(Number),servico:"aguardando_cliente"},orcamento:{numero:b.numero,diagnostico:"Nova avaliação",total_centavos:4000}});
     expect((await eventos(id)).at(-1)).toMatchObject({tipo:"aviso_whatsapp",observacao:`Orçamento nº ${b.numero}`});
     expect((await db.query("select count(*)::int n from public.auditoria where alvo_id=$1 and acao='os.contato_whatsapp'",[id])).rows).toEqual([{n:1}]);
   });

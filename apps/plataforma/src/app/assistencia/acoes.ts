@@ -76,14 +76,17 @@ export async function avisarPeloWhatsApp(dados: FormData) {
   const aviso = dados.get("aviso");
   if (!ehUuid(os)) redirect("/assistencia");
   if (aviso !== "comprovante" && aviso !== "na_loja" && aviso !== "orcamento" && aviso !== "entrega") redirect(`/assistencia/${os}?erro=dados`);
+  const unidadeEsperada = dados.get("unidade_esperada");
+  if (!ehUuid(unidadeEsperada) || dados.getAll("unidade_esperada").length !== 1) redirect(`/assistencia/${os}?erro=aviso_estado`);
   const orcamentoEsperado = dados.get("orcamento");
   const servicoEsperado = dados.get("servico");
   if (dados.getAll("os").length !== 1 || dados.getAll("aviso").length !== 1) redirect(`/assistencia/${os}?erro=dados`);
   if (aviso === "orcamento" && (!ehUuid(orcamentoEsperado) || dados.getAll("orcamento").length !== 1)) redirect(`/assistencia/${os}?erro=aviso_orcamento`);
   if (aviso === "na_loja" && (!ehServico(servicoEsperado) || dados.getAll("servico").length !== 1)) redirect(`/assistencia/${os}?erro=aviso_estado`);
-  const { supabase } = await obterSessao({ exigirLoja: true });
+  const { supabase, situacao } = await obterSessao({ exigirLoja: true });
+  if (situacao.unidade_id !== unidadeEsperada) redirect(`/assistencia/${os}?erro=aviso_estado`);
   const resposta = await supabase.rpc("os_minuta_whatsapp", {
-    p_os: os, p_aviso: aviso,
+    p_os: os, p_aviso: aviso, p_unidade_esperada: unidadeEsperada,
     ...(aviso === "orcamento" && ehUuid(orcamentoEsperado) ? { p_orcamento_esperado: orcamentoEsperado } : {}),
     ...(aviso === "na_loja" && ehServico(servicoEsperado) ? { p_servico_esperado: servicoEsperado } : {}),
   });
