@@ -1,5 +1,7 @@
 # PDV: pagamento manual por maquininha
 
+> **Desde a migration `20261230170000_pix_picpay_no_balcao.sql` (decisão do proprietário de 29/12/2026):** na tela Vender, crédito, débito e Pix na maquininha pedem só o valor e, no crédito, as parcelas; de 13x a 18x, também o total com juros. Entram como PicPay, sem origem, terminal, bandeira nem NSU. Venda passada em outra maquininha também entra como PicPay e não casa com o extrato dela. Sem NSU, vendas de mesmo valor, forma e dia se conferem à mão. O texto abaixo é o histórico do lote de 26/11.
+
 Em **Pagamentos → Maquininhas**, cadastre o terminal físico na loja e escolha PicPay, Mercado Pago ou PagBank (legado). Nenhum terminal, integração, credencial ou dado de produção é criado pela migração.
 
 No PDV, adicione crédito, débito ou Pix na maquininha e selecione o terminal. No cartão, informe a bandeira. Digite o NSU ou código do comprovante. A venda só registra o pagamento que o terminal já aprovou: o PDV não inicia nem confirma transações junto aos provedores. O Pix direto e o cartão/Pix automáticos da Asaas conservam seus fluxos.

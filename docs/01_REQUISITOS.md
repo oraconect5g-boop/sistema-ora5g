@@ -100,7 +100,7 @@ Cada ID deve se tornar issue(s) de GitHub, ligar PR/arquivos alterados, testes e
 
 | ID | Prio. | Requisito | Critério objetivo de aceitação |
 |---|---|---|---|
-| ORA-PAY-001 | P0 | Registrar dinheiro, Pix direto, Pix de maquininha Mercado Pago e cartões das maquininhas permitidas; preservar histórico | Comprovante, provedor e meio coerentes; Pix direto separado; Pix maquininha apenas Mercado Pago; histórico Pix PicPay consultável/conciliável sem novo lançamento. |
+| ORA-PAY-001 | P0 | Registrar dinheiro, Pix direto e crédito, débito ou Pix manual na maquininha PicPay; preservar histórico dos demais provedores | Na tela Vender, maquininha PicPay lança forma e valor, parcelas do crédito e total com juros de 13x a 18x; sem obrigar NSU, comprovante, bandeira ou terminal. Pix direto separado com código; histórico e conciliação preservados, sem presumir liquidação. |
 | ORA-PAY-002 | P0 | Suportar modalidades autorizadas de financiamento próprio, boleto, parcelamento e pagamento online; preservar financeiras legadas | Estados, elegibilidade, termos e integração específica comprovados; nenhuma contratação PayJoy/Aiva nova; checkout Asaas, não presumir aprovação ou liquidação. |
 | ORA-PAY-003 | P0 | Diferenciar autorizado, pago, liquidado, estornado e conciliado | Relatórios não misturam venda com dinheiro recebido. |
 | ORA-PAY-004 | P0 | Abrir caixa com saldo inicial e responsável | Uma sessão ativa segundo regra por gaveta/terminal. |
@@ -111,7 +111,7 @@ Cada ID deve se tornar issue(s) de GitHub, ligar PR/arquivos alterados, testes e
 | ORA-PAY-009 | P1 | Importar extratos de adquirente/banco por arquivo validado | Linhas conciliadas, discrepâncias e taxas reportadas. |
 | ORA-PAY-010 | P1 | Reconciliar taxas, parcelas e datas de repasse | Venda bruta vs líquido recebido visíveis. |
 | ORA-PAY-011 | P1 | Gerir chargebacks, estornos, antecipação e ajustes | Efeito financeiro e comissão não duplicado. |
-| ORA-PAY-012 | P1 | Permitir múltiplas maquininhas/provedores com registro manual no PDV; terminal cadastrado opcional | Terminal informado deve pertencer ao provedor e unidade e estar ativo; sem terminal informado, modalidade autorizada segue válida; Pix maquininha só Mercado Pago. |
+| ORA-PAY-012 | P1 | Simplificar registro manual no PDV à maquininha PicPay; preservar cadastro e histórico de terminais e provedores | Tela Vender não pede terminal ou origem; backend preserva meios/provedores históricos e aceita terminal informado somente se ativo, da unidade e provedor corretos. Nenhuma API POS, cobrança ou confirmação externa. |
 | ORA-PAY-013 | P2 | ID histórico: integração automática PicPay POS retirada definitivamente do escopo | Restrição vigente: registro de cartão manual no balcão, comprovante e conciliação por referência/arquivo; sem API PicPay POS. |
 | ORA-PAY-014 | P2 | Pix/checkout web e links por provedores validados | Confirmação no backend antes de fulfill/baixa definitiva. |
 

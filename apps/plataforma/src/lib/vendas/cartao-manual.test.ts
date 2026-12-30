@@ -47,7 +47,6 @@ describe("cartão manual no formulário do PDV", () => {
     expect(ler({ terminal: "" })).toEqual({ok:true,pagamentos:[{meio:"cartao_mercado_pago",valor:5000,comprovante:"NSU-TESTE",modalidade_cartao:"credito",bandeira_cartao:"visa"}]});
     expect(ler({ terminal: "invalido" })).toEqual({ ok: false, erro: "maquininha" });
     expect(ler({ terminal: "------------------------------------" })).toEqual({ ok: false, erro: "maquininha" });
-    expect(ler({ meio:"pix_picpay",terminal:"",modalidade_cartao:null,bandeira_cartao:null })).toEqual({ok:false,erro:"pix_picpay_legado"});
     expect(erroDoPagamento("Pix na maquininha: somente Mercado Pago; Pix direto é outra forma")).toBe("pix_picpay_legado");
     expect(ERROS_DA_VENDA.pix_picpay_legado).toContain("não lance novamente");
     expect(ler({ meio:"pix_mercado_pago",terminal:"",modalidade_cartao:null,bandeira_cartao:null })).toMatchObject({ok:true,pagamentos:[{meio:"pix_mercado_pago"}]});
@@ -55,5 +54,14 @@ describe("cartão manual no formulário do PDV", () => {
     expect(ler({ bandeira_cartao: null })).toMatchObject({ok:true});
     expect(ler({meio:"cartao_indeterminado",terminal:"",bandeira_cartao:null,comprovante:"",parcelas:"1"})).toEqual({ok:true,pagamentos:[{meio:"cartao_indeterminado",valor:5000,modalidade_cartao:"credito",parcelas:1}]});
     expect(ler({meio:"cartao_indeterminado",terminal:"",bandeira_cartao:null,comprovante:"",parcelas:null})).toEqual({ok:false,erro:"parcelas"});
+  });
+  it("29/12: na maquininha PicPay a forma e o valor bastam (sem NSU, bandeira nem terminal)", () => {
+    const so = { terminal: null, bandeira_cartao: null, comprovante: null };
+    expect(ler({ ...so, meio: "pix_picpay", modalidade_cartao: null })).toEqual({ ok: true, pagamentos: [{ meio: "pix_picpay", valor: 5000 }] });
+    expect(ler({ ...so, meio: "cartao_picpay", parcelas: "3" })).toEqual({ ok: true, pagamentos: [{ meio: "cartao_picpay", valor: 5000, parcelas: 3, modalidade_cartao: "credito" }] });
+    expect(ler({ ...so, meio: "cartao_picpay", modalidade_cartao: "debito", parcelas: "1" })).toEqual({ ok: true, pagamentos: [{ meio: "cartao_picpay", valor: 5000, parcelas: 1, modalidade_cartao: "debito" }] });
+    expect(ler({ ...so, meio: "cartao_picpay", parcelas: "13" })).toEqual({ ok: false, erro: "acrescimo" });
+    expect(ler({ ...so, meio: "cartao_picpay", modalidade_cartao: null, parcelas: "1" })).toEqual({ ok: false, erro: "bandeira" });
+    expect(ler({ ...so, meio: "pix_picpay", modalidade_cartao: null, comprovante: "123" })).toEqual({ ok: false, erro: "pagamento" });
   });
 });
