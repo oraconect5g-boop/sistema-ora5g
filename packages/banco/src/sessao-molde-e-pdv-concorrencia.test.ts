@@ -184,3 +184,23 @@ describe("a sessão com o molde e a tela do PDV com duas conexões, num PostgreS
     expect(depois.itens.map((i) => [i.variante?.sku, i.serial?.imei ?? null])).toEqual([["ACE-0001", null], ["APA-0001", cat.imei2]]);
   });
 });
+
+describe("J01 — escolha serializada de vendedor na mesma sessão (PG17)",()=>{
+  it("duas primeiras seleções concorrentes A/B: B aguarda A e recusa, sem novo registro de entrada",async()=>{
+    const s=await entrar(ids.vendedorAB);
+    const pid1=(await a.query<{pid:number}>("select pg_backend_pid() as pid")).rows[0]!.pid;
+    const pid2=(await b.query<{pid:number}>("select pg_backend_pid() as pid")).rows[0]!.pid;
+    const antes=(await admin.query<{n:number}>("select count(*)::int as n from public.auditoria where usuario_id=$1 and acao='sessao.unidade_selecionada'",[s.usuario])).rows[0]!.n;
+    await abrir(a,s);expect(await comando(a,ESCOLHER,[ids.lojaA])).toBe(true);
+    await abrir(b,s);const tenta=comando<boolean>(b,ESCOLHER,[ids.lojaB]);
+    try {
+      await expect.poll(async()=>(await admin.query<{v:boolean}>("select $1::int=any(pg_blocking_pids($2)) as v",[pid1,pid2])).rows[0]?.v,{timeout:5000}).toBe(true);
+      await a.query("commit");
+      expect(await tenta).toBe(false);await b.query("commit");
+    } finally {await a.query("rollback");await tenta.catch(()=>undefined);await b.query("rollback");}
+    expect((await admin.query("select unidade_atual_id,unidade_vendedor_do_turno from public.contexto_sessao where sessao_id=$1",[s.sessao])).rows).toEqual([{unidade_atual_id:ids.lojaA,unidade_vendedor_do_turno:ids.lojaA}]);
+    expect((await admin.query<{n:number}>("select count(*)::int as n from public.auditoria where usuario_id=$1 and acao='sessao.unidade_selecionada'",[s.usuario])).rows[0]!.n).toBe(antes+1);
+    expect(await pedido(a,s,ESCOLHER,[ids.lojaA])).toBe(true);
+    expect(await pedido(a,s,ESCOLHER,[ids.lojaB])).toBe(false);
+  });
+});

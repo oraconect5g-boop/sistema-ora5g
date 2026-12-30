@@ -40,6 +40,7 @@ const OPERACOES: Record<string, string> = {
 const ESPECIAIS: Record<string, string> = {
   "sessao.unidade_selecionada": "Escolheu a loja do turno",
   "sessao.unidade_negada": "Tentou entrar numa loja sem acesso",
+  "sessao.troca_vendedor_negada": "Tentou mudar a loja do vendedor durante a sessão sem nova alocação",
   "sessao.fora_do_turno": "Tentou usar uma sessão fora do turno",
   "sessao.de_outro_usuario": "Tentou usar a sessão de outra pessoa",
   "estoque.item_conferido": "Conferiu um aparelho ou chip",
@@ -125,7 +126,7 @@ export function nomeDaOrigem(origem: string): string {
 }
 
 /** Tentativas negadas e bloqueios aparecem destacados. */
-export const acaoDeAlerta = (acao: string) => /^sessao\.(unidade_negada|fora_do_turno|de_outro_usuario)$|\.bloqueado$|^vinculos\.encerrado$/.test(acao);
+export const acaoDeAlerta = (acao: string) => /^sessao\.(unidade_negada|troca_vendedor_negada|fora_do_turno|de_outro_usuario)$|\.bloqueado$|^vinculos\.encerrado$/.test(acao);
 
 /** Filtros de seleção operacional: nunca equivalem a marcação de jornada. */
 export const ACAO_SELECAO_DA_LOJA = "sessao.unidade_selecionada";

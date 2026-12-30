@@ -53,6 +53,8 @@ describe("auditoria real: nomes legíveis", () => {
 
   it("ações especiais da sessão e do estoque", () => {
     expect(nomeDaAcao("sessao.unidade_negada")).toBe("Tentou entrar numa loja sem acesso");
+    expect(nomeDaAcao("sessao.troca_vendedor_negada")).toContain("sem nova alocação");
+    expect(acaoDeAlerta("sessao.troca_vendedor_negada")).toBe(true);
     expect(nomeDaAcao("estoque.item_conferido")).toBe("Conferiu um aparelho ou chip");
   });
 

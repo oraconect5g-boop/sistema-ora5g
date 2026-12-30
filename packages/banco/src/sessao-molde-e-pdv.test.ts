@@ -416,9 +416,9 @@ describe("pdv_tela: o caixa, a venda em andamento, o carrinho e as maquininhas n
     await adicionar(naB, venda, cat.capa);
     expect(await tela(naB)).toMatchObject({ caixa: { id: caixa }, venda: { id: venda } });
     expect(await tela(await naLoja(ids.vendedorAB, ids.lojaA))).toEqual(VAZIA);
-    // A mesma sessão, depois de trocar de loja.
-    await valor(naB, "select public.selecionar_unidade($1) as v", [ids.lojaA]);
-    expect(await tela(naB)).toEqual(VAZIA);
+    // J01: a tentativa unilateral não muda o contexto nem oculta a venda aberta na loja escolhida.
+    expect(await valor(naB, "select public.selecionar_unidade($1) as v", [ids.lojaA])).toBe(false);
+    expect(await tela(naB)).toMatchObject({ caixa: { id: caixa }, venda: { id: venda } });
   });
 
   it("quem foi bloqueado, passou do turno ou saiu não lê mais o caixa nem o carrinho", async () => {

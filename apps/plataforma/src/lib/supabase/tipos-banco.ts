@@ -3124,6 +3124,7 @@ export type Database = {
           sessao_id: string
           trocado_em: string
           unidade_atual_id: string
+          unidade_vendedor_do_turno: string | null
           usuario_id: string
         }
         ComputedFields: never
@@ -3132,6 +3133,7 @@ export type Database = {
           sessao_id: string
           trocado_em?: string
           unidade_atual_id: string
+          unidade_vendedor_do_turno?: string | null
           usuario_id: string
         }
         Update: {
@@ -3139,6 +3141,7 @@ export type Database = {
           sessao_id?: string
           trocado_em?: string
           unidade_atual_id?: string
+          unidade_vendedor_do_turno?: string | null
           usuario_id?: string
         }
         Relationships: [
