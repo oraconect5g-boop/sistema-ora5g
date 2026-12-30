@@ -57,6 +57,13 @@ const textoOpcional = (v: unknown): string | null => {
   if (typeof v !== "string" || v.length < 1 || v.length > 128 || /[\u0000-\u001f\u007f]/.test(v)) return falhar("resposta_invalida");
   return v;
 };
+function versaoIos(v: unknown): string | null {
+  if (v === null || v === undefined) return null;
+  // Aceita também o sufixo de Rapid Security Response, por exemplo 16.4.1 (a).
+  if (typeof v !== "string" || !/^[0-9]{1,3}(?:\.[0-9]{1,3}){0,3}(?: \([a-z]\))?$/.test(v))
+    return falhar("resposta_invalida");
+  return v;
+}
 function contato(v: unknown): string | null {
   if (v === undefined || v === null) return null;
   if (typeof v !== "string") return falhar("resposta_invalida");
@@ -234,7 +241,7 @@ export async function consultarInventarioApple(config: ConfigInventarioApple = {
       if (a.isSupervised !== undefined && a.isSupervised !== null && typeof a.isSupervised !== "boolean")
         return falhar("resposta_invalida");
       ativos.push({ referenciaPrivada: id, modelo: textoOpcional(a.deviceModel) ?? modelo, plataforma: "ios",
-        versaoOs: textoOpcional(a.osVersion), supervisionado: typeof a.isSupervised === "boolean" ? a.isSupervised : null,
+        versaoOs: versaoIos(a.osVersion), supervisionado: typeof a.isSupervised === "boolean" ? a.isSupervised : null,
         ultimoContato: contato(a.lastCheckInDateTime), inscricaoReportada: true });
     }
     if (performance.now() >= limite) return falhar("prazo_excedido");
