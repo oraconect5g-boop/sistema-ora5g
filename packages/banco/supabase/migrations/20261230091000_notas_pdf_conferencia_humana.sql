@@ -19,6 +19,10 @@ create index notas_pdf_conf_doc on public.notas_pdf_conferencias(documento_id);
 create index notas_pdf_conf_cliente on public.notas_pdf_conferencias(cliente_id);
 create index notas_pdf_conf_ator on public.notas_pdf_conferencias(conferido_por);
 create index notas_pdf_conf_unidade on public.notas_pdf_conferencias(unidade_id,organizacao_id);
+-- O pedido de envio conserva a prova exata do momento da solicitação; legado fica NULL.
+alter table public.whatsapp_envios add column conferencia_pdf_id uuid references public.notas_pdf_conferencias(id);
+create index whatsapp_envios_conferencia_pdf on public.whatsapp_envios(conferencia_pdf_id);
+
 alter table public.notas_pdf_conferencias enable row level security;
 revoke all on public.notas_pdf_conferencias from public,anon,authenticated,service_role;
 -- Apenas a existência da conferência/revisão para o documento visível, sem dados do cliente, ator ou digest.
@@ -49,10 +53,9 @@ end $$;
 revoke all on function privado.nota_pdf_revisar_venda() from public,anon,authenticated,service_role;
 create trigger vendas_pdf_revisar_cliente after update of cliente_id on public.vendas for each row execute function privado.nota_pdf_revisar_venda();
 
-create function privado.nota_pdf_conferencia_valida(p_pedido uuid,p_documento uuid) returns boolean
+create function privado.nota_pdf_conferencia_atual(p_pedido uuid,p_documento uuid) returns uuid
 language sql stable security definer set search_path='' as $$
-  select exists(
-    select 1 from public.notas_pdf_conferencias c
+  select c.id from public.notas_pdf_conferencias c
     join public.notas_pedidos p on p.id=c.pedido_id
     join public.vendas v on v.id=p.venda_id
     join public.notas_documentos d on d.id=c.documento_id and d.pedido_id=p.id
@@ -64,15 +67,29 @@ language sql stable security definer set search_path='' as $$
       and d.tipo='pdf' and d.substituido_em is null and c.sha256=d.sha256
       and c.chave_acesso=p.chave_acesso and d.chave_acesso_no_vinculo=p.chave_acesso
       and c.cliente_id=p.cliente_id and c.cliente_id=v.cliente_id
-      and c.revisao=p.conferencia_pdf_revisao
+      and c.revisao=p.conferencia_pdf_revisao;
+$$;
+revoke all on function privado.nota_pdf_conferencia_atual(uuid,uuid) from public,anon,authenticated,service_role;
+
+-- Mesmos métodos e janela da reautenticação ORG-006b, medidos após as travas.
+create function privado.nota_pdf_autenticacao_recente(p_agora timestamptz) returns boolean
+language sql stable security definer set search_path='' as $$
+  select exists (
+    select 1
+    from jsonb_array_elements(case when jsonb_typeof((select auth.jwt())->'amr')='array' then (select auth.jwt())->'amr' else '[]'::jsonb end) a
+    where a->>'method' in ('password','totp','otp','recovery','magiclink','invite')
+      and (a->>'timestamp') ~ '^[0-9]{1,12}$'
+      and to_timestamp((a->>'timestamp')::bigint)>=p_agora-interval '30 minutes'
   );
 $$;
-revoke all on function privado.nota_pdf_conferencia_valida(uuid,uuid) from public,anon,authenticated,service_role;
+revoke all on function privado.nota_pdf_autenticacao_recente(timestamptz) from public,anon,authenticated,service_role;
 
 create function public.nota_conferir_pdf(p_pedido uuid,p_documento uuid,p_sha256 text,p_chave_acesso text,p_cliente uuid,p_revisao bigint,p_conferi boolean)
 returns boolean language plpgsql volatile security definer set search_path='' as $$
 declare
   v_usuario uuid:=(select auth.uid());
+  v_sessao uuid:=(select privado.sessao_atual());
+  v_agora timestamptz;
   v_turno uuid;
   v_org uuid;
   v_venda uuid;
@@ -104,7 +121,6 @@ begin
       or venda.organizacao_id is distinct from v_org or venda.unidade_id is distinct from v_turno then
     raise exception 'Nota não encontrada nesta loja' using errcode='42501';
   end if;
-  perform privado.exigir_autenticacao_recente();
   select * into documento from public.notas_documentos d where d.id=p_documento and d.pedido_id=pedido.id for share;
   if p_conferi is distinct from true or p_cliente is null or pedido.tipo<>'venda' or pedido.situacao<>'emitida'
      or pedido.cliente_origem is null or pedido.cliente_id is distinct from p_cliente or venda.cliente_id is distinct from p_cliente
@@ -114,8 +130,22 @@ begin
      or documento.chave_acesso_no_vinculo is distinct from p_chave_acesso or p_sha256 is null or documento.sha256 is distinct from p_sha256 then
     raise exception 'Confira novamente o PDF vigente e o destinatário; a conferência não foi registrada' using errcode='OR004';
   end if;
-  if not exists(select 1 from public.clientes c where c.id=p_cliente and c.organizacao_id=v_org and c.situacao='ativo') then
+  perform 1 from public.clientes c where c.id=p_cliente and c.organizacao_id=v_org and c.situacao='ativo' for share;
+  if not found then
     raise exception 'Cliente da nota indisponível para conferir PDF' using errcode='22023';
+  end if;
+  -- Uma revogação/expiração durante qualquer espera anterior nunca autoriza a declaração.
+  perform 1 from auth.sessions a where a.id=v_sessao and a.user_id=v_usuario for share;
+  v_agora:=clock_timestamp();
+  if not found or not exists(select 1 from auth.sessions a where a.id=v_sessao and a.user_id=v_usuario
+      and privado.turno_valido(a.created_at,v_agora) and (a.not_after is null or a.not_after>v_agora))
+    or not exists(select 1 from public.vinculos x where x.id=v_ator and x.usuario_id=v_usuario and x.organizacao_id=v_org
+      and x.papel='dono' and x.escopo='organizacao' and x.inicio<=v_agora and (x.fim is null or x.fim>v_agora))
+    or not coalesce(public.tem_permissao('nota.aprovar',v_turno),false) then
+    raise exception 'A sessão ou autoridade do Dono não está mais vigente' using errcode='42501';
+  end if;
+  if not privado.nota_pdf_autenticacao_recente(v_agora) then
+    raise exception 'Confirme a senha para continuar' using errcode='OR033';
   end if;
   insert into public.notas_pdf_conferencias(organizacao_id,unidade_id,pedido_id,documento_id,cliente_id,revisao,sha256,chave_acesso,conferido_por)
   values(v_org,v_turno,pedido.id,documento.id,p_cliente,p_revisao,p_sha256,p_chave_acesso,v_usuario)
@@ -124,7 +154,7 @@ begin
     insert into public.auditoria(usuario_id,unidade_id,organizacao_id,acao,alvo_tipo,alvo_id,motivo,origem)
     values(v_usuario,v_turno,v_org,'notas_pdf.conferida','notas_pedidos',pedido.id::text,'Conferência humana do PDF vigente e destinatário; não autentica documento fiscal','nota_conferir_pdf');
   end if;
-  return privado.nota_pdf_conferencia_valida(pedido.id,documento.id);
+  return privado.nota_pdf_conferencia_atual(pedido.id,documento.id) is not null;
 end $$;
 revoke all on function public.nota_conferir_pdf(uuid,uuid,text,text,uuid,bigint,boolean) from public,anon,service_role;
 grant execute on function public.nota_conferir_pdf(uuid,uuid,text,text,uuid,bigint,boolean) to authenticated;
@@ -141,6 +171,7 @@ declare
   pedido public.notas_pedidos;
   venda public.vendas;
   v_documento uuid;
+  v_conferencia uuid;
   v_telefone text;
   existente public.whatsapp_envios;
   v_motivo text := nullif(regexp_replace(trim(coalesce(p_motivo, '')), '\s+', ' ', 'g'), '');
@@ -199,7 +230,8 @@ begin
   if not exists(select 1 from public.notas_documentos d where d.id=v_documento and d.chave_acesso_no_vinculo=pedido.chave_acesso) then
     raise exception 'O PDF guardado não tem vínculo comprovado com a chave atual da nota; confira outro documento' using errcode='22023';
   end if;
-  if not privado.nota_pdf_conferencia_valida(pedido.id,v_documento) then
+  v_conferencia:=privado.nota_pdf_conferencia_atual(pedido.id,v_documento);
+  if v_conferencia is null then
     raise exception 'O Dono precisa conferir o PDF vigente com o destinatário antes do envio' using errcode='22023';
   end if;
   -- O último envio desta nota decide: em andamento devolve ele mesmo; desconhecido espera a conferência; terminado,
@@ -217,9 +249,9 @@ begin
     end if;
   end if;
   perform set_config('ora.motivo', coalesce(v_motivo, 'Envio da nota ao cliente pelo WhatsApp'), true);
-  insert into public.whatsapp_envios (organizacao_id, unidade_id, pedido_id, documento_id, venda_id, cliente_id, destino_mascarado, motivo, chave, pedido_por)
+  insert into public.whatsapp_envios (organizacao_id, unidade_id, pedido_id, documento_id, venda_id, cliente_id, destino_mascarado, motivo, chave, pedido_por, conferencia_pdf_id)
   values (pedido.organizacao_id, pedido.unidade_id, pedido.id, v_documento, venda.id, pedido.cliente_id, privado.mascara_telefone(v_telefone),
-          case when existente.id is not null then v_motivo end, trim(p_chave), usuario)
+          case when existente.id is not null then v_motivo end, trim(p_chave), usuario,v_conferencia)
   returning * into novo;
   insert into privado.whatsapp_destinos (envio_id, telefone) values (novo.id, v_telefone);
   perform privado.whatsapp_evento(novo, 'na_fila', case when existente.id is not null then 'Reenvio: ' || v_motivo end, 'pedido');
@@ -304,9 +336,9 @@ begin
       perform privado.whatsapp_evento(envio,'falhou','PDF sem vínculo comprovado com a chave atual da nota; nada foi enviado','worker');
       continue;
     end if;
-    if not privado.nota_pdf_conferencia_valida(envio.pedido_id,envio.documento_id) then
-      update public.whatsapp_envios e set situacao='falhou',erro='Sem conferência do Dono do PDF vigente; nada foi enviado',atualizado_em=now() where e.id=envio.id;
-      perform privado.whatsapp_evento(envio,'falhou','Sem conferência do Dono do PDF vigente; nada foi enviado','worker');
+    if envio.conferencia_pdf_id is null or envio.conferencia_pdf_id is distinct from privado.nota_pdf_conferencia_atual(envio.pedido_id,envio.documento_id) then
+      update public.whatsapp_envios e set situacao='falhou',erro='Conferência vinculada ao envio ausente ou desatualizada; nada foi enviado',atualizado_em=now() where e.id=envio.id;
+      perform privado.whatsapp_evento(envio,'falhou','Conferência vinculada ao envio ausente ou desatualizada; nada foi enviado','worker');
       continue;
     end if;
     update public.whatsapp_envios e set situacao = 'enviando', enviando_desde = now(), tentativas = e.tentativas + 1, atualizado_em = now()

@@ -9613,6 +9613,7 @@ export type Database = {
           cliente_id: string
           destino_mascarado: string
           documento_id: string
+          conferencia_pdf_id: string | null
           enviando_desde: string | null
           erro: string | null
           finalidade: string
@@ -9636,6 +9637,7 @@ export type Database = {
           cliente_id: string
           destino_mascarado: string
           documento_id: string
+          conferencia_pdf_id?: string | null
           enviando_desde?: string | null
           erro?: string | null
           finalidade?: string
@@ -9658,6 +9660,7 @@ export type Database = {
           cliente_id?: string
           destino_mascarado?: string
           documento_id?: string
+          conferencia_pdf_id?: string | null
           enviando_desde?: string | null
           erro?: string | null
           finalidade?: string

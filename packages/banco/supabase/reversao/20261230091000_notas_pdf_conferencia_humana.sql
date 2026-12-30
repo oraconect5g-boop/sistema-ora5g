@@ -192,10 +192,12 @@ end;
 $$;
 
 drop function public.nota_conferir_pdf(uuid,uuid,text,text,uuid,bigint,boolean);
-drop function privado.nota_pdf_conferencia_valida(uuid,uuid);
+drop function privado.nota_pdf_conferencia_atual(uuid,uuid);
+drop function privado.nota_pdf_autenticacao_recente(timestamptz);
 drop trigger vendas_pdf_revisar_cliente on public.vendas;
 drop function privado.nota_pdf_revisar_venda();
 drop trigger notas_pdf_revisar_chave_cliente on public.notas_pedidos;
 drop function privado.nota_pdf_revisar();
+alter table public.whatsapp_envios drop column conferencia_pdf_id;
 drop table public.notas_pdf_conferencias;
 alter table public.notas_pedidos drop column conferencia_pdf_revisao;

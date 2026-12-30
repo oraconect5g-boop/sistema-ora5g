@@ -36,3 +36,11 @@ A substituição do PDF, mudança da chave ou cliente ligado à nota/venda inval
 Reversão na mesma transação trava evidências antes do guard, restaura os dois corpos anteriores literalmente e recusa 55000 se existir conferência persistida. PG17 prova a espera do rollback e rejeição pós-commit, e as corridas confirmação/correção e ABA. Focais de autenticação, papéis, idempotência, declaração falsa/digest, outra rede, mudança de cliente, substituição, consentimento e legado. Nenhum dado real, provedor, emissão, WhatsApp ou publicação nesta rodada.
 
 Provas desta rodada: 54 cenários de banco (9 PG17), 53 UI/auditoria/retorno e 9 ACL/higiene = 116 distintos, tipos/lint.
+
+### Revisão P1: prova da solicitação e expiração real
+
+Após adquirir todas as travas a RPC revalida o relógio real de sessão (id/usuário/turno/not_after) e vínculo Dono (início/fim), e os mesmos métodos e 30 minutos da ORG-006b. Uma espera que atravesse esses limites não registra conferência nem auditoria. O helper é privado; não muda a reautenticação global.
+
+Novo envio guarda o ID exato da evidência do PDF no momento da solicitação. O claim compara esse ID com a evidência atual. Fila anterior sem ID continua bloqueada; fila Rev1 não revive se houve A→B→A e já existe conferência Rev3. Somente nova solicitação explícita após o resultado seguro da fila anterior (com motivo conforme fluxo vigente) pode vincular nova prova; replay não altera o envio. Sem backfill, sem mudança dos estados incertos. Rollback guardado mantém fatos; reversão remove apenas schema vazio.
+
+Provas novas: 65 focais distintos (38 banco incl. 10 PG17, 24 regressões/higiene, 3 ACL), incluindo expiração durante lock da nota para sessão, fim do vínculo e senha recente. Sem chamada real, ativação ou publicação.

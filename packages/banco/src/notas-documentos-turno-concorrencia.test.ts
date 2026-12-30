@@ -10,9 +10,9 @@ const sessao=randomUUID(),vendedor=randomUUID();
 let nota:string;
 let cnpj:string;
 const rpc="select public.notas_anexar_documento_na_chave($1,'pdf',$2,$3,null,(select chave_acesso from public.notas_pedidos where id=$1)) v";
-async function entrar(c:pg.Client,usuario:string=ids.dono,session:string=sessao){
+async function entrar(c:pg.Client,usuario:string=ids.dono,session:string=sessao,amr=amrDaSenha()){
   await c.query("begin");
-  await c.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub:usuario,session_id:session,role:"authenticated",amr:amrDaSenha()})]);
+  await c.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub:usuario,session_id:session,role:"authenticated",amr})]);
   await c.query("set local role authenticated");
 }
 async function turno(c:pg.Client,unidade:string){await c.query("select public.selecionar_unidade($1)",[unidade]);}
@@ -169,3 +169,24 @@ it("conferência primeiro: correção espera e invalida prova, sem reativar ABA;
   expect((await admin.query("select count(*)::int n from public.notas_pdf_conferencias where pedido_id=$1",[n.pedido])).rows).toEqual([{n:1}]);
   await entrar(admin);expect(await valor(admin,sql,[...params.slice(0,5),Number(n.doc.conferencia_pdf_revisao)+2])).toBe(true);await admin.query("commit");
 });
+
+it("expiração real da sessão, vínculo e reauth durante espera da nota recusam sem prova",async()=>{
+  for(const [tipo,numero,codigo] of [["sessao",750,"42501"],["vinculo",751,"42501"],["reauth",752,"OR033"]] as const){
+    const n=await prepararEnvio(numero,false);
+    const sql="select public.nota_conferir_pdf($1,$2,$3,$4,$5,$6,true) v";
+    const params=[n.pedido,n.doc.id,n.doc.sha256,n.chave,n.doc.cliente_id,n.doc.conferencia_pdf_revisao];
+    await a.query("begin");await a.query("select id from public.notas_pedidos where id=$1 for update",[n.pedido]);
+    if(tipo==="sessao")await admin.query("update auth.sessions set not_after=clock_timestamp()+interval '2 seconds' where id=$1",[sessao]);
+    if(tipo==="vinculo")await admin.query("update public.vinculos set fim=clock_timestamp()+interval '2 seconds' where usuario_id=$1 and organizacao_id=$2 and papel='dono'",[ids.dono,ids.organizacao]);
+    await entrar(b,ids.dono,sessao,tipo==="reauth"?amrDaSenha(1797):amrDaSenha());
+    const r=b.query(sql,params).then(x=>({v:x.rows[0]?.v}),(e:{code:string})=>({erro:e.code}));
+    try{await esperaBloqueio();await admin.query("select pg_sleep($1)",[tipo==="reauth"?4:2.2]);await a.query("commit");expect(await r).toEqual({erro:codigo});}
+    finally{
+      await a.query("rollback");await r;await b.query("rollback");
+      await admin.query("update auth.sessions set not_after=null where id=$1",[sessao]);
+      await admin.query("update public.vinculos set fim=null where usuario_id=$1 and organizacao_id=$2 and papel='dono'",[ids.dono,ids.organizacao]);
+    }
+    expect((await admin.query("select count(*)::int n from public.notas_pdf_conferencias where pedido_id=$1",[n.pedido])).rows).toEqual([{n:0}]);
+    expect((await admin.query("select count(*)::int n from public.auditoria where acao='notas_pdf.conferida' and alvo_id=$1",[n.pedido])).rows).toEqual([{n:0}]);
+  }
+},20_000);
