@@ -204,3 +204,27 @@ describe("J01 — escolha serializada de vendedor na mesma sessão (PG17)",()=>{
     expect(await pedido(a,s,ESCOLHER,[ids.lojaB])).toBe(false);
   });
 });
+
+it("J01 seleção inicial e repetida expiram em not_after enquanto aguardam a trava: não seleciona nem atualiza acesso",async()=>{
+  for(const repetida of [false,true]) {
+    const s=await entrar(ids.vendedorAB);
+    if(repetida) expect(await pedido(a,s,ESCOLHER,[ids.lojaA])).toBe(true);
+    const contexto=async()=> (await admin.query("select * from public.contexto_sessao where sessao_id=$1",[s.sessao])).rows;
+    const perfil=async()=> (await admin.query("select ultimo_acesso_em from public.perfis_usuario where id=$1",[s.usuario])).rows;
+    const selecoes=async()=> (await admin.query("select count(*)::int n from public.auditoria where usuario_id=$1 and acao='sessao.unidade_selecionada'",[s.usuario])).rows[0]?.n;
+    const antes=await contexto(), acesso=await perfil(), n=await selecoes();
+    await admin.query("update auth.sessions set not_after=clock_timestamp()+interval '3 seconds' where id=$1",[s.sessao]);
+    await a.query("begin");
+    await a.query("select pg_advisory_xact_lock(pg_catalog.hashtextextended('ora5g:selecionar_unidade:' || $1::text,0))",[s.sessao]);
+    const pid1=(await a.query<{pid:number}>("select pg_backend_pid() as pid")).rows[0]!.pid;
+    const pid2=(await b.query<{pid:number}>("select pg_backend_pid() as pid")).rows[0]!.pid;
+    await abrir(b,s); const tenta=comando<boolean>(b,ESCOLHER,[ids.lojaA]);
+    try {
+      await expect.poll(async()=>(await admin.query("select $1::int=any(pg_blocking_pids($2)) as v",[pid1,pid2])).rows[0]?.v,{timeout:2000}).toBe(true);
+      await expect.poll(async()=>(await admin.query("select not_after<=clock_timestamp() as v from auth.sessions where id=$1",[s.sessao])).rows[0]?.v,{timeout:5000}).toBe(true);
+    } finally { await a.query("commit"); }
+    expect(await tenta).toBe(false); await b.query("commit");
+    expect(await contexto()).toEqual(antes); expect(await perfil()).toEqual(acesso); expect(await selecoes()).toBe(n);
+    expect((await admin.query("select acao from public.auditoria where alvo_id=$1 and alvo_tipo='sessao'",[s.sessao])).rows).toEqual([{acao:"sessao.fora_do_turno"}]);
+  }
+},15000);

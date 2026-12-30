@@ -35,8 +35,13 @@ begin
   perform pg_advisory_xact_lock(pg_catalog.hashtextextended('ora5g:selecionar_unidade:' || sessao::text, 0));
   select c.unidade_atual_id,c.unidade_vendedor_do_turno into anterior,v_marcada
   from public.contexto_sessao c where c.sessao_id=sessao and c.usuario_id=usuario for update;
-  -- A espera pode ter terminado após o turno ou a revogação da sessão.
-  if not (select privado.sessao_no_turno()) then
+  -- A espera pode ter terminado após o turno, not_after ou a revogação da sessão.
+  -- now() é o começo da transação: confira também o relógio após obter ambas as travas.
+  if not (select privado.sessao_no_turno()) or not exists (
+    select 1 from auth.sessions s where s.id=sessao and s.user_id=usuario
+      and privado.turno_valido(s.created_at,clock_timestamp())
+      and (s.not_after is null or s.not_after>clock_timestamp())
+  ) then
     insert into public.auditoria (usuario_id, unidade_id, acao, alvo_tipo, alvo_id, origem)
     values (usuario, p_unidade,
             case when exists (select 1 from auth.sessions s where s.id = sessao and s.user_id <> usuario)

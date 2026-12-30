@@ -2,7 +2,7 @@
 -- Preserve trilha, contexto e vínculos. Após uso, corrigir para frente.
 lock table public.contexto_sessao in access exclusive mode;
 do $guard$ begin
-  if (select md5(prosrc) from pg_catalog.pg_proc where oid='public.selecionar_unidade(uuid)'::regprocedure) is distinct from '82e6eb1290f761851d5bf3b094687f53' then
+  if (select md5(prosrc) from pg_catalog.pg_proc where oid='public.selecionar_unidade(uuid)'::regprocedure) is distinct from 'ff446f4d24536e021320a932424f8208' then
     raise exception 'Definição da seleção mudou; reverta as dependências antes' using errcode='55000';
   end if;
   if exists(select 1 from public.contexto_sessao where unidade_vendedor_do_turno is not null) then
