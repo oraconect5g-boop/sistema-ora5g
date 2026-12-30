@@ -10251,6 +10251,7 @@ export type Database = {
       connect_pix_mensal_pedir: { Args: { p_unidade: string; p_plano: string; p_cliente: string; p_linha: string; p_valor: number; p_termos: string; p_chave: string }; Returns: string }
       connect_pix_mensal_cancelar: { Args: { p_id: string }; Returns: boolean }
       connect_pix_mensal_estado: { Args: { p_id: string }; Returns: Json }
+      connect_pix_mensal_minhas: { Args: { p_unidade: string; p_antes_em: string | null; p_antes_id: string | null }; Returns: Json }
       connect_pix_mensal_reservar: { Args: { p_id: string; p_unidade: string; p_cliente: string; p_conta: string; p_ambiente: string; p_cliente_asaas: string; p_documento: string; p_valor: number; p_inicio: string }; Returns: boolean }
       connect_pix_mensal_responder: { Args: { p_id: string; p_conta: string; p_ambiente: string; p_estado: string; p_autorizacao: string | null; p_assinatura: string | null; p_conciliacao: string | null; p_codigo: string | null }; Returns: boolean }
       connect_pix_mensal_conferir: { Args: { p_id: string; p_conta: string; p_ambiente: string; p_autorizacao: string; p_estado: string; p_assinatura: string | null; p_conciliacao: string | null; p_pagamento: string | null; p_dia: string | null; p_valor: number | null; p_situacao: string | null }; Returns: boolean }

@@ -62,24 +62,24 @@ export async function definirCondicaoDoPlano(dados: FormData) {
 export async function pedirPixMensal(dados: FormData) {
   const plano=String(dados.get("plano")??""),unidade=dados.get("unidade"),cliente=dados.get("cliente_id"),chave=dados.get("chave");
   const voltarPix="/connect/recarga?"+new URLSearchParams({planoConsulta:plano,modalidade:"mensal"});
-  if(process.env.ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO!=="1")redirect(voltarPix+"&pix=desligado#conferencia-plano");
+  if(process.env.ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO!=="1")redirect(voltarPix+"&pix=desligado#minhas-adesoes");
   const linha=String(dados.get("linha")??"").replace(/\D/g,""),valor=Number(dados.get("valor_centavos"));
   if(!/^\d{1,9}$/.test(plano)||!ehUuid(unidade)||!ehUuid(cliente)||!ehUuid(chave)||!(/^[1-9]{2}9?\d{8}$/.test(linha))||!Number.isSafeInteger(valor)||valor<=0||dados.get("termos")!==TERMOS_PIX_MENSAL)
-    redirect(voltarPix+"&pix=dados#conferencia-plano");
+    redirect(voltarPix+"&pix=dados#minhas-adesoes");
   const sessao=await obterSessao({exigirLoja:true});
-  if(sessao.situacao.unidade_id!==unidade)redirect(voltarPix+"&pix=dados#conferencia-plano");
+  if(sessao.situacao.unidade_id!==unidade)redirect(voltarPix+"&pix=dados#minhas-adesoes");
   const {data,error}=await sessao.supabase.rpc("connect_pix_mensal_pedir",{p_unidade:unidade,p_plano:plano,p_cliente:cliente,p_linha:linha,p_valor:valor,p_termos:TERMOS_PIX_MENSAL,p_chave:chave});
-  if(error||!ehUuid(data))redirect(voltarPix+"&pix=falha#conferencia-plano");
-  redirect(voltarPix+"&pixAdesao="+data+"#conferencia-plano");
+  if(error||!ehUuid(data))redirect(voltarPix+"&pix=falha#minhas-adesoes");
+  redirect(voltarPix+"&pixAdesao="+data+"#minhas-adesoes");
 }
 
 export async function cancelarPixMensal(dados:FormData){
   const id=dados.get("adesao"),plano=String(dados.get("plano")??"");
   const voltarPix="/connect/recarga?"+new URLSearchParams({planoConsulta:plano,modalidade:"mensal"});
-  if(!ehUuid(id))redirect(voltarPix+"&pix=dados#conferencia-plano");
+  if(!ehUuid(id))redirect(voltarPix+"&pix=dados#minhas-adesoes");
   const sessao=await obterSessao({exigirLoja:true});
   const {data,error}=await sessao.supabase.rpc("connect_pix_mensal_cancelar",{p_id:id});
-  redirect(voltarPix+"&pixAdesao="+id+(error||data!==true?"&pix=falha":"")+"#conferencia-plano");
+  redirect(voltarPix+"&pixAdesao="+id+(error||data!==true?"&pix=falha":"")+"#minhas-adesoes");
 }
 
 export async function registrarOperacao(dados: FormData) {

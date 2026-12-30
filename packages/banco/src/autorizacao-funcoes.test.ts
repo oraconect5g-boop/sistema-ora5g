@@ -711,6 +711,7 @@ const CASOS: Record<string, Caso> = {
     A:()=>["select public.connect_pix_mensal_pedir($1,'99999',$2,'41999990000',5490,'connect-mensal-pix-v1',gen_random_uuid())",[ids.lojaA,alvo.clienteA]],
     B:()=>["select public.connect_pix_mensal_pedir($1,'99999',$2,'41999990000',5490,'connect-mensal-pix-v1',gen_random_uuid())",[ids.lojaB,alvo.clienteA]],
   },
+  "connect_pix_mensal_minhas(uuid,timestamp with time zone,uuid)": {leitura:true,A:()=>["select public.connect_pix_mensal_minhas($1,null,null) as v",[ids.lojaA]],B:()=>["select public.connect_pix_mensal_minhas($1,null,null) as v",[ids.lojaB]],outroVendedor:true},
   "connect_pix_mensal_estado(uuid)": {leitura:true,A:()=>["select public.connect_pix_mensal_estado($1) as v",[alvo.pixConnectA]],B:()=>["select public.connect_pix_mensal_estado($1) as v",[alvo.pixConnectB]],outroVendedor:true},
   "connect_pix_mensal_cancelar(uuid)": {A:()=>["select public.connect_pix_mensal_cancelar($1)",[alvo.pixConnectA]],B:()=>["select public.connect_pix_mensal_cancelar($1)",[alvo.pixConnectB]],outroVendedor:true},
   "connect_definir_condicao(uuid,text,text,bigint,date,date,text,uuid)": {
@@ -1573,6 +1574,10 @@ const ultimaAuditoria = async () => Number((await db.query<{ v: string }>("selec
 // "Na rede" pode listar as lojas da rede de quem pergunta, zeradas, mas nunca uma loja da rede atacada.
 const LOJAS_DA_REDE_ATACADA = new Set([ids.lojaA, ids.lojaB, ids.lojaC, ids.online, ids.assistencia]);
 function vazio(funcao: string, linhas: Record<string, unknown>[]) {
+  if(funcao==="connect_pix_mensal_minhas(uuid,timestamp with time zone,uuid)"){
+    const v=linhas[0]?.v as {itens?:unknown[];proximo?:unknown}|undefined;
+    return linhas.length===1&&!!v&&Object.keys(v).sort().join(",")==="itens,proximo"&&Array.isArray(v.itens)&&v.itens.length===0&&v.proximo===null;
+  }
   if (funcao === "locacao_contratos_pagina(text,text,text,integer)") {
     const v=linhas[0]?.v as {linhas?:unknown[];proximo?:unknown;autoridade?:unknown}|undefined;
     return linhas.length===1&&!!v&&Object.keys(v).sort().join(",")==="autoridade,linhas,proximo"&&Array.isArray(v.linhas)&&v.linhas.length===0&&v.proximo===null&&typeof v.autoridade==="boolean";
@@ -1954,7 +1959,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(364); // + 2 RPCs de PDV com unidade esperada, com casos acima.
+    expect(expostas).toHaveLength(365); // + 2 RPCs de PDV com unidade esperada, com casos acima.
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {
