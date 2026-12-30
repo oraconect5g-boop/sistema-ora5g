@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, CheckCircle2, MapPin, Store } from "lucide-react";
+import { CalendarClock, CheckCircle2, Info, MapPin, Store } from "lucide-react";
 import Link from "next/link";
 import { useActionState, type ReactNode } from "react";
 
@@ -18,32 +18,32 @@ const SITUACOES: Record<PedidoDoSite["situacao"], string> = { reservado: "Reserv
 /** O pedido: o código grande para mostrar no balcão, os itens, o total, a loja e até quando vale. */
 export function PedidoDoSiteNaTela({ pedido: inicial, feito, whatsapp }: { pedido: PedidoDoSite; feito: boolean; whatsapp: string | null }) {
   // O Pix do pedido (PAY-014a) devolve a visão do pedido de novo: a tela inteira acompanha (pago, vale até, total).
-  return <ComOPix pedido={inicial} whatsapp={whatsapp}>{(pedido, pix) => (
+  return <ComOPix pedido={inicial} whatsapp={whatsapp}>{(pedido, pix, prazo) => (
     <section className="space-y-4 rounded-cartao border border-sucesso/30 bg-white p-5" aria-live="polite">
-      <p className="flex items-center gap-2 font-semibold text-sucesso"><CheckCircle2 aria-hidden className="size-5" /> {feito ? "Pedido reservado" : `Pedido: ${SITUACOES[pedido.situacao]}`}</p>
+      <p className={`flex items-center gap-2 font-semibold ${prazo.reserva ? "text-sucesso" : "text-suave"}`}>{prazo.reserva ? <CheckCircle2 aria-hidden className="size-5" /> : <Info aria-hidden className="size-5" />} {feito && prazo.reserva ? "Pedido reservado" : `Pedido: ${SITUACOES[pedido.situacao]}`}{pedido.situacao === "reservado" && !prazo.reserva ? " (última situação consultada)" : ""}</p>
       <div className="rounded-cartao bg-acao-clara px-4 py-5 text-center">
-        <p className="text-sm text-suave">{pedido.situacao === "reservado" ? "Mostre este código no balcão" : "Código do pedido"}</p>
+        <p className="text-sm text-suave">{prazo.retirar ? "Mostre este código no balcão" : "Código do pedido"}</p>
         <p className="numeros mt-1 text-4xl font-extrabold tracking-[0.25em] text-acao">{pedido.codigo}</p>
       </div>
       <ul className="divide-y divide-borda text-sm">
         {pedido.itens.map((i, n) => (
           <li key={n} className="flex justify-between gap-3 py-2"><span>{nomeDoItem(i.produto, i.variacao)}</span><span className="numeros shrink-0 whitespace-nowrap font-semibold">{brl(i.preco_centavos)}</span></li>
         ))}
-        <li className="flex justify-between gap-3 py-2 font-bold"><span>{pedido.pagamento.situacao === "pago" ? "Total, pago pelo site" : pedido.situacao === "reservado" ? "Total na loja" : "Total do pedido"}</span><span className="numeros">{brl(pedido.total_centavos)}</span></li>
+        <li className="flex justify-between gap-3 py-2 font-bold"><span>{pedido.pagamento.situacao === "pago" ? "Total, pago pelo site" : prazo.retirar ? "Total na loja" : "Total do pedido"}</span><span className="numeros">{brl(pedido.total_centavos)}</span></li>
       </ul>
       <dl className="space-y-2 text-sm">
-        <div><dt className="flex items-center gap-1 text-suave"><Store aria-hidden className="size-4" /> {pedido.situacao === "reservado" ? "Retire em" : "Loja do pedido"}</dt>
+        <div><dt className="flex items-center gap-1 text-suave"><Store aria-hidden className="size-4" /> {prazo.retirar ? "Retire em" : "Loja do pedido"}</dt>
           <dd className="font-medium">{pedido.loja.nome}</dd>
           {(pedido.loja.endereco || pedido.loja.cidade) && <dd className="flex items-start gap-1 text-xs text-suave"><MapPin aria-hidden className="mt-0.5 size-3.5 shrink-0" />{[pedido.loja.endereco, pedido.loja.cidade].filter(Boolean).join(" · ")}</dd>}
         </div>
         {pedido.situacao === "reservado" && (
-          <div><dt className="flex items-center gap-1 text-suave"><CalendarClock aria-hidden className="size-4" /> Vale até</dt><dd className="font-medium first-letter:uppercase">{dataHora(pedido.expira_em)}</dd></div>
+          <div><dt className="flex items-center gap-1 text-suave"><CalendarClock aria-hidden className="size-4" /> Vale até</dt><dd className="font-medium first-letter:uppercase">{Number.isFinite(Date.parse(pedido.expira_em)) ? dataHora(pedido.expira_em) : "Prazo não disponível"}</dd></div>
         )}
       </dl>
       {pix}
       {/* ONLINE-005 (ADR-032): a desistência do pedido pago pelo site; o pago na loja segue a política da loja (D-026). */}
       {whatsapp !== null && <DesistenciaDoPedido pedido={pedido} whatsapp={whatsapp} />}
-      <p className="text-xs text-suave">Guarde o código: com ele e o seu WhatsApp, você acompanha o pedido em &quot;Meu pedido&quot;. Depois do prazo, o pedido vence sozinho.</p>
+      <p className="text-xs text-suave">Guarde o código: com ele e o seu WhatsApp, você acompanha o pedido em &quot;Meu pedido&quot;.{prazo.reserva && " Confira a situação antes de retirar se o prazo informado tiver passado."}</p>
       <Link href="/loja" className="inline-flex min-h-10 items-center text-sm font-semibold text-acao">Voltar à loja</Link>
     </section>
   )}</ComOPix>;
