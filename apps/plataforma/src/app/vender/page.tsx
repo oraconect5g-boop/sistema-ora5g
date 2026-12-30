@@ -137,11 +137,11 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   if (porNumero.error || porNome.error || (procurar && porCodigoExato.error)) throw new FalhaDoServico("busca");
   // Sem a leitura do Pix, o caixa segue sem ele (a conclusão no banco põe o pago de qualquer jeito); a venda lida tem de ser a
   // da tela (no meio, outra pode ter sido aberta).
-  const pixIndisponivel = venda !== null && Boolean(pixLido.error);
   const lidoDoPix = pixLido.error ? null : lerPixDaVenda(pixLido.data);
+  const pixIndisponivel = venda !== null && lidoDoPix?.venda !== venda.id;
   const pixDaVenda = lidoDoPix && venda && lidoDoPix.venda === venda.id ? lidoDoPix : { ligado: lidoDoPix?.ligado ?? false, venda: null, pix: [] };
-  const cartaoIndisponivel = venda !== null && Boolean(cartaoLido.error);
   const lidoDoCartao = cartaoLido.error ? null : lerCartaoDaVenda(cartaoLido.data);
+  const cartaoIndisponivel = venda !== null && lidoDoCartao?.venda !== venda.id;
   const cartaoDaVenda = lidoDoCartao && venda && lidoDoCartao.venda === venda.id ? lidoDoCartao : { ligado: lidoDoCartao?.ligado ?? false, venda: null, cartoes: [] };
 
   // As variações dos resultados (a do aparelho achado pelo número vem nula quando quem pede não a lê).
@@ -358,7 +358,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                       <div className="flex justify-between gap-2">
                         <span><strong>{os ? `Conserto da OS nº ${os.numero ?? "—"}` : (v?.nome ?? "Item")}</strong>
                           {os && <span className="block text-xs text-suave">valor do orçamento aprovado · <Link href={`/assistencia/${os.os}`} className="font-semibold text-acao">ver a OS</Link></span>}<span className="numeros block text-xs text-suave">{v?.sku} {serial ? `· ${final(serial.imei ?? serial.iccid)}` : ""} · {i.quantidade} × {brl(i.preco_unitario_centavos)}</span>
-                          {i.preco_tabela_centavos !== null && <span className="numeros block text-xs text-suave">Preço cadastrado: {brl(i.preco_tabela_centavos)}</span>}
+                          {i.preco_tabela_centavos !== null && <span className="numeros block text-xs text-suave">Preço-base registrado: {brl(i.preco_tabela_centavos)}</span>}
                           {regra.campanha && <span className="block text-xs font-semibold text-acao">{regra.texto}</span>}
                           {i.pago_pelo_site && <span className="mt-1 block"><Selo tom="sucesso" ponto>pago pelo site</Selo></span>}</span>
                         <span className="numeros text-right font-semibold">{brl(linha - desconto)}{desconto > 0 && <span className="block text-xs font-normal text-suave">desconto {brl(desconto)}</span>}</span>
@@ -374,17 +374,26 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                         </div>
                       ) : (
                       <div className="flex flex-wrap items-end gap-2">
-                        {!os && !pixPendente && !cartaoPendente && pix.pago === 0 && cartao.pago === 0 && (
-                          <form action={definirPreco} className="flex items-end gap-2">
+                        {!os && (pixIndisponivel || cartaoIndisponivel || pixPendente || cartaoPendente || pix.pago > 0 || cartao.pago > 0) && (
+                          <p className="basis-full text-xs text-aviso">Não é possível mudar o preço até confirmar o estado do Pix e do cartão Asaas e resolver pagamentos pendentes ou pagos.</p>
+                        )}
+                        {!os && !pixIndisponivel && !cartaoIndisponivel && !pixPendente && !cartaoPendente && pix.pago === 0 && cartao.pago === 0 && (
+                          <form action={definirPreco} className="flex flex-wrap items-end gap-2">
                             <input type="hidden" name="item" value={i.id} />
-                            <label className="text-xs font-medium">{i.quantidade > 1 ? "Preço de cada (R$)" : "Preço cobrado (R$)"}<input name="preco" inputMode="decimal" required defaultValue={(i.preco_unitario_centavos / 100).toFixed(2).replace(".", ",")} className={`${campo} w-28`} /></label>
-                            <Botao type="submit" tamanho="sm" variante="secundario" enquanto="Mudando…">Mudar preço</Botao>
+                            <label className="text-xs font-medium">{i.quantidade > 1 ? "Preço de cada (R$)" : "Preço cobrado (R$)"}<input name="preco" inputMode="decimal" required defaultValue={(i.preco_unitario_centavos / 100).toFixed(2).replace(".", ",")} className={`${campo} min-h-11 w-28`} /></label>
+                            {(desconto > 0 || aprovacao === "pendente" || aprovacao === "aprovada") ? (
+                              <>
+                                <p className="basis-full text-xs text-aviso">Mudar o preço zera o desconto e invalida a aprovação anterior. Confira o novo total e reaplique o desconto se necessário.</p>
+                                <Botao type="submit" tamanho="sm" className="min-h-11" variante="secundario" enquanto="Mudando…">Mudar e zerar desconto</Botao>
+                              </>
+                            ) : <Botao type="submit" tamanho="sm" className="min-h-11" variante="secundario" enquanto="Mudando…">Mudar preço</Botao>}
+                            <p className="basis-full text-xs text-suave">Para cobrar abaixo do preço cadastrado, use desconto e peça aprovação.</p>
                           </form>
                         )}
                         <form action={aplicarDesconto} className="flex items-end gap-2">
                           <input type="hidden" name="item" value={i.id} />
-                          <label className="text-xs font-medium">Desconto (R$)<input name="desconto" inputMode="decimal" required defaultValue={(desconto / 100).toFixed(2).replace(".", ",")} className={`${campo} w-28`} /></label>
-                          <Botao type="submit" tamanho="sm" variante="secundario" enquanto="Aplicando…">Aplicar</Botao>
+                          <label className="text-xs font-medium">Desconto total (R$)<input name="desconto" inputMode="decimal" required defaultValue={(desconto / 100).toFixed(2).replace(".", ",")} className={`${campo} min-h-11 w-28`} /></label>
+                          <Botao type="submit" tamanho="sm" className="min-h-11" variante="secundario" enquanto="Aplicando…">Aplicar</Botao>
                         </form>
                         <form action={removerItem}><input type="hidden" name="item" value={i.id} /><Botao type="submit" tamanho="sm" variante="fantasma" enquanto="Tirando…">Tirar</Botao></form>
                         {aprovacao === "pendente" && <Selo tom="aviso" ponto>aprovação pendente</Selo>}

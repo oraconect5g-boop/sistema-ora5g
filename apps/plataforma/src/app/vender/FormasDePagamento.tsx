@@ -34,8 +34,8 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
   const [proxima, setProxima] = useState(1);
   const opcaoDe = (meio: string) => opcoes.find((o) => o.meio === meio);
   const temFinanceira = linhas.some((l) => opcaoDe(l.meio)?.financeira);
-  const resumo = resumoDosPagamentos(total, linhas, opcoes);
   const jaPago = pagoPeloSite + pagoNoPix + pagoNoCartao;
+  const resumo = resumoDosPagamentos(total, linhas, opcoes, jaPago);
 
   function acrescentar(opcao: OpcaoDeMeio) {
     const valor = valorSugerido(opcao, total, valorDosCelulares, linhas, opcoes);
@@ -184,7 +184,7 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
       ))}
       <dl className="numeros grid grid-cols-2 gap-1 text-sm" aria-live="polite">
         <dt>{jaPago > 0 ? "A cobrar além do já pago" : "Total da venda"}</dt><dd className="text-right">{brl(total)}</dd>
-        {resumo.limiteExcedido ? <p role="alert" className="col-span-2 font-semibold text-perigo">Soma dos pagamentos acima do limite técnico. Confira os valores.</p> : <>
+        {resumo.limiteExcedido ? <><dt className="font-semibold text-perigo">Limite técnico excedido</dt><dd role="alert" className="text-right text-perigo">Confira os valores e juros.</dd></> : <>
         <dt>Lançado</dt><dd className="text-right">{brl(resumo.lancado)}</dd>
         {resumo.falta > 0 && <><dt className="font-semibold text-aviso">Falta</dt><dd className="text-right font-semibold text-aviso">{brl(resumo.falta)}</dd></>}
         {resumo.troco > 0 && <><dt>Troco (do dinheiro)</dt><dd className="text-right">{brl(resumo.troco)}</dd></>}

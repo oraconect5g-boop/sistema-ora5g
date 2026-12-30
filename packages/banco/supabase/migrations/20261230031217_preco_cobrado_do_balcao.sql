@@ -332,6 +332,7 @@ declare
   descontos numeric := 0;
   total numeric;
   recebido numeric := 0;
+  total_cobrado numeric := 0;
   a_receber numeric := 0;
   em_dinheiro numeric := 0;
   excedente numeric;
@@ -559,6 +560,7 @@ begin
     if valor::numeric + coalesce((pagamento->>'acrescimo_cliente_centavos')::numeric,0) > 999999999999999 then
       raise exception 'Total cobrado na maquininha acima do limite técnico de centavos' using errcode = 'OR096';
     end if;
+    total_cobrado := total_cobrado + valor::numeric + coalesce((pagamento->>'acrescimo_cliente_centavos')::numeric,0);
     -- L7a: maquininha usada (obrigatória quando a loja tem maquininha ativa daquele provedor).
     perform privado.terminal_do_pagamento(venda.unidade_id, meio, pagamento ->> 'terminal');
     if privado.meio_financeira(meio) then
@@ -610,7 +612,8 @@ begin
     raise exception 'O cartão pela Asaas pago passa do total da venda: devolva a diferença pela Asaas ou ponha o item de volta' using errcode = 'OR009';
   end if;
   recebido := recebido + pago_pelo_site + pix_pagos + cartao_pagos;
-  if greatest(recebido, a_receber, recebido + a_receber, em_dinheiro) > 999999999999999 then
+  total_cobrado := total_cobrado + pago_pelo_site + pix_pagos + cartao_pagos;
+  if greatest(recebido, a_receber, recebido + a_receber, em_dinheiro, total_cobrado) > 999999999999999 then
     raise exception 'Soma dos pagamentos acima do limite técnico de centavos' using errcode = 'OR096';
   end if;
   excedente := greatest(0, recebido + a_receber - total);

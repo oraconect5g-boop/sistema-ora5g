@@ -25,7 +25,7 @@ vi.mock("../../lib/acesso/sessao", () => ({ obterSessao: async () => ({ situacao
 } }) }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`redirect:${url}`); } }));
 
-import { abrirCaixa, adicionarItem, aplicarDesconto } from "./acoes";
+import { abrirCaixa, adicionarItem, aplicarDesconto, definirPreco } from "./acoes";
 
 beforeEach(() => {
   mocks.unidade = "";
@@ -124,5 +124,18 @@ describe("item que só sai pela ordem de serviço", () => {
     await expect(adicionarItem(formulario({ venda, variante, quantidade: "1" }))).rejects.toThrow("redirect:/vender?erro=so_pela_os");
     mocks.rpc.mockResolvedValue({ data: null, error: { code: "22023", message: "Quantidade inválida" } });
     await expect(adicionarItem(formulario({ venda, variante, quantidade: "1" }))).rejects.toThrow("redirect:/vender?erro=dados");
+  });
+});
+
+describe("preço cobrado", () => {
+  it("entrada inválida ou duplicada não chama RPC; válida chega em centavos", async () => {
+    const item="00000000-0000-4000-8000-000000000101";
+    const duplicado=formulario({item,preco:"85,00"});
+    duplicado.append("preco","90,00");
+    await expect(definirPreco(duplicado)).rejects.toThrow("erro=dados");
+    await expect(definirPreco(formulario({item,preco:"errado"}))).rejects.toThrow("erro=valor");
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    await expect(definirPreco(formulario({item,preco:"85,00"}))).rejects.toThrow("redirect:/vender");
+    expect(mocks.rpc).toHaveBeenCalledWith("definir_preco_do_item",{p_item:item,p_preco:8500});
   });
 });

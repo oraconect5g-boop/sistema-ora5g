@@ -108,6 +108,18 @@ describe("preço cobrado no balcão e piso cadastrado", () => {
     expect(await errou(ana,PRECO,[item,"1000000000000000"])).toBe("OR096");
     expect((await db.query("select count(*)::int n from public.caixa_movimentos where venda_id=$1",[venda])).rows).toEqual([{n:0}]);
   });
+  it("bruto de dois cartões com juros: limite exato, sem inflar venda", async () => {
+    const {ana,item,venda}=await comCapa();
+    await valor(ana,PRECO,[item,999999999999998]);
+    const linha = {meio:"cartao_picpay",valor:499999999999999,comprovante:"NSU-FICTICIO",parcelas:13,modalidade_cartao:"credito",bandeira_cartao:"visa",acrescimo_cliente_centavos:1};
+    const k=chave("bruto");
+    expect(await errou(ana,CONCLUIR,[venda,JSON.stringify([linha,linha]),k])).toBe("OR096");
+    expect((await db.query("select count(*)::int n from public.caixa_movimentos where venda_id=$1",[venda])).rows).toEqual([{n:0}]);
+    expect((await db.query("select quantidade from public.estoque_saldos where unidade_id=$1 and variante_id=$2",[ids.lojaA,cat.capa])).rows).toEqual([{quantidade:10}]);
+    await valor(ana,PRECO,[item,999999999999997]);
+    expect(await valor(ana,CONCLUIR,[venda,JSON.stringify([linha,{...linha,valor:499999999999998}]),k])).toMatchObject({total:999999999999997,repetida:false});
+    expect((await db.query("select sum(valor_centavos)::text v from public.venda_pagamentos where venda_id=$1",[venda])).rows).toEqual([{v:"999999999999997"}]);
+  });
   it("preço vigente mudado, mesmo preço reapresentado, escopo e reversão",async()=>{
     const {ana,item,venda}=await comCapa();
     await valor(ana,PRECO,[item,9000]);

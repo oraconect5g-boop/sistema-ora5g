@@ -16,6 +16,17 @@ describe("cartão manual no formulário do PDV", () => {
     expect(politicaDoCartao("picpay", "credito", "simp").maximo).toBe(0);
     expect(politicaDoCartao("picpay", "debito", "visa").maximo).toBe(1);
   });
+  it("recusa soma bruta acima do limite técnico mesmo com principal dentro", () => {
+    const form = new Map<string,string>();
+    for (const n of [1,2]) for (const [k,v] of Object.entries({
+      meio:"cartao_picpay", maquininha_manual:"sim", valor:"4999999999999,99", comprovante:"NSU-TESTE",
+      modalidade_cartao:"credito", bandeira_cartao:"visa", parcelas:"13", total_maquininha:"5000000000000,00",
+    })) form.set(`pagamento_${n}_${k}`,v);
+    expect(lerPagamentos({get:k=>form.get(k)})).toEqual({ok:false,erro:"limite_tecnico"});
+    form.set("pagamento_2_valor","4999999999999,98");
+    form.set("pagamento_2_total_maquininha","4999999999999,99");
+    expect(lerPagamentos({get:k=>form.get(k)})).toMatchObject({ok:true});
+  });
   it("separa da venda o acréscimo informado no terminal", () => {
     expect(ler({ parcelas: "13", total_maquininha: "52,50" })).toEqual({
       ok: true, pagamentos: [{ meio: "cartao_mercado_pago", valor: 5000, comprovante: "NSU-TESTE", terminal,

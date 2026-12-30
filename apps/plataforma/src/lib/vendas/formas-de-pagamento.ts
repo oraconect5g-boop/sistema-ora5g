@@ -3,7 +3,7 @@
 // dependência, usadas pelo componente do navegador; o servidor (lib/vendas/regras.ts) e o banco conferem tudo de novo.
 
 import { LIMITE_TECNICO_VENDA_CENTAVOS } from "@ora5g/dominio";
-import type { Bandeira, ProvedorManual } from "./cartao-manual";
+import { politicaDoCartao, type Bandeira, type ProvedorManual } from "./cartao-manual";
 
 export type OpcaoDeMeio = {
   meio: string;
@@ -32,12 +32,13 @@ export function centavosDoTexto(texto: string): number | null {
 export const textoDosCentavos = (centavos: number) => (centavos / 100).toFixed(2).replace(".", ",");
 
 /** O que já foi lançado, o que falta, o troco (só do dinheiro) e o que sobra sem troco. */
-export function resumoDosPagamentos(total: number, linhas: readonly LinhaNaTela[], opcoes: readonly OpcaoDeMeio[]) {
-  let lancado = 0;
-  let emDinheiro = 0;
-  let financiado = 0;
+export function resumoDosPagamentos(total: number, linhas: readonly LinhaNaTela[], opcoes: readonly OpcaoDeMeio[], jaPago = 0) {
+  let bruto = BigInt(jaPago);
+  let nominal = 0n;
+  let dinheiro = 0n;
+  let financiamento = 0n;
   let invalidas = 0;
-  let limiteExcedido = false;
+  let limiteExcedido = bruto > BigInt(LIMITE_TECNICO_VENDA_CENTAVOS);
   for (const l of linhas) {
     const valor = centavosDoTexto(l.valor);
     if (valor === null || valor <= 0) {
@@ -45,11 +46,21 @@ export function resumoDosPagamentos(total: number, linhas: readonly LinhaNaTela[
       continue;
     }
     const opcao = opcoes.find((o) => o.meio === l.meio);
-    if (lancado > LIMITE_TECNICO_VENDA_CENTAVOS - valor) { limiteExcedido = true; invalidas++; continue; }
-    lancado += valor;
-    if (opcao?.aceitaTroco) emDinheiro += valor;
-    if (opcao?.financeira) financiado += valor;
+    const politica = l.meio === "credito_manual" ? politicaDoCartao(l.provedor, "credito", l.bandeira) : null;
+    const temJuros = politica?.jurosApartirDe != null && Number(l.parcelas) >= politica.jurosApartirDe;
+    const totalNaMaquininha = temJuros ? centavosDoTexto(l.totalNaMaquininha ?? "") : valor;
+    if (totalNaMaquininha === null || (temJuros && totalNaMaquininha <= valor)) {
+      invalidas++;
+      bruto += BigInt(valor); // preserva o principal; juros ainda não informados não são estimados.
+    } else bruto += BigInt(totalNaMaquininha);
+    if (bruto > BigInt(LIMITE_TECNICO_VENDA_CENTAVOS)) limiteExcedido = true;
+    nominal += BigInt(valor);
+    if (opcao?.aceitaTroco) dinheiro += BigInt(valor);
+    if (opcao?.financeira) financiamento += BigInt(valor);
   }
+  // A tela não usa totais quando o limite foi excedido; jamais aproxima um inteiro inseguro.
+  if (nominal > BigInt(Number.MAX_SAFE_INTEGER)) return { lancado: 0, falta: total, troco: 0, sobraSemTroco: 0, financiado: 0, invalidas, limiteExcedido: true as const };
+  const lancado = Number(nominal), emDinheiro = Number(dinheiro), financiado = Number(financiamento);
   const excedente = Math.max(0, lancado - total);
   const troco = Math.min(excedente, emDinheiro);
   return { lancado, falta: Math.max(0, total - lancado), troco, sobraSemTroco: excedente - troco, financiado, invalidas, ...(limiteExcedido ? { limiteExcedido: true as const } : {}) };

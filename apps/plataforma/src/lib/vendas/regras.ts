@@ -57,7 +57,7 @@ export const ERROS_DA_VENDA = {
   // PAY-015a: o Pix pela Asaas no caixa.
   pix_desligado: "O Pix pela Asaas está desligado agora: use o Pix direto ou a maquininha. Ele volta quando o servidor confere a conta da Asaas.",
   pix_passa: "O Pix passa do que falta pagar nesta venda: gere o QR Code com o valor que falta.",
-  pix_esperando: "Há um Pix pela Asaas esperando: espere o pagamento (a tela se atualiza sozinha) ou cancele o QR Code.",
+  pix_esperando: "Há um Pix ou cartão pela Asaas aguardando resolução. Confira o pagamento antes de continuar.",
   pix_pago: "Esta venda tem Pix pela Asaas pago: conclua a venda. Se o cliente desistir, o estorno é pelo painel da Asaas.",
   pix_passa_do_total: "O Pix pela Asaas pago passa do total da venda: devolva a diferença pela Asaas ou ponha o item de volta.",
   // PAY-015b: o cartão pela Asaas no caixa.
@@ -198,7 +198,7 @@ export function lerPagamentos(dados: { get: (nome: string) => unknown }, linhas 
     }
     pagamentos.push(linha);
   }
-  if (pagamentos.reduce((s, p) => s + BigInt(p.valor), 0n) > BigInt(LIMITE_TECNICO_VENDA_CENTAVOS)) return { ok: false, erro: "limite_tecnico" };
+  if (pagamentos.reduce((s, p) => s + BigInt(p.valor) + BigInt(p.acrescimo_cliente_centavos ?? 0), 0n) > BigInt(LIMITE_TECNICO_VENDA_CENTAVOS)) return { ok: false, erro: "limite_tecnico" };
   if (pagamentos.some((p) => p.entrada_do_financiamento) && !pagamentos.some((p) => MEIOS[p.meio].financeira)) return { ok: false, erro: "entrada" };
   return pagamentos.length || pagoPeloSite ? { ok: true, pagamentos } : { ok: false, erro: "pagamento" };
 }

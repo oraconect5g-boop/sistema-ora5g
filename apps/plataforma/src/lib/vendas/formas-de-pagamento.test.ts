@@ -27,6 +27,13 @@ describe("as formas de pagamento por botão", () => {
     expect(resumoDosPagamentos(10_000, [linha("payjoy", "80,00"), linha("dinheiro", "x", 2)], OPCOES)).toMatchObject({ financiado: 8_000, invalidas: 1 });
   });
 
+  it("limite de bruto inclui juros e confirmado, mas falta e lançado são nominais", () => {
+    const l = {...linha("credito_manual","4999999999999,99"), parcelas:"13", bandeira:"visa" as const,totalNaMaquininha:"5000000000000,00"};
+    const opcoes = [...OPCOES,opcao("credito_manual")];
+    expect(resumoDosPagamentos(999999999999998,[l,{...l,chave:2}],opcoes)).toMatchObject({limiteExcedido:true,lancado:999999999999998,falta:0,troco:0});
+    expect(resumoDosPagamentos(999999999999997,[l,{...l,chave:2,valor:"4999999999999,98",totalNaMaquininha:"4999999999999,99"}],opcoes)).toMatchObject({lancado:999999999999997,falta:0,troco:0});
+    expect(resumoDosPagamentos(499999999999999,[l],opcoes,500000000000000)).toMatchObject({limiteExcedido:true});
+  });
   it("o valor sugerido: o que falta; na PayJoy e na Aiva, no máximo o valor dos celulares ainda não financiado", () => {
     // Venda de 1.509,00: o celular de 1.499,00 e o chip de 10,00.
     expect(valorSugerido(OPCOES[0] as OpcaoDeMeio, 150_900, 149_900, [], OPCOES)).toBe(150_900);
