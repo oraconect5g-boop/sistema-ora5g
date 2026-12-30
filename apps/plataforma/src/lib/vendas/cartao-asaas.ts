@@ -30,7 +30,7 @@ export type CartaoDoCaixa = {
   divergencia: string | null;
 };
 /** `venda`: a venda aberta que o banco leu (sem pedir uma, a mais nova da pessoa na loja, a mesma da tela do PDV). */
-export type CartaoDaVenda = { ligado: boolean; venda: string | null; cartoes: CartaoDoCaixa[] };
+export type CartaoDaVenda = { leituraCompleta: boolean; ligado: boolean; venda: string | null; cartoes: CartaoDoCaixa[] };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const textoOuNulo = (v: unknown, maximo: number) => (typeof v === "string" && v.length > 0 && v.length <= maximo ? v : null);
@@ -54,7 +54,17 @@ export function lerCartaoDaVenda(dados: unknown): CartaoDaVenda {
       ultima_falha: textoOuNulo(c.ultima_falha, 120), divergencia: textoOuNulo(c.divergencia, 120),
     }];
   });
-  return { ligado: o.ligado === true, venda: typeof o.venda === "string" && UUID.test(o.venda) ? o.venda : null, cartoes };
+  // A renderização tolera conteúdo inválido (sanitização); alterar preço exige comprovar todos os estados.
+  const venda = typeof o.venda === "string" && UUID.test(o.venda) ? o.venda : null;
+  const leituraCompleta = typeof o.ligado === "boolean" && (o.venda === null || venda !== null)
+    && Array.isArray(o.cartoes) && lista.length === cartoes.length
+    && new Set(cartoes.map((p) => p.id)).size === cartoes.length
+    && lista.every((p) => {
+      const campo = p as Record<string, unknown>; // linhas já conferidas acima.
+      const inteiro = (v: unknown) => typeof v === "number" || (typeof v === "string" && /^\d+$/.test(v));
+      return inteiro(campo.valor_centavos) && inteiro(campo.numero) && Number.isSafeInteger(Number(campo.numero)) && Number(campo.numero) > 0;
+    });
+  return { leituraCompleta, ligado: o.ligado === true, venda, cartoes };
 }
 
 /** O link que ainda segura a conclusão (o banco recusa concluir com ele): gerando, esperando ou cancelando. */

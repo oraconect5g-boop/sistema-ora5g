@@ -55,7 +55,7 @@ async function abrir(page:Page,baseURL:string,wasmPermitido:boolean,assetFalha=f
   return {externos,pedidos};
 }
 
-test("nativo não carrega fallback; leitor local decodifica EAN, QR, Code128 e dois códigos sem rede externa",async({page,baseURL},info)=>{
+test("nativo completo não carrega fallback; nativo sem consulta de formatos cede ao leitor local",async({page,baseURL},info)=>{
   const {externos,pedidos}=await abrir(page,baseURL!,true);
   const nativo=await page.evaluate(async prefix=>{
     const m=await import(prefix+"/detector.js");
@@ -69,7 +69,11 @@ test("nativo não carrega fallback; leitor local decodifica EAN, QR, Code128 e d
   expect(pedidos.some(p=>p.includes("ponyfill")||p.endsWith(".wasm"))).toBe(false);
   const resposta=page.waitForResponse(r=>new URL(r.url()).pathname===cameraLocal.caminho);
   const resultado=await page.evaluate(async ({prefix,fixtures})=>{
-    Object.defineProperty(globalThis,"BarcodeDetector",{configurable:true,value:undefined});
+    let construcoesNativas=0, leiturasNativas=0;
+    Object.defineProperty(globalThis,"BarcodeDetector",{configurable:true,value:class{
+      constructor(){construcoesNativas++;}
+      async detect(){leiturasNativas++;return [];}
+    }});
     const m=await import(prefix+"/detector.js");
     const inicio=performance.now();
     const detector=await m.criarDetectorDaCamera();
@@ -87,12 +91,14 @@ test("nativo não carrega fallback; leitor local decodifica EAN, QR, Code128 e d
     const dois=(await detector.detect(par)).map((x:{rawValue:string})=>x.rawValue).sort();
     imagens.forEach(i=>i.close());
     await m.criarDetectorDaCamera();
-    return {lidos,dois,carregamentoMs};
+    return {lidos,dois,carregamentoMs,construcoesNativas,leiturasNativas};
   },{prefix:prefixo,fixtures});
   const r=await resposta;
   expect(r.status()).toBe(200);
   expect(r.headers()["content-type"]).toContain("application/wasm");
   expect(r.headers()["cache-control"]).toContain("immutable");
+  expect(resultado.construcoesNativas).toBe(0);
+  expect(resultado.leiturasNativas).toBe(0);
   expect(resultado.lidos).toEqual(fixtures.map(f=>[f.valor]));
   expect(resultado.dois).toEqual([fixtures[0]!.valor,fixtures[2]!.valor].sort());
   expect(pedidos.filter(p=>p===cameraLocal.caminho)).toHaveLength(1);

@@ -363,6 +363,9 @@ const CASOS: Record<string, Caso> = {
     B: () => ["select public.adicionar_item($1, $2, null, 1, $3)", [alvo.vendaB, cat.capa, chave("ataque")]], outroVendedor: true,
   },
   "alterar_situacao_pessoa(uuid,text,text)": { A: () => ["select public.alterar_situacao_pessoa($1, 'bloqueado', 'Tentativa de bloqueio')", [ids.vendedorAB]], semPermissao: true },
+  "definir_preco_do_item(uuid,bigint)": {
+    A: () => ["select public.definir_preco_do_item($1, 99999999)", [alvo.itemVendaA]], B: () => ["select public.definir_preco_do_item($1, 99999999)", [alvo.itemVendaB]], outroVendedor: true,
+  },
   "aplicar_desconto(uuid,bigint)": {
     A: () => ["select public.aplicar_desconto($1, 100)", [alvo.itemVendaA]], B: () => ["select public.aplicar_desconto($1, 100)", [alvo.itemVendaB]], outroVendedor: true,
   },
@@ -750,6 +753,10 @@ const CASOS: Record<string, Caso> = {
   "connect_transferir_chips(text,integer,text,text,text,integer,text)": {
     A: () => ["select public.connect_transferir_chips(p_tipo => 'esim', p_pdv => 7001, p_quantidade => 1, p_chave => $1)", [chave("ataque")]], semPermissao: true,
   },
+  "connect_ligar_pdv_no_turno(uuid,integer,uuid)": { A: () => ["select public.connect_ligar_pdv_no_turno($1,7001,$1)", [ids.lojaA]], semPermissao: true },
+  "connect_transferir_chips_no_turno(uuid,text,integer,text,text,text,integer,text)": {
+    A: () => ["select public.connect_transferir_chips_no_turno($1,'esim',7001,$2,p_quantidade => 1)", [ids.lojaA,chave("ataque")]], semPermissao: true,
+  },
   "connect_registrar(text,jsonb,text)": {
     A: () => ["select public.connect_registrar('recarga', $1::jsonb, $2)", [JSON.stringify({ linha: "51966665555", plano: 99999, metodo: "LINK" }), chave("ataque")]], outraOrganizacao: false,
   },
@@ -979,6 +986,10 @@ const CASOS: Record<string, Caso> = {
     A: () => ["select public.notas_anexar_documento($1, 'pdf', $2, $3, null)", [alvo.notaA, `${ids.organizacao}/${ids.lojaA}/${alvo.notaA}/00000000-0000-4000-a000-000000000001.pdf`, "a".repeat(64)]],
     B: () => ["select public.notas_anexar_documento($1, 'pdf', $2, $3, null)", [alvo.notaB, `${ids.organizacao}/${ids.lojaB}/${alvo.notaB}/00000000-0000-4000-a000-000000000002.pdf`, "a".repeat(64)]], semPermissao: true,
   },
+  "notas_anexar_documento_na_chave(uuid,text,text,text,text,text)": {
+    A: () => ["select public.notas_anexar_documento_na_chave($1, 'pdf', $2, $3, null, repeat('1',44))", [alvo.notaA, `${ids.organizacao}/${ids.lojaA}/${alvo.notaA}/00000000-0000-4000-a000-000000000001.pdf`, "a".repeat(64)]],
+    B: () => ["select public.notas_anexar_documento_na_chave($1, 'pdf', $2, $3, null, repeat('1',44))", [alvo.notaB, `${ids.organizacao}/${ids.lojaB}/${alvo.notaB}/00000000-0000-4000-a000-000000000002.pdf`, "a".repeat(64)]], semPermissao: true,
+  },
   // K1c (#76): pedir o envio da nota pelo WhatsApp (vendedor da venda ou quem aprova) e conferir o desconhecido (quem aprova).
   // INTEG-c (#101): a conferência do destinatário é da gerência (nota.aprovar) da loja da nota.
   "nota_confirmar_destinatario(uuid,text)": {
@@ -1091,6 +1102,10 @@ const CASOS: Record<string, Caso> = {
     A: () => ["select public.oportunidade_registrar($1, '{\"origem\": \"loja\", \"interesse\": \"Tentativa\"}'::jsonb, $2)", [alvo.clienteA, chave("ataque:oportunidade")]],
   },
   // Maquininhas e conciliação (L7a): da gerência da loja (terminal.gerir, pagamento.conciliar); o vendedor não.
+  "pagamento_origem_associar(uuid,text,text)": {
+    A: () => ["select public.pagamento_origem_associar($1, 'picpay', 'EVIDENCIA')", [alvo.pagamentoA]],
+    B: () => ["select public.pagamento_origem_associar($1, 'picpay', 'EVIDENCIA')", [alvo.pagamentoB]], semPermissao: true,
+  },
   "pagamento_conciliar(uuid,text,bigint,date)": {
     A: () => ["select public.pagamento_conciliar($1, 'ATAQUE', 100, current_date)", [alvo.pagamentoA]],
     B: () => ["select public.pagamento_conciliar($1, 'ATAQUE', 100, current_date)", [alvo.pagamentoB]], semPermissao: true,
@@ -1309,6 +1324,14 @@ const CASOS: Record<string, Caso> = {
   },
   "os_concluir_servico(uuid,text)": {
     A: () => ["select public.os_concluir_servico($1, 'Intruso')", [alvo.osA]], B: () => ["select public.os_concluir_servico($1, 'Intruso')", [alvo.osB]], semPermissao: true,
+  },
+  "os_minuta_whatsapp(uuid,text,uuid,uuid,text)": {
+    A: () => ["select public.os_minuta_whatsapp($1, 'comprovante', $2, null, null)", [alvo.osA,ids.lojaA]],
+    B: () => ["select public.os_minuta_whatsapp($1, 'comprovante', $2, null, null)", [alvo.osB,ids.lojaB]],
+  },
+  "os_cobranca_entrega(uuid)": {
+    A: () => ["select public.os_cobranca_entrega($1)", [alvo.osA]],
+    B: () => ["select public.os_cobranca_entrega($1)", [alvo.osB]], leitura:true,
   },
   "os_contato_whatsapp(uuid,text)": {
     A: () => ["select public.os_contato_whatsapp($1, 'comprovante')", [alvo.osA]], B: () => ["select public.os_contato_whatsapp($1, 'comprovante')", [alvo.osB]],
@@ -1920,7 +1943,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(353); // + 1 RPC da lista paginada J11, com casos acima.
+    expect(expostas).toHaveLength(360); // + 2 RPCs de PDV com unidade esperada, com casos acima.
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

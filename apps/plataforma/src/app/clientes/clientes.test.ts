@@ -239,7 +239,7 @@ describe("/clientes/[id]", () => {
       connect_operacoes: [{ id: "00000000-0000-4000-9000-0000000000e1", numero: 5, tipo: "ativacao", situacao: "confirmada", criado_em: "2026-11-10T15:10:00Z", linha: null, numero_ativado: "41999991234", plano_nome: "Ora 20GB" }],
     });
     const t = limpar(await abrir() as ReactElement);
-    for (const trecho of ["Assistência", "OS nº 12", "Galaxy A15", "Aguardando orçamento", "OS nº 9", "Entregue e cobrada", "Funil e agenda", "iPhone 15", "Proposta",
+    for (const trecho of ["Assistência", "OS nº 12", "Galaxy A15", "Aguardando orçamento", "OS nº 9", "Entregue ao cliente", "Funil e agenda", "iPhone 15", "Proposta",
       "Próximo passo: Ligar com a proposta", "Ligação", "Retornar sobre o iPhone", "a fazer", "Ora Connect", "Ativação de chip", "nº 5", "linha (41) •••••-1234", "Ora 20GB", "Confirmada"]) {
       expect(t, trecho).toContain(trecho);
     }

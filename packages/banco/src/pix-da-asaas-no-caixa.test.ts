@@ -175,6 +175,19 @@ describe("o Pix pela Asaas no caixa (PAY-015a)", () => {
     expect(await recusaAoConcluir(ana, outra, [{ meio: "pix_asaas", valor: 7_900 }])).toBe("OR009");
   });
 
+  it("limite técnico bruto inclui Pix confirmado mais cartão com juros", async () => {
+    const ana=await vendedoraComCaixa();
+    await ligar();
+    const venda=await vendaCom(ana,[cat.capa]);
+    const item=(await db.query<{id:string}>("select id from public.venda_itens where venda_id=$1",[venda])).rows[0]!.id;
+    await comoLoja(ana,"select public.definir_preco_do_item($1,$2) as v",[item,999999999999999]);
+    await qrPago(ana,venda,1);
+    const cartao={meio:"cartao_picpay",valor:999999999999998,comprovante:"NSU-FICTICIO",parcelas:13,modalidade_cartao:"credito",bandeira_cartao:"visa",acrescimo_cliente_centavos:1};
+    expect(await recusaALoja(ana,CONCLUIR,[venda,JSON.stringify([cartao]),chave("limite")])).toBe("OR096");
+    expect((await db.query("select count(*)::int n from public.venda_pagamentos where venda_id=$1",[venda])).rows).toEqual([{n:0}]);
+    expect(await recusaALoja(ana,"select public.definir_preco_do_item($1,8500)",[item])).toBe("OR059");
+  });
+
   it("o pagamento misto: Pix pela Asaas e dinheiro com troco; o Pix pago que passa do total não conclui; a venda aberta com Pix pago não se cancela (OR048)", async () => {
     const ana = await vendedoraComCaixa();
     await ligar();
@@ -192,7 +205,9 @@ describe("o Pix pela Asaas no caixa (PAY-015a)", () => {
     const segunda = await vendaCom(ana, [cat.capa]);
     await qrPago(ana, segunda, 7_900);
     const [item] = (await db.query<{ id: string }>("select id from public.venda_itens where venda_id = $1", [segunda])).rows;
-    expect(await comoLoja(ana, "select public.aplicar_desconto($1, 300) as v", [item?.id])).toBe("dentro_do_limite");
+    expect(await comoLoja(ana, "select public.aplicar_desconto($1, 300) as v", [item?.id])).toBe("precisa_aprovacao");
+    const pedido = await comoLoja<string>(ana, "select public.pedir_aprovacao($1, 'Desconto sintético') as v", [item?.id]);
+    expect(await comoLoja(await naLoja(ids.dono, ids.lojaA), "select public.decidir_aprovacao($1, true, null) as v", [pedido])).toBe(true);
     expect(await recusaAoConcluir(ana, segunda, [])).toBe("OR009");
   });
 

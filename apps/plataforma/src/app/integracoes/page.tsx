@@ -15,10 +15,10 @@ import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { agora } from "../../lib/formato";
 import {
   CENTRAL, ERRO_DA_ASAAS, ERROS_DA_CENTRAL, NOMES_DA_CENTRAL, OK_DA_CENTRAL, SITUACOES, TAMANHO_MAXIMO, erroDoWorker, lerCentral, momento, outrasQueUsam,
-  situacaoDaNogle, ultimaLeituraDaNogle, type SituacaoDaNogle,
+  situacaoDaNogle, situacaoDaConfiguracao, ultimaLeituraDaNogle, type SituacaoDaNogle,
 } from "../../lib/integracoes/central";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
-import { gravarChave } from "./acoes";
+import { gravarChave, gravarTipoDaNogle } from "./acoes";
 
 export const metadata: Metadata = { title: "Central de integrações" };
 export const dynamic = "force-dynamic";
@@ -83,7 +83,7 @@ export default async function CentralDeIntegracoes({ searchParams }: {
   const erro = chaveDoCatalogo(ERROS_DA_CENTRAL, parametros.erro);
   const nomeDoParametro = textoDoParametro(parametros.nome);
   const emFoco = nomeDoParametro && NOMES_DA_CENTRAL.has(nomeDoParametro) ? nomeDoParametro : null;
-  const contar = (situacao: CartaoDaCentral["situacao"]) => cartoes.filter((c) => c.situacao === situacao).length;
+  const contar = (situacao: ReturnType<typeof situacaoDaConfiguracao>) => cartoes.filter((c) => situacaoDaConfiguracao(c) === situacao).length;
   const noCofre = chaves.filter((c) => NOMES_DA_CENTRAL.has(c.nome)).length;
 
   // T5h: a central é uma guia da tela "Equipe e lojas", com a mesma largura da Equipe e das Lojas (trocar de guia não mexe
@@ -99,8 +99,7 @@ export default async function CentralDeIntegracoes({ searchParams }: {
       {erro && <Aviso tom="perigo" className="mb-4" titulo={emFoco ?? undefined}>{ERROS_DA_CENTRAL[erro]}</Aviso>}
       {relato === null ? (
         <Aviso tom="info" className="mb-4" titulo="O servidor ainda não conferiu as integrações">
-          A situação abaixo conta só as chaves coladas aqui. As que já estão no servidor (como as da Nogle) aparecem depois da
-          primeira conferência do servidor, que não chama nenhum provedor.
+          A situação abaixo só comprova o cadastro no cofre. Configurações no servidor ainda não conferidas não são chaves faltantes. Não recadastre uma chave que já forneceu.
         </Aviso>
       ) : (
         <p className="mb-4 text-sm text-suave">{`Última conferência do servidor: ${momento(relato.relatado_em)}.`}</p>
@@ -110,7 +109,7 @@ export default async function CentralDeIntegracoes({ searchParams }: {
         <Indicador rotulo="Com configuração conferida" valor={`${contar("ligada")} de ${cartoes.length}`} icone={PlugZap} />
         <Indicador rotulo="Aguardando chave" valor={contar("aguardando_chave")} icone={KeyRound} tom={contar("aguardando_chave") ? "atencao" : "neutro"} />
         <Indicador rotulo="Com erro" valor={contar("com_erro")} icone={OctagonAlert} tom={contar("com_erro") ? "ruim" : "neutro"} />
-        <Indicador rotulo="Chaves no cofre" valor={noCofre} icone={ShieldCheck} detalhe="só o final aparece" />
+        <Indicador rotulo="Sem conferência" valor={contar("sem_conferencia")} icone={ShieldCheck} detalhe={`${noCofre} registros no cofre`} />
       </div>
 
       <ul className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -135,42 +134,45 @@ export default async function CentralDeIntegracoes({ searchParams }: {
 }
 
 function CartaoDaIntegracao({ cartao, emFoco, nogle }: { cartao: CartaoDaCentral; emFoco: string | null; nogle?: SituacaoDaNogle }) {
-  const { item, situacao, faltando, erro, conferidaEm, aConferir } = cartao;
-  const selo = SITUACOES[situacao];
+  const { item, faltando, erro, conferidaEm, aConferir } = cartao;
+  const estado = situacaoDaConfiguracao(cartao);
+  const semConferencia = estado === "sem_conferencia";
+  const selo = semConferencia ? { texto: "Não conferida", tom: "neutro" as const } : SITUACOES[estado];
   const fiscal = item.id === "fiscal";
   const ehAsaas = item.id === "pagamento_online";
   const ehNogle = item.id === "nogle";
   // Asaas (14/12/2026): o ambiente sai da chave e o e-mail dos avisos só aparece enquanto falta ou com o cartão em erro (um
   // e-mail torto, gravado antes ou posto no servidor, precisa de onde ser trocado); gravado e sem erro, fica só a chave de API.
-  const escondeEmail = ehAsaas && situacao !== "com_erro";
+  const escondeEmail = ehAsaas && estado !== "com_erro";
   const variaveis = escondeEmail ? cartao.variaveis.filter((v) => v.nome !== "ASAAS_EMAIL_DOS_AVISOS" || !(v.noCofre || v.noServidor)) : cartao.variaveis;
   const obrigatorias = variaveis.filter((v) => !v.opcional);
   const presentes = obrigatorias.filter((v) => v.noCofre || v.noServidor).length;
   const focoAqui = emFoco !== null && item.variaveis.includes(emFoco);
   // Nogle (15/12/2026): o tipo da chave tem a escolha fechada dele; o formulário de colar fica com as outras variáveis.
-  const colaveis = ehNogle ? variaveis.filter((v) => v.nome !== "NOGLE_AUTH_KEY_TYPE") : variaveis;
+  const colaveis = variaveis;
   const naColagem = (nome: string) => colaveis.some((v) => v.nome === nome);
   const focoNaColagem = emFoco !== null && naColagem(emFoco);
   const primeira = focoNaColagem ? emFoco : (faltando.find(naColagem) ?? colaveis[0]?.nome);
   return (
     <Cartao
-      titulo={<span className="flex flex-wrap items-center gap-2">{item.nome}<Selo tom={selo.tom} ponto>{fiscal && situacao === "ligada" ? "Configuração conferida" : selo.texto}</Selo></span>}
+      titulo={<span className="flex flex-wrap items-center gap-2">{item.nome}<Selo tom={selo.tom} ponto>{(fiscal || ehAsaas || ehNogle) && estado === "ligada" ? "Configuração conferida" : selo.texto}</Selo></span>}
       subtitulo={item.quemFornece ? `Quem fornece: ${item.quemFornece}` : undefined}
       icone={PlugZap}
       className={`h-full ${focoAqui ? "ring-2 ring-acao/40" : ""}`}
     >
-      <div className="flex items-center gap-3">
+      {semConferencia ? <p className="text-sm text-suave">Cadastro e configuração do servidor ainda não conferidos. Isso não prova falta de chave nem conexão com o provedor.</p> : <div className="flex items-center gap-3">
         <Progresso valor={(presentes / Math.max(1, obrigatorias.length)) * 100} rotulo={`Configuração de ${item.nome}`} />
         <span className="numeros shrink-0 text-xs font-semibold text-suave">{`${presentes} de ${obrigatorias.length}`}</span>
-      </div>
-      {situacao === "aguardando_chave" && (
-        <p className="mt-3 text-sm text-aviso">Falta: <span className="break-all font-semibold">{faltando.map((nome) => ehAsaas ? rotuloAsaas(nome) : nome).join(", ")}</span>.</p>
+      </div>}
+      {estado === "aguardando_chave" && (
+        <p className="mt-3 text-sm text-aviso">Falta: <span className="break-all font-semibold">{faltando.map((nome) => ehAsaas ? rotuloAsaas(nome) : ehNogle ? rotuloNogle(nome) : nome).join(", ")}</span>.</p>
       )}
-      {situacao === "com_erro" && <Aviso tom="perigo" className="mt-3">{ehAsaas && erro === "formato" ? ERRO_DA_ASAAS : erroDoWorker(erro)}</Aviso>}
+      {estado === "com_erro" && <Aviso tom="perigo" className="mt-3">{ehAsaas && erro === "formato" ? ERRO_DA_ASAAS : erroDoWorker(erro)}</Aviso>}
       <p className="mt-2 text-xs text-suave">
         {conferidaEm ? `Conferida pelo servidor em ${momento(conferidaEm)}.` : "Ainda não conferida pelo servidor."}
-        {aConferir && conferidaEm && " Há chave colada depois: a próxima conferência diz se ela liga."}
+        {aConferir && conferidaEm && " Há configuração gravada após a conferência; precisa conferir de novo."}
       </p>
+      {(ehNogle || ehAsaas) && <p className="text-xs text-suave">Conferência de configuração não é autenticação, confirmação de pagamento ou autorização de operação no provedor.</p>}
       {nogle && (
         <Aviso tom={nogle.tom} titulo={nogle.titulo} className="mt-3">
           {nogle.texto}{" "}
@@ -189,13 +191,14 @@ function CartaoDaIntegracao({ cartao, emFoco, nogle }: { cartao: CartaoDaCentral
         )}
       </p>
 
+      {ehNogle ? <>
+        <ConfigurarTipoDaNogle variavel={variaveis.find((v) => v.nome === "NOGLE_AUTH_KEY_TYPE")} />
+        <ConfigurarNogle variaveis={variaveis} emFoco={emFoco} semConferencia={semConferencia} />
+      </> : <>
       <ul className="mt-3 divide-y divide-borda/70 rounded-xl border border-borda/70">
-        {variaveis.map((v) => <LinhaDaVariavel key={v.nome} variavel={v} outras={outrasQueUsam(v.nome, item.id)} nomeVisivel={ehAsaas ? rotuloAsaas(v.nome) : undefined} />)}
+        {variaveis.map((v) => <LinhaDaVariavel key={v.nome} variavel={v} outras={outrasQueUsam(v.nome, item.id)} nomeVisivel={ehAsaas ? rotuloAsaas(v.nome) : undefined} semConferencia={semConferencia} />)}
       </ul>
-
       {ehAsaas ? <ConfigurarAsaas variaveis={variaveis} emFoco={emFoco} /> : (
-      <>
-      {ehNogle && <ConfigurarTipoDaNogle variavel={variaveis.find((v) => v.nome === "NOGLE_AUTH_KEY_TYPE")} aberto={emFoco === "NOGLE_AUTH_KEY_TYPE"} />}
       <details className="group mt-3 rounded-xl border border-borda/70" open={focoNaColagem}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-acao">
           <KeyRound aria-hidden className="size-4" /> Colar ou trocar uma chave
@@ -217,8 +220,8 @@ function CartaoDaIntegracao({ cartao, emFoco, nogle }: { cartao: CartaoDaCentral
           <Botao type="submit" enquanto="Gravando…"><KeyRound aria-hidden className="size-4" /> Gravar no cofre</Botao>
         </form>
       </details>
-      </>
       )}
+      </>}
     </Cartao>
   );
 }
@@ -233,16 +236,15 @@ const NOTAS_DOS_TIPOS_DA_NOGLE = {
 // Nogle (15/12/2026): o tipo da chave é uma escolha fechada, com o da Ora (marca) já marcado, no lugar do campo livre (um
 // valor fora da lista parou a Ora Connect); o servidor confere de novo antes de gravar. O tipo gravado não volta à tela
 // (curto demais para mostrar o final), então a escolha abre sempre em marca.
-function ConfigurarTipoDaNogle({ variavel, aberto }: { variavel: VariavelNoCartao | undefined; aberto: boolean }) {
+function ConfigurarTipoDaNogle({ variavel }: { variavel: VariavelNoCartao | undefined }) {
   const temTipo = variavel !== undefined && (variavel.noCofre !== null || variavel.noServidor);
   return (
-    <details className="group mt-3 rounded-xl border border-borda/70" open={aberto}>
+    <details className="group mt-3 rounded-xl border border-borda/70" open={true}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-acao">
         <KeyRound aria-hidden className="size-4" /> {temTipo ? "Trocar o tipo da chave" : "Escolher o tipo da chave"}
       </summary>
-      <form action={gravarChave} className="grid gap-3 px-3 pb-3">
-        <input type="hidden" name="integracao" value="nogle" />
-        <input type="hidden" name="nome" value="NOGLE_AUTH_KEY_TYPE" />
+      <form action={gravarTipoDaNogle} className="grid gap-3 px-3 pb-3">
+        <p className="text-sm text-suave">{temTipo ? "Tipo cadastrado; valor anterior não exibido." : "Tipo ainda não conferido."} A opção marcada é a recomendação da Ora, não a confirmação do valor salvo. Ajustar só o tipo não exige recadastrar a chave.</p>
         <fieldset className="space-y-2">
           <legend className={rotulo}>Tipo da chave</legend>
           {TIPOS_DA_CHAVE_DA_NOGLE.map((tipo) => (
@@ -253,13 +255,61 @@ function ConfigurarTipoDaNogle({ variavel, aberto }: { variavel: VariavelNoCarta
           ))}
         </fieldset>
         <p className="text-xs text-suave">
-          Franquia e pdv pedem a chave secundária (NOGLE_SECONDARY_KEY, em “Colar ou trocar uma chave”): sem ela, a Ora Connect
-          para. Gravar pede a senha digitada nos últimos 30 minutos.
+          Marca usa somente a chave de acesso. Franquia e pdv pedem chave secundária em Configuração avançada. Gravar pede a senha digitada nos últimos 30 minutos.
         </p>
         <Botao type="submit" enquanto="Gravando…"><KeyRound aria-hidden className="size-4" /> Gravar o tipo</Botao>
       </form>
     </details>
   );
+}
+
+function rotuloNogle(nome: string) {
+  switch (nome) {
+    case "NOGLE_API_BASE_URL": return "Endereço técnico da API";
+    case "NOGLE_AUTH_KEY_TYPE": return "Tipo da chave";
+    case "NOGLE_ACCESS_KEY": return "Chave de acesso";
+    case "NOGLE_SECONDARY_KEY": return "Chave secundária (somente franquia/PDV)";
+    default: return nome;
+  }
+}
+
+function ConfigurarNogle({ variaveis, emFoco, semConferencia }: { variaveis: readonly VariavelNoCartao[]; emFoco: string | null; semConferencia: boolean }) {
+  const acesso = variaveis.find(v => v.nome === "NOGLE_ACCESS_KEY");
+  const endereco = variaveis.find(v => v.nome === "NOGLE_API_BASE_URL");
+  const secundaria = variaveis.find(v => v.nome === "NOGLE_SECONDARY_KEY");
+  const temAcesso = acesso?.noCofre || acesso?.noServidor;
+  const campoNogle = (nome: string, tipo: "password" | "url", titulo: string) => (
+    <form action={gravarChave} className="grid gap-2 px-3 pb-3">
+      <input type="hidden" name="integracao" value="nogle" />
+      <input type="hidden" name="nome" value={nome} />
+      <label className={rotulo}>{titulo}
+        <input name="valor" type={tipo} required maxLength={TAMANHO_MAXIMO} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} className={campo} />
+      </label>
+      <p className="text-xs text-suave">Somente para alterar este campo. Não recadastre o que já forneceu. Exige senha recente.</p>
+      <Botao type="submit" enquanto="Gravando…">Salvar {titulo.toLowerCase()}</Botao>
+    </form>
+  );
+  return <>
+    {acesso && <ul className="mt-3 rounded-xl border border-borda/70"><LinhaDaVariavel variavel={acesso} outras={[]} nomeVisivel="Chave de acesso" semConferencia={semConferencia} /></ul>}
+    <details className="mt-3 rounded-xl border border-borda/70" open={emFoco === "NOGLE_ACCESS_KEY"}>
+      <summary className="min-h-11 cursor-pointer px-3 py-3 text-sm font-semibold text-acao">{temAcesso ? "Trocar chave de acesso (opcional)" : semConferencia ? "Cadastrar ou trocar chave de acesso, se necessário" : "Cadastrar chave de acesso"}</summary>
+      {campoNogle("NOGLE_ACCESS_KEY", "password", "Chave de acesso")}
+    </details>
+    <details className="mt-3 rounded-xl border border-borda/70" open={emFoco === "NOGLE_API_BASE_URL" || emFoco === "NOGLE_SECONDARY_KEY"}>
+      <summary className="min-h-11 cursor-pointer px-3 py-3 text-sm font-semibold text-acao">Configuração avançada</summary>
+      <p className="px-3 text-sm text-suave">Endereço técnico, não é chave. A chave secundária só é usada por franquia ou PDV; não preencha para marca.</p>
+      {endereco && <ul className="m-3 rounded-xl border border-borda/70"><LinhaDaVariavel variavel={endereco} outras={[]} nomeVisivel={rotuloNogle(endereco.nome)} semConferencia={semConferencia}/></ul>}
+      <details open={emFoco === "NOGLE_API_BASE_URL"} className="m-3 rounded-xl border border-borda/70">
+        <summary className="min-h-11 cursor-pointer p-3 text-sm font-semibold">Alterar endereço técnico</summary>
+        {campoNogle("NOGLE_API_BASE_URL", "url", "Endereço técnico")}
+      </details>
+      <details open={emFoco === "NOGLE_SECONDARY_KEY"} className="m-3 rounded-xl border border-borda/70">
+        <summary className="min-h-11 cursor-pointer p-3 text-sm font-semibold">Somente franquia ou PDV: chave secundária</summary>
+        {secundaria && <ul className="m-3 rounded-xl border border-borda/70"><LinhaDaVariavel variavel={secundaria} outras={[]} nomeVisivel={rotuloNogle(secundaria.nome)} semConferencia={semConferencia}/></ul>}
+        {campoNogle("NOGLE_SECONDARY_KEY", "password", "Chave secundária")}
+      </details>
+    </details>
+  </>;
 }
 
 function rotuloAsaas(nome: string) {
@@ -287,7 +337,7 @@ function ConfigurarAsaas({ variaveis, emFoco }: { variaveis: readonly VariavelNo
               autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Cole aqui" className={campo} />
           </label>
           <p className="text-xs text-suave">
-            Uma chave só, para todas as funções do Asaas. O ambiente sai da própria chave: a de produção começa com $aact_prod_ e a
+            Uma chave só, para todas as funções do Asaas. Se já cadastrou, não é necessário repetir. O ambiente sai da própria chave: a de produção começa com $aact_prod_ e a
             do sandbox com $aact_hmlg_. A chave não volta à tela e a gravação exige senha recente.
           </p>
           <Botao type="submit" enquanto="Gravando…"><KeyRound aria-hidden className="size-4" /> Gravar chave no cofre</Botao>
@@ -303,7 +353,7 @@ function ConfigurarAsaas({ variaveis, emFoco }: { variaveis: readonly VariavelNo
               <input name="valor" type="email" required maxLength={TAMANHO_MAXIMO} autoComplete="off"
                 autoCapitalize="none" spellCheck={false} className={campo} />
             </label>
-            <p className="text-xs text-suave">A Asaas exige este e-mail para avisar se a entrega dos avisos de pagamento parar. Gravado, ele sai do cartão; volta só se faltar ou se o servidor apontar erro.</p>
+            <p className="text-xs text-suave">Contato técnico, não é uma segunda chave. A Asaas exige este e-mail para avisar se a entrega dos avisos de pagamento parar. Gravado, ele sai do cartão; volta só se faltar ou se o servidor apontar erro.</p>
             <Botao type="submit" enquanto="Gravando…">Salvar e-mail de avisos</Botao>
           </form>
         </details>
@@ -312,13 +362,14 @@ function ConfigurarAsaas({ variaveis, emFoco }: { variaveis: readonly VariavelNo
   );
 }
 
-function LinhaDaVariavel({ variavel: v, outras, nomeVisivel }: {
-  variavel: VariavelNoCartao; outras: readonly string[]; nomeVisivel?: string;
+function LinhaDaVariavel({ variavel: v, outras, nomeVisivel, semConferencia = false }: {
+  variavel: VariavelNoCartao; outras: readonly string[]; nomeVisivel?: string; semConferencia?: boolean;
 }) {
   const estado = v.noCofre
-    ? <Selo tom="sucesso" ponto>na central</Selo>
-    : v.noServidor ? <Selo tom="info" ponto>no servidor</Selo>
+    ? <Selo tom={semConferencia ? "neutro" : "sucesso"} ponto>{semConferencia ? "cadastrada no cofre" : "na central"}</Selo>
+    : v.noServidor ? <Selo tom="info" ponto>no servidor{semConferencia ? " (última conferência)" : ""}</Selo>
       : v.opcional ? <Selo tom="neutro">opcional</Selo>
+        : semConferencia ? <Selo tom="neutro">a conferir no servidor</Selo>
         : <Selo tom="aviso" ponto>falta</Selo>;
   return (
     <li className="px-3 py-2.5">

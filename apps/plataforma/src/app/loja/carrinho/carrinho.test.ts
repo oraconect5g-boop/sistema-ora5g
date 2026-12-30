@@ -64,7 +64,7 @@ const tela = async (parametros: Record<string, string> = {}) => limpar(await pag
 /** Os h1 da página desenhada (aceite de 07/12, axe page-has-heading-one: um só, vazio, com itens e com a loja fora do ar). */
 const titulosH1 = async () => [...renderToStaticMarkup(await pagina()).matchAll(/<h1\b[^>]*>(.*?)<\/h1>/g)].map((m) => m[1]);
 const PEDIDO = {
-  codigo: "PED234", situacao: "reservado", expira_em: "2026-11-19T03:00:00Z", total_centavos: 15_800, unidades: 2,
+  convites_verificados: true, codigo: "PED234", situacao: "reservado", expira_em: "2026-11-19T03:00:00Z", total_centavos: 15_800, unidades: 2,
   itens: [{ produto: "Capa", variacao: "Azul", preco_centavos: 7_900 }, { produto: "Capa", variacao: "Azul", preco_centavos: 7_900 }],
   loja: { nome: "Santa Cândida", endereco: null, cidade: "Curitiba" },
 };

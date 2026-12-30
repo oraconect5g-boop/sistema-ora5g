@@ -8,6 +8,7 @@ import { Aviso, Cartao, Selo } from "../../../../componentes/ui";
 import { permite } from "../../../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../../../lib/acesso/sessao";
 import { esperandoResposta, secoesDoRelatorio, SITUACOES_DA_CONSULTA, tituloDaConsulta, type ConsultaDaTela } from "../../../../lib/connect/consultas";
+import { lerNomesDosPlanosDoHistorico } from "../../../../lib/connect/referencias";
 import { CabecalhoConnect, LARGURA_DA_CONNECT } from "../../CabecalhoConnect";
 
 export const metadata: Metadata = { title: "Relatório da consulta" };
@@ -25,17 +26,13 @@ export default async function RelatorioDaConsulta({ params }: { params: Promise<
   if (!permite(sessao, "connect.operar") && !permite(sessao, "connect.gerir")) {
     return <MoldeReal sessao={sessao} largura={LARGURA_DA_CONNECT}><CabecalhoConnect sessao={sessao} aba="linha" /><Aviso tom="aviso" className="mt-4">Consultar linha é de quem opera a Ora Connect.</Aviso></MoldeReal>;
   }
-  const [lida, planos] = await Promise.all([
-    ehUuid(id)
-      ? sessao.supabase.from("connect_consultas")
-        .select("id, tipo, parametro, parametro_mascarado, situacao, resposta, mensagem, pedida_em, respondida_em, resposta_apagada_em")
-        .eq("id", id).maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-    sessao.supabase.from("connect_referencias").select("codigo, nome").eq("tipo", "plano").limit(200),
-  ]);
+  const lida = ehUuid(id)
+    ? await sessao.supabase.from("connect_consultas")
+      .select("id, organizacao_id, tipo, parametro, parametro_mascarado, situacao, resposta, mensagem, pedida_em, respondida_em, resposta_apagada_em")
+      .eq("id", id).maybeSingle()
+    : { data: null, error: null };
   if (lida.error) throw new FalhaDoServico("connect_consultas");
-  if (planos.error) throw new FalhaDoServico("connect_referencias");
-  const c = lida.data as unknown as ConsultaDaTela | null;
+  const c = lida.data as unknown as (ConsultaDaTela & { organizacao_id: string }) | null;
   if (!c) {
     return (
       <MoldeReal sessao={sessao} largura={LARGURA_DA_CONNECT}>
@@ -44,7 +41,9 @@ export default async function RelatorioDaConsulta({ params }: { params: Promise<
       </MoldeReal>
     );
   }
-  const nomeDoPlano = (codigo: string) => planos.data.find((p) => p.codigo === codigo)?.nome;
+  const planos = await lerNomesDosPlanosDoHistorico(sessao.supabase, [c]);
+  if (!planos) throw new FalhaDoServico("connect_referencias");
+  const nomeDoPlano = (codigo: string) => planos.get(c.organizacao_id)?.get(codigo);
   const s = SITUACOES_DA_CONSULTA[c.situacao] ?? { rotulo: c.situacao, tom: "neutro" as const };
   const secoes = c.situacao === "respondida" && c.resposta ? secoesDoRelatorio(c, nomeDoPlano) : [];
 

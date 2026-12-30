@@ -5,7 +5,7 @@
 // banco e as mensagens da tela. O valor colado vai ao banco uma vez, pela função que grava no cofre (Supabase Vault), e
 // não volta: a resposta só traz o nome, os 4 últimos caracteres e quando. O site não tem a chave secreta (ADR-002 §2.5).
 import {
-  ambienteDaChaveDaAsaas, ehEmailDosAvisosDaAsaas, ehNomeDaCentral, ehTipoDaChaveDaNogle, juntarCentral, nomesDaCentral, type ChaveGravada, type Descricao, type ItemDaCentral,
+  ambienteDaChaveDaAsaas, ehEmailDosAvisosDaAsaas, ehNomeDaCentral, ehTipoDaChaveDaNogle, juntarCentral, nomesDaCentral, type ChaveGravada, type CartaoDaCentral, type Descricao, type ItemDaCentral,
   type RelatoDaIntegracao, type RelatoDoWorker, type Situacao,
 } from "@ora5g/dominio/integracoes";
 
@@ -136,10 +136,10 @@ export const OK_DA_CENTRAL = {
   confirmada: "Senha confirmada. Cole a chave de novo: ela não fica guardada enquanto você confirma.",
   // O tipo da chave da Nogle não se cola: é a escolha fechada, que volta em marca depois da confirmação.
   confirmada_tipo: "Senha confirmada. Confira o tipo e toque em “Gravar o tipo” de novo: a escolha não fica guardada enquanto você confirma.",
-  email: "E-mail de avisos gravado. Ele sai do cartão e só volta se faltar ou se o servidor apontar erro.",
-  tipo: "Tipo gravado; a Ora Connect usa na próxima rodada da fila. O cartão diz se a Nogle responde depois da próxima leitura do estoque (de 30 em 30 minutos, das 7h às 22h).",
+  email: "E-mail de avisos gravado. É um contato técnico, não uma segunda chave de API.",
+  tipo: "Tipo gravado. A chave de acesso existente não foi alterada. A conexão e a consulta de pagamento ainda precisam de conferência; gravar o tipo não liga a fila.",
   tipo_secundaria:
-    "Tipo gravado. Franquia e pdv só funcionam com a chave secundária (NOGLE_SECONDARY_KEY, em “Colar ou trocar uma chave”): sem ela, a Ora Connect para na próxima rodada.",
+    "Tipo gravado. Franquia e pdv exigem chave secundária em Configuração avançada; marca não exige. Nenhuma fila foi ligada.",
 } as const;
 
 export const SITUACOES: Readonly<Record<Situacao, { texto: string; tom: "aviso" | "sucesso" | "perigo" }>> = {
@@ -213,7 +213,7 @@ export function situacaoDaNogle(leitura: LeituraDaNogle | null, agora: Date, cha
     : "";
   const atrasada: SituacaoDaNogle = {
     tom: "aviso", titulo: "Leitura do estoque atrasada",
-    texto: `A última leitura do estoque da Nogle foi ${lida}; depois disso o servidor não conseguiu ler. Confira o tipo e a chave de acesso.${falhas}`,
+    texto: `A última leitura do estoque da Nogle foi ${lida}; não há leitura posterior comprovada. A rotina pode estar pausada; confira antes de trocar a chave de acesso.${falhas}`,
   };
   // Revisão de 15/12/2026: a chave (ou o tipo) gravada depois da última leitura. Até a leitura seguinte, com a folga, o cartão
   // espera: nem "respondendo" (a última leitura foi com o valor antigo) nem "confira o tipo" (logo depois de gravar o certo).
@@ -226,11 +226,18 @@ export function situacaoDaNogle(leitura: LeituraDaNogle | null, agora: Date, cha
     const oQue = colada.nome === "NOGLE_AUTH_KEY_TYPE" ? "O tipo da chave foi gravado" : `A chave ${colada.nome} foi gravada`;
     return {
       tom: "info", titulo: "Esperando a próxima leitura",
-      texto: `${oQue} ${quando(colada.gravada_em, agora)}, depois da última leitura do estoque (${lida}). A próxima leitura, ${quando(proxima, agora)}, diz se a Nogle responde.`,
+      texto: `${oQue} ${quando(colada.gravada_em, agora)}, depois da última leitura do estoque (${lida}). Uma nova leitura autorizada poderá confirmar se a Nogle responde; a fila pode estar pausada.`,
     };
   }
   if (situacaoDaLeitura(leitura.lida_em, agora) === "em_dia") {
     return { tom: "sucesso", titulo: "Nogle respondendo", texto: `Última leitura do estoque ${lida}.${falhas}` };
   }
   return atrasada;
+}
+
+/** Metadados de cadastro não provam conferência e jamais provam resposta do provedor. */
+export function situacaoDaConfiguracao(cartao: CartaoDaCentral) {
+  if (cartao.item.id !== "nogle" && cartao.item.id !== "pagamento_online") return cartao.situacao;
+  if (!cartao.conferidaEm || cartao.aConferir) return "sem_conferencia" as const;
+  return cartao.situacao;
 }

@@ -165,3 +165,57 @@ it("duas atribuições simultâneas de uma OS antiga preservam o responsável e 
       and depois->>'tecnico_responsavel_id'=$2`, [semDono,tecnicoA.usuario])).rows)
     .toEqual([{usuario_id:gerente.usuario,unidade_id:ids.lojaB,motivo:expect.any(String)}]);
 });
+
+it("J13 minuta A aguarda a trava da OS e recusa após B substituir o orçamento", async () => {
+  const id=await abrirOrdem();
+  await pela(gerente,encaminhar,[id,ids.assistencia,tecnicoA.usuario]);
+  await pela(tecnicoA,custodia,[id,"tecnico_recebeu",null]);
+  const orcar="select public.os_orcar($1,$2::jsonb,$3) as v";
+  const a=await pela<{id:string;numero:number}>(tecnicoA,orcar,[id,JSON.stringify({diagnostico:"Avaliação A",mao_de_obra:2500,pecas:[],prazo_dias:3}),randomUUID()]);
+  const p1=(await c1.query<{pid:number}>("select pg_backend_pid() as pid")).rows[0]!.pid;
+  const p2=(await c2.query<{pid:number}>("select pg_backend_pid() as pid")).rows[0]!.pid;
+  await entrar(c1,tecnicoA);
+  const b=(await c1.query<{v:{id:string;numero:number}}>(orcar,[id,JSON.stringify({diagnostico:"Avaliação B",mao_de_obra:3500,pecas:[],prazo_dias:3}),randomUUID()])).rows[0]!.v;
+  await entrar(c2,loja);
+  const minuta="select public.os_minuta_whatsapp($1,'orcamento',$3,$2) as v";
+  const tentativa=c2.query(minuta,[id,a.id,ids.lojaB]).then(r=>({v:r.rows[0]?.v}), (e:{code:string})=>({codigo:e.code}));
+  try {
+    await expect.poll(async()=>(await admin.query<{bloqueada:boolean}>("select $1::int=any(pg_blocking_pids($2)) as bloqueada",[p1,p2])).rows[0]?.bloqueada,{timeout:5000}).toBe(true);
+  } finally {
+    await c1.query("commit");
+  }
+  expect(await tentativa).toEqual({codigo:"22023"});
+  await c2.query("rollback");
+  expect((await admin.query("select count(*)::int n from public.os_eventos where os_id=$1 and tipo='aviso_whatsapp'",[id])).rows).toEqual([{n:0}]);
+  expect(await pela(loja,minuta,[id,b.id,ids.lojaB])).toMatchObject({orcamento:{numero:b.numero,diagnostico:"Avaliação B",total_centavos:3500},os:{servico:"aguardando_cliente"}});
+  expect((await admin.query("select observacao from public.os_eventos where os_id=$1 and tipo='aviso_whatsapp'",[id])).rows).toEqual([{observacao:`Orçamento nº ${b.numero}`}]);
+});
+
+it("J13 troca de loja do turno serializa nos dois sentidos e recusa botão anterior", async()=>{
+  const id=await abrirOrdem();
+  const sessao=await naUnidade(ids.dono,ids.lojaB);
+  const pid1=(await c1.query<{pid:number}>("select pg_backend_pid() as pid")).rows[0]!.pid;
+  const pid2=(await c2.query<{pid:number}>("select pg_backend_pid() as pid")).rows[0]!.pid;
+  const minuta="select public.os_minuta_whatsapp($1,'comprovante',$2) as v";
+  const troca="select public.selecionar_unidade($1) as v";
+  const espera=async(a:number,b:number)=>expect.poll(async()=>(await admin.query<{bloqueada:boolean}>("select $1::int=any(pg_blocking_pids($2)) as bloqueada",[a,b])).rows[0]?.bloqueada,{timeout:5000}).toBe(true);
+  await entrar(c1,sessao);
+  expect((await c1.query(troca,[ids.lojaA])).rows[0]?.v).toBe(true);
+  await entrar(c2,sessao);
+  const velha=c2.query(minuta,[id,ids.lojaB]).then(r=>({v:r.rows[0]?.v}),(e:{code:string})=>({codigo:e.code}));
+  try { await espera(pid1,pid2); } finally { await c1.query("commit"); }
+  expect(await velha).toEqual({codigo:"P0002"});
+  await c2.query("rollback");
+  expect((await admin.query("select count(*)::int n from public.os_eventos where os_id=$1 and tipo='aviso_whatsapp'",[id])).rows).toEqual([{n:0}]);
+  expect(await pela(sessao,troca,[ids.lojaB])).toBe(true);
+  await entrar(c1,sessao);
+  expect((await c1.query(minuta,[id,ids.lojaB])).rows[0]?.v).toMatchObject({telefone:"41987650001"});
+  await entrar(c2,sessao);
+  const mudar=c2.query(troca,[ids.lojaA]);
+  try { await espera(pid1,pid2); } finally { await c1.query("commit"); }
+  expect((await mudar).rows[0]?.v).toBe(true);
+  await c2.query("commit");
+  await expect(pela(sessao,minuta,[id,ids.lojaB])).rejects.toMatchObject({code:"P0002"});
+  await expect(pela({usuario:sessao.usuario,sessao:randomUUID()},minuta,[id,ids.lojaB])).rejects.toMatchObject({code:"P0002"});
+  expect((await admin.query("select count(*)::int n from public.auditoria where alvo_id=$1 and acao='os.contato_whatsapp'",[id])).rows).toEqual([{n:1}]);
+});

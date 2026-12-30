@@ -13,9 +13,11 @@ export async function pedirAcao(dados: FormData) {
   const lido = lerPedidoDeAcao(dados);
   if (!lido.ok) redirect(`/connect/acoes-na-nogle?erro=${lido.erro}`);
   const { tipo, chave, motivo, parametros, dados: sensiveis } = lido.pedido;
-  const { supabase } = await obterSessao({ exigirLoja: true });
+  const sessao = await obterSessao({ exigirLoja: true });
+  if (dados.get("unidade_do_turno") !== sessao.situacao.unidade_id) redirect("/connect/acoes-na-nogle?erro=turno");
+  const { supabase } = sessao;
   const { data, error } = await supabase.rpc("connect_pedir_acao", {
-    p_tipo: tipo, p_chave: chave, p_motivo: motivo, p_parametros: parametros as Json, ...(sensiveis ? { p_dados: sensiveis as Json } : {}),
+    p_tipo: tipo, p_chave: chave, p_motivo: motivo, p_parametros: { ...parametros, unidade_do_turno: sessao.situacao.unidade_id } as Json, ...(sensiveis ? { p_dados: sensiveis as Json } : {}),
   });
   if (error) redirect(`/connect/acoes-na-nogle?erro=${erroDaAcao(error)}`);
   const numero = data && typeof data === "object" && "numero" in data ? String((data as { numero: unknown }).numero) : "";

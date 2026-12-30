@@ -112,7 +112,9 @@ async function diaDaRede() {
   await concluir(ana, v1, [{ meio: "dinheiro", valor: 10_000 }]);
   const v2 = await novaVenda(ana);
   const itemV2 = await adicionar(ana, v2, cat.capa, null, 2);
-  expect(await valor<string>(ana, "select public.aplicar_desconto($1, 100) as v", [itemV2])).toBe("dentro_do_limite");
+  expect(await valor<string>(ana, "select public.aplicar_desconto($1, 100) as v", [itemV2])).toBe("precisa_aprovacao");
+  const pedidoDesconto = await valor<string>(ana, "select public.pedir_aprovacao($1, 'Desconto sintético') as v", [itemV2]);
+  expect(await valor(await naLoja(ids.dono, ids.lojaA), "select public.decidir_aprovacao($1, true, null) as v", [pedidoDesconto])).toBe(true);
   await concluir(ana, v2, [{ meio: "pix_picpay", valor: 5_700, comprovante: "123456" }, { meio: "dinheiro", valor: 10_000 }]);
   const v3 = await novaVenda(ana);
   await adicionar(ana, v3, cat.aparelho, itens.a1);
@@ -313,7 +315,7 @@ describe("resultado do mês: as linhas (L8b)", () => {
     // Todos os meios válidos (privado.meio_valido), inclusive os da Mercado Pago e da Asaas: a lista escrita na função não
     // pode esquecer um meio que a regra concilia (a revisão do #112 achou a previsão e o resultado sem a Mercado Pago).
     const todos = ["dinheiro", "pix_direto", "pix_picpay", "cartao_picpay", "cartao_pagseguro", "pix_mercado_pago", "cartao_mercado_pago",
-      "link_pagamento", "payjoy", "aiva", "vale_troca", "pix_asaas", "cartao_asaas"];
+      "link_pagamento", "payjoy", "aiva", "vale_troca", "pix_asaas", "cartao_asaas", "cartao_indeterminado", "pix_maquininha_indeterminado"];
     const liquidaveis = (await db.query<{ m: string }>("select m from unnest($1::text[]) as m where privado.meio_liquidavel(m) order by m", [todos])).rows.map((r) => r.m);
     expect(lista).toEqual(liquidaveis);
   });

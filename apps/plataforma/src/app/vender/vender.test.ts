@@ -224,7 +224,7 @@ import { FotoAmpliavel } from "../catalogo/FotoAmpliavel";
 import { FormularioDoFechamento } from "../caixa/FechamentoDoCaixa";
 import { BuscaDeCliente } from "../clientes/BuscaDeCliente";
 import { abrirCaixa, adicionarItem, aplicarDesconto, cancelarCartaoAsaas, cancelarPixAsaas, cancelarVenda, concluirVenda, novaVenda, pedirAprovacao, pedirCartaoAsaas,
-  pedirPixAsaas, removerItem } from "./acoes";
+  pedirPixAsaas, removerItem, definirPreco } from "./acoes";
 import { FormasDePagamento } from "./FormasDePagamento";
 import Vender from "./page";
 
@@ -268,7 +268,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 
 /** Um item do carrinho como public.pdv_tela devolve: todos os campos do combinado. */
 const item = (mudar: Linha = {}): Linha => ({
-  id: ITEM_CAPA, variante_id: V_CAPA, item_serializado_id: null, tipo: "acessorio", quantidade: 2, preco_unitario_centavos: 6_900, desconto_centavos: 0,
+  id: ITEM_CAPA, variante_id: V_CAPA, item_serializado_id: null, tipo: "acessorio", quantidade: 2, preco_unitario_centavos: 6_900, desconto_centavos: 0, preco_tabela_centavos: null,
   preco_id: null, os_id: null, variante: { sku: "ACE-0001", nome: "Capa Galaxy A15 transparente" }, serial: null, preco: null, os: null, aprovacao: null,
   loja_reserva_id: null, ...mudar,
 });
@@ -298,8 +298,8 @@ beforeEach(() => {
   cenario.pdv = tela();
   cenario.erroDoPdv = null;
   cenario.soltura = { data: 0, error: null };
-  cenario.pix = { data: { ligado: false, venda: null, pix: [] }, error: null };
-  cenario.cartao = { data: { ligado: false, venda: null, cartoes: [] }, error: null };
+  cenario.pix = { data: { ligado: false, venda: VENDA, pix: [] }, error: null };
+  cenario.cartao = { data: { ligado: false, venda: VENDA, cartoes: [] }, error: null };
   cenario.precos = { [V_AZUL]: 129_900, [V_CAPA]: 6_900, [V_CHIP]: 1_000 };
   cenario.lojasDaRede = [{ id: DEPOSITO, nome: "Depósito (teste)" }, { id: OUTRA_LOJA, nome: "Loja Centro (teste)" }, { id: LOJA, nome: "Santa Cândida (teste)" }];
   cenario.erroDaRede = null;
@@ -500,6 +500,43 @@ describe("o que o PDV mostra", () => {
     expect(descontos).toEqual(["0,00", "50,00", "0,00"]);
   });
 
+  it("preço cobrado alterável no balcão, cadastrado visível, orçamento OS intocado", async () => {
+    cenario.pdv = tela({ itens: [item({ preco_unitario_centavos: 7_900, preco_tabela_centavos: 6_900 }), CARRINHO[2]] });
+    const arvore = await abrir();
+    const fs = formularios(arvore, definirPreco);
+    expect(fs.map((f) => f.escondidos)).toEqual([{ item: ITEM_CAPA }]);
+    expect(fs[0]?.elementos.find((e) => e.props.name === "preco")?.props.defaultValue).toBe("79,00");
+    expect(texto(arvore)).toContain("Preço-base registrado: R$ 69,00");
+    expect(texto(arvore)).toContain("Subtotal R$ 488,00");
+  });
+
+  it("mudança de preço avisa sobre desconto e aprovação; após zerar não mostra selo anterior", async () => {
+    cenario.pdv = tela({itens:[item({quantidade:1,preco_unitario_centavos:7900,desconto_centavos:500,aprovacao:"aprovada"})]});
+    const arvore=await abrir();
+    const fs=formularios(arvore,definirPreco);
+    expect(fs[0]?.texto).toContain("zera o desconto e invalida a aprovação anterior");
+    expect(fs[0]?.texto).toContain("Mudar e zerar desconto");
+    cenario.pdv=tela({itens:[item({quantidade:1,preco_unitario_centavos:8500,preco_tabela_centavos:6900,aprovacao:"invalidada"})]});
+    const novo=await abrir();
+    expect(texto(novo)).not.toContain("desconto aprovado");
+    expect(texto(novo)).toContain("Total R$ 85,00");
+  });
+
+  it("falha, resposta inválida ou de outra venda de Pix/cartão impede mudar preço", async () => {
+    cenario.pdv=tela({itens:[item()]});
+    const pixOK=cenario.pix, cartaoOK=cenario.cartao;
+    for(const falha of [{data:null,error:{code:"57014"}},{data:null,error:null},{data:{ligado:false,venda:id("d999"),pix:[],cartoes:[]},error:null}, {data:{ligado:false,venda:VENDA},error:null}, {data:{ligado:false,venda:VENDA,pix:[{situacao:"pago"}],cartoes:[{situacao:"pago"}]},error:null}]) {
+      cenario.pix=falha;
+      cenario.cartao=cartaoOK;
+      expect(formularios(await abrir(),definirPreco)).toEqual([]);
+      cenario.pix=pixOK;
+      cenario.cartao=falha;
+      const arvore=await abrir();
+      expect(formularios(arvore,definirPreco)).toEqual([]);
+      expect(texto(arvore)).toContain("Não é possível mudar o preço até confirmar");
+    }
+  });
+
   // PDV-c (pedido do proprietário de 18/11): as formas de pagamento por botão. O componente recebe o total, o valor dos
   // celulares (o único que a PayJoy e a Aiva financiam), as formas da loja (sem o link de pagamento) e as maquininhas.
   it("pagamento: o botão das formas recebe o total, o valor dos celulares, as formas da loja sem o link e as maquininhas", async () => {
@@ -531,6 +568,7 @@ describe("o que o PDV mostra", () => {
     expect(t).toContain("Pago pelo site: sai pelo preço pago, sem desconto, e não sai da venda.");
     expect(t).toContain("Pedido pago pelo site: esta venda não se cancela por aqui.");
     expect(formularios(arvore, removerItem).map((f) => f.escondidos)).toEqual([{ item: id("a009") }]);
+    expect(formularios(arvore, definirPreco).map((f) => f.escondidos)).toEqual([{ item: id("a009") }]);
     expect(formularios(arvore, aplicarDesconto).map((f) => f.escondidos)).toEqual([{ item: id("a009") }]);
     expect(formularios(arvore, cancelarVenda)).toEqual([]);
     const formas = elementos(arvore).find((e) => e.type === FormasDePagamento);
@@ -1076,6 +1114,7 @@ describe("PAY-015b: o cartão pela Asaas no caixa", () => {
     expect(t).toContain("Cartão pela Asaas");
     expect(elementos(arvore).find((e) => e.type === QrCode)?.props).toMatchObject({ texto: LINK, rotulo: expect.stringMatching(/^QR Code do pagamento no cartão de R\$\s20,00$/) });
     expect(elementos(arvore).find((e) => e.type === "a" && e.props.href === LINK)?.props).toMatchObject({ target: "_blank", rel: "noreferrer noopener" });
+    expect(formularios(arvore, definirPreco)).toEqual([]);
     expect(formularios(arvore, cancelarCartaoAsaas).map((f) => f.escondidos)).toEqual([{ cartao: CARTAO_ESPERA }]);
     const [pedir] = formularios(arvore, pedirCartaoAsaas);
     expect(pedir?.escondidos.venda).toBe(VENDA);
@@ -1106,6 +1145,7 @@ describe("PAY-015b: o cartão pela Asaas no caixa", () => {
     cenario.cartao = { data: { ligado: true, venda: VENDA, cartoes: [cartao({ id: CARTAO_PAGO, valor_centavos: 5_000, situacao: "pago", link_url: null,
       pago_em: "2026-11-25T17:05:00Z", cartao_final: "8829", cartao_bandeira: "VISA" })] }, error: null };
     const arvore = await abrir();
+    expect(formularios(arvore, definirPreco)).toEqual([]);
     const t = texto(arvore);
     expect(t).toContain("Pago no cartão pela Asaas");
     expect(t).toContain("VISA final 8829");
@@ -1125,6 +1165,7 @@ describe("PAY-015b: o cartão pela Asaas no caixa", () => {
     cenario.cartao = { data: { ligado: true, venda: id("d999"), cartoes: [cartao({ id: CARTAO_PAGO, situacao: "pago", valor_centavos: 5_000 })] }, error: null };
     const outra = await abrir();
     expect(texto(outra)).not.toContain("Pago no cartão pela Asaas");
+    expect(formularios(outra, definirPreco)).toEqual([]);
     expect(elementos(outra).find((e) => e.type === FormasDePagamento)?.props).toMatchObject({ total: 6_900, pagoNoCartao: 0 });
     cenario.cartao = { data: { ligado: true, venda: VENDA, cartoes: [cartao({ link_url: "javascript:alert(1)" })] }, error: null };
     expect(elementos(await abrir()).find((e) => e.type === QrCode)).toBeUndefined();

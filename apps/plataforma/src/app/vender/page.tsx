@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 
-import { MEIOS, MEIOS_SO_DO_BANCO } from "@ora5g/dominio";
+import { MEIOS, MEIOS_SO_DO_BANCO, somarCentavos, multiplicarCentavos, LIMITE_TECNICO_VENDA_CENTAVOS } from "@ora5g/dominio";
 
 import { AtualizarEnquantoEspera } from "../../componentes/AtualizarEnquantoEspera";
 import { BotaoConfirmar } from "../../componentes/BotaoConfirmar";
@@ -36,7 +36,7 @@ import { ERROS_DA_VENDA, MAXIMO_DE_PARCELAS, PROVEDOR_DO_MEIO, ehMeioDaEntrada }
 import { FormularioDoFechamento } from "../caixa/FechamentoDoCaixa";
 import { FotoAmpliavel } from "../catalogo/FotoAmpliavel";
 import { BuscaDeCliente } from "../clientes/BuscaDeCliente";
-import { abrirCaixa, adicionarItem, aplicarDesconto, cancelarCartaoAsaas, cancelarPixAsaas, cancelarVenda, concluirVenda, novaVenda, pedirAprovacao, pedirCartaoAsaas,
+import { abrirCaixa, adicionarItem, aplicarDesconto, cancelarCartaoAsaas, cancelarPixAsaas, cancelarVenda, concluirVenda, definirPreco, novaVenda, pedirAprovacao, pedirCartaoAsaas,
   pedirPixAsaas, removerItem } from "./acoes";
 import { IdentificarCliente } from "./IdentificarCliente";
 import { FormasDePagamento } from "./FormasDePagamento";
@@ -51,7 +51,7 @@ const final = (texto: string | null) => (texto ? `•••• ${texto.slice(-6)
 // Pix pela Asaas também não se declara: o banco põe a linha de cada QR pago (o cartão "Pix pela Asaas", abaixo do carrinho).
 const MEIOS_DA_LOJA = (Object.keys(MEIOS) as (keyof typeof MEIOS)[]).filter((m) => !MEIOS_SO_DO_BANCO.includes(m) && m !== "payjoy" && m !== "aiva");
 // PDV-c: as formas que o botão "Adicionar forma de pagamento" oferece, com o que cada uma pede.
-const OPCOES_DE_PAGAMENTO: OpcaoDeMeio[] = MEIOS_DA_LOJA.filter((m) => !PROVEDOR_DO_MEIO[m]).map((m) => ({
+const OPCOES_DE_PAGAMENTO: OpcaoDeMeio[] = MEIOS_DA_LOJA.filter((m) => !PROVEDOR_DO_MEIO[m] && m !== "cartao_indeterminado" && m !== "pix_maquininha_indeterminado").map((m) => ({
   meio: m, nome: MEIOS[m].nome, financeira: MEIOS[m].financeira, comprovante: MEIOS[m].comprovante, maximoDeParcelas: MAXIMO_DE_PARCELAS[m] ?? null,
   provedor: PROVEDOR_DO_MEIO[m] ?? null, aceitaTroco: MEIOS[m].aceitaTroco, podeSerEntrada: ehMeioDaEntrada(m),
 }));
@@ -137,12 +137,15 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   if (porNumero.error || porNome.error || (procurar && porCodigoExato.error)) throw new FalhaDoServico("busca");
   // Sem a leitura do Pix, o caixa segue sem ele (a conclusão no banco põe o pago de qualquer jeito); a venda lida tem de ser a
   // da tela (no meio, outra pode ter sido aberta).
-  const pixIndisponivel = venda !== null && Boolean(pixLido.error);
   const lidoDoPix = pixLido.error ? null : lerPixDaVenda(pixLido.data);
+  const pixIndisponivel = venda !== null && lidoDoPix?.venda !== venda.id;
   const pixDaVenda = lidoDoPix && venda && lidoDoPix.venda === venda.id ? lidoDoPix : { ligado: lidoDoPix?.ligado ?? false, venda: null, pix: [] };
-  const cartaoIndisponivel = venda !== null && Boolean(cartaoLido.error);
   const lidoDoCartao = cartaoLido.error ? null : lerCartaoDaVenda(cartaoLido.data);
+  const cartaoIndisponivel = venda !== null && lidoDoCartao?.venda !== venda.id;
   const cartaoDaVenda = lidoDoCartao && venda && lidoDoCartao.venda === venda.id ? lidoDoCartao : { ligado: lidoDoCartao?.ligado ?? false, venda: null, cartoes: [] };
+
+  // O preço só é editável se a leitura de todos os estados das duas listas estiver comprovada.
+  const leituraCompletaParaPreco = lidoDoPix?.leituraCompleta === true && lidoDoCartao?.leituraCompleta === true;
 
   // As variações dos resultados (a do aparelho achado pelo número vem nula quando quem pede não a lê).
   const variantesDoCatalogo = [...new Map((procurar ? [...(porCodigoExato.data ?? []), ...porNome.data] : []).map((v) => [v.id, v])).values()].slice(0, 8);
@@ -180,8 +183,8 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
     return s ? centavosDoBanco(s.quantidade) - centavosDoBanco(s.reservado) : 0;
   };
   // O carrinho veio inteiro da leitura única, com os valores já conferidos (lib/vendas/pdv-tela.ts).
-  const subtotal = itens.reduce((t, i) => t + i.preco_unitario_centavos * i.quantidade, 0);
-  const descontos = itens.reduce((t, i) => t + i.desconto_centavos, 0);
+  const subtotal = somarCentavos(...itens.map((i) => multiplicarCentavos(i.preco_unitario_centavos, i.quantidade)));
+  const descontos = somarCentavos(...itens.map((i) => i.desconto_centavos));
   const quantidadeNoCarrinho = itens.reduce((t, i) => t + i.quantidade, 0);
   // PDV-c: o que a PayJoy e a Aiva podem financiar (os celulares, com o desconto); o resto é pago à parte. PAY-014b: o
   // celular já pago pelo site não entra.
@@ -195,7 +198,9 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
   // PAY-015b: o mesmo para o cartão pela Asaas. O que falta para um QR ou um link novo desconta o que os dois esperam.
   const cartao = somasDoCartao(cartaoDaVenda.cartoes);
   const cartaoPendente = cartaoDaVenda.cartoes.some(cartaoEspera);
-  const aCobrar = Math.max(subtotal - descontos - pagoPeloSite - pix.pago - cartao.pago, 0);
+  const pagos = somarCentavos(pagoPeloSite, pix.pago, cartao.pago);
+  if (pagos > LIMITE_TECNICO_VENDA_CENTAVOS) throw new FalhaDoServico("valores do PDV");
+  const aCobrar = Math.max(subtotal - descontos - pagos, 0);
   const faltaNaAsaas = Math.max(aCobrar - pix.esperando - cartao.esperando, 0);
   const valorSugerido = (faltaNaAsaas / 100).toFixed(2).replace(".", ",");
 
@@ -356,6 +361,7 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                       <div className="flex justify-between gap-2">
                         <span><strong>{os ? `Conserto da OS nº ${os.numero ?? "—"}` : (v?.nome ?? "Item")}</strong>
                           {os && <span className="block text-xs text-suave">valor do orçamento aprovado · <Link href={`/assistencia/${os.os}`} className="font-semibold text-acao">ver a OS</Link></span>}<span className="numeros block text-xs text-suave">{v?.sku} {serial ? `· ${final(serial.imei ?? serial.iccid)}` : ""} · {i.quantidade} × {brl(i.preco_unitario_centavos)}</span>
+                          {i.preco_tabela_centavos !== null && <span className="numeros block text-xs text-suave">Preço-base registrado: {brl(i.preco_tabela_centavos)}</span>}
                           {regra.campanha && <span className="block text-xs font-semibold text-acao">{regra.texto}</span>}
                           {i.pago_pelo_site && <span className="mt-1 block"><Selo tom="sucesso" ponto>pago pelo site</Selo></span>}</span>
                         <span className="numeros text-right font-semibold">{brl(linha - desconto)}{desconto > 0 && <span className="block text-xs font-normal text-suave">desconto {brl(desconto)}</span>}</span>
@@ -371,10 +377,26 @@ export default async function Vender({ searchParams }: { searchParams: Promise<{
                         </div>
                       ) : (
                       <div className="flex flex-wrap items-end gap-2">
+                        {!os && (!leituraCompletaParaPreco || pixIndisponivel || cartaoIndisponivel || pixPendente || cartaoPendente || pix.pago > 0 || cartao.pago > 0) && (
+                          <p className="basis-full text-xs text-aviso">Não é possível mudar o preço até confirmar o estado do Pix e do cartão Asaas e resolver pagamentos pendentes ou pagos.</p>
+                        )}
+                        {!os && leituraCompletaParaPreco && !pixIndisponivel && !cartaoIndisponivel && !pixPendente && !cartaoPendente && pix.pago === 0 && cartao.pago === 0 && (
+                          <form action={definirPreco} className="flex flex-wrap items-end gap-2">
+                            <input type="hidden" name="item" value={i.id} />
+                            <label className="text-xs font-medium">{i.quantidade > 1 ? "Preço de cada (R$)" : "Preço cobrado (R$)"}<input name="preco" inputMode="decimal" required defaultValue={(i.preco_unitario_centavos / 100).toFixed(2).replace(".", ",")} className={`${campo} min-h-11 w-28`} /></label>
+                            {(desconto > 0 || aprovacao === "pendente" || aprovacao === "aprovada") ? (
+                              <>
+                                <p className="basis-full text-xs text-aviso">Mudar o preço zera o desconto e invalida a aprovação anterior. Confira o novo total e reaplique o desconto se necessário.</p>
+                                <Botao type="submit" tamanho="sm" className="min-h-11" variante="secundario" enquanto="Mudando…">Mudar e zerar desconto</Botao>
+                              </>
+                            ) : <Botao type="submit" tamanho="sm" className="min-h-11" variante="secundario" enquanto="Mudando…">Mudar preço</Botao>}
+                            <p className="basis-full text-xs text-suave">Para cobrar abaixo do preço cadastrado, use desconto e peça aprovação.</p>
+                          </form>
+                        )}
                         <form action={aplicarDesconto} className="flex items-end gap-2">
                           <input type="hidden" name="item" value={i.id} />
-                          <label className="text-xs font-medium">Desconto (R$)<input name="desconto" inputMode="decimal" required defaultValue={(desconto / 100).toFixed(2).replace(".", ",")} className={`${campo} w-28`} /></label>
-                          <Botao type="submit" tamanho="sm" variante="secundario" enquanto="Aplicando…">Aplicar</Botao>
+                          <label className="text-xs font-medium">Desconto total (R$)<input name="desconto" inputMode="decimal" required defaultValue={(desconto / 100).toFixed(2).replace(".", ",")} className={`${campo} min-h-11 w-28`} /></label>
+                          <Botao type="submit" tamanho="sm" className="min-h-11" variante="secundario" enquanto="Aplicando…">Aplicar</Botao>
                         </form>
                         <form action={removerItem}><input type="hidden" name="item" value={i.id} /><Botao type="submit" tamanho="sm" variante="fantasma" enquanto="Tirando…">Tirar</Botao></form>
                         {aprovacao === "pendente" && <Selo tom="aviso" ponto>aprovação pendente</Selo>}

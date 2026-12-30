@@ -303,7 +303,7 @@ describe("a consulta confirma (o aviso nunca confirma)", () => {
       from public.loja_pedidos p join public.loja_reservas r on r.pedido_id = p.id join public.estoque_reservas er on er.id = r.estoque_reserva_id
       where p.codigo = $1 group by p.expira_em`, [p.codigo])).rows[0];
     expect(datas).toEqual({ pedido: true, reserva: true, estoque: true });
-    expect((await consultar(p))?.pagamento).toMatchObject({ provedor: "picpay", situacao: "pago", pix: null, pix_expira_em: null });
+    expect(await consultar(p)).toMatchObject({ convites_verificados:true, pagamento:{ provedor: "picpay", situacao: "pago", pix: null, pix_expira_em: null } });
     expect(await pagamentoDo(p.codigo)).toMatchObject({ situacao: "pago", estornado_centavos: 0, situacao_no_provedor: "PAID",
       valor_liquido_centavos: null, divergencia: null });
     expect((await db.query("select resultado from privado.picpay_avisos")).rows).toEqual([{ resultado: "confirmado" }]);
@@ -346,6 +346,14 @@ describe("a consulta confirma (o aviso nunca confirma)", () => {
     expect(await aplicar(c.pagamento, consultaDe(c, "cancelado"))).toBe("cancelado");
     expect(await aplicar(c.pagamento, consultaDe(c, "pago"))).toBe("divergencia");
     expect(await pagamentoDo(c.codigo)).toMatchObject({ situacao: "cancelado", divergencia: "pago depois de o pagamento ser cancelado" });
+    expect(await consultar(c)).toMatchObject({situacao:"reservado", convites_verificados:false, pagamento:{situacao:"cancelado"}});
+    expect(JSON.stringify(await consultar(c))).not.toContain("pago depois de o pagamento ser cancelado");
+    const i = await aguardando("pp_reserva_inativa");
+    await db.query("select privado.encerrar_reserva(r.estoque_reserva_id,'liberada') from public.loja_reservas r where r.pedido_id=$1", [await idDoPedido(i.codigo)]);
+    expect(await aplicar(i.pagamento, consultaDe(i, "pago"))).toBe("confirmado");
+    expect(await pagamentoDo(i.codigo)).toMatchObject({situacao:"pago", divergencia:"pago depois de o pedido vencer ou ser cancelado"});
+    expect(await consultar(i)).toMatchObject({situacao:"reservado", convites_verificados:false, pagamento:{situacao:"pago"}});
+    expect(JSON.stringify(await consultar(i))).not.toContain("divergencia");
   });
 
   it("a conferência sem aviso: o que espera, a cada minuto até um dia depois do QR; o pago, a cada 6 horas por 30 dias", async () => {
@@ -531,6 +539,9 @@ describe("quem pode o quê e a volta (PicPay)", () => {
     expect(await erroDe(() => db.exec(reversao(MIGRATION)))).toBe("55000");
     expect((await pagamentoDo(p.codigo))?.provedor).toBe("picpay");
     await db.query("delete from public.loja_pagamentos where provedor = 'picpay'");
+    // A projeção posterior usa estorno_situacao da PicPay. Reverta primeiro a dependente,
+    // preservando acima a prova de recusa do rollback da PicPay quando há fatos.
+    await db.exec(reversao("20261230062000_pedido_site_convites_verificados.sql"));
     expect(await erroDe(() => db.exec(reversao(MIGRATION)))).toBeNull();
     expect((await db.query("select count(*)::int as n from information_schema.columns where table_schema = 'public' and table_name = 'loja_pagamentos' and column_name like 'pix%'")).rows)
       .toEqual([{ n: 0 }]);

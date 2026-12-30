@@ -55,3 +55,33 @@ it("chaves diferentes e mesmo patrimônio: uma inscrição local declarada e 235
   const {a,b}=await disputar(dados("FICTICIO-003",randomUUID()),dados("FICTICIO-003",randomUUID()));
   expect(b).toBe("23505");await conta(a);
 });
+
+async function turno(c:pg.Client,unidade:string){await c.query("select public.selecionar_unidade($1)",[unidade]);}
+async function resetA(){await entrar(admin);await turno(admin,ids.lojaA);await admin.query("commit");}
+async function esperaBloqueio(a:pg.Client){
+  const aPid=(await a.query<{pid:number}>("select pg_backend_pid() as pid")).rows[0]!.pid;
+  // PID de b é obtido antes do pedido pendente; consultar via admin.
+  const bPid=(await admin.query<{pid:number}>("select pid from pg_stat_activity where datname=current_database() and application_name='ora5g-mdm-turno-b'")).rows[0]?.pid;
+  expect(bPid).toBeTruthy();
+  await expect.poll(async()=>(await admin.query<{bloqueada:boolean}>("select $1::int=any(pg_blocking_pids($2)) as bloqueada",[aPid,bPid])).rows[0]?.bloqueada,{timeout:5000}).toBe(true);
+}
+it("troca de unidade em curso bloqueia cadastro anterior e recusa sem registro",async()=>{
+  await resetA();await c2.query("set application_name='ora5g-mdm-turno-b'");
+  const d=dados("FICTICIO-TURNO-001",randomUUID());
+  await entrar(c1);await turno(c1,ids.lojaB);await entrar(c2);
+  const r=c2.query(rpc,d).then(v=>({v:v.rows[0]?.v}),(e:{code:string})=>({erro:e.code}));
+  try{await esperaBloqueio(c1);await c1.query("commit");expect(await r).toEqual({erro:"42501"});}
+  finally{await c1.query("rollback");await r;await c2.query("rollback");}
+  expect((await admin.query("select count(*)::int n from public.mdm_ativos where patrimonio=$1",[d[0]])).rows).toEqual([{n:0}]);
+});
+it("cadastro que fixa o turno primeiro mantém origem e bloqueia troca até confirmar",async()=>{
+  await resetA();await c2.query("set application_name='ora5g-mdm-turno-b'");
+  const d=dados("FICTICIO-TURNO-002",randomUUID());
+  await entrar(c1);const ativo=(await c1.query<{v:Ativo}>(rpc,d)).rows[0]!.v;
+  await entrar(c2);
+  const r=turno(c2,ids.lojaB);
+  try{await esperaBloqueio(c1);await c1.query("commit");await r;await c2.query("commit");}
+  finally{await c1.query("rollback");await r.catch(()=>{});await c2.query("rollback");}
+  expect((await admin.query("select unidade_id from public.mdm_ativos where id=$1",[ativo.id])).rows).toEqual([{unidade_id:ids.lojaA}]);
+  await conta(ativo);
+});

@@ -17,6 +17,7 @@ import {
   INFORMACOES_DA_NOGLE, linhasDaResposta, NOMES_DAS_CONSULTAS, PEDE_O_QUE, SITUACOES_DA_CONSULTA, TIPOS_DE_SOLICITACAO, tituloDaConsulta,
   type ConsultaDaTela,
 } from "../../../lib/connect/consultas";
+import { lerNomesDosPlanosDoHistorico } from "../../../lib/connect/referencias";
 import { textoDoParametro, type ValorDeParametro } from "../../../lib/parametros";
 import { consultar } from "./acoes";
 import { CabecalhoConnect, LARGURA_DA_CONNECT } from "../CabecalhoConnect";
@@ -55,17 +56,14 @@ export default async function ConsultarLinha({ searchParams }: { searchParams: P
   if (!opera && !gere) {
     return <MoldeReal sessao={sessao} largura={LARGURA_DA_CONNECT}><CabecalhoConnect sessao={sessao} aba="linha" /><Aviso tom="aviso" className="mt-4">Consultar linha é de quem opera a Ora Connect.</Aviso></MoldeReal>;
   }
-  const [lidas, planos] = await Promise.all([
-    sessao.supabase.from("connect_consultas")
-      .select("id, tipo, parametro, parametro_mascarado, situacao, resposta, mensagem, pedida_em, respondida_em, resposta_apagada_em")
-      .order("pedida_em", { ascending: false }).limit(15),
-    // O nome de cada plano da lista oficial (o plano pago do chip vem só com o código).
-    sessao.supabase.from("connect_referencias").select("codigo, nome").eq("tipo", "plano").limit(200),
-  ]);
+  const lidas = await sessao.supabase.from("connect_consultas")
+    .select("id, organizacao_id, tipo, parametro, parametro_mascarado, situacao, resposta, mensagem, pedida_em, respondida_em, resposta_apagada_em")
+    .order("pedida_em", { ascending: false }).order("id", { ascending: false }).limit(15);
   if (lidas.error) throw new FalhaDoServico("connect_consultas");
-  if (planos.error) throw new FalhaDoServico("connect_referencias");
-  const consultas = lidas.data as unknown as ConsultaDaTela[];
-  const nomeDoPlano = (codigo: string) => planos.data.find((p) => p.codigo === codigo)?.nome;
+  // RLS de quem pediu: manter também consultas anteriores de outras redes, sem misturar códigos.
+  const consultas = lidas.data as unknown as (ConsultaDaTela & { organizacao_id: string })[];
+  const planos = await lerNomesDosPlanosDoHistorico(sessao.supabase, consultas);
+  if (!planos) throw new FalhaDoServico("connect_referencias");
   const erro = textoDoParametro(parametros.erro);
 
   return (
@@ -171,7 +169,7 @@ export default async function ConsultarLinha({ searchParams }: { searchParams: P
           <ul className="divide-y divide-borda text-sm" aria-label="Minhas consultas">
             {consultas.map((c) => {
               const s = SITUACOES_DA_CONSULTA[c.situacao] ?? { rotulo: c.situacao, tom: "neutro" as const };
-              const linhas = linhasDaResposta(c, nomeDoPlano);
+              const linhas = linhasDaResposta(c, codigo => planos.get(c.organizacao_id)?.get(codigo));
               const respondida = c.situacao === "respondida" && c.resposta !== null;
               const categorias = c.tipo === "faq_categorias" && respondida && Array.isArray(c.resposta?.categorias)
                 ? (c.resposta.categorias as { id: number; nome: string }[]) : [];

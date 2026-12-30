@@ -24,10 +24,10 @@ describe("planilha da equipe (FIN-009d)", () => {
   it("uma linha por acesso, pelo nome da pessoa; o bloqueado sem acesso aparece; quem não está na rede, não", () => {
     const secoes = planilhaDaEquipe({ redes: [REDE], pessoas: PESSOAS, acessos: ACESSOS, convites: [], loja, gerado: "15/11/2026 02:30" });
     expect(secoes[0]?.linhas.slice(0, 2)).toEqual([["Equipe e acessos", "Ora 5G (teste)"], ["Gerado em", "15/11/2026 02:30", "3 pessoas · 0 convites em andamento"]]);
-    expect(secoes[1]?.colunas).toEqual(["Pessoa", "E-mail", "Situação", "Último acesso", "Função", "Onde", "Acesso desde"]);
+    expect(secoes[1]?.colunas).toEqual(["Pessoa", "E-mail", "Situação", "Última seleção de loja registrada", "Função", "Onde", "Acesso desde"]);
     expect(secoes[1]?.filtro).toBe(true);
     expect(secoes[1]?.linhas.map((l) => l.map(textoDaCelula))).toEqual([
-      ["Ana (teste)", "ana@teste.invalid", "ativo", "nunca entrou", "Dono", "rede inteira", "07/11/2026 09:00"],
+      ["Ana (teste)", "ana@teste.invalid", "ativo", "Sem seleção registrada", "Dono", "rede inteira", "07/11/2026 09:00"],
       ["Bia (teste)", "bia@teste.invalid", "ativo", "14/11/2026 10:00", "Gerente", "Santa Cândida (teste)", "01/11/2026 09:00"],
       ["Bia (teste)", "bia@teste.invalid", "ativo", "14/11/2026 10:00", "Vendedor", "Bacacheri (teste)", "02/11/2026 09:00"],
       ["Caio (teste)", "caio@teste.invalid", "bloqueado", "01/10/2026 09:00", "", "sem acesso ativo nesta rede", ""],

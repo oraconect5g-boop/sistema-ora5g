@@ -14,6 +14,8 @@ import {
 } from "../../../lib/connect/acoes-na-nogle";
 import { CAMPOS_DAS_ACOES } from "../../../lib/connect/cadastro-da-nogle";
 import { lerReferenciasDaNogle } from "../../../lib/connect/referencias";
+import { lerEscopoConnect } from "../../../lib/connect/escopo";
+import { lerEmPaginas } from "../../../lib/leitura-completa";
 import { brl } from "../../../lib/formato";
 import { textoDoParametro, type ValorDeParametro } from "../../../lib/parametros";
 import { cancelarAcao, pedirAcao } from "./acoes";
@@ -41,23 +43,25 @@ export default async function AcoesNaNogle({ searchParams }: { searchParams: Pro
     return <MoldeReal sessao={sessao} largura={LARGURA_DA_CONNECT}><CabecalhoConnect sessao={sessao} aba="atendimento" /><Aviso tom="aviso" className="mt-4">As ações na Nogle são do dono e dos gerentes.</Aviso></MoldeReal>;
   }
   const { supabase } = sessao;
+  const escopo = await lerEscopoConnect(sessao);
+  if (!escopo) throw new FalhaDoServico("connect_referencias");
   const [acoesLidas, referencias, pdvsLidos, lojasLidas] = await Promise.all([
     supabase.from("connect_acoes").select("id, numero, tipo, alvo, parametros, motivo, situacao, mensagem, resultado, pedida_em, concluida_em")
-      .order("pedida_em", { ascending: false }).limit(30),
-    // AUD-f: os planos e as cidades por tipo e inteiros (páginas de 1.000), sem uma lista esconder a outra.
-    lerReferenciasDaNogle(supabase, ["plano", "cidade"]),
-    supabase.from("connect_pdvs").select("pdv_id, nome, unidade_id, ativo").order("nome").limit(500),
-    supabase.from("unidades").select("id, nome").limit(300),
+      .eq("organizacao_id", escopo.organizacao).order("pedida_em", { ascending: false }).order("id").limit(30),
+    // AUD-f: os planos e as cidades por rede e tipo e inteiros, sem uma lista esconder a outra.
+    lerReferenciasDaNogle(supabase, escopo.organizacao, ["plano", "cidade"]),
+    lerEmPaginas((de,ate)=>supabase.from("connect_pdvs").select("organizacao_id, pdv_id, nome, unidade_id, ativo").eq("organizacao_id", escopo.organizacao).eq("ativo", true).order("nome").order("pdv_id").range(de,ate),5_000),
+    lerEmPaginas((de,ate)=>supabase.from("unidades").select("id, nome, organizacao_id").eq("organizacao_id", escopo.organizacao).order("id").range(de,ate),5_000),
   ]);
   if (acoesLidas.error) throw new FalhaDoServico("connect_acoes");
   if (!referencias) throw new FalhaDoServico("connect_referencias");
-  if (pdvsLidos.error) throw new FalhaDoServico("connect_pdvs");
-  if (lojasLidas.error) throw new FalhaDoServico("unidades");
+  if (!pdvsLidos.ok || pdvsLidos.mais || pdvsLidos.linhas.some(p=>p.organizacao_id!==escopo.organizacao || !p.ativo) || new Set(pdvsLidos.linhas.map(p=>p.pdv_id)).size!==pdvsLidos.linhas.length) throw new FalhaDoServico("connect_pdvs");
+  if (!lojasLidas.ok || lojasLidas.mais || lojasLidas.linhas.some(l=>l.organizacao_id!==escopo.organizacao) || new Set(lojasLidas.linhas.map(l=>l.id)).size!==lojasLidas.linhas.length) throw new FalhaDoServico("unidades");
   const acoes = acoesLidas.data as unknown as AcaoDaTela[];
   const planos = referencias.plano;
   const cidades = referencias.cidade;
-  const pdvs = (pdvsLidos.data as { pdv_id: number; nome: string; unidade_id: string | null; ativo: boolean }[]).filter((p) => p.ativo);
-  const nomeDaLoja = (id: string | null) => (id ? (lojasLidas.data as { id: string; nome: string }[]).find((l) => l.id === id)?.nome : undefined);
+  const pdvs = pdvsLidos.linhas;
+  const nomeDaLoja = (id: string | null) => (id ? lojasLidas.linhas.find((l) => l.id === id)?.nome : undefined);
   const erro = textoDoParametro(parametros.erro);
   const ok = textoDoParametro(parametros.ok);
   const numero = textoDoParametro(parametros.numero);
@@ -71,6 +75,7 @@ export default async function AcoesNaNogle({ searchParams }: { searchParams: Pro
       <form action={pedirAcao} className="mt-3 grid gap-3 sm:grid-cols-2">
         <input type="hidden" name="chave" value={randomUUID()} />
         <input type="hidden" name="tipo" value={tipo} />
+        <input type="hidden" name="unidade_do_turno" value={escopo.unidade} />
         {filhos}
         <label className={`${rotulo} sm:col-span-2`}>Motivo (fica na auditoria)
           <input name="motivo" required minLength={3} maxLength={300} autoComplete="off" className={campo} />

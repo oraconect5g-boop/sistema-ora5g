@@ -97,7 +97,7 @@ async function guardar(s: Sessao, pedido: string, tipo: "pdf" | "xml", protocolo
   const caminho = `${ids.organizacao}/${ids.lojaA}/${pedido}/00000000-0000-4000-a000-${String(++arquivos).padStart(12, "0")}.${tipo}`;
   await comoUsuario(db, s, () => db.query("insert into storage.objects (bucket_id, name, metadata) values ('notas', $1, $2)",
     [caminho, JSON.stringify({ size: 20_000, mimetype: tipo === "pdf" ? "application/pdf" : "application/xml" })]));
-  await valor(s, "select public.notas_anexar_documento($1, $2, $3, $4, $5) as v", [pedido, tipo, caminho, "c".repeat(64), protocolo]);
+  await valor(s, "select public.notas_anexar_documento_na_chave($1, $2, $3, $4, $5,(select chave_acesso from public.notas_pedidos where id=$1)) as v", [pedido, tipo, caminho, "c".repeat(64), protocolo]);
 }
 const PROTOCOLO = "141260000123456";
 

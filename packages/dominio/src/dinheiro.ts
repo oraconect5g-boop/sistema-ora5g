@@ -5,6 +5,9 @@
 
 export type Centavos = number;
 
+/** Limite técnico do valor de uma venda, compatível com a leitura em reais e o vNF (13 inteiros + 2 decimais). */
+export const LIMITE_TECNICO_VENDA_CENTAVOS = 999_999_999_999_999;
+
 // Converte e valida: inteiro seguro e não negativo. Lança RangeError com o nome do campo.
 export function exigirCentavos(valor: unknown, campo = "valor"): Centavos {
   if (typeof valor !== "number" || !Number.isSafeInteger(valor) || valor < 0) {

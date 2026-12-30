@@ -103,7 +103,7 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
         <span>{`aberta em ${quando(os.aberta_em)} por ${nomes[os.aberta_por] ?? "—"}`}</span></span>} />
       {ok && <Aviso tom="sucesso" className="mt-4">{OK[ok]}</Aviso>}
       {erro && <Aviso tom="perigo" className="mt-4">{ERROS_DA_OS[erro]}</Aviso>}
-      {!aberta && os.motivo_encerramento && <Aviso tom="neutro" className="mt-4">{`${SITUACOES[os.situacao]} em ${quando(os.encerrada_em as string)}: ${os.motivo_encerramento}`}</Aviso>}
+      {!aberta && os.motivo_encerramento && <Aviso tom="neutro" className="mt-4">{`Registro do encerramento: ${SITUACOES[os.situacao]}${os.encerrada_em ? ` em ${quando(os.encerrada_em)}` : ""}: ${os.motivo_encerramento}`}</Aviso>}
 
       <Cartao className="mt-4" titulo="Aparelho" icone={Smartphone}>
         <ListaDados itens={[
@@ -138,14 +138,14 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
             <p className="mb-3 text-sm">Prévia do aviso de recebimento: o técnico recebeu o aparelho da OS nº {os.numero}.</p>
           )}
           <div className="flex flex-wrap gap-2">
-            <form action={avisarPeloWhatsApp}><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="comprovante" />
+            <form action={avisarPeloWhatsApp}><input type="hidden" name="unidade_esperada" value={os.unidade_id} /><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="comprovante" />
               <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Abrir o WhatsApp com o comprovante</BotaoConfirmar></form>
-            {servico === "aguardando_cliente" && (
-              <form action={avisarPeloWhatsApp}><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="orcamento" />
+            {servico === "aguardando_cliente" && orcamentos?.some(o => o.situacao === "aguardando_cliente") && (
+              <form action={avisarPeloWhatsApp}><input type="hidden" name="unidade_esperada" value={os.unidade_id} /><input type="hidden" name="orcamento" value={orcamentos.find(o => o.situacao === "aguardando_cliente")?.id} /><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="orcamento" />
                 <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Abrir o WhatsApp com o orçamento</BotaoConfirmar></form>
             )}
-            {os.local === "loja" && voltouDoTecnico && (
-              <form action={avisarPeloWhatsApp}><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="na_loja" />
+            {os.local === "loja" && voltouDoTecnico && servico && (
+              <form action={avisarPeloWhatsApp}><input type="hidden" name="unidade_esperada" value={os.unidade_id} /><input type="hidden" name="servico" value={servico} /><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="na_loja" />
                 <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">{pronta ? "Abrir o WhatsApp com o aviso de retirada na loja" : "Abrir o WhatsApp com o aviso de que está na loja"}</BotaoConfirmar></form>
             )}
           </div>
@@ -170,7 +170,7 @@ export default async function Ordem({ params, searchParams }: { params: Promise<
         ) : fotos.length === 0 && <p className="text-sm text-suave">Nenhuma foto guardada.</p>}
       </Cartao>
 
-      <Cartao className="mt-4" titulo="Trilha" icone={History} subtitulo="Cada passo, quem fez e quando; nada se apaga">
+      <Cartao className="mt-4" titulo="Trilha" icone={History} subtitulo="Cada passo, quem fez e quando; nada se apaga. A minuta solicitada não comprova envio ou leitura no WhatsApp.">
         <ol className="space-y-2 text-sm">
           {eventos.map((e) => (
             <li key={e.id} className="flex flex-wrap items-baseline gap-x-2">
@@ -235,7 +235,7 @@ function ProximosPassos({ os, pela, foiAoTecnico, assistencias, tecnicos, servic
   // gerência devolve, com o motivo. Cobrada, a OS só sai pela entrega. Num banco ainda sem a cobrança (sem a
   // migration), os passos são os de antes: o banco ainda aceita a devolução pela loja.
   const consertoFeito = servico === "concluido" && comCobranca;
-  if (os.local === "loja" && cobrada) return <p className="text-sm text-suave">Conserto cobrado: o próximo passo é a entrega ao cliente, no cartão Cobrança e entrega.</p>;
+  if (os.local === "loja" && cobrada) return <p className="text-sm text-suave">Venda vinculada: confira a situação no cartão Cobrança e entrega e registre a entrega ao cliente.</p>;
   if (os.local === "loja" && consertoFeito && pela.gerencia) {
     passos.push(<FormularioDoPasso key="devolver" os={os.id} passo="devolver_ao_cliente" observacao={{ rotulo: "Motivo da devolução sem cobrar (garantia, cortesia)", obrigatoria: true }}>Devolver sem cobrar (gerência)</FormularioDoPasso>);
   }
@@ -361,18 +361,18 @@ function CartaoDaCobranca({ os, cobranca, pronta, aprovado, pelaLoja }: {
     : <span className="font-semibold">{nomeDaVenda}</span>;
   return (
     <Cartao className="mt-4" titulo="Cobrança e entrega" icone={HandCoins}
-      subtitulo="O conserto feito é cobrado no PDV (conta na produção de quem cobra) e só depois é entregue ao cliente">
+      subtitulo="Confira a cobrança ou devolução registrada no PDV; a entrega é registrada separadamente">
       {os.situacao === "entregue" ? (
         <>
-          <p className="text-sm">Entregue ao cliente{os.encerrada_em ? ` em ${quando(os.encerrada_em)}` : ""}; conserto cobrado na {venda}.</p>
+          <p className="text-sm">Entregue ao cliente{os.encerrada_em ? ` em ${quando(os.encerrada_em)}` : ""}. {cobranca.fatoEntrega?.estado === "cobranca_registrada" ? <>Cobrança registrada na venda nº {cobranca.fatoEntrega.vendaNumero}.</> : cobranca.fatoEntrega?.estado === "devolucao_registrada" ? <>Devolução do conserto da venda nº {cobranca.fatoEntrega.vendaNumero} registrada; isso não confirma o estorno financeiro.</> : "Não foi possível conferir a cobrança."}</p>
           {pelaLoja && (
-            <form action={avisarPeloWhatsApp} className="mt-3"><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="entrega" />
+            <form action={avisarPeloWhatsApp} className="mt-3"><input type="hidden" name="unidade_esperada" value={os.unidade_id} /><input type="hidden" name="os" value={os.id} /><input type="hidden" name="aviso" value="entrega" />
               <BotaoConfirmar variante="secundario" tamanho="md" enquanto="Abrindo o WhatsApp…">Abrir o WhatsApp com o comprovante da entrega</BotaoConfirmar></form>
           )}
         </>
       ) : cobranca.vendaId ? (
         <>
-          <p className="text-sm">Cobrado na {venda}{cobranca.cobradaEm ? ` em ${quando(cobranca.cobradaEm)}` : ""}.</p>
+          <p className="text-sm">{cobranca.fatoEntrega?.estado === "cobranca_registrada" ? <>Cobrança registrada na venda nº {cobranca.fatoEntrega.vendaNumero}.</> : cobranca.fatoEntrega?.estado === "devolucao_registrada" ? <>Devolução do conserto da venda nº {cobranca.fatoEntrega.vendaNumero} registrada; isso não confirma o estorno financeiro.</> : <>Venda vinculada: {venda}. Confira a situação da cobrança.</>}</p>
           {pelaLoja && (
             <form action={entregarOrdem} className="mt-3 space-y-2 rounded-xl border border-borda p-3">
               <input type="hidden" name="os" value={os.id} />

@@ -192,7 +192,7 @@ export default async function ExtratoImportado({ params, searchParams }: {
             <Botao type="submit" tamanho="sm" variante="secundario" enquanto="Conciliando…"><CheckCheck className="size-4" aria-hidden />Conciliar as certas</Botao>
           </form>
         ) : undefined}>
-        <p className="mb-3 text-xs text-suave">&quot;Conciliar as certas&quot; concilia cada linha que tem uma sugestão só, que não é sugestão de outra linha, e cujo dinheiro já caiu. As outras ficam para você escolher. O débito de um estorno (ou de um chargeback) é ligado ao estorno da venda, um por um.</p>
+        <p className="mb-3 text-xs text-suave">&quot;Conciliar as certas&quot; concilia apenas uma sugestão única com a mesma referência do comprovante, que não é sugestão de outra linha, e cujo dinheiro já caiu. Valor e data, sozinhos, não comprovam o pagamento. As outras ficam para você escolher. O débito de um estorno (ou de um chargeback) é ligado ao estorno da venda, um por um.</p>
         <FiltroSegmentado rotulo="Situação das linhas" opcoes={(Object.keys(FILTROS_DO_EXTRATO) as FiltroDoExtrato[]).map((f) => ({ href: endereco(f), rotulo: FILTROS_DO_EXTRATO[f], ativo: f === ver, contagem: quantas[f] }))} />
         <ul className="mt-3 divide-y divide-borda text-sm">
           {linhas.map((l) => {

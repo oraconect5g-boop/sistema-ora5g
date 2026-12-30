@@ -92,7 +92,7 @@ function texto(v: unknown): string {
 
 /** Um item do carrinho como public.pdv_tela devolve: todos os campos do combinado, com a linha de preço junto. */
 const itemDoPdv = (mudar: Linha): Linha => ({
-  id: ITEM_CAPA, variante_id: CAPA, item_serializado_id: null, tipo: "acessorio", quantidade: 1, preco_unitario_centavos: 6_900, desconto_centavos: 0,
+  id: ITEM_CAPA, variante_id: CAPA, item_serializado_id: null, tipo: "acessorio", quantidade: 1, preco_unitario_centavos: 6_900, desconto_centavos: 0, preco_tabela_centavos: null,
   preco_id: null, os_id: null, variante: { sku: "ACE-0001", nome: "Capa de proteção" }, serial: null, preco: null, os: null, aprovacao: null, loja_reserva_id: null, ...mudar,
 });
 const carrinho = async (itens: Linha[]) => {

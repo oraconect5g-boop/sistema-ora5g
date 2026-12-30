@@ -5,6 +5,7 @@
 // 20261218101632_preco_da_ora_na_ativacao). O Vender já cobra pelo preço vigente; aqui ele só é lido para mostrar.
 import type { obterSessao } from "../acesso/sessao";
 import { centavosDoBanco } from "../dinheiro";
+import { lerEmPaginas } from "../leitura-completa";
 
 type Cliente = Awaited<ReturnType<typeof obterSessao>>["supabase"];
 
@@ -26,16 +27,34 @@ export type AtivacaoNoCaixa = { variante: string; preco_centavos: number | null 
  * campanha, depois o preço da loja, depois o da rede). Null se alguma leitura falhou: a tela não mostra o valor da Nogle como
  * se fosse o preço da Ora.
  */
-export async function lerPrecosDaOra(supabase: Cliente, unidade: string): Promise<Map<string, AtivacaoNoCaixa> | null> {
-  const variantes = await supabase.from("variantes").select("id, sku").like("sku", `${PREFIXO}%`).eq("ativa", true).limit(500);
-  if (variantes.error) return null;
-  const servicos = variantes.data.filter((v) => v.sku.startsWith(PREFIXO) && v.sku.length > PREFIXO.length);
-  const lotes: string[][] = [];
-  for (let i = 0; i < servicos.length; i += POR_LEITURA) lotes.push(servicos.slice(i, i + POR_LEITURA).map((v) => v.id));
-  const lidos = await Promise.all(lotes.map((lote) => supabase.rpc("precos_vigentes", { p_variantes: lote, p_unidade: unidade })));
-  if (lidos.some((l) => l.error)) return null;
-  const vigente = new Map(lidos.flatMap((l) => l.data ?? []).map((p) => [p.variante_id, centavosDoBanco(p.preco_centavos)]));
-  return new Map(servicos.map((v) => [v.sku.slice(PREFIXO.length), { variante: v.id, preco_centavos: vigente.get(v.id) ?? null }]));
+export async function lerPrecosDaOra(supabase: Cliente, unidade: string, organizacao: string): Promise<Map<string, AtivacaoNoCaixa> | null> {
+  if (!unidade || !organizacao) return null;
+  const variantes = await lerEmPaginas(async (de, ate) => {
+    const r = await supabase.from("variantes").select("id, sku, organizacao_id, produtos!inner(tipo, ativo)")
+      .eq("organizacao_id", organizacao).like("sku", `${PREFIXO}%`).eq("ativa", true)
+      .eq("produtos.tipo", "ativacao").eq("produtos.ativo", true).order("sku").order("id").range(de, ate);
+    return r.data === null && !r.error ? { data: null, error: { code: "resposta_sem_dados" } } : r;
+  }, 5_000);
+  if (!variantes.ok || variantes.mais) return null;
+  const servicos = variantes.linhas;
+  if (servicos.some(v => v.organizacao_id !== organizacao || typeof v.id !== "string" || !v.id ||
+      typeof v.sku !== "string" || !v.sku.startsWith(PREFIXO) || v.sku.length <= PREFIXO.length ||
+      v.produtos?.tipo !== "ativacao" || v.produtos.ativo !== true) ||
+      new Set(servicos.map(v => v.id)).size !== servicos.length ||
+      new Set(servicos.map(v => v.sku)).size !== servicos.length) return null;
+  const vigente = new Map<string, number>();
+  // Lotes sequenciais: número de conexões limitado mesmo com catálogo grande; uma falha invalida o conjunto.
+  for (let i = 0; i < servicos.length; i += POR_LEITURA) {
+    const lote = servicos.slice(i, i + POR_LEITURA).map(v => v.id);
+    const r = await supabase.rpc("precos_vigentes", { p_variantes: lote, p_unidade: unidade });
+    if (r.error || !r.data) return null;
+    for (const p of r.data) {
+      if (!lote.includes(p.variante_id) || vigente.has(p.variante_id)) return null;
+      try { vigente.set(p.variante_id, centavosDoBanco(p.preco_centavos)); }
+      catch { return null; }
+    }
+  }
+  return new Map(servicos.map(v => [v.sku.slice(PREFIXO.length), { variante: v.id, preco_centavos: vigente.get(v.id) ?? null }]));
 }
 
 /** Uma cotação de recarga identifica o plano comercial na rede da loja. O valor do SKU REC é o preço avulso de balcão. */

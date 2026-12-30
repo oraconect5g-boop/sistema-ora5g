@@ -57,6 +57,20 @@ export async function alterarMaquininha(dados: FormData) {
   voltar("/pagamentos/maquininhas", { ok: "alterada" });
 }
 
+export async function associarOrigemPagamento(dados: FormData) {
+  const pagamento = dados.get("pagamento");
+  const provedor = texto(dados.get("provedor"));
+  const referencia = texto(dados.get("evidencia"));
+  const volta = periodo(dados);
+  if (!ehUuid(pagamento) || dados.getAll("pagamento").length !== 1 || dados.getAll("provedor").length !== 1
+      || dados.getAll("evidencia").length !== 1 || !["picpay", "pagbank", "mercado_pago"].includes(provedor)
+      || referencia.length < 4 || referencia.length > 80) erro("/pagamentos/conciliacao", "dados", volta);
+  const { supabase } = await obterSessao({ exigirLoja: true });
+  const { error } = await supabase.rpc("pagamento_origem_associar", { p_pagamento: pagamento, p_provedor: provedor, p_referencia: referencia });
+  if (error) erro("/pagamentos/conciliacao", erroDosPagamentos(error), volta);
+  voltar("/pagamentos/conciliacao", { ...volta, ok: "origem" });
+}
+
 export async function conciliarPagamento(dados: FormData) {
   const pagamento = dados.get("pagamento");
   const volta = periodo(dados);

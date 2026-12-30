@@ -168,7 +168,7 @@ describe("NF-e modelo 55 no fluxo interno, de ponta a ponta (27/11/2026)", () =>
     // um passo; ninguém reivindica o envio (o worker da Meta não existe aqui), e o número fica só no privado.
     const caminho = `${ids.organizacao}/${ids.lojaA}/${pedido}/00000000-0000-4000-a000-000000000955.pdf`;
     await comoUsuario(db, dono, () => db.query("insert into storage.objects (bucket_id, name, metadata) values ('notas', $1, $2)", [caminho, JSON.stringify({ size: 50_000, mimetype: "application/pdf" })]));
-    await valor(dono, "select public.notas_anexar_documento($1, 'pdf', $2, $3, null) as v", [pedido, caminho, "c".repeat(64)]);
+    await valor(dono, "select public.notas_anexar_documento_na_chave($1, 'pdf', $2, $3, null,(select chave_acesso from public.notas_pedidos where id=$1)) as v", [pedido, caminho, "c".repeat(64)]);
     const envio = await valor<string>(ana, ENVIAR, [pedido, "form:envio:0955", null]);
     expect(await valor<string>(ana, ENVIAR, [pedido, "form:envio:0955", null])).toBe(envio);
     expect(await valor<string>(dono, ENVIAR, [pedido, "form:envio:0956", null])).toBe(envio);

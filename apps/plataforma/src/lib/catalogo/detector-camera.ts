@@ -44,7 +44,7 @@ export async function criarDetectorDaCamera(): Promise<DetectorDaCamera> {
   const Nativo = construtor();
   if (Nativo) {
     try {
-      const suportados = Nativo.getSupportedFormats ? await Nativo.getSupportedFormats() : FORMATOS_DA_CAMERA;
+      const suportados = Nativo.getSupportedFormats ? await Nativo.getSupportedFormats() : [];
       if (FORMATOS_DA_CAMERA.every(f => suportados.includes(f))) return new Nativo({ formats: [...FORMATOS_DA_CAMERA] });
     } catch {
       // Implementação nativa parcial ou incompatível: tenta o leitor local, sem trocar a câmera.

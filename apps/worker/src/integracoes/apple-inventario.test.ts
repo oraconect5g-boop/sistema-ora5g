@@ -3,7 +3,8 @@ import { consultarInventarioApple, type ConfigInventarioApple } from "./apple-in
 
 const BASE = "https://api-business.apple.com";
 const PATH = "/v1/mdmDevices";
-const CONFIG: ConfigInventarioApple = { habilitado:true, contaExclusivamenteCorporativaConfirmada:true, privilegioDeConsultaConfirmado:true, tokenDeAcesso:"token-ficticio-apenas-teste" };
+const CONFIG: ConfigInventarioApple = { habilitado:true, contaExclusivamenteCorporativaConfirmada:true, privilegioDeConsultaConfirmado:true, tokenDeAcesso:"token-ficticio-apenas-teste", referenciasCorporativasPermitidas:["FICTICIO1"] };
+const DUAS: ConfigInventarioApple = {...CONFIG,referenciasCorporativasPermitidas:["FICTICIO1","FICTICIO2"]};
 const item = (id:string) => ({ type:"mdmDevices", id, attributes:{productFamily:"PRODUCT_FAMILY_IPHONE",model:"iPhone16,1",deviceName:"DADO-NAO-UTILIZADO",imei:"DADO-NAO-UTILIZADO"} });
 const lista = (ids:string[],total=ids.length,next?:string) => ({data:ids.map(item),links:{self:BASE+PATH,...(next?{next:BASE+PATH+"?cursor="+next}:{} )},meta:{paging:{total,...(next?{nextCursor:next}:{})}}});
 const detalhe = (id:string, atributos:Record<string,unknown>={}) => ({data:{type:"mdmDeviceDetails",id,attributes:{
@@ -25,7 +26,7 @@ describe("Apple Business MDM F2: inventário bloqueado por padrão, nenhuma oper
   });
   it("respeita cursor e filtros, confirma detalhes apenas de iPhones listados, não retorna dados pessoais/desnecessários",async()=>{
     const f=fake(resposta(lista(["FICTICIO1"],2,"cursor-1")),resposta(lista(["FICTICIO2"],2)),resposta(detalhe("FICTICIO1")),resposta(detalhe("FICTICIO2",{lastCheckInDateTime:null,isSupervised:null})));
-    expect(await consultarInventarioApple(CONFIG,f)).toEqual({estado:"ok",ativos:[
+    expect(await consultarInventarioApple(DUAS,f)).toEqual({estado:"ok",ativos:[
       {referenciaPrivada:"FICTICIO1",modelo:"iPhone",plataforma:"ios",versaoOs:"26.1",supervisionado:true,ultimoContato:"2026-12-29T00:00:00.000Z",inscricaoReportada:true},
       {referenciaPrivada:"FICTICIO2",modelo:"iPhone",plataforma:"ios",versaoOs:"26.1",supervisionado:null,ultimoContato:null,inscricaoReportada:true},
     ]});
@@ -50,7 +51,7 @@ describe("Apple Business MDM F2: inventário bloqueado por padrão, nenhuma oper
     const b=lista(["FICTICIO1"],2,"x");delete b.meta.paging.nextCursor;
     for(const pagina of [a,b]){
       const f=fake(resposta(pagina),resposta(lista(["FICTICIO2"],2)),resposta(detalhe("FICTICIO1")),resposta(detalhe("FICTICIO2")));
-      expect((await consultarInventarioApple(CONFIG,f)).estado).toBe("ok");
+      expect((await consultarInventarioApple(DUAS,f)).estado).toBe("ok");
       expect(new URL(String(f.mock.calls[1]?.[0])).searchParams.get("cursor")).toBe("x");
     }
   });
@@ -65,7 +66,7 @@ describe("Apple Business MDM F2: inventário bloqueado por padrão, nenhuma oper
   });
   it("página realmente vazia e completa não confirma vínculo de nenhum aparelho",async()=>{
     const f=fake(resposta(lista([])));
-    expect(await consultarInventarioApple(CONFIG,f)).toEqual({estado:"ok",ativos:[]});
+    expect(await consultarInventarioApple({...CONFIG,referenciasCorporativasPermitidas:[]},f)).toEqual({estado:"ok",ativos:[]});
     expect(f).toHaveBeenCalledTimes(1);
   });
   it.each([
@@ -95,7 +96,7 @@ describe("Apple Business MDM F2: inventário bloqueado por padrão, nenhuma oper
   });
   it("erro no detalhe não retorna nem o aparelho detalhado antes",async()=>{
     const f=fake(resposta(lista(["FICTICIO1","FICTICIO2"])),resposta(detalhe("FICTICIO1")),resposta({},429));
-    expect(await consultarInventarioApple(CONFIG,f)).toEqual({estado:"falha",codigo:"limite"});
+    expect(await consultarInventarioApple(DUAS,f)).toEqual({estado:"falha",codigo:"limite"});
   });
   it("duplicata, mudança no total, cursor repetido e falta de página falham fechados",async()=>{
     const casos=[
@@ -105,7 +106,7 @@ describe("Apple Business MDM F2: inventário bloqueado por padrão, nenhuma oper
       [lista(["FICTICIO1"],2)],
       [lista([],501)],
     ];
-    for(const paginas of casos)expect(await consultarInventarioApple(CONFIG,fake(...paginas.map(p=>resposta(p))))).toEqual({estado:"falha",codigo:"inventario_incompleto"});
+    for(const paginas of casos)expect(await consultarInventarioApple(DUAS,fake(...paginas.map(p=>resposta(p))))).toEqual({estado:"falha",codigo:"inventario_incompleto"});
   });
   it("recusa ID/categoria inválida, detalhe de outro aparelho ou data malformada",async()=>{
     const naoIphone=lista(["FICTICIO1"]);naoIphone.data[0]!.attributes.productFamily="PRODUCT_FAMILY_MAC";
@@ -158,7 +159,7 @@ describe("Apple Business MDM F2: inventário bloqueado por padrão, nenhuma oper
       });
       const f=fake(resposta(lista(["FICTICIO1","FICTICIO2"])),resposta(detalhe("FICTICIO1")),
         new Response(corpo,{headers:{"content-type":"application/json"}}));
-      const resultado=consultarInventarioApple(CONFIG,f);
+      const resultado=consultarInventarioApple(DUAS,f);
       await vi.advanceTimersByTimeAsync(10_000);
       expect(await resultado).toEqual({estado:"falha",codigo:"prazo_excedido"});
       expect(cancelar).toHaveBeenCalledTimes(1);
@@ -174,7 +175,7 @@ describe("Apple Business MDM F2: inventário bloqueado por padrão, nenhuma oper
         const caminho=new URL(String(u)).pathname;
         setTimeout(()=>resolve(resposta(caminho===PATH?lista(ids):detalhe(caminho.split("/")[3]!))),9_000);
       }));
-      const resultado=consultarInventarioApple(CONFIG,f);
+      const resultado=consultarInventarioApple({...CONFIG,referenciasCorporativasPermitidas:ids},f);
       await vi.advanceTimersByTimeAsync(60_000);
       expect(await resultado).toEqual({estado:"falha",codigo:"prazo_excedido"});
       expect(f).toHaveBeenCalledTimes(7);
@@ -182,5 +183,27 @@ describe("Apple Business MDM F2: inventário bloqueado por padrão, nenhuma oper
       await vi.advanceTimersByTimeAsync(10_000);
       expect(f).toHaveBeenCalledTimes(7);
     } finally { vi.useRealTimers(); }
+  });
+});
+
+describe("allowlist patrimonial antes de detalhes",()=>{
+  it("ausência, duplicata, lista esparsa ou ID inválido não abrem rede",async()=>{
+    const f=fake();
+    for(const refs of [undefined,["FICTICIO1","FICTICIO1"],["../id"],Array(1),Array.from({length:501},(_,i)=>"F"+i)]){
+      expect(await consultarInventarioApple({...CONFIG,referenciasCorporativasPermitidas:refs},f)).toEqual({estado:"falha",codigo:"configuracao"});
+    }
+    expect(f).not.toHaveBeenCalled();
+  });
+  it("ID não permitido na segunda página recusa o lote sem nenhum detalhe",async()=>{
+    const f=fake(resposta(lista(["FICTICIO1"],2,"cursor-x")),resposta(lista(["OUTRO"],2)));
+    expect(await consultarInventarioApple(DUAS,f)).toEqual({estado:"falha",codigo:"nao_autorizado"});
+    expect(f.mock.calls.map(([u])=>new URL(String(u)).pathname)).toEqual([PATH,PATH]);
+  });
+  it("inventário completo mas com ativo autorizado ausente não é sucesso nem detalha",async()=>{
+    const f=fake(resposta(lista(["FICTICIO1"])));
+    expect(await consultarInventarioApple(DUAS,f)).toEqual({estado:"falha",codigo:"inventario_incompleto"});
+    expect(f).toHaveBeenCalledTimes(1);
+    const vazia=fake(resposta(lista([])));
+    expect(await consultarInventarioApple(CONFIG,vazia)).toEqual({estado:"falha",codigo:"inventario_incompleto"});
   });
 });

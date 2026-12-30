@@ -15,18 +15,20 @@ import { FalhaDoServico, obterSessao } from "../../../lib/acesso/sessao";
 import { brl } from "../../../lib/formato";
 import { ERROS_DOS_PAGAMENTOS, periodoDaConciliacao, SITUACOES_DO_DINHEIRO, type SituacaoDoDinheiro } from "../../../lib/pagamentos/regras";
 import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../../lib/parametros";
-import { conciliarPagamento, desconciliarPagamento } from "../acoes";
+import { associarOrigemPagamento, conciliarPagamento, desconciliarPagamento } from "../acoes";
 
 export const metadata: Metadata = { title: "Conciliação" };
 export const dynamic = "force-dynamic";
 
 
-const OK = { conciliado: "Pagamento conciliado com o extrato.", desfeito: "Conciliação desfeita; o motivo ficou na auditoria." } as const;
+const OK = { origem: "Origem informada pela gerência após conferência; a liquidação continua separada.", conciliado: "Pagamento conciliado com o extrato.", desfeito: "Conciliação desfeita; o motivo ficou na auditoria." } as const;
 const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "");
 const dataCurta = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+const origemIndeterminada = (m: string) => m === "cartao_indeterminado" || m === "pix_maquininha_indeterminado";
+const nomesProvedor: Record<string,string> = { picpay: "PicPay", pagbank: "PagBank", mercado_pago: "Mercado Pago" };
 const nomeDoMeio = (m: string) => (Object.hasOwn(MEIOS, m) ? MEIOS[m as keyof typeof MEIOS].nome : m);
 type Linha = { id: string; venda_id: string; venda_numero: number; concluida_em: string; meio: string; valor: number; comprovante: string | null; terminal: string | null;
-  dinheiro: SituacaoDoDinheiro; liquidado_em: string | null; valor_liquido: number | null; referencia: string | null };
+  dinheiro: SituacaoDoDinheiro; liquidado_em: string | null; valor_liquido: number | null; referencia: string | null; pode_associar_estorno?: boolean; origem_associada?: { provedor: string; referencia: string } | null };
 
 // Conciliação manual (lote L7a: ORA-PAY-003 e ORA-PAY-007). Venda não é dinheiro recebido: os totais separam o
 // dinheiro no caixa, o cartão e o Pix a liquidar, o conciliado, o que está com a financeira e os estornos.
@@ -112,7 +114,22 @@ export default async function Conciliacao({ searchParams }: { searchParams: Prom
                   </form>
                 </div>
               )}
-              {p.dinheiro === "a_liquidar" && (
+              {origemIndeterminada(p.meio) && p.origem_associada && (
+                <p className="text-xs text-suave">Origem informada pela gerência após conferência: {nomesProvedor[p.origem_associada.provedor] ?? "Identificada"} · Referência da evidência: {p.origem_associada.referencia}. A forma original não muda.</p>
+              )}
+              {origemIndeterminada(p.meio) && !p.origem_associada && (p.dinheiro === "a_liquidar" || (p.dinheiro === "estorno_pendente" && p.pode_associar_estorno === true)) && (
+                <form action={associarOrigemPagamento} className="grid gap-2 sm:grid-cols-3">
+                  {ocultos}<input type="hidden" name="pagamento" value={p.id} />
+                  <p className="sm:col-span-3 text-xs text-aviso">Confira o documento da maquininha antes de identificar a origem; isso não confirma que o dinheiro caiu. Não informe dados do cliente.</p>
+                  <label className="text-xs font-medium">Provedor informado após conferência<select name="provedor" required defaultValue="" className={campo}>
+                    <option value="">Selecionar origem</option>
+                    {Object.entries(nomesProvedor).map(([id,nome]) => <option key={id} value={id}>{nome}</option>)}
+                  </select></label>
+                  <label className="text-xs font-medium">Referência da evidência<input name="evidencia" required minLength={4} maxLength={80} className={campo} /></label>
+                  <Botao type="submit" tamanho="sm" className="self-end">Associar origem</Botao>
+                </form>
+              )}
+              {p.dinheiro === "a_liquidar" && (!origemIndeterminada(p.meio) || p.origem_associada) && (
                 <form action={conciliarPagamento} className="grid gap-2 sm:grid-cols-4">
                   {ocultos}<input type="hidden" name="pagamento" value={p.id} />
                   <label className="text-xs font-medium">Referência do extrato<input name="referencia" required minLength={3} maxLength={80} placeholder="NSU ou lote" className={campo} /></label>

@@ -485,7 +485,7 @@ describe("a reconsulta confirma (PAY-014a)", () => {
       from public.loja_pedidos p join public.loja_reservas r on r.pedido_id = p.id join public.estoque_reservas er on er.id = r.estoque_reserva_id
       where p.codigo = $1 group by p.expira_em`, [p.codigo])).rows[0];
     expect(datas).toEqual({ pedido: true, reserva: true, estoque: true });
-    expect((await consultar(p))?.pagamento).toMatchObject({ situacao: "pago", link: null });
+    expect(await consultar(p)).toMatchObject({convites_verificados:true, pagamento:{ situacao: "pago", link: null }});
     expect(await receber(avisoDe("evt_11", "lnk_pago", "PAYMENT_CONFIRMED"))).toBe("guardado");
     expect(await aplicar("evt_11", consulta)).toBe("ja_registrado");
     const dono = await naLoja(ids.dono, ids.lojaA);
@@ -527,6 +527,13 @@ describe("a reconsulta confirma (PAY-014a)", () => {
     await receber(avisoDe("evt_30", "lnk_tarde"));
     expect(await aplicar("evt_30", { situacao: "pago", valor_centavos: 7_900, link: "lnk_tarde", id_no_provedor: "pay_30" })).toBe("confirmado");
     expect(await pagamentoDo(p.codigo)).toMatchObject({ situacao: "pago", divergencia: "pago depois de o pedido vencer ou ser cancelado" });
+    expect(await consultar(p)).toMatchObject({situacao:"vencido", convites_verificados:false, pagamento:{situacao:"pago"}});
+    const i = await aguardando("lnk_reserva_inativa");
+    await db.query("select privado.encerrar_reserva(r.estoque_reserva_id,'liberada') from public.loja_reservas r where r.pedido_id=$1", [await idDoPedido(i.codigo)]);
+    await receber(avisoDe("evt_reserva_inativa", "lnk_reserva_inativa"));
+    expect(await aplicar("evt_reserva_inativa", {situacao:"pago", valor_centavos:7900, link:"lnk_reserva_inativa", id_no_provedor:"pay_reserva_inativa"})).toBe("confirmado");
+    expect(await consultar(i)).toMatchObject({situacao:"reservado", convites_verificados:false, pagamento:{situacao:"pago"}});
+    expect(JSON.stringify(await consultar(i))).not.toContain("divergencia");
     expect((await db.query<{ v: boolean }>("select expira_em <= now() as v from public.loja_pedidos where codigo = $1", [p.codigo])).rows[0]?.v).toBe(true);
   });
 });

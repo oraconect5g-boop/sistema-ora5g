@@ -163,6 +163,17 @@ describe("as sugestões e a conciliação (EXT-a)", () => {
     expect(await linhaDe(extrato, 2)).toMatchObject({ situacao: "conciliada", pagamento_id: pixDireto });
   });
 
+  it("mesmo valor e dia, sem NSU: a única sugestão não é certeza automática", async () => {
+    const ana=await naLoja(ids.vendedorA,ids.lojaA);
+    await valor(ana,"select public.abrir_caixa(10000,$1) as v",[chave("caixa")]);
+    const pg=await vender(ana,{meio:"cartao_picpay",valor:7900,modalidade_cartao:"credito",parcelas:1});
+    const dono=await naLoja(ids.dono,ids.lojaA);
+    const {extrato}=await importar(dono,ids.lojaA,[{numero:1,data:await hoje(),valor:7900,referencia:"EXTRATO-SEM-NSU"}]);
+    expect(await valor(dono,"select public.extrato_conciliar_certas($1) as v",[extrato])).toEqual({conciliadas:0});
+    expect(await pagamento(pg)).toMatchObject({liquidado_em:null,conciliado_em:null});
+    expect(await valor(dono,"select public.extrato_conciliar($1,$2) as v",[(await linhaDe(extrato,1)).id,pg])).toMatchObject({conciliada:true});
+  });
+
   it("um pagamento, uma linha só; a referência curta vira o número do extrato e da linha", async () => {
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
     await valor(ana, "select public.abrir_caixa(10000, $1) as v", [chave("caixa")]);

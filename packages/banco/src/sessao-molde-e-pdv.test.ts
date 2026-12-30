@@ -383,7 +383,7 @@ describe("pdv_tela: o caixa, a venda em andamento, o carrinho e as maquininhas n
     const linhaDoPreco = async (variante: string) =>
       (await db.query<{ id: string }>("select id from public.precos where variante_id = $1 and unidade_id is null and origem = 'importacao'", [variante])).rows[0]?.id as string;
     expect(doItem(t, capa)).toEqual({
-      id: capa, variante_id: cat.capa, item_serializado_id: null, tipo: "acessorio", quantidade: 2, preco_unitario_centavos: 7_900, desconto_centavos: 0,
+      id: capa, variante_id: cat.capa, item_serializado_id: null, tipo: "acessorio", quantidade: 2, preco_unitario_centavos: 7_900, desconto_centavos: 0, preco_tabela_centavos: null,
       preco_id: await linhaDoPreco(cat.capa), os_id: null, variante: { sku: "ACE-0001", nome: "Capa de proteção" }, serial: null,
       preco: { id: await linhaDoPreco(cat.capa), origem: "importacao", unidade_id: null, motivo: null, fim: null }, os: null, aprovacao: null,
       loja_reserva_id: null,

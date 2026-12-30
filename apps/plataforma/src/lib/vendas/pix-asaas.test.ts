@@ -21,8 +21,20 @@ describe("o Pix pela Asaas na tela do caixa (PAY-015a)", () => {
     expect(lido.venda).toBe(UUID("d1"));
     expect(lido.pix.map((p) => [p.id, p.situacao, p.valor_centavos, p.imagem])).toEqual([
       [UUID("1"), "aguardando", 2_000, "iVBORw0KGgo="], [UUID("2"), "pago", 5_000, null]]);
-    expect(lerPixDaVenda(null)).toEqual({ ligado: false, venda: null, pix: [] });
-    expect(lerPixDaVenda({ ligado: "sim", venda: "x", pix: "nada" })).toEqual({ ligado: false, venda: null, pix: [] });
+    expect(lerPixDaVenda(null)).toEqual({ leituraCompleta: false, ligado: false, venda: null, pix: [] });
+    expect(lerPixDaVenda({ ligado: "sim", venda: "x", pix: "nada" })).toEqual({ leituraCompleta: false, ligado: false, venda: null, pix: [] });
+  });
+
+  it("leitura completa só com envelope e todos os estados íntegros", () => {
+    const base={ligado:false,venda:UUID("d1")};
+    const linha={id:UUID("1"),numero:1,valor_centavos:"100",situacao:"cancelado",imagem:"<script>"};
+    expect(lerPixDaVenda({...base,pix:[]})).toMatchObject({leituraCompleta:true});
+    expect(lerPixDaVenda({...base,pix:[linha]})).toMatchObject({leituraCompleta:true,pix:[{imagem:null}]});
+    expect(lerPixDaVenda(base)).toMatchObject({leituraCompleta:false});
+    for(const incorreta of [{...linha,situacao:"desconhecida"},{...linha,valor_centavos:true},{...linha,numero:null}]) {
+      expect(lerPixDaVenda({...base,pix:[incorreta]})).toMatchObject({leituraCompleta:false});
+    }
+    expect(lerPixDaVenda({...base,pix:[linha,linha]})).toMatchObject({leituraCompleta:false});
   });
 
   it("o que segura a conclusão e as somas: o pago entra; o que espera (gerando, esperando ou cancelando) conta à parte", () => {

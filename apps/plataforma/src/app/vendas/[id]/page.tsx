@@ -119,7 +119,7 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
       : Promise.resolve({ data: [], error: null }),
     // L10a (FISC-005): o PDF e o XML da nota emitida e o protocolo, lidos à parte. Banco sem a migration (sem a
     // tabela ou a coluna) ou falha de leitura não derrubam a venda: o bloco só não aparece.
-    notaEmitida ? supabase.from("notas_documentos").select("id, tipo, caminho, bytes, enviado_em").eq("pedido_id", notaEmitida.id).is("substituido_em", null).order("tipo") : Promise.resolve(null),
+    notaEmitida ? supabase.from("notas_documentos").select("id, tipo, caminho, bytes, enviado_em, chave_acesso_no_vinculo").eq("pedido_id", notaEmitida.id).is("substituido_em", null).order("tipo") : Promise.resolve(null),
     notaEmitida ? supabase.from("notas_pedidos").select("protocolo").eq("id", notaEmitida.id).maybeSingle() : Promise.resolve(null),
     // INTEG-c (#101): de onde vem a identidade do cliente da nota, também à parte.
     notaEmitida ? supabase.from("notas_pedidos").select("cliente_origem").eq("id", notaEmitida.id).maybeSingle() : Promise.resolve(null),
@@ -160,6 +160,7 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
   const envios = enviosDaNota && !enviosDaNota.error ? enviosDaNota.data : null;
   const ultimoEnvio = envios?.[0] ?? null;
   const temPdf = Boolean(documentosLidos?.some((d) => d.tipo === "pdf"));
+  const temPdfAtual = Boolean(notaEmitida?.chave_acesso && documentosLidos?.some(d=>d.tipo==="pdf" && d.chave_acesso_no_vinculo===notaEmitida.chave_acesso));
   const cartas = cartasDaNota && !cartasDaNota.error ? cartasDaNota.data : null;
   const osAEntregar = [...daOs.values()].filter((o) => o.situacao === "aberta");
   const comCancelamentoNoFisco = Boolean(canceladasDoBanco && !canceladasDoBanco.error);
@@ -342,7 +343,7 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
                         <li key={d.id}>{linkDe.get(d.caminho)
                           ? <a href={linkDe.get(d.caminho) ?? undefined} className="font-semibold text-acao" target="_blank" rel="noreferrer">{d.tipo === "pdf" ? "PDF (DANFE)" : "XML"}</a>
                           : <span>{d.tipo === "pdf" ? "PDF (DANFE)" : "XML"}</span>}
-                          {` · ${Math.max(1, Math.round(d.bytes / 1024))} KB`}</li>
+                          {` · ${Math.max(1, Math.round(d.bytes / 1024))} KB`}{d.chave_acesso_no_vinculo !== notaEmitida.chave_acesso || !d.chave_acesso_no_vinculo ? " · Histórico, vínculo com a chave atual não comprovado" : ""}</li>
                       ))}
                     </ul>
                   )}
@@ -368,7 +369,7 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
                         </form>
                       )}
                       {/* INTEG-a (#88): a nota vai só ao cliente que estava na venda quando ela foi pedida. */}
-                      {v.cliente_id && nota.data.cliente_id === v.cliente_id && temPdf && identidadeComprovada && (!ultimoEnvio || !["na_fila", "enviando", "desconhecido"].includes(ultimoEnvio.situacao)) && (
+                      {v.cliente_id && nota.data.cliente_id === v.cliente_id && temPdfAtual && identidadeComprovada && (!ultimoEnvio || !["na_fila", "enviando", "desconhecido"].includes(ultimoEnvio.situacao)) && (
                         <form action={enviarNotaPeloWhatsApp} className="flex flex-wrap items-end gap-2">
                           <input type="hidden" name="pedido" value={notaEmitida.id} /><input type="hidden" name="venda" value={v.id} /><input type="hidden" name="chave" value={randomUUID()} />
                           {ultimoEnvio && <label className="text-xs font-medium">Motivo do reenvio<input name="motivo" required minLength={3} maxLength={200} className={campo} /></label>}
@@ -376,7 +377,7 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
                         </form>
                       )}
                       {/* INTEG-c (#101): a nota antiga sem a identidade do destinatário comprovada: quem aprova confere o PDF e confirma. */}
-                      {v.cliente_id && nota.data.cliente_id === v.cliente_id && temPdf && !identidadeComprovada && (aprovaNota.data ? (
+                      {v.cliente_id && nota.data.cliente_id === v.cliente_id && temPdfAtual && !identidadeComprovada && (aprovaNota.data ? (
                         <form action={confirmarDestinatarioDaNota} className="space-y-2">
                           <p className="text-xs text-suave">{`A identidade do destinatário desta nota não está comprovada: ela foi emitida antes da conferência de identidade. Abra o PDF e confira se o destinatário é ${v.cliente_nome ?? "o cliente da venda"}. Se for outra pessoa, não confirme: a nota não vai pelo WhatsApp.`}</p>
                           <input type="hidden" name="pedido" value={notaEmitida.id} /><input type="hidden" name="venda" value={v.id} />
@@ -386,10 +387,12 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
                       ) : <p className="text-xs text-suave">A identidade do destinatário desta nota não está comprovada: a gerência confere o PDF antes do envio.</p>)}
                       {!v.cliente_id && <p className="text-xs text-suave">Para enviar pelo WhatsApp, a nota precisa ter sido pedida com o cliente da rede ligado à venda.</p>}
                       {v.cliente_id && nota.data.cliente_id !== v.cliente_id && <p className="text-xs text-suave">{nota.data.cliente_id ? "O cliente da venda mudou depois do pedido da nota: ela está no nome de outro cliente e não vai pelo WhatsApp." : "A nota foi pedida sem o cliente da rede: ela não vai pelo WhatsApp."}</p>}
+                      {v.cliente_id && temPdf && !temPdfAtual && <p className="text-xs text-suave">O PDF guardado não tem vínculo comprovado com a chave atual da nota; confira outro documento antes de enviar.</p>}
                       {v.cliente_id && !temPdf && <p className="text-xs text-suave">Para enviar pelo WhatsApp, guarde antes o PDF da nota.</p>}
                     </div>
                   )}
-                  {aprovaNota.data && (
+                  {aprovaNota.data && permite(sessao, "nota.aprovar") && v.unidade_id !== situacao.unidade_id && <p className="text-xs text-suave">Selecione a loja desta venda para guardar outro documento.</p>}
+                  {aprovaNota.data && permite(sessao, "nota.aprovar") && v.unidade_id === situacao.unidade_id && (
                     <FormularioDeArquivo action={`/notas/${notaEmitida.id}/documentos`} className="grid gap-2 sm:grid-cols-3">
                       <label className="text-xs font-medium sm:col-span-2">PDF ou XML da nota (até 5 MB)<input name="arquivo" type="file" required accept=".pdf,.xml,application/pdf,application/xml,text/xml" className={`${campo} py-2`} /></label>
                       <label className="text-xs font-medium">Protocolo (opcional, 15 dígitos)<input name="protocolo" inputMode="numeric" maxLength={20} defaultValue={protocolo ?? ""} className={campo} /></label>

@@ -11,7 +11,7 @@
     "J08": { "nome": "Caixa e financeiro", "caminho": "Abrir o caixa → receber → sangria e suprimento → fechar → conferir → conciliar recebíveis e extrato → resultado e previsão" },
     "J09": { "nome": "Site e retirada na loja", "caminho": "Vitrine → carrinho por loja → nome e WhatsApp → reserva → pedido que se acha de novo → Pix (quando ligado) → confirmação pela reconsulta → retirada no PDV" },
     "J10": { "nome": "Ora Connect", "caminho": "Elegibilidade, chip e cliente → operação → fila do worker → Nogle → confirmação ou reconsulta → produção → repasse oficial" },
-    "J11": { "nome": "Financeiras (PayJoy e Aiva)", "caminho": "Cliente → aprovação na financeira → entrada mais financiado → venda → a receber → prazo → repasse e taxa → resultado" },
+    "J11": { "nome": "Crédito e locação próprios; financeiras legadas", "caminho": "Solicitação por aparelho → proposta → decisão humana (Dono ou gerente explicitamente autorizado) → condições/contrato e entrega conforme requisitos e provas próprias; trâmite de recebíveis, repasse e conciliação PayJoy/Aiva apenas para histórico (novas contratações encerradas). Os roteiros históricos abaixo não comprovam o novo fluxo" },
     "J12": { "nome": "Marketplaces e Meta", "caminho": "Conta ligada → produto e estoque → pedido → reserva e baixa → entrega → tarifa e repasse → conciliação; anúncios → custo e atribuição" },
     "J13": { "nome": "Assistência", "caminho": "Cliente e aparelho → OS e fotos → orçamento → aprovação → serviço e peça → recebimento → entrega e garantia" },
     "J14": { "nome": "Metas e bônus", "caminho": "Regra e faixas → eventos de venda, telecom e OS → estornos → apuração → revisão → fechamento" },

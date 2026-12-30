@@ -134,6 +134,8 @@ export const CONCILIACAO: Readonly<Record<MeioPagamento, { situacao: string; tom
   pix_direto: { situacao: "Conciliado com o extrato", tom: "sucesso" },
   pix_picpay: { situacao: "Liquidado · a conciliar", tom: "aviso" },
   cartao_picpay: { situacao: "Autorizado · liquida em D+1", tom: "info" },
+  cartao_indeterminado: { situacao: "Origem não identificada · a conciliar", tom: "aviso" },
+  pix_maquininha_indeterminado: { situacao: "Origem não identificada · a conciliar", tom: "aviso" },
   pix_mercado_pago: { situacao: "A conciliar", tom: "aviso" },
   cartao_mercado_pago: { situacao: "A conciliar", tom: "aviso" },
   cartao_pagseguro: { situacao: "Autorizado · liquida em D+1", tom: "info" },

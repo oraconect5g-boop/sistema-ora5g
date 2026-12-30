@@ -170,7 +170,7 @@ describe("correção da chave registrada errada (L10c)", () => {
     // O PDF com o protocolo da chave errada.
     const pdf = `${ids.organizacao}/${ids.lojaA}/${pedido}/00000000-0000-4000-a000-000000000931.pdf`;
     await comoUsuario(db, dono, () => db.query("insert into storage.objects (bucket_id, name, metadata) values ('notas', $1, $2)", [pdf, JSON.stringify({ size: 20_000, mimetype: "application/pdf" })]));
-    await valor(dono, "select public.notas_anexar_documento($1, 'pdf', $2, $3, $4) as v", [pedido, pdf, "d".repeat(64), "141260000111111"]);
+    await valor(dono, "select public.notas_anexar_documento_na_chave($1, 'pdf', $2, $3, $4,(select chave_acesso from public.notas_pedidos where id=$1)) as v", [pedido, pdf, "d".repeat(64), "141260000111111"]);
     const CONCILIAR = "select (public.notas_conciliacao((now() at time zone 'America/Sao_Paulo')::date - 1, (now() at time zone 'America/Sao_Paulo')::date, $1) -> 'resumo' ->> 'divergencias')::int as v";
     expect(await valor<number>(dono, CONCILIAR, [ids.lojaA])).toBe(1);
 
@@ -197,7 +197,7 @@ describe("correção da chave registrada errada (L10c)", () => {
     const nota = await vendaComNota(ana, dono, 941);
     const xml = `${ids.organizacao}/${ids.lojaA}/${nota.pedido}/00000000-0000-4000-a000-000000000941.xml`;
     await comoUsuario(db, dono, () => db.query("insert into storage.objects (bucket_id, name, metadata) values ('notas', $1, $2)", [xml, JSON.stringify({ size: 20_000, mimetype: "application/xml" })]));
-    await valor(dono, "select public.notas_anexar_documento($1, 'xml', $2, $3, null) as v", [nota.pedido, xml, "e".repeat(64)]);
+    await valor(dono, "select public.notas_anexar_documento_na_chave($1, 'xml', $2, $3, null,(select chave_acesso from public.notas_pedidos where id=$1)) as v", [nota.pedido, xml, "e".repeat(64)]);
     expect(await errou(dono, CORRIGIR, [nota.pedido, chaveDeAcesso(cnpj[ids.lojaA] as string, 942), "A chave do XML é a errada"])).toBe("22023");
     await valor(dono, CANCELAR_NO_FISCO, [nota.pedido, PROTOCOLO, JUSTIFICATIVA]);
     expect(await errou(dono, CORRIGIR, [nota.pedido, chaveDeAcesso(cnpj[ids.lojaA] as string, 943), "Depois do cancelamento"])).toBe("22023");

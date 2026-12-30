@@ -70,6 +70,28 @@ const CPF = cpf("246813579");
 const CLIENTE = { nome: "Cliente Fictício da Silva", cpf: CPF, email: "cliente@teste.invalid", telefone: "41999990000", data_nascimento: "1990-05-20",
   endereco: { rua: "Rua Fictícia", numero: "123", bairro: "Centro", cep: "80000-000", id_cidade: 7703 } };
 
+it("ação PDV com turno esperado: recusa stale/legado ambíguo, preserva conteúdo e replay entre tela nova e antiga sem PDV", async () => {
+  await db.query("insert into public.vinculos(usuario_id,organizacao_id,papel,escopo,inicio) values($1,$2,'dono','organizacao',now()-interval '1 day')",[ids.dono,ids.outraOrganizacao]);
+  await comoServico(()=>db.query("select public.connect_worker_gravar_estoque($1,$2::jsonb)",[ids.outraOrganizacao,JSON.stringify({pdvs:[{id:7101,nome:"PDV outra rede"}],mvno:null,estoques:[],falhas:0})]));
+  const dono=await naLoja(ids.dono,ids.lojaA);
+  const sql="select public.connect_pedir_acao($1,$2,'Teste turno',$3::jsonb) as v";
+  const params=(tipo:string,chave:string,p:Record<string,unknown>)=>[tipo,chave,JSON.stringify(p)];
+  const err=(tipo:string,chave:string,p:Record<string,unknown>)=>comoUsuario(db,dono,()=>erroDe(()=>db.query(sql,params(tipo,chave,p))));
+  const pedir=(tipo:string,chave:string,p:Record<string,unknown>)=>comoUsuario(db,dono,async()=>(await db.query<{v:{id:string;repetido:boolean}}>(sql,params(tipo,chave,p))).rows[0]!.v);
+  expect(await err("pdv_inativar","legado",{pdv:7101})).toBe("42501");
+  expect(await err("pdv_inativar","stale",{pdv:7101,unidade_do_turno:ids.lojaOutraOrg})).toBe("42501");
+  const a=await pedir("pdv_inativar","nova",{pdv:7101,unidade_do_turno:ids.lojaA});
+  expect(await pedir("pdv_inativar","nova",{pdv:7101,unidade_do_turno:ids.lojaA})).toMatchObject({id:a.id});
+  const b=await pedir("linha_desbloquear","sem-pdv",{linha:"41999998888"});
+  expect(await pedir("linha_desbloquear","sem-pdv",{linha:"41999998888",unidade_do_turno:ids.lojaA})).toMatchObject({id:b.id});
+  expect((await db.query("select parametros from public.connect_acoes where id=$1",[a.id])).rows).toEqual([{parametros:{pdv:7101}}]);
+  expect((await db.query("select parametros from public.connect_acoes where id=$1",[b.id])).rows).toEqual([{parametros:{linha:"41999998888"}}]);
+  await comoUsuario(db,dono,()=>db.query("select public.selecionar_unidade($1)",[ids.lojaOutraOrg]));
+  expect(await err("pdv_inativar","stale-a",{pdv:7101,unidade_do_turno:ids.lojaA})).toBe("42501");
+  const c=await pedir("pdv_inativar","nova-b",{pdv:7101,unidade_do_turno:ids.lojaOutraOrg});
+  expect((await db.query("select organizacao_id from public.connect_acoes where id=$1",[c.id])).rows).toEqual([{organizacao_id:ids.outraOrganizacao}]);
+});
+
 describe("as funções da Nogle que mudam algo (CONNECT-j)", () => {
   it("o dono e os gerentes pedem; o vendedor e o técnico, não; cada ação confere o que pede", async () => {
     const dono = await naLoja(ids.dono, ids.lojaA);

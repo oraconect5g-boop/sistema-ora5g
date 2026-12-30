@@ -157,7 +157,7 @@ describe("a nota de um cliente não vai ao WhatsApp de outro (#88, REV-PROMPT-00
     const caminho = `${ids.organizacao}/${ids.lojaA}/${n.pedido}/00000000-0000-4000-a000-000000000001.pdf`;
     await comoUsuario(db, n.dono, () => db.query("insert into storage.objects (bucket_id, name, metadata) values ('notas', $1, $2::jsonb)",
       [caminho, JSON.stringify({ size: 50_000, mimetype: "application/pdf" })]), { criarSessao: false });
-    await valor(n.dono, "select public.notas_anexar_documento($1, 'pdf', $2, $3, null) as v", [n.pedido, caminho, "c".repeat(64)]);
+    await valor(n.dono, "select public.notas_anexar_documento_na_chave($1, 'pdf', $2, $3, null,(select chave_acesso from public.notas_pedidos where id=$1)) as v", [n.pedido, caminho, "c".repeat(64)]);
   }
   const ENVIAR = "select public.nota_enviar_whatsapp($1, $2, null) as v";
   const vincular = (s: Sessao, venda: string, cliente: string) =>

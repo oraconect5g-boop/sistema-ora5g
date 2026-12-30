@@ -55,7 +55,15 @@ class Consulta {
   }
   is(campo: string, valor: unknown) { return this.filtrar(campo, (v) => v === valor); }
   limit(n: number) { this.linhas = this.linhas.slice(0, n); return this; }
-  eq(campo: string, valor: unknown) { return this.filtrar(campo, (v) => v === valor); }
+  eq(campo: string, valor: unknown) {
+    if (campo.startsWith("produtos.")) {
+      const chave = campo.slice("produtos.".length);
+      this.linhas = this.linhas.filter(l => (l.produtos as Linha | undefined)?.[chave] === valor);
+      return this;
+    }
+    if (campo === "organizacao_id") { this.linhas = this.linhas.filter(l => l[campo] === valor); return this; }
+    return this.filtrar(campo, (v) => v === valor);
+  }
   in(campo: string, valores: unknown[]) { return this.filtrar(campo, (v) => valores.includes(v)); }
   like(campo: string, padrao: string) {
     const exp = new RegExp(`^${padrao.split("%").map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`);
@@ -228,7 +236,8 @@ beforeEach(() => {
     connect_operacoes: OPERACOES,
     connect_operacoes_custos: [{ operacao_id: "op1", valor_debitado_centavos: 1_900 }],
     perfis_usuario: [{ id: "eu", nome: "Gerente (fictícia)" }, { id: "v1", nome: "Vendedora (fictícia)" }],
-    connect_habilitacoes: [{ tipo: "ativacao", habilitada: true }, { tipo: "recarga", habilitada: true }, { tipo: "portabilidade", habilitada: false }],
+    unidades: [{ id: "loja", organizacao_id: "rede", status: "ativa" }],
+    connect_habilitacoes: [{ tipo: "ativacao", habilitada: true }, { tipo: "recarga", habilitada: true }, { tipo: "portabilidade", habilitada: false }].map(h => ({ ...h, organizacao_id: "rede" })),
     connect_referencias: [
       { tipo: "plano", codigo: "1718", nome: "10 GB", uf: null, valor_centavos: 2_000 }, { tipo: "plano", codigo: "1719", nome: "20 GB", uf: null, valor_centavos: 3_000 },
       { tipo: "ddd", codigo: "41", nome: "41", uf: "PR", valor_centavos: null }, { tipo: "cidade", codigo: "4106902", nome: "Curitiba", uf: "PR", valor_centavos: null },
@@ -236,6 +245,7 @@ beforeEach(() => {
     ],
     venda_itens: [],
   };
+  cenario.tabelas.connect_referencias = cenario.tabelas.connect_referencias!.map(r => ({ ...r, organizacao_id: "rede", ativo: true }));
   cenario.painel = { totais: TOTAIS, periodos: [] };
   cenario.rpc = [];
   cenario.erroDaRpc = null;
@@ -598,8 +608,8 @@ describe("as abas dos formulários", () => {
 
   it("T3f: na ativação, o preço da Ora de cada plano nesta loja (o serviço ATV- no caixa); a recarga não lê preço", async () => {
     cenario.tabelas.variantes = [
-      { id: "va1", sku: "ATV-1718", ativa: true }, { id: "va2", sku: "ATV-1719", ativa: true },
-      { id: "vr1", sku: "REC-1718", ativa: true }, { id: "vx", sku: "ATV-9999", ativa: false }, { id: "vy", sku: "XATV-1718", ativa: true },
+      { id: "va1", sku: "ATV-1718", ativa: true, organizacao_id: "rede", produtos: { tipo: "ativacao", ativo: true } }, { id: "va2", sku: "ATV-1719", ativa: true, organizacao_id: "rede", produtos: { tipo: "ativacao", ativo: true } },
+      { id: "vr1", sku: "REC-1718", ativa: true, organizacao_id: "rede", produtos: { tipo: "recarga", ativo: true } }, { id: "vx", sku: "ATV-9999", ativa: false, organizacao_id: "rede", produtos: { tipo: "ativacao", ativo: true } }, { id: "vy", sku: "XATV-1718", ativa: true, organizacao_id: "rede", produtos: { tipo: "ativacao", ativo: true } },
     ];
     cenario.precos = { va1: 1_790, vr1: 2_000 };
     const assistente = elementos(await AtivarChip({ searchParams: Promise.resolve({}) } as never), "AssistenteDeAtivacao")[0];
@@ -619,6 +629,34 @@ describe("as abas dos formulários", () => {
     await expect(AtivarChip({ searchParams: Promise.resolve({}) } as never)).rejects.toThrow("falha: connect_formulario");
   });
 
+  it("a rede do turno determina plano, preço e habilitação até para Dono com duas redes", async () => {
+    cenario.vinculos = [{ papel:"dono", escopo:"organizacao", unidade_id:null }, { papel:"dono", escopo:"organizacao", unidade_id:null }];
+    cenario.tabelas.unidades!.push({id:"loja-outra", organizacao_id:"outra", status:"ativa"});
+    cenario.tabelas.connect_referencias!.push({organizacao_id:"outra",tipo:"plano",codigo:"1718",nome:"OUTRO-PLANO",uf:null,valor_centavos:9900,ativo:true});
+    cenario.tabelas.connect_habilitacoes = [
+      {organizacao_id:"rede",tipo:"ativacao",habilitada:false},{organizacao_id:"outra",tipo:"ativacao",habilitada:true},
+    ];
+    cenario.tabelas.variantes = [
+      {id:"va1",sku:"ATV-1718",ativa:true,organizacao_id:"rede",produtos:{tipo:"ativacao",ativo:true}},
+      {id:"outro",sku:"ATV-1718",ativa:true,organizacao_id:"outra",produtos:{tipo:"ativacao",ativo:true}},
+    ];
+    cenario.precos={va1:5490,outro:9900};
+    expect(await pagina(AtivarChip)).toContain("A ativação ainda não foi liberada nesta rede");
+    cenario.tabelas.connect_habilitacoes[0]!.habilitada=true;
+    const arvore=await AtivarChip({searchParams:Promise.resolve({})} as never);
+    const assistente=elementos(arvore,"AssistenteDeAtivacao")[0];
+    expect(assistente?.planos).toEqual([{codigo:"1718",nome:"10 GB",valor_centavos:2000,preco_da_ora_centavos:5490},{codigo:"1719",nome:"20 GB",valor_centavos:3000,preco_da_ora_centavos:null}]);
+    expect(cenario.rpc.filter(r=>r.nome==="precos_vigentes").every(r=>JSON.stringify(r.argumentos.p_variantes)===JSON.stringify(["va1"]))).toBe(true);
+    cenario.tabelas.unidades![0]!.status="inativa";
+    cenario.lidas=[]; cenario.rpc=[];
+    await expect(AtivarChip({searchParams:Promise.resolve({})} as never)).rejects.toThrow("falha: connect_formulario");
+    expect(cenario.lidas).toContain("unidades");
+    expect(cenario.lidas).not.toContain("variantes");
+    expect(cenario.lidas).not.toContain("connect_referencias");
+    expect(cenario.lidas).not.toContain("connect_habilitacoes");
+    expect(cenario.rpc).toEqual([]);
+  });
+
   it("Recarga: a linha, os planos e o pagamento; quem gere vê onde ficam as programadas", async () => {
     emOrdem(await pagina(Recarga, { erro: "linha" }), "Linha com DDD: 11 dígitos", "Recarga do plano", "Número da linha (com DDD)", "10 GB", "Solicitar recarga", "Bloqueio e atendimento");
     cenario.permissoes = new Set(VENDEDOR);
@@ -626,11 +664,11 @@ describe("as abas dos formulários", () => {
   });
 
   it("confere a recarga avulsa da unidade para cada modalidade sem iniciar cobrança ou recarga", async () => {
-    cenario.tabelas.unidades = [{id:"loja", organizacao_id:"rede"}];
+    cenario.tabelas.unidades = [{ id: "loja", organizacao_id: "rede", status: "ativa" }];
     cenario.tabelas.variantes = [
-      {id:"rec",sku:"REC-1718",ativa:true,organizacao_id:"rede"},
-      {id:"atv",sku:"ATV-1718",ativa:true,organizacao_id:"rede"},
-      {id:"outra",sku:"REC-1718",ativa:true,organizacao_id:"outra"},
+      { id: "rec", sku: "REC-1718", ativa: true, organizacao_id: "rede", produtos: { tipo: "recarga", ativo: true } },
+      { id: "atv", sku: "ATV-1718", ativa: true, organizacao_id: "rede", produtos: { tipo: "ativacao", ativo: true } },
+      { id: "outra", sku: "REC-1718", ativa: true, organizacao_id: "outra", produtos: { tipo: "recarga", ativo: true } },
     ];
     cenario.precos = {rec:1899, atv:999, outra:3499};
     for (const [modalidade, frase] of [["mensal","cobranças mensais"], ["anual_avista","pagamento único"], ["anual_renovavel","novo débito anual"]] as const) {
@@ -650,8 +688,8 @@ describe("as abas dos formulários", () => {
 
   it("Pix Automático mensal aparece com preço real, mas não cria pedido quando desligado",async()=>{
     vi.stubEnv("ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO","0");
-    cenario.tabelas.unidades=[{id:"loja",organizacao_id:"rede"}];
-    cenario.tabelas.variantes=[{id:"rec",sku:"REC-1718",ativa:true,organizacao_id:"rede"}];
+    cenario.tabelas.unidades=[{ id: "loja", organizacao_id: "rede", status: "ativa" }];
+    cenario.tabelas.variantes=[{ id: "rec", sku: "REC-1718", ativa: true, organizacao_id: "rede", produtos: { tipo: "recarga", ativo: true } }];
     cenario.precos={rec:5490};cenario.pixCotacao={valor_centavos:5490,habilitada:true};
     const t=await pagina(Recarga,{modalidade:"mensal",planoConsulta:"1718"});
     expect(t).toContain("54,90");expect(t).toContain("Pix Automático Asaas");expect(t).toContain("ainda não homologado");
@@ -665,7 +703,7 @@ describe("as abas dos formulários", () => {
     expect(falha).toContain("Não foi possível conferir a adesão");expect(falha).not.toContain("Solicitar autorização Pix Automático");
   });
   it("informa a condição da loja e mostra o formulário e o preço futuro só a quem pode definir", async () => {
-    cenario.tabelas.unidades = [{ id: "loja", organizacao_id: "rede" }];
+    cenario.tabelas.unidades = [{ id: "loja", organizacao_id: "rede", status: "ativa" }];
     cenario.condicao = { pode_definir: true, valor_centavos: 22750, inicio: "2026-11-01",
       fim: null, proximo_valor_centavos: 25000, proximo_inicio: "2027-01-01", proximo_fim: null };
     const t = await pagina(Recarga,{ modalidade: "anual_renovavel", planoConsulta: "1718" });
@@ -676,12 +714,12 @@ describe("as abas dos formulários", () => {
     expect(consulta).not.toContain("Salvar condição comercial");
   });
   it("consulta de modalidade diferencia dado inválido, falta de preço, falha e perfil sem acesso", async () => {
-    cenario.tabelas.unidades = [{id:"loja", organizacao_id:"rede"}];
+    cenario.tabelas.unidades = [{ id: "loja", organizacao_id: "rede", status: "ativa" }];
     expect(await pagina(Recarga,{modalidade:"constructor",planoConsulta:"1718"})).toContain("Selecione uma modalidade e um plano vigente");
     expect(await pagina(Recarga,{modalidade:"mensal",planoConsulta:"desconhecido"})).toContain("Selecione uma modalidade e um plano vigente");
     const consulta = {modalidade:"mensal", planoConsulta:"1718"};
     expect(await pagina(Recarga,consulta)).toContain("sem preço de balcão");
-    cenario.tabelas.variantes = [{id:"rec",sku:"REC-1718",ativa:true,organizacao_id:"rede"}];
+    cenario.tabelas.variantes = [{ id: "rec", sku: "REC-1718", ativa: true, organizacao_id: "rede", produtos: { tipo: "recarga", ativo: true } }];
     cenario.erroDaRpc = {code:"XX000"};
     expect(await pagina(Recarga,consulta)).toContain("Consulta indisponível");
     cenario.lidas = [];
@@ -694,7 +732,7 @@ describe("as abas dos formulários", () => {
     const t = await pagina(Portabilidade);
     emOrdem(t, "Trazer número de outra operadora", "A portabilidade ainda não foi liberada nesta rede", "Portabilidades", "(41) 98888-7777 → (41) 99999-7777", "Recusada");
     expect(contagens(await Portabilidade({ searchParams: Promise.resolve({}) } as never))).toEqual({ Todas: 1, Aguardando: 0, Confirmadas: 0, Falharam: 1 });
-    cenario.tabelas.connect_habilitacoes = [{ tipo: "portabilidade", habilitada: true }];
+    cenario.tabelas.connect_habilitacoes = [{ tipo: "portabilidade", habilitada: true, organizacao_id: "rede" }];
     emOrdem(await pagina(Portabilidade), "Operadora atual", "Operadora A (fictícia)", "Solicitar portabilidade");
   });
 
@@ -707,8 +745,17 @@ describe("as abas dos formulários", () => {
     expect(await pagina(Integracao)).toContain("A integração com a Nogle é do dono, dos gerentes e de quem cuida das integrações.");
   });
 
+  it("Integração conta todas as referências da rede atual, sem confundir a mesma referência de outra", async () => {
+    cenario.permissoes=new Set(["connect.gerir","integracoes.gerir"]);
+    cenario.tabelas.connect_referencias!.push(...Array.from({length:1200},(_,i)=>({organizacao_id:"rede",tipo:"cidade",codigo:`C-${i}`,nome:`Cidade ${i}`,uf:"PR",valor_centavos:null,ativo:true})));
+    cenario.tabelas.connect_referencias!.push({organizacao_id:"outra",tipo:"plano",codigo:"1718",nome:"OUTRO-PLANO",uf:null,valor_centavos:9900,ativo:true});
+    const t=await pagina(Integracao);
+    expect(t).toContain("Listas oficiais carregadas: 2 planos, 1 DDDs, 1201 cidades e 1 operadoras.");
+    expect(t).not.toContain("OUTRO-PLANO");
+  });
+
   it("T3f: o preço de venda da Ora de cada plano, ao lado do valor da Nogle; o Alterar só para quem altera preço", async () => {
-    cenario.tabelas.variantes = [{ id: "va1", sku: "ATV-1718", ativa: true }, { id: "va2", sku: "ATV-1719", ativa: true }];
+    cenario.tabelas.variantes = [{ id: "va1", sku: "ATV-1718", ativa: true, organizacao_id: "rede", produtos: { tipo: "ativacao", ativo: true } }, { id: "va2", sku: "ATV-1719", ativa: true, organizacao_id: "rede", produtos: { tipo: "ativacao", ativo: true } }];
     cenario.precos = { va1: 1_790 };
     const enderecos = (arvore: unknown) => {
       const achados: string[] = [];
@@ -731,7 +778,7 @@ describe("as abas dos formulários", () => {
     expect(enderecos(arvore)).toEqual(["/produtos/precos?variante=va1", "/produtos/precos?variante=va2"]);
     // Quem gere sem alterar preço vê os preços, sem o caminho para mudar; o plano sem o serviço no caixa fica sem preço.
     cenario.permissoes = new Set(["connect.gerir"]);
-    cenario.tabelas.variantes = [{ id: "va1", sku: "ATV-1718", ativa: true }];
+    cenario.tabelas.variantes = [{ id: "va1", sku: "ATV-1718", ativa: true, organizacao_id: "rede", produtos: { tipo: "ativacao", ativo: true } }];
     arvore = await Integracao({ searchParams: Promise.resolve({}) } as never);
     t = limpo(texto(arvore));
     emOrdem(t, "10 GB", "Ora R$ 17,90", "20 GB", "Ora: sem preço no caixa", "quem muda é quem altera preços");

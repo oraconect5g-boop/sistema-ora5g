@@ -157,7 +157,7 @@ describe("#101: a nota antiga só vai pelo WhatsApp com a identidade do destinat
     expect(envio?.erro).toMatch(/identidade do destinatário desta nota não está comprovada/);
   });
 
-  it("a gerência confere o PDF e confirma o cliente da venda; vai para a auditoria e o envio passa; o vendedor não confirma", async () => {
+  it("o Dono confirma o cliente, e só PDF com vínculo da chave atual entra na fila; o vendedor não confirma", async () => {
     const db = await bancoAntigo();
     const m = mundo(db);
     // A venda continua de Alfa: a nota é de Alfa, mas sem o destinatário guardado não há prova até a conferência.
@@ -178,6 +178,12 @@ describe("#101: a nota antiga só vai pelo WhatsApp com a identidade do destinat
 
     // As migrations seguintes (até a do WhatsApp, WHATS-b) entraram junto: a Alfa autoriza os avisos do serviço.
     await m.consentir(n.ana, n.alfa);
+    // A prova histórica do destinatário não comprova a chave do PDF anexado antes do snapshot.
+    expect(await m.tentar(n.ana,m.ENVIAR,[n.pedido,m.chave("envio")])).toMatchObject({codigo:"22023",mensagem:expect.stringContaining("PDF guardado não tem vínculo")});
+    expect(await m.envios(n.pedido)).toEqual([]);
+    const caminho=`${ids.organizacao}/${ids.lojaA}/${n.pedido}/00000000-0000-4000-a000-000000000002.pdf`;
+    await comoUsuario(db,n.dono,()=>db.query("insert into storage.objects(bucket_id,name,metadata) values('notas',$1,$2::jsonb)",[caminho,JSON.stringify({size:50000,mimetype:"application/pdf"})]),{criarSessao:false});
+    await m.valor(n.dono,"select public.notas_anexar_documento_na_chave($1,'pdf',$2,$3,null,(select chave_acesso from public.notas_pedidos where id=$1)) v",[n.pedido,caminho,"d".repeat(64)]);
     expect(await m.valor<string>(n.ana, m.ENVIAR, [n.pedido, m.chave("envio")])).toBeTruthy();
     expect(await m.envios(n.pedido)).toMatchObject([{ situacao: "na_fila", cliente_id: n.alfa }]);
   });

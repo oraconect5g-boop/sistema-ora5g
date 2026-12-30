@@ -88,7 +88,9 @@ async function diaDaRede() {
   // V2: duas capas com R$ 1,00 de desconto no item; dois pagamentos, uma venda só.
   const v2 = await novaVenda(ana);
   const itemV2 = await adicionar(ana, v2, cat.capa, null, 2);
-  expect(await valor<string>(ana, "select public.aplicar_desconto($1, 100) as v", [itemV2])).toBe("dentro_do_limite");
+  expect(await valor<string>(ana, "select public.aplicar_desconto($1, 100) as v", [itemV2])).toBe("precisa_aprovacao");
+  const pedidoDesconto = await valor<string>(ana, "select public.pedir_aprovacao($1, 'Desconto sintético') as v", [itemV2]);
+  expect(await valor(await naLoja(ids.dono, ids.lojaA), "select public.decidir_aprovacao($1, true, null) as v", [pedidoDesconto])).toBe(true);
   await concluir(ana, v2, [{ meio: "pix_picpay", valor: 5_700, comprovante: "123456" }, { meio: "dinheiro", valor: 10_000 }]);
   // V3: aparelho financiado na PayJoy, com entrada em dinheiro (a venda é o preço inteiro).
   const v3 = await novaVenda(ana);

@@ -16,6 +16,7 @@ const cenario = vi.hoisted(() => ({
   tabelas: {} as Record<string, Record<string, unknown>[]>,
   erros: {} as Record<string, { code: string }>,
   permissoes: new Set<string>(),
+  unidade: "",
   chamadas: [] as { nome: string; argumentos: Record<string, unknown> }[],
   respostas: {} as Record<string, { data: unknown; error: null | { code: string; message?: string } }>,
 }));
@@ -56,7 +57,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
     // VEL-b: as permissões vêm no molde da sessão, pela mesma regra do rpc simulado.
     molde: { permissoes: { has: (p: string) => Boolean(cenario.permissoes.has(p)) }, nome: null, vinculos: [], pendencias: { aprovacoes: 0, notas: 0 } },
     usuario: { id: EU },
-    situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: LOJA, unidade_nome: "Santa Cândida (teste)", turno_termina_em: "2026-11-14T23:00:00Z" },
+    situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: cenario.unidade, unidade_nome: "Santa Cândida (teste)", turno_termina_em: "2026-11-14T23:00:00Z" },
     supabase,
   }),
 }));
@@ -90,6 +91,7 @@ const envio = (situacao: string, extra: Linha = {}) => ({ id: ENVIO, numero: 1, 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   cenario.erros = {};
+  cenario.unidade=LOJA;
   cenario.chamadas = [];
   cenario.respostas = {};
   cenario.permissoes = new Set(["venda.registrar", "nota.solicitar", "nota.aprovar"]);
@@ -97,7 +99,7 @@ beforeEach(() => {
     vendas: [{ id: VENDA, numero: 51, situacao: "concluida", unidade_id: LOJA, vendedor_id: EU, cliente_nome: "Carla Cliente", cliente_id: CLIENTE, total_centavos: 7_900, subtotal_centavos: 7_900, desconto_centavos: 0, troco_centavos: 0, recebido_centavos: 7_900, a_receber_centavos: 0, devolvido_centavos: 0, concluida_em: "2026-11-14T13:00:00Z", cancelada_em: null, motivo_cancelamento: null }],
     venda_itens: [],
     notas_pedidos: [{ id: PEDIDO, venda_id: VENDA, tipo: "venda", situacao: "emitida", solicitado_por: EU, destinatario_nome: null, destinatario_mascarado: null, observacao: null, chave_acesso: "4".repeat(44), modelo: "65", serie: 1, numero_documento: 801, protocolo: "141260000123456", cliente_id: CLIENTE, cliente_origem: "pedido" }],
-    notas_documentos: [{ id: "doc1", pedido_id: PEDIDO, tipo: "pdf", caminho: `org/loja/${PEDIDO}/a.pdf`, bytes: 51_200, enviado_em: "2026-11-14T13:30:00Z" }],
+    notas_documentos: [{ id: "doc1", pedido_id: PEDIDO, tipo: "pdf", chave_acesso_no_vinculo: "4".repeat(44), caminho: `org/loja/${PEDIDO}/a.pdf`, bytes: 51_200, enviado_em: "2026-11-14T13:30:00Z" }],
     whatsapp_envios: [],
     unidades: [{ id: LOJA, nome: "Santa Cândida (teste)", cnpj: null }],
     perfis_usuario: [{ id: EU, nome: "Vendedora Teste" }],
@@ -110,6 +112,23 @@ describe("documentos e envio da nota na tela da venda (L10a, K1c)", () => {
     const t = await tela();
     for (const trecho of ["Documentos da nota", "PDF (DANFE)", "50 KB", "protocolo 141260000123456", "Envio ao cliente pelo WhatsApp",
       "ainda não está: falta a habilitação na Meta", "Enviar a nota pelo WhatsApp", "Guardar documento"]) expect(t).toContain(trecho);
+  });
+
+  it("Dono de outra loja do turno mantém leitura histórica sem formulário de guardar",async()=>{
+    cenario.permissoes.add("venda.ver_todas");
+    cenario.unidade="00000000-0000-4000-8000-0000000000dd";
+    const t=await tela();
+    expect(t).toContain("PDF (DANFE)");
+    expect(t).toContain("Selecione a loja desta venda");
+    expect(t).not.toContain("Guardar documento");
+  });
+
+  it("PDF legado ou de outra chave continua legível mas não oferece enviar",async()=>{
+    for(const snapshot of [null,"3".repeat(44)]){
+      cenario.tabelas.notas_documentos![0]!.chave_acesso_no_vinculo=snapshot;
+      const t=await tela();expect(t).toContain("PDF (DANFE)");expect(t).toContain("Histórico, vínculo com a chave atual não comprovado");
+      expect(t).not.toContain("Enviar a nota pelo WhatsApp");
+    }
   });
 
   it("na fila não oferece outro envio; desconhecido pede a conferência de quem aprova; terminado oferece o reenvio com motivo", async () => {
@@ -135,7 +154,7 @@ describe("documentos e envio da nota na tela da venda (L10a, K1c)", () => {
     cenario.tabelas.vendas = [{ ...cenario.tabelas.vendas![0], cliente_id: null }];
     expect(await tela()).toContain("Para enviar pelo WhatsApp, a nota precisa ter sido pedida com o cliente da rede ligado à venda.");
     // INTEG-a (#88): o cliente da venda trocado depois do pedido da nota: sem o botão, com o motivo.
-    cenario.tabelas.notas_documentos = [{ id: "doc1", pedido_id: PEDIDO, tipo: "pdf", caminho: `org/loja/${PEDIDO}/a.pdf`, bytes: 51_200, enviado_em: "2026-11-14T13:30:00Z" }];
+    cenario.tabelas.notas_documentos = [{ id: "doc1", pedido_id: PEDIDO, tipo: "pdf", chave_acesso_no_vinculo: "4".repeat(44), caminho: `org/loja/${PEDIDO}/a.pdf`, bytes: 51_200, enviado_em: "2026-11-14T13:30:00Z" }];
     cenario.tabelas.vendas = [{ ...cenario.tabelas.vendas![0], cliente_id: "00000000-0000-4000-8000-0000000000b9" }];
     const trocado = await tela();
     expect(trocado).toContain("O cliente da venda mudou depois do pedido da nota");

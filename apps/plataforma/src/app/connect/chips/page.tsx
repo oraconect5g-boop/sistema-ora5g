@@ -15,6 +15,8 @@ import {
   MAXIMO_DAS_DIVERGENCIAS, NOME_DO_TIPO, NOMES_DOS_TIPOS_DE_TRANSFERENCIA, separarPdvs, SITUACOES_DA_TRANSFERENCIA, situacaoDaLeitura, somar,
   type ChipDaTela, type DivergenciaDaTela, type LeituraDaTela, type PdvDaTela, type TipoDeTransferencia, type TransferenciaDaTela,
 } from "../../../lib/connect/chips";
+import { lerEscopoConnect } from "../../../lib/connect/escopo";
+import { lerEmPaginas } from "../../../lib/leitura-completa";
 import { agora, numero } from "../../../lib/formato";
 import { textoDoParametro, type ValorDeParametro } from "../../../lib/parametros";
 import { cancelarTransferencia, ligarPdv, pedirTransferencia } from "./acoes";
@@ -51,29 +53,50 @@ export default async function ChipsDaNogle({ searchParams }: { searchParams: Pro
     return <MoldeReal sessao={sessao} largura={LARGURA_DA_CONNECT}><CabecalhoConnect sessao={sessao} aba="chips" /><Aviso tom="aviso" className="mt-4">O estoque de chips da Nogle é de quem opera ou gere a Ora Connect.</Aviso></MoldeReal>;
   }
   const { supabase } = sessao;
+  const escopo = await lerEscopoConnect(sessao);
+  if (!escopo) throw new FalhaDoServico("connect_pdvs");
   const gereARede = permite(sessao, "connect.gerir");
   const [pdvsLidos, leiturasLidas, lojasLidas, transferenciasLidas, divergenciasLidas] = await Promise.all([
-    supabase.from("connect_pdvs").select("pdv_id, nome, cidade, uf, estoque_minimo, unidade_id, ativo, estoque_lido_em, fisicos, esims").order("nome").limit(500),
-    supabase.from("connect_leituras_nogle").select("numero, lida_em, pdvs, pdvs_lidos, mvno_fisicos, mvno_esims, falhas").order("lida_em", { ascending: false }).limit(48),
-    supabase.from("unidades").select("id, nome, tipo").order("nome").limit(300),
+    lerEmPaginas((de, ate) => supabase.from("connect_pdvs").select("organizacao_id, pdv_id, nome, cidade, uf, estoque_minimo, unidade_id, ativo, estoque_lido_em, fisicos, esims").eq("organizacao_id", escopo.organizacao).order("nome").order("pdv_id").range(de, ate), 5_000),
+    supabase.from("connect_leituras_nogle").select("numero, lida_em, pdvs, pdvs_lidos, mvno_fisicos, mvno_esims, falhas").eq("organizacao_id", escopo.organizacao).order("lida_em", { ascending: false }).order("numero", { ascending: false }).limit(48),
+    lerEmPaginas((de, ate) => supabase.from("unidades").select("id, nome, tipo, status, organizacao_id").eq("organizacao_id", escopo.organizacao).order("nome").order("id").range(de, ate), 5_000),
     // CONNECT-e: os pedidos de transferência (a RLS mostra ao dono e ao administrador).
     supabase.from("connect_transferencias_chips")
-      .select("id, numero, tipo, pdv_id, iccid, iccid_final, quantidade, motivo, situacao, pedida_em, concluida_em, mensagem, resultado")
-      .order("pedida_em", { ascending: false }).limit(20),
+      .select("id, organizacao_id, numero, tipo, pdv_id, iccid, iccid_final, quantidade, motivo, situacao, pedida_em, concluida_em, mensagem, resultado")
+      .order("pedida_em", { ascending: false }).order("id").limit(20),
     // CONNECT-f: os chips para conferir, só para quem gere a Ora Connect na rede (o banco confere de novo).
     gereARede ? supabase.rpc("connect_chips_divergentes") : Promise.resolve({ data: [] as DivergenciaDaTela[], error: null }),
   ]);
-  if (pdvsLidos.error) throw new FalhaDoServico("connect_pdvs");
+  if (!pdvsLidos.ok || pdvsLidos.mais || pdvsLidos.linhas.some(p => p.organizacao_id !== escopo.organizacao) || new Set(pdvsLidos.linhas.map(p => p.pdv_id)).size !== pdvsLidos.linhas.length) throw new FalhaDoServico("connect_pdvs");
   if (leiturasLidas.error) throw new FalhaDoServico("connect_leituras_nogle");
-  if (lojasLidas.error) throw new FalhaDoServico("unidades");
+  if (!lojasLidas.ok || lojasLidas.mais || lojasLidas.linhas.some(l => l.organizacao_id !== escopo.organizacao) || new Set(lojasLidas.linhas.map(l => l.id)).size !== lojasLidas.linhas.length) throw new FalhaDoServico("unidades");
   if (transferenciasLidas.error) throw new FalhaDoServico("connect_transferencias_chips");
   if (divergenciasLidas.error) throw new FalhaDoServico("connect_chips_divergentes");
   const divergencias = (divergenciasLidas.data ?? []) as DivergenciaDaTela[];
-  const transferencias = transferenciasLidas.data as unknown as TransferenciaDaTela[];
-  const pdvs = pdvsLidos.data as unknown as PdvDaTela[];
+  const transferencias = transferenciasLidas.data as unknown as (TransferenciaDaTela & { organizacao_id: string })[];
+  const pdvs = pdvsLidos.linhas as unknown as PdvDaTela[];
   const leituras = leiturasLidas.data as unknown as LeituraDaTela[];
-  const lojas = lojasLidas.data as { id: string; nome: string; tipo: string }[];
-  const nomeDaLoja = (id: string) => lojas.find((l) => l.id === id)?.nome;
+  const lojas = lojasLidas.linhas;
+  const nomesDeLojas = new Map(lojas.map(l => [l.id,l.nome]));
+  const nomeDaLoja = (id: string) => nomesDeLojas.get(id);
+  // O histórico de transferências continua tendo o alcance autorizado da RLS. Os nomes de outra rede
+  // são buscados pelo par organização/PDV do próprio registro, não pelo seletor do turno.
+  const nomesHistoricos = new Map<string, string>();
+  for (const org of new Set(transferencias.map(t => t.organizacao_id).filter(o => o !== escopo.organizacao))) {
+    if (!org) throw new FalhaDoServico("connect_transferencias_chips");
+    const ids = [...new Set(transferencias.filter(t => t.organizacao_id === org).map(t => t.pdv_id))];
+    const r = await supabase.from("connect_pdvs").select("organizacao_id, pdv_id, nome").eq("organizacao_id", org).in("pdv_id", ids);
+    if (r.error || !r.data || r.data.some(p => p.organizacao_id !== org || !ids.includes(p.pdv_id)) || new Set(r.data.map(p => p.pdv_id)).size !== r.data.length) throw new FalhaDoServico("connect_pdvs");
+    for (const p of r.data) nomesHistoricos.set(`${org}:${p.pdv_id}`, p.nome);
+  }
+  // As divergências vêm de uma RPC de todas as redes que o Dono gere; nomes pelo ID absoluto da unidade.
+  const outrasLojas = [...new Set(divergencias.map(d => d.unidade_id).filter(id => !nomesDeLojas.has(id)))];
+  for (let i=0;i<outrasLojas.length;i+=100) {
+    const ids=outrasLojas.slice(i,i+100);
+    const r=await supabase.from("unidades").select("id, nome").in("id",ids);
+    if(r.error||!r.data||r.data.some(u=>!ids.includes(u.id))) throw new FalhaDoServico("unidades");
+    for(const u of r.data) nomesDeLojas.set(u.id,u.nome);
+  }
   const { comLoja, outros } = separarPdvs(pdvs, nomeDaLoja);
   const comLojaAtivos = () => comLoja.filter((p) => p.ativo);
   const ultima = leituras[0];
@@ -83,10 +106,10 @@ export default async function ChipsDaNogle({ searchParams }: { searchParams: Pro
 
   // A parte aberta: um PDV (?pdv=), o estoque geral da MVNO (?pdv=mvno) ou, com um PDV só à vista, ele.
   const pedido = textoDoParametro(parametros.pdv);
-  const aberto: PdvDaTela | "mvno" | undefined = pedido === "mvno" && mvno ? "mvno" : pdvs.find((p) => String(p.pdv_id) === pedido) ?? (pdvs.length === 1 ? pdvs[0] : undefined);
+  const aberto: PdvDaTela | "mvno" | undefined = pedido === "mvno" && mvno ? "mvno" : pdvs.find((p) => String(p.pdv_id) === pedido) ?? (!pedido && pdvs.length === 1 ? pdvs[0] : undefined);
   let lista: ChipDaTela[] = [];
   if (aberto) {
-    const consulta = supabase.from("connect_chips_nogle").select("iccid, pdv_id, tipo, repassado_em, lido_em").order("tipo").order("iccid").limit(LIMITE_DA_LISTA);
+    const consulta = supabase.from("connect_chips_nogle").select("iccid, pdv_id, tipo, repassado_em, lido_em").eq("organizacao_id", escopo.organizacao).order("tipo").order("iccid").limit(LIMITE_DA_LISTA);
     const r = aberto === "mvno" ? await consulta.is("pdv_id", null) : await consulta.eq("pdv_id", aberto.pdv_id);
     if (r.error) throw new FalhaDoServico("connect_chips_nogle");
     lista = r.data as unknown as ChipDaTela[];
@@ -97,7 +120,7 @@ export default async function ChipsDaNogle({ searchParams }: { searchParams: Pro
   const busca = buscaDeIccid(textoDoParametro(parametros.iccid));
   let achados: ChipDaTela[] = [];
   if (busca) {
-    const r = await supabase.from("connect_chips_nogle").select("iccid, pdv_id, tipo, repassado_em, lido_em").like("iccid", `%${busca}`).order("iccid").limit(20);
+    const r = await supabase.from("connect_chips_nogle").select("iccid, pdv_id, tipo, repassado_em, lido_em").eq("organizacao_id", escopo.organizacao).like("iccid", `%${busca}`).order("iccid").limit(20);
     if (r.error) throw new FalhaDoServico("connect_chips_nogle");
     achados = r.data as unknown as ChipDaTela[];
   }
@@ -199,7 +222,7 @@ export default async function ChipsDaNogle({ searchParams }: { searchParams: Pro
 
       {gereARede && ultima && comLoja.length > 0 && (
         <Cartao className="mt-4" id="conferir" titulo="Chips para conferir" icone={TriangleAlert}
-          subtitulo="Disponíveis no estoque de uma loja e fora do PDV dela na Nogle: vendidos ou ativados por fora, ou levados para outro PDV">
+          subtitulo="Das redes que você pode gerir: disponíveis no estoque de uma loja e fora do PDV dela na Nogle: vendidos ou ativados por fora, ou levados para outro PDV">
           {divergencias.length === 0 ? (
             <p className="text-sm text-suave">Nenhum na última leitura: cada chip disponível nas lojas ligadas está no PDV delas na Nogle.</p>
           ) : (
@@ -253,10 +276,13 @@ export default async function ChipsDaNogle({ searchParams }: { searchParams: Pro
           {aberto !== "mvno" && liga && (
             <form action={ligarPdv} className="mt-4 flex flex-wrap items-end gap-2 border-t border-borda pt-4">
               <input type="hidden" name="pdv" value={aberto.pdv_id} />
+              <input type="hidden" name="unidade_do_turno" value={escopo.unidade} />
               <label className="min-w-0 flex-1 text-sm font-medium">Loja ligada a este PDV
                 <select name="unidade" defaultValue={aberto.unidade_id ?? ""} className={campo}>
                   <option value="">Nenhuma (PDV de fora)</option>
-                  {lojas.filter((l) => l.tipo === "loja_fisica").map((l) => <option key={l.id} value={l.id}>{l.nome}</option>)}
+                  {aberto.unidade_id && !lojas.some(l => l.id === aberto.unidade_id && l.tipo === "loja_fisica" && l.status === "ativa" && aberto.ativo) &&
+                    <option value={aberto.unidade_id} disabled>{nomeDaLoja(aberto.unidade_id) ?? "Loja vinculada"} (vínculo atual; só desligar)</option>}
+                  {lojas.filter(l => aberto.ativo && l.tipo === "loja_fisica" && l.status === "ativa").map(l => <option key={l.id} value={l.id}>{l.nome}</option>)}
                 </select>
               </label>
               <Botao type="submit" variante="secundario">Salvar a ligação</Botao>
@@ -274,6 +300,7 @@ export default async function ChipsDaNogle({ searchParams }: { searchParams: Pro
           </p>
           <form action={pedirTransferencia} className="mt-3 grid gap-3 sm:grid-cols-2">
             <input type="hidden" name="chave" value={randomUUID()} />
+            <input type="hidden" name="unidade_do_turno" value={escopo.unidade} />
             <label className="text-sm font-medium">O que transferir
               <select name="tipo" defaultValue="esim" className={campo}>
                 {(Object.keys(NOMES_DOS_TIPOS_DE_TRANSFERENCIA) as TipoDeTransferencia[]).map((tipo) => (
@@ -305,7 +332,7 @@ export default async function ChipsDaNogle({ searchParams }: { searchParams: Pro
       )}
 
       {transferencias.length > 0 && (
-        <Cartao className="mt-4" titulo="Transferências pedidas" subtitulo="As 20 mais recentes, com o que a Nogle respondeu e o que chegou no PDV">
+        <Cartao className="mt-4" titulo="Transferências pedidas" subtitulo="As 20 mais recentes das redes autorizadas, com o que a Nogle respondeu e o que chegou no PDV">
           <ul className="divide-y divide-borda text-sm" aria-label="Transferências">
             {transferencias.map((tr) => {
               const s = SITUACOES_DA_TRANSFERENCIA[tr.situacao] ?? { rotulo: tr.situacao, tom: "neutro" as const };
@@ -316,7 +343,7 @@ export default async function ChipsDaNogle({ searchParams }: { searchParams: Pro
                   <p className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{`Nº ${tr.numero}`}</span>
                     <Selo tom={s.tom}>{s.rotulo}</Selo>
-                    <span>{`${tr.quantidade} × ${nome.split(" (")[0]} → ${nomeDoDestino(tr.pdv_id)}`}</span>
+                    <span>{`${tr.quantidade} × ${nome.split(" (")[0]} → ${tr.organizacao_id === escopo.organizacao ? nomeDoDestino(tr.pdv_id) : `${nomesHistoricos.get(`${tr.organizacao_id}:${tr.pdv_id}`) ?? "PDV"} (PDV ${tr.pdv_id}, outra rede)`}`}</span>
                   </p>
                   <p className="mt-1 text-xs text-suave">
                     {`Pedida ${quando(tr.pedida_em)}${tr.iccid ? ` · ICCID ${iccidEmBlocos(tr.iccid)}${tr.iccid_final ? ` até ${iccidEmBlocos(tr.iccid_final)}` : ""}` : ""}${tr.motivo ? ` · ${tr.motivo}` : ""}`}

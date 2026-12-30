@@ -32,6 +32,14 @@
     "versao_final": "20261229171000",
     "prova": "Agente de release confirmou ledger 247 e os tres IDs, catalogo de 14 funcoes, 6 tabelas, 90 colunas, 78 constraints, 42 indices, 2 policies, 11 triggers, 8 permissoes e ACL padrao sem divergencia contra ensaio da main. MD5 dos arquivos Git exatos; nao afirma igualdade byte a byte dos statements do ledger, autoria ou data individual de aplicacao. Registro de reconciliacao nao comprova publicacao do dominio."
   },
+  "reconciliacao_20261229_250": {
+    "conferida_em": "2026-12-29",
+    "registrado_em": "2026-12-29T22:51:57Z",
+    "commit_de_referencia": "b705b1b2b58fc7c0288f505e88cf0941c0f8da63",
+    "versao_inicial": "20261229172000",
+    "versao_final": "20261229174000",
+    "prova": "Integracao Supabase do PR161 confirmada pelo agente de release (tres IDs e quatro rotinas conferidas); consulta SELECT do ledger reafirmou 250 migrations, ultima 20261229174000 e nomes dos tres IDs. MD5 dos arquivos Git exatos; nao afirma igualdade byte a byte dos statements do ledger, autoria ou data individual de aplicacao. Registro de reconciliacao nao comprova publicacao do dominio."
+  },
   "migrations": [
     { "versao": "20261107140352", "nome": "fundacao_acesso", "md5": "a8f160b848c860269fed9b3dced6aae5", "aplicada_em": "2026-11-07" },
     { "versao": "20261107140448", "nome": "indices_chaves_estrangeiras", "md5": "04fa57c5f31bc5cb8beb99ebfac7297e", "aplicada_em": "2026-11-07" },
@@ -279,6 +287,9 @@
     { "versao": "20261229142000", "nome": "pix_maquininha_somente_mercado_pago", "md5": "26e33391b140903f3e150d2a2d4bf7ab", "aplicada_em": null, "conferida_em": "2026-12-29" },
     { "versao": "20261229143000", "nome": "vitrine_consulta_locacao", "md5": "224b2d72583463455ea35a501a1d496e", "aplicada_em": null, "conferida_em": "2026-12-29" },
     { "versao": "20261229170000", "nome": "codigo_de_barras_da_embalagem", "md5": "107ee7814f9d84417a2e112f803c776a", "aplicada_em": null, "conferida_em": "2026-12-29" },
-    { "versao": "20261229171000", "nome": "locacao_credito_decisao_humana", "md5": "b3e3a3a3a54e3f93ec92325bdec51e14", "aplicada_em": null, "conferida_em": "2026-12-29" }
+    { "versao": "20261229171000", "nome": "locacao_credito_decisao_humana", "md5": "b3e3a3a3a54e3f93ec92325bdec51e14", "aplicada_em": null, "conferida_em": "2026-12-29" },
+    { "versao": "20261229172000", "nome": "locacao_solicitacao_privada", "md5": "1d880a6370c7e4624eb3a517f7c808f0", "aplicada_em": null, "conferida_em": "2026-12-29" },
+    { "versao": "20261229173000", "nome": "transferencia_leitura_temporaria", "md5": "5e76b4ec9f21bde78f98f3b638ac1b63", "aplicada_em": null, "conferida_em": "2026-12-29" },
+    { "versao": "20261229174000", "nome": "locacao_lista_credito", "md5": "9a3f382c4c793d95fee9cb40224c6227", "aplicada_em": null, "conferida_em": "2026-12-29" }
   ]
 }

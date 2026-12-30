@@ -34,14 +34,14 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
   const [proxima, setProxima] = useState(1);
   const opcaoDe = (meio: string) => opcoes.find((o) => o.meio === meio);
   const temFinanceira = linhas.some((l) => opcaoDe(l.meio)?.financeira);
-  const resumo = resumoDosPagamentos(total, linhas, opcoes);
   const jaPago = pagoPeloSite + pagoNoPix + pagoNoCartao;
+  const resumo = resumoDosPagamentos(total, linhas, opcoes, jaPago);
 
   function acrescentar(opcao: OpcaoDeMeio) {
     const valor = valorSugerido(opcao, total, valorDosCelulares, linhas, opcoes);
     setLinhas([...linhas, {
       chave: proxima, meio: opcao.meio, valor: valor > 0 ? textoDosCentavos(valor) : "",
-      parcelas: opcao.maximoDeParcelas !== null && !opcao.financeira ? "1" : "", comprovante: "", provedor: opcao.meio === "pix_maquininha" ? "mercado_pago" : PROVEDOR_PADRAO, terminal: "", entrada: false,
+      parcelas: opcao.maximoDeParcelas !== null && !opcao.financeira ? "1" : "", comprovante: "", provedor: PROVEDOR_PADRAO, terminal: "", entrada: false,
     }]);
     setProxima(proxima + 1);
     setEscolhendo(false);
@@ -82,9 +82,9 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
         const modalidade = l.meio === "credito_manual" ? "credito" : l.meio === "debito_manual" ? "debito" : null;
         const pixTerminal = l.meio === "pix_maquininha";
         const manual = modalidade !== null || pixTerminal;
-        const provedor = pixTerminal ? "mercado_pago" : modalidade ? l.provedor : opcao.provedor ?? undefined;
+        const provedor = manual ? l.provedor : opcao.provedor ?? undefined;
         const doProvedor = provedor ? terminais.filter((t) => t.provedor === provedor) : [];
-        const meioReal = pixTerminal ? PIX_POR_PROVEDOR.mercado_pago : modalidade ? CARTAO_POR_PROVEDOR[l.provedor] : l.meio;
+        const meioReal = pixTerminal ? (l.provedor === "mercado_pago" ? PIX_POR_PROVEDOR.mercado_pago : "pix_maquininha_indeterminado") : modalidade ? (l.provedor === "indeterminada" ? "cartao_indeterminado" : CARTAO_POR_PROVEDOR[l.provedor]) : l.meio;
         const politica = modalidade ? politicaDoCartao(provedor, modalidade, l.bandeira) : null;
         const maximo = politica?.maximo ?? opcao.maximoDeParcelas;
         const juros = politica?.jurosApartirDe != null && Number(l.parcelas) >= politica.jurosApartirDe;
@@ -101,10 +101,11 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
                 aria-invalid={l.valor !== "" && valorLido === null} className={campo} />
             </label>
             {manual && (
-              <label className="text-xs font-medium">Maquininha
-                <select aria-label="Maquininha" value={provedor} onChange={(e) => ehProvedorManual(e.target.value) && mudar(l.chave, {
+              <label className="text-xs font-medium">Origem (se conhecida)
+                <select aria-label="Origem (se conhecida)" value={provedor} onChange={(e) => (ehProvedorManual(e.target.value) || e.target.value === "indeterminada") && mudar(l.chave, {
                   provedor: e.target.value, terminal: "", ...(modalidade ? { bandeira: undefined, parcelas: "1", totalNaMaquininha: "" } : {}),
                 })} className={campo}>
+                  <option value="indeterminada">Origem não identificada</option>
                   {provedoresDaForma(pixTerminal).map((p) => <option key={p} value={p}>{PROVEDORES_MANUAIS[p]}</option>)}
                 </select>
               </label>
@@ -118,11 +119,11 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
               </label>
             )}
             {modalidade && (
-              <label className="text-xs font-medium">Bandeira
-                <select name={`pagamento_${n}_bandeira_cartao`} required value={l.bandeira ?? ""} onChange={(e) => mudar(l.chave, {
+              <label className="text-xs font-medium">Bandeira (opcional)
+                <select name={`pagamento_${n}_bandeira_cartao`} value={l.bandeira ?? ""} onChange={(e) => mudar(l.chave, {
                   bandeira: ehBandeira(e.target.value) ? e.target.value : undefined, parcelas: "1", totalNaMaquininha: "",
                 })} className={campo}>
-                  <option value="">Escolha a bandeira</option>
+                  <option value="">Não informar</option>
                   {Object.entries(BANDEIRAS).filter(([b]) => b !== "simp" || (provedor === "mercado_pago" && modalidade === "credito"))
                     .map(([b, nome]) => <option key={b} value={b}>{nome}</option>)}
                 </select>
@@ -150,8 +151,8 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
               </label>
             )}
             {(opcao.comprovante || opcao.financeira) && (
-              <label className="text-xs font-medium">{l.meio === "vale_troca" ? "Nº do vale" : opcao.financeira ? "Nº do contrato (opcional)" : manual ? "NSU ou código do comprovante" : "Comprovante (código do Pix)"}
-                <input name={`pagamento_${n}_comprovante`} autoComplete="off" minLength={manual ? 4 : undefined} maxLength={60} required={opcao.comprovante} value={l.comprovante}
+              <label className="text-xs font-medium">{l.meio === "vale_troca" ? "Nº do vale" : opcao.financeira ? "Nº do contrato (opcional)" : manual ? "NSU ou código do comprovante (opcional)" : "Comprovante (código do Pix)"}
+                <input name={`pagamento_${n}_comprovante`} autoComplete="off" minLength={manual ? 4 : undefined} maxLength={60} required={opcao.comprovante && !manual} value={l.comprovante}
                   onChange={(e) => mudar(l.chave, { comprovante: e.target.value })} className={campo} />
               </label>
             )}
@@ -184,11 +185,13 @@ export function FormasDePagamento({ total, valorDosCelulares, opcoes, terminais,
       ))}
       <dl className="numeros grid grid-cols-2 gap-1 text-sm" aria-live="polite">
         <dt>{jaPago > 0 ? "A cobrar além do já pago" : "Total da venda"}</dt><dd className="text-right">{brl(total)}</dd>
+        {resumo.limiteExcedido ? <><dt className="font-semibold text-perigo">Limite técnico excedido</dt><dd role="alert" className="text-right text-perigo">Confira os valores e juros.</dd></> : <>
         <dt>Lançado</dt><dd className="text-right">{brl(resumo.lancado)}</dd>
         {resumo.falta > 0 && <><dt className="font-semibold text-aviso">Falta</dt><dd className="text-right font-semibold text-aviso">{brl(resumo.falta)}</dd></>}
         {resumo.troco > 0 && <><dt>Troco (do dinheiro)</dt><dd className="text-right">{brl(resumo.troco)}</dd></>}
         {resumo.sobraSemTroco > 0 && <><dt className="font-semibold text-perigo">Passou do total sem dinheiro para troco</dt><dd className="text-right font-semibold text-perigo">{brl(resumo.sobraSemTroco)}</dd></>}
         {resumo.financiado > valorDosCelulares && <><dt className="font-semibold text-perigo">Financiado acima do celular</dt><dd className="text-right font-semibold text-perigo">{brl(resumo.financiado - valorDosCelulares)}</dd></>}
+        </>}
       </dl>
     </div>
   );

@@ -6370,6 +6370,7 @@ export type Database = {
         Row: {
           bytes: number
           caminho: string
+          chave_acesso_no_vinculo: string | null
           enviado_em: string
           enviado_por: string
           id: string
@@ -6384,6 +6385,7 @@ export type Database = {
         Insert: {
           bytes: number
           caminho: string
+          chave_acesso_no_vinculo?: string | null
           enviado_em?: string
           enviado_por: string
           id?: string
@@ -6397,6 +6399,7 @@ export type Database = {
         Update: {
           bytes?: number
           caminho?: string
+          chave_acesso_no_vinculo?: string | null
           enviado_em?: string
           enviado_por?: string
           id?: string
@@ -8844,6 +8847,7 @@ export type Database = {
           organizacao_id: string
           os_id: string | null
           preco_id: string | null
+          preco_tabela_centavos: number | null
           preco_unitario_centavos: number
           quantidade: number
           reserva_id: string | null
@@ -8862,6 +8866,7 @@ export type Database = {
           organizacao_id: string
           os_id?: string | null
           preco_id?: string | null
+          preco_tabela_centavos?: number | null
           preco_unitario_centavos: number
           quantidade: number
           reserva_id?: string | null
@@ -8879,6 +8884,7 @@ export type Database = {
           organizacao_id?: string
           os_id?: string | null
           preco_id?: string | null
+          preco_tabela_centavos?: number | null
           preco_unitario_centavos?: number
           quantidade?: number
           reserva_id?: string | null
@@ -10223,6 +10229,10 @@ export type Database = {
         Args: { p_pdv: number; p_unidade?: string }
         Returns: Json
       }
+      connect_ligar_pdv_no_turno: {
+        Args: { p_pdv: number; p_unidade_esperada: string; p_unidade?: string }
+        Returns: Json
+      }
       connect_painel: {
         Args: {
           p_fim: string
@@ -10280,6 +10290,19 @@ export type Database = {
           p_pdv: number
           p_quantidade?: number
           p_tipo: string
+        }
+        Returns: Json
+      }
+      connect_transferir_chips_no_turno: {
+        Args: {
+          p_chave: string
+          p_iccid?: string
+          p_iccid_final?: string
+          p_motivo?: string
+          p_pdv: number
+          p_quantidade?: number
+          p_tipo: string
+          p_unidade_esperada: string
         }
         Returns: Json
       }
@@ -10524,6 +10547,10 @@ export type Database = {
       decidir_aprovacao: {
         Args: { p_aprovacao: string; p_aprovar: boolean; p_observacao: string }
         Returns: boolean
+      }
+      definir_preco_do_item: {
+        Args: { p_item: string; p_preco: number }
+        Returns: number
       }
       devolucao_estorno_conferido: {
         Args: { p_consulta: Json; p_devolucao: string }
@@ -11651,6 +11678,17 @@ export type Database = {
         }
         Returns: string
       }
+      notas_anexar_documento_na_chave: {
+        Args: {
+          p_caminho: string
+          p_chave_esperada: string
+          p_pedido: string
+          p_protocolo: string
+          p_sha256: string
+          p_tipo: string
+        }
+        Returns: string
+      }
       notas_cancelar: {
         Args: { p_motivo: string; p_pedido: string }
         Returns: boolean
@@ -11756,6 +11794,8 @@ export type Database = {
         Args: { p_observacao: string; p_os: string }
         Returns: boolean
       }
+      os_cobranca_entrega: { Args: { p_os: string }; Returns: Json };
+      os_minuta_whatsapp: { Args: { p_os: string; p_aviso: string; p_unidade_esperada: string; p_orcamento_esperado?: string; p_servico_esperado?: string }; Returns: Json };
       os_contato_whatsapp: {
         Args: { p_aviso: string; p_os: string }
         Returns: string
@@ -11824,6 +11864,7 @@ export type Database = {
         Args: { p_limite?: number }
         Returns: Json
       }
+      pagamento_origem_associar: { Args: { p_pagamento: string; p_provedor: string; p_referencia: string }; Returns: boolean };
       pagamento_conciliar: {
         Args: {
           p_liquidado_em: string

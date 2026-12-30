@@ -13,6 +13,7 @@ export const ERROS_DAS_NOTAS = {
   ja_emitida: "Esta nota já foi emitida (ou o pedido foi cancelado): os dados do destinatário saem do sistema depois da emissão.",
   documento_tipo: "Envie o PDF (DANFE) ou o XML da nota, do jeito que o emissor entregou.",
   documento_grande: "Arquivo maior que 5 MB: envie o PDF ou o XML da nota, sem outros arquivos junto.",
+  documento_chave_mudou: "A chave da nota mudou durante o envio. Reabra a venda e confira o documento correto; nada foi vinculado.",
   documento_outra_nota: "Este XML não é desta nota: a chave de acesso dentro dele é outra.",
   documento_valor: "O valor total deste XML (vNF) é diferente do total da venda: o arquivo não foi guardado. Confira a nota no emissor.",
   documento_finalidade: "A finalidade deste XML de NF-e (finNFe) falta, é inválida ou aparece mais de uma vez: o arquivo não foi guardado. Baixe de novo o XML no emissor.",
@@ -21,6 +22,8 @@ export const ERROS_DAS_NOTAS = {
   protocolo: "Protocolo de autorização inválido: são 15 dígitos.",
   protocolo_outro: "O protocolo digitado é diferente do que está no XML (ou do já registrado nesta nota): confira.",
   whatsapp_nao_emitida: "Só a nota emitida vai ao cliente pelo WhatsApp.",
+  whatsapp_pdf_chave: "O PDF guardado não tem vínculo comprovado com a chave atual da nota. Confira e guarde o documento correto.",
+  chave_envio_em_andamento: "Há envio da nota em andamento ou com resultado desconhecido. Confira o envio antes de corrigir a chave.",
   whatsapp_sem_pdf: "Guarde o PDF da nota antes de enviar pelo WhatsApp.",
   whatsapp_sem_cliente: "A nota foi pedida sem o cliente da rede na venda: o envio pelo WhatsApp vale só para a nota pedida com o cliente ligado.",
   // INTEG-a (#88): o cliente da venda mudou depois do pedido da nota.
@@ -66,6 +69,9 @@ const DO_BANCO: Record<string, ErroDasNotas> = {
 };
 export function erroDasNotas(erro: { code?: string; message?: string } | null | undefined): ErroDasNotas {
   const codigo = erro?.code;
+  if (codigo === "22023" && /pdf guardado não tem vínculo comprovado/i.test(erro?.message ?? "")) return "whatsapp_pdf_chave";
+  if (codigo === "22023" && /envio da nota em andamento ou com resultado desconhecido/i.test(erro?.message ?? "")) return "chave_envio_em_andamento";
+  if (codigo === "OR004" && /a chave da nota mudou durante o envio/i.test(erro?.message ?? "")) return "documento_chave_mudou";
   if (codigo === "22023" && /não tem cpf\/cnpj no cadastro/i.test(erro?.message ?? "")) return "cliente_sem_documento";
   if (codigo === "22023" && /não tem o endereço completo no cadastro/i.test(erro?.message ?? "")) return "cliente_sem_endereco";
   if (codigo === "22023" && /está no nome do cliente do cadastro/i.test(erro?.message ?? "")) return "nota_do_cadastro";

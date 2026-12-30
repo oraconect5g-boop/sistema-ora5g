@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { Dialogo } from "./Dialogo";
 import { LerCodigo } from "./LerCodigo";
 import cameraLocal from "../../camera-local.json";
+import { FORMATOS_DA_CAMERA } from "../lib/catalogo/detector-camera";
 
 // Exercita o efeito com o diálogo aberto, sem DOM nem dispositivo.
 const tela = vi.hoisted(() => ({
@@ -52,6 +53,7 @@ it("a câmera usa o diálogo nativo compartilhado e seu fechamento encerra a lei
 it("mantém a entrada manual/USB quando o construtor rejeita os formatos", async () => {
   const recebeu = vi.fn();
   const { campo, getUserMedia } = preparar(class {
+    static async getSupportedFormats() { return FORMATOS_DA_CAMERA; }
     constructor({ formats }: { formats: string[] }) {
       recebeu(formats);
       throw new TypeError("Formato incompatível");
@@ -91,6 +93,7 @@ it.each([
   ["8955 1000 0000 0000 013", "8955100000000000013"],
 ])("na transferência ignora EAN e acrescenta %s sem enviar", async (codigo, numero) => {
   const { campo, stop } = preparar(class {
+    static async getSupportedFormats() { return FORMATOS_DA_CAMERA; }
     async detect() { return [{ rawValue: "7892509123456" }, { rawValue: codigo }]; }
   }, true);
   const fechar = tela.efeito();
@@ -118,7 +121,7 @@ it.each([
 });
 
 it("distingue permissão negada de falta de suporte", async () => {
-  const { getUserMedia } = preparar(class {});
+  const { getUserMedia } = preparar(class { static async getSupportedFormats() { return FORMATOS_DA_CAMERA; } });
   getUserMedia.mockRejectedValueOnce(new Error("Permissão negada"));
   tela.efeito();
   await setImmediate();
@@ -137,7 +140,7 @@ it("fechar durante a consulta dos formatos impede o pedido de câmera", async ()
 });
 
 it("libera a câmera concedida após fechar, sem iniciar o vídeo", async () => {
-  const { stop, getUserMedia } = preparar(class {});
+  const { stop, getUserMedia } = preparar(class { static async getSupportedFormats() { return FORMATOS_DA_CAMERA; } });
   const pendente = Promise.withResolvers<{ getTracks: () => { stop: typeof stop }[] }>();
   getUserMedia.mockImplementationOnce(() => pendente.promise);
   const fechar = tela.efeito();
@@ -152,7 +155,7 @@ it("libera a câmera concedida após fechar, sem iniciar o vídeo", async () => 
 it("após três erros seguidos de leitura avisa uma vez e preserva o campo", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const ler = vi.fn().mockRejectedValue(new Error("Falha do detector"));
-  const { campo, stop } = preparar(class { detect = ler; });
+  const { campo, stop } = preparar(class { static async getSupportedFormats() { return FORMATOS_DA_CAMERA; } detect = ler; });
   const fechar = tela.efeito();
   try {
     await vi.advanceTimersByTimeAsync(250);
@@ -173,7 +176,7 @@ it("um quadro vazio lido com sucesso interrompe a sequência de falhas e permite
   const falha = new Error("Falha temporária");
   const ler = vi.fn().mockRejectedValueOnce(falha).mockRejectedValueOnce(falha).mockResolvedValueOnce([])
     .mockRejectedValueOnce(falha).mockRejectedValueOnce(falha).mockResolvedValue([{ rawValue: "SKU-7" }]);
-  const { campo } = preparar(class { detect = ler; });
+  const { campo } = preparar(class { static async getSupportedFormats() { return FORMATOS_DA_CAMERA; } detect = ler; });
   const fechar = tela.efeito();
   try {
     await vi.advanceTimersByTimeAsync(1500);
@@ -187,7 +190,7 @@ it("um quadro vazio lido com sucesso interrompe a sequência de falhas e permite
 it("ignora a falha da leitura em curso depois de fechar o diálogo", async () => {
   const leitura = Promise.withResolvers<{ rawValue: string }[]>();
   const ler = vi.fn(() => leitura.promise);
-  const { campo, stop } = preparar(class { detect = ler; });
+  const { campo, stop } = preparar(class { static async getSupportedFormats() { return FORMATOS_DA_CAMERA; } detect = ler; });
   const fechar = tela.efeito();
   await setImmediate();
   expect(ler).toHaveBeenCalledOnce();
@@ -200,7 +203,7 @@ it("ignora a falha da leitura em curso depois de fechar o diálogo", async () =>
 });
 
 it("marca a busca da câmera antes do único submit, sem alterar zero inicial", async () => {
-  const { campo, origem } = preparar(class { async detect() { return [{ rawValue:"0001234567890" }]; } }, false, "scanner");
+  const { campo, origem } = preparar(class { static async getSupportedFormats() { return FORMATOS_DA_CAMERA; } async detect() { return [{ rawValue:"0001234567890" }]; } }, false, "scanner");
   campo.form.requestSubmit.mockImplementation(() => { expect(origem.value).toBe("1"); expect(campo.value).toBe("0001234567890"); });
   const fechar = tela.efeito();
   await setImmediate();

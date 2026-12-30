@@ -8,8 +8,8 @@ import { redirect } from "next/navigation";
 import { ehUuid } from "../../lib/acesso/regras";
 import { obterSessao } from "../../lib/acesso/sessao";
 import {
-  ehCanal, erroDaOs, ehPasso, lerAbertura, lerOrcamento, lerPeca, linkDoWhatsApp, mensagemDoAviso, skuExato, tipoDaImagem, type AvisoDaOs, type EntregaDoAviso,
-  type ErroDaOs, type OrcamentoDoAviso,
+  ehCanal, erroDaOs, ehPasso, ehServico, lerAbertura, lerMinutaDaOs, lerOrcamento, lerPeca, linkDoWhatsApp, mensagemDoAviso, skuExato, tipoDaImagem, type AvisoDaOs,
+  type ErroDaOs,
 } from "../../lib/assistencia/regras";
 
 // Ações da assistência (lote L12a). Cada uma chama a função do banco como a pessoa logada; o banco confere a loja do
@@ -76,31 +76,24 @@ export async function avisarPeloWhatsApp(dados: FormData) {
   const aviso = dados.get("aviso");
   if (!ehUuid(os)) redirect("/assistencia");
   if (aviso !== "comprovante" && aviso !== "na_loja" && aviso !== "orcamento" && aviso !== "entrega") redirect(`/assistencia/${os}?erro=dados`);
+  const unidadeEsperada = dados.get("unidade_esperada");
+  if (!ehUuid(unidadeEsperada) || dados.getAll("unidade_esperada").length !== 1) redirect(`/assistencia/${os}?erro=aviso_estado`);
+  const orcamentoEsperado = dados.get("orcamento");
+  const servicoEsperado = dados.get("servico");
+  if (dados.getAll("os").length !== 1 || dados.getAll("aviso").length !== 1) redirect(`/assistencia/${os}?erro=dados`);
+  if (aviso === "orcamento" && (!ehUuid(orcamentoEsperado) || dados.getAll("orcamento").length !== 1)) redirect(`/assistencia/${os}?erro=aviso_orcamento`);
+  if (aviso === "na_loja" && (!ehServico(servicoEsperado) || dados.getAll("servico").length !== 1)) redirect(`/assistencia/${os}?erro=aviso_estado`);
   const { supabase, situacao } = await obterSessao({ exigirLoja: true });
-  const ordem = await supabase.from("ordens_servico").select("numero, aparelho, imei, numero_serie, defeito, acessorios, prazo, cliente_nome, encerrada_em, servico").eq("id", os).maybeSingle();
-  if (ordem.error || !ordem.data) redirect(`/assistencia/${os}?erro=nao_encontrada`);
-  // L12c: o comprovante da entrega leva o dia e o número da venda que cobrou o conserto (da trilha da OS).
-  let entrega: EntregaDoAviso | undefined;
-  if (aviso === "entrega") {
-    const cobrada = await supabase.from("os_eventos").select("observacao").eq("os_id", os).eq("tipo", "cobrada").order("id", { ascending: false }).limit(1).maybeSingle();
-    const numero = /nº (\d+)/.exec(cobrada.data?.observacao ?? "")?.[1];
-    const encerrada = ordem.data?.encerrada_em;
-    entrega = {
-      dia: encerrada ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(encerrada)) : hojeEmSaoPaulo(),
-      vendaNumero: numero ? Number(numero) : null,
-    };
-  }
-  // L12b: o aviso do orçamento leva o que espera o cliente (diagnóstico, peças, mão de obra e total).
-  let orcamento: OrcamentoDoAviso | undefined;
-  if (aviso === "orcamento") {
-    const lido = await supabase.from("os_orcamentos").select("numero, diagnostico, pecas, mao_de_obra_centavos, total_centavos, prazo_dias")
-      .eq("os_id", os).eq("situacao", "aguardando_cliente").maybeSingle();
-    if (lido.error || !lido.data) redirect(`/assistencia/${os}?erro=aviso_orcamento`);
-    orcamento = lido.data as unknown as OrcamentoDoAviso;
-  }
-  const contato = await supabase.rpc("os_contato_whatsapp", { p_os: os, p_aviso: aviso as AvisoDaOs });
-  if (contato.error || typeof contato.data !== "string") redirect(`/assistencia/${os}?erro=${erroDaOs(contato.error)}`);
-  const link = linkDoWhatsApp(contato.data as string, mensagemDoAviso(aviso as AvisoDaOs, ordem.data!, situacao.unidade_nome ?? "Ora 5G", orcamento, entrega));
+  if (situacao.unidade_id !== unidadeEsperada) redirect(`/assistencia/${os}?erro=aviso_estado`);
+  const resposta = await supabase.rpc("os_minuta_whatsapp", {
+    p_os: os, p_aviso: aviso, p_unidade_esperada: unidadeEsperada,
+    ...(aviso === "orcamento" && ehUuid(orcamentoEsperado) ? { p_orcamento_esperado: orcamentoEsperado } : {}),
+    ...(aviso === "na_loja" && ehServico(servicoEsperado) ? { p_servico_esperado: servicoEsperado } : {}),
+  });
+  if (resposta.error) redirect(`/assistencia/${os}?erro=${erroDaOs(resposta.error)}`);
+  const minuta = lerMinutaDaOs(aviso, resposta.data);
+  if (!minuta) redirect(`/assistencia/${os}?erro=aviso_indisponivel`);
+  const link = linkDoWhatsApp(minuta.telefone, mensagemDoAviso(aviso as AvisoDaOs, minuta.os, minuta.loja, minuta.orcamento, minuta.entrega));
   if (!link) redirect(`/assistencia/${os}?erro=sem_whatsapp`);
   redirect(link as string);
 }

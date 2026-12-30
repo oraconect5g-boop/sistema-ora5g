@@ -96,7 +96,7 @@ describe("histórico do aparelho no estoque (L5e)", () => {
   it("a busca pelo IMEI mostra o livro do estoque e os consertos das OS, pelos dois IMEIs, com o caminho para a OS", async () => {
     const t = await tela();
     for (const trecho of ["Histórico (livro do estoque)", "Cliente desistiu", "Consertos (assistência)", "OS nº 12", "Tela não liga", "Aguardando orçamento",
-      "OS nº 7", "Conector de carga", "Entregue e cobrada"]) {
+      "OS nº 7", "Conector de carga", "Entregue ao cliente"]) {
       expect(t, trecho).toContain(trecho);
     }
     expect(cenario.pedidos.find((p) => p.tabela === "ordens_servico")?.filtros).toEqual([["in", "imei", [IMEI, IMEI2]]]);

@@ -10,6 +10,7 @@ import { permite } from "../../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../../lib/acesso/sessao";
 import { lerPrecosDaOra } from "../../../lib/connect/preco-da-ora";
 import { lerReferenciasDaNogle } from "../../../lib/connect/referencias";
+import { lerEscopoConnect, lerHabilitacoesDaNogle } from "../../../lib/connect/escopo";
 import { ERROS_DO_CONNECT } from "../../../lib/connect/regras";
 import { centavosDoBanco } from "../../../lib/dinheiro";
 import { brl } from "../../../lib/formato";
@@ -38,16 +39,18 @@ export default async function Integracao({ searchParams }: { searchParams: Promi
   if (!gere && !integra) {
     return <MoldeReal sessao={sessao} largura={LARGURA_DA_CONNECT}><CabecalhoConnect sessao={sessao} aba="integracao" /><Aviso tom="aviso" className="mt-4">A integração com a Nogle é do dono, dos gerentes e de quem cuida das integrações.</Aviso></MoldeReal>;
   }
-  const [habilitacoes, referencias, planos, precosDaOra] = await Promise.all([
-    sessao.supabase.from("connect_habilitacoes").select("tipo, habilitada, evidencia, alterado_em"),
-    sessao.supabase.from("connect_referencias").select("tipo").eq("ativo", true).limit(5000),
-    lerReferenciasDaNogle(sessao.supabase, ["plano"]),
-    lerPrecosDaOra(sessao.supabase, sessao.situacao.unidade_id as string),
+  const escopo = await lerEscopoConnect(sessao);
+  if (!escopo) throw new FalhaDoServico("connect_integracao");
+  const { unidade, organizacao } = escopo;
+  const [habilitacoes, planos, precosDaOra] = await Promise.all([
+    lerHabilitacoesDaNogle(sessao.supabase, organizacao),
+    lerReferenciasDaNogle(sessao.supabase, organizacao, ["plano", "ddd", "cidade", "operadora"]),
+    lerPrecosDaOra(sessao.supabase, unidade, organizacao),
   ]);
-  if (habilitacoes.error || referencias.error || !planos || !precosDaOra) throw new FalhaDoServico("connect_integracao");
+  if (!habilitacoes || !planos || !precosDaOra) throw new FalhaDoServico("connect_integracao");
   const alteraPreco = permite(sessao, "preco.alterar");
-  const habilitada = new Map(habilitacoes.data.map((h) => [h.tipo, h]));
-  const contar = (tipo: string) => referencias.data.filter((r) => r.tipo === tipo).length;
+  const habilitada = new Map(habilitacoes.map(h => [h.tipo, h]));
+  const contar = (tipo: keyof typeof planos) => planos[tipo].length;
   return (
     <MoldeReal sessao={sessao} largura={LARGURA_DA_CONNECT}>
       <CabecalhoConnect sessao={sessao} aba="integracao" />

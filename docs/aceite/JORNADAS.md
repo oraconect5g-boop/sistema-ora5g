@@ -16,7 +16,7 @@ Em vez de responder roteiro por roteiro, percorra **uma jornada por vez**: o cam
 | [J08 — Caixa e financeiro](#j08) | 14 | 0 | 14 | 25 (10 / 15 / 0) |
 | [J09 — Site e retirada na loja](#j09) | 15 | 0 | 15 | 17 (5 / 12 / 0) |
 | [J10 — Ora Connect](#j10) | 14 | 0 | 14 | 12 (5 / 7 / 0) |
-| [J11 — Financeiras (PayJoy e Aiva)](#j11) | 5 | 0 | 5 | 10 (5 / 5 / 0) |
+| [J11 — Crédito e locação próprios; financeiras legadas](#j11) | 5 | 0 | 5 | 10 (5 / 5 / 0) |
 | [J12 — Marketplaces e Meta](#j12) | 7 | 0 | 7 | 19 (7 / 12 / 0) |
 | [J13 — Assistência](#j13) | 1 | 0 | 1 | 15 (12 / 3 / 0) |
 | [J14 — Metas e bônus](#j14) | 2 | 0 | 2 | 16 (12 / 4 / 0) |
@@ -211,7 +211,7 @@ Em vez de responder roteiro por roteiro, percorra **uma jornada por vez**: o cam
 
 ## J11
 
-**Financeiras (PayJoy e Aiva).** O caminho: Cliente → aprovação na financeira → entrada mais financiado → venda → a receber → prazo → repasse e taxa → resultado.
+**Crédito e locação próprios; financeiras legadas.** O caminho: Solicitação por aparelho → proposta → decisão humana (Dono ou gerente explicitamente autorizado) → condições/contrato e entrega conforme requisitos e provas próprias; trâmite de recebíveis, repasse e conciliação PayJoy/Aiva apenas para histórico (novas contratações encerradas). Os roteiros históricos abaixo não comprovam o novo fluxo.
 
 **Os requisitos que os roteiros cobrem:** ORA-FIN-002 (🟡 parcial), ORA-FIN-003 (🧪 testado), ORA-FIN-004 (🧪 testado), ORA-FIN-005 (🧪 testado), ORA-FIN-007 (🟡 parcial), ORA-FIN-010 (🧪 testado), ORA-PAY-002 (🟡 parcial), ORA-PAY-007 (🟡 parcial), ORA-POS-007 (🧪 testado), ORA-POS-013 (🟡 parcial).
 
@@ -264,7 +264,7 @@ Em vez de responder roteiro por roteiro, percorra **uma jornada por vez**: o cam
 
 **Operação e publicação.** O caminho: Commit → CI → migration compatível → publicação → domínio e SHA → conferência → monitoramento → recuperação.
 
-**Os requisitos que os roteiros cobrem:** ORA-FISC-007 (⛔ bloqueado), ORA-FISC-008 (🟡 parcial), ORA-FISC-010 (⛔ bloqueado), ORA-META-005 (🟡 parcial), ORA-ONLINE-007 (⛔ bloqueado), ORA-ONLINE-008 (⛔ bloqueado), ORA-ORG-004 (🟡 parcial), ORA-PAY-013 (⛔ bloqueado), ORA-PAY-014 (🟡 parcial), ORA-QUAL-001 (🟡 parcial), ORA-QUAL-002 (🟡 parcial), ORA-QUAL-004 (🟡 parcial), ORA-QUAL-006 (🟡 parcial), ORA-QUAL-008 (🟡 parcial), ORA-QUAL-010 (🟡 parcial), ORA-QUAL-013 (🟡 parcial), ORA-QUAL-014 (🟡 parcial), ORA-REPORT-002 (🟡 parcial), ORA-REPORT-003 (🟡 parcial).
+**Os requisitos que os roteiros cobrem:** ORA-FISC-007 (⛔ bloqueado), ORA-FISC-008 (🟡 parcial), ORA-FISC-010 (⛔ bloqueado), ORA-META-005 (🟡 parcial), ORA-ONLINE-007 (⛔ bloqueado), ORA-ONLINE-008 (⛔ bloqueado), ORA-ORG-004 (🟡 parcial), ORA-PAY-013 (✔️ respeitado), ORA-PAY-014 (🟡 parcial), ORA-QUAL-001 (🟡 parcial), ORA-QUAL-002 (🟡 parcial), ORA-QUAL-004 (🟡 parcial), ORA-QUAL-006 (🟡 parcial), ORA-QUAL-008 (🟡 parcial), ORA-QUAL-010 (🟡 parcial), ORA-QUAL-013 (🟡 parcial), ORA-QUAL-014 (🟡 parcial), ORA-REPORT-002 (🟡 parcial), ORA-REPORT-003 (🟡 parcial).
 
 | Lote | O que entrega | Roteiro | No ar | Resposta |
 |---|---|---|---|---|

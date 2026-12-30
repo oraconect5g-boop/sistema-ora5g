@@ -4,7 +4,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, cpf, criarBanco, type Sessao } from "./banco-de-teste";
+import { comoUsuario, cpf, criarBanco, migrations, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -95,7 +95,7 @@ async function notaEmitida(numero: number, opcoes: { comPdf?: boolean; cliente?:
   if (opcoes.comPdf !== false) {
     const caminho = `${ids.organizacao}/${ids.lojaA}/${pedido}/00000000-0000-4000-a000-${String(numero).padStart(12, "0")}.pdf`;
     await comoUsuario(db, dono, () => db.query("insert into storage.objects (bucket_id, name, metadata) values ('notas', $1, $2)", [caminho, JSON.stringify({ size: 50_000, mimetype: "application/pdf" })]));
-    await valor(dono, "select public.notas_anexar_documento($1, 'pdf', $2, $3, null) as v", [pedido, caminho, "c".repeat(64)]);
+    await valor(dono, "select public.notas_anexar_documento_na_chave($1, 'pdf', $2, $3, null,(select chave_acesso from public.notas_pedidos where id=$1)) as v", [pedido, caminho, "c".repeat(64)]);
   }
   return { ana, dono, carla, venda, pedido };
 }
@@ -204,5 +204,44 @@ describe("envio da nota pelo WhatsApp: o consentimento (WHATS-b)", () => {
     expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toEqual([]);
     expect(await envio(id)).toMatchObject({ situacao: "falhou", erro: "Sem o consentimento do cliente para receber a nota pelo WhatsApp: nada foi enviado" });
     expect(await eventos(id)).toEqual(["na_fila/pedido", "falhou/worker"]);
+  });
+});
+
+
+describe("PDF da chave vigente (J06)",()=>{
+  it("correção A→B com fila ainda não reivindicada bloqueia PDF A; resultado seguro falhou, replay não cria fila",async()=>{
+    const n=await notaEmitida(821),k=chave("envio");
+    const id=await valor<string>(n.ana,ENVIAR,[n.pedido,k,null]);
+    const nova=chaveDeAcesso(cnpjA,822);
+    await valor(n.dono,"select public.notas_corrigir_chave($1,$2,'Conferencia da chave no emissor') v",[n.pedido,nova]);
+    expect(await tentar(n.ana,ENVIAR,[n.pedido,chave("envio"),null])).toMatchObject({codigo:"22023",mensagem:expect.stringContaining("PDF guardado não tem vínculo")});
+    expect(await valor(n.ana,ENVIAR,[n.pedido,k,null])).toBe(id);
+    expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toEqual([]);
+    expect(await envio(id)).toMatchObject({situacao:"falhou",tentativas:0,provedor_id:null,erro:expect.stringContaining("nada foi enviado")});
+    expect(await eventos(id)).toEqual(["na_fila/pedido","falhou/worker"]);
+  });
+  it("snapshot ausente legado bloqueia fila já existente e novos pedidos; não finge identidade",async()=>{
+    await db.exec(reversao("20261230084000_whatsapp_nota_chave_vigente.sql"));
+    await db.exec(reversao("20261230082000_notas_documentos_chave_esperada.sql"));
+    const n=await notaEmitida(823,{comPdf:false});
+    const caminho=`${ids.organizacao}/${ids.lojaA}/${n.pedido}/00000000-0000-4000-a000-000000000823.pdf`;
+    await comoUsuario(db,n.dono,()=>db.query("insert into storage.objects(bucket_id,name,metadata) values('notas',$1,$2)",[caminho,JSON.stringify({size:800,mimetype:"application/pdf"})]));
+    await valor(n.dono,"select public.notas_anexar_documento($1,'pdf',$2,$3,null) v",[n.pedido,caminho,"a".repeat(64)]);
+    const id=await valor<string>(n.ana,ENVIAR,[n.pedido,chave("envio"),null]);
+    for(const nome of ["20261230082000_notas_documentos_chave_esperada.sql","20261230084000_whatsapp_nota_chave_vigente.sql"])await db.exec(migrations().find(m=>m.nome===nome)!.sql);
+    expect(await tentar(n.ana,ENVIAR,[n.pedido,chave("envio"),null])).toMatchObject({codigo:"22023"});
+    expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toEqual([]);
+    expect(await envio(id)).toMatchObject({situacao:"falhou",tentativas:0});
+  });
+  it("claim prévio e desconhecido bloqueiam correção sem presumir resultado externo",async()=>{
+    const n=await notaEmitida(824),id=await valor<string>(n.ana,ENVIAR,[n.pedido,chave("envio"),null]);
+    expect(await comoWorker("select * from public.whatsapp_worker_reivindicar(5)")).toHaveLength(1);
+    const corr="select public.notas_corrigir_chave($1,$2,'Conferencia da chave no emissor') v",params=[n.pedido,chaveDeAcesso(cnpjA,825)];
+    expect(await tentar(n.dono,corr,params)).toMatchObject({codigo:"22023",mensagem:expect.stringContaining("resultado desconhecido")});
+    await comoWorker("select public.whatsapp_worker_resultado($1,$2::jsonb)",[id,JSON.stringify({situacao:"desconhecido",erro:"Fictício"})]);
+    expect(await tentar(n.dono,corr,params)).toMatchObject({codigo:"22023"});
+    expect(await envio(id)).toMatchObject({situacao:"desconhecido",tentativas:1});
+    await valor(n.dono,"select public.whatsapp_envio_resolver($1,'Conferido com cliente') v",[id]);
+    expect(await valor(n.dono,corr,params)).toBe(true);
   });
 });

@@ -38,7 +38,7 @@ describe("o carrinho", () => {
 
 describe("o pedido do site", () => {
   const pedido = {
-    codigo: "ABC234", situacao: "reservado", expira_em: "2026-11-19T03:00:00Z", total_centavos: 165_700, unidades: 2,
+    convites_verificados: true, codigo: "ABC234", situacao: "reservado", expira_em: "2026-11-19T03:00:00Z", total_centavos: 165_700, unidades: 2,
     itens: [{ produto: "Capa", variacao: "Azul", preco_centavos: 7_900 }, { produto: "Galaxy A15", variacao: "128 GB", preco_centavos: 157_800 }],
     loja: { nome: "Santa Cândida", endereco: null, cidade: "Curitiba" },
   };
@@ -66,6 +66,12 @@ describe("o pedido do site", () => {
     const lido = lerPedidoDoSite({ ...pedido, pagamento: { disponivel: true, situacao: null } }) as PedidoDoSite;
     const antes = Date.parse(pedido.expira_em) - 1;
     expect(podePagarPeloSite(lido, antes)).toBe(true);
+    for (const convites_verificados of [undefined, null, 1, "true", false]) {
+      const semProva = lerPedidoDoSite({ ...pedido, convites_verificados, pagamento: { disponivel: true, situacao: null } })!;
+      expect(semProva.convites_verificados).toBe(false);
+      expect(formasDePagarPeloSite(semProva, antes)).toEqual([]);
+    }
+    expect(lerPedidoDoSite({ ...pedido, pagamento: { disponivel: true, situacao: "outra" } })?.convites_verificados).toBe(false);
     expect(podePagarPeloSite(lido, Date.parse(pedido.expira_em))).toBe(false);
     expect(podePagarPeloSite({ ...lido, situacao: "atendido" }, antes)).toBe(false);
     expect(podePagarPeloSite({ ...lido, pagamento: { ...lido.pagamento, situacao: "falhou" } }, antes)).toBe(false);

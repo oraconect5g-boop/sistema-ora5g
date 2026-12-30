@@ -4,7 +4,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comoUsuario, criarBanco, migrations, reversao, type Sessao } from "./banco-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, montarCatalogo } from "./cenario-catalogo";
 
@@ -198,7 +198,7 @@ describe("ligação com a venda", () => {
 // logado, como nas fotos dos produtos; o conteúdo (o XML com a chave desta nota) é conferido pelo servidor antes.
 describe("documentos da nota emitida (L10a)", () => {
   const ENVIAR = "insert into storage.objects (bucket_id, name, metadata) values ('notas', $1, $2)";
-  const ANEXAR = "select public.notas_anexar_documento($1, $2, $3, $4, $5) as v";
+  const ANEXAR = "select public.notas_anexar_documento_na_chave($1, $2, $3, $4, $5,(select chave_acesso from public.notas_pedidos where id=$1)) as v";
   const SHA = "a".repeat(64);
   const caminho = (pedidoId: string, tipo: "pdf" | "xml", loja = ids.lojaA) => `${ids.organizacao}/${loja}/${pedidoId}/${randomUUIDv4()}.${tipo}`;
   const meta = (tipo: string, bytes = 80_000) => JSON.stringify({ size: bytes, mimetype: tipo });
@@ -222,8 +222,9 @@ describe("documentos da nota emitida (L10a)", () => {
     expect((await db.query("select tipo, bytes, sha256, enviado_por from public.notas_documentos where id = $1", [doc])).rows[0])
       .toEqual({ tipo: "pdf", bytes: 80_000, sha256: SHA, enviado_por: ids.dono });
     expect((await db.query("select protocolo from public.notas_pedidos where id = $1", [nota.id])).rows[0]).toEqual({ protocolo: "141260000123456" });
-    // Repetir o mesmo arquivo devolve o mesmo registro; outro protocolo é recusado.
+    // Repetir o mesmo arquivo devolve o mesmo registro; outro hash e protocolo são recusados.
     expect(await valor<string>(dono, ANEXAR, [nota.id, "pdf", pdf, SHA, null])).toBe(doc);
+    expect(await errou(dono, ANEXAR, [nota.id, "pdf", pdf, "f".repeat(64), null])).toBe("OR004");
     const xml = caminho(nota.id, "xml");
     await como(dono, ENVIAR, [xml, meta("application/xml", 20_000)]);
     expect(await errou(dono, ANEXAR, [nota.id, "xml", xml, SHA, "141260000999999"])).toBe("22023");
@@ -244,7 +245,7 @@ describe("documentos da nota emitida (L10a)", () => {
     const venda = await vendaConcluida(ana);
     const pendente = await valor<string>(ana, SOLICITAR, [venda, "{}", chave("nota")]);
     const naoEmitida = caminho(pendente, "pdf");
-    await como(dono, ENVIAR, [naoEmitida, meta("application/pdf")]);
+    expect(await errou(dono, ENVIAR, [naoEmitida, meta("application/pdf")])).toBe("42501");
     expect(await errou(dono, ANEXAR, [pendente, "pdf", naoEmitida, SHA, null])).toBe("22023");
     const nota = await emitida(dono, ana, 702);
     const outra = await emitida(dono, ana, 703);
@@ -258,6 +259,94 @@ describe("documentos da nota emitida (L10a)", () => {
     expect(await errou(dono, ANEXAR, [nota.id, "pdf", trocado.replace(".pdf", ".exe"), SHA, null])).toBe("22023");
   });
 
+  it("recusa caminho cruzado, não UUID, metadados ausentes/fora dos limites e turno trocado",async()=>{
+    const ana=await naLoja(ids.vendedorA,ids.lojaA),dono=await naLoja(ids.dono,ids.lojaA);
+    const nota=await emitida(dono,ana,705);
+    await db.query("insert into public.vinculos(usuario_id,organizacao_id,papel,escopo,unidade_id,inicio) values($1,$2,'gerente','unidade',$3,now()-interval '1 day')",[ids.gerenteB,ids.organizacao,ids.lojaA]);
+    const gerente=await naLoja(ids.gerenteB,ids.lojaA);
+    const outro=await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg);
+    const valido=caminho(nota.id,"pdf");
+    for(const p of [valido.replace(ids.organizacao,ids.outraOrganizacao),valido.replace(ids.lojaA,ids.lojaB),valido.replace(nota.id,ids.lojaA),valido.replace(/[0-9a-f-]{36}\.pdf$/,"------------------------------------.pdf")])
+      expect(await errou(dono,ENVIAR,[p,meta("application/pdf")])).toBe("42501");
+    expect(await errou(gerente,ENVIAR,[valido,meta("application/pdf")])).toBe("42501");
+    expect(await errou(outro,ENVIAR,[valido,meta("application/pdf")])).toBe("42501");
+    for(const m of [{size:8000},{mimetype:"application/pdf"},{size:0,mimetype:"application/pdf"},{size:5242881,mimetype:"application/pdf"},{size:"1.5",mimetype:"application/pdf"}]){
+      const p=caminho(nota.id,"pdf");await como(dono,ENVIAR,[p,JSON.stringify(m)]);
+      expect(await errou(dono,ANEXAR,[nota.id,"pdf",p,SHA,null])).toBe("22023");
+    }
+    await como(dono,ENVIAR,[valido,meta("application/pdf")]);
+    await como(dono,"select public.selecionar_unidade($1)",[ids.lojaB]);
+    expect(await errou(dono,ANEXAR,[nota.id,"pdf",valido,SHA,null])).toBe("P0002");
+    expect(await como(dono,"select name from storage.objects where bucket_id='notas'")).toEqual([]);
+    expect(await como(ana,"select name from storage.objects where bucket_id='notas'")).toEqual([]);
+    expect((await db.query("select count(*)::int n from public.notas_documentos where pedido_id=$1",[nota.id])).rows).toEqual([{n:0}]);
+  });
+
+  it("reversão vazia restaura ambas versões e preserva documento legado",async()=>{
+    await db.exec(reversao("20261230084000_whatsapp_nota_chave_vigente.sql"));
+    await db.exec(reversao("20261230082000_notas_documentos_chave_esperada.sql"));
+    const ana=await naLoja(ids.vendedorA,ids.lojaA),dono=await naLoja(ids.dono,ids.lojaA);
+    const nota=await emitida(dono,ana,706),pdf=caminho(nota.id,"pdf");
+    const legado="select public.notas_anexar_documento($1,$2,$3,$4,$5) v";
+    await como(dono,ENVIAR,[pdf,meta("application/pdf")]);
+    const id=await valor<string>(dono,legado,[nota.id,"pdf",pdf,SHA,null]);
+    const def=()=>db.query<{v:string}>("select pg_get_functiondef('public.notas_anexar_documento(uuid,text,text,text,text)'::regprocedure) v");
+    expect((await def()).rows[0]?.v).toContain("for share of cs,u");
+    await db.exec(reversao("20261230080700_notas_documentos_escopo.sql"));
+    expect((await def()).rows[0]?.v).not.toContain("for share of cs,u");
+    expect(await como(ana,"select name from storage.objects where bucket_id='notas'")).toEqual([{name:pdf}]);
+    expect(await valor(dono,legado,[nota.id,"pdf",pdf,SHA,null])).toBe(id);
+    expect(await errou(ana,legado,[nota.id,"pdf",pdf,SHA,null])).toBe("P0002");
+  });
+
+  it("chave A corrigida para B após upload: recusa vínculo A, legado novo, aceita B comprovada e replay exato",async()=>{
+    const ana=await naLoja(ids.vendedorA,ids.lojaA),dono=await naLoja(ids.dono,ids.lojaA);
+    const nota=await emitida(dono,ana,710),a=chaveDeAcesso(cnpjA,710),b=chaveDeAcesso(cnpjA,711);
+    const xmlA=caminho(nota.id,"xml"),xmlB=caminho(nota.id,"xml");
+    const nova="select public.notas_anexar_documento_na_chave($1,'xml',$2,$3,$4,$5) v";
+    const legado="select public.notas_anexar_documento($1,'xml',$2,$3,$4) v";
+    await como(dono,ENVIAR,[xmlA,meta("application/xml")]);
+    expect(await errou(dono,legado,[nota.id,xmlA,SHA,null])).toBe("OR004");
+    expect(await errou(dono,"select privado.notas_anexar_documento_na_chave($1,'xml',$2,$3,null,$4,false)",[nota.id,xmlA,SHA,a])).toBe("42501");
+    await valor(dono,"select public.notas_corrigir_chave($1,$2,'Conferi a chave no emissor') v",[nota.id,b]);
+    expect(await errou(dono,nova,[nota.id,xmlA,SHA,"141260000123456",a])).toBe("OR004");
+    expect((await db.query("select protocolo from public.notas_pedidos where id=$1",[nota.id])).rows).toEqual([{protocolo:null}]);
+    expect((await db.query("select count(*)::int n from public.notas_documentos where pedido_id=$1",[nota.id])).rows).toEqual([{n:0}]);
+    await como(dono,ENVIAR,[xmlB,meta("application/xml")]);
+    const id=await valor<string>(dono,nova,[nota.id,xmlB,SHA,"141260000123456",b]);
+    expect(await valor(dono,nova,[nota.id,xmlB,SHA,null,b])).toBe(id);
+    expect(await valor(dono,legado,[nota.id,xmlB,SHA,null])).toBe(id);
+    expect(await errou(dono,nova,[nota.id,xmlB,SHA,null,a])).toBe("OR004");
+    expect((await como(ana,"select chave_acesso_no_vinculo from public.notas_documentos where id=$1",[id]))).toEqual([{chave_acesso_no_vinculo:b}]);
+    const outro=await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg);
+    expect(await como(outro,"select chave_acesso_no_vinculo from public.notas_documentos where id=$1",[id])).toEqual([]);
+    await db.exec("savepoint reversao_ocupada");
+    await expect(db.exec(reversao("20261230082000_notas_documentos_chave_esperada.sql"))).rejects.toMatchObject({code:"55000"});
+    await db.exec("rollback to savepoint reversao_ocupada");
+    expect(await valor(dono,nova,[nota.id,xmlB,SHA,null,b])).toBe(id);
+  });
+
+  it("PDF histórico sem snapshot e PDF de chave corrigida não ganham replay como documento da nova chave",async()=>{
+    // Simula documento realmente anterior à migração, sem inventar seu snapshot.
+    await db.exec(reversao("20261230084000_whatsapp_nota_chave_vigente.sql"));
+    await db.exec(reversao("20261230082000_notas_documentos_chave_esperada.sql"));
+    const ana=await naLoja(ids.vendedorA,ids.lojaA),dono=await naLoja(ids.dono,ids.lojaA);
+    const nota=await emitida(dono,ana,712),pdf=caminho(nota.id,"pdf");
+    const legado="select public.notas_anexar_documento($1,'pdf',$2,$3,null) v";
+    const nova="select public.notas_anexar_documento_na_chave($1,'pdf',$2,$3,null,$4) v";
+    await como(dono,ENVIAR,[pdf,meta("application/pdf")]);const historico=await valor(dono,legado,[nota.id,pdf,SHA]);
+    await db.exec(migrations().find(m=>m.nome==="20261230082000_notas_documentos_chave_esperada.sql")!.sql);
+    await db.exec(migrations().find(m=>m.nome==="20261230084000_whatsapp_nota_chave_vigente.sql")!.sql);
+    expect(await errou(dono,legado,[nota.id,pdf,SHA])).toBe("OR004");
+    expect(await errou(dono,nova,[nota.id,pdf,SHA,chaveDeAcesso(cnpjA,712)])).toBe("OR004");
+    expect(await como(ana,"select id from public.notas_documentos where id=$1",[historico])).toEqual([{id:historico}]);
+    const outroPdf=caminho(nota.id,"pdf");await como(dono,ENVIAR,[outroPdf,meta("application/pdf")]);
+    await valor(dono,nova,[nota.id,outroPdf,SHA,chaveDeAcesso(cnpjA,712)]);
+    await valor(dono,"select public.notas_corrigir_chave($1,$2,'Conferencia da chave no emissor') v",[nota.id,chaveDeAcesso(cnpjA,713)]);
+    expect(await errou(dono,legado,[nota.id,outroPdf,SHA])).toBe("OR004");
+    expect(await errou(dono,nova,[nota.id,outroPdf,SHA,chaveDeAcesso(cnpjA,713)])).toBe("OR004");
+  });
+
   it("vendedor não envia; quem pode ler o pedido lê o documento; outra loja e outra rede não", async () => {
     const ana = await naLoja(ids.vendedorA, ids.lojaA);
     const dono = await naLoja(ids.dono, ids.lojaA);
@@ -265,6 +354,8 @@ describe("documentos da nota emitida (L10a)", () => {
     const pdf = caminho(nota.id, "pdf");
     expect(await errou(ana, ENVIAR, [pdf, meta("application/pdf")])).toBe("42501"); // o vendedor não envia
     await como(dono, ENVIAR, [pdf, meta("application/pdf")]);
+    expect(await como(ana, "select name from storage.objects where bucket_id = 'notas'")).toEqual([]);
+    expect(await como(dono, "select name from storage.objects where bucket_id = 'notas'")).toEqual([]);
     await valor(dono, ANEXAR, [nota.id, "pdf", pdf, SHA, null]);
     expect(await errou(ana, ANEXAR, [nota.id, "pdf", pdf, SHA, null])).toBe("P0002");
     // A vendedora lê o documento da nota da venda dela (o mesmo RLS do pedido).

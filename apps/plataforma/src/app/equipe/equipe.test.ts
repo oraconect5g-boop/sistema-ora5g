@@ -38,7 +38,7 @@ const TABELAS: Record<string, Linha[]> = {
   unidades: [LOJA_FISICA, UNIDADE_DE_ASSISTENCIA],
   perfis_usuario: [
     { id: DONO, nome: "Dono Teste", email: "dono@teste.invalid", status: "ativo", ultimo_acesso_em: null },
-    { id: VENDEDORA, nome: "Vendedora Teste", email: "vendedora@teste.invalid", status: "ativo", ultimo_acesso_em: null },
+    { id: VENDEDORA, nome: "Vendedora Teste", email: "vendedora@teste.invalid", status: "ativo", ultimo_acesso_em: "2026-11-15T02:30:00Z" },
   ],
   convites: [],
 };
@@ -136,6 +136,13 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe("/equipe: pessoas por papel (G5)", () => {
+  it("última seleção da conta em São Paulo, não um ponto por vínculo", async () => {
+    const p = await pagina();
+    expect(p.texto).toContain("Última seleção de loja registrada: 14/11/2026 23:30");
+    expect(p.texto).toContain("Sem seleção registrada");
+    expect(p.texto).toContain("A última seleção é da conta, não de cada vínculo");
+    expect(p.texto).not.toContain("nunca entrou");
+  });
   it("uma pergunta por rede; o total, cada papel conhecido (zero também) e as bloqueadas", async () => {
     const p = await pagina();
     expect(p.chamadas("equipe_por_papel")).toEqual([{ p_organizacao: ORG }]);

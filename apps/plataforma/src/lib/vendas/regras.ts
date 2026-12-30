@@ -1,7 +1,7 @@
 // Regras puras das telas de venda e caixa (ADR-004). O banco decide tudo de novo; aqui só se lê
 // o formulário e se escolhe a mensagem. Mensagem só por código de catálogo (o endereço não injeta texto).
 import { CARTAO_POR_PROVEDOR, ehBandeira, politicaDoCartao, type Bandeira, type Modalidade, type ProvedorManual } from "./cartao-manual";
-import { MAXIMO_DE_PARCELAS, MEIOS, MEIOS_SO_DO_BANCO, ehMeioDaEntrada, type MeioPagamento, lerReais } from "@ora5g/dominio";
+import { MAXIMO_DE_PARCELAS, MEIOS, MEIOS_SO_DO_BANCO, ehMeioDaEntrada, type MeioPagamento, lerReais, LIMITE_TECNICO_VENDA_CENTAVOS } from "@ora5g/dominio";
 
 export const ERROS_DA_VENDA = {
   financeiras_encerradas: "Novas contratações PayJoy e Aiva foram encerradas. Escolha outra forma de pagamento.",
@@ -9,10 +9,12 @@ export const ERROS_DA_VENDA = {
   indisponivel: "Este aparelho ou chip não está disponível (já reservado, vendido ou com a reserva vencida). Tire e coloque de novo.",
   outra_loja: "Este IMEI/ICCID é de outra loja.",
   chave: "Essa ação já foi feita com outro conteúdo. Recarregue a tela.",
-  preco_mudou: "O preço de um item mudou. Tire e coloque o item de novo para ver o preço novo.",
+  preco_mudou: "O preço de um item mudou. Confira o carrinho: atualize o preço cobrado no balcão ou siga a orientação do item.",
+  abaixo_da_tabela: "O preço cadastrado é o mínimo. Para cobrar menos, peça a aprovação de um desconto.",
+  limite_tecnico: "O valor passa do limite técnico de centavos do sistema. Confira o carrinho e os pagamentos.",
   sem_caixa: "Abra o seu caixa antes de concluir a venda.",
   pix_picpay_legado: "Pix PicPay não aceita novo lançamento. Consulte a venda e o comprovante anteriores; não lance novamente um pagamento já feito.",
-  pagamento: "O pagamento não confere: some os valores e informe o comprovante de cartão e Pix.",
+  pagamento: "O pagamento não confere. Confira os valores, a modalidade e os dados exigidos pela forma.",
   parcelas: "Informe as parcelas: na PayJoy e na Aiva, de 1 a 48; no crédito, até 18; Simp, até 6 no Mercado Pago (1 é à vista). Dinheiro, Pix e vale-troca não têm parcelas.",
   so_celular: "A PayJoy e a Aiva financiam só o valor do celular: o chip, os acessórios e os serviços entram na mesma venda e são pagos à parte.",
   entrada: "A entrada da PayJoy ou da Aiva é um pagamento à parte, em dinheiro, Pix ou cartão, numa venda com o financiamento.",
@@ -55,7 +57,7 @@ export const ERROS_DA_VENDA = {
   // PAY-015a: o Pix pela Asaas no caixa.
   pix_desligado: "O Pix pela Asaas está desligado agora: use o Pix direto ou a maquininha. Ele volta quando o servidor confere a conta da Asaas.",
   pix_passa: "O Pix passa do que falta pagar nesta venda: gere o QR Code com o valor que falta.",
-  pix_esperando: "Há um Pix pela Asaas esperando: espere o pagamento (a tela se atualiza sozinha) ou cancele o QR Code.",
+  pix_esperando: "Há um Pix ou cartão pela Asaas aguardando resolução. Confira o pagamento antes de continuar.",
   pix_pago: "Esta venda tem Pix pela Asaas pago: conclua a venda. Se o cliente desistir, o estorno é pelo painel da Asaas.",
   pix_passa_do_total: "O Pix pela Asaas pago passa do total da venda: devolva a diferença pela Asaas ou ponha o item de volta.",
   // PAY-015b: o cartão pela Asaas no caixa.
@@ -73,7 +75,7 @@ const DO_BANCO: Record<string, ErroDaVenda> = {
   OR008: "sem_caixa", OR009: "pagamento", OR010: "aprovacao", "42501": "sem_permissao", P0002: "nao_encontrado",
   "22023": "dados", "23505": "ja_aberto", "23514": "limite", OR013: "connect", OR015: "nota_emitida", OR016: "financiada", OR017: "com_devolucao", OR018: "vale",
   OR032: "os_cobrada", OR038: "loja_sem_cnpj", OR043: "deposito", OR048: "pago_pelo_site", OR058: "pix_desligado", OR059: "pix_esperando",
-  OR075: "desistencia_do_site", OR080: "defeitos", OR093: "financeiras_encerradas", OR094: "retirada_vencida",
+  OR075: "desistencia_do_site", OR080: "defeitos", OR093: "financeiras_encerradas", OR094: "retirada_vencida", OR095: "abaixo_da_tabela", OR096: "limite_tecnico",
 };
 export function erroDaVenda(erro: { code?: string } | null | undefined): ErroDaVenda {
   const codigo = erro?.code;
@@ -147,16 +149,20 @@ export function lerPagamentos(dados: { get: (nome: string) => unknown }, linhas 
       return { ok: false, erro: "parcelas" };
     }
     const provedor = PROVEDOR_DO_MEIO[meio];
-    const cartao = provedor !== undefined && CARTAO_POR_PROVEDOR[provedor] === meio;
+    if ((provedor || meio === "cartao_indeterminado" || meio === "pix_maquininha_indeterminado") && typeof comprovante === "string" && comprovante.trim() && (comprovante.trim().length < 4 || comprovante.trim().length > 60)) return { ok: false, erro: "pagamento" };
+    const cartao = meio === "cartao_indeterminado" || (provedor !== undefined && CARTAO_POR_PROVEDOR[provedor] === meio);
     const modalidade = dados.get(`pagamento_${i}_modalidade_cartao`);
-    const bandeira = dados.get(`pagamento_${i}_bandeira_cartao`);
+    const bandeiraBruta = dados.get(`pagamento_${i}_bandeira_cartao`);
+    const bandeira = bandeiraBruta === "" ? null : bandeiraBruta;
     const brutoTerminal = dados.get(`pagamento_${i}_total_maquininha`);
     const informouTotal = typeof brutoTerminal === "string" && brutoTerminal.trim() !== "";
-    const terminalGerenciado = dados.get(`pagamento_${i}_maquininha_manual`) === "sim" || meio === "cartao_mercado_pago" || meio === "pix_mercado_pago";
-    if (terminalGerenciado && !provedor) return { ok: false, erro: "maquininha" };
+    const terminalGerenciado = dados.get(`pagamento_${i}_maquininha_manual`) === "sim" || meio === "cartao_mercado_pago" || meio === "pix_mercado_pago" || meio === "cartao_indeterminado" || meio === "pix_maquininha_indeterminado";
+    if (terminalGerenciado && !provedor && meio !== "cartao_indeterminado" && meio !== "pix_maquininha_indeterminado") return { ok: false, erro: "maquininha" };
     if (cartao) {
       if (modalidade !== null && modalidade !== undefined && modalidade !== "credito" && modalidade !== "debito") return { ok: false, erro: "bandeira" };
-      if ((terminalGerenciado || bandeira != null) && (!ehBandeira(bandeira) || modalidade == null)) return { ok: false, erro: "bandeira" };
+      if ((terminalGerenciado || bandeira != null || !linha.comprovante) && modalidade == null) return { ok: false, erro: "bandeira" };
+      if (bandeira != null && !ehBandeira(bandeira)) return { ok: false, erro: "bandeira" };
+      if (modalidade != null && linha.parcelas === undefined && (meio === "cartao_indeterminado" || (linha.comprovante ?? "").length < 4)) return { ok: false, erro: "parcelas" };
       const regra = politicaDoCartao(provedor, modalidade ?? "credito", ehBandeira(bandeira) ? bandeira : undefined);
       const parcelas = linha.parcelas ?? 1;
       if (regra.maximo === 0) return { ok: false, erro: "bandeira" };
@@ -196,6 +202,7 @@ export function lerPagamentos(dados: { get: (nome: string) => unknown }, linhas 
     }
     pagamentos.push(linha);
   }
+  if (pagamentos.reduce((s, p) => s + BigInt(p.valor) + BigInt(p.acrescimo_cliente_centavos ?? 0), 0n) > BigInt(LIMITE_TECNICO_VENDA_CENTAVOS)) return { ok: false, erro: "limite_tecnico" };
   if (pagamentos.some((p) => p.entrada_do_financiamento) && !pagamentos.some((p) => MEIOS[p.meio].financeira)) return { ok: false, erro: "entrada" };
   return pagamentos.length || pagoPeloSite ? { ok: true, pagamentos } : { ok: false, erro: "pagamento" };
 }

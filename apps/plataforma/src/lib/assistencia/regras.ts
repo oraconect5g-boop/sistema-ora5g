@@ -19,7 +19,7 @@ export type Local = keyof typeof LOCAIS;
 export const ehLocal = (v: unknown): v is Local => typeof v === "string" && Object.hasOwn(LOCAIS, v);
 
 // L12c: "entregue" é a saída normal do conserto feito, depois da cobrança no PDV; "devolvida" é a saída sem cobrança.
-export const SITUACOES = { aberta: "Aberta", devolvida: "Devolvida ao cliente", cancelada: "Cancelada", entregue: "Entregue e cobrada" } as const;
+export const SITUACOES = { aberta: "Aberta", devolvida: "Devolvida ao cliente", cancelada: "Cancelada", entregue: "Entregue ao cliente" } as const;
 export type SituacaoDaOs = keyof typeof SITUACOES;
 export const ehSituacao = (v: unknown): v is SituacaoDaOs => typeof v === "string" && Object.hasOwn(SITUACOES, v);
 
@@ -38,7 +38,7 @@ export const ehPasso = (v: unknown): v is Passo => typeof v === "string" && Obje
 export const EVENTOS = {
   aberta: "OS aberta na loja", enviada_ao_tecnico: "Saiu da loja para o técnico", recebida_pelo_tecnico: "O técnico recebeu",
   devolvida_pelo_tecnico: "O técnico mandou de volta", recebida_na_loja: "Chegou de volta na loja", devolvida_ao_cliente: "Devolvida ao cliente sem conserto",
-  cancelada: "Cancelada", foto: "Foto guardada", aviso_whatsapp: "Aviso pelo WhatsApp",
+  cancelada: "Cancelada", foto: "Foto guardada", aviso_whatsapp: "Minuta de WhatsApp solicitada",
   orcamento: "Orçamento registrado", resposta_do_cliente: "Resposta do cliente ao orçamento", servico_concluido: "Conserto concluído",
   cobrada: "Conserto cobrado no PDV", cobranca_desfeita: "Cobrança desfeita: a venda foi cancelada", entregue_ao_cliente: "Entregue ao cliente",
   peca_usada: "Peça usada do estoque", peca_devolvida: "Peça devolvida ao estoque",
@@ -46,7 +46,7 @@ export const EVENTOS = {
 
 /** O andamento do serviço (L12b), à parte da custódia. */
 export const SERVICOS = {
-  aguardando_orcamento: "Aguardando orçamento", aguardando_cliente: "Orçamento com o cliente", aprovado: "Aprovado pelo cliente",
+  aguardando_orcamento: "Aguardando orçamento", aguardando_cliente: "Aguardando resposta do cliente", aprovado: "Aprovado pelo cliente",
   recusado: "Recusado pelo cliente", concluido: "Conserto pronto",
 } as const;
 export type ServicoDaOs = keyof typeof SERVICOS;
@@ -101,7 +101,9 @@ export const ERROS_DA_OS = {
   orcamento_respondido: "Este orçamento já foi respondido ou substituído por outro: a tela foi atualizada.",
   canal: "Diga por onde o cliente respondeu: na loja, pelo WhatsApp ou por telefone.",
   resposta: "Escolha a resposta do cliente: aprovado ou recusado.",
-  aviso_orcamento: "O aviso do orçamento é enquanto ele espera a resposta do cliente.",
+  aviso_orcamento: "Confira o orçamento vigente antes de preparar a mensagem.",
+  aviso_estado: "A situação da OS mudou. Confira a ficha antes de preparar a mensagem.",
+  aviso_indisponivel: "Não foi possível conferir os dados da mensagem. Atualize a ficha e confira novamente.",
   ja_cobrada: "Esta OS já foi cobrada numa venda: registre a entrega.",
   cobrar_antes: "Cobre o conserto no PDV antes de registrar a entrega.",
   nao_pronta: "Só o conserto concluído, com o aparelho de volta na loja, é cobrado.",
@@ -139,7 +141,7 @@ export function erroDaOs(erro: { code?: string; message?: string } | null | unde
     ["com o aparelho com o técnico", "orcamento_local"], ["diagnóstico", "diagnostico"], ["mão de obra", "mao_de_obra"], ["no máximo 10 peças", "pecas_demais"],
     ["peça", "peca"], ["total do orçamento", "total"], ["prazo do conserto", "prazo_dias"], ["como ele passou o orçamento", "em_nome"],
     ["como ele confirmou o conserto", "em_nome"], ["já foi concluído", "ja_concluido"], ["depois da aprovação", "sem_aprovacao"],
-    ["respondido ou substituído", "orcamento_respondido"], ["por onde o cliente respondeu", "canal"], ["aviso do orçamento", "aviso_orcamento"],
+    ["respondido ou substituído", "orcamento_respondido"], ["por onde o cliente respondeu", "canal"], ["aviso do orçamento", "aviso_orcamento"], ["orçamento mudou", "aviso_orcamento"], ["situação da os mudou", "aviso_estado"],
     ["resposta do cliente:", "resposta"],
     ["whatsapp", "sem_whatsapp"], ["escolha o cliente", "cliente"], ["imei inválido", "imei"], ["informe o imei", "identificacao"], ["série", "serie"],
     ["informe o aparelho", "aparelho"], ["defeito", "defeito"], ["estado em que", "estado"], ["acessório", "acessorio"], ["observação dos acessórios", "observacao_acessorios"],
@@ -252,10 +254,54 @@ export function lerOrcamento(dados: Formulario): { ok: true; dados: DadosDoOrcam
 // ---------------------------------------------------------------------------------------------
 export type AvisoDaOs = "comprovante" | "na_loja" | "orcamento" | "entrega";
 /** L12c: a entrega registrada (o dia, em São Paulo) e o número da venda que cobrou o conserto. */
-export type EntregaDoAviso = { dia: string; vendaNumero: number | null };
+export type FatoCobrancaEntrega = { estado: "cobranca_registrada" | "devolucao_registrada" | "sem_prova"; vendaNumero: number | null };
+export type EntregaDoAviso = FatoCobrancaEntrega & { dia: string };
 export type OrcamentoDoAviso = { numero: number; diagnostico: string; pecas: readonly PecaDoOrcamento[]; mao_de_obra_centavos: number; total_centavos: number; prazo_dias: number | null };
 const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/\u00a0/g, " ");
 export type OsDoAviso = { numero: number; aparelho: string; imei: string | null; numero_serie: string | null; defeito: string; acessorios: readonly string[]; prazo: string | null; cliente_nome: string; servico?: string | null };
+const objetoMinuta = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const inteiroMinuta = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+const diaMinuta = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v));
+const textoMinuta = (v: unknown): v is string => typeof v === "string";
+export function lerFatoCobrancaEntrega(v: unknown): FatoCobrancaEntrega | null {
+  if (!objetoMinuta(v)) return null;
+  if (v.estado === "sem_prova" && v.vendaNumero === null) return { estado: v.estado, vendaNumero: null };
+  if ((v.estado === "cobranca_registrada" || v.estado === "devolucao_registrada") && inteiroMinuta(v.vendaNumero) && v.vendaNumero > 0)
+    return { estado: v.estado, vendaNumero: v.vendaNumero };
+  return null;
+}
+export type MinutaDaOs = { telefone: string; loja: string; os: OsDoAviso; orcamento?: OrcamentoDoAviso; entrega?: EntregaDoAviso };
+/** Sem versão/forma confiável não se monta link. O contrato antigo não é usado como fallback. */
+export function lerMinutaDaOs(aviso: AvisoDaOs, v: unknown): MinutaDaOs | null {
+  if (!objetoMinuta(v) || !textoMinuta(v.telefone) || !textoMinuta(v.loja) || !v.loja || !objetoMinuta(v.os)) return null;
+  const o = v.os;
+  if (!inteiroMinuta(o.numero) || o.numero === 0 || !textoMinuta(o.aparelho) || !textoMinuta(o.defeito) || !textoMinuta(o.cliente_nome)
+      || (o.imei !== null && !textoMinuta(o.imei)) || (o.numero_serie !== null && !textoMinuta(o.numero_serie))
+      || !Array.isArray(o.acessorios) || !o.acessorios.every(textoMinuta) || (o.prazo !== null && !diaMinuta(o.prazo))
+      || !ehServico(o.servico)) return null;
+  const os: OsDoAviso = { numero: o.numero, aparelho: o.aparelho, defeito: o.defeito, cliente_nome: o.cliente_nome,
+    imei: o.imei, numero_serie: o.numero_serie, acessorios: o.acessorios, prazo: o.prazo, servico: o.servico };
+  const minuta: MinutaDaOs = { telefone: v.telefone, loja: v.loja, os };
+  if (aviso === "orcamento") {
+    const x = v.orcamento;
+    if (!objetoMinuta(x) || !inteiroMinuta(x.numero) || x.numero === 0 || !textoMinuta(x.diagnostico)
+        || !inteiroMinuta(x.mao_de_obra_centavos) || !inteiroMinuta(x.total_centavos) || !Array.isArray(x.pecas)
+        || (x.prazo_dias !== null && (!inteiroMinuta(x.prazo_dias) || x.prazo_dias < 1))) return null;
+    const pecas: PecaDoOrcamento[] = [];
+    for (const p of x.pecas) {
+      if (!objetoMinuta(p) || !textoMinuta(p.descricao) || !inteiroMinuta(p.quantidade) || p.quantidade < 1 || !inteiroMinuta(p.valor)) return null;
+      pecas.push({ descricao: p.descricao, quantidade: p.quantidade, valor: p.valor });
+    }
+    if (pecas.reduce((t,p) => t + BigInt(p.quantidade)*BigInt(p.valor), BigInt(x.mao_de_obra_centavos)) !== BigInt(x.total_centavos)) return null;
+    minuta.orcamento = { numero: x.numero, diagnostico: x.diagnostico, pecas, mao_de_obra_centavos: x.mao_de_obra_centavos, total_centavos: x.total_centavos, prazo_dias: x.prazo_dias };
+  } else if (aviso === "entrega") {
+    if (!objetoMinuta(v.entrega) || !diaMinuta(v.entrega.dia)) return null;
+    const fato=lerFatoCobrancaEntrega(v.entrega);
+    if (!fato) return null;
+    minuta.entrega = { ...fato, dia: v.entrega.dia };
+  }
+  return minuta;
+}
 const dataBr = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 const primeiroNome = (nome: string) => nome.split(" ")[0] ?? nome;
 
@@ -264,7 +310,9 @@ export function mensagemDoAviso(aviso: AvisoDaOs, os: OsDoAviso, loja: string, o
   if (aviso === "entrega") {
     return [
       `Olá, ${primeiroNome(os.cliente_nome)}! Seu aparelho ${os.aparelho} (${identificacao}), da ordem de serviço nº ${os.numero}, foi entregue${entrega ? ` em ${dataBr(entrega.dia)}` : ""} na loja ${loja}.`,
-      entrega?.vendaNumero ? `Conserto pago na venda nº ${entrega.vendaNumero}.` : null,
+      entrega?.estado === "cobranca_registrada" && entrega.vendaNumero ? `Cobrança do conserto registrada na venda nº ${entrega.vendaNumero}.`
+        : entrega?.estado === "devolucao_registrada" && entrega.vendaNumero ? `Devolução do conserto da venda nº ${entrega.vendaNumero} registrada. Isso não confirma o estorno financeiro.`
+          : null,
       "Guarde esta mensagem como comprovante da entrega. Ora 5G.",
     ].filter(Boolean).join("\n");
   }

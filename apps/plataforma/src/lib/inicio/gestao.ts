@@ -82,7 +82,7 @@ export function vendedorDestaque(vendedores: VendasDoBanco["vendedores"], nomes:
 }
 
 /** A cor de cada adquirente, fixa (a ordem do cadastro dos adquirentes). */
-const SERIE_DO_ADQUIRENTE: Record<Adquirente, 1 | 2 | 3 | 4 | 5 | 6> = { picpay: 1, pagbank: 2, mercado_pago: 3, conta: 4, payjoy: 5, aiva: 6 };
+const SERIE_DO_ADQUIRENTE: Record<Adquirente, 1 | 2 | 3 | 4 | 5 | 6 | "comparacao"> = { picpay: 1, pagbank: 2, mercado_pago: 3, conta: 4, indeterminada: "comparacao", payjoy: 5, aiva: 6 };
 /** O que falta receber, por quem deve, para a barra: só quem deve alguma coisa, na ordem fixa. */
 export const partesDoAReceber = (linhas: readonly LinhaDosRecebiveis[]) =>
   porAdquirente(linhas).filter((a) => a.soma.valorAReceber > 0).map((a) => ({ nome: ADQUIRENTES[a.adquirente], valor: a.soma.valorAReceber, serie: SERIE_DO_ADQUIRENTE[a.adquirente] }));

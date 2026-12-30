@@ -34,3 +34,12 @@ export async function gravarChave(dados: FormData) {
   const ok = colada.nome === "ASAAS_EMAIL_DOS_AVISOS" ? "email" : ehTipo ? tipo : trocada ? "trocada" : "gravada";
   redirect(`/integracoes?ok=${ok}&nome=${colada.nome}${ancora}`);
 }
+
+/** O tipo da Nogle não é uma nova credencial e nunca usa o nome enviado pelo navegador. */
+export async function gravarTipoDaNogle(dados: FormData) {
+  const tipo = new FormData();
+  tipo.set("integracao", "nogle");
+  tipo.set("nome", "NOGLE_AUTH_KEY_TYPE");
+  tipo.set("valor", dados.get("valor") ?? "");
+  return gravarChave(tipo);
+}

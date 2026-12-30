@@ -116,7 +116,7 @@ describe("planilha da equipe pela rota (FIN-009d)", () => {
     const linhas = linhasDaFolha(folha);
     expect(linhas[0]).toEqual(["Equipe e acessos", "Ora 5G (teste)"]);
     expect(linhas[1]?.[2]).toBe("3 pessoas · 1 convite em andamento");
-    expect(linhas[4]).toEqual(["Pessoa", "E-mail", "Situação", "Último acesso", "Função", "Onde", "Acesso desde"]);
+    expect(linhas[4]).toEqual(["Pessoa", "E-mail", "Situação", "Última seleção de loja registrada", "Função", "Onde", "Acesso desde"]);
     expect(linhas.slice(5, 9).map((l) => [l[0], l[2], l[4] ?? null, l[5]])).toEqual([
       ["Bia Teste", "ativo", "Gerente", "Santa Cândida (teste)"],
       ["Bia Teste", "ativo", "Vendedor", "Loja fechada (teste) (inativa)"],

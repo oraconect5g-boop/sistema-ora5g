@@ -1,0 +1,7 @@
+# Ora Connect: preços e referências da rede do turno
+
+Recorte de leitura apenas. A organização vem da unidade ativa na sessão autenticada; nenhuma seleção do navegador informa a organização. Unidade ausente, inativa, ambígua ou resposta inesperada encerra a leitura das referências, habilitações e preço. A regra vigente de preço continua a RPC de balcão, sem alteração SQL, preço ou contrato.
+
+As telas Ativar chip, Recarga, Portabilidade, Integração e os formulários de Ações usam referências da rede atual. Habilitações de outra rede não liberam a operação. O preço ATV usa somente variante ativa de produto ativo de ativação, por rede e unidade; lotes de preço de até 40, sem misturar SKU ou aceitar duplicatas. As referências avançam pelo tamanho real de cada página e ordenam nome/código; a tela Integração conta a lista completa, não uma leitura truncada. Teto explícito de 5 mil ATV e 20 mil referências por tipo; falha ou excedente torna a consulta indisponível.
+
+Testes fictícios: duas redes com o mesmo código de plano e preços diferentes, unidade stale, API com cap inferior à página, 601 ATV/16 lotes, 2500 cidades, 1201 cidades na tela, página intermediária falha, duplicata e teto excedido. A paginação por offset não é uma transação de snapshot; mudanças concorrentes não são homologadas neste lote. Nenhuma consulta real, operação Nogle, cobrança Asaas ou ajuste do catálogo ocorreu. As nove recargas pendentes e o Pix mensal desligado não fazem parte deste recorte.
