@@ -74,8 +74,15 @@ describe("/notas/[id]/documentos (L10a)", () => {
     expect(await destino(POST(pedir(new Blob(["%PDF-1.7 fictício"])), contexto))).toBe(`/vendas/${VENDA}?nota=documento_pdf`);
     expect(cenario.enviados).toHaveLength(1);
     expect(cenario.enviados[0]?.caminho).toMatch(new RegExp(`^${ORG}/${LOJA}/${PEDIDO}/[0-9a-f-]{36}\\.pdf$`));
-    expect(cenario.chamadas[0]).toMatchObject({ nome: "notas_anexar_documento", argumentos: { p_pedido: PEDIDO, p_tipo: "pdf", p_protocolo: null } });
+    expect(cenario.chamadas[0]).toMatchObject({ nome: "notas_anexar_documento_na_chave", argumentos: { p_chave_esperada: CHAVE, p_pedido: PEDIDO, p_tipo: "pdf", p_protocolo: null } });
     expect(String(cenario.chamadas[0]?.argumentos.p_sha256)).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("chave corrigida no intervalo volta com aviso e mantém chave esperada capturada",async()=>{
+    cenario.rpc={data:null,error:{code:"OR004",message:"A chave da nota mudou durante o envio; reabra e confira o documento"}};
+    expect(await destino(POST(pedir(new Blob(["%PDF-1.7"])),contexto))).toBe(`/vendas/${VENDA}?erro_nota=documento_chave_mudou`);
+    expect(cenario.chamadas[0]?.argumentos.p_chave_esperada).toBe(CHAVE);
+    expect(cenario.enviados).toHaveLength(1);
   });
 
   it("outra origem é recusada; nota não emitida, arquivo errado, falha do Storage e erro do banco voltam com a mensagem", async () => {

@@ -13,6 +13,7 @@ export const ERROS_DAS_NOTAS = {
   ja_emitida: "Esta nota já foi emitida (ou o pedido foi cancelado): os dados do destinatário saem do sistema depois da emissão.",
   documento_tipo: "Envie o PDF (DANFE) ou o XML da nota, do jeito que o emissor entregou.",
   documento_grande: "Arquivo maior que 5 MB: envie o PDF ou o XML da nota, sem outros arquivos junto.",
+  documento_chave_mudou: "A chave da nota mudou durante o envio. Reabra a venda e confira o documento correto; nada foi vinculado.",
   documento_outra_nota: "Este XML não é desta nota: a chave de acesso dentro dele é outra.",
   documento_valor: "O valor total deste XML (vNF) é diferente do total da venda: o arquivo não foi guardado. Confira a nota no emissor.",
   documento_finalidade: "A finalidade deste XML de NF-e (finNFe) falta, é inválida ou aparece mais de uma vez: o arquivo não foi guardado. Baixe de novo o XML no emissor.",
@@ -66,6 +67,7 @@ const DO_BANCO: Record<string, ErroDasNotas> = {
 };
 export function erroDasNotas(erro: { code?: string; message?: string } | null | undefined): ErroDasNotas {
   const codigo = erro?.code;
+  if (codigo === "OR004" && /a chave da nota mudou durante o envio/i.test(erro?.message ?? "")) return "documento_chave_mudou";
   if (codigo === "22023" && /não tem cpf\/cnpj no cadastro/i.test(erro?.message ?? "")) return "cliente_sem_documento";
   if (codigo === "22023" && /não tem o endereço completo no cadastro/i.test(erro?.message ?? "")) return "cliente_sem_endereco";
   if (codigo === "22023" && /está no nome do cliente do cadastro/i.test(erro?.message ?? "")) return "nota_do_cadastro";

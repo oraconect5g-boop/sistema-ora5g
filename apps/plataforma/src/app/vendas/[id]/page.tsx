@@ -389,7 +389,8 @@ export default async function Comprovante({ params, searchParams }: { params: Pr
                       {v.cliente_id && !temPdf && <p className="text-xs text-suave">Para enviar pelo WhatsApp, guarde antes o PDF da nota.</p>}
                     </div>
                   )}
-                  {aprovaNota.data && (
+                  {aprovaNota.data && permite(sessao, "nota.aprovar") && v.unidade_id !== situacao.unidade_id && <p className="text-xs text-suave">Selecione a loja desta venda para guardar outro documento.</p>}
+                  {aprovaNota.data && permite(sessao, "nota.aprovar") && v.unidade_id === situacao.unidade_id && (
                     <FormularioDeArquivo action={`/notas/${notaEmitida.id}/documentos`} className="grid gap-2 sm:grid-cols-3">
                       <label className="text-xs font-medium sm:col-span-2">PDF ou XML da nota (até 5 MB)<input name="arquivo" type="file" required accept=".pdf,.xml,application/pdf,application/xml,text/xml" className={`${campo} py-2`} /></label>
                       <label className="text-xs font-medium">Protocolo (opcional, 15 dígitos)<input name="protocolo" inputMode="numeric" maxLength={20} defaultValue={protocolo ?? ""} className={campo} /></label>

@@ -6370,6 +6370,7 @@ export type Database = {
         Row: {
           bytes: number
           caminho: string
+          chave_acesso_no_vinculo: string | null
           enviado_em: string
           enviado_por: string
           id: string
@@ -6384,6 +6385,7 @@ export type Database = {
         Insert: {
           bytes: number
           caminho: string
+          chave_acesso_no_vinculo?: string | null
           enviado_em?: string
           enviado_por: string
           id?: string
@@ -6397,6 +6399,7 @@ export type Database = {
         Update: {
           bytes?: number
           caminho?: string
+          chave_acesso_no_vinculo?: string | null
           enviado_em?: string
           enviado_por?: string
           id?: string
@@ -11668,6 +11671,17 @@ export type Database = {
       notas_anexar_documento: {
         Args: {
           p_caminho: string
+          p_pedido: string
+          p_protocolo: string
+          p_sha256: string
+          p_tipo: string
+        }
+        Returns: string
+      }
+      notas_anexar_documento_na_chave: {
+        Args: {
+          p_caminho: string
+          p_chave_esperada: string
           p_pedido: string
           p_protocolo: string
           p_sha256: string

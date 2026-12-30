@@ -1,7 +1,7 @@
 // Envio do documento da nota emitida (lote L10a: ORA-FISC-005): o PDF (DANFE) ou o XML. Rota do servidor (e não
 // ação) porque o arquivo pode passar de 1 MB. Confere a origem do pedido (como as ações do Next), o arquivo
 // (lib/notas/documento.ts) e grava no bucket privado "notas" COMO A PESSOA LOGADA (o Storage confere nota.aprovar);
-// depois o banco registra (notas_anexar_documento), conferindo de novo a nota, o caminho e o tipo.
+// depois o banco registra (notas_anexar_documento_na_chave), conferindo de novo a nota, o caminho e o tipo.
 import { createHash, randomUUID } from "node:crypto";
 
 import { redirect } from "next/navigation";
@@ -70,7 +70,7 @@ export async function POST(pedido: Request, { params }: { params: Promise<{ id: 
     volta("erro_nota=falha");
   }
   const sha256 = createHash("sha256").update(bytes).digest("hex");
-  const { error } = await supabase.rpc("notas_anexar_documento", { p_pedido: daNota.id, p_tipo: documento.tipo, p_caminho: caminho, p_sha256: sha256, p_protocolo: documento.protocolo as string });
+  const { error } = await supabase.rpc("notas_anexar_documento_na_chave", { p_chave_esperada: daNota.chave_acesso as string, p_pedido: daNota.id, p_tipo: documento.tipo, p_caminho: caminho, p_sha256: sha256, p_protocolo: documento.protocolo as string });
   // O upload usa caminho único. Se o registro falhar, não apagar (resultado pode ter sido confirmado no banco);
   // a política de leitura não expõe objetos sem vínculo. A reconciliação de órfãos é uma rotina separada.
   if (error) volta(`erro_nota=${erroDasNotas(error)}`);

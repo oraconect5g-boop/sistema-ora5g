@@ -16,6 +16,7 @@ const cenario = vi.hoisted(() => ({
   tabelas: {} as Record<string, Record<string, unknown>[]>,
   erros: {} as Record<string, { code: string }>,
   permissoes: new Set<string>(),
+  unidade: "",
   chamadas: [] as { nome: string; argumentos: Record<string, unknown> }[],
   respostas: {} as Record<string, { data: unknown; error: null | { code: string; message?: string } }>,
 }));
@@ -56,7 +57,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
     // VEL-b: as permissões vêm no molde da sessão, pela mesma regra do rpc simulado.
     molde: { permissoes: { has: (p: string) => Boolean(cenario.permissoes.has(p)) }, nome: null, vinculos: [], pendencias: { aprovacoes: 0, notas: 0 } },
     usuario: { id: EU },
-    situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: LOJA, unidade_nome: "Santa Cândida (teste)", turno_termina_em: "2026-11-14T23:00:00Z" },
+    situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: cenario.unidade, unidade_nome: "Santa Cândida (teste)", turno_termina_em: "2026-11-14T23:00:00Z" },
     supabase,
   }),
 }));
@@ -90,6 +91,7 @@ const envio = (situacao: string, extra: Linha = {}) => ({ id: ENVIO, numero: 1, 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   cenario.erros = {};
+  cenario.unidade=LOJA;
   cenario.chamadas = [];
   cenario.respostas = {};
   cenario.permissoes = new Set(["venda.registrar", "nota.solicitar", "nota.aprovar"]);
@@ -110,6 +112,15 @@ describe("documentos e envio da nota na tela da venda (L10a, K1c)", () => {
     const t = await tela();
     for (const trecho of ["Documentos da nota", "PDF (DANFE)", "50 KB", "protocolo 141260000123456", "Envio ao cliente pelo WhatsApp",
       "ainda não está: falta a habilitação na Meta", "Enviar a nota pelo WhatsApp", "Guardar documento"]) expect(t).toContain(trecho);
+  });
+
+  it("Dono de outra loja do turno mantém leitura histórica sem formulário de guardar",async()=>{
+    cenario.permissoes.add("venda.ver_todas");
+    cenario.unidade="00000000-0000-4000-8000-0000000000dd";
+    const t=await tela();
+    expect(t).toContain("PDF (DANFE)");
+    expect(t).toContain("Selecione a loja desta venda");
+    expect(t).not.toContain("Guardar documento");
   });
 
   it("na fila não oferece outro envio; desconhecido pede a conferência de quem aprova; terminado oferece o reenvio com motivo", async () => {
