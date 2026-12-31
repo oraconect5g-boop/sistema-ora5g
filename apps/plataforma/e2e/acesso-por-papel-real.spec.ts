@@ -31,7 +31,7 @@ const MENU_DO_VENDEDOR = [
   "Estoque e conferência", "Transferências entre lojas", "Catálogo", "Metas e desempenho",
 ];
 const MENU_DO_GERENTE = [
-  ...MENU_DO_VENDEDOR.filter((t) => t !== "Metas e desempenho"), "Vendas", "Financeiro", "Aprovações", "Auditoria", "Equipe e lojas",
+  ...MENU_DO_VENDEDOR.filter((t) => t !== "Metas e desempenho"), "Vendas", "Financeiro", "Aprovações", "Auditoria", "Equipe e lojas", "MDM corporativo",
 ];
 const MENU_DO_ADMINISTRADOR = [
   "Vendas", "Estoque e conferência", "Transferências entre lojas", "Catálogo", "Financeiro", "Entregas do projeto", "Auditoria", "Equipe e lojas",
@@ -41,6 +41,7 @@ const MENU_DO_ADMINISTRADOR = [
 // tela com guias, o item da tela; o da Central e o das guias do Financeiro que o administrador não abre ficam os delas, porque
 // ele vê a "Equipe e lojas" e o "Financeiro" sem abrir essas telas).
 const AVISOS: Record<string, { aviso: string; titulo: string }> = {
+  "/mdm": { aviso: "Seu papel não consulta patrimônio MDM.", titulo: "MDM corporativo" },
   "/financeiro": { aviso: "O financeiro é da gerência e da diretoria.", titulo: "Financeiro" },
   "/relatorios": { aviso: "Os relatórios são da gerência e da diretoria.", titulo: "Financeiro" },
   "/equipe": { aviso: "Só o dono e o administrador cuidam da equipe e dos acessos.", titulo: "Equipe e lojas" },
@@ -61,9 +62,9 @@ const AVISOS: Record<string, { aviso: string; titulo: string }> = {
 };
 const PROIBIDAS: Record<string, readonly string[]> = {
   [VENDEDOR]: ["/financeiro", "/relatorios", "/equipe", "/lojas", "/auditoria", "/produtos", "/entregas", "/contas-a-pagar", "/pagamentos/conciliacao",
-    "/pagamentos/maquininhas", "/operacao", "/integracoes"],
+    "/pagamentos/maquininhas", "/operacao", "/integracoes", "/mdm"],
   [GERENTE_A]: ["/lojas", "/produtos", "/entregas", "/integracoes", "/notas"],
-  [ADMINISTRADOR]: ["/vender", "/reservas-do-site", "/contas-a-pagar", "/pagamentos/conciliacao", "/pagamentos/maquininhas", "/metas", "/integracoes", "/ia"],
+  [ADMINISTRADOR]: ["/vender", "/reservas-do-site", "/contas-a-pagar", "/pagamentos/conciliacao", "/pagamentos/maquininhas", "/metas", "/integracoes", "/ia", "/mdm"],
 };
 
 /** As telas dos atalhos do Início (o mesmo menu da pessoa, sem o Início), em ordem alfabética. */

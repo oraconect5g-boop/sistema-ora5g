@@ -53,6 +53,19 @@ export function buscaDaVitrine(valor: unknown): string | null {
 }
 export const ehUuidDaVitrine = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 
+/** Atalhos pela dimensão de categorias PUBLICÁVEIS completa, não pela página de 60 produtos.
+ * A presença da categoria não confirma estoque nem modelo específico. */
+export function atalhosDeAparelhos(vitrine: Vitrine) {
+  const celulares = vitrine.categorias.filter(c => typeof c.nome === "string" && c.nome.trim().toLowerCase() === "celulares" && ehUuidDaVitrine(c.id));
+  const catalogo = { href: "#catalogo", texto: "Explorar catálogo da loja" };
+  if (celulares.length !== 1) return { iphone: catalogo, celular: catalogo };
+  const categoria = `/loja?categoria=${celulares[0]!.id}`;
+  return {
+    celular: { href: categoria, texto: "Ver categoria Celulares" },
+    iphone: { href: `${categoria}&busca=iPhone`, texto: "Buscar por iPhone no catálogo" },
+  };
+}
+
 type ClienteDeFotos = { storage: { from: (bucket: string) => { createSignedUrls: (caminhos: string[], segundos: number) => Promise<{ data: { path: string | null; signedUrl: string | null; error: string | null }[] | null; error: unknown }> } } };
 /** Os links temporários (1 hora) das fotos do site. O armazenamento só assina as fotos vigentes de produto do site. */
 export async function linksDasFotos(cliente: ClienteDeFotos, caminhos: (string | null)[]): Promise<Map<string, string>> {

@@ -173,7 +173,7 @@ function VerModelos({ href, texto }: { href: string; texto: string }) {
  * atendimento oficial. "Ver modelos" leva à loja (na home) ou ao catálogo real (na loja). Com WebGL e sem movimento
  * reduzido, o 3D (que gira com a mão) cobre a imagem parada, que é a mesma ilustração.
  */
-export function Aparelhos({ modelosDoIphone, modelosDeCelular }: { modelosDoIphone: string; modelosDeCelular: string }) {
+export function Aparelhos({ modelosDoIphone, modelosDeCelular, textoDoIphone = "Conhecer iPhone no boleto", textoDeCelular = "Conhecer celular no boleto" }: { modelosDoIphone: string; modelosDeCelular: string; textoDoIphone?: string; textoDeCelular?: string }) {
   return (
     <section id="aparelhos" className="ora-vitrine-aparelhos" aria-label="Aparelhos em destaque">
       <article className="ora-aparelho ora-aparelho--iphone" id="iphone" aria-labelledby="titulo-iphone">
@@ -189,11 +189,11 @@ export function Aparelhos({ modelosDoIphone, modelosDeCelular }: { modelosDoIpho
         </div>
         <div className="ora-aparelho__info" data-revela>
           <p className="ora-label">iPhone no boleto</p>
-          <h2 className="titulo" id="titulo-iphone"><Linhas linhas={["Escolha seu", "iPhone."]} /></h2>
-          <p className="corpo">Consulte os modelos e as condições para iPhone no boleto. A imagem é uma ilustração, sem indicação de modelo nem de estoque. Compra no boleto sujeita à análise.</p>
+          <h2 className="titulo" id="titulo-iphone"><Linhas linhas={["Conheça as", "condições."]} /></h2>
+          <p className="corpo">Consulte as condições para iPhone no boleto. A imagem é uma ilustração, sem indicação de modelo nem de estoque. Compra no boleto sujeita à análise.</p>
           <div className="ora-actions">
             <a className="botao ora-cta" href={ATENDIMENTO}><Rola texto="Pedir análise do iPhone no boleto" /></a>
-            <VerModelos href={modelosDoIphone} texto="Ver modelos de iPhone no boleto" />
+            <VerModelos href={modelosDoIphone} texto={textoDoIphone} />
           </div>
         </div>
       </article>
@@ -210,11 +210,11 @@ export function Aparelhos({ modelosDoIphone, modelosDeCelular }: { modelosDoIpho
         </div>
         <div className="ora-aparelho__info" data-revela>
           <p className="ora-label">Celular no boleto</p>
-          <h2 className="titulo" id="titulo-celular"><Linhas linhas={["Compare e", "escolha."]} /></h2>
-          <p className="corpo">Compare modelos no catálogo e veja qual combina com você. A imagem é uma ilustração, sem indicação de modelo nem de estoque. Compra no boleto sujeita à análise.</p>
+          <h2 className="titulo" id="titulo-celular"><Linhas linhas={["Consulte as", "condições."]} /></h2>
+          <p className="corpo">Consulte o catálogo e as condições de compra. A imagem é uma ilustração, sem indicação de modelo nem de estoque. Compra no boleto sujeita à análise.</p>
           <div className="ora-actions">
             <a className="botao ora-cta" href={ATENDIMENTO}><Rola texto="Pedir análise de crédito" /></a>
-            <VerModelos href={modelosDeCelular} texto="Ver modelos de celular no boleto" />
+            <VerModelos href={modelosDeCelular} texto={textoDeCelular} />
           </div>
         </div>
       </article>
@@ -300,11 +300,11 @@ export function Modelos() {
       <div className="ora-modelos__header">
         <div>
           <p className="ora-label">VITRINE NO BOLETO</p>
-          <h2 className="titulo" id="modelos-titulo">Escolha o modelo.</h2>
+          <h2 className="titulo" id="modelos-titulo">Conheça as opções.</h2>
         </div>
-        <div className="ora-modelos__nav" data-modelos-nav hidden role="group" aria-label="Percorrer os modelos">
-          <button type="button" data-anterior aria-label="Modelo anterior">‹</button>
-          <button type="button" data-proxima aria-label="Próximo modelo">›</button>
+        <div className="ora-modelos__nav" data-modelos-nav hidden role="group" aria-label="Percorrer os destaques">
+          <button type="button" data-anterior aria-label="Destaque anterior">‹</button>
+          <button type="button" data-proxima aria-label="Próximo destaque">›</button>
         </div>
       </div>
       <div className="ora-modelos__trilho" data-modelos-trilho>

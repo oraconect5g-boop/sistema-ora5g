@@ -13,11 +13,11 @@ const estados=["SCHEDULED","AUTHORIZED","PROCESSING_CANCELLATION","CANCELED","CA
 type EstadoDaNota = typeof estados[number];
 type NotaLida = {id:string;estado:EstadoDaNota};
 type Resultado = {situacao:"localizada";nota:NotaLida} | {situacao:"nao_localizada"|"inconclusiva"};
-type Esperada = {referencia:string;valor_centavos:number};
-const esperadaValida=(e:Esperada)=>refValida(e.referencia)&&Number.isSafeInteger(e.valor_centavos)&&e.valor_centavos>0;
+type Esperada = {referencia:string;valor_centavos:number;cliente:string};
+const esperadaValida=(e:Esperada)=>refValida(e.referencia)&&typeof e.cliente==="string"&&/^cus_[A-Za-z0-9_-]{1,76}$/.test(e.cliente)&&Number.isSafeInteger(e.valor_centavos)&&e.valor_centavos>0;
 
 function lerNota(c:unknown, esperada:Esperada):NotaLida|null {
-  if(!objeto(c)||c.object!=="invoice"||c.type!=="NFS-e"||!idValido(c.id)||c.externalReference!==esperada.referencia||
+  if(!objeto(c)||c.object!=="invoice"||c.type!=="NFS-e"||!idValido(c.id)||c.externalReference!==esperada.referencia||c.customer!==esperada.cliente||
     centavosDe(c.value)!==esperada.valor_centavos||typeof c.status!=="string"||!estados.includes(c.status as EstadoDaNota))return null;
   return {id:c.id,estado:c.status as EstadoDaNota};
 }

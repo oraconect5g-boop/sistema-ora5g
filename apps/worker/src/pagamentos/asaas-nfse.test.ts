@@ -6,8 +6,8 @@ const chave="$aact_hmlg_"+"f".repeat(30);
 const cofre:Cofre={situacao:"lido",doCofre:new Set(["ASAAS_API_KEY"]),ler:n=>n==="ASAAS_API_KEY"?chave:""};
 const cnpj="11222333000181"; // fixture de CNPJ do projeto
 const conta={personType:"JURIDICA",status:"APPROVED",cpfCnpj:cnpj,commercialInfoExpiration:{isExpired:false,scheduledDate:"2099-01-01 00:00:00"},email:"privado-ficticio@invalid"};
-const esperada={referencia:"ora-ficticia",valor_centavos:5490};
-const nota={object:"invoice",type:"NFS-e",id:"inv_ficticia",value:54.9,externalReference:esperada.referencia,status:"SCHEDULED",customer:"cliente-ficticio",pdfUrl:"https://exemplo.invalid/privado"};
+const esperada={referencia:"ora-ficticia",valor_centavos:5490,cliente:"cus_ficticio"};
+const nota={object:"invoice",type:"NFS-e",id:"inv_ficticia",value:54.9,externalReference:esperada.referencia,status:"SCHEDULED",customer:esperada.cliente,pdfUrl:"https://exemplo.invalid/privado"};
 const r=(corpo:unknown,status=200):RespostaHttp=>({tipo:"resposta",status,corpo});
 const pagina=(data:unknown[],totalCount=data.length,hasMore=false)=>({data,totalCount,hasMore});
 function montarComConta(respostaConta:RespostaHttp,...respostas:RespostaHttp[]){
@@ -119,6 +119,26 @@ describe("NFS-e leitura isolada, sem emissão",()=>{
     const {leitor,http}=montar(r(corpo));
     expect(await leitor.localizarReferencia(esperada)).toEqual({situacao:"inconclusiva"});
     expect(http).toHaveBeenCalledTimes(2);
+  });
+  it.each(["cus_outro",undefined,null,{}])("cliente divergente ou ausente na lista e no detalhe não confirma",async customer=>{
+    for(const corpo of [pagina([{...nota,customer}]),pagina([nota,{...nota,id:"inv_outra",customer}])]){
+      const {leitor,http}=montar(r(corpo));
+      expect(await leitor.localizarReferencia(esperada)).toEqual({situacao:"inconclusiva"});
+      expect(http).toHaveBeenCalledTimes(2);
+    }
+    const direta=montar(r({...nota,customer}));
+    expect(await direta.leitor.lerPorId(nota.id,esperada)).toEqual({situacao:"inconclusiva"});
+    expect(direta.http).toHaveBeenCalledTimes(2);
+    const depoisDaLista=montar(r(pagina([nota])),r({...nota,customer}));
+    expect(await depoisDaLista.leitor.localizarReferencia(esperada)).toEqual({situacao:"inconclusiva"});
+    expect(depoisDaLista.http).toHaveBeenCalledTimes(3);
+  });
+  it.each(["", "cliente", "cus_", "cus_../x", "cus_"+"a".repeat(77), undefined,null,{}])("cliente esperado inválido não faz GET algum",async cliente=>{
+    const {leitor,http}=montar();
+    const e={...esperada,cliente:cliente as string};
+    expect(await leitor.lerPorId(nota.id,e)).toEqual({situacao:"inconclusiva"});
+    expect(await leitor.localizarReferencia(e)).toEqual({situacao:"inconclusiva"});
+    expect(http).not.toHaveBeenCalled();
   });
   it("ID ou ref incompatível no detalhe e entrada malformada nunca confirmam",async()=>{
     const {leitor,http}=montar(r(pagina([nota])),r({...nota,id:"inv_outra"}));

@@ -50,12 +50,12 @@ describe("a home V6 (ONLINE-001)", () => {
     expect(destinos(Inicio()).filter(([, href]) => href.startsWith("/demo"))).toEqual([]);
   });
 
-  it("boleto, análise, ativação e portabilidade vão ao atendimento oficial; os modelos, à loja; nenhum outro endereço externo", () => {
+  it("boleto, análise, ativação e portabilidade vão ao atendimento oficial; os destaques, à loja; nenhum outro endereço externo", () => {
     const home = new Map(destinos(Inicio()));
     for (const pedido of ["Solicitar portabilidade", "Pedir ativação", "Pedir análise do iPhone no boleto", "Pedir análise de crédito"]) {
       expect(home.get(pedido), pedido).toBe(ATENDIMENTO);
     }
-    expect([home.get("Ver modelos de iPhone no boleto"), home.get("Ver modelos de celular no boleto"), home.get("Ver loja"), home.get("Ir para a loja")])
+    expect([home.get("Conhecer iPhone no boleto"), home.get("Conhecer celular no boleto"), home.get("Ver loja"), home.get("Ir para a loja")])
       .toEqual(["/loja#iphone", "/loja#celular", "/loja", "/loja"]);
     const externos = new Set([...destinos(Inicio()), ...destinos(topoDaLoja())].map(([, href]) => href).filter((href) => /^https?:/.test(href)));
     expect([...externos]).toEqual([ATENDIMENTO]);
@@ -65,7 +65,7 @@ describe("a home V6 (ONLINE-001)", () => {
     expect(elementos(Inicio()).filter((e) => e.type === "h1").map(texto)).toEqual(["Seu próximo celular. Sua linha com a Ora."]);
     expect(elementos(topoDaLoja()).filter((e) => e.type === "h1").map(texto)).toEqual(["Troque de celular."]);
     const loja = new Map(destinos(topoDaLoja()));
-    expect([loja.get("Explorar catálogo"), loja.get("Ver modelos de iPhone no boleto"), loja.get("Pedir análise de crédito")]).toEqual(["#catalogo", "#catalogo", ATENDIMENTO]);
+    expect([loja.get("Explorar catálogo"), loja.get("Conhecer iPhone no boleto"), loja.get("Pedir análise de crédito")]).toEqual(["#catalogo", "#catalogo", ATENDIMENTO]);
   });
 
   it("nada promete estoque, preço, aprovação ou ativação pelo site", () => {
