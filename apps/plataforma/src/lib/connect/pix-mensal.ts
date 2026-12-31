@@ -7,9 +7,18 @@ export const ESTADOS_PIX_MENSAL:Record<string,string> = {
  CREATED:"Aguardando autorização do cliente",ACTIVE:"Autorização ativa (não comprova pagamento)",REFUSED:"Autorização recusada",CANCELLED:"Recorrência cancelada",EXPIRED:"Autorização expirada",recusada:"Solicitação recusada",
 };
 export function lerCotacaoPixMensal(x:unknown){
- if(!x||typeof x!=="object")return null;
- const r=x as Record<string,unknown>;const valor=Number(r.valor_centavos);
- return Number.isSafeInteger(valor)&&valor>0?{valor,habilitada:r.habilitada===true}:null;
+ if(!x||typeof x!=="object"||Array.isArray(x))return null;
+ const r=x as Record<string,unknown>;const valor=r.valor_centavos;
+ return typeof valor==="number"&&Number.isSafeInteger(valor)&&valor>0&&typeof r.habilitada==="boolean"?{valor,habilitada:r.habilitada}:null;
+}
+export function avisosPixMensal(homologado:boolean,cotacaoConsultada:boolean,cotacaoFalhou:boolean,cotacao:ReturnType<typeof lerCotacaoPixMensal>,adesoesConferidas:boolean) {
+  const avisos:string[]=[];
+  if(!homologado)avisos.push("Pix Automático ainda não homologado neste ambiente.");
+  if(!cotacaoConsultada||cotacaoFalhou)avisos.push("Não deu para consultar a cotação mensal agora. Isso não prova falta de preço nem de liberação nesta loja.");
+  else if(!cotacao)avisos.push("A cotação mensal voltou incompleta ou inválida. Confira o preço e a liberação desta loja antes de solicitar.");
+  else if(!cotacao.habilitada)avisos.push("Pix Automático ainda não liberado nesta loja.");
+  if(!adesoesConferidas)avisos.push("Não foi possível conferir as adesões desta loja. Isso não significa que não existam. Confira antes de solicitar outra.");
+  return avisos;
 }
 export function lerEstadoPixMensal(x:unknown){
  if(!x||typeof x!=="object")return null;

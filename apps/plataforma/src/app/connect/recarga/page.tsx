@@ -15,7 +15,7 @@ import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../
 import { cancelarPixMensal, definirCondicaoDoPlano, pedirPixMensal, registrarOperacao } from "../acoes";
 import { BuscaDeCliente } from "../../clientes/BuscaDeCliente";
 import { ehUuid } from "../../../lib/acesso/regras";
-import { ehInstantePix, lerCotacaoPixMensal, lerEstadoPixMensal, lerPaginaPixMensal, TERMOS_PIX_MENSAL } from "../../../lib/connect/pix-mensal";
+import { avisosPixMensal, ehInstantePix, lerCotacaoPixMensal, lerEstadoPixMensal, lerPaginaPixMensal, TERMOS_PIX_MENSAL } from "../../../lib/connect/pix-mensal";
 import { CabecalhoConnect, LARGURA_DA_CONNECT, permissoesDaConnect } from "../CabecalhoConnect";
 import { campo, PagamentoANogle, PlanosEmCartoes, rotulo } from "../campos";
 import { lerFormulario } from "../formularios";
@@ -72,7 +72,7 @@ export default async function Recarga({ searchParams }: { searchParams: Promise<
   ]) : [null, null];
   const condicao = contrato?.data?.[0];
 
-  const pixCotacao=modo==="mensal"&&codigoValido?await sessao.supabase.rpc("connect_pix_mensal_cotacao",{p_unidade:loja,p_plano:codigo}):null;
+  const pixCotacao=modo==="mensal"&&codigoValido?await Promise.resolve(sessao.supabase.rpc("connect_pix_mensal_cotacao",{p_unidade:loja,p_plano:codigo})).catch(()=>null):null;
   const pix=lerCotacaoPixMensal(pixCotacao?.error?null:pixCotacao?.data);
   const pixEstadoLido=pixId&&identidade?await Promise.resolve(sessao.supabase.rpc("connect_pix_mensal_estado",{p_id:pixId})).catch(()=>null):null;
   const pixEstado=lerEstadoPixMensal(pixEstadoLido?.error?null:pixEstadoLido?.data);
@@ -155,8 +155,8 @@ export default async function Recarga({ searchParams }: { searchParams: Promise<
 
         </div>}
         {modo==="mensal"&&codigoValido&&<Cartao className="mt-4" titulo="Pix Automático Asaas · mensal">
-          <p className="text-sm">{pix?<>{pixEstado?"Cotação atual para nova adesão: ":"Mensalidade de "}<strong>{brl(pix.valor)}</strong>, sem prazo final ou fidelidade.</>:"Preço mensal indisponível: confira a condição desta loja."} O cliente autoriza o débito mensal no Pix; a autorização não comprova pagamento. Pode cancelar a recorrência.</p>
-          {!pixLigado&&<Aviso tom="aviso">Pix Automático ainda não homologado e liberado nesta loja. Nenhuma cobrança será criada aqui.</Aviso>}
+          <p className="text-sm">{pix?<>{pixEstado?"Cotação atual para nova adesão: ":"Mensalidade de "}<strong>{brl(pix.valor)}</strong>, sem prazo final ou fidelidade.</>:"Preço mensal indisponível."} O cliente autoriza o débito mensal no Pix; a autorização não comprova pagamento. Pode cancelar a recorrência.</p>
+          {(!pixLigado||!minhas)&&<Aviso tom="aviso">{avisosPixMensal(process.env.ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO==="1",pixCotacao!==null,Boolean(pixCotacao?.error),pix,minhas!==null).join(" ")} Nenhuma cobrança será criada aqui.</Aviso>}
           {pixLigado&&pix&&minhas&&!tentouPix&&!pixEstado&&<form action={pedirPixMensal} className="mt-3 grid gap-3">
             <input type="hidden" name="plano" value={codigo}/><input type="hidden" name="unidade" value={loja}/><input type="hidden" name="chave" value={randomUUID()}/><input type="hidden" name="valor_centavos" value={pix.valor}/>
             <BuscaDeCliente modo="escolher"/>
