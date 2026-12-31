@@ -74,6 +74,12 @@
     "versao_final": "20261231055555",
     "prova": "PR167 integrado; tres migrations automaticas reconciliadas, ledger 272 confirmado, corpos de tres funcoes e metadados ACL/owner iguais ao SQL versionado, quatro tabelas, 88 colunas, 54 constraints, 31 indices, duas policies e quatro rotinas sem divergencia. Dry-run zero. MD5 dos arquivos Git exatos; nao afirma igualdade byte a byte dos statements do ledger nem data individual de aplicacao. Registro de reconciliacao nao comprova publicacao do dominio."
   },
+  "reconciliacao_20261231_273": {
+    "conferida_em": "2026-12-31",
+    "commit_de_referencia": "4994866339b97de987fc83cf9cdc081bbc7fe9be",
+    "versao": "20261231060000",
+    "prova": "PR169 integrado; ledger 273 automatico confirmado pelo responsavel da publicacao, hashes de sete funcoes, ACL e tres tabelas com RLS conferidos, dry-run zero. MD5 do arquivo Git exato; nao afirma igualdade byte a byte dos statements do ledger nem data individual de aplicacao. Registro de reconciliacao nao comprova publicacao do dominio."
+  },
   "migrations": [
     { "versao": "20261107140352", "nome": "fundacao_acesso", "md5": "a8f160b848c860269fed9b3dced6aae5", "aplicada_em": "2026-11-07" },
     { "versao": "20261107140448", "nome": "indices_chaves_estrangeiras", "md5": "04fa57c5f31bc5cb8beb99ebfac7297e", "aplicada_em": "2026-11-07" },
@@ -346,6 +352,7 @@
     { "versao": "20261230213000", "nome": "quitacao_conta_no_caixa", "md5": "d5c17e45c53d95fb4040e34e18de375a", "aplicada_em": null, "conferida_em": "2026-12-31" },
     { "versao": "20261230220000", "nome": "connect_reconsulta_restrita", "md5": "9846f9de4f1792b3ed3309e1aee7da69", "aplicada_em": null, "conferida_em": "2026-12-31" },
     { "versao": "20261231054751", "nome": "marketplace_ancora_primeira_consulta", "md5": "57e53cda8e1e36d641d6790fa6ad272b", "aplicada_em": null, "conferida_em": "2026-12-31" },
-    { "versao": "20261231055555", "nome": "marketplace_vinculo_rede_atomico", "md5": "17fbba25a8b2e26c873b0e0d34af9273", "aplicada_em": null, "conferida_em": "2026-12-31" }
+    { "versao": "20261231055555", "nome": "marketplace_vinculo_rede_atomico", "md5": "17fbba25a8b2e26c873b0e0d34af9273", "aplicada_em": null, "conferida_em": "2026-12-31" },
+    { "versao": "20261231060000", "nome": "mdm_apple_leituras", "md5": "ee4e7d377f3347eeb942cabc004fb036", "aplicada_em": null, "conferida_em": "2026-12-31" }
   ]
 }
