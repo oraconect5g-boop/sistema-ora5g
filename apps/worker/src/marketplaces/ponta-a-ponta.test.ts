@@ -38,7 +38,7 @@ const ANUNCIO = PEDIDO_DO_EXEMPLO.order_items[0]?.item.id ?? "";
 const sha256 = (texto: string) => createHash("sha256").update(texto, "utf8").digest("hex");
 
 // O que o servidor simulado do canal aceita agora (os tokens trocam na renovação) e o que ele recebeu.
-const canal = { acesso: "", renovacao: "", trocas: 0, situacaoDoPedido: "paid", busca: [] as string[], recusarRenovacao: false, falhaPedido: 0 };
+const canal = { acesso: "", renovacao: "", trocas: 0, situacaoDoPedido: "paid", busca: [] as string[], recusarRenovacao: false, falhaPedido: 0, pedidoForaFormato: false };
 const recebidos: { metodo: string; caminho: string; corpo: string }[] = [];
 let db: PGlite;
 let servidor: Server;
@@ -74,7 +74,7 @@ beforeAll(async () => {
           return json(200, { ...BUSCA_DO_EXEMPLO, results: canal.busca.map((id) => ({ id: Number(id) })), paging: { total: canal.busca.length, offset: 0, limit: 50 } });
         }
         if (url.pathname === `/orders/${PEDIDO}` && canal.falhaPedido) return json(canal.falhaPedido, {});
-        if (url.pathname === `/orders/${PEDIDO}`) return json(200, { ...PEDIDO_DO_EXEMPLO, status: canal.situacaoDoPedido });
+        if (url.pathname === `/orders/${PEDIDO}`) return json(200, { ...PEDIDO_DO_EXEMPLO, status: canal.situacaoDoPedido, ...(canal.pedidoForaFormato ? { total_amount: 130 } : {}) });
         if (url.pathname.startsWith("/orders/")) return json(404, { message: "order not found" });
         if (req.method === "PUT" && url.pathname === `/items/${ANUNCIO}`) return json(200, { id: ANUNCIO });
       }
@@ -228,7 +228,9 @@ describe("os marketplaces de ponta a ponta (MKTPL-b)", () => {
     const anterior = await cursor();
     canal.falhaPedido = status;
     try {
-      expect((await rodadaDoMercadoLivre()).consultas).toMatchObject({ feitas: 0, falharam: 1 });
+      const falhou = await rodadaDoMercadoLivre();
+      expect(falhou.consultas).toMatchObject({ feitas: 0, falharam: 1 });
+      expect(falhou.pedidos.fora_do_formato).toBe(0);
       expect(await cursor()).toBe(anterior);
     } finally { canal.falhaPedido = 0; }
     const retomou = await rodadaDoMercadoLivre();
@@ -236,14 +238,31 @@ describe("os marketplaces de ponta a ponta (MKTPL-b)", () => {
     expect(retomou.pedidos).toMatchObject({ novos: 0, eventos_novos: 0, unidades_ligadas: 0 });
   });
 
+  it("conta uma vez pedido fora do formato do adaptador, mesmo em aviso e busca simultâneos", async () => {
+    canal.busca = [PEDIDO];
+    canal.pedidoForaFormato = true;
+    try {
+      expect(await sitePoeNaFila("mercado_livre", ML.segredo, AVISO_DO_PEDIDO)).toBe("na_fila");
+      const resumo = await rodadaDoMercadoLivre();
+      expect(resumo.consultas).toMatchObject({ feitas: 0, falharam: 1 });
+      expect(resumo.avisos).toMatchObject({ pendentes: 1 });
+      expect(resumo.pedidos.fora_do_formato).toBe(1);
+    } finally { canal.pedidoForaFormato = false; }
+    expect((await rodadaDoMercadoLivre()).pedidos).toMatchObject({ fora_do_formato: 0, novos: 0, eventos_novos: 0, unidades_ligadas: 0 });
+  });
+
   it("preserva cursor em recusa 22023 do banco e formato inválido; não corta lacuna antiga", async () => {
     const cursor = async () => (await linhas<{ consultado_ate: string }>("select consultado_ate::text from privado.marketplace_contas where id = $1", [conta]))[0]?.consultado_ate;
     const anterior = await cursor();
     const adaptador = mercadoLivre();
     const rodar = (b: typeof banco, a = adaptador) => rodadaDoCanal({ adaptador: a, banco: b, cifra, segredoDoCanal: ML.segredo });
-    expect((await rodar({ ...banco, gravarPedido: async () => { throw { code: "22023" }; } })).consultas).toMatchObject({ feitas: 0, falharam: 1 });
+    const recusado = await rodar({ ...banco, gravarPedido: async () => { throw { code: "22023" }; } });
+    expect(recusado.consultas).toMatchObject({ feitas: 0, falharam: 1 });
+    expect(recusado.pedidos.fora_do_formato).toBe(1);
     expect(await cursor()).toBe(anterior);
-    expect((await rodar(banco, { ...adaptador, pedido: async () => ({ tipo: "pedido", pedido: { id_externo: PEDIDO, data: "invalida", bruto: 1, itens: [], efeito: "nenhum", eventos: [] } }) })).consultas).toMatchObject({ feitas: 0, falharam: 1 });
+    const invalido = await rodar(banco, { ...adaptador, pedido: async () => ({ tipo: "pedido", pedido: { id_externo: PEDIDO, data: "invalida", bruto: 1, itens: [], efeito: "nenhum", eventos: [] } }) });
+    expect(invalido.consultas).toMatchObject({ feitas: 0, falharam: 1 });
+    expect(invalido.pedidos.fora_do_formato).toBe(1);
     expect(await cursor()).toBe(anterior);
     // A janela permitida não alcança o último checkpoint: nenhuma consulta parcial se declara completa.
     await db.query("update privado.marketplace_contas set consultado_ate = now() - interval '8 days' where id = $1", [conta]);

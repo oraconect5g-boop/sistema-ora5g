@@ -182,7 +182,9 @@ export async function rodadaDoCanal(p: {
         return { tipo: "falha", motivo: "pedido_fora_do_formato" };
       }
     })();
-    if (lido.tipo === "falha" && lido.motivo === "pedido_fora_do_formato") resumo.pedidos.fora_do_formato++;
+    if (lido.tipo === "falha" && (lido.motivo === "pedido_fora_do_formato" || (canal === "mercado_livre" && lido.motivo === "mercado_livre_pedido_fora_do_formato"))) {
+      resumo.pedidos.fora_do_formato++;
+    }
     lidosNaRodada.set(chave, lido);
     return lido;
   };
