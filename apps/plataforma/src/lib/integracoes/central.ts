@@ -230,13 +230,20 @@ export function situacaoDaNogle(leitura: LeituraDaNogle | null, agora: Date, cha
     };
   }
   if (situacaoDaLeitura(leitura.lida_em, agora) === "em_dia") {
-    return { tom: "sucesso", titulo: "Nogle respondendo", texto: `Última leitura do estoque ${lida}.${falhas}` };
+    if (leitura.falhas > 0) {
+      return {
+        tom: "aviso", titulo: "Leitura do estoque com falhas",
+        texto: `Última leitura do estoque ${lida}.${falhas} O estoque pode estar incompleto. Isso não prova chave errada; não troque a chave de acesso só por este aviso.`,
+      };
+    }
+    return { tom: "sucesso", titulo: "Nogle respondendo", texto: `Última leitura do estoque ${lida}.` };
   }
   return atrasada;
 }
 
 /** Metadados de cadastro não provam conferência e jamais provam resposta do provedor. */
 export function situacaoDaConfiguracao(cartao: CartaoDaCentral) {
+  if (cartao.item.id === "fiscal" && cartao.situacao === "ligada" && (!cartao.conferidaEm || cartao.aConferir)) return "sem_conferencia" as const;
   if (cartao.item.id !== "nogle" && cartao.item.id !== "pagamento_online") return cartao.situacao;
   if (!cartao.conferidaEm || cartao.aConferir) return "sem_conferencia" as const;
   return cartao.situacao;

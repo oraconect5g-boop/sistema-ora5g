@@ -15,7 +15,7 @@ import { lerResumoDoCaixa, resumoDoCaixa } from "../../lib/caixa/resumo";
 import { contarSaidasPendentes, ERROS_DA_SAIDA, horaDoPedido, lerNomes, lerContasDaSaida, lerSaidas, OK_DA_SAIDA } from "../../lib/caixa/saidas";
 import { centavosDoBanco } from "../../lib/dinheiro";
 import { brl } from "../../lib/formato";
-import { chaveDoCatalogo, type ValorDeParametro } from "../../lib/parametros";
+import { chaveDoCatalogo, textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 import { ERROS_DA_VENDA } from "../../lib/vendas/regras";
 import { abrirCaixa } from "../vender/acoes";
 import { conferirCaixa, movimentarCaixa } from "./acoes";
@@ -26,9 +26,10 @@ export const metadata: Metadata = { title: "Caixa" };
 export const dynamic = "force-dynamic";
 
 const OK = { suprimento: "Suprimento lançado.", sangria: "Sangria lançada.", fechado: "Caixa fechado.", conferido: "Caixa conferido." } as const;
+const horaDaAbertura = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year:"numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 const nomeDoMeio = (m: string) => (Object.hasOwn(MEIOS, m) ? MEIOS[m as keyof typeof MEIOS].nome : m);
 
-type Parametros = { erro?: ValorDeParametro; ok?: ValorDeParametro; saida?: ValorDeParametro; erro_saida?: ValorDeParametro };
+type Parametros = { erro?: ValorDeParametro; ok?: ValorDeParametro; saida?: ValorDeParametro; erro_saida?: ValorDeParametro; caixa_aberto?: ValorDeParametro };
 
 // Caixa do operador na loja do turno (ADR-004): resumo por meio, suprimento, sangria, saída autorizada
 // (L7c) e fechamento. Quem confere caixa (caixa.conferir: gerente e dono) autoriza as saídas e vê os
@@ -56,11 +57,17 @@ export default async function Caixa({ searchParams }: { searchParams: Promise<Pa
   if (aberto.error) throw new FalhaDoServico("caixa");
   if (fechados.error || abertosDaLoja.error) throw new FalhaDoServico("caixa_detalhes");
   const outrosAbertos = abertosDaLoja.data.filter((c) => c.operador_id !== usuario.id);
-  const [resumo, minhas, meusPendentes, nomes] = await Promise.all([
+  // A escolha é apenas leitura e precisa estar entre os outros caixas ABERTOS desta unidade
+  // já lidos sob caixa.conferir, nunca consulta por UUID livre vindo do endereço.
+  const pedido = textoDoParametro(parametros.caixa_aberto);
+  const outroSelecionado = confere ? outrosAbertos.find(c => c.id === pedido) : undefined;
+  const [resumo, minhas, meusPendentes, nomes, resumoDoOutro] = await Promise.all([
     aberto.data ? lerResumoDoCaixa(supabase, aberto.data.id) : resumoDoCaixa([]),
     aberto.data ? lerSaidas(supabase, { caixa: aberto.data.id }) : null,
     aberto.data ? contarSaidasPendentes(supabase, aberto.data.id) : null,
     lerNomes(supabase, [...(paraAutorizar?.estado === "ok" ? paraAutorizar.dados.map((s) => s.pedidaPor) : []), ...fechados.data.map((c) => c.operador_id), ...outrosAbertos.map((c) => c.operador_id)]),
+    // Os IDs vieram da leitura da unidade do turno, apenas para caixa.conferir; o RLS confere cada livro.
+    outroSelecionado ? lerResumoDoCaixa(supabase, outroSelecionado.id).catch(() => null) : null,
   ]);
   const { porMeio, naGaveta } = resumo;
   // Alguém espera no balcão: o quadro de autorizar sobe para o topo.
@@ -117,11 +124,25 @@ export default async function Caixa({ searchParams }: { searchParams: Promise<Pa
       {!urgente && quadroDeAutorizar}
 
       {outrosAbertos.length > 0 && (
-        <Cartao titulo="Outros caixas abertos nesta loja" subtitulo="Cada pessoa fecha o próprio caixa.">
+        <Cartao id="outros-caixas" titulo="Outros caixas abertos nesta loja" subtitulo="Cada pessoa fecha o próprio caixa. Os valores abaixo são do livro, não uma contagem física.">
           <ul className="divide-y divide-borda">
-            {outrosAbertos.map((c) => (
-              <li key={c.id} className="numeros py-2 text-sm">{nomes?.get(c.operador_id) ?? "nome indisponível"} · aberto em {horaDoPedido(c.aberto_em)} · fundo {brl(centavosDoBanco(c.fundo_centavos))}</li>
-            ))}
+            {outrosAbertos.map((c) => {
+              const selecionado = c.id === outroSelecionado?.id;
+              const livro = selecionado ? resumoDoOutro : null;
+              return (
+                <li key={c.id} className="space-y-1 numeros py-2 text-sm">
+                  <p className="font-medium">{nomes?.get(c.operador_id) ?? "nome indisponível"} · aberto em {horaDaAbertura(c.aberto_em)}</p>
+                  <dl className="grid grid-cols-2 items-baseline gap-1">
+                    <dt>Fundo inicial (não é receita)</dt><dd className="text-right">{brl(centavosDoBanco(c.fundo_centavos))}</dd>
+                    {selecionado && <>
+                      <dt>Dinheiro esperado na gaveta</dt><dd className="text-right font-semibold">{!livro ? "Indisponível" : livro.naGaveta === undefined ? "Sem lançamento" : brl(livro.naGaveta)}</dd>
+                      {livro && [...livro.porMeio].filter(([meio]) => meio !== "dinheiro").map(([meio, valor]) => <Fragment key={meio}><dt>{nomeDoMeio(meio)} (fora da gaveta)</dt><dd className="text-right">{brl(valor)}</dd></Fragment>)}
+                    </>}
+                  </dl>
+                  <BotaoLink href={selecionado ? "/caixa#outros-caixas" : `/caixa?caixa_aberto=${c.id}#outros-caixas`} prefetch={false} tamanho="sm" variante="secundario">{selecionado ? "Fechar resumo" : "Ver livro deste caixa"}</BotaoLink>
+                </li>
+              );
+            })}
           </ul>
         </Cartao>
       )}

@@ -705,6 +705,20 @@ describe("as abas dos formulários", () => {
     const falha=await pagina(Recarga,{modalidade:"mensal",planoConsulta:"1718",pixAdesao:"01234567-89ab-4def-8123-456789abcdef"});
     expect(falha).toContain("Não foi possível conferir a adesão");expect(falha).not.toContain("Solicitar autorização Pix Automático");
   });
+  it("Pix mensal distingue adesões indisponíveis de uma lista vazia válida",async()=>{
+    vi.stubEnv("ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO","1");
+    cenario.tabelas.unidades=[{id:"loja",organizacao_id:"rede",status:"ativa"}];
+    cenario.tabelas.variantes=[{id:"rec",sku:"REC-1718",ativa:true,organizacao_id:"rede",produtos:{tipo:"recarga",ativo:true}}];
+    cenario.precos={rec:5490};cenario.pixCotacao={valor_centavos:5490,habilitada:true};
+    cenario.pixMinhas=null;
+    const indisponivel=await pagina(Recarga,{modalidade:"mensal",planoConsulta:"1718"});
+    expect(indisponivel).toContain("Não foi possível conferir as adesões desta loja");
+    expect(indisponivel).not.toContain("Solicitar autorização Pix Automático");
+    cenario.pixMinhas={itens:[],proximo:null,detalhe:null};
+    const vazio=await pagina(Recarga,{modalidade:"mensal",planoConsulta:"1718"});
+    expect(vazio).not.toContain("Não foi possível conferir as adesões desta loja");
+    expect(vazio).toContain("Solicitar autorização Pix Automático");
+  });
   it("histórico Pix próprio recuperável sem URL, catálogo ou Nogle; detalhe permite cancelamento existente",async()=>{
     vi.stubEnv("ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO","0");
     cenario.tabelas.connect_referencias=[];

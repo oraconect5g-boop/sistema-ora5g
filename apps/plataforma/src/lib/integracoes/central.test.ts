@@ -150,7 +150,7 @@ describe("a Nogle funcionando (15/12): a última leitura do estoque, sem segredo
     // 06:30 do dia 16: a das 22:00 do dia 15 ainda vale (a última da noite).
     const cedo = new Date("2026-12-16T09:30:00Z");
     expect(situacaoDaNogle({ lida_em: "2026-12-16T01:00:00Z", falhas: 2 }, cedo, []))
-      .toEqual({ tom: "sucesso", titulo: "Nogle respondendo", texto: "Última leitura do estoque em 15/12 às 22:00. Na última leitura, 2 partes não responderam." });
+      .toEqual({ tom: "aviso", titulo: "Leitura do estoque com falhas", texto: "Última leitura do estoque em 15/12 às 22:00. Na última leitura, 2 partes não responderam. O estoque pode estar incompleto. Isso não prova chave errada; não troque a chave de acesso só por este aviso." });
     expect(situacaoDaNogle({ lida_em: "2026-12-14T20:00:00Z", falhas: 1 }, cedo, []).texto)
       .toBe("A última leitura do estoque da Nogle foi em 14/12 às 17:00; não há leitura posterior comprovada. A rotina pode estar pausada; confira antes de trocar a chave de acesso. Na última leitura, 1 parte não respondeu.");
   });

@@ -41,8 +41,8 @@ const pedidoCom = (situacaoDoPagamento: string | null, mais: Record<string, unkn
   ...PEDIDO, ...mais,
   pagamento: { disponivel: true, situacao: situacaoDoPagamento, link: null, valor_centavos: situacaoDoPagamento ? 15_800 : null, pago_em: null, provedor: "asaas" },
 }) as PedidoDoSite;
-const tela = (pedido: PedidoDoSite, estado: EstadoDaDesistencia) =>
-  renderToStaticMarkup(createElement(TelaDaDesistencia, { pedido, whatsapp: "41987650001", estado, enviar: () => undefined, enviando: false }))
+const tela = (pedido: PedidoDoSite, estado: EstadoDaDesistencia, retiradaVerificada = false, enviando = false) =>
+  renderToStaticMarkup(createElement(TelaDaDesistencia, { pedido, whatsapp: "41987650001", estado, enviar: () => undefined, enviando, retiradaVerificada }))
     .replace(/<!-- -->/g, "").replace(/[\u00a0\u202f]/g, " ");
 const pronto = (mais: Record<string, unknown> = {}, pedida = false): EstadoDaDesistencia =>
   ({ situacao: "pronto", arrependimento: { ...ARREPENDIMENTO, ...mais, repetida: mais.repetida === true } as never, pedida });
@@ -118,7 +118,51 @@ describe("a desistência na tela do pedido (ONLINE-005)", () => {
     expect(tela(pedidoCom("estornado"), pronto({ devolucao: { ...DEVOLUCAO, situacao: "reembolsada", provedor: "picpay" }, motivo: "ja_estornado" })))
       .toContain("Reembolso feito: R$ 158,00 devolvidos pelo mesmo meio do pagamento (PicPay).");
     expect(tela(pedidoCom("pago", { situacao: "reservado" }), pronto({ devolucao: { ...DEVOLUCAO, retirado: false }, retirado_em: null, prazo_ate: null, ultimo_dia: null })))
-      .toContain("O pedido ainda não foi retirado: a loja cancela a reserva e o gerente aprova o reembolso de R$ 158,00.");
+      .toContain("A desistência foi solicitada antes da retirada. Sua desistência está em análise pela loja. Aguarde a orientação antes de retirar. O cancelamento e o reembolso ainda não foram confirmados.");
+  });
+
+  it("consulta fresca ou desistência imediata: só orienta retirada se não há pedido vivo e a reserva está verificada", async () => {
+    const pedido = pedidoCom("pago", { situacao: "reservado", convites_verificados: true });
+    const antesDaRetirada = { ...ARREPENDIMENTO, retirado_em: null, prazo_ate: null, ultimo_dia: null };
+    const textoConvite = "Se quiser seguir com a compra, mostre o código na loja para retirar o pedido.";
+    const consulta = formulario({ codigo: "PED234", whatsapp: "41987650001", acao: "ver" });
+    cenario.respostas.loja_arrependimento_consultar = { data: antesDaRetirada, error: null };
+    const visto = await acaoDaDesistencia(INICIO, consulta);
+    expect(tela(pedido, visto, true)).toContain(textoConvite);
+    expect(tela(pedido, visto, false)).not.toContain(textoConvite);
+    expect(tela(pedido, visto, true, true)).not.toContain(textoConvite);
+    expect(tela(pedido, INICIO, true)).not.toContain(textoConvite);
+    for (const erro of ["falha", "indisponivel"] as const) {
+      const falha = tela(pedido, { situacao: "erro", erro, arrependimento: null }, true);
+      expect(falha).not.toContain(textoConvite);
+      expect(falha).toContain("Se quiser retirar, confirme a situação do pedido com a loja antes de ir.");
+    }
+    expect(tela(pedido, { situacao: "erro", erro: "falha", arrependimento: antesDaRetirada as never }, true)).not.toContain(textoConvite);
+
+    const pendente = { ...antesDaRetirada, devolucao: { ...DEVOLUCAO, retirado: false } };
+    cenario.respostas.loja_arrependimento_pedir = { data: pendente, error: null };
+    const imediata = await acaoDaDesistencia(visto, formulario({ codigo: "PED234", whatsapp: "41987650001", acao: "desistir", confirmo: "sim" }));
+    cenario.respostas.loja_arrependimento_consultar = { data: pendente, error: null };
+    const fresca = await acaoDaDesistencia(INICIO, consulta);
+    for (const estado of [imediata, fresca]) {
+      const html = tela(pedido, estado, true);
+      expect(html).toContain("Desistência nº 41");
+      expect(html).toContain("Sua desistência está em análise pela loja.");
+      expect(html).toContain("O cancelamento e o reembolso ainda não foram confirmados.");
+      expect(html).not.toContain(textoConvite);
+    }
+    expect(tela(pedido, imediata, true)).toContain("Recebemos o seu pedido de desistência");
+
+    // Uma nova chave de pedido remonta ComOPix e DesistenciaDoPedido. Mesmo se receber estado anterior, o desenho não o usa.
+    const outro = pedidoCom("pago", { codigo: "PED235", situacao: "reservado" });
+    for (const antigo of [visto, imediata]) {
+      const html = tela(outro, antigo, true);
+      expect(html).not.toContain(textoConvite);
+      expect(html).not.toContain("Desistência nº 41");
+      expect(html).toContain('name="codigo" value="PED235"');
+    }
+    expect(tela(outro, pronto({ ...antesDaRetirada, codigo: "PED235" }), true)).toContain(textoConvite);
+    expect(cenario.chamadas.map(c => c.nome)).toEqual(["loja_arrependimento_consultar", "loja_arrependimento_pedir", "loja_arrependimento_consultar"]);
   });
 
   it("recusada pela loja (unidade divergente): o motivo e, dentro do prazo, o botão de novo; fora do prazo, registra recusada uma vez só", () => {

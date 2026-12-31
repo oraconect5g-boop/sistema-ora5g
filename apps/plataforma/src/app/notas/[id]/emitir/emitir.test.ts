@@ -306,6 +306,41 @@ describe("leitura dos fatos da venda (NF-e 55)", () => {
     expect(lerFatosParaEmitir(partes).semDetalhe).toEqual([]);
     const semCliente = textoParaCopiar(lerFatosParaEmitir(partes), 13, { nome: null, documento: null, endereco: null });
     expect(semCliente).toContain("Destinatário: sem cliente identificado");
-    expect(semCliente.split("\n").at(-1)).toBe("NCM, CFOP e tributos: não estão no cadastro; o contador e o emissor definem.");
+    expect(semCliente.split("\n").at(-1)).toBe("NCM e unidade comercial: confira a classificação cadastrada. CFOP e tributos: não definidos neste quadro; confirme com a contabilidade e o emissor.");
   });
+});
+
+it("cadastro incompleto não vira emissor habilitado: mantém os fatos de mercadoria e o aviso na cópia", async()=>{
+  vendaDeTeste();
+  cenario.tabelas.unidades = () => ok({...LOJA_DE_TESTE,cnpj:null});
+  cenario.tabelas.unidade_configuracoes = () => ok(null);
+  const {t,copia}=await abrir();
+  expect(t).toContain("Habilitação do emissor não confirmada nesta tela.");
+  expect(t).toContain("Há dados cadastrais ou itens a conferir.");
+  expect(t).toContain("Dados para copiar e conferir");
+  expect(t).not.toContain("Tudo para copiar");
+  expect(copia).toContain("Esta cópia não comprova habilitação do emissor nem autorização de nota.");
+  expect(copia).toContain("Confirmar o CNPJ da loja emissora.");
+  expect(copia).toContain("Completar o endereço da loja emissora.");
+  expect(copia).toContain("NF-e (modelo 55): confirme se a loja está habilitada a emitir pelo Base ERP.");
+  expect(copia).toContain("Total R$ 153,00");
+  semPagamentos(copia,"R$ 33,00","R$ 20,00","R$ 100,00");
+  cenario.tabelas.unidades = () => ok({...LOJA_DE_TESTE,cnpj:"00000000000000"});
+  expect((await abrir()).copia).toContain("CNPJ inválido (confira em Lojas antes de emitir)");
+});
+it("venda mista sem documento do cliente mantém classificação da mercadoria, sem orientar chave NF-e para NFS-e",async()=>{
+  vendaDeTeste({itens:[item(),item({tipo:"servico",desconto_centavos:500})]});
+  cenario.resposta={data:{...COM_CLIENTE,nome:null,documento:null,endereco:null},error:null};
+  const {t,copia}=await abrir();
+  expect(t).toContain("Nota sem cliente identificado");
+  expect(t).toContain("complete os dados quando exigidos");
+  expect(t).not.toContain("emita sem destinatário");
+  expect(t).toContain("Classificação fiscal das mercadorias");
+  expect(t).toContain("NFS-e de serviço não é registrada como chave de NF-e de mercadoria.");
+  expect(copia).toContain("NF-e (modelo 55)");
+  expect(copia).toContain("NFS-e de serviços na Asaas");
+  expect(copia).toContain("Destinatário: sem cliente identificado. Confirme a exigência");
+  expect(copia).not.toContain("Itens:\n");expect(copia).not.toContain("Total R$ 153,00");
+  expect(t).not.toContain("registre a chave de acesso na fila");
+  semPagamentos(copia,"R$ 33,00","R$ 20,00","R$ 100,00");
 });

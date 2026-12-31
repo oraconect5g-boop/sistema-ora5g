@@ -55,6 +55,7 @@ export default async function ContratoLocacao({params}:{params:Promise<{id:strin
         </>:<Aviso tom="aviso">Análise de crédito indisponível nesta versão. Não entregue a proposta.</Aviso>}
       </Cartao>
       {f.situacao==="proposta"&&gerencia&&f.credito?.etag&&ehUuid(sessao.situacao.unidade_id)&&<Cartao titulo="Link privado de solicitação"><FormularioSolicitacao contrato={f.id} unidade={sessao.situacao.unidade_id} etag={f.credito.etag} habilitada={habilitadaSolicitacao()}/></Cartao>}
+      {f.situacao==="proposta"&&f.credito?.estado==="aprovada"&&<Cartao titulo="Condições aprovadas"><p>Resumo interno, não contratual, para conferência antes da retirada.</p><BotaoLink href={"/locacoes/"+f.id+"/condicoes"}>Ver condições aprovadas para impressão</BotaoLink></Cartao>}
       {f.situacao==="proposta"&&f.credito?.estado==="aprovada"&&permite(sessao,"locacao.vender")&&<Cartao titulo="Registrar entrega"><FormularioEntrega contrato={f.id} total={f.caucao+f.mensalidade}/></Cartao>}
       {f.situacao==="proposta"&&f.credito?.estado!=="aprovada"&&<Aviso tom="aviso">Entrega bloqueada até decisão de crédito aprovada para as condições desta proposta.</Aviso>}
       {f.situacao==="proposta"&&(gerencia||permite(sessao,"locacao.vender"))&&<Cartao titulo="Cancelar proposta"><FormularioCancelarProposta contrato={f.id}/></Cartao>}

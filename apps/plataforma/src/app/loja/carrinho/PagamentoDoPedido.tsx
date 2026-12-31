@@ -132,12 +132,14 @@ export function TelaDoPagamento({ pedido, whatsapp, erro, enviar, enviando, inst
     : forma === "picpay" ? `Pix pela PicPay, aqui mesmo (${brl(pedido.total_centavos)})` : `Pix pela Asaas, em outra página (${brl(pedido.total_centavos)})`;
   let corpo: React.ReactNode = null;
   // T4 (J09): só o pedido reservado convida a retirar ou a pagar; retirado, cancelado ou vencido mostra o histórico.
-  const posPago = prazo.retirar ? " Na loja, mostre o código e retire." : pedido.situacao === "atendido" ? " Pedido já retirado na loja." : "";
+  // O pagamento e a retirada já realizada são fatos. O convite novo depende também da consulta de desistência.
+  const posPago = pedido.situacao === "atendido" ? " Pedido já retirado na loja." : "";
   if (pg.situacao === "pago") {
     corpo = (
       <div className="rounded-cartao bg-sucesso/10 p-4 text-sm">
         <p className="flex items-center gap-2 font-semibold text-sucesso"><CheckCircle2 aria-hidden className="size-5" /> Pago pelo site</p>
         <p className="mt-1">{`${valor} pagos com Pix${pg.pago_em ? ` em ${quando(pg.pago_em)}` : ""}.${posPago}`}</p>
+        {prazo.retirar && <p className="mt-2">Confira a situação do pedido e da desistência antes de combinar a retirada.</p>}
         {!prazo.retirar && pedido.situacao !== "atendido" && <p className="mt-2">Pagamento confirmado. Confira a situação do pedido com a loja; não pague novamente.</p>}
         {!prazo.retirar && pedido.situacao === "reservado" && verDeNovo("Conferir situação")}
       </div>

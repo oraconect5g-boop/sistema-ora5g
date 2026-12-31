@@ -295,7 +295,7 @@ describe("/caixa: o gerente ou o dono autoriza (L7c)", () => {
     );
     const tela = await pagina();
     const t = visivel(tela);
-    expect(t).toContain("Outros caixas abertos nesta loja Cada pessoa fecha o próprio caixa. Ana Teste · aberto em 13/11, 09:00 · fundo R$ 100,00");
+    expect(t).toContain("Outros caixas abertos nesta loja Cada pessoa fecha o próprio caixa. Os valores abaixo são do livro, não uma contagem física. Ana Teste · aberto em 13/11/2026, 09:00 Fundo inicial (não é receita) R$ 100,00 Ver livro deste caixa");
     // O próprio caixa fica no quadro de sempre; o da outra loja não aparece.
     expect(t).not.toContain("Gerente Teste · aberto em");
     expect(t).not.toContain("R$ 70,00");
@@ -305,11 +305,46 @@ describe("/caixa: o gerente ou o dono autoriza (L7c)", () => {
     expect(cenario.filtros).toEqual(expect.arrayContaining([`caixas unidade_id=${LOJA}`, "caixas situacao=aberto", "caixas situacao=fechado"]));
   });
 
+  it("gestão confere livro do outro caixa, não confunde fundo, dinheiro e cartão nem lê outra loja", async () => {
+    (cenario.tabelas.caixas ??= []).push({id:CAIXA_DE_FORA,operador_id:ANA,unidade_id:OUTRA,situacao:"aberto",aberto_em:"2026-11-10T12:00:00Z",fundo_centavos:7000});
+    (cenario.tabelas.caixa_movimentos ??= []).push(
+      {id:3,caixa_id:CAIXA_DA_ANA,meio:"dinheiro",valor_centavos:1500},
+      {id:4,caixa_id:CAIXA_DA_ANA,meio:"cartao_picpay",valor_centavos:5000},
+      {id:5,caixa_id:CAIXA_DE_FORA,meio:"dinheiro",valor_centavos:7000},
+    );
+    const semEscolha=visivel(await pagina());
+    expect(semEscolha).toContain("Ver livro deste caixa");
+    expect(cenario.filtros).not.toContain(`caixa_movimentos caixa_id=${CAIXA_DA_ANA}`);
+    cenario.filtros=[];
+    const t=visivel(await pagina({caixa_aberto:CAIXA_DA_ANA}));
+    expect(t).toContain("Fundo inicial (não é receita) R$ 100,00 Dinheiro esperado na gaveta R$ 95,00");
+    // O cartão do livro aparece fora da gaveta, sem alterar o caixa próprio ou as ações.
+    expect(t).toContain("Cartão na maquininha PicPay (fora da gaveta) R$ 50,00");
+    expect(t).not.toContain("R$ 70,00");
+    expect(cenario.filtros).toContain(`caixa_movimentos caixa_id=${CAIXA_DA_ANA}`);
+    expect(cenario.filtros).not.toContain(`caixa_movimentos caixa_id=${CAIXA_DE_FORA}`);
+    cenario.filtros=[];
+    expect(visivel(await pagina({caixa_aberto:CAIXA_DE_FORA}))).not.toContain("Fechar resumo");
+    expect(cenario.filtros).not.toContain(`caixa_movimentos caixa_id=${CAIXA_DE_FORA}`);
+  });
+
+  it("gestão distingue zero apurado, livro sem lançamento e leitura indisponível", async () => {
+    // Sem caixa próprio, uma falha no outro livro não impede a página e não inventa zero.
+    cenario.tabelas.caixas = cenario.tabelas.caixas?.filter(c=>c.operador_id!==GERENTE) ?? [];
+    cenario.tabelas.caixa_movimentos = [{id:1,caixa_id:CAIXA_DA_ANA,meio:"dinheiro",valor_centavos:10000},{id:2,caixa_id:CAIXA_DA_ANA,meio:"dinheiro",valor_centavos:-10000}];
+    expect(visivel(await pagina({caixa_aberto:CAIXA_DA_ANA}))).toContain("Fundo inicial (não é receita) R$ 100,00 Dinheiro esperado na gaveta R$ 0,00");
+    cenario.tabelas.caixa_movimentos=[];
+    expect(visivel(await pagina({caixa_aberto:CAIXA_DA_ANA}))).toContain("Dinheiro esperado na gaveta Sem lançamento");
+    cenario.errosDasTabelas.caixa_movimentos={code:"57014"};
+    expect(visivel(await pagina({caixa_aberto:CAIXA_DA_ANA}))).toContain("Dinheiro esperado na gaveta Indisponível");
+  });
+
   it("a vendedora não vê o caixa de outra pessoa: a loja inteira nem é lida", async () => {
     cenario.usuario = ANA;
     cenario.confere = false;
-    const tela = await pagina();
+    const tela = await pagina({caixa_aberto:CAIXA_DO_GERENTE});
     expect(cartoes(tela)).not.toContain("Outros caixas abertos nesta loja");
+    expect(cenario.filtros).not.toContain(`caixa_movimentos caixa_id=${CAIXA_DO_GERENTE}`);
     expect(cenario.filtros.filter((f) => f.startsWith("caixas "))).toEqual([`caixas operador_id=${ANA}`, `caixas unidade_id=${LOJA}`, "caixas situacao=aberto"]);
   });
 
@@ -319,7 +354,7 @@ describe("/caixa: o gerente ou o dono autoriza (L7c)", () => {
     cenario.respostas.nomes_da_equipe = { data: [{ id: ANA, nome: "Ana Teste" }, { id: GERENTE, nome: "Gerente Teste" }], error: null };
     const t = visivel(await pagina());
     expect(t).toContain("R$ 30,00 Ana Teste · 13/11, 14:05 Pagar o motoboy");
-    expect(t).toContain("Ana Teste · aberto em 13/11, 09:00");
+    expect(t).toContain("Ana Teste · aberto em 13/11/2026, 09:00");
     expect(t).not.toContain("nome indisponível");
     expect(cenario.chamadas.filter((c) => c.nome === "nomes_da_equipe").map((c) => [...(c.argumentos.p_pessoas as string[])].sort())).toEqual([[ANA, GERENTE].sort()]);
     expect(cenario.filtros.filter((f) => f.startsWith("perfis_usuario"))).toEqual([]);
