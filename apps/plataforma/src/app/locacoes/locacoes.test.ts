@@ -12,6 +12,7 @@ vi.mock("../../lib/acesso/sessao",()=>({FalhaDoServico:class extends Error{},obt
 })}));
 import Locacoes from "./page";
 import Contrato from "./[id]/page";
+import Condicoes from "./[id]/condicoes/page";
 import NovaLocacao from "./nova/page";
 import Minuta from "./minuta/page";
 import Credito from "./credito/page";
@@ -302,4 +303,57 @@ it("lista de alçadas só pelo Dono, resposta do banco sem acesso não mostra ge
   expect(cenario.chamadas).toEqual([["locacao_credito_alcadas",undefined]]);
   cenario.erro={code:"42501"};
   expect(texto(await Credito())).not.toContain("Gerente fictício");
+});
+
+
+describe("resumo não contratual de condições aprovadas", () => {
+  const proposta = () => ({...ficha(), situacao:"proposta", entregue_em:null, parcelas:[], preparacao_transferencia:null,
+    credito:{estado:"aprovada",pode_decidir:false,etag:null,motivo:null}});
+  const imprimir = (id=C) => Condicoes({params:Promise.resolve({id})});
+  it("nega sem papel e ID inválido antes da leitura", async () => {
+    await expect(imprimir()).rejects.toThrow("não encontrado");
+    cenario.permissoes.add("locacao.vender");
+    await expect(imprimir("inválido")).rejects.toThrow("não encontrado");
+    expect(cenario.chamadas).toEqual([]);
+  });
+  it("lê a proposta novamente, sem expor cliente, IMEI ou valores de outro registro; só aprovada", async () => {
+    cenario.permissoes.add("locacao.vender");
+    cenario.dados=proposta();
+    const t=texto(await imprimir());
+    expect(cenario.chamadas).toEqual([["locacao_contrato",{p_contrato:C}]]);
+    expect(t).toContain("RESUMO NÃO CONTRATUAL");
+    expect(t).toContain("Imprimir condições aprovadas");
+    expect(t).toContain("299,70");
+    expect(t).toContain("299,90");
+    expect(t).not.toContain("Cliente fictício");
+    expect(t).not.toContain("000000000000001");
+    expect(await detalhe()).toContain("Ver condições aprovadas para impressão");
+    for(const estado of ["aguardando","reprovada","desatualizada"]){
+      cenario.dados={...proposta(),credito:{estado,pode_decidir:false,etag:null,motivo:null}};
+      await expect(imprimir()).rejects.toThrow("não encontrado");
+      expect(await detalhe()).not.toContain("Ver condições aprovadas para impressão");
+    }
+    cenario.dados=ficha();
+    await expect(imprimir()).rejects.toThrow("não encontrado");
+    cenario.dados={...proposta(),id:P};
+    await expect(imprimir()).rejects.toThrow("não encontrado");
+    cenario.erro={code:"P0002"};
+    await expect(imprimir()).rejects.toThrow("não encontrado");
+  });
+  it("residual separado soma uma vez; opção não contratada não inventa valor", async () => {
+    cenario.permissoes.add("locacao.gerir");
+    // A RPC da gerência inclui o diagnóstico de transferência mesmo em proposta.
+    // Resposta incompleta deve continuar recusada, nunca contornar lerFicha.
+    cenario.dados=proposta();
+    await expect(imprimir()).rejects.toThrow("não encontrado");
+    const gerencial={...proposta(),preparacao_transferencia:{
+      mensalidades_previstas:3,mensalidades_registradas_pagas:0,mensalidades_com_alocacao_coerente:0,mensalidades_com_valor_a_conferir:0,
+      caucao_sem_destinacao_centavos:0,pedido_registrado:false,posicao_aparelho_coerente:false,
+      bloqueios:["contrato_nao_ativo","mensalidades_pendentes","posicao_aparelho_divergente","conciliacao_externa_pendente"],transferencia_autorizada:false
+    }};
+    cenario.dados={...gerencial,opcao_compra:{modalidade:"residual_separado",valor_centavos:2000,transferencia_automatica:false}};
+    expect(texto(await imprimir())).toContain("319,70");
+    cenario.dados={...gerencial,opcao_compra:{modalidade:null,valor_centavos:null,transferencia_automatica:false}};
+    expect(texto(await imprimir())).toContain("Não contratado");
+  });
 });
