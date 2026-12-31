@@ -59,7 +59,7 @@ test.describe("a tela de Transferências no site no ar, só lendo (TRF-d e AUD-d
       await abrir.focus();
       await pagina.keyboard.press("Enter");
       const leitura = pagina.getByRole("dialog", { name: "Ler código pela câmera" });
-      await expect(leitura.getByRole("alert")).toContainText("Digite o número");
+      await expect(leitura.getByRole("alert")).toContainText(/digite o número/i);
       await expect(leitura.getByRole("button", { name: "Fechar" })).toBeFocused();
       await campo.evaluate(el => (el as HTMLElement).focus());
       await expect(campo).not.toBeFocused();

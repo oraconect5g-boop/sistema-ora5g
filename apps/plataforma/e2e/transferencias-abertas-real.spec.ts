@@ -48,12 +48,20 @@ test.describe("as em andamento, o histórico e a busca pelo número, no site no 
 
       await test.step("Estoque: o nome do produto abre \"onde tem\" e \"fechar\" volta à lista", async () => {
         await dono.goto("/estoque");
-        const nomes = dono.locator("ul li a[href*='variante=']");
+        const nomes = dono.locator("ul li a[href*='variante=']").filter({ has: dono.locator("span.numeros") });
         test.skip((await nomes.count()) === 0, "a loja de teste está sem saldo para abrir");
-        const nome = (await nomes.first().innerText()).split("\n")[0]?.trim() ?? "";
-        await nomes.first().click();
-        await expect(dono).toHaveURL(/variante=/);
-        await expect(dono.getByText(`Onde tem: ${nome}`)).toBeVisible();
+        const produto = nomes.first();
+        const nome = await produto.evaluate(el => Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent).join("").trim());
+        const sku = (await produto.locator("span.numeros").innerText()).split(" · ")[0]?.trim() ?? "";
+        const href = await produto.getAttribute("href");
+        const variante = new URL(href ?? "", dono.url()).searchParams.get("variante");
+        expect(nome).not.toBe("");
+        expect(sku).not.toBe("");
+        expect(variante).toMatch(/^[0-9a-f-]{36}$/);
+        await produto.click();
+        await expect(dono).toHaveURL(new URL(href ?? "", dono.url()).href);
+        await expect(dono.getByRole("heading", { level: 2, name: `Onde tem: ${nome}`, exact: true })).toBeVisible();
+        await expect(dono.locator("ul li a[href*='variante=']").filter({ has: dono.locator("span.numeros") }).filter({ hasText: sku }).filter({ hasText: nome })).toHaveAttribute("href", href ?? "");
         await dono.getByRole("link", { name: "fechar", exact: true }).click();
         await expect(dono).not.toHaveURL(/variante=/);
       });

@@ -51,7 +51,7 @@ test.describe("a compra com um botão só e o número no Carrinho, no site no ar
       await test.step("no carrinho, os dois itens não estão à venda, e não há como reservar", async () => {
         await visitante.goto("/loja/carrinho");
         await expect(visitante.getByText("Um item não está mais à venda nesta loja.")).toHaveCount(2);
-        await expect(visitante.getByText("Tire do carrinho o que não está mais à venda nesta loja para reservar o pedido.")).toBeVisible();
+        await expect(visitante.getByText("Para reservar o pedido, tire os itens que saíram de venda ou estão sem estoque confirmado nesta loja.")).toBeVisible();
         await expect(visitante.getByRole("button", { name: "Reservar o pedido por 24 horas" })).toHaveCount(0);
       });
 

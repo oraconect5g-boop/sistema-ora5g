@@ -4,7 +4,7 @@
 //
 // GRAVA de verdade, só na Santa Cândida (teste):
 // - a entrada: o Gerente (teste) registra a compra fictícia de 3 capas de proteção e de um Galaxy A15 com um IMEI de teste
-//   (válido, novo a cada vez), do "Fornecedor (teste)" (cadastrado uma vez só, sem CNPJ), e depois estorna a entrada: as
+//   (válido, novo a cada vez), do "Fornecedor (teste)" (cadastrado uma vez só, sem CNPJ), e o Dono estorna a entrada: as
 //   capas e o aparelho saem do estoque pelo livro, com o motivo;
 // - a conferência: o Vendedor (teste) confere hoje os aparelhos e os chips da loja: os aparelhos pelo IMEI digitado, os
 //   chips pelo botão da lista (o ICCID aparece só no fim), até não sobrar nenhum;
@@ -109,12 +109,17 @@ test.describe("o estoque de ponta a ponta na loja de teste (J3-d)", () => {
         return titulo;
       });
 
-      await test.step(`o gerente estorna a ${entrada}: as capas e o aparelho saem do estoque, com o motivo`, async () => {
-        const bloco = cartao(g, entrada);
+      await test.step(`o gerente não estorna; o Dono estorna a ${entrada}: as capas e o aparelho saem do estoque, com o motivo`, async () => {
+        const gerente = cartao(g, entrada);
+        await expect(gerente.getByText("Estornar esta entrada é só do dono: se ela foi lançada errada, peça a ele, com o motivo.")).toBeVisible();
+        await expect(gerente.getByLabel("Motivo do estorno")).toHaveCount(0);
+        await expect(gerente.getByRole("button", { name: "Estornar", exact: true })).toHaveCount(0);
+        await d.goto(g.url());
+        const bloco = cartao(d, entrada);
         await bloco.getByLabel("Motivo do estorno").fill(`${MARCA}: a compra era fictícia (${vez})`);
         await bloco.getByRole("button", { name: "Estornar" }).click();
-        await expect(g.getByText("Entrada estornada: os itens saíram do estoque pelo livro, com o motivo.")).toBeVisible();
-        await expect(cartao(g, entrada)).toContainText(`Motivo: ${MARCA}: a compra era fictícia (${vez})`);
+        await expect(d.getByText("Entrada estornada: os itens saíram do estoque pelo livro, com o motivo.")).toBeVisible();
+        await expect(cartao(d, entrada)).toContainText(`Motivo: ${MARCA}: a compra era fictícia (${vez})`);
         expect(await fisicoNaLoja(v, CAPA.sku)).toBe(capas);
         await v.goto("/estoque?aba=conferencia");
         await v.getByLabel("IMEI ou ICCID do item na mão").fill(imei);
