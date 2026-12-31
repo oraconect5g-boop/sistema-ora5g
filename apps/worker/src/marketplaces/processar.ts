@@ -18,7 +18,7 @@ export type AutorizacaoNaFila = { id: string; codigo: string; verificador: strin
 export type TokensCifrados = { acesso_cifrado: string; renovacao_cifrado: string; acesso_vence_em: string; renovacao_vence_em: string | null };
 export type ContaCifrada = TokensCifrados & { conta_externa: string; nome: string | null; cifra_da_loja: string | null };
 export type ContaGuardada = TokensCifrados & {
-  id: string; conta_externa: string; cifra_da_loja: string | null; situacao: "conectada" | "reautorizar"; consultado_ate: string | null;
+  id: string; conta_externa: string; cifra_da_loja: string | null; situacao: "conectada" | "reautorizar"; consultado_ate: string | null; consulta_inicial_desde?: string | null;
 };
 export type AvisoNaFila = { id: string; conta_externa: string; recurso: string | null; topico: string; tentativas: number; conta_id: string | null };
 export type AnuncioNaFila = {
@@ -50,19 +50,18 @@ export type ResumoDaRodada = {
   contas: { prontas: number; renovadas: number; reautorizar: number; sem_renovar: number };
   avisos: { processados: number; ignorados: number; pendentes: number };
   pedidos: { lidos: number; novos: number; eventos_novos: number; unidades_ligadas: number; faltaram: number; fora_do_formato: number };
-  consultas: { feitas: number; falharam: number; fora_da_janela: number };
+  consultas: { feitas: number; falharam: number; fora_da_janela: number; sem_ancora: number };
   anuncios: { sincronizados: number; recusados: number; falhas: number; desconhecidos: number };
 };
 
 export const RENOVAR_ANTES_MS = 30 * 60_000;
-const PRIMEIRA_CONSULTA_MS = 24 * 3_600_000;
 const CONSULTA_MAIS_ANTIGA_MS = 7 * 86_400_000;
 const SOBRA_DA_CONSULTA_MS = 10 * 60_000;
 const AVISOS_POR_RODADA = 50;
 const ANUNCIOS_POR_RODADA = 20;
 
 type Lido = { tipo: "gravado" } | { tipo: "nao_encontrado" } | { tipo: "falha"; motivo: string };
-type ContaPronta = ContaParaChamar & { consultadoAte: string | null };
+type ContaPronta = ContaParaChamar & { consultadoAte: string | null; consultaInicialDesde: string | null };
 
 /** O erro do banco que recusa o formato (22023): o pedido não entra, e a rodada segue. Outro erro para a rodada. */
 const recusaDeFormato = (erro: unknown) => (erro as { code?: unknown } | null)?.code === "22023";
@@ -80,7 +79,7 @@ export async function rodadaDoCanal(p: {
     contas: { prontas: 0, renovadas: 0, reautorizar: 0, sem_renovar: 0 },
     avisos: { processados: 0, ignorados: 0, pendentes: 0 },
     pedidos: { lidos: 0, novos: 0, eventos_novos: 0, unidades_ligadas: 0, faltaram: 0, fora_do_formato: 0 },
-    consultas: { feitas: 0, falharam: 0, fora_da_janela: 0 },
+    consultas: { feitas: 0, falharam: 0, fora_da_janela: 0, sem_ancora: 0 },
     anuncios: { sincronizados: 0, recusados: 0, falhas: 0, desconhecidos: 0 },
   };
   const cifrar = (contaExterna: string, t: Tokens): TokensCifrados => ({
@@ -147,7 +146,7 @@ export async function rodadaDoCanal(p: {
         if (!(vence > agora().getTime())) continue;
       }
     }
-    prontas.set(c.id, { contaExterna: c.conta_externa, cifraDaLoja: c.cifra_da_loja, acesso, consultadoAte: c.consultado_ate });
+    prontas.set(c.id, { contaExterna: c.conta_externa, cifraDaLoja: c.cifra_da_loja, acesso, consultadoAte: c.consultado_ate, consultaInicialDesde: c.consulta_inicial_desde ?? null });
     resumo.contas.prontas++;
   }
 
@@ -158,7 +157,8 @@ export async function rodadaDoCanal(p: {
     const antes = lidosNaRodada.get(chave);
     if (antes) return antes;
     const lido = await (async (): Promise<Lido> => {
-      const r = await adaptador.pedido(conta, idExterno);
+      const { contaExterna, cifraDaLoja, acesso } = conta;
+      const r = await adaptador.pedido({ contaExterna, cifraDaLoja, acesso }, idExterno);
       if (r.tipo === "nao_encontrado") return r;
       if (r.tipo === "falha") {
         if (r.reautorizar === true) {
@@ -221,18 +221,23 @@ export async function rodadaDoCanal(p: {
     for (const [contaId, conta] of prontas) {
       const ate = agora();
       const limite = ate.getTime() - CONSULTA_MAIS_ANTIGA_MS;
-      const checkpoint = conta.consultadoAte === null ? null : Date.parse(conta.consultadoAte);
-      // Sem cobertura desde o último checkpoint, não declarar o intervalo processado.
-      if (checkpoint !== null && (!Number.isFinite(checkpoint) || checkpoint < limite || checkpoint > ate.getTime())) {
+      const primeira = conta.consultadoAte === null;
+      const ancora = primeira ? conta.consultaInicialDesde : conta.consultadoAte;
+      if (primeira && !ancora) {
+        resumo.consultas.falharam++;
+        resumo.consultas.sem_ancora++;
+        continue;
+      }
+      const ponto = Date.parse(ancora ?? "");
+      // Sem cobertura desde a âncora inicial ou checkpoint, não declarar o intervalo processado.
+      if (!Number.isFinite(ponto) || ponto < limite || ponto > ate.getTime()) {
         resumo.consultas.falharam++;
         resumo.consultas.fora_da_janela++;
         continue;
       }
-      const desde = new Date(Math.max(
-        checkpoint === null ? ate.getTime() - PRIMEIRA_CONSULTA_MS : checkpoint - SOBRA_DA_CONSULTA_MS,
-        limite,
-      ));
-      const achados = await adaptador.pedidosMudados(conta, desde, ate);
+      const desde = new Date(Math.max(primeira ? ponto : ponto - SOBRA_DA_CONSULTA_MS, limite));
+      const { contaExterna, cifraDaLoja, acesso } = conta;
+      const achados = await adaptador.pedidosMudados({ contaExterna, cifraDaLoja, acesso }, desde, ate);
       if (achados.tipo === "falha") {
         if (achados.reautorizar === true) {
           await banco.atualizarConta(contaId, null, achados.motivo, true);
@@ -265,7 +270,8 @@ export async function rodadaDoCanal(p: {
     for (const a of await banco.anuncios(canal, ANUNCIOS_POR_RODADA)) {
       const conta = prontas.get(a.conta_id);
       if (!conta) continue;
-      const r = await adaptador.sincronizarAnuncio(conta, {
+      const { contaExterna, cifraDaLoja, acesso } = conta;
+      const r = await adaptador.sincronizarAnuncio({ contaExterna, cifraDaLoja, acesso }, {
         idExterno: a.id_externo, variacaoExterna: a.variacao_externa, precoCentavos: a.preco_centavos, quantidade: a.quantidade,
       });
       if (r.tipo === "sincronizado") {

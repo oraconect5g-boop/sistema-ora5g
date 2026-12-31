@@ -73,6 +73,7 @@ for (const canal of ligados) {
     console.log(`${agora} ${canal}: ${JSON.stringify(resumo)}`);
     if (resumo.consultas.falharam > 0) {
       console.error(`${agora} ${canal}: consulta incompleta; checkpoint preservado. ${resumo.consultas.fora_da_janela > 0 ? "Há lacuna fora da janela; requer conferência manual." : "Conferir pendências antes de considerar a sincronização completa."}`);
+      if (resumo.consultas.sem_ancora > 0) console.error(`${agora} ${canal}: primeira consulta sem âncora comprovada; requer conferência manual.`);
       process.exitCode = 1;
     }
   } catch (erro) {
