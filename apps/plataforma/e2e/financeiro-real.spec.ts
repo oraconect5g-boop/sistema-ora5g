@@ -49,7 +49,7 @@ async function lancarConta(g: Page, descricao: string, valor: string, categoria:
 
 /** Põe no carrinho do PDV o primeiro aparelho livre do SKU dado (o botão "IMEI ..." da busca). */
 async function porAparelhoNoCarrinho(p: Page, produto: { sku: string; preco: string }) {
-  await p.getByLabel(/Produto, marca, SKU/).fill(produto.sku);
+  await p.getByRole("search").getByLabel("Produto, código ou IMEI/ICCID", { exact: true }).fill(produto.sku);
   await p.getByRole("button", { name: "Buscar" }).click();
   const resultado = p.getByRole("listitem").filter({ hasText: produto.sku }).filter({ hasText: "livre(s) aqui" });
   await expect(resultado).toContainText(produto.preco);

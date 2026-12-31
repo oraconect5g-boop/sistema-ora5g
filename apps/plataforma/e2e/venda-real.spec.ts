@@ -34,7 +34,7 @@ async function pdvPronto(pagina: Page) {
 
 /** Acha a capa pelo SKU na busca do PDV e põe uma no carrinho. */
 async function porNoCarrinho(pagina: Page) {
-  await pagina.getByLabel(/Produto, marca, SKU/).fill(SKU);
+  await pagina.getByRole("search").getByLabel("Produto, código ou IMEI/ICCID", { exact: true }).fill(SKU);
   await pagina.getByRole("button", { name: "Buscar" }).click();
   const resultado = pagina.getByRole("listitem").filter({ hasText: SKU }).filter({ hasText: "livre(s) aqui" });
   await expect(resultado).toContainText(PRECO);
