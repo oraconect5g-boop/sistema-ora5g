@@ -22,10 +22,17 @@ create table privado.mdm_apple_rodadas (
   concluida_em timestamptz, resultado jsonb,
   check((concluida_em is null)=(resultado is null))
 );
+create index mdm_apple_contas_autoridade on privado.mdm_apple_contas(autoridade_id);
+create index mdm_apple_vinculos_conta_org on privado.mdm_apple_vinculos(conta_id,organizacao_id);
+create index mdm_apple_vinculos_unidade_org on privado.mdm_apple_vinculos(unidade_id,organizacao_id);
+create index mdm_apple_rodadas_unidade on privado.mdm_apple_rodadas(unidade_id);
 create index mdm_apple_rodadas_conta_unidade on privado.mdm_apple_rodadas(conta_id,unidade_id,ordem desc);
 alter table privado.mdm_apple_contas enable row level security;
 alter table privado.mdm_apple_vinculos enable row level security;
 alter table privado.mdm_apple_rodadas enable row level security;
+comment on table privado.mdm_apple_contas is 'Autorização privada da conta corporativa; acesso só por funções autorizadas, sem gravador de configuração neste lote.';
+comment on table privado.mdm_apple_vinculos is 'Vínculo patrimonial privado confirmado; acesso só por funções autorizadas, nunca por navegador.';
+comment on table privado.mdm_apple_rodadas is 'Evidência histórica de leitura; acesso só por funções autorizadas, sem credenciais ou referência Apple no retorno da tela.';
 revoke all on privado.mdm_apple_contas,privado.mdm_apple_vinculos,privado.mdm_apple_rodadas from public,anon,authenticated,service_role;
 revoke all on sequence privado.mdm_apple_rodadas_ordem_seq from public,anon,authenticated,service_role;
 
