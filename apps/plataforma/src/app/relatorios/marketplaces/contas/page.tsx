@@ -25,6 +25,25 @@ const SITUACOES: Record<AnuncioNoPainel["situacao"], [string, Tom]> = {
 };
 const motivo = (m: string | null) => (m ? m.replace(/_/g, " ") : null);
 
+// A autorização OAuth e a conta conectada são estados diferentes. Nunca mostre o motivo bruto
+// do provedor, nem trate um retorno recebido como processamento confirmado.
+function estadoDaAutorizacao(a: PainelDasContas["autorizacoes"][number], agora: number): [string, Tom, string] {
+  switch (a.situacao) {
+    case "aguardando": {
+      const expira = Date.parse(a.expiraEm);
+      if (!Number.isFinite(expira)) return ["prazo desconhecido", "aviso", "O prazo não está disponível. Confira a autorização antes de tentar de novo."];
+      return expira <= agora
+        ? ["prazo encerrado", "aviso", "O prazo do retorno terminou. Inicie nova conexão se necessário."]
+        : ["aguardando retorno", "info", "A conexão foi iniciada, mas o retorno do canal ainda não foi registrado."];
+    }
+    case "recebida": return ["retorno recebido", "info", "Aguarda processamento pelo worker. Ainda não confirma conexão nem sincronização."];
+    case "trocada": return ["troca concluída", "sucesso", "Confira abaixo o estado atual da conta e a leitura dos pedidos."];
+    case "falhou": return ["falhou", "perigo", "A autorização não foi concluída. Confira a configuração e o estado da conta antes de tentar de novo."];
+    case "expirada": return ["expirada", "aviso", "Esta autorização expirou. Inicie nova conexão se necessário."];
+    default: return ["estado desconhecido", "aviso", "A situação não confirma conexão. Confira o estado da conta."];
+  }
+}
+
 /** O botão Conectar: POST para a rota da conexão, que manda a pessoa ao canal. */
 function Conectar({ caminho, texto }: { caminho: string; texto: string }) {
   return (
@@ -93,8 +112,23 @@ export default async function ContasDosMarketplaces({ searchParams }: { searchPa
         </ul>
       </Cartao>
 
+      {painel.autorizacoes.length > 0 && (
+        <Cartao className="mt-4" titulo="Últimas autorizações de conexão" subtitulo="Histórico dos retornos do canal. Não comprova que o worker está ativo ou sincronizando pedidos." icone={PlugZap}>
+          <ul className="divide-y divide-borda text-sm">
+            {painel.autorizacoes.map((a) => {
+              const [rotulo, tom, detalhe] = estadoDaAutorizacao(a, Date.now());
+              const criada = Number.isFinite(Date.parse(a.criadaEm)) ? quando(a.criadaEm) : "data não disponível";
+              return <li key={a.id} className="py-3">
+                <p className="flex flex-wrap items-center gap-2"><span className="font-semibold">{NOMES[a.canal]}</span><Selo tom={tom}>{rotulo}</Selo></p>
+                <p className="text-xs text-suave">Iniciada em {criada}. {detalhe}</p>
+              </li>;
+            })}
+          </ul>
+        </Cartao>
+      )}
+
       <Cartao className="mt-4" titulo="Contas conectadas" icone={Store}>
-        {painel.contas.length === 0 ? <EstadoVazio titulo="Nenhuma conta conectada" icone={Store}>Conecte a conta de vendedor pelo botão do canal, acima.</EstadoVazio> : (
+        {painel.contas.length === 0 ? <EstadoVazio titulo="Nenhuma conta conectada" icone={Store}>{painel.autorizacoes.some(a => a.situacao === "recebida") ? "Há retorno recebido aguardando processamento; confira o histórico acima antes de conectar novamente." : "Confira o histórico acima ou conecte a conta de vendedor pelo botão do canal."}</EstadoVazio> : (
           <ul className="divide-y divide-borda text-sm">
             {painel.contas.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-3">

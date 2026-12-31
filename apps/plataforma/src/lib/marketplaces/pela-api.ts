@@ -106,7 +106,7 @@ export type AnuncioNoPainel = {
 };
 export type PainelDasContas = {
   contas: ContaNoPainel[]; anuncios: AnuncioNoPainel[];
-  autorizacoes: { canal: CanalDeMarketplace; situacao: string; motivo: string | null; criadaEm: string }[];
+  autorizacoes: { id: string; canal: CanalDeMarketplace; situacao: string; criadaEm: string; expiraEm: string }[];
   avisos: { canal: CanalDeMarketplace; pendentes: number; falhas: number }[];
   eventos: { canal: CanalDeMarketplace; pedido: string; evento: string; aplicadoEm: string }[];
 };
@@ -161,7 +161,7 @@ export function lerPainelDasContas(dados: unknown): PainelDasContas {
     }),
     autorizacoes: lista(p.autorizacoes).map((v) => {
       const a = obj(v);
-      return { canal: canal(a.canal), situacao: txt(a.situacao), motivo: txtOuNulo(a.motivo), criadaEm: txt(a.criada_em) };
+      return { id: txt(a.id), canal: canal(a.canal), situacao: txt(a.situacao), criadaEm: txt(a.criada_em), expiraEm: txt(a.expira_em) };
     }),
     avisos: lista(p.avisos).map((v) => {
       const a = obj(v);

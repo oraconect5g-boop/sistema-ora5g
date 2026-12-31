@@ -126,6 +126,32 @@ describe("a tela das contas dos marketplaces (MKTPL-b)", () => {
     expect(t).not.toContain(ML.MERCADOLIVRE_CLIENT_SECRET);
   });
 
+  it("apresenta o histórico de autorizações sem presumir worker ativo, sem estado bruto ou segredo", async () => {
+    const autorizacoes = ["aguardando", "recebida", "trocada", "falhou", "expirada", "conteudo_desconhecido"].map((situacao, i) => ({
+      id: `autorizacao-interna-${i}`, canal: "mercado_livre", situacao, motivo: "motivo_bruto_privado",
+      criada_em: "2026-12-03T15:00:00+00:00", expira_em: "2999-12-03T15:15:00+00:00",
+      codigo: "codigo-ficticio-privado", conta_externa: "conta-externa-ficticia",
+    }));
+    cenario.respostas.marketplace_contas_painel = { data: { ...PAINEL, contas: [], anuncios: [], autorizacoes }, error: null };
+    const t = await tela();
+    for (const rotulo of ["aguardando retorno", "retorno recebido", "troca concluída", "falhou", "expirada", "estado desconhecido"]) expect(t).toContain(rotulo);
+    expect(t).toContain("Ainda não confirma conexão nem sincronização");
+    expect(t).toContain("Há retorno recebido aguardando processamento");
+    expect(t).toContain("Nenhuma conta conectada");
+    for (const bruto of ["motivo_bruto_privado", "codigo-ficticio-privado", "conta-externa-ficticia", "autorizacao-interna-", "conteudo_desconhecido"]) expect(t).not.toContain(bruto);
+    expect(cenario.chamadas.map(c => c.nome)).toEqual(["marketplace_contas_painel"]);
+  });
+
+  it("mostra que o prazo terminou mesmo quando a fila ainda consta como aguardando", async () => {
+    cenario.respostas.marketplace_contas_painel = { data: { ...PAINEL, autorizacoes: [{
+      id: "autorizacao-vencida", canal: "shopee", situacao: "aguardando", motivo: null,
+      criada_em: "2000-12-03T15:00:00+00:00", expira_em: "2000-12-03T15:15:00+00:00",
+    }] }, error: null };
+    const t = await tela();
+    expect(t).toContain("prazo encerrado");
+    expect(t).not.toContain("aguardando retorno");
+  });
+
   it("o painel fora do formato não vira meia tela", async () => {
     cenario.respostas.marketplace_contas_painel = { data: { ...PAINEL, contas: [{ ...PAINEL.contas[0], canal: "amazon" }] }, error: null };
     await expect(tela()).rejects.toThrow();
