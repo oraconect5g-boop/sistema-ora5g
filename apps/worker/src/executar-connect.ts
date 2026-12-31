@@ -35,7 +35,7 @@ import { transporteHttp } from "./connect/transporte.ts";
 import { leitorDoWorker, leitorOuAmbiente } from "./integracoes/leitor.ts";
 import { bancoConnect, clienteAdministrativo } from "./supabase.ts";
 
-import { contabilizarReconsulta, conferirLoteRecargas, leitorRestritoRecargas, modoConnect, reconsultarRecargasReservadas, requisitosReconsultaRecargas } from "./connect/modo.ts";
+import { contabilizarReconsulta, reservarReconsultaRestrita, leitorRestritoRecargas, modoConnect, reconsultarRecargasReservadas, requisitosReconsultaRecargas } from "./connect/modo.ts";
 
 const modo = modoConnect(process.argv.slice(2));
 if (modo === null) {
@@ -187,18 +187,20 @@ try {
     process.exit(l.falhas > 0 ? 1 : 0);
   }
   if (recargas) {
-    // Confere o grupo autorizado antes da reserva e outra vez antes da primeira chamada à Nogle.
+    // Prévia sem PII e reserva atômica dos pares exatos, sem a RPC da fila normal.
     const quantidade=Number(process.argv[3]), lote=process.argv[4]!;
-    const {data,error}=await cliente.from("connect_operacoes").select("id")
-      .eq("organizacao_id",ler("ORA_ORGANIZACAO_ID")).eq("tipo","recarga")
-      .in("situacao",["aguardando_operadora","resultado_desconhecido"])
+    const organizacao=ler("ORA_ORGANIZACAO_ID");
+    const {data,error}=await cliente.from("connect_operacoes")
+      .select("id,uuid_externo,tipo,situacao,organizacao_id,proxima_consulta_em")
+      .eq("organizacao_id",organizacao).eq("tipo","recarga").eq("situacao","aguardando_operadora")
       .lte("proxima_consulta_em",new Date().toISOString()).order("proxima_consulta_em").order("id").limit(quantidade);
-    if(error||!data||!conferirLoteRecargas(data.map(x=>x.id),quantidade,lote)){
-      throw new Error("Fila de recargas alterada ou indisponível. Confira o grupo antes de reconsultar.");
-    }
-    const operacoes=await banco.operacoesAConsultar(["recarga"],quantidade);
-    // Se a reserva divergir, o prazo pode ter sido atualizado por cinco minutos; não há reenvio
-    // nem consulta de histórico como alternativa ao UUID.
+    if(error||!data) throw new Error("Fila de recargas indisponível. Nenhuma reserva.");
+    const operacoes=await reservarReconsultaRestrita(data,organizacao,quantidade,lote,async(ids,uuids)=>{
+      const r=await cliente.rpc("connect_worker_reservar_recargas_exatas",
+        {p_organizacao:organizacao,p_ids:ids,p_uuids:uuids});
+      if(r.error||!Array.isArray(r.data)) throw new Error("Reserva restrita recusada ou indisponível.");
+      return r.data;
+    });
     const r=await reconsultarRecargasReservadas(banco,nogle,operacoes,quantidade,lote);
     console.log("Reconsulta de recargas", { solicitadas: quantidade, ...r, ...medicao?.contadores });
     process.exit(r.confirmadas!==quantidade||r.falhas+r.bloqueadas>0?1:0);
