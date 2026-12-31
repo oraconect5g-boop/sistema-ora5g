@@ -7,10 +7,9 @@
 //   referência de teste; lança outra (R$ 50,00) e cancela, com o motivo;
 // - a conciliação: o Vendedor (teste) vende uma capa no cartão da maquininha PicPay (R$ 79,00, comprovante de teste) e o
 //   gerente concilia esse pagamento com um extrato fictício (líquido R$ 76,71: R$ 2,29 de taxa);
-// - o repasse da financeira: o vendedor vende um Galaxy A15 (R$ 1.299,00) pela PayJoy (R$ 1.099,00 em 12 parcelas, contrato
-//   de teste) com R$ 200,00 de entrada em dinheiro, e o gerente registra o repasse fictício da PayJoy (R$ 1.050,00: R$ 49,00
-//   de taxa). Nenhum financiamento, cobrança ou repasse de verdade: a PayJoy não é chamada (a integração segue bloqueada).
-// Cada vez vende um Galaxy A15 da loja de teste (havia 2 livres em 21/11). O caixa do vendedor fica aberto.
+// - PayJoy e Aiva: as duas opções foram retiradas; o grupo do PDV não as oferece, nem se cria contrato novo.
+// O repasse histórico permanece em financeiras-encerradas.test.ts (PayJoy e Aiva); aceite E2E de repasse legado permanece pendente.
+// O caixa do vendedor fica aberto.
 //
 // O fechamento do bônus (a quarta prova aprovada) fica de fora: não há regra de bônus (ela vale para a rede inteira e é
 // decisão do proprietário), e o fechamento só abre depois que o mês termina.
@@ -20,11 +19,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { arquivoDasContas, noAr } from "./contas-de-teste";
-import { cancelarVendaAberta, CAPA, cartao, concluir, horaDeBrasilia, novaVenda, pagar, pdvComCaixaAberto, porNoCarrinho } from "./pdv-real";
+import { cancelarVendaAberta, CAPA, cartao, concluir, horaDeBrasilia, novaVenda, pdvComCaixaAberto, porNoCarrinho } from "./pdv-real";
 import { comPessoas, disponivelNaLista, GERENTE_A, LOJA_A, VENDEDOR } from "./telas-reais";
 
 const MARCA = "teste automático do financeiro";
-const APARELHO = { sku: "APA-0001", nome: "Galaxy A15 128 GB Azul", preco: "R$ 1.299,00" };
 
 /** A data de hoje em Brasília, como o campo de data pede ("2026-11-21"). */
 const hoje = () => new Date().toLocaleString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 10);
@@ -47,20 +45,10 @@ async function lancarConta(g: Page, descricao: string, valor: string, categoria:
   return item;
 }
 
-/** Põe no carrinho do PDV o primeiro aparelho livre do SKU dado (o botão "IMEI ..." da busca). */
-async function porAparelhoNoCarrinho(p: Page, produto: { sku: string; preco: string }) {
-  await p.getByRole("search").getByLabel("Produto, código ou IMEI/ICCID", { exact: true }).fill(produto.sku);
-  await p.getByRole("button", { name: "Buscar" }).click();
-  const resultado = p.getByRole("listitem").filter({ hasText: produto.sku }).filter({ hasText: "livre(s) aqui" });
-  await expect(resultado).toContainText(produto.preco);
-  await resultado.getByRole("button", { name: /^IMEI / }).first().click();
-  await expect(cartao(p, "Carrinho")).toContainText(produto.preco);
-}
-
 test.describe("o financeiro da loja de teste (J3-f)", () => {
   test.skip(!arquivoDasContas || !noAr, "só no servidor, contra o site no ar (ORA_E2E_URL e ORA_E2E_CONTAS)");
 
-  test("contas a pagar, a conciliação do cartão com o extrato e o repasse da PayJoy", async ({ browser }) => {
+  test("contas a pagar, conciliação do cartão com o extrato e ausência de novas PayJoy/Aiva", async ({ browser }) => {
     test.skip(test.info().project.name !== "celular-360", "basta uma vez, no celular");
     test.setTimeout(360_000);
     const vez = horaDeBrasilia();
@@ -95,7 +83,15 @@ test.describe("o financeiro da loja de teste (J3-f)", () => {
         await cancelarVendaAberta(v, "teste automático: a venda anterior ficou incompleta");
         await novaVenda(v);
         await porNoCarrinho(v, CAPA);
-        await pagar(v, [{ nome: "Cartão na maquininha PicPay", valor: "79,00" }]);
+        await v.getByRole("button", { name: "Adicionar forma de pagamento" }).click();
+        const meios = v.getByRole("group", { name: "Escolha a forma de pagamento" });
+        await expect(meios).toBeVisible();
+        await expect(meios.getByRole("button", { name: /PayJoy|Aiva/i })).toHaveCount(0);
+        await meios.getByRole("button", { name: "Crédito na maquininha", exact: true }).click();
+        const pagamento = v.locator("fieldset").filter({ has: v.locator("legend", { hasText: "Pagamento 1 · " }) });
+        await expect(pagamento).toBeVisible();
+        await expect(v.locator('input[name="pagamento_1_meio"]')).toHaveValue("cartao_picpay");
+        await pagamento.getByLabel(/^Valor/).fill("79,00");
         await concluir(v);
         const titulo = await v.getByRole("heading", { level: 1, name: /^Venda nº \d+$/ }).innerText();
         return (/\d+/.exec(titulo) as RegExpExecArray)[0];
@@ -114,41 +110,6 @@ test.describe("o financeiro da loja de teste (J3-f)", () => {
         await expect(pagamento()).toContainText("taxa R$ 2,29");
       });
 
-      const venda = await test.step("o vendedor vende um Galaxy A15 pela PayJoy, com R$ 200,00 de entrada em dinheiro", async () => {
-        await pdvComCaixaAberto(v);
-        await cancelarVendaAberta(v, "teste automático: a venda anterior ficou incompleta");
-        await novaVenda(v);
-        await porAparelhoNoCarrinho(v, APARELHO);
-        await v.getByRole("button", { name: "Adicionar forma de pagamento" }).click();
-        await v.getByRole("group", { name: "Escolha a forma de pagamento" }).getByRole("button", { name: "Financiamento PayJoy", exact: true }).click();
-        const payjoy = v.locator("fieldset").filter({ has: v.locator("legend", { hasText: "Pagamento 1 · " }) });
-        await payjoy.getByLabel("Valor financiado (R$)").fill("1.099,00");
-        await payjoy.getByLabel(/^Parcelas \(1 a 48\)/).fill("12");
-        await payjoy.getByLabel("Nº do contrato (opcional)").fill(`PAYJOY-TESTE-${numero}`);
-        await v.getByRole("button", { name: "Adicionar forma de pagamento" }).click();
-        await v.getByRole("group", { name: "Escolha a forma de pagamento" }).getByRole("button", { name: "Dinheiro", exact: true }).click();
-        const entrada = v.locator("fieldset").filter({ has: v.locator("legend", { hasText: "Pagamento 2 · " }) });
-        await entrada.getByLabel(/^Valor/).fill("200,00");
-        await entrada.getByLabel("É a entrada da PayJoy ou da Aiva").check();
-        const endereco = await concluir(v);
-        const titulo = await v.getByRole("heading", { level: 1, name: /^Venda nº \d+$/ }).innerText();
-        return { endereco, numero: (/\d+/.exec(titulo) as RegExpExecArray)[0] };
-      });
-
-      await test.step("o gerente registra o repasse fictício da PayJoy", async () => {
-        await g.goto("/pagamentos/financeiras");
-        const conta = () => cartao(g, "Contas").getByRole("listitem").filter({ has: g.getByRole("link", { name: `Venda nº ${venda.numero}`, exact: true }) });
-        await expect(conta()).toContainText("Saldo: R$ 1.099,00");
-        await conta().getByLabel("O que consta no extrato?").selectOption("final");
-        await conta().getByLabel("Tarifa comprovada").fill("49,00");
-        await conta().getByLabel("Referência do repasse").fill(`REPASSE-TESTE-${numero}`);
-        await conta().getByLabel("Valor que caiu (R$)").fill("1.050,00");
-        await conta().getByLabel("Caiu em").fill(hoje());
-        await conta().getByRole("button", { name: "Registrar repasse" }).click();
-        await expect(g.getByText("Liquidação final registrada com a tarifa informada. Não há mais saldo a receber nesse contrato.")).toBeVisible();
-        await expect(conta()).toContainText("repasse final R$ 1.050,00");
-        await expect(conta()).toContainText("taxa R$ 49,00");
-      });
     });
   });
 });
