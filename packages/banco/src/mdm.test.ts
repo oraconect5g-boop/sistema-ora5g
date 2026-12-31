@@ -31,9 +31,14 @@ const lista = async (s:Sessao) => (await ler(s,"select public.mdm_listar_ativos(
 
 describe("MDM-F1 corporativo",()=>{
   it("reversão vazia remove apenas objetos novos",async()=>{
-    await db.exec(reversao("20261229020000_mdm_cadastro_corporativo.sql"));
-    expect((await db.query<{v:string|null}>("select to_regclass('public.mdm_ativos') as v")).rows[0]?.v).toBeNull();
-    expect((await db.query<{v:string|null}>("select to_regclass('public.locacao_contratos') as v")).rows[0]?.v).toBe("locacao_contratos");
+    // F1 é revertido na sua própria base: as migrations dependentes vêm depois e
+    // são revertidas na ordem inversa pelos testes de esquema (sem CASCADE).
+    const f1=await criarBanco({ate:"20261229020000_mdm_cadastro_corporativo.sql"});
+    try {
+      await f1.exec(reversao("20261229020000_mdm_cadastro_corporativo.sql"));
+      expect((await f1.query<{v:string|null}>("select to_regclass('public.mdm_ativos') as v")).rows[0]?.v).toBeNull();
+      expect((await f1.query<{v:string|null}>("select to_regclass('public.locacao_contratos') as v")).rows[0]?.v).toBe("locacao_contratos");
+    } finally { await f1.close(); }
   });
   it("registra como não inscrito, replay é idêntico e gera uma auditoria; nada altera estoque",async()=>{
     const dono=await naLoja(ids.dono,ids.lojaA);

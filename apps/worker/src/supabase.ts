@@ -14,6 +14,7 @@ import type { DestinoDaMedicao, ResultadoDaMedicao } from "./medicao/fila.ts";
 import type { BancoDaMedicao } from "./medicao/processar.ts";
 import type { AnuncioNaFila, AutorizacaoNaFila, AvisoNaFila, BancoDosMarketplaces, ContaGuardada } from "./marketplaces/processar.ts";
 import type { BancoWhatsApp, EnvioParaFazer, ResultadoDoEnvio } from "./whatsapp/processar.ts";
+import type { BancoApplePatrimonial } from "./integracoes/apple-patrimonio.ts";
 import type { BancoDoCofre } from "./integracoes/cofre.ts";
 import type { BancoDaCaixa, Ligacao, Saida } from "./whatsapp/caixa.ts";
 import type { ModeloParaEnviar } from "./whatsapp/meta.ts";
@@ -450,6 +451,20 @@ export function bancoPixMensalConnect(cliente:SupabaseClient,conta:string,ambien
       const {data,error}=await cliente.rpc("connect_pix_mensal_conferir",{p_id,p_conta:conta,p_ambiente:ambiente,p_autorizacao:a.id,p_estado:a.estado,
         p_assinatura:a.assinatura,p_conciliacao:a.conciliacao??null,p_pagamento:p?.id??null,p_dia:p?.dia??null,p_valor:p?.valor??null,p_situacao:p?.situacao??null});
       if(error)throw error;return data===true;
+    },
+  };
+}
+
+// Canal Apple isolado; nenhum executivo o utiliza até completar autorização e cofre.
+export function bancoApplePatrimonial(cliente: SupabaseClient): BancoApplePatrimonial {
+  return {
+    async preparar(alvo) {
+      const r=await cliente.rpc("mdm_apple_worker_preparar",{p_organizacao:alvo.organizacao,p_conta:alvo.conta,p_unidade:alvo.unidade});
+      return r.error?null:r.data;
+    },
+    async concluir(alvo,rodada,ativos) {
+      const r=await cliente.rpc("mdm_apple_worker_concluir",{p_organizacao:alvo.organizacao,p_conta:alvo.conta,p_unidade:alvo.unidade,p_rodada:rodada,p_resultado:ativos});
+      return !r.error&&r.data===true;
     },
   };
 }

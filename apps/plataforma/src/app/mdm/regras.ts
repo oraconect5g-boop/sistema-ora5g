@@ -23,3 +23,18 @@ export function lerCadastroMdm(f:FormData){
     ||(plataforma!=="android"&&plataforma!=="apple")||!chave||!/^[a-zA-Z0-9-]{12,80}$/.test(chave)||unico("corporativo")!=="sim"||!ehUuid(unidade))return null;
   return {p_patrimonio:patrimonio,p_plataforma:plataforma,p_termo:termo,p_corporativo:true,p_chave:chave,p_unidade_esperada:unidade};
 }
+
+export type LeituraApple = { ativoId: string; inscricaoReportada: true; supervisionado: boolean | null; lidaEm: string };
+export function lerLeiturasApple(v:unknown, esperados: readonly string[]): LeituraApple[] | null {
+  if(!Array.isArray(v)||v.length>esperados.length)return null;
+  const ids=new Set<string>();
+  const saida:LeituraApple[]=[];
+  for(const a of v){
+    if(!ehObjeto(a)||Object.keys(a).length!==4||!ehUuid(a.ativoId)||!esperados.includes(a.ativoId)||ids.has(a.ativoId)||
+      a.inscricaoReportada!==true||(a.supervisionado!==null&&typeof a.supervisionado!=="boolean")||
+      typeof a.lidaEm!=="string"||!/^\d{4}-\d{2}-\d{2}T/.test(a.lidaEm)||!Number.isFinite(Date.parse(a.lidaEm)))return null;
+    ids.add(a.ativoId);
+    saida.push({ativoId:a.ativoId,inscricaoReportada:true,supervisionado:a.supervisionado,lidaEm:a.lidaEm});
+  }
+  return saida;
+}

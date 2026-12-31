@@ -145,3 +145,22 @@ it("lote acima de 51, ID repetido ou linha inválida falha fechado, sem paginaç
     expect(html).not.toContain("ORA-001");
   }
 });
+
+it("Apple: mostra apenas leitura histórica confirmada da página e mantém inscrição não verificada",async()=>{
+ c.permissoes.add("mdm.consultar");
+ c.rpc.mockResolvedValueOnce({error:null,data:[{id:c.unidade,patrimonio:"IPHONE-TESTE",plataforma:"apple",situacao:"inscricao_nao_verificada"}]})
+  .mockResolvedValueOnce({error:null,data:[{ativoId:c.unidade,inscricaoReportada:true,supervisionado:null,lidaEm:"2026-12-31T12:00:00Z"}]});
+ const html=await render();
+ expect(html).toContain("Inscrição reportada em leitura histórica");
+ expect(html).toContain("Não comprova gestão atual");
+ expect(html).toContain("Não verificada");
+ expect(c.rpc).toHaveBeenLastCalledWith("mdm_apple_leituras",{p_unidade_esperada:c.unidade,p_ativos:[c.unidade]});
+});
+it("Apple: erro, outro ativo e campos privados não viram prova",async()=>{
+ for(const r of [{error:{code:"PGRST202"},data:null},{error:null,data:[{ativoId:"11111111-0000-4000-8000-000000000002",inscricaoReportada:true,supervisionado:true,lidaEm:"2026-12-31T12:00:00Z"}]},
+ {error:null,data:[{ativoId:c.unidade,inscricaoReportada:true,supervisionado:true,lidaEm:"2026-12-31T12:00:00Z",referencia:"PRIVADO-FICTICIO"}]}]){
+  c.permissoes.add("mdm.consultar");c.rpc.mockReset();
+  c.rpc.mockResolvedValueOnce({error:null,data:[{id:c.unidade,patrimonio:"IPHONE-TESTE",plataforma:"apple",situacao:"inscricao_nao_verificada"}]}).mockResolvedValueOnce(r);
+  const html=await render();expect(html).toContain("Leitura Apple indisponível");expect(html).not.toContain("Inscrição reportada em leitura histórica");expect(html).not.toContain("PRIVADO-FICTICIO");
+ }
+});

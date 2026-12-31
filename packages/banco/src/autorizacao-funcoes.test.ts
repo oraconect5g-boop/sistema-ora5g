@@ -445,6 +445,13 @@ const CASOS: Record<string, Caso> = {
     B: () => ["select public.mdm_registrar_ativo($1,$2,$3,true,$4,$5)", ["PATRIMONIO-FICTICIO-B","apple","TERMO-FICTICIO",randomUUID(),ids.lojaB]],
     semPermissao: true,
   },
+  // Apple: só a leitura histórica dos ativos Apple da unidade atual; sem conta, vazia.
+  "mdm_apple_leituras(uuid,uuid[])": {
+    leitura: true,
+    A: () => ["select public.mdm_apple_leituras($1,$2::uuid[]) as v", [ids.lojaA,[alvo.mdmAppleA]]],
+    B: () => ["select public.mdm_apple_leituras($1,$2::uuid[]) as v", [ids.lojaB,[alvo.mdmAppleB]]],
+    semPermissao: true,
+  },
   // LOC-a: a locação de aparelhos. Planos só do dono (o vendedor da loja A é o "sem permissão"); a proposta e a entrega de
   // quem vende na loja do turno; a baixa, o desfazer, a devolução e a carteira da gerência (o vendedor é recusado). Os
   // contratos do mundo são do vendedorAB, um em proposta e um entregue em cada loja.
@@ -1626,6 +1633,15 @@ beforeAll(async () => {
   await montarCenario(db);
   await montarCatalogo(db);
   await montarMundo();
+  // Patrimônios Apple declarados pelo Dono, em ambas as lojas, sem conta/credencial externa.
+  for(const [loja,letra] of [[ids.lojaA,"A"],[ids.lojaB,"B"]] as const){
+    const dono=await naLoja(ids.dono,loja);
+    const a=await valor<{id:string}>(dono,
+      "select public.mdm_registrar_ativo($1,'apple','TERMO-FICTICIO',true,$2,$3) as v",
+      [`MUNDO-MDM-APPLE-${letra}`,randomUUID(),loja]);
+    alvo[`mdmApple${letra}`]=a.id;
+  }
+
   // Um inventário em contagem e um enviado em cada loja (gravados pelo banco), com a capa como item.
   for (const [loja, sufixo] of [[ids.lojaA, "A"], [ids.lojaB, "B"]] as const) {
     for (const situacao of ["em_contagem", "enviado"] as const) {
@@ -1964,7 +1980,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(367); // + 2 RPCs de PDV com unidade esperada, com casos acima.
+    expect(expostas).toHaveLength(368); // + leitura histórica MDM Apple, com casos acima.
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {
@@ -1990,6 +2006,20 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
       { f: "whatsapp_aviso_receber(text,text,text)", gatilho: false },
     ]);
   });
+});
+
+it("mdm_apple_leituras: Dono e gerente leem a própria unidade, sem conta; unidade e ativo alheios são recusados",async()=>{
+  const donoA=await naLoja(ids.dono,ids.lojaA), donoB=await naLoja(ids.dono,ids.lojaB);
+  const gerenteB=await naLoja(ids.gerenteB,ids.lojaB), outra=await naLoja(ids.donoOutraOrg,ids.lojaOutraOrg);
+  const chamada=(unidade:string,ativo:string):Chamada=>["select public.mdm_apple_leituras($1,$2::uuid[]) as v",[unidade,[ativo]]];
+  const antes=await impressao(),marca=await ultimaAuditoria();
+  for(const [s,unidade,ativo] of [[donoA,ids.lojaA,alvo.mdmAppleA],[donoB,ids.lojaB,alvo.mdmAppleB],[gerenteB,ids.lojaB,alvo.mdmAppleB]] as const){
+    const r=await tentar(comSessao(s),chamada(unidade,ativo!));expect(r.codigo).toBeNull();expect(r.linhas).toEqual([{v:[]}]);
+  }
+  expect((await tentar(comSessao(donoA),chamada(ids.lojaB,alvo.mdmAppleB!))).codigo).toBe("42501");
+  expect((await tentar(comSessao(donoA),chamada(ids.lojaA,alvo.mdmAppleB!))).codigo).toBe("22023");
+  expect((await tentar(comSessao(outra),chamada(ids.lojaA,alvo.mdmAppleA!))).codigo).toBe("42501");
+  expect(await impressao()).toBe(antes);expect(await auditoriaDesde(marca)).toEqual([]);
 });
 
 it("avaria_baixar: alvo elegível recusa Dono de outra loja/rede, administrador e gerente; Dono da origem baixa", async () => {
