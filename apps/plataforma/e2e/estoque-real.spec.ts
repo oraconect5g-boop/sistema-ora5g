@@ -76,7 +76,7 @@ test.describe("o estoque de ponta a ponta na loja de teste (J3-d)", () => {
         await g.goto("/estoque/entrada");
         // Sem nenhum fornecedor cadastrado, a tela começa na carga inicial: a escolha do fornecedor só aparece na compra.
         await cartao(g, "Nova entrada").getByLabel("Compra de fornecedor").check();
-        const fornecedor = cartao(g, "Nova entrada").getByLabel(/^Fornecedor/);
+        const fornecedor = cartao(g, "Nova entrada").locator("form").filter({ has: g.getByRole("radio", { name: "Compra de fornecedor", exact: true }) }).locator('select[name="fornecedor"]');
         await expect(fornecedor).toBeVisible();
         if ((await fornecedor.locator("option", { hasText: FORNECEDOR }).count()) === 0) {
           const cadastro = g.locator("details").filter({ hasText: "Cadastrar fornecedor" });
@@ -91,7 +91,7 @@ test.describe("o estoque de ponta a ponta na loja de teste (J3-d)", () => {
       const entrada = await test.step("o gerente registra a compra de 3 capas e de um Galaxy A15 com um IMEI de teste", async () => {
         const nova = cartao(g, "Nova entrada");
         await nova.getByLabel("Compra de fornecedor").check();
-        await nova.getByLabel(/^Fornecedor/).selectOption({ label: FORNECEDOR });
+        await nova.locator("form").filter({ has: g.getByRole("radio", { name: "Compra de fornecedor", exact: true }) }).locator('select[name="fornecedor"]').selectOption({ label: FORNECEDOR });
         await nova.getByLabel("Documento (nota, pedido)").fill(`NF-TESTE-${imei.slice(-6)}`);
         await escolherItem(g, CAPA.sku);
         await ultimaLinha(g).getByLabel("Quantidade").fill("3");
