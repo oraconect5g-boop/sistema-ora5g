@@ -243,6 +243,7 @@ export function situacaoDaNogle(leitura: LeituraDaNogle | null, agora: Date, cha
 
 /** Metadados de cadastro não provam conferência e jamais provam resposta do provedor. */
 export function situacaoDaConfiguracao(cartao: CartaoDaCentral) {
+  if (cartao.item.id === "fiscal" && cartao.situacao === "ligada" && (!cartao.conferidaEm || cartao.aConferir)) return "sem_conferencia" as const;
   if (cartao.item.id !== "nogle" && cartao.item.id !== "pagamento_online") return cartao.situacao;
   if (!cartao.conferidaEm || cartao.aConferir) return "sem_conferencia" as const;
   return cartao.situacao;
