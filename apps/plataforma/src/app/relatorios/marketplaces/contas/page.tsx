@@ -6,7 +6,7 @@ import Link from "next/link";
 import { MoldeReal } from "../../../../componentes/MoldeReal";
 import { Aviso, Botao, Cartao, EstadoVazio, Selo, TituloPagina, type Tom } from "../../../../componentes/ui";
 import { FalhaDoServico, obterSessao } from "../../../../lib/acesso/sessao";
-import { brl, numero } from "../../../../lib/formato";
+import { agora, brl, numero } from "../../../../lib/formato";
 import {
   ERROS_DAS_CONTAS, lerDoAmbiente, lerPainelDasContas, OK_DAS_CONTAS, PainelInesperado, situacaoDosCanais, type AnuncioNoPainel, type PainelDasContas,
 } from "../../../../lib/marketplaces/pela-api";
@@ -84,6 +84,7 @@ export default async function ContasDosMarketplaces({ searchParams }: { searchPa
   const canais = situacaoDosCanais(lerDoAmbiente);
   const erro = chaveDoCatalogo(ERROS_DAS_CONTAS, parametros.erro);
   const ok = chaveDoCatalogo(OK_DAS_CONTAS, parametros.ok);
+  const instanteDaLeitura = agora().getTime();
   const conectadas = painel.contas.filter((c) => c.situacao === "conectada");
   const ativos = painel.anuncios.filter((a) => a.situacao !== "encerrado");
 
@@ -116,7 +117,7 @@ export default async function ContasDosMarketplaces({ searchParams }: { searchPa
         <Cartao className="mt-4" titulo="Últimas autorizações de conexão" subtitulo="Histórico dos retornos do canal. Não comprova que o worker está ativo ou sincronizando pedidos." icone={PlugZap}>
           <ul className="divide-y divide-borda text-sm">
             {painel.autorizacoes.map((a) => {
-              const [rotulo, tom, detalhe] = estadoDaAutorizacao(a, Date.now());
+              const [rotulo, tom, detalhe] = estadoDaAutorizacao(a, instanteDaLeitura);
               const criada = Number.isFinite(Date.parse(a.criadaEm)) ? quando(a.criadaEm) : "data não disponível";
               return <li key={a.id} className="py-3">
                 <p className="flex flex-wrap items-center gap-2"><span className="font-semibold">{NOMES[a.canal]}</span><Selo tom={tom}>{rotulo}</Selo></p>
