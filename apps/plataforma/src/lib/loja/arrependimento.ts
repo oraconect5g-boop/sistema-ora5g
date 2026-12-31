@@ -119,7 +119,7 @@ export function proximoPasso(d: Desistencia, loja: string | null): string {
     case "pedida":
       return d.retirado
         ? `Leve o produto à loja${loja ? ` ${loja}` : ""}: a equipe confere a unidade (o IMEI) e o gerente aprova o reembolso de ${brl(d.valor_centavos)}.`
-        : `O pedido ainda não foi retirado: a loja cancela a reserva e o gerente aprova o reembolso de ${brl(d.valor_centavos)}.`;
+        : "A desistência foi solicitada antes da retirada. Sua desistência está em análise pela loja. Aguarde a orientação antes de retirar. O cancelamento e o reembolso ainda não foram confirmados.";
     case "recebida":
       return `A loja recebeu e conferiu o produto: falta o gerente aprovar o reembolso de ${brl(d.valor_centavos)}.`;
     case "reembolso_aprovado":

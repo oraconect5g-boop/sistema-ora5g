@@ -50,7 +50,7 @@ describe("o Pix do pedido na tela (PAY-014a)", () => {
     expect(aguardando).toContain('href="https://sandbox.asaas.com/c/1" target="_blank" rel="noopener noreferrer"');
     for (const trecho of ["Pagar R$ 158,00 com Pix", "Já paguei: conferir", 'name="acao" value="ver"']) expect(aguardando, trecho).toContain(trecho);
     const pago = tela(pedidoCom({ situacao: "pago", valor_centavos: 15_800, pago_em: "2026-11-24T15:00:00Z" }));
-    for (const trecho of ["Pago pelo site", "R$ 158,00 pagos com Pix em 24/11, 12:00", "Na loja, mostre o código e retire."]) expect(pago.replace(/ /g, " "), trecho).toContain(trecho.replace(/ /g, " "));
+    for (const trecho of ["Pago pelo site", "R$ 158,00 pagos com Pix em 24/11, 12:00", "Confira a situação do pedido e da desistência antes de combinar a retirada."]) expect(pago.replace(/ /g, " "), trecho).toContain(trecho.replace(/ /g, " "));
     expect(pago).not.toContain("<form");
     expect(tela(pedidoCom({ situacao: "estornado" }))).toContain("O pagamento pelo site foi devolvido (estornado).");
     expect(tela(pedidoCom({ situacao: "falhou" }))).toContain("O pedido precisa de conferência com a loja.");
@@ -119,10 +119,18 @@ describe("T4: o convite a retirar ou pagar só no pedido reservado", () => {
   const AGUARDANDO = { situacao: "aguardando", link: "https://sandbox.asaas.com/c/1", valor_centavos: 15_800 } as Partial<Pagamento>;
   const PAGO = { situacao: "pago", valor_centavos: 15_800, pago_em: "2026-11-24T15:00:00Z" } as Partial<Pagamento>;
 
-  it("reservado: mostra o código no balcão, onde retirar e, pago, manda retirar", () => {
+  it("reservado: sem Pix iniciado mantém a orientação; pago não convida antes de consultar desistência", () => {
     const t = naTela(pedidoCom(PAGO));
-    for (const trecho of ["Mostre este código no balcão", "Retire em", "Total, pago pelo site", "Na loja, mostre o código e retire."]) expect(t, trecho).toContain(trecho);
-    expect(naTela(pedidoCom({}))).toContain("Total na loja");
+    for (const trecho of ["Código do pedido", "Loja do pedido", "Total, pago pelo site", "Pago pelo site"]) expect(t, trecho).toContain(trecho);
+    expect(t).not.toMatch(/Mostre este código no balcão|Retire em|mostre o código e retire/i);
+    expect(t).toContain("PED234");
+    // O estado do Pix (de useActionState) pertence ao pedido. A troca de código remonta a árvore.
+    const a = PedidoDoSiteNaTela({ pedido: pedidoCom(PAGO), feito: false, whatsapp: "41987650001" });
+    const b = PedidoDoSiteNaTela({ pedido: pedidoCom(PAGO, { codigo: "PED235" }), feito: false, whatsapp: "41987650001" });
+    expect(a.key).toBe("PED234");
+    expect(b.key).toBe("PED235");
+    const semPagamento = naTela(pedidoCom({}));
+    for (const trecho of ["Total na loja", "Mostre este código no balcão", "Retire em"]) expect(semPagamento, trecho).toContain(trecho);
   });
 
   it("retirado, cancelado ou vencido: código e loja ficam, sem convite a retirar nem a pagar", () => {
@@ -270,8 +278,13 @@ describe("J09 revisão: sem convite sem prova e sem ação de pagamento antes da
         if (pagamento.situacao === "pago") expect(html).toContain("Pago pelo site");
       }
     }
-    expect(telaPedido(pedidoCom({}), true)).toContain("Retire em");
-    expect(telaPedido(pedidoCom({ situacao: "pago" }), true)).toContain("Retire em");
+    const semPagamento = telaPedido(pedidoCom({}), true);
+    expect(semPagamento).toContain("Retire em");
+    expect(semPagamento).toContain("Mostre este código no balcão");
+    const pago = telaPedido(pedidoCom({ situacao: "pago" }), true);
+    semConvite(pago);
+    for (const trecho of ["PED234", "Código do pedido", "Loja do pedido", "Total, pago pelo site", "Pago pelo site",
+      "Confira a situação do pedido e da desistência antes de combinar a retirada."]) expect(pago, trecho).toContain(trecho);
   });
   it("SSR real sem JS nunca gera href, SVG/QR, texto Pix/textarea, copiar ou form de nova cobrança; após hidratação só prazo válido", () => {
     const link = "https://sandbox.asaas.com/c/1";

@@ -28,7 +28,7 @@ const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "Am
  * ao abrir (e quando o Pix acaba de ser pago) e mostra o botão de desistir, a confirmação com o protocolo e a situação.
  * Pago na loja: a troca e a devolução seguem a política da loja (D-026).
  */
-export function DesistenciaDoPedido({ pedido, whatsapp }: { pedido: PedidoDoSite; whatsapp: string }) {
+export function DesistenciaDoPedido({ pedido, whatsapp, retiradaVerificada = false }: { pedido: PedidoDoSite; whatsapp: string; retiradaVerificada?: boolean }) {
   const [estado, enviar, enviando] = useActionState<EstadoDaDesistencia, FormData>(acaoDaDesistencia, { situacao: "inicio" });
   const carregar = pagoPeloSite(pedido) && estado.situacao === "inicio";
   useEffect(() => {
@@ -39,14 +39,14 @@ export function DesistenciaDoPedido({ pedido, whatsapp }: { pedido: PedidoDoSite
     dados.set("acao", "ver");
     startTransition(() => enviar(dados));
   }, [carregar, pedido.codigo, whatsapp, enviar]);
-  return <TelaDaDesistencia pedido={pedido} whatsapp={whatsapp} estado={estado} enviar={enviar} enviando={enviando} />;
+  return <TelaDaDesistencia pedido={pedido} whatsapp={whatsapp} retiradaVerificada={retiradaVerificada} estado={estado} enviar={enviar} enviando={enviando} />;
 }
 
 const pagoPeloSite = (pedido: PedidoDoSite) => pedido.pagamento.situacao === "pago" || pedido.pagamento.situacao === "estornado";
 
 /** O desenho de cada situação (separado do estado para o teste renderizar cada uma no servidor). */
-export function TelaDaDesistencia({ pedido, whatsapp, estado, enviar, enviando }: {
-  pedido: PedidoDoSite; whatsapp: string; estado: EstadoDaDesistencia; enviar: (dados: FormData) => void; enviando: boolean;
+export function TelaDaDesistencia({ pedido, whatsapp, estado, enviar, enviando, retiradaVerificada = false }: {
+  pedido: PedidoDoSite; whatsapp: string; estado: EstadoDaDesistencia; enviar: (dados: FormData) => void; enviando: boolean; retiradaVerificada?: boolean;
 }) {
   // Antes de o React assumir a página, o botão fica desligado: o envio sem o React recarregaria a página e o pedido aberto
   // (que veio de outra ação, a do "Meu pedido" ou a de reservar) se perderia.
@@ -57,17 +57,22 @@ export function TelaDaDesistencia({ pedido, whatsapp, estado, enviar, enviando }
       ? <p className="rounded-cartao bg-slate-50 p-3 text-xs text-suave">{`Pedido pago na loja: a troca e a devolução seguem a política da loja. Fale com a loja ${pedido.loja.nome}.`}</p>
       : null;
   }
-  const a = estado.situacao === "inicio" ? null : estado.arrependimento;
-  const erro = estado.situacao === "erro" ? estado.erro : null;
+  const recebida = estado.situacao === "inicio" ? null : estado.arrependimento;
+  // O estado de outro pedido não autoriza orientar retirada nem exibir seu protocolo.
+  const a = recebida?.codigo === pedido.codigo ? recebida : null;
+  const erro = recebida && !a ? "dados" : estado.situacao === "erro" ? estado.erro : null;
+  const orientacaoSemConsulta = retiradaVerificada && pedido.situacao === "reservado" && pedido.pagamento.situacao === "pago"
+    ? "Se quiser retirar, confirme a situação do pedido com a loja antes de ir." : null;
   if (erro === "indisponivel" && !a) {
     return pedido.pagamento.situacao === "pago"
-      ? <div aria-live="polite"><Aviso tom="aviso">{ERROS_DA_DESISTENCIA.indisponivel}</Aviso></div>
+      ? <div aria-live="polite"><Aviso tom="aviso">{ERROS_DA_DESISTENCIA.indisponivel}</Aviso>{orientacaoSemConsulta && <p className="mt-2 text-sm">{orientacaoSemConsulta}</p>}</div>
       : <div aria-live="polite"><Aviso tom="info">O pagamento foi estornado. Não foi possível consultar o histórico de devolução. Fale com a loja se precisar do protocolo.</Aviso></div>;
   }
   if (!a) {
     return erro ? (
       <div className="space-y-2" aria-live="polite">
         <Aviso tom="aviso">{ERROS_DA_DESISTENCIA[erro]}</Aviso>
+        {orientacaoSemConsulta && <p className="text-sm">{orientacaoSemConsulta}</p>}
         <form action={enviar}>
           <Campos codigo={pedido.codigo} whatsapp={whatsapp} acao="ver" />
           <Botao type="submit" variante="secundario" className="w-full" disabled={enviando || !hidratado}>{enviando ? "Conferindo..." : "Ver a desistência"}</Botao>
@@ -77,6 +82,11 @@ export function TelaDaDesistencia({ pedido, whatsapp, estado, enviar, enviando }
   }
   const d = a.devolucao;
   const pedidaAgora = estado.situacao === "pronto" && estado.pedida && d !== null;
+  // Só após a consulta de desistência sem pedido vivo, e com a reserva ainda verificada, orientar retirada.
+  // Uma falha ou a confirmação em envio não é prova de que não há pedido de desistência.
+  const conviteRetirada = retiradaVerificada && pedido.situacao === "reservado" && pedido.pagamento.situacao === "pago"
+    && estado.situacao === "pronto" && !estado.pedida && !enviando && a.pago_pelo_site && a.motivo === null && !a.retirado_em
+    && (!d || (d.situacao === "recusada" && !d.retirado));
   const motivo = a.motivo !== null && a.motivo !== "fora_do_prazo" ? a.motivo : null;
   // Estornado por outro caminho, sem desistência: o bloco do Pix já diz que o pagamento foi devolvido.
   if (!d && motivo === "ja_estornado" && !erro) return null;
@@ -84,6 +94,8 @@ export function TelaDaDesistencia({ pedido, whatsapp, estado, enviar, enviando }
     <section className="space-y-3 rounded-cartao border border-borda p-4" aria-live="polite" aria-labelledby="desistencia-do-pedido">
       <h2 id="desistencia-do-pedido" className="flex items-center gap-2 text-sm font-semibold"><Undo2 aria-hidden className="size-4" /> Desistir da compra</h2>
       {erro && <Aviso tom={erro === "confirmar" ? "aviso" : "perigo"}>{ERROS_DA_DESISTENCIA[erro]}</Aviso>}
+      {erro && !d && orientacaoSemConsulta && <p className="text-sm">{orientacaoSemConsulta}</p>}
+      {conviteRetirada && <p className="text-sm">Se quiser seguir com a compra, mostre o código na loja para retirar o pedido.</p>}
       {d && (
         <div className="space-y-1 rounded-cartao bg-slate-50 p-3 text-sm">
           <p className="flex flex-wrap items-center justify-between gap-2">
