@@ -48,8 +48,16 @@ test.describe("as em andamento, o histórico e a busca pelo número, no site no 
 
       await test.step("Estoque: o nome do produto abre \"onde tem\" e \"fechar\" volta à lista", async () => {
         await dono.goto("/estoque");
-        const nomes = dono.locator("ul li a[href*='variante=']").filter({ has: dono.locator("span.numeros") });
-        test.skip((await nomes.count()) === 0, "a loja de teste está sem saldo para abrir");
+        const links = dono.locator("ul li a[href*='variante=']");
+        const semSaldo = dono.getByText("Nenhum produto com saldo nesta loja.", { exact: true });
+        await expect(links.first().or(semSaldo)).toBeVisible();
+        if (await semSaldo.isVisible()) {
+          await expect(links).toHaveCount(0);
+          test.skip(true, "a loja de teste está sem saldo para abrir");
+        }
+        await expect(links.first()).toBeVisible();
+        const nomes = links.filter({ has: dono.locator("span.numeros") });
+        await expect(nomes.first()).toBeVisible();
         const produto = nomes.first();
         const nome = await produto.evaluate(el => Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent).join("").trim());
         const sku = (await produto.locator("span.numeros").innerText()).split(" · ")[0]?.trim() ?? "";
