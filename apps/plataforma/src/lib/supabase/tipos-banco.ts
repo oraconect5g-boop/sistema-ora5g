@@ -11682,6 +11682,18 @@ export type Database = {
         Returns: number
       }
       mdm_listar_ativos: { Args: Record<PropertyKey, never>; Returns: Json }
+      mdm_apple_leituras: {
+        Args: { p_unidade_esperada: string; p_ativos: string[] }
+        Returns: Json
+      }
+      mdm_apple_worker_preparar: {
+        Args: { p_organizacao: string; p_conta: string; p_unidade: string }
+        Returns: Json
+      }
+      mdm_apple_worker_concluir: {
+        Args: { p_organizacao: string; p_conta: string; p_unidade: string; p_rodada: string; p_resultado: Json }
+        Returns: boolean
+      }
       mdm_listar_pagina: {
         Args: { p_unidade_esperada: string; p_apos?: string }
         Returns: Json

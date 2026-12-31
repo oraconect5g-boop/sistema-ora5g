@@ -75,3 +75,35 @@ export async function consultarApplePatrimonial(config: ConfigApplePatrimonial, 
   }
   return { estado: "ok", ativos: saida.sort((a, b) => a.ativoId.localeCompare(b.ativoId)) };
 }
+
+// A camada de armazenamento tem de retornar a autorização/associação privada já conferida.
+// Credencial preexistente e vínculo da conta são injetados pelo worker de confiança, nunca pela UI.
+export type AlvoApplePatrimonial = { organizacao: string; conta: string; unidade: string };
+export type BancoApplePatrimonial = {
+  preparar(alvo: AlvoApplePatrimonial): Promise<unknown>;
+  concluir(alvo: AlvoApplePatrimonial, rodada: string, ativos: LeituraAtivo[]): Promise<boolean>;
+};
+export async function rodadaApplePatrimonial(banco: BancoApplePatrimonial, alvo: AlvoApplePatrimonial,
+  acesso: { habilitado: boolean; contaConfirmada: string; tokenDeAcesso: string }, buscar: typeof fetch): Promise<"desligado" | "falha" | "registrado"> {
+  if (acesso.habilitado !== true || acesso.contaConfirmada !== alvo.conta || !uuid(alvo.organizacao) ||
+      !uuid(alvo.conta) || !uuid(alvo.unidade) || typeof acesso.tokenDeAcesso !== "string" ||
+      !/^[!-~]{1,8192}$/.test(acesso.tokenDeAcesso) || typeof buscar !== "function") return "desligado";
+  const escopo = { organizacao: alvo.organizacao, conta: alvo.conta, unidade: alvo.unidade };
+  const token = acesso.tokenDeAcesso;
+  try {
+    const bruto = await banco.preparar(escopo);
+    if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) return "falha";
+    const p = bruto as Record<string, unknown>;
+    if (!uuid(p.rodada) || p.organizacao !== escopo.organizacao || p.conta !== escopo.conta ||
+        p.unidade !== escopo.unidade || !Array.isArray(p.ativos) || !Array.isArray(p.vinculos)) return "falha";
+    const l = await consultarApplePatrimonial({
+      habilitado: true, organizacao: escopo.organizacao, unidade: escopo.unidade, consultaDaUnidadeConfirmada: true,
+      conta: { organizacao: escopo.organizacao, exclusivamenteCorporativaConfirmada: true,
+        privilegioDeConsultaConfirmado: true, autorizacaoDaRedeConfirmada: true, tokenDeAcesso: token },
+      ativos: p.ativos, vinculos: p.vinculos,
+    }, buscar);
+    if (l.estado !== "ok") return "falha";
+    // Só a confirmação transacional do banco pode registrar a fotografia.
+    return await banco.concluir(escopo, p.rodada, l.ativos) ? "registrado" : "falha";
+  } catch { return "falha"; }
+}

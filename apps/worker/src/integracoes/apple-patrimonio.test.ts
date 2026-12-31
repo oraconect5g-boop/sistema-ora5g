@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { consultarApplePatrimonial, type ConfigApplePatrimonial } from "./apple-patrimonio.ts";
+import { consultarApplePatrimonial, rodadaApplePatrimonial, type ConfigApplePatrimonial } from "./apple-patrimonio.ts";
 
 const org="11111111-0000-4000-8000-000000000001", outraOrg="11111111-0000-4000-8000-000000000002";
 const lojaA="22222222-0000-4000-8000-000000000001", lojaB="22222222-0000-4000-8000-000000000002";
@@ -78,4 +78,21 @@ it("alteração da associação durante o GET não troca a projeção",async()=>
     .mockImplementationOnce(async()=>{mutavel.vinculos[0]!.unidade=lojaB;mutavel.vinculos[1]!.ativoId=idA;return lista([refA,refB]);})
     .mockResolvedValueOnce(detalhe(refA)).mockResolvedValueOnce(detalhe(refB));
   expect(await consultarApplePatrimonial(mutavel,f)).toEqual({estado:"ok",ativos:[{ativoId:idA,inscricaoReportada:true,supervisionado:true}]});
+});
+
+it("ponte worker-banco: sem conta comprovada não prepara; recusa prévia incoerente; só grava projeção conferida",async()=>{
+ const conta="44444444-0000-4000-8000-000000000001", rodada="55555555-0000-4000-8000-000000000001";
+ const alvo={organizacao:org,conta,unidade:lojaA};
+ const acesso={habilitado:true,contaConfirmada:conta,tokenDeAcesso:"TOKEN-FICTICIO"};
+ const previa={...alvo,rodada,ativos,vinculos};
+ const preparar=vi.fn(async()=>previa), concluir=vi.fn(async()=>true);
+ const banco={preparar,concluir};const f=fake();
+ expect(await rodadaApplePatrimonial(banco,alvo,{...acesso,contaConfirmada:"errada"},f)).toBe("desligado");
+ expect(preparar).not.toHaveBeenCalled();expect(f).not.toHaveBeenCalled();
+ preparar.mockResolvedValueOnce({...previa,unidade:lojaB});
+ expect(await rodadaApplePatrimonial(banco,alvo,acesso,f)).toBe("falha");expect(f).not.toHaveBeenCalled();expect(concluir).not.toHaveBeenCalled();
+ concluir.mockResolvedValueOnce(false);
+ expect(await rodadaApplePatrimonial(banco,alvo,acesso,fake(lista([refA,refB]),detalhe(refA),detalhe(refB)))).toBe("falha");
+ expect(concluir).toHaveBeenCalledExactlyOnceWith(alvo,rodada,[{ativoId:idA,inscricaoReportada:true,supervisionado:true}]);
+ expect(await rodadaApplePatrimonial(banco,alvo,acesso,fake(lista([refA,refB]),detalhe(refA),detalhe(refB)))).toBe("registrado");
 });
