@@ -16,14 +16,14 @@ const vincular = (c: pg.Client, id: string, contas: ReturnType<typeof payload>[]
   c.query(rpc, [id, JSON.stringify(contas)]).then(r => r.rows[0]?.v);
 const solicitar = async (org: string, dono: string) => {
   const r = await admin.query(`insert into privado.marketplace_autorizacoes
-    (organizacao_id, canal, impressao_do_estado, criada_por, expira_em, recebida_em, situacao, codigo)
-    values ($1, 'tiktok_shop', $2, $3, now()+interval '15 minutes', now(), 'recebida', 'codigo-ficticio') returning id`,
+    (organizacao_id, canal, impressao_do_estado, criada_por, expira_em, recebida_em, situacao, codigo, verificador)
+    values ($1, 'tiktok_shop', $2, $3, now()+interval '15 minutes', now(), 'recebida', 'codigo-ficticio', repeat('v',64)) returning id`,
   [org, String(++numero).padStart(64, "0"), dono]);
   return r.rows[0]?.id as string;
 };
 const bloqueou = () => expect.poll(async () =>
   (await admin.query("select $1::int=any(pg_blocking_pids($2)) as v", [apid, bpid])).rows[0]?.v, { timeout: 5000 }).toBe(true);
-const estado = (id: string) => admin.query("select situacao,motivo,codigo,conta_id from privado.marketplace_autorizacoes where id=$1", [id]).then(r => r.rows[0]);
+const estado = (id: string) => admin.query("select situacao,motivo,codigo is null as codigo_limpo,verificador is null as verificador_limpo,conta_id from privado.marketplace_autorizacoes where id=$1", [id]).then(r => r.rows[0]);
 const contas = (ext: string[]) => admin.query("select id,organizacao_id,conta_externa,acesso_cifrado,renovacao_cifrado,conectada_por,consultado_ate from privado.marketplace_contas where conta_externa=any($1::text[]) order by conta_externa", [ext]).then(r => r.rows);
 const auditoria = (org: string, ext: string[]) => admin.query(`select alvo_id,organizacao_id,usuario_id from public.auditoria
   where organizacao_id=$1 and acao='marketplace_contas.conectada' and depois->>'conta_externa'=any($2::text[]) order by id`, [org, ext]).then(r => r.rows);
@@ -39,6 +39,7 @@ afterAll(async () => { for (const c of [a,b,admin]) await c?.end().catch(() => {
 
 it("o upsert protege a rede mesmo contra escritor que não usa lock; lote conflitante reverte tudo", async () => {
   const idB = await solicitar(ids.outraOrganizacao, ids.donoOutraOrg);
+  expect(await estado(idB)).toMatchObject({situacao:"recebida",codigo_limpo:false,verificador_limpo:false});
   const primeiro = payload("conta-exclusiva-b", 3), disputada = payload("conta-disputada", 7);
   const titular = payload(disputada.conta_externa, 1);
   await a.query("begin");
@@ -53,8 +54,9 @@ it("o upsert protege a rede mesmo contra escritor que não usa lock; lote confli
   expect(await resultado).toEqual({v:{situacao:"falhou",repetido:false}});
   expect(await contas([primeiro.conta_externa,disputada.conta_externa])).toEqual(reg.rows);
   expect(await auditoria(ids.outraOrganizacao,[primeiro.conta_externa,disputada.conta_externa])).toEqual([]);
-  expect(await estado(idB)).toEqual({situacao:"falhou",motivo:"conta_de_outra_rede",codigo:null,conta_id:null});
+  expect(await estado(idB)).toEqual({situacao:"falhou",motivo:"conta_de_outra_rede",codigo_limpo:true,verificador_limpo:true,conta_id:null});
   expect(await vincular(b,idB,[primeiro,disputada])).toEqual({situacao:"falhou",repetido:true});
+  expect(await estado(idB)).toMatchObject({codigo_limpo:true,verificador_limpo:true});
 });
 
 it("lotes em ordem inversa disputam apenas as mesmas contas; mesma rede preserva ordem, IDs e replay", async () => {
@@ -75,6 +77,7 @@ it("lotes em ordem inversa disputam apenas as mesmas contas; mesma rede preserva
 
 it("duas redes disputam por RPC sem afetar conta de outra chave nem auditar a rede perdedora", async () => {
   const idA=await solicitar(ids.organizacao,ids.dono), idB=await solicitar(ids.outraOrganizacao,ids.donoOutraOrg);
+  expect(await estado(idB)).toMatchObject({situacao:"recebida",codigo_limpo:false,verificador_limpo:false});
   const independente=await solicitar(ids.outraOrganizacao,ids.donoOutraOrg);
   const x=payload("rede-x",1), y=payload("rede-y",2), livre=payload("outra-chave",3);
   await a.query("begin"); await a.query("set local role service_role");
@@ -91,6 +94,18 @@ it("duas redes disputam por RPC sem afetar conta de outra chave nem auditar a re
       .toEqual([[ganhou.contas[0],ids.organizacao,ids.dono],[ganhou.contas[1],ids.organizacao,ids.dono]]);
     expect(await auditoria(ids.organizacao,[x.conta_externa,y.conta_externa])).toHaveLength(2);
     expect(await auditoria(ids.outraOrganizacao,[x.conta_externa,y.conta_externa])).toEqual([]);
-    expect(await estado(idB)).toEqual({situacao:"falhou",motivo:"conta_de_outra_rede",codigo:null,conta_id:null});
+    expect(await estado(idB)).toEqual({situacao:"falhou",motivo:"conta_de_outra_rede",codigo_limpo:true,verificador_limpo:true,conta_id:null});
   } finally { await a.query("rollback"); await c.end(); }
+});
+
+it("recusa terminal do provedor descarta ambos; pedido inválido não terminal conserva material para retomar", async () => {
+  const id=await solicitar(ids.organizacao,ids.dono);
+  expect(await estado(id)).toMatchObject({situacao:"recebida",codigo_limpo:false,verificador_limpo:false});
+  await expect(vincular(b,id,[])).rejects.toMatchObject({code:"22023"});
+  expect(await estado(id)).toMatchObject({situacao:"recebida",codigo_limpo:false,verificador_limpo:false});
+  expect((await b.query("select public.marketplace_worker_autorizacao_concluir($1,null,'recusa_ficticia') as v",[id])).rows[0]?.v)
+    .toEqual({situacao:"falhou",repetido:false});
+  expect(await estado(id)).toEqual({situacao:"falhou",motivo:"recusa_ficticia",codigo_limpo:true,verificador_limpo:true,conta_id:null});
+  expect(await vincular(b,id,[payload("nunca-vinculada",1)])).toEqual({situacao:"falhou",repetido:true});
+  expect(await contas(["nunca-vinculada"])).toEqual([]);
 });

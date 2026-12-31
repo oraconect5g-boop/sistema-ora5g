@@ -69,7 +69,7 @@ begin
         jsonb_build_object('canal', conta.canal, 'conta_externa', conta.conta_externa, 'nome', conta.nome), 'worker');
     end loop;
   exception when sqlstate 'OR099' then
-    update privado.marketplace_autorizacoes x set situacao = 'falhou', motivo = 'conta_de_outra_rede', codigo = null, concluida_em = now()
+    update privado.marketplace_autorizacoes x set situacao = 'falhou', motivo = 'conta_de_outra_rede', codigo = null, verificador = null, concluida_em = now()
     where x.id = pedido.id;
     return jsonb_build_object('situacao', 'falhou', 'repetido', false);
   when check_violation or invalid_datetime_format or datetime_field_overflow or invalid_text_representation or not_null_violation then
