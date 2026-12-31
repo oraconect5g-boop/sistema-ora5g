@@ -109,6 +109,9 @@ describe("contrato dos tipos do aplicativo com as migrações", () => {
       "connect_pix_mensal_conferir.p_pagamento",
       "connect_pix_mensal_conferir.p_situacao",
       "connect_pix_mensal_conferir.p_valor",
+      "connect_pix_mensal_minhas.p_antes_em", // primeira página sem cursor
+      "connect_pix_mensal_minhas.p_antes_id",
+      "connect_pix_mensal_minhas.p_detalhe", // listagem sem seleção de adesão
       "connect_pix_mensal_responder.p_assinatura",
       "connect_pix_mensal_responder.p_autorizacao",
       "connect_pix_mensal_responder.p_codigo",

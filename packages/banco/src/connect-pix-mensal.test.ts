@@ -112,3 +112,69 @@ describe("Pix mensal Connect separado de carteira e recarga",()=>{
  });
  it("reversão não apaga configurações nem adesões",async()=>{await habilitar();await db.exec("savepoint reversao");await expect(db.exec(reversao("20261229140000_connect_pix_mensal.sql"))).rejects.toMatchObject({code:"55000"});await db.exec("rollback to savepoint reversao;release savepoint reversao");});
 });
+
+describe("descoberta de adesões pessoais sem checkout habilitado",()=>{
+ type Pagina={itens:{id:string;solicitado_em:string;plano:string;estado:string;linha_final:string;valor_centavos:number;inicio:string;cancelamento_solicitado:boolean}[];proximo:{id:string;em:string}|null;detalhe:{id:string;plano:string;linha_final:string}|null};
+ const listar=async(s=vendedor,loja=ids.lojaA,cursor:Pagina["proximo"]=null,detalhe:string|null=null)=>await como(s,"select public.connect_pix_mensal_minhas($1,$2,$3,$4) v",[loja,cursor?.em??null,cursor?.id??null,detalhe]) as Pagina;
+ const inserir=async(n:number,autor=ids.vendedorA,loja=ids.lojaA,org=ids.organizacao,cli=cliente,base=1000)=>{
+  await db.query(`insert into privado.connect_pix_mensal(chave,organizacao_id,unidade_id,cliente_id,plano,linha,valor_centavos,inicio,termos,solicitado_por,solicitado_em,conta,ambiente,estado,codigo,cancelamento_solicitado_em)
+   select gen_random_uuid(),$1,$2,$3,$4,'419'||lpad(($5::int+g)::text,8,'0'),5490,'2026-12-29','connect-mensal-pix-v1',$6,'2026-12-29 12:00:00.123456+00',$7,'sandbox',
+   case when g%2=0 then 'ACTIVE' else 'CANCELLED' end,'QR-PRIVADO-FICTICIO',case when g%2=1 then now() end from generate_series(1,$8::int) g`,[org,loja,cli,plano,base,autor,conta,n]);
+ };
+ it.each([51,501])("percorre %i próprias por cursor exato mesmo no mesmo microssegundo, não depende de plano/conta",async n=>{
+  await inserir(n);
+  await inserir(1,ids.vendedorAB,ids.lojaA,ids.organizacao,cliente,5000);
+  await inserir(1,ids.vendedorAB,ids.lojaB,ids.organizacao,cliente,6000);
+  await db.query("update public.connect_referencias set ativo=false where organizacao_id=$1 and tipo='plano' and codigo=$2",[ids.organizacao,plano]);
+  const esperado=(await db.query<{id:string}>("select id from privado.connect_pix_mensal where solicitado_por=$1 and unidade_id=$2 order by solicitado_em desc,id desc",[ids.vendedorA,ids.lojaA])).rows.map(a=>a.id);
+  let cursor:Pagina["proximo"]=null;const vistos:string[]=[];
+  do{
+    const p=await listar(vendedor,ids.lojaA,cursor);
+    expect(p.itens.length).toBeLessThanOrEqual(50);
+    for(const a of p.itens){
+      expect(Object.keys(a).sort()).toEqual(["cancelamento_solicitado","estado","id","inicio","linha_final","plano","solicitado_em","valor_centavos"]);
+      expect(a.linha_final).toMatch(/^\*{4}\d{4}$/);expect(a.plano).toBe(plano);expect(a.valor_centavos).toBe(5490);
+    }
+    vistos.push(...p.itens.map(a=>a.id));cursor=p.proximo;
+    expect(vistos.length).toBeLessThanOrEqual(n);
+  }while(cursor);
+  expect(vistos).toEqual(esperado);expect(new Set(vistos).size).toBe(n);
+  const b=await entrar(ids.vendedorAB,ids.lojaA);const pb=await listar(b);
+  expect(pb.itens).toHaveLength(1);expect(vistos).not.toContain(pb.itens[0]!.id);
+  await expect(listar(b,ids.lojaA,{id:esperado[0]!,em:"2026-12-29T12:00:00.123456+00:00"})).rejects.toMatchObject({code:"42501"});
+  await expect(listar(outra,ids.lojaA)).rejects.toMatchObject({code:"42501"});
+  await expect(listar(vendedor,ids.lojaB)).rejects.toMatchObject({code:"42501"});
+  const dono=await entrar(ids.dono,ids.lojaA);
+  expect(await listar(dono)).toEqual({itens:[],proximo:null,detalhe:null});
+  const externo=await entrar(ids.donoOutraOrg,ids.lojaOutraOrg);
+  await expect(listar(externo,ids.lojaA)).rejects.toMatchObject({code:"42501"});
+  expect(await listar(externo,ids.lojaOutraOrg)).toEqual({itens:[],proximo:null,detalhe:null});
+  expect(await estado(esperado[0]!)).not.toBeNull();
+  expect((await db.query("select id from public.connect_operacoes")).rows).toHaveLength(0);
+ });
+ it("identidade direta ou em outra página é própria e não duplica dados do provedor",async()=>{
+  await inserir(51);
+  await inserir(1,ids.vendedorAB,ids.lojaA,ids.organizacao,cliente,5000);
+  const primeira=await listar();const segunda=await listar(vendedor,ids.lojaA,primeira.proximo);
+  const alvo=segunda.itens[0]!;
+  const direta=await listar(vendedor,ids.lojaA,null,alvo.id);
+  expect(direta.itens.map(a=>a.id)).not.toContain(alvo.id);
+  expect(direta.detalhe).toEqual({id:alvo.id,plano:alvo.plano,linha_final:alvo.linha_final});
+  expect((await listar(vendedor,ids.lojaA,primeira.proximo,alvo.id)).detalhe).toEqual(direta.detalhe);
+  const outro=await entrar(ids.vendedorAB,ids.lojaA);
+  expect((await listar(outro,ids.lojaA,null,alvo.id)).detalhe).toBeNull();
+  expect(await estado(alvo.id,outro)).toBeNull();
+  await expect(como(outro,"select public.connect_pix_mensal_cancelar($1) v",[alvo.id])).rejects.toMatchObject({code:"42501"});
+ });
+ it("cursor incompleto/falsificado falha e role privilegiada de serviço não executa",async()=>{
+  await inserir(1);
+  const p=await listar();expect(p.itens).toHaveLength(1);expect(p.proximo).toBeNull();
+  await expect(como(vendedor,"select public.connect_pix_mensal_minhas($1,null,$2) v",[ids.lojaA,p.itens[0]!.id])).rejects.toMatchObject({code:"22023"});
+  await expect(listar(vendedor,ids.lojaA,{em:"2026-12-29T12:00:00Z",id:p.itens[0]!.id})).rejects.toMatchObject({code:"42501"});
+  const acl=(await db.query<{anon:boolean;servico:boolean;autenticado:boolean}>(`select
+   has_function_privilege('anon','public.connect_pix_mensal_minhas(uuid,timestamptz,uuid,uuid)','EXECUTE') anon,
+   has_function_privilege('service_role','public.connect_pix_mensal_minhas(uuid,timestamptz,uuid,uuid)','EXECUTE') servico,
+   has_function_privilege('authenticated','public.connect_pix_mensal_minhas(uuid,timestamptz,uuid,uuid)','EXECUTE') autenticado`)).rows[0];
+  expect(acl).toEqual({anon:false,servico:false,autenticado:true});
+ });
+});

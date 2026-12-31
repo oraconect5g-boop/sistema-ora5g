@@ -51,6 +51,7 @@ export function planilhaDoResultado(r: ResultadoDoMes, onde: string, gerado: str
       : ["Taxa da PayJoy e da Aiva", "não entra", "falta o contrato (prazo e taxa)"],
     ["Imposto sobre a venda e comissão", "só os lançados nas contas a pagar"],
     ["Contas a pagar", "pelo mês do vencimento", "a paga pelo valor pago; a cancelada não entra"],
+    ["Dinheiro do caixa", "saídas não vinculadas a conta", "Quitações vinculadas entram pelas contas, sem duplicidade; a gaveta registra todas as saídas."],
   ];
   return [
     { linhas: [["Resultado do mês", mes, onde], ["Gerado em", gerado, "Resultado gerencial com o que está lançado no sistema; não é a contabilidade"]] },

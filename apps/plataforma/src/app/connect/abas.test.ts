@@ -22,6 +22,7 @@ const cenario = vi.hoisted(() => ({
   condicao: {} as Linha,
   pixCotacao: null as Linha|null,
   pixEstado: null as Linha|null,
+  pixMinhas: {itens:[],proximo:null,detalhe:null} as Linha|null,
   loja: "loja",
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: () => undefined }) }));
@@ -118,6 +119,7 @@ const sessaoFicticia = {
       if (nome === "connect_definir_condicao") return { data: cenario.erroDaRpc ? null : argumentos.p_chave, error: cenario.erroDaRpc };
       if (nome === "connect_condicao_do_plano") return { data: cenario.erroDaRpc ? null : [cenario.condicao], error: cenario.erroDaRpc };
       if (nome === "connect_pix_mensal_cotacao") return {data:cenario.pixCotacao,error:cenario.erroDaRpc};
+      if (nome === "connect_pix_mensal_minhas") return {data:cenario.pixMinhas,error:cenario.erroDaRpc};
       if (nome === "connect_pix_mensal_estado") return {data:cenario.pixEstado,error:cenario.erroDaRpc};
       if (nome === "connect_somas_por") return { data: somasFalsas(argumentos), error: null };
       // Achado 18 (06/12): o nome de quem fez cada operação vem da nomes_da_equipe (só id e nome), aqui dos perfis fictícios.
@@ -136,7 +138,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
 }));
 
 import { FUNCOES_NOGLE } from "../../integracoes/nogle/catalogo";
-import { pedirPixMensal, definirCondicaoDoPlano, encerrarRecargaNaoPaga, habilitarOperacao, registrarOperacao } from "./acoes";
+import { cancelarPixMensal, pedirPixMensal, definirCondicaoDoPlano, encerrarRecargaNaoPaga, habilitarOperacao, registrarOperacao } from "./acoes";
 import AtivarChip from "./ativar/page";
 import { ABAS_DA_CONNECT, abasVisiveis, CabecalhoConnect } from "./CabecalhoConnect";
 import Integracao from "./integracao/page";
@@ -256,7 +258,7 @@ beforeEach(() => {
   cenario.condicao = { pode_definir: false, valor_centavos: null };
   cenario.loja = "loja";
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); cenario.pixCotacao=null; cenario.pixEstado=null; });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); cenario.pixCotacao=null; cenario.pixEstado=null; cenario.pixMinhas={itens:[],proximo:null,detalhe:null}; });
 
 describe("as abas no topo (CONNECT-m)", () => {
   it("cada papel vê as suas abas, na ordem da demonstração", () => {
@@ -682,7 +684,7 @@ describe("as abas dos formulários", () => {
     expect(cenario.rpc.filter(r => r.nome === "connect_condicao_do_plano").map(r => r.argumentos)).toEqual(
       ["mensal","anual_avista","anual_renovavel"].map(m => ({ p_unidade: "loja", p_plano: "1718", p_modalidade: m })),
     );
-    expect(new Set(cenario.rpc.map(r=>r.nome))).toEqual(new Set(["precos_vigentes","connect_condicao_do_plano","connect_pix_mensal_cotacao"]));
+    expect(new Set(cenario.rpc.map(r=>r.nome))).toEqual(new Set(["precos_vigentes","connect_condicao_do_plano","connect_pix_mensal_cotacao","connect_pix_mensal_minhas"]));
     expect(cenario.rpc.filter(r=>r.nome==="connect_pix_mensal_cotacao")).toEqual([{nome:"connect_pix_mensal_cotacao",argumentos:{p_unidade:"loja",p_plano:"1718"}}]);
   });
 
@@ -695,12 +697,65 @@ describe("as abas dos formulários", () => {
     expect(t).toContain("54,90");expect(t).toContain("Pix Automático Asaas");expect(t).toContain("ainda não homologado");
     expect(t).not.toContain("Solicitar autorização Pix Automático");
     const antes=cenario.rpc.length;await expect(pedirPixMensal(new FormData())).rejects.toThrow("pix=desligado");expect(cenario.rpc).toHaveLength(antes);
+    cenario.pixMinhas={itens:[],proximo:null,detalhe:{id:"01234567-89ab-4def-8123-456789abcdef",plano:"1718",linha_final:"****1234"}};
     cenario.pixEstado={estado:"REFUSED",valor_centavos:5490,inicio:"2026-12-29",cancelamento_solicitado:false,pagamentos:[{ciclo:"2026-12-01",situacao:"pago",valor_centavos:5490}]};
     const estado=await pagina(Recarga,{modalidade:"mensal",planoConsulta:"1718",pixAdesao:"01234567-89ab-4def-8123-456789abcdef"});
     expect(estado).toContain("Autorização recusada");expect(estado).toContain("pago");
     vi.stubEnv("ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO","1");cenario.pixEstado=null;
     const falha=await pagina(Recarga,{modalidade:"mensal",planoConsulta:"1718",pixAdesao:"01234567-89ab-4def-8123-456789abcdef"});
     expect(falha).toContain("Não foi possível conferir a adesão");expect(falha).not.toContain("Solicitar autorização Pix Automático");
+  });
+  it("histórico Pix próprio recuperável sem URL, catálogo ou Nogle; detalhe permite cancelamento existente",async()=>{
+    vi.stubEnv("ORA_CONNECT_PIX_AUTOMATICO_HOMOLOGADO","0");
+    cenario.tabelas.connect_referencias=[];
+    cenario.tabelas.connect_habilitacoes=[];
+    const id="01234567-89ab-4def-8123-456789abcdef";
+    cenario.pixMinhas={itens:[{id,plano:"1718",valor_centavos:5490,inicio:"2026-12-29",solicitado_em:"2026-12-29T12:01:02.123456+00:00",estado:"ACTIVE",cancelamento_solicitado:false,linha_final:"****1234"}],proximo:null,detalhe:{id,plano:"1718",linha_final:"****1234"}};
+    const lista=await pagina(Recarga);
+    expect(lista).toContain("Minhas adesões Pix mensal");
+    expect(lista).toContain("Plano 1718");
+    expect(lista).toContain("****1234");
+    expect(lista).toContain("Conferir adesão");
+    expect(lista).not.toContain("Solicitar autorização Pix Automático");
+    cenario.pixEstado={estado:"ACTIVE",valor_centavos:5490,inicio:"2026-12-29",cancelamento_solicitado:false,pagamentos:[]};
+    const detalhe=await pagina(Recarga,{pixAdesao:id});
+    expect(detalhe).toContain("Solicitar cancelamento da recorrência");
+    expect(detalhe).toContain("Valor contratado");
+    cenario.pixEstado={...cenario.pixEstado,estado:"CANCELLED"};
+    const terminal=await pagina(Recarga,{pixAdesao:id});
+    expect(terminal).not.toContain("Solicitar cancelamento da recorrência");
+    expect(terminal).toContain("Estado terminal não confirma liberação");
+    expect(cenario.rpc.filter(r=>r.nome==="connect_pix_mensal_minhas").at(-1)?.argumentos).toEqual({p_unidade:"loja",p_antes_em:null,p_antes_id:null,p_detalhe:id});
+    cenario.pixMinhas={itens:[{id}],proximo:null,detalhe:null};
+    const parcial=await pagina(Recarga);
+    expect(parcial).toContain("Não foi possível consultar suas adesões");
+    expect(parcial).not.toContain("Nenhuma adesão nesta página");
+  });
+  it("segunda página preserva cursor, detalhe identifica linha e plano antes de solicitar cancelamento",async()=>{
+    const em="2026-12-29T12:00:00.123456+00:00";
+    const cursor="01234567-89ab-4def-8123-456789abcdef",id="01234567-89ab-4def-8123-456789abcdee";
+    const item={id,plano:"1718",valor_centavos:5490,inicio:"2026-12-29",solicitado_em:em,estado:"ACTIVE",cancelamento_solicitado:false,linha_final:"****4321"};
+    cenario.pixMinhas={itens:[item],proximo:null,detalhe:{id,plano:"1718",linha_final:"****4321"}};
+    cenario.pixEstado={estado:"ACTIVE",valor_centavos:5490,inicio:"2026-12-29",cancelamento_solicitado:false,pagamentos:[]};
+    const busca={pixAntesEm:em,pixAntesId:cursor,pixAdesao:id};
+    const arvore=await Recarga({searchParams:Promise.resolve(busca)});
+    const href=porId(arvore,"pix-adesao-"+id)?.href;
+    expect(href).toBe("/connect/recarga?"+new URLSearchParams({pixAdesao:id,pixAntesEm:em,pixAntesId:cursor})+"#minhas-adesoes"); // parametros serão validados abaixo
+    expect(limpo(texto(arvore))).toContain("linha final ****4321");
+    const form=etiquetas(arvore,"form").find(f=>f.action===cancelarPixMensal);
+    expect(form).toBeDefined();
+    const campos=Object.fromEntries(etiquetas(form,"input").map(a=>[String(a.name),String(a.value)]));
+    expect(campos).toEqual({adesao:id,plano:"1718",pixAntesEm:em,pixAntesId:cursor});
+    const dados=new FormData();for(const [k,v] of Object.entries(campos))dados.set(k,v);
+    await expect(cancelarPixMensal(dados)).rejects.toThrow("pixAntesId="+cursor);
+    expect(cenario.rpc.at(-1)).toEqual({nome:"connect_pix_mensal_cancelar",argumentos:{p_id:id}});
+    // Sem projeção autorizada, não consulta o QR/estado nem oferece a mutação mesmo que o mock tenha estado.
+    cenario.pixMinhas={itens:[],proximo:null,detalhe:null};
+    cenario.rpc=[];
+    const sem=await pagina(Recarga,{pixAdesao:id});
+    expect(sem).not.toContain("Solicitar cancelamento da recorrência");
+    expect(sem).toContain("Não foi possível conferir a adesão");
+    expect(cenario.rpc.some(r=>r.nome==="connect_pix_mensal_estado")).toBe(false);
   });
   it("informa a condição da loja e mostra o formulário e o preço futuro só a quem pode definir", async () => {
     cenario.tabelas.unidades = [{ id: "loja", organizacao_id: "rede", status: "ativa" }];

@@ -8,6 +8,8 @@ import { lerReais } from "@ora5g/dominio";
 import { nomesDaEquipe } from "../acesso/nomes";
 import { ehUuid } from "../acesso/regras";
 import type { obterSessao } from "../acesso/sessao";
+import { lerEmPaginas } from "../leitura-completa";
+import { ehDia } from "../contas-a-pagar/regras";
 import { centavosDoBanco } from "../dinheiro";
 import type { Leitura } from "../leitura-do-banco";
 
@@ -23,13 +25,13 @@ export type SituacaoDaSaida = keyof typeof SITUACOES_DA_SAIDA;
 
 export type SaidaDoCaixa = {
   id: string; caixaId: string; valor: number; motivo: string; pedidaPor: string; pedidaEm: string;
-  situacao: SituacaoDaSaida; motivoDecisao: string | null; decididaEm: string | null;
+  situacao: SituacaoDaSaida; finalidade: "nao_classificada" | "avulsa" | "conta"; motivoDecisao: string | null; decididaEm: string | null;
 };
 
 /** Tabela que o banco ainda não tem (migration do L7c não aplicada): PGRST205 do PostgREST ou 42P01 do PostgreSQL. */
 export const tabelaAusente = (erro: { code?: string } | null | undefined) => erro?.code === "PGRST205" || erro?.code === "42P01";
 
-const COLUNAS = "id, caixa_id, valor_centavos, motivo, pedida_por, pedida_em, situacao, motivo_decisao, decidida_em";
+const COLUNAS = "id, caixa_id, valor_centavos, motivo, pedida_por, pedida_em, situacao, motivo_decisao, decidida_em, finalidade";
 
 function converter(l: Record<string, unknown>): SaidaDoCaixa | null {
   const situacao = l.situacao;
@@ -37,7 +39,7 @@ function converter(l: Record<string, unknown>): SaidaDoCaixa | null {
   if (typeof situacao !== "string" || !Object.hasOwn(SITUACOES_DA_SAIDA, situacao)) return null;
   return {
     id: l.id, caixaId: l.caixa_id, valor: centavosDoBanco(l.valor_centavos), motivo: l.motivo, pedidaPor: l.pedida_por, pedidaEm: l.pedida_em,
-    situacao: situacao as SituacaoDaSaida, motivoDecisao: typeof l.motivo_decisao === "string" ? l.motivo_decisao : null,
+    situacao: situacao as SituacaoDaSaida, finalidade: l.finalidade === "conta" ? "conta" : l.finalidade === "avulsa" ? "avulsa" : "nao_classificada", motivoDecisao: typeof l.motivo_decisao === "string" ? l.motivo_decisao : null,
     decididaEm: typeof l.decidida_em === "string" ? l.decidida_em : null,
   };
 }
@@ -92,6 +94,7 @@ export const horaDoPedido = (iso: string) =>
 
 export const OK_DA_SAIDA = {
   pedida: "Pedido de saída enviado: o gerente ou o dono autoriza. Retire o dinheiro da gaveta só depois de autorizado.",
+  quitada: "Saída autorizada e parcela da conta quitada. O valor saiu da gaveta; a despesa permanece no mês do vencimento.",
   autorizada: "Saída autorizada: o valor já saiu do caixa de quem pediu.",
   negada: "Saída negada; o motivo fica registrado.",
   cancelada: "Pedido de saída cancelado.",
@@ -99,6 +102,7 @@ export const OK_DA_SAIDA = {
 export type OkDaSaida = keyof typeof OK_DA_SAIDA;
 
 export const ERROS_DA_SAIDA = {
+  conta: "Confira a parcela aberta, o valor integral e a versão da conta. Se a conta mudou, atualize.",
   dados: "Confira os dados digitados.",
   valor: "Valor inválido: em reais com vírgula, maior que zero.",
   motivo: "Informe o motivo da saída (de 3 a 200 letras); ele fica na auditoria.",
@@ -127,7 +131,7 @@ export function erroDaSaida(erro: { code?: string; message?: string } | null | u
   if (codigo === "42501") return m.includes("própria") ? "propria" : "permissao";
   if (codigo !== "22023") return "falha";
   const regras: [string, ErroDaSaida][] = [
-    ["motivo de negar", "motivo_negar"], ["motivo da saída", "motivo"], ["já decidido", "decidida"], ["já foi fechado", "fechado"], ["valor inválido", "valor"],
+    ["motivo de negar", "motivo_negar"], ["motivo da saída", "motivo"], ["já decidido", "decidida"], ["já foi fechado", "fechado"], ["valor inválido", "valor"], ["parcela", "conta"],
   ];
   return regras.find(([trecho]) => m.includes(trecho))?.[1] ?? "dados";
 }
@@ -159,4 +163,29 @@ export function lerDecisaoDeSaida(dados: Formulario): { ok: true; saida: string;
   if (decisao === "negar" && !motivoValido(motivo)) return { ok: false, erro: "motivo_negar" };
   if (decisao === "autorizar" && motivo !== "" && !motivoValido(motivo)) return { ok: false, erro: "dados" };
   return { ok: true, saida, autorizar: decisao === "autorizar", motivo: motivo || null };
+}
+
+export type ContaDaSaida = { id: string; descricao: string; valor: number; vencimento: string; versao: string; parcela: number; parcelas: number };
+export async function lerContasDaSaida(supabase: Cliente, unidade: string, valores: number[]): Promise<Leitura<ContaDaSaida[]>> {
+  if (!valores.length) return { estado: "ok", dados: [] };
+  const lidos = await lerEmPaginas((de, ate) => supabase.from("contas_a_pagar")
+    .select("id, descricao, valor_centavos, vencimento, atualizada_em, parcela, parcelas")
+    .eq("unidade_id", unidade).eq("situacao", "aberta").in("valor_centavos", valores).order("id").range(de, ate), 2000);
+  if (!lidos.ok || lidos.mais) return { estado: "falha" };
+  try {
+    const dados = lidos.linhas.map(l => {
+      if (!ehUuid(l.id) || typeof l.descricao !== "string" || !ehDia(l.vencimento) || typeof l.atualizada_em !== "string" || !Number.isFinite(Date.parse(l.atualizada_em)) || typeof l.parcela !== "number" || !Number.isSafeInteger(l.parcela) || typeof l.parcelas !== "number" || !Number.isSafeInteger(l.parcelas) || l.parcela<1 || l.parcelas<l.parcela) throw new Error("conta");
+      return { id:l.id,descricao:l.descricao,valor:centavosDoBanco(l.valor_centavos),vencimento:l.vencimento,versao:l.atualizada_em,parcela:l.parcela,parcelas:l.parcelas };
+    });
+    return { estado:"ok",dados };
+  } catch { return { estado:"falha" }; }
+}
+export function lerContaDaSaida(valor: unknown): Pick<ContaDaSaida,"id"|"valor"|"vencimento"|"versao"> | null {
+  if (typeof valor !== "string" || valor.length > 256) return null;
+  try {
+    const c=JSON.parse(valor) as Record<string,unknown>;
+    if (!c || !ehUuid(c.id) || typeof c.valor!=="number" || !Number.isSafeInteger(c.valor) || c.valor<=0 || typeof c.vencimento!=="string" || !ehDia(c.vencimento)
+      || typeof c.versao!=="string" || !Number.isFinite(Date.parse(c.versao))) return null;
+    return {id:c.id,valor:c.valor,vencimento:c.vencimento,versao:c.versao};
+  } catch { return null; }
 }

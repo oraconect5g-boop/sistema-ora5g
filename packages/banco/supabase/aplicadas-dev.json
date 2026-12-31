@@ -49,6 +49,15 @@
     "registro_publicacao": "https://github.com/oraconect5g-boop/sistema-ora5g/blob/registro/publicacoes/publicacoes.jsonl",
     "prova": "PR162 e PR163 publicados conforme agente de release. SELECT read-only do ledger confirmou 261 versoes, hash SHA256 7e498d6812476c6542f092921d4891369b95be704e1102185318ebc432d9f8c3, igual ao tree Git publicado, e nomes dos 11 IDs. MD5 dos arquivos Git exatos; nao afirma igualdade byte a byte dos statements do ledger, autoria ou data individual de aplicacao. Seis pares locais renumerados nao aplicados ficam fora."
   },
+  "reconciliacao_20261230_267": {
+    "conferida_em": "2026-12-30",
+    "registrado_em": "2026-12-30T22:53:52Z",
+    "commit_de_referencia": "dffd87c1951ee51634620cb2d3d624842bb76a55",
+    "versao_inicial": "20261230171000",
+    "versao_final": "20261230180000",
+    "registro_publicacao": "https://github.com/oraconect5g-boop/sistema-ora5g/blob/registro/publicacoes/publicacoes.jsonl",
+    "prova": "PR164 publicado conforme agente de release; SELECT read-only do ledger confirmou 267 versoes, hash SHA256 dc60d003b4bd25444f0771c735cc1a1b8c34d06fe561b89707886d0aafb02642, igual ao tree Git publicado, e nomes dos seis IDs (statements 3,13,30,3,4,12). MD5 dos arquivos Git exatos; nao afirma igualdade byte a byte dos statements do ledger, autoria ou data individual de aplicacao."
+  },
   "migrations": [
     { "versao": "20261107140352", "nome": "fundacao_acesso", "md5": "a8f160b848c860269fed9b3dced6aae5", "aplicada_em": "2026-11-07" },
     { "versao": "20261107140448", "nome": "indices_chaves_estrangeiras", "md5": "04fa57c5f31bc5cb8beb99ebfac7297e", "aplicada_em": "2026-11-07" },
@@ -310,6 +319,12 @@
     { "versao": "20261230080700", "nome": "notas_documentos_escopo", "md5": "2b9b516cd7ecb6cfdb33ca2ba547f6af", "aplicada_em": null, "conferida_em": "2026-12-30" },
     { "versao": "20261230082000", "nome": "notas_documentos_chave_esperada", "md5": "98427f7a17ddacdbf70901fc70d0194c", "aplicada_em": null, "conferida_em": "2026-12-30" },
     { "versao": "20261230084000", "nome": "whatsapp_nota_chave_vigente", "md5": "fb56943ece8faef9852b1ce024f0c26b", "aplicada_em": null, "conferida_em": "2026-12-30" },
-    { "versao": "20261230170000", "nome": "pix_picpay_no_balcao", "md5": "46fb362d6262eb52c7809da132f1fb11", "aplicada_em": null, "conferida_em": "2026-12-30" }
+    { "versao": "20261230170000", "nome": "pix_picpay_no_balcao", "md5": "46fb362d6262eb52c7809da132f1fb11", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230171000", "nome": "selecao_vendedor_no_turno", "md5": "034204e597a4e32839d2707ba78b0a29", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230172000", "nome": "entrada_operacional_vendedor", "md5": "de619f80f6f11e3a9f242e8d80bcbdec", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230173000", "nome": "notas_pdf_conferencia_humana", "md5": "01ea6c1d333c79be2be3b5ed6aee940c", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230174000", "nome": "mdm_identificadores_corporativos", "md5": "8bb4fe6bd2d9fb1f90117f4f9df1e101", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230175000", "nome": "mdm_paginacao_loja", "md5": "d677da9f19bfc7ce0d63fdad2e796a9b", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230180000", "nome": "os_fotos_custodia_classificada", "md5": "0c28f8c42195af9626d263fc30aaa3ec", "aplicada_em": null, "conferida_em": "2026-12-30" }
   ]
 }

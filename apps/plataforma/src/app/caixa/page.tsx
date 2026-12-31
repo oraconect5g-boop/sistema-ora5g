@@ -12,7 +12,7 @@ import { Aviso, Botao, BotaoLink, Cartao, Selo, TituloPagina } from "../../compo
 import { permite } from "../../lib/acesso/molde";
 import { FalhaDoServico, obterSessao } from "../../lib/acesso/sessao";
 import { lerResumoDoCaixa, resumoDoCaixa } from "../../lib/caixa/resumo";
-import { contarSaidasPendentes, ERROS_DA_SAIDA, horaDoPedido, lerNomes, lerSaidas, OK_DA_SAIDA } from "../../lib/caixa/saidas";
+import { contarSaidasPendentes, ERROS_DA_SAIDA, horaDoPedido, lerNomes, lerContasDaSaida, lerSaidas, OK_DA_SAIDA } from "../../lib/caixa/saidas";
 import { centavosDoBanco } from "../../lib/dinheiro";
 import { brl } from "../../lib/formato";
 import { chaveDoCatalogo, type ValorDeParametro } from "../../lib/parametros";
@@ -65,7 +65,9 @@ export default async function Caixa({ searchParams }: { searchParams: Promise<Pa
   const { porMeio, naGaveta } = resumo;
   // Alguém espera no balcão: o quadro de autorizar sobe para o topo.
   const urgente = paraAutorizar?.estado === "ok" && paraAutorizar.dados.some((s) => s.pedidaPor !== usuario.id);
-  const quadroDeAutorizar = paraAutorizar && <SaidasParaAutorizar leitura={paraAutorizar} nomes={nomes} usuario={usuario.id} />;
+  const valoresDeConta = paraAutorizar?.estado === "ok" ? [...new Set(paraAutorizar.dados.filter(s=>s.finalidade==="conta" && s.pedidaPor!==usuario.id).map(s=>s.valor))] : [];
+  const contas = confere && permite(sessao,"conta_pagar.gerir") && valoresDeConta.length ? await lerContasDaSaida(supabase,unidade,valoresDeConta) : null;
+  const quadroDeAutorizar = paraAutorizar && <SaidasParaAutorizar leitura={paraAutorizar} nomes={nomes} usuario={usuario.id} contas={contas} unidade={unidade} />;
   return (
     <MoldeReal sessao={sessao}>
       <TituloPagina sobretitulo={situacao.unidade_nome} titulo="Caixa"
@@ -104,7 +106,7 @@ export default async function Caixa({ searchParams }: { searchParams: Promise<Pa
               <Botao type="submit" className="sm:col-span-4">Lançar</Botao>
             </form>
           </Cartao>
-          {minhas && <MinhasSaidas leitura={minhas} />}
+          {minhas && <MinhasSaidas leitura={minhas} unidade={unidade} />}
           {/* T3c: o mesmo miolo do cartão de fechar do Vender (FechamentoDoCaixa.tsx). */}
           <Cartao titulo="Fechar caixa" subtitulo="Conte o dinheiro da gaveta; diferença precisa de explicação.">
             <FormularioDoFechamento esperado={naGaveta} pendentes={meusPendentes} voltar="/caixa" />

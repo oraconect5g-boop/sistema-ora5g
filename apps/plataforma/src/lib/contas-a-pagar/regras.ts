@@ -83,6 +83,7 @@ export const ERROS_DAS_CONTAS = {
   valor_pago: "O valor pago vai de R$ 0,01 até o dobro do valor da conta.",
   data_pagamento: "A data do pagamento vai de um ano atrás até hoje.",
   ja_paga: "Pagamento já registrado: desfaça antes de mudar.",
+  vinculada_caixa: "Pagamento vinculado à saída de caixa. Não desfaça nem registre novamente: exige devolução física comprovada.",
   paga: "Conta paga: desfaça o pagamento antes de cancelar.",
   cancelada: "Conta cancelada: não há o que pagar.",
   so_aberta: "Só a conta em aberto pode ser corrigida.",
@@ -131,6 +132,7 @@ export function erroDasContas(erro: { code?: string; message?: string } | null |
   const m = (erro?.message ?? "").toLowerCase();
   if (codigo === "P0002") return m.includes("categoria") ? "so_dono" : m.includes("entrada de mercadoria") ? "entrada_nao_encontrada" : "nao_encontrada";
   if (codigo === "42501") return m.includes("dono") ? "so_dono" : "permissao";
+  if ((codigo === "55000" || codigo === "OR030") && m.includes("vinculado ao caixa")) return "vinculada_caixa";
   if (codigo === "OR030") return "ja_paga";
   if (codigo === "OR004") return "dados";
   if (codigo === "PGRST202" || codigo === "42883") return "indisponivel";

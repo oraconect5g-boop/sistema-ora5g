@@ -21,3 +21,10 @@ Mesmo após estado terminal, a linha permanece bloqueada para nova adesão até 
 A validade da elegibilidade deve ser vinculada a evidência autorizada da conta; não se presume período, nem se usa evento não homologado para habilitar criação. Nenhuma cobrança automática real foi habilitada.
 A visão gerencial de adesões de terceiros permanece uma lacuna de aceite/RBAC: atualmente a leitura e solicitação de cancelamento exigem o autor da adesão e a loja do turno. Não foi ampliada a autorização do Dono ou de gestores para cancelamento alheio.
 Cancelamentos novos têm prioridade sobre leitura de tentativa incerta; cada reconsulta tem prazo mínimo de 2 minutos. Claim marcado antes de DELETE, sem confirmação do despacho, permanece desconhecido para conferência (somente GET, nunca repetir DELETE).
+
+
+## Localização pessoal sem cotação
+
+A RPC somente leitura connect_pix_mensal_minhas(unidade esperada, antes_em, antes_id, detalhe opcional) verifica autor logado, unidade atual ativa, organização e connect.operar. Lista 50+1 pelo timestamp e UUID, conserva a precisão do cursor, não lista dados de cliente, QR, identificadores do provedor ou linha integral (apenas quatro dígitos finais para diferenciar pedidos). Ações e permissões de terceiros não foram ampliadas. A lista e o detalhe/cancelamento existente na Recarga não dependem de plano ativo, cotação, Nogle ou gate de criação. Falha ou página incompleta não se apresenta como lista vazia. Estado terminal não libera nova adesão; conciliação permanece pendente. Migração/reversão 20261230190000_connect_pix_mensal_minhas_adesoes.sql, não aplicada; cliente anterior continua compatível. Sem habilitar Sandbox, cobrança, recarga, cancelamento externo ou fluxo real.
+
+A identidade selecionada é uma projeção separada da página (ID local, código do plano, final de linha), com o mesmo escopo, inclusive no acesso direto por link. O detalhe só é consultado quando a projeção corresponde ao ID; o link e o cancelamento preservam o cursor, e a tela destaca o pedido selecionado. Nenhuma mudança no RPC de cancelamento aplicado.
