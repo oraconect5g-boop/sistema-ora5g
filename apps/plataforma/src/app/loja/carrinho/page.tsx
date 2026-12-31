@@ -19,6 +19,7 @@ const OK: Record<string, string> = { posto: "Item no carrinho.", tirado: "Item t
 const ERROS: Record<string, string> = {
   item: "Não deu para pôr este item no carrinho. Volte ao produto e tente de novo.",
   tirar: "O item não está nessa posição. Confira o carrinho antes de tentar de novo.",
+  revisao: "Confira o carrinho atualizado antes de tirar um item. Nada foi removido.",
   cheio: `O carrinho leva até ${UNIDADES_NO_CARRINHO} unidades. Reserve este pedido e faça outro depois.`,
   outra_loja: "O carrinho é de uma loja só (a de retirada). Quer trocar de loja? O carrinho recomeça com este item.",
 };
@@ -92,6 +93,7 @@ export default async function Carrinho({ searchParams }: { searchParams: Promise
   const tirar = (indice: number, rotulo: string) => (
     <form action={tirarDoCarrinho}>
       <input type="hidden" name="indice" value={indice} />
+      <input type="hidden" name="revisao" value={carrinho.chave ?? ""} />
       <Botao type="submit" tamanho="sm" variante="fantasma" enquanto="Tirando…">{rotulo}</Botao>
     </form>
   );

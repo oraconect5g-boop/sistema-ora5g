@@ -47,6 +47,12 @@ export async function tirarDoCarrinho(dados: FormData) {
   const atual = lerCarrinho((await cookies()).get(COOKIE_DO_CARRINHO)?.value);
   const restante = semOItem(atual, Number(posicao));
   if (restante === atual) redirect("/loja/carrinho?erro=tirar");
+  // J09: o indice pertence a uma revisao do carrinho, nao ao cookie que outra aba acabou de alterar.
+  if (!atual.chave) {
+    await gravarCarrinho(atual);
+    redirect("/loja/carrinho?erro=revisao");
+  }
+  if (dados.get("revisao") !== atual.chave) redirect("/loja/carrinho?erro=revisao");
   await gravarCarrinho(restante);
   redirect("/loja/carrinho?ok=tirado");
 }

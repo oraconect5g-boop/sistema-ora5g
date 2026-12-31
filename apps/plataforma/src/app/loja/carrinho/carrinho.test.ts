@@ -95,7 +95,7 @@ describe("o carrinho (ações)", () => {
     const trocado = lerCarrinho(carrinho());
     expect(trocado).toMatchObject({ loja: OUTRA, itens: [{ produto: PRODUTO, variante: CAPA }] });
     expect(trocado.chave).not.toBe(doisItens.chave);
-    await expect(tirarDoCarrinho(formulario({ indice: "0" }))).rejects.toThrow("ok=tirado");
+    await expect(tirarDoCarrinho(formulario({ indice: "0", revisao: trocado.chave ?? "" }))).rejects.toThrow("ok=tirado");
     expect(carrinho()).toBeUndefined();
     await expect(adicionarAoCarrinho(formulario({ produto: "1 or 1=1", variante: CAPA, loja: LOJA }))).rejects.toThrow("erro=item");
   });
@@ -110,6 +110,40 @@ describe("o carrinho (ações)", () => {
       await expect(tirarDoCarrinho(dados)).rejects.toThrow("erro=tirar");
       expect(carrinho()).toBe(original);
     }
+  });
+
+  it("o indice de outra aba ou de um segundo clique não tira um item diferente", async () => {
+    const fone = "00000000-0000-4000-8000-0000000000b2";
+    const itens = [{ produto: PRODUTO, variante: CAPA }, { produto: PRODUTO, variante: fone }];
+    cenario.cookies.set(COOKIE_DO_CARRINHO, escreverCarrinho({ loja: LOJA, itens, chave: CHAVE }));
+    const antigo = formulario({ indice: "0", revisao: CHAVE });
+    await expect(tirarDoCarrinho(antigo)).rejects.toThrow("ok=tirado");
+    const atualizado = carrinho();
+    const lido = lerCarrinho(atualizado);
+    expect(lido.itens).toEqual([itens[1]]);
+    expect(lido.chave).not.toBe(CHAVE);
+    for (const stale of [antigo, formulario({ indice: "0" })]) {
+      await expect(tirarDoCarrinho(stale)).rejects.toThrow("erro=revisao");
+      expect(carrinho()).toBe(atualizado);
+    }
+    await expect(tirarDoCarrinho(formulario({ indice: "0", revisao: lido.chave ?? "" }))).rejects.toThrow("ok=tirado");
+    expect(carrinho()).toBeUndefined();
+    expect(cenario.chamadas).toEqual([]);
+  });
+
+  it("o carrinho antigo ganha uma revisão sem remover o item e precisa de outro clique", async () => {
+    const itens = [{ produto: PRODUTO, variante: CAPA }];
+    cenario.cookies.set(COOKIE_DO_CARRINHO, escreverCarrinho({ loja: LOJA, itens }));
+    await expect(tirarDoCarrinho(formulario({ indice: "0" }))).rejects.toThrow("erro=revisao");
+    const atual = lerCarrinho(carrinho());
+    expect(atual).toMatchObject({ loja: LOJA, itens });
+    expect(atual.chave).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    const atualizado = carrinho();
+    await expect(tirarDoCarrinho(formulario({ indice: "0" }))).rejects.toThrow("erro=revisao");
+    expect(carrinho()).toBe(atualizado);
+    await expect(tirarDoCarrinho(formulario({ indice: "0", revisao: atual.chave ?? "" }))).rejects.toThrow("ok=tirado");
+    expect(carrinho()).toBeUndefined();
+    expect(cenario.chamadas).toEqual([]);
   });
 
   it("o pedido: o carrinho inteiro vai ao banco de uma vez e o carrinho esvazia; o erro do banco volta com o que foi digitado", async () => {
