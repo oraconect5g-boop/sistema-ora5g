@@ -8,7 +8,8 @@
 //     e os totais. Os pagamentos nunca vão no texto: a forma de pagamento na nota, o troco e o financiamento são do contador
 //     e do emissor, e o texto manda conferir no comprovante. Nada de NCM, CFOP ou tributo (não estão no cadastro).
 // Leitura estrita: forma inesperada é falha, nunca dado na tela.
-import { formatarCnpj } from "@ora5g/dominio";
+import { cnpjValido, formatarCnpj } from "@ora5g/dominio";
+import { conferirEmissor } from "./conferencia";
 
 import { RespostaInesperada } from "../financeiro/painel";
 import { brl } from "../formato";
@@ -151,7 +152,7 @@ const data = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "Amer
 
 /** O CNPJ como a tela e o texto mostram, sem inventar: o cadastrado, o da emissora que não aparece aqui ou "não cadastrado". */
 export function cnpjDoEmitente(e: FatosParaEmitir["emitente"]): string {
-  if (e.cnpj) return formatarCnpj(e.cnpj);
+  if (e.cnpj) return cnpjValido(e.cnpj) ? formatarCnpj(e.cnpj) : "inválido (confira em Lojas antes de emitir)";
   return e.porOutraLoja ? "o da loja emissora (não aparece para você: confira em Lojas)" : "não cadastrado (cadastre em Lojas antes de emitir)";
 }
 
@@ -166,11 +167,13 @@ export function textoParaCopiar(f: FatosParaEmitir, pedido: number, destinatario
   const venda = `venda nº ${f.venda.numero}`;
   return [
     `Pedido de nota nº ${pedido} · ${venda}${f.venda.concluidaEm ? ` (${data(f.venda.concluidaEm)})` : ""}`,
+    "Dados para conferência. Esta cópia não comprova habilitação do emissor nem autorização de nota.",
+    ...conferirEmissor(f.emitente, f.itens.map(i => i.tipo)).map(p => `Conferir: ${p}`),
     `Emitente: ${f.emitente.nome} · CNPJ ${cnpjDoEmitente(f.emitente)}${f.emitente.inscricaoEstadual ? ` · IE ${f.emitente.inscricaoEstadual}` : ""}`
       + `${f.emitente.inscricaoMunicipal ? ` · IM ${f.emitente.inscricaoMunicipal}` : ""}${f.emitente.endereco ? ` · ${f.emitente.endereco}` : ""}`,
     destinatario.documento
       ? `Destinatário: ${destinatario.nome ?? "—"} · ${destinatario.documento}${destinatario.endereco ? ` · ${destinatario.endereco}` : ""}`
-      : `Destinatário: sem cliente identificado${destinatario.nome ? ` (nome informado: ${destinatario.nome})` : ""}`,
+      : `Destinatário: sem cliente identificado${destinatario.nome ? ` (nome informado: ${destinatario.nome})` : ""}. Confirme a exigência do documento fiscal aplicável; complete os dados quando exigidos.`,
     ...(f.semDetalhe.length === 0
       ? [
         "Itens:",
@@ -179,6 +182,6 @@ export function textoParaCopiar(f: FatosParaEmitir, pedido: number, destinatario
       ]
       : [`Itens e valores: não copiados, porque ${fraseSemDetalhe(f)}. Confira no comprovante da ${venda} e com o contador antes de emitir.`]),
     `Pagamentos: confira no comprovante da ${venda} (o troco, a entrada do financiamento e os estornos estão lá); a forma de pagamento na nota é do contador e do emissor.`,
-    "NCM, CFOP e tributos: não estão no cadastro; o contador e o emissor definem.",
+    "NCM e unidade comercial: confira a classificação cadastrada. CFOP e tributos: não definidos neste quadro; confirme com a contabilidade e o emissor.",
   ].join("\n");
 }

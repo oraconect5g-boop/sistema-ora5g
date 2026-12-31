@@ -13,7 +13,7 @@ import { ValorForaDoLimite } from "../../../../lib/dinheiro";
 import { RespostaInesperada } from "../../../../lib/financeiro/painel";
 import { agora, brl } from "../../../../lib/formato";
 import { lerDadosParaEmitir, type DadosParaEmitir } from "../../../../lib/notas/dados-para-emitir";
-import { conferirEmissor } from "../../../../lib/notas/conferencia";
+import { conferirEmissor, pendenciasCadastraisEmissor } from "../../../../lib/notas/conferencia";
 import { cnpjDoEmitente, fraseSemDetalhe, lerFatosParaEmitir, textoParaCopiar, type FatosParaEmitir } from "../../../../lib/notas/fatos-para-emitir";
 import { ERROS_DAS_NOTAS, erroDasNotas } from "../../../../lib/notas/regras";
 
@@ -98,13 +98,13 @@ export default async function DadosParaEmitirANota({ params,searchParams }: { pa
   return (
     <MoldeReal sessao={sessao}>
       <Link href="/notas" className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-acao"><ArrowLeft aria-hidden className="size-4" /> Notas fiscais</Link>
-      <TituloPagina titulo={dados ? `Dados para emitir · pedido nº ${dados.numero}` : "Dados para emitir"} subtitulo="Digite no emissor exatamente o que está aqui. Abrir esta tela fica na auditoria." />
+      <TituloPagina titulo={dados ? `Dados para emitir · pedido nº ${dados.numero}` : "Dados para emitir"} subtitulo="Confira os dados com o documento fiscal aplicável. Abrir esta tela fica na auditoria." />
       {aviso && <Aviso tom="aviso" className="mt-4">{aviso}</Aviso>}
       {dados && (
         <Cartao className="mt-4" titulo="Destinatário" icone={ShieldCheck}
           subtitulo={dados.dadosDe ? `Do cadastro do cliente como estava em ${quando(dados.dadosDe)} (corrigir o cadastro depois não muda este pedido).` : undefined}>
           {dados.documento === null ? (
-            <p className="text-sm">Nota sem cliente identificado{dados.nome ? ` (nome informado: ${dados.nome})` : ""}: emita sem destinatário, conforme a orientação do contador.</p>
+            <p className="text-sm">Nota sem cliente identificado{dados.nome ? ` (nome informado: ${dados.nome})` : ""}. Confirme a exigência do documento fiscal aplicável e complete os dados quando exigidos.</p>
           ) : (
             <dl className="grid gap-2 text-sm sm:grid-cols-[10rem_1fr]">
               <dt className="text-suave">Nome</dt><dd className="font-medium">{dados.nome ?? "—"}</dd>
@@ -146,6 +146,7 @@ export default async function DadosParaEmitirANota({ params,searchParams }: { pa
               </details>)}
           </Cartao>}
           <Cartao className="mt-4" titulo="Conferência antes da emissão" subtitulo="Orientação para conferência manual. Nenhuma nota foi transmitida por esta tela.">
+            <Aviso tom="aviso">Habilitação do emissor não confirmada nesta tela. {pendenciasCadastraisEmissor(fatos.emitente, fatos.itens.map(i=>i.tipo)).length > 0 ? "Há dados cadastrais ou itens a conferir." : "Os dados exibidos não comprovam autorização fiscal."}</Aviso>
             <ul className="list-disc pl-5 text-sm">{conferirEmissor(fatos.emitente, fatos.itens.map(i => i.tipo)).map(item => <li key={item}>{item}</li>)}</ul>
           </Cartao>
           <Cartao className="mt-4" titulo={`Venda nº ${fatos.venda.numero}`} icone={ReceiptText}
@@ -173,12 +174,12 @@ export default async function DadosParaEmitirANota({ params,searchParams }: { pa
             <ul className="mt-2 space-y-1 text-xs">{fatos.pagamentos.map((linha, n) => <li key={`${n}-${linha}`} className="numeros">{linha}</li>)}</ul>
             <p className="mt-3 text-xs text-suave">
               Os pagamentos não vão no texto para copiar: a forma de pagamento na nota, o troco e o financiamento são do contador e do emissor.
-              NCM, CFOP e tributos também não estão no cadastro dos produtos, nem o modelo da nota (NF-e 55 ou NFC-e 65), que é do contador.
+              Confira o NCM e a unidade comercial cadastrados. CFOP, tributos e documento fiscal aplicável precisam ser confirmados com a contabilidade e o emissor.
               {comprovante && <> <Link href={comprovante} className="font-semibold text-acao">Abrir o comprovante da venda</Link></>}
             </p>
           </Cartao>
-          <Cartao className="mt-4" titulo={fatos.semDetalhe.length ? "Cópia parcial para conferência" : "Tudo para copiar"} icone={ClipboardList}
-            subtitulo={fatos.semDetalhe.length ? "Itens e valores omitidos. Confira o comprovante antes de preencher o emissor." : "Toque no quadro, selecione tudo e copie para o emissor. Depois de emitir, registre a chave na fila de Notas."}>
+          <Cartao className="mt-4" titulo={fatos.semDetalhe.length ? "Cópia parcial para conferência" : "Dados para copiar e conferir"} icone={ClipboardList}
+            subtitulo={fatos.semDetalhe.length ? "Itens e valores omitidos. Confira o comprovante e o documento aplicável; NFS-e de serviço não é registrada como chave de NF-e de mercadoria." : "Toque no quadro para copiar os dados de conferência. Para NF-e de mercadoria, registre a chave de acesso na fila apenas após conferir a autorização no emissor."}>
             <textarea readOnly rows={10} aria-label="Dados da nota para copiar" className="numeros w-full rounded-botao border border-borda bg-white p-2 text-xs"
               defaultValue={textoParaCopiar(fatos, dados.numero, { nome: dados.nome, documento, endereco: dados.endereco ? formatarRevelado("endereco", dados.endereco) : null })} />
           </Cartao>
