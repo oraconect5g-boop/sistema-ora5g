@@ -6,7 +6,7 @@ import { montarCatalogo } from "@ora5g/banco/src/cenario-catalogo.ts";
 import { bancoPixMensalConnect } from "../supabase.ts";
 import { ClienteAsaas } from "./asaas.ts";
 import type { Transporte } from "../connect/transporte.ts";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { iniciarPixMensal, conferirPixMensal, rodadaPixMensalConnect, cancelarPixMensalConnect, processarAvisoPixConnect, rodadaCompletaPixConnect, recuperarPixMensalConnect, orcamentoPixConnect, type AdesaoConnect } from "./pix-connect";
 const adesao: AdesaoConnect = {id:"01234567-89ab-4def-8123-456789abcdef",unidade:"loja-a",clienteLocal:"cli-a",cliente:"cus_42",conta:"conta_1",ambiente:"sandbox",inicio:"2026-12-29",centavos:5490};
 const autorizacao={tipo:"autorizacao" as const,id:"aut_1",estado:"ACTIVE" as const,codigo:null,assinatura:"sub_1",conciliacao:"tx_1"};
@@ -60,10 +60,15 @@ describe("adesão Connect mensal separada da carteira",()=>{
 });
 
 describe("cancelamento externo do pagador com instrução agendada e recebimento tardio",()=>{
+ let db: Awaited<ReturnType<typeof criarBanco>>;
+ // Aplicar todas as migrations e semear a fixture é bootstrap, não tempo do cenário de integração.
+ // Mesmo limite de setup dos demais ponta-a-ponta; a asserção mantém o timeout padrão de 5s.
+ beforeAll(async()=>{
+  db=await criarBanco();
+  await montarCenario(db);await montarCatalogo(db);
+ },120_000);
+ afterAll(async()=>{await db?.close();});
  it("webhook autenticado, GET de conta/autorização/instrução/pagamento e ciclo único independem da sessão do vendedor",async()=>{
-  const db=await criarBanco();
-  try{
-   await montarCenario(db);await montarCatalogo(db);
    const clienteLocal=randomUUID(),conta="conta_ficticia",plano="99999",documento="52998224725";
    const vendedor:Sessao={usuario:ids.vendedorA,sessao:randomUUID()},outro:Sessao={usuario:ids.vendedorAB,sessao:randomUUID()},outraLoja:Sessao={usuario:ids.gerenteB,sessao:randomUUID()};
    const como=async(s:Sessao|null,q:string,p:unknown[]=[])=>comoUsuario(db,s,async()=>(await db.query<{v:unknown}>(q,p)).rows[0]?.v);
@@ -164,6 +169,5 @@ describe("cancelamento externo do pagador com instrução agendada e recebimento
    expect((await db.query("select id from privado.connect_pix_mensal")).rows).toHaveLength(1);
    expect(http.mock.calls.every(([p])=>p.metodo==="GET")).toBe(true);
    expect(http.mock.calls.some(([p])=>p.caminho==="/pix/automatic/paymentInstructions/inst_1")).toBe(true);
-  }finally{await db.close();}
  });
 });
