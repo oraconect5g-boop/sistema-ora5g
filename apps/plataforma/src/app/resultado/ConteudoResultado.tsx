@@ -133,7 +133,7 @@ function Painel({ r, mesAtual, regioes }: { r: ResultadoDoMes; mesAtual: string;
     },
     {
       rotulo: "Dinheiro do caixa", valor: -l.saidasCaixa, dica: parte(l.saidasCaixa),
-      detalhe: plural(l.saidasQuantidade, "saída autorizada", "saídas autorizadas"),
+      detalhe: `${plural(l.saidasQuantidade, "saída autorizada", "saídas autorizadas")} sem quitações vinculadas; essas entram nas contas pelo vencimento.`,
     },
     naRede
       ? {

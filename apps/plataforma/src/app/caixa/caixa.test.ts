@@ -22,6 +22,7 @@ type Erro = { code: string; message?: string };
 const cenario = vi.hoisted(() => ({
   usuario: "",
   confere: false,
+  gereContas:false,
   tabelas: {} as Record<string, Record<string, unknown>[]>,
   errosDasTabelas: {} as Record<string, { code: string }>,
   /** Filtros de cada leitura: "tabela coluna=valor". */
@@ -88,7 +89,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
   FalhaDoServico: class FalhaDoServico extends Error {},
   obterSessao: async () => ({
     // VEL-b: as permissões vêm no molde da sessão, pela mesma regra do rpc simulado.
-    molde: { permissoes: { has: (p: string) => Boolean(p === "caixa.conferir" && cenario.confere) }, nome: null, vinculos: [], pendencias: { aprovacoes: 0, notas: 0 } },
+    molde: { permissoes: { has: (p: string) => Boolean((p === "caixa.conferir" && cenario.confere) || (p === "conta_pagar.gerir" && cenario.gereContas)) }, nome: null, vinculos: [], pendencias: { aprovacoes: 0, notas: 0 } },
     usuario: { id: cenario.usuario },
     situacao: { usuario_ativo: true, sessao_no_turno: true, unidade_id: LOJA, unidade_nome: "Santa Cândida (teste)", turno_termina_em: "2026-11-13T23:00:00Z" },
     supabase,
@@ -96,7 +97,7 @@ vi.mock("../../lib/acesso/sessao", () => ({
 }));
 
 import { ERROS_DA_SAIDA } from "../../lib/caixa/saidas";
-import { cancelarSaida, decidirSaida, fecharCaixa, pedirSaida } from "./acoes";
+import { cancelarSaida, decidirSaida, fecharCaixa, pedirSaida, quitarContaPelaSaida } from "./acoes";
 import Caixa from "./page";
 
 // ---------------------------------------------------------------------------------------------
@@ -166,7 +167,7 @@ const saida = (id: string, caixa: string, pedidaPor: string, situacao: string, e
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   Object.assign(cenario, {
-    usuario: ANA, confere: false, errosDasTabelas: {}, filtros: [], chamadas: [], respostas: {},
+    usuario: ANA, confere: false, gereContas:false, errosDasTabelas: {}, filtros: [], chamadas: [], respostas: {},
     tabelas: {
       caixas: [
         { id: CAIXA_DA_ANA, operador_id: ANA, unidade_id: LOJA, situacao: "aberto", aberto_em: "2026-11-13T12:00:00Z", fundo_centavos: 10_000 },
@@ -484,4 +485,27 @@ describe("fechar o caixa: a volta para o /caixa ou para o Vender", () => {
     cenario.respostas.fechar_caixa = { data: null, error: { code: "OR033" } };
     expect(await destinoDe(fecharCaixa(formulario({ contado: "80,00", voltar: "/vender" })))).toBe("/conta/confirmar?volta=%2Fcaixa");
   });
+});
+
+it("D037 quitação escolhida só pela gerência da loja; vendedor não lê contas e formulário conserva snapshot",async()=>{
+  const id="00000000-0000-4000-9000-0000000000b1", versao="2026-11-13T14:00:00Z", vencimento="2026-11-20";
+  cenario.tabelas.caixa_saidas=[saida(S1,CAIXA_DA_ANA,ANA,"pendente",{finalidade:"conta"})];
+  cenario.tabelas.contas_a_pagar=[{id,unidade_id:LOJA,situacao:"aberta",descricao:"Motoboy da conta",valor_centavos:3000,vencimento,atualizada_em:versao,parcela:1,parcelas:1},{id:S2,unidade_id:OUTRA,situacao:"aberta",descricao:"Outra loja",valor_centavos:3000,vencimento,atualizada_em:versao,parcela:1,parcelas:1}];
+  expect(visivel(await pagina())).toContain("Quitar parcela de conta já lançada");
+  expect(cenario.filtros.some(f=>f.startsWith("contas_a_pagar"))).toBe(false);
+  cenario.usuario=GERENTE;cenario.confere=true;cenario.gereContas=true;
+  const gerencia=await pagina();
+  expect(visivel(gerencia)).toContain("Motoboy da conta");expect(visivel(gerencia)).not.toContain("Outra loja");
+  expect(formularios(gerencia).filter(f=>f.acao==="quitarContaPelaSaida")).toEqual([{acao:"quitarContaPelaSaida",campos:{saida:S1,unidade_esperada:LOJA}}]);
+  cenario.respostas.caixa_pedir_saida_classificada={data:S1,error:null};
+  expect(await destinoDe(pedirSaida(formulario({valor:"30",motivo:"Motoboy",chave:S1,finalidade:"conta",unidade_esperada:LOJA})))).toBe("/caixa?saida=pedida");
+  expect(cenario.chamadas.at(-1)?.argumentos).toMatchObject({p_finalidade:"conta"});
+  const conta=JSON.stringify({id,valor:3000,vencimento,versao});
+  cenario.respostas.caixa_quitar_conta={data:"autorizada",error:null};
+  expect(await destinoDe(quitarContaPelaSaida(formulario({saida:S1,unidade_esperada:LOJA,conta})))).toBe("/caixa?saida=quitada");
+  expect(cenario.chamadas.at(-1)).toEqual({nome:"caixa_quitar_conta",argumentos:{p_saida:S1,p_unidade_esperada:LOJA,p_conta:id,p_valor:3000,p_vencimento:vencimento,p_versao:versao}});
+  const antes=cenario.chamadas.length;
+  expect(await destinoDe(quitarContaPelaSaida(formulario({saida:S1,unidade_esperada:OUTRA,conta})))).toBe("/caixa?erro_saida=conta");
+  expect(cenario.chamadas.length).toBe(antes);
+  cenario.gereContas=false;expect(formularios(await pagina()).filter(f=>f.acao==="quitarContaPelaSaida")).toHaveLength(0);
 });

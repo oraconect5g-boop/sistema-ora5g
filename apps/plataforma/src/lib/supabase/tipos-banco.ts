@@ -1151,6 +1151,10 @@ export type Database = {
       caixa_saidas: {
         Row: {
           caixa_id: string
+          finalidade: string
+          conta_pagar_id: string | null
+          conta_versao: string | null
+          conta_vencimento: string | null
           chave: string
           decidida_em: string | null
           decidida_por: string | null
@@ -1168,6 +1172,10 @@ export type Database = {
         ComputedFields: never
         Insert: {
           caixa_id: string
+          finalidade?: string
+          conta_pagar_id?: string | null
+          conta_versao?: string | null
+          conta_vencimento?: string | null
           chave: string
           decidida_em?: string | null
           decidida_por?: string | null
@@ -1184,6 +1192,10 @@ export type Database = {
         }
         Update: {
           caixa_id?: string
+          finalidade?: string
+          conta_pagar_id?: string | null
+          conta_versao?: string | null
+          conta_vencimento?: string | null
           chave?: string
           decidida_em?: string | null
           decidida_por?: string | null
@@ -9994,6 +10006,8 @@ export type Database = {
         Args: { p_autorizar: boolean; p_motivo: string; p_saida: string }
         Returns: string
       }
+      caixa_pedir_saida_classificada: { Args: { p_valor: number; p_motivo: string; p_chave: string; p_finalidade: string; p_unidade_esperada: string }; Returns: string };
+      caixa_quitar_conta: { Args: { p_saida: string; p_conta: string; p_valor: number; p_vencimento: string; p_versao: string; p_unidade_esperada: string }; Returns: string };
       caixa_pedir_saida: {
         Args: { p_chave: string; p_motivo: string; p_valor: number }
         Returns: string

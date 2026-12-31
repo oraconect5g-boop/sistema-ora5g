@@ -6,7 +6,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { comoUsuario, criarBanco, type Sessao } from "./banco-de-teste";
+import { comoUsuario, criarBanco, reversao, type Sessao } from "./banco-de-teste";
 import { prepararPagamentosLegados } from "./financeiras-legadas-de-teste";
 import { ids, montarCenario } from "./cenario";
 import { cat, itens, montarCatalogo } from "./cenario-catalogo";
@@ -408,4 +408,56 @@ describe("categorias que entram no resultado (L8b)", () => {
     expect((await db.query<{ v: boolean }>("select entra_no_resultado as v from public.contas_pagar_categorias where id = $1", [nova2])).rows[0]?.v).toBe(true);
     expect(await codigo(await naLoja(ids.gerenteB, ids.lojaB), CATEGORIA, [outras, "Outras", null, true])).toBe("P0002");
   });
+});
+
+it("D037 quitação vinculada permanece no vencimento e saída avulsa igual não é deduplicada",async()=>{
+  const ana=await naLoja(ids.vendedorA,ids.lojaA), dono=await naLoja(ids.dono,ids.lojaA);
+  const caixa=await abrirCaixa(ana);
+  const vencimento=(await mes()).slice(0,8)+"02";
+  const conta=await lancar(dono,ids.lojaA,"Outras",4000,vencimento,"Motoboy a pagar");
+  const versao=(await db.query<{v:string}>("select atualizada_em::text as v from public.contas_a_pagar where id=$1",[conta])).rows[0]!.v;
+  const pedir="select public.caixa_pedir_saida_classificada($1,$2,$3,$4,$5) as v", quitar="select public.caixa_quitar_conta($1,$2,$3,$4,$5,$6) as v";
+  const p=await valor<string>(ana,pedir,[4000,"Motoboy conta",chave("saida"),"conta",ids.lojaA]);
+  expect(await codigo(dono,"select public.caixa_decidir_saida($1,true,null) as v",[p])).toBe("22023");
+  const args=[p,conta,4000,vencimento,versao,ids.lojaA];
+  expect(await codigo(ana,quitar,args)).toBe("42501");
+  expect(await codigo(dono,quitar,[p,conta,3999,vencimento,versao,ids.lojaA])).toBe("22023");
+  expect(await valor(dono,quitar,args)).toBe("autorizada");
+  expect(await valor(dono,quitar,args)).toBe("autorizada");
+  expect((await db.query("select situacao,valor_pago_centavos::int as valor,vencimento::text from public.contas_a_pagar where id=$1",[conta])).rows).toEqual([{situacao:"paga",valor:4000,vencimento}]);
+  expect((await db.query("select privado.dinheiro_no_caixa($1)::int as v",[caixa])).rows).toEqual([{v:6000}]);
+  expect(await codigo(dono,"select public.conta_pagar_desfazer_pagamento($1,'Teste') as v",[conta])).toBe("55000");
+  expect(await codigo(dono,PAGAR,[conta,await hoje(),4000,"Outro pagamento"])).toBe("OR030");
+  const avulsa=await valor<string>(ana,pedir,[4000,"Motoboy avulso",chave("saida"),"avulsa",ids.lojaA]);
+  expect(await valor(dono,"select public.caixa_decidir_saida($1,true,null) as v",[avulsa])).toBe("autorizada");
+  expect((await db.query("select privado.dinheiro_no_caixa($1)::int as v",[caixa])).rows).toEqual([{v:2000}]);
+  // Só na fixture fictícia: desloca os pagamentos para último dia do mês anterior, mantendo a competência do dia 02.
+  // O RPC acima já provou que registra a hora real; o relógio do executor não é alterado.
+  await db.query("update public.caixa_saidas set decidida_em=($2::date-1)::timestamp at time zone 'America/Sao_Paulo' where id in ($1,$3)",[p,await mes(),avulsa]);
+  await db.query("update public.contas_a_pagar set paga_em=$2::date-1 where id=$1",[conta,await mes()]);
+  const anterior=await resultado(dono,await mes(-1),ids.lojaA);
+  const atual=await resultado(dono,await mes(),ids.lojaA);
+  expect(numeros(anterior.linhas)).toMatchObject({despesas:0,saidas_caixa:4000,resultado:-4000});
+  expect(numeros(atual.linhas)).toMatchObject({despesas:4000,saidas_caixa:0,resultado:-4000});
+  expect(numeros((await resultado(dono,await mes())).linhas)).toMatchObject({despesas:4000,saidas_caixa:0});
+});
+
+it("D037 quitação de mercadoria não vira despesa no DRE e vínculo obsoleto recusa",async()=>{
+ const ana=await naLoja(ids.vendedorA,ids.lojaA), dono=await naLoja(ids.dono,ids.lojaA), caixa=await abrirCaixa(ana);
+ const vencimento=await hoje(), conta=await lancar(dono,ids.lojaA,"Mercadoria (fornecedor)",4000,vencimento);
+ const v=(await db.query<{v:string}>("select atualizada_em::text as v from public.contas_a_pagar where id=$1",[conta])).rows[0]!.v;
+ const p=await valor<string>(ana,"select public.caixa_pedir_saida_classificada(4000,'Conta fornecedor',$1,'conta',$2) as v",[chave("saida"),ids.lojaA]);
+ const q="select public.caixa_quitar_conta($1,$2,4000,$3,$4,$5) as v";
+ expect(await codigo(dono,q,[p,conta,"2026-01-01",v,ids.lojaA])).toBe("22023");
+ expect(await valor(dono,q,[p,conta,vencimento,v,ids.lojaA])).toBe("autorizada");
+ expect((await db.query("select privado.dinheiro_no_caixa($1)::int as v",[caixa])).rows).toEqual([{v:6000}]);
+ const r=await resultado(dono,await mes(),ids.lojaA);
+ expect(numeros(r.linhas)).toMatchObject({despesas:0,saidas_caixa:0,resultado:0});
+ expect(r.fora_do_resultado).toContainEqual(expect.objectContaining({nome:"Mercadoria (fornecedor)",valor:4000}));
+});
+
+it("D037 reversão antes do uso conserva o fluxo anterior e remove só o novo contrato",async()=>{
+ await db.exec(reversao("20261230213000_quitacao_conta_no_caixa.sql"));
+ expect((await db.query("select to_regprocedure('public.caixa_quitar_conta(uuid,uuid,bigint,date,timestamptz,uuid)') as nova,to_regprocedure('public.caixa_decidir_saida(uuid,boolean,text)') is not null as antiga")).rows).toEqual([{nova:null,antiga:true}]);
+ expect((await db.query("select column_name from information_schema.columns where table_schema='public' and table_name='caixa_saidas' and column_name='conta_pagar_id'")).rows).toEqual([]);
 });

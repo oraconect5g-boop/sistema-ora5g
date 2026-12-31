@@ -913,6 +913,11 @@ const CASOS: Record<string, Caso> = {
   // Saída autorizada do caixa (L7c): pede quem tem caixa.abrir (no próprio caixa aberto); decide quem tem
   // caixa.conferir na loja (gerente e dono); cancela só quem pediu, com sessão válida.
   "caixa_pedir_saida(bigint,text,text)": { A: () => ["select public.caixa_pedir_saida(100, 'Tentativa de saída', $1)", [chave("ataque")]], outraOrganizacao: false },
+  "caixa_pedir_saida_classificada(bigint,text,text,text,uuid)": { A: () => ["select public.caixa_pedir_saida_classificada(100,'Tentativa de saída',$1,'conta',$2)",[chave("ataque"),ids.lojaA]], outraOrganizacao:false },
+  "caixa_quitar_conta(uuid,uuid,bigint,date,timestamp with time zone,uuid)": {
+    A: () => ["select public.caixa_quitar_conta($1,$2,100,current_date,now(),$3)",[alvo.saidaA,alvo.contaPagarA,ids.lojaA]],
+    B: () => ["select public.caixa_quitar_conta($1,$2,100,current_date,now(),$3)",[alvo.saidaB,alvo.contaPagarB,ids.lojaB]], semPermissao:true,
+  },
   "caixa_decidir_saida(uuid,boolean,text)": {
     A: () => ["select public.caixa_decidir_saida($1, true, null)", [alvo.saidaA]], B: () => ["select public.caixa_decidir_saida($1, true, null)", [alvo.saidaB]], semPermissao: true,
   },
@@ -1959,7 +1964,7 @@ describe("inventário: toda função SECURITY DEFINER exposta tem casos de recus
     const expostas = rows.map((r) => r.f);
     expect(expostas.filter((f) => !(f in CASOS)), "função nova exposta sem casos de recusa: acrescente ao CASOS").toEqual([]);
     expect(Object.keys(CASOS).filter((f) => !expostas.includes(f)), "caso de função que não existe mais").toEqual([]);
-    expect(expostas).toHaveLength(365); // + 2 RPCs de PDV com unidade esperada, com casos acima.
+    expect(expostas).toHaveLength(367); // + 2 RPCs de PDV com unidade esperada, com casos acima.
   });
 
   it("visitante anônimo executa só a vitrine, a reserva e o pedido da loja online (ONLINE-a, ONLINE-b e ONLINE-d), a leitura leve do banco da página /saude (SAUDE-a), a fila dos avisos, que pede o segredo (PWA-b), o relato dos erros do site, que pede o mesmo segredo (QUAL-006a), e o pagamento pelo site: saber se está ligado, pedir para pagar o pedido (com o código e o WhatsApp) e o aviso da Asaas, que pede o token (PAY-014a), e o mesmo pela PicPay (03/12), e a medição dos anúncios e o feed dos produtos: a decisão do visitante, o evento de quem consentiu e o catálogo com estoque (INTEG-MG), e o aviso da Meta, que pede o segredo do aviso (WHATS-b), e a fila dos avisos dos marketplaces, que pede o token da fila (MKTPL-b), e a consulta e a desistência do pedido pago pelo site, com o código e o WhatsApp (ONLINE-005); no privado, a conferência da foto do site e um gatilho, que não roda sozinho", async () => {

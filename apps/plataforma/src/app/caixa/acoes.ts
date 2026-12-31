@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { ehUuid } from "../../lib/acesso/regras";
 import { enderecoDaConfirmacao, precisaConfirmar } from "../../lib/acesso/confirmacao";
 import { obterSessao } from "../../lib/acesso/sessao";
-import { erroDaSaida, lerDecisaoDeSaida, lerPedidoDeSaida, type OkDaSaida } from "../../lib/caixa/saidas";
+import { erroDaSaida, lerContaDaSaida, lerDecisaoDeSaida, lerPedidoDeSaida, type OkDaSaida } from "../../lib/caixa/saidas";
 import { erroDaVenda, lerValor } from "../../lib/vendas/regras";
 
 // ORG-006b: conferir o caixa e decidir a saída de dinheiro pedem a senha digitada há pouco (OR033): a confirmação, e volta.
@@ -72,8 +72,12 @@ export async function pedirSaida(dados: FormData) {
   const pedido = lerPedidoDeSaida(dados);
   if (!pedido.ok) redirect(`/caixa?erro_saida=${pedido.erro}`);
   const chave = dados.get("chave");
-  const { supabase } = await obterSessao({ exigirLoja: true });
-  const { error } = await supabase.rpc("caixa_pedir_saida", { p_valor: pedido.valor, p_motivo: pedido.motivo, p_chave: ehUuid(chave) ? chave : randomUUID() });
+  const { supabase,situacao } = await obterSessao({ exigirLoja: true });
+  const finalidade = dados.get("finalidade"), unidade = dados.get("unidade_esperada");
+  if (finalidade !== null && (dados.getAll("finalidade").length !== 1 || (finalidade !== "conta" && finalidade !== "avulsa"))) redirect("/caixa?erro_saida=dados");
+  if (finalidade!==null && (!ehUuid(unidade) || dados.getAll("unidade_esperada").length!==1 || situacao.unidade_id!==unidade)) redirect("/caixa?erro_saida=dados");
+  const args = { p_valor: pedido.valor, p_motivo: pedido.motivo, p_chave: ehUuid(chave) ? chave : randomUUID() };
+  const { error } = finalidade === null ? await supabase.rpc("caixa_pedir_saida",args) : await supabase.rpc("caixa_pedir_saida_classificada",{...args,p_finalidade:finalidade as string,p_unidade_esperada:unidade as string});
   voltarDaSaida(error, "pedida");
 }
 
@@ -93,4 +97,14 @@ export async function cancelarSaida(dados: FormData) {
   // false: o pedido já tinha sido decidido (autorizado, negado ou cancelado antes).
   if (!error && data === false) redirect("/caixa?erro_saida=decidida");
   voltarDaSaida(error, "cancelada");
+}
+
+export async function quitarContaPelaSaida(dados: FormData) {
+  const saida = dados.get("saida"), unidade = dados.get("unidade_esperada"), conta = lerContaDaSaida(dados.get("conta"));
+  if (!ehUuid(saida) || !ehUuid(unidade) || !conta || ["saida","unidade_esperada","conta"].some(c=>dados.getAll(c).length!==1)) redirect("/caixa?erro_saida=conta");
+  const {supabase,situacao}=await obterSessao({exigirLoja:true});
+  if (situacao.unidade_id!==unidade) redirect("/caixa?erro_saida=conta");
+  const {data,error}=await supabase.rpc("caixa_quitar_conta",{p_saida:saida,p_conta:conta.id,p_valor:conta.valor,p_vencimento:conta.vencimento,p_versao:conta.versao,p_unidade_esperada:unidade});
+  if (!error && data!=="autorizada") redirect("/caixa?erro_saida=conta");
+  voltarDaSaida(error,"quitada");
 }
