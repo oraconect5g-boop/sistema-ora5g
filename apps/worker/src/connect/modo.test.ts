@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
-import { contabilizarReconsulta, leitorRestritoRecargas, conferirLoteRecargas, ehConsultaExataDaRecarga, modoConnect, reconsultarRecargasReservadas, requisitosReconsultaRecargas } from "./modo.ts";
+import { contabilizarReconsulta, leitorRestritoRecargas, conferirLoteRecargas, ehConsultaExataDaRecarga, modoConnect, reservarReconsultaRestrita, reconsultarRecargasReservadas, requisitosReconsultaRecargas } from "./modo.ts";
 import type { OperacaoParaConsultar, PedidoNogle } from "@ora5g/dominio/nogle";
 import { ClienteNogle } from "./cliente-nogle.ts";
 import type { Transporte, RespostaHttp } from "./transporte.ts";
@@ -148,4 +148,26 @@ describe("reconsulta restrita das recargas por UUID", () => {
       expect(s.reivindicarEnvios).not.toHaveBeenCalled();
     }
   });
+});
+
+it("a prévia valida estado, organização, prazo e pares antes de chamar a reserva; retorna só os pares exatos",async()=>{
+  const org="11111111-0000-4000-8000-000000000001";
+  const previa=[1,2].map(i=>({id:`10000000-0000-4000-8000-00000000000${i}`,uuid_externo:`abcdefab-0000-4000-8000-00000000000${i}`,
+    organizacao_id:org,tipo:"recarga",situacao:"aguardando_operadora",proxima_consulta_em:"2026-12-01T12:00:00Z"}));
+  const hash=createHash("sha256").update(previa.map(op=>op.id).join(",")).digest("hex");
+  const agora=Date.parse("2026-12-02T12:00:00Z");
+  const reserva=vi.fn(async (ids:string[],uuids:string[])=>ids.map((id,i)=>({operacao_id:id,uuid_externo:uuids[i]!})));
+  for(const ruim of [{situacao:"resultado_desconhecido"},{tipo:"ativacao"},{organizacao_id:"outra"},{uuid_externo:null},
+      {uuid_externo:previa[0]!.uuid_externo.toUpperCase()},{uuid_externo:"invalido"},{proxima_consulta_em:"2026-12-03T12:00:00Z"},
+      {proxima_consulta_em:null},{proxima_consulta_em:"invalido"}]){
+    await expect(reservarReconsultaRestrita([previa[0]!,{...previa[1]!,...ruim}],org,2,hash,reserva,agora)).rejects.toThrow("Prévia");
+  }
+  expect(reserva).not.toHaveBeenCalled();
+  const operacoes=await reservarReconsultaRestrita(previa,org,2,hash,reserva,agora);
+  expect(reserva).toHaveBeenCalledExactlyOnceWith(previa.map(op=>op.id),previa.map(op=>op.uuid_externo));
+  expect(operacoes).toEqual(previa.map(op=>({operacao_id:op.id,uuid_externo:op.uuid_externo,tipo:"recarga",situacao:"aguardando_operadora",
+    iccid:null,linha:null,linha_doadora:null,id_externo:null,data_cadastro_externa:null,metodo_pagamento:null})));
+  await expect(reservarReconsultaRestrita(previa,org,2,hash,async()=>[
+    {operacao_id:previa[0]!.id,uuid_externo:previa[1]!.uuid_externo},
+    {operacao_id:previa[1]!.id,uuid_externo:previa[0]!.uuid_externo}],agora)).rejects.toThrow("Reserva inconsistente");
 });

@@ -1,7 +1,7 @@
 {
   "projeto": "ora5g-dev (qgnbeuugklzzcevdzrvg)",
   "regra": "REV-018 / #17: o nome do arquivo usa a versão que o Supabase gravou no histórico (supabase_migrations.schema_migrations). Migration aplicada não muda mais: o teste src/migrations.test.ts compara o md5 do arquivo com o registrado aqui. Correção = migration nova.",
-  "conferido_em": "2026-12-30",
+  "conferido_em": "2026-12-31",
   "reconciliacao_20261228": {
     "conferida_em": "2026-12-28",
     "registro_publicacao": "https://github.com/oraconect5g-boop/sistema-ora5g/blob/registro/publicacoes/publicacoes.jsonl",
@@ -57,6 +57,15 @@
     "versao_final": "20261230180000",
     "registro_publicacao": "https://github.com/oraconect5g-boop/sistema-ora5g/blob/registro/publicacoes/publicacoes.jsonl",
     "prova": "PR164 publicado conforme agente de release; SELECT read-only do ledger confirmou 267 versoes, hash SHA256 dc60d003b4bd25444f0771c735cc1a1b8c34d06fe561b89707886d0aafb02642, igual ao tree Git publicado, e nomes dos seis IDs (statements 3,13,30,3,4,12). MD5 dos arquivos Git exatos; nao afirma igualdade byte a byte dos statements do ledger, autoria ou data individual de aplicacao."
+  },
+  "reconciliacao_20261231_269": {
+    "conferida_em": "2026-12-31",
+    "registrado_em": "2026-12-31T05:32:31.890Z",
+    "commit_de_referencia": "6ae5889ee59782a114db016bf24ded314ceeef81",
+    "versao_inicial": "20261230190000",
+    "versao_final": "20261230213000",
+    "registro_publicacao": "https://github.com/oraconect5g-boop/sistema-ora5g/blob/aeac382281480d89922383414e9d7cd25b687424/publicacoes.jsonl",
+    "prova": "PR165 e PR166 publicados com CI482 aprovado; duas migrations automaticas reconciliadas, ledger 269 confirmado, sete corpos de funcoes, ACL, quatro colunas, quatro constraints e dois indices conferidos; dry-run zero antes da troca. MD5 dos arquivos Git exatos; nao afirma igualdade byte a byte dos statements do ledger nem data individual de aplicacao. As duas migrations locais posteriores ficam fora."
   },
   "migrations": [
     { "versao": "20261107140352", "nome": "fundacao_acesso", "md5": "a8f160b848c860269fed9b3dced6aae5", "aplicada_em": "2026-11-07" },
@@ -325,6 +334,8 @@
     { "versao": "20261230173000", "nome": "notas_pdf_conferencia_humana", "md5": "01ea6c1d333c79be2be3b5ed6aee940c", "aplicada_em": null, "conferida_em": "2026-12-30" },
     { "versao": "20261230174000", "nome": "mdm_identificadores_corporativos", "md5": "8bb4fe6bd2d9fb1f90117f4f9df1e101", "aplicada_em": null, "conferida_em": "2026-12-30" },
     { "versao": "20261230175000", "nome": "mdm_paginacao_loja", "md5": "d677da9f19bfc7ce0d63fdad2e796a9b", "aplicada_em": null, "conferida_em": "2026-12-30" },
-    { "versao": "20261230180000", "nome": "os_fotos_custodia_classificada", "md5": "0c28f8c42195af9626d263fc30aaa3ec", "aplicada_em": null, "conferida_em": "2026-12-30" }
+    { "versao": "20261230180000", "nome": "os_fotos_custodia_classificada", "md5": "0c28f8c42195af9626d263fc30aaa3ec", "aplicada_em": null, "conferida_em": "2026-12-30" },
+    { "versao": "20261230190000", "nome": "connect_pix_mensal_minhas_adesoes", "md5": "ee2bc159f8cb3c85d0314c10a080d8c0", "aplicada_em": null, "conferida_em": "2026-12-31" },
+    { "versao": "20261230213000", "nome": "quitacao_conta_no_caixa", "md5": "d5c17e45c53d95fb4040e34e18de375a", "aplicada_em": null, "conferida_em": "2026-12-31" }
   ]
 }

@@ -10472,6 +10472,10 @@ export type Database = {
         Args: { p_resultado: Json; p_transferencia: string }
         Returns: string
       }
+      connect_worker_reservar_recargas_exatas: {
+        Args: { p_organizacao: string; p_ids: string[]; p_uuids: string[] }
+        Returns: { operacao_id: string; uuid_externo: string }[]
+      }
       connect_worker_reivindicar_envios: {
         Args: { p_limite: number; p_organizacao: string; p_tipos: string[] }
         Returns: {

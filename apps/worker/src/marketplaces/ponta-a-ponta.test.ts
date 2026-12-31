@@ -8,7 +8,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import type { PGlite } from "@electric-sql/pglite";
-import { comoUsuario, criarBanco, type Sessao } from "@ora5g/banco/src/banco-de-teste.ts";
+import { comoUsuario, criarBanco, migrations, reversao, type Sessao } from "@ora5g/banco/src/banco-de-teste.ts";
 import { ids, montarCenario } from "@ora5g/banco/src/cenario.ts";
 import { itens, montarCatalogo } from "@ora5g/banco/src/cenario-catalogo.ts";
 import { tokenDaFilaDeAvisos, type ConfiguracaoDoMercadoLivre, type ConfiguracaoDoTikTokShop } from "@ora5g/dominio/marketplaces";
@@ -38,7 +38,7 @@ const ANUNCIO = PEDIDO_DO_EXEMPLO.order_items[0]?.item.id ?? "";
 const sha256 = (texto: string) => createHash("sha256").update(texto, "utf8").digest("hex");
 
 // O que o servidor simulado do canal aceita agora (os tokens trocam na renovação) e o que ele recebeu.
-const canal = { acesso: "", renovacao: "", trocas: 0, situacaoDoPedido: "paid", busca: [] as string[], recusarRenovacao: false };
+const canal = { acesso: "", renovacao: "", trocas: 0, situacaoDoPedido: "paid", busca: [] as string[], recusarRenovacao: false, falhaPedido: 0, pedidoForaFormato: false };
 const recebidos: { metodo: string; caminho: string; corpo: string }[] = [];
 let db: PGlite;
 let servidor: Server;
@@ -73,7 +73,8 @@ beforeAll(async () => {
         if (url.pathname === "/orders/search") {
           return json(200, { ...BUSCA_DO_EXEMPLO, results: canal.busca.map((id) => ({ id: Number(id) })), paging: { total: canal.busca.length, offset: 0, limit: 50 } });
         }
-        if (url.pathname === `/orders/${PEDIDO}`) return json(200, { ...PEDIDO_DO_EXEMPLO, status: canal.situacaoDoPedido });
+        if (url.pathname === `/orders/${PEDIDO}` && canal.falhaPedido) return json(canal.falhaPedido, {});
+        if (url.pathname === `/orders/${PEDIDO}`) return json(200, { ...PEDIDO_DO_EXEMPLO, status: canal.situacaoDoPedido, ...(canal.pedidoForaFormato ? { total_amount: 130 } : {}) });
         if (url.pathname.startsWith("/orders/")) return json(404, { message: "order not found" });
         if (req.method === "PUT" && url.pathname === `/items/${ANUNCIO}`) return json(200, { id: ANUNCIO });
       }
@@ -185,8 +186,8 @@ describe("os marketplaces de ponta a ponta (MKTPL-b)", () => {
     expect(await sitePoeNaFila("mercado_livre", ML.segredo, AVISO_DO_PEDIDO)).toBe("na_fila");
     const antes = recebidos.length;
     const pago = await rodadaDoMercadoLivre();
-    expect(pago).toMatchObject({ avisos: { processados: 1, pendentes: 0 }, pedidos: { lidos: 1, novos: 1, eventos_novos: 2, unidades_ligadas: 1, faltaram: 0 }, consultas: { feitas: 1 } });
-    // O pedido foi lido uma vez na rodada (o aviso e a consulta acharam o mesmo); o 2195160687 não existe (404) e não segura a consulta.
+    expect(pago).toMatchObject({ avisos: { processados: 1, pendentes: 0 }, pedidos: { lidos: 1, novos: 1, eventos_novos: 2, unidades_ligadas: 1, faltaram: 0 }, consultas: { feitas: 0, falharam: 1 } });
+    // O aviso é processado uma vez; a busca que inclui um ID cujo detalhe retorna 404 fica incompleta.
     expect(recebidos.slice(antes).filter((r) => r.caminho === `/orders/${PEDIDO}`)).toHaveLength(1);
     const [gravado] = await linhas<{ id: string; bruto_centavos: number; tarifas_centavos: number; data_repasse: string; situacao_no_canal: string; importacao_id: string | null }>(
       "select id, bruto_centavos, tarifas_centavos, data_repasse::text, situacao_no_canal, importacao_id from public.marketplace_pedidos where conta_id = $1", [conta]);
@@ -200,11 +201,77 @@ describe("os marketplaces de ponta a ponta (MKTPL-b)", () => {
     expect(unidade?.situacao).toBe("reservado");
     expect(await divergencias()).toEqual([]);
 
+    canal.busca = [PEDIDO];
     // O canal avisa o mesmo pedido de novo: lido de novo, nada se repete.
     expect(await sitePoeNaFila("mercado_livre", ML.segredo, AVISO_DO_PEDIDO)).toBe("na_fila");
     expect((await rodadaDoMercadoLivre()).pedidos).toMatchObject({ lidos: 1, novos: 0, eventos_novos: 0, unidades_ligadas: 0 });
     expect((await linhas<{ evento: string }>("select evento from privado.marketplace_eventos where conta_id = $1 order by evento", [conta])).map((e) => e.evento))
       .toEqual(["efeito:pago", "repasse:2026-12-20", "situacao:paid"]);
+  });
+
+  it("404 de aviso sem ID na busca continua ignorado, sem inventar cancelamento", async () => {
+    canal.busca = [PEDIDO];
+    const ausente = { ...AVISO_DO_PEDIDO, chave: "orders_v2:/orders/9999999998", recurso: "/orders/9999999998" };
+    expect(await sitePoeNaFila("mercado_livre", ML.segredo, ausente)).toBe("na_fila");
+    const resumo = await rodadaDoMercadoLivre();
+    expect(resumo.avisos).toMatchObject({ ignorados: 1, processados: 0 });
+    expect(resumo.consultas).toMatchObject({ feitas: 1, falharam: 0 });
+    expect(await linhas("select situacao, motivo from privado.marketplace_avisos where chave = $1", [ausente.chave]))
+      .toEqual([{ situacao: "ignorado", motivo: "pedido_nao_encontrado" }]);
+    expect(await linhas("select situacao_no_canal from public.marketplace_pedidos where conta_id = $1", [conta]))
+      .toEqual([{ situacao_no_canal: "paid" }]);
+  });
+
+  it.each([400, 503, 404])("preserva o cursor se o detalhe do pedido retorna %s e recupera sem duplicar", async (status) => {
+    canal.busca = [PEDIDO];
+    const cursor = async () => (await linhas<{ consultado_ate: string }>("select consultado_ate::text from privado.marketplace_contas where id = $1", [conta]))[0]?.consultado_ate;
+    const anterior = await cursor();
+    canal.falhaPedido = status;
+    try {
+      const falhou = await rodadaDoMercadoLivre();
+      expect(falhou.consultas).toMatchObject({ feitas: 0, falharam: 1 });
+      expect(falhou.pedidos.fora_do_formato).toBe(0);
+      expect(await cursor()).toBe(anterior);
+    } finally { canal.falhaPedido = 0; }
+    const retomou = await rodadaDoMercadoLivre();
+    expect(retomou.consultas).toMatchObject({ feitas: 1, falharam: 0 });
+    expect(retomou.pedidos).toMatchObject({ novos: 0, eventos_novos: 0, unidades_ligadas: 0 });
+  });
+
+  it("conta uma vez pedido fora do formato do adaptador, mesmo em aviso e busca simultâneos", async () => {
+    canal.busca = [PEDIDO];
+    canal.pedidoForaFormato = true;
+    try {
+      expect(await sitePoeNaFila("mercado_livre", ML.segredo, AVISO_DO_PEDIDO)).toBe("na_fila");
+      const resumo = await rodadaDoMercadoLivre();
+      expect(resumo.consultas).toMatchObject({ feitas: 0, falharam: 1 });
+      expect(resumo.avisos).toMatchObject({ pendentes: 1 });
+      expect(resumo.pedidos.fora_do_formato).toBe(1);
+    } finally { canal.pedidoForaFormato = false; }
+    expect((await rodadaDoMercadoLivre()).pedidos).toMatchObject({ fora_do_formato: 0, novos: 0, eventos_novos: 0, unidades_ligadas: 0 });
+  });
+
+  it("preserva cursor em recusa 22023 do banco e formato inválido; não corta lacuna antiga", async () => {
+    const cursor = async () => (await linhas<{ consultado_ate: string }>("select consultado_ate::text from privado.marketplace_contas where id = $1", [conta]))[0]?.consultado_ate;
+    const anterior = await cursor();
+    const adaptador = mercadoLivre();
+    const rodar = (b: typeof banco, a = adaptador) => rodadaDoCanal({ adaptador: a, banco: b, cifra, segredoDoCanal: ML.segredo });
+    const recusado = await rodar({ ...banco, gravarPedido: async () => { throw { code: "22023" }; } });
+    expect(recusado.consultas).toMatchObject({ feitas: 0, falharam: 1 });
+    expect(recusado.pedidos.fora_do_formato).toBe(1);
+    expect(await cursor()).toBe(anterior);
+    const invalido = await rodar(banco, { ...adaptador, pedido: async () => ({ tipo: "pedido", pedido: { id_externo: PEDIDO, data: "invalida", bruto: 1, itens: [], efeito: "nenhum", eventos: [] } }) });
+    expect(invalido.consultas).toMatchObject({ feitas: 0, falharam: 1 });
+    expect(invalido.pedidos.fora_do_formato).toBe(1);
+    expect(await cursor()).toBe(anterior);
+    // A janela permitida não alcança o último checkpoint: nenhuma consulta parcial se declara completa.
+    await db.query("update privado.marketplace_contas set consultado_ate = now() - interval '8 days' where id = $1", [conta]);
+    const velho = await cursor();
+    const antes = recebidos.length;
+    expect((await rodadaDoMercadoLivre()).consultas).toMatchObject({ feitas: 0, falharam: 1, fora_da_janela: 1 });
+    expect(await cursor()).toBe(velho);
+    expect(recebidos.slice(antes).filter(r => r.caminho.startsWith("/orders/search"))).toHaveLength(0);
+    await db.query("update privado.marketplace_contas set consultado_ate = $1::timestamptz where id = $2", [anterior, conta]);
   });
 
   it("o pedido cancelado no canal devolve a unidade ao anúncio, que volta ao canal na mesma rodada", async () => {
@@ -217,6 +284,84 @@ describe("os marketplaces de ponta a ponta (MKTPL-b)", () => {
     expect(recebidos.slice(antes).filter((r) => r.metodo === "PUT").map((r) => r.corpo)).toEqual([JSON.stringify({ available_quantity: 1, price: 1599 })]);
     expect(await linhas("select pedido_id from privado.marketplace_anuncio_reservas")).toEqual([{ pedido_id: null }]);
     expect(await divergencias()).toEqual([]);
+  });
+
+  it("a âncora da primeira consulta é a primeira conexão auditada, não o relógio da rodada ou da reconexão", async () => {
+    const original = await banco.contas("mercado_livre");
+    const atual = original[0];
+    expect(atual?.consulta_inicial_desde).toBeNull(); // checkpoint já feito
+    await db.query("update privado.marketplace_contas set consultado_ate = null where id = $1", [conta]);
+    const primeira = (await banco.contas("mercado_livre"))[0]?.consulta_inicial_desde;
+    expect(typeof primeira).toBe("string");
+    const [evento] = await linhas<{ desde: string }>("select (ocorrido_em - interval '24 hours')::text as desde from public.auditoria where alvo_tipo = 'marketplace_contas' and alvo_id = $1 and acao = 'marketplace_contas.conectada' order by ocorrido_em limit 1", [conta]);
+    expect(Date.parse(primeira ?? "")).toBe(Date.parse(evento?.desde ?? ""));
+    const dono = await naLoja(ids.dono, ids.lojaA);
+    const estadoNovo = "estado-ficticio-de-reconexao-0001";
+    await valor(dono, "select public.marketplace_autorizacao_iniciar('mercado_livre', $1, $2) as v", [sha256(estadoNovo), VERIFICADOR]);
+    await valor(dono, "select public.marketplace_autorizacao_receber('mercado_livre', $1, $2) as v", [estadoNovo, CODIGO]);
+    // Uma falha inicial não permite declarar o novo relógio como início.
+    const adaptador = { ...mercadoLivre(), pedidosMudados: async () => ({ tipo: "falha" as const, motivo: "falha_ficticia", repetir: false }) };
+    expect((await rodadaDoCanal({ adaptador, banco, cifra, segredoDoCanal: ML.segredo })).consultas).toMatchObject({ feitas: 0, falharam: 1 });
+    expect((await banco.contas("mercado_livre"))[0]?.consulta_inicial_desde).toBe(primeira);
+    expect((await banco.contas("mercado_livre"))[0]?.consultado_ate).toBeNull();
+    const datas: string[] = [];
+    const captura = { ...adaptador, operacoes: { ...adaptador.operacoes, autorizar: "ensaio sem renovar" }, pedidosMudados: async (_c: unknown, desde: Date) => {
+      expect(Object.keys(_c as object).sort()).toEqual(["acesso", "cifraDaLoja", "contaExterna"]);
+      datas.push(desde.toISOString()); return { tipo: "falha" as const, motivo: "falha_ficticia", repetir: true };
+    } };
+    const diaDepois = new Date(Date.now() + 48 * 3_600_000);
+    await rodadaDoCanal({ adaptador: captura, banco, cifra, segredoDoCanal: ML.segredo, agora: () => diaDepois });
+    expect(datas).toEqual([new Date(primeira ?? "").toISOString()]);
+    // A rodada seguinte válida começa da mesma âncora e grava seu primeiro checkpoint.
+    expect((await rodadaDoMercadoLivre()).consultas).toMatchObject({ feitas: 1, falharam: 0 });
+    expect((await banco.contas("mercado_livre"))[0]?.consulta_inicial_desde).toBeNull();
+  });
+
+  it("a conta sem âncora ou com lacuna antiga não consulta nem avança; checkpoint exato de 7 dias conserva cobertura", async () => {
+    const c = (await banco.contas("mercado_livre"))[0];
+    if (!c) throw new Error("conta fictícia ausente");
+    const fim = new Date();
+    const datas: string[] = [];
+    const adaptador = { ...mercadoLivre(), pedidosMudados: async (_c: unknown, desde: Date) => {
+      expect(Object.keys(_c as object).sort()).toEqual(["acesso", "cifraDaLoja", "contaExterna"]);
+      datas.push(desde.toISOString()); return { tipo: "falha" as const, motivo: "falha_ficticia", repetir: true };
+    } };
+    const rodar = (contaFicticia: typeof c) => rodadaDoCanal({
+      adaptador, banco: { ...banco, contas: async () => [contaFicticia] }, cifra, segredoDoCanal: ML.segredo, agora: () => fim,
+    });
+    for (const primeira of [undefined, null, "invalida", new Date(fim.getTime() + 1).toISOString(), new Date(fim.getTime() - 8 * 86_400_000).toISOString()]) {
+      expect((await rodar({ ...c, consultado_ate: null, consulta_inicial_desde: primeira })).consultas)
+        .toMatchObject({ feitas: 0, falharam: 1 });
+    }
+    expect(datas).toEqual([]);
+    const limite = new Date(fim.getTime() - 7 * 86_400_000).toISOString();
+    await rodar({ ...c, consultado_ate: null, consulta_inicial_desde: limite });
+    await rodar({ ...c, consultado_ate: limite, consulta_inicial_desde: null });
+    expect(datas).toEqual([limite, limite]);
+  });
+
+  it("projeção da âncora preserva ACL e reverte exatamente; SQL anterior não libera nova primeira consulta", async () => {
+    const nome = "20261231054751_marketplace_ancora_primeira_consulta.sql";
+    const migration = migrations().find(m => m.nome === nome);
+    if (!migration) throw new Error("migration não encontrada");
+    const acl = () => linhas("select proacl::text, prosecdef from pg_proc where oid = 'public.marketplace_worker_contas(text)'::regprocedure");
+    const novaAcl = await acl();
+    const consulta = (await banco.contas("mercado_livre"))[0]?.consultado_ate;
+    await db.query("update privado.marketplace_contas set consultado_ate = null where id = $1", [conta]);
+    await db.exec(reversao(nome));
+    try {
+      expect(await acl()).toEqual(novaAcl);
+      expect((await banco.contas("mercado_livre"))[0]).not.toHaveProperty("consulta_inicial_desde");
+      const antes = recebidos.length;
+      expect((await rodadaDoMercadoLivre()).consultas).toMatchObject({ feitas: 0, falharam: 1, sem_ancora: 1 });
+      expect(recebidos.slice(antes).filter(r => r.caminho.startsWith("/orders/search"))).toHaveLength(0);
+      expect((await banco.contas("mercado_livre"))[0]?.consultado_ate).toBeNull();
+    } finally {
+      await db.exec(migration.sql);
+      await db.query("update privado.marketplace_contas set consultado_ate = $1::timestamptz where id = $2", [consulta, conta]);
+    }
+    expect(await acl()).toEqual(novaAcl);
+    expect((await banco.contas("mercado_livre"))[0]?.consulta_inicial_desde).toBeNull();
   });
 
   it("o token que vence em menos de 30 minutos é renovado (o novo de renovação vale); o recusado e o ilegível pedem ao dono conectar de novo", async () => {
@@ -267,4 +412,33 @@ describe("os marketplaces de ponta a ponta (MKTPL-b)", () => {
     await rodadaDoCanal({ adaptador: tiktok, banco, cifra, segredoDoCanal: TIKTOK.appSecret, agora });
     expect(await linhas("select situacao, tentativas from privado.marketplace_avisos where canal = 'tiktok_shop'")).toEqual([{ situacao: "pendente", tentativas: 0 }]);
   });
+  it("a SQL não inventa âncora sem auditoria válida, nem usa outra rede/canal/identidade ou data futura", async () => {
+    const falsa = "4f000000-0000-4000-8000-000000900001";
+    const externa = "ficticia";
+    await db.query(`insert into privado.marketplace_contas (id, organizacao_id, canal, conta_externa, acesso_cifrado, renovacao_cifrado, acesso_vence_em)
+      select $1, organizacao_id, 'shopee', $2, acesso_cifrado, renovacao_cifrado, acesso_vence_em
+      from privado.marketplace_contas where id = $3`, [falsa, externa, conta]);
+    const ancora = async () => (await banco.contas("shopee"))[0]?.consulta_inicial_desde;
+    expect(await ancora()).toBeNull();
+    const inserirEvento = (org: string, canal: string, identidade: string, quando: string) => db.query(
+      `insert into public.auditoria (ocorrido_em, organizacao_id, acao, alvo_tipo, alvo_id, origem, depois)
+        values ($1::timestamptz, $2, 'marketplace_contas.conectada', 'marketplace_contas', $3, 'worker',
+          jsonb_build_object('canal', $4::text, 'conta_externa', $5::text))`, [quando, org, falsa, canal, identidade]);
+    const passado = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    await inserirEvento(ids.outraOrganizacao, "shopee", externa, passado);
+    await inserirEvento(ids.organizacao, "mercado_livre", externa, passado);
+    await inserirEvento(ids.organizacao, "shopee", "outra", passado);
+    await inserirEvento(ids.organizacao, "shopee", externa, new Date(Date.now() + 86_400_000).toISOString());
+    expect(await ancora()).toBeNull();
+    await inserirEvento(ids.organizacao, "shopee", externa, passado);
+    expect(Date.parse(await ancora() ?? "")).toBe(Date.parse(passado) - 86_400_000);
+    // A busca por alvo usa o índice existente quando seletiva (sem afirmar o plano do banco real).
+    await db.exec("set enable_seqscan = off");
+    try {
+      const plano = await linhas("explain select ocorrido_em from public.auditoria where alvo_tipo = 'marketplace_contas' and alvo_id = $1 order by ocorrido_em asc limit 1", [falsa]);
+      expect(JSON.stringify(plano)).toContain("auditoria_alvo");
+    } finally { await db.exec("reset enable_seqscan"); }
+  });
+
+
 });

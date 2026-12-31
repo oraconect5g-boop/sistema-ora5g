@@ -79,7 +79,31 @@ export function ehConsultaExataDaRecarga(pedido: PedidoNogle | null, uuid: strin
     Object.keys(pedido.corpo).length === 2 && pedido.corpo.tipo === "ATIVREC" && pedido.corpo.uuid === uuid;
 }
 
-// A reserva já pode ter atualizado o prazo de consulta; nenhuma chamada externa é admitida
+type ParRecarga = { operacao_id: string; uuid_externo: string };
+type PreviaRecarga = { id: string; uuid_externo: string | null; tipo: string; situacao: string; organizacao_id: string; proxima_consulta_em: string | null };
+
+// A prévia é somente leitura. A RPC confirma os mesmos pares em uma transação antes de mutar.
+export async function reservarReconsultaRestrita(previa: readonly PreviaRecarga[], organizacao: string,
+  quantidade: number, lote: string, reservar: (ids: string[], uuids: string[]) => Promise<readonly ParRecarga[]>, agora = Date.now()) {
+  if (!conferirLoteRecargas(previa.map(op => op.id), quantidade, lote)
+      || previa.some(op => !UUID.test(op.id) || op.organizacao_id !== organizacao || op.tipo !== "recarga"
+        || op.situacao !== "aguardando_operadora" || typeof op.uuid_externo !== "string" || !UUID.test(op.uuid_externo)
+        || !op.proxima_consulta_em || !Number.isFinite(Date.parse(op.proxima_consulta_em)) || Date.parse(op.proxima_consulta_em) > agora)
+      || new Set(previa.map(op => op.uuid_externo?.toLowerCase())).size !== quantidade) {
+    throw new Error("Prévia de recargas divergente. Nenhuma reserva ou chamada à operadora.");
+  }
+  const pares = await reservar(previa.map(op => op.id), previa.map(op => op.uuid_externo!));
+  const esperados = new Map(previa.map(op => [op.id, op.uuid_externo]));
+  if (!conferirLoteRecargas(pares.map(op => op.operacao_id), quantidade, lote)
+      || pares.some(op => esperados.get(op.operacao_id) !== op.uuid_externo)) {
+    throw new Error("Reserva inconsistente. Nenhuma chamada à operadora.");
+  }
+  // Sem linha/ICCID/cliente no retorno: a consulta de pagamento requer somente o UUID.
+  return previa.map((op): OperacaoParaConsultar => ({ operacao_id:op.id,uuid_externo:op.uuid_externo, tipo: "recarga", situacao: "aguardando_operadora",
+    iccid: null, linha: null, linha_doadora: null, id_externo: null, data_cadastro_externa: null, metodo_pagamento: null }));
+}
+
+// Nenhuma chamada externa é admitida
 // até validar o lote inteiro, inclusive UUIDs distintos sem diferença de caixa.
 export async function reconsultarRecargasReservadas(banco: BancoConnect, nogle: Nogle,
   operacoes: readonly OperacaoParaConsultar[], quantidade: number, lote: string) {

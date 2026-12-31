@@ -99,10 +99,32 @@ describe("a conexão da conta do marketplace (MKTPL-b)", () => {
     await conectar(dono);
     // O dono da outra rede tenta conectar a mesma conta do canal: a troca falha, a conta segue na rede A.
     const outro = await naLoja(ids.donoOutraOrg, ids.lojaOutraOrg);
-    const { r } = await conectar(outro, "mercado_livre", "900001", "estado-ficticio-da-outra-rede-0001");
+    const { r, pedido } = await conectar(outro, "mercado_livre", "900001", "estado-ficticio-da-outra-rede-0001");
     expect(r.situacao).toBe("falhou");
+    expect((await db.query("select codigo is null as codigo_limpo, verificador is null as verificador_limpo from privado.marketplace_autorizacoes where id=$1", [pedido?.id])).rows[0])
+      .toEqual({codigo_limpo:true,verificador_limpo:true});
     expect((await db.query<{ organizacao_id: string }>("select organizacao_id from privado.marketplace_contas where conta_externa = '900001'")).rows)
       .toEqual([{ organizacao_id: ids.organizacao }]);
+  });
+
+  it("Dono reconecta em outra loja da mesma rede sem trocar conta ou checkpoint; outra rede não vê o vínculo", async () => {
+    const donoA = await naLoja(ids.dono, ids.lojaA);
+    const primeiro = await conectar(donoA);
+    await db.query("update privado.marketplace_contas set consultado_ate = now() where id = $1", [primeiro.conta]);
+    const antes = (await db.query("select id,organizacao_id,consultado_ate from privado.marketplace_contas where id=$1", [primeiro.conta])).rows;
+    const donoB = await naLoja(ids.dono, ids.lojaB);
+    const segundo = await conectar(donoB, "mercado_livre", "900001", "estado-da-loja-b-ficticio-0001");
+    expect(segundo.r.situacao).toBe("trocada");
+    expect(segundo.conta).toBe(primeiro.conta);
+    expect((await db.query("select id,organizacao_id,consultado_ate from privado.marketplace_contas where id=$1", [primeiro.conta])).rows).toEqual(antes);
+    expect((await db.query("select organizacao_id from public.auditoria where acao='marketplace_contas.conectada' and alvo_id=$1 order by id", [primeiro.conta])).rows)
+      .toEqual([{ organizacao_id: ids.organizacao }, { organizacao_id: ids.organizacao }]);
+    const outro = await naLoja(ids.donoOutraOrg, ids.lojaOutraOrg);
+    const falhou = await conectar(outro, "mercado_livre", "900001", "estado-ficticio-da-rede-b-0002");
+    expect(falhou.r).toEqual({ situacao: "falhou", repetido: false });
+    expect((await valor<{ contas: unknown[] }>(outro, "select public.marketplace_contas_painel() as v")).contas).toEqual([]);
+    expect((await db.query("select organizacao_id from public.auditoria where acao='marketplace_contas.conectada' and alvo_id=$1 order by id", [primeiro.conta])).rows)
+      .toEqual([{ organizacao_id: ids.organizacao }, { organizacao_id: ids.organizacao }]);
   });
 
   it("o TikTok Shop volta sem state: vale o pedido aberto desta pessoa; o vencido não troca", async () => {

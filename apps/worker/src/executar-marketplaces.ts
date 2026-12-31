@@ -71,6 +71,11 @@ for (const canal of ligados) {
   try {
     const resumo = await rodadaDoCanal({ adaptador, banco, cifra, segredoDoCanal: segredo });
     console.log(`${agora} ${canal}: ${JSON.stringify(resumo)}`);
+    if (resumo.consultas.falharam > 0) {
+      console.error(`${agora} ${canal}: consulta incompleta; checkpoint preservado. ${resumo.consultas.fora_da_janela > 0 ? "Há lacuna fora da janela; requer conferência manual." : "Conferir pendências antes de considerar a sincronização completa."}`);
+      if (resumo.consultas.sem_ancora > 0) console.error(`${agora} ${canal}: primeira consulta sem âncora comprovada; requer conferência manual.`);
+      process.exitCode = 1;
+    }
   } catch (erro) {
     console.error(`${agora} ${canal}: a rodada parou (${mensagemSegura(erro)})`);
     process.exitCode = 1;
