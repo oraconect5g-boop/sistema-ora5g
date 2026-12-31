@@ -216,6 +216,7 @@ begin
       and privado.turno_valido(x.created_at,clock_timestamp()) and (x.not_after is null or x.not_after>clock_timestamp()))
    or not coalesce(public.tem_permissao('caixa.conferir',v_unidade),false) or not coalesce(privado.pode_gerir_conta_pagar(v_org,v_unidade),false) then
    raise exception 'Sem permissão para quitar conta nesta loja' using errcode='42501'; end if;
+ if not privado.nota_pdf_autenticacao_recente(clock_timestamp()) then raise exception 'Confirme sua identidade novamente' using errcode='OR033'; end if;
  if v_s.finalidade<>'conta' then raise exception 'Pedido não é quitação de conta' using errcode='22023'; end if;
  if v_s.situacao='autorizada' and v_s.conta_pagar_id=p_conta and v_s.valor_centavos=p_valor
    and v_s.conta_vencimento=p_vencimento and v_s.conta_versao=p_versao then return 'autorizada'; end if;
@@ -230,6 +231,7 @@ begin
    raise exception 'Confira a parcela aberta e o valor integral vigente' using errcode='22023'; end if;
  -- Revalida os vínculos e a sessão após qualquer espera; a data real é capturada uma vez.
  v_agora:=clock_timestamp();
+ if not privado.nota_pdf_autenticacao_recente(v_agora) then raise exception 'Confirme sua identidade novamente' using errcode='OR033'; end if;
  if not coalesce(public.tem_permissao('caixa.conferir',v_unidade),false) or not coalesce(privado.pode_gerir_conta_pagar(v_org,v_unidade),false)
    or not exists(select 1 from auth.sessions x where x.id=(select privado.sessao_atual()) and x.user_id=v_usuario
       and privado.turno_valido(x.created_at,v_agora) and (x.not_after is null or x.not_after>v_agora)) then
