@@ -118,6 +118,40 @@ describe("o adaptador do Mercado Livre (MKTPL-b)", () => {
     expect(new URL(pedidos[1]?.url ?? "").searchParams.get("offset")).toBe("50");
   });
 
+  it.each([
+    { results: [{ id: 3000000000 }, { id: "invalido" }], paging: { total: 2, offset: 0, limit: 50 } },
+    { results: [], paging: { total: 2, offset: 0, limit: 50 } },
+    { results: [{ id: 3000000000 }], paging: { total: 2, offset: 0, limit: 50 } },
+  ])("não declara busca parcial como completa (%o)", async (pagina) => {
+    const { transporte } = transporteDeMentira([ok(pagina)]);
+    expect(await criarAdaptadorDoMercadoLivre(CONFIG, transporte).pedidosMudados(CONTA, AGORA, AGORA)).toMatchObject({ tipo: "falha" });
+  });
+
+  it("não corta a busca de 1001 pedidos no limite de 1000", async () => {
+    const paginas = Array.from({ length: 20 }, (_, pagina) => ok({
+      results: Array.from({ length: 50 }, (_, n) => ({ id: 3000000000 + pagina * 50 + n })),
+      paging: { total: 1001, offset: pagina * 50, limit: 50 },
+    }));
+    const { transporte, pedidos } = transporteDeMentira(paginas);
+    expect(await criarAdaptadorDoMercadoLivre(CONFIG, transporte).pedidosMudados(CONTA, AGORA, AGORA))
+      .toMatchObject({ tipo: "falha", motivo: "mercado_livre_busca_incompleta" });
+    expect(pedidos).toHaveLength(1);
+  });
+
+  it("não aceita páginas com total, offset, IDs duplicados ou precisões inconsistentes", async () => {
+    const primeiro = { results: [{ id: 3000000000 }], paging: { total: 2, offset: 0, limit: 1 } };
+    const segundos = [
+      { results: [{ id: 3000000001 }], paging: { total: 2, offset: 0, limit: 1 } },
+      { results: [{ id: 3000000001 }], paging: { total: 3, offset: 1, limit: 1 } },
+      { results: [{ id: 3000000000 }], paging: { total: 2, offset: 1, limit: 1 } },
+      { results: [{ id: Number.MAX_SAFE_INTEGER + 1 }], paging: { total: 2, offset: 1, limit: 1 } },
+    ];
+    for (const segundo of segundos) {
+      const { transporte } = transporteDeMentira([ok(primeiro), ok(segundo)]);
+      expect(await criarAdaptadorDoMercadoLivre(CONFIG, transporte).pedidosMudados(CONTA, AGORA, AGORA)).toMatchObject({ tipo: "falha" });
+    }
+  });
+
   it("atualiza preço e estoque do anúncio ligado (PUT /items); a variação leva só a quantidade", async () => {
     const { pedidos, transporte } = transporteDeMentira([ok({ id: "MLB12345678" }), ok({ id: "MLB12345678" }), ok({ message: "validation" }, 400), ok({}, 500)]);
     const ml = criarAdaptadorDoMercadoLivre(CONFIG, transporte);

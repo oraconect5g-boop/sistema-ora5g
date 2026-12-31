@@ -213,6 +213,8 @@ export function criarAdaptadorDoMercadoLivre(config: ConfiguracaoDoMercadoLivre,
     async pedidosMudados(conta, desde, ate) {
       if (!ID_DA_CONTA.test(conta.contaExterna)) return { tipo: "falha", motivo: `${PREFIXO}_conta_fora_do_formato`, repetir: false };
       const ids = new Set<string>();
+      let totalEsperado: number | null = null;
+      const incompleta = () => ({ tipo: "falha" as const, motivo: `${PREFIXO}_busca_incompleta`, repetir: false });
       for (let offset = 0; offset < LIMITE_DE_PEDIDOS_POR_CONSULTA;) {
         const consulta = new URLSearchParams({
           seller: conta.contaExterna, "order.date_last_updated.from": desde.toISOString(), "order.date_last_updated.to": ate.toISOString(), offset: String(offset),
@@ -220,19 +222,27 @@ export function criarAdaptadorDoMercadoLivre(config: ConfiguracaoDoMercadoLivre,
         const r = await transporte({ metodo: "GET", url: `${API_DO_MERCADO_LIVRE}/orders/search?${consulta.toString()}`, cabecalhos: comToken(conta) });
         if (r.tipo === "falha") return { tipo: "falha", motivo: r.motivo, repetir: true };
         if (r.status !== 200) return falhaDoStatus(r.status, PREFIXO);
-        const corpo = r.corpo as { results?: unknown; paging?: { total?: unknown; limit?: unknown } } | null;
+        const corpo = r.corpo as { results?: unknown; paging?: { total?: unknown; limit?: unknown; offset?: unknown } } | null;
         const total = corpo?.paging?.total;
         const limite = corpo?.paging?.limit;
-        if (!corpo || !Array.isArray(corpo.results) || typeof total !== "number" || typeof limite !== "number" || limite < 1) {
+        if (!corpo || !Array.isArray(corpo.results) || typeof total !== "number" || !Number.isSafeInteger(total) || total < 0
+            || typeof limite !== "number" || !Number.isSafeInteger(limite) || limite < 1 || corpo.paging?.offset !== offset) {
           return { tipo: "falha", motivo: `${PREFIXO}_resposta_fora_do_formato`, repetir: false };
         }
+        if (total > LIMITE_DE_PEDIDOS_POR_CONSULTA || (totalEsperado !== null && totalEsperado !== total)
+            || corpo.results.length !== Math.min(limite, total - offset)) return incompleta();
+        totalEsperado = total;
         for (const p of corpo.results as { id?: unknown }[]) {
-          const id = String(p?.id ?? "");
-          if (ID_DO_PEDIDO.test(id)) ids.add(id);
+          const bruto = p?.id;
+          if (typeof bruto !== "string" && !(typeof bruto === "number" && Number.isSafeInteger(bruto) && bruto > 0)) return incompleta();
+          const id = String(bruto);
+          if (!ID_DO_PEDIDO.test(id) || ids.has(id)) return incompleta();
+          ids.add(id);
         }
         offset += limite;
-        if (offset >= total || corpo.results.length === 0) break;
+        if (offset >= total) break;
       }
+      if (ids.size !== totalEsperado) return incompleta();
       return { tipo: "ids", ids: [...ids] };
     },
 

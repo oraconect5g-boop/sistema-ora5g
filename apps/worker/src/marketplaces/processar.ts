@@ -50,7 +50,7 @@ export type ResumoDaRodada = {
   contas: { prontas: number; renovadas: number; reautorizar: number; sem_renovar: number };
   avisos: { processados: number; ignorados: number; pendentes: number };
   pedidos: { lidos: number; novos: number; eventos_novos: number; unidades_ligadas: number; faltaram: number; fora_do_formato: number };
-  consultas: { feitas: number; falharam: number };
+  consultas: { feitas: number; falharam: number; fora_da_janela: number };
   anuncios: { sincronizados: number; recusados: number; falhas: number; desconhecidos: number };
 };
 
@@ -61,7 +61,7 @@ const SOBRA_DA_CONSULTA_MS = 10 * 60_000;
 const AVISOS_POR_RODADA = 50;
 const ANUNCIOS_POR_RODADA = 20;
 
-type Lido = { tipo: "gravado" } | { tipo: "nao_encontrado" } | { tipo: "falha"; motivo: string; segura: boolean };
+type Lido = { tipo: "gravado" } | { tipo: "nao_encontrado" } | { tipo: "falha"; motivo: string };
 type ContaPronta = ContaParaChamar & { consultadoAte: string | null };
 
 /** O erro do banco que recusa o formato (22023): o pedido não entra, e a rodada segue. Outro erro para a rodada. */
@@ -80,7 +80,7 @@ export async function rodadaDoCanal(p: {
     contas: { prontas: 0, renovadas: 0, reautorizar: 0, sem_renovar: 0 },
     avisos: { processados: 0, ignorados: 0, pendentes: 0 },
     pedidos: { lidos: 0, novos: 0, eventos_novos: 0, unidades_ligadas: 0, faltaram: 0, fora_do_formato: 0 },
-    consultas: { feitas: 0, falharam: 0 },
+    consultas: { feitas: 0, falharam: 0, fora_da_janela: 0 },
     anuncios: { sincronizados: 0, recusados: 0, falhas: 0, desconhecidos: 0 },
   };
   const cifrar = (contaExterna: string, t: Tokens): TokensCifrados => ({
@@ -166,10 +166,9 @@ export async function rodadaDoCanal(p: {
           prontas.delete(contaId);
           resumo.contas.reautorizar++;
         }
-        // A falha que não passa sozinha (o pedido fora do que a documentação mostrou) não segura a consulta periódica.
-        return { tipo: "falha", motivo: r.motivo, segura: r.repetir || r.reautorizar === true };
+        return { tipo: "falha", motivo: r.motivo };
       }
-      if (conferirPedido(r.pedido).length > 0) return { tipo: "falha", motivo: "pedido_fora_do_formato", segura: false };
+      if (conferirPedido(r.pedido).length > 0) return { tipo: "falha", motivo: "pedido_fora_do_formato" };
       try {
         const g = await banco.gravarPedido(contaId, r.pedido);
         resumo.pedidos.lidos++;
@@ -180,7 +179,7 @@ export async function rodadaDoCanal(p: {
         return { tipo: "gravado" };
       } catch (erro) {
         if (!recusaDeFormato(erro)) throw erro;
-        return { tipo: "falha", motivo: "pedido_fora_do_formato", segura: false };
+        return { tipo: "falha", motivo: "pedido_fora_do_formato" };
       }
     })();
     if (lido.tipo === "falha" && lido.motivo === "pedido_fora_do_formato") resumo.pedidos.fora_do_formato++;
@@ -221,9 +220,17 @@ export async function rodadaDoCanal(p: {
     // 5) A consulta periódica, conta por conta: só anda quando tudo o que achou foi lido.
     for (const [contaId, conta] of prontas) {
       const ate = agora();
+      const limite = ate.getTime() - CONSULTA_MAIS_ANTIGA_MS;
+      const checkpoint = conta.consultadoAte === null ? null : Date.parse(conta.consultadoAte);
+      // Sem cobertura desde o último checkpoint, não declarar o intervalo processado.
+      if (checkpoint !== null && (!Number.isFinite(checkpoint) || checkpoint < limite || checkpoint > ate.getTime())) {
+        resumo.consultas.falharam++;
+        resumo.consultas.fora_da_janela++;
+        continue;
+      }
       const desde = new Date(Math.max(
-        conta.consultadoAte ? Date.parse(conta.consultadoAte) - SOBRA_DA_CONSULTA_MS : ate.getTime() - PRIMEIRA_CONSULTA_MS,
-        ate.getTime() - CONSULTA_MAIS_ANTIGA_MS,
+        checkpoint === null ? ate.getTime() - PRIMEIRA_CONSULTA_MS : checkpoint - SOBRA_DA_CONSULTA_MS,
+        limite,
       ));
       const achados = await adaptador.pedidosMudados(conta, desde, ate);
       if (achados.tipo === "falha") {
@@ -235,15 +242,16 @@ export async function rodadaDoCanal(p: {
         resumo.consultas.falharam++;
         continue;
       }
-      let segura = false;
+      let incompleta = false;
       for (const id of achados.ids) {
         const lido = await lerEGravar(contaId, conta, id);
-        if (lido.tipo === "falha" && lido.segura) {
-          segura = true;
+        // Até um 404 contradiz um ID encontrado nesta mesma busca; não confirma cancelamento.
+        if (lido.tipo !== "gravado") {
+          incompleta = true;
           if (!prontas.has(contaId)) break;
         }
       }
-      if (segura) {
+      if (incompleta) {
         resumo.consultas.falharam++;
         continue;
       }
