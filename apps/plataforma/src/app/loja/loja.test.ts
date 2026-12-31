@@ -23,7 +23,7 @@ vi.mock("../../lib/supabase/servidor", () => ({
   }),
 }));
 
-import { buscaDaVitrine, linksDasFotos, organizacaoDaLoja } from "../../lib/loja/vitrine";
+import { atalhosDeAparelhos, buscaDaVitrine, linksDasFotos, organizacaoDaLoja } from "../../lib/loja/vitrine";
 import ProdutoDaLoja from "./[produto]/page";
 import Analise from "./[produto]/analise/page";
 import { ConsultaDaLocacao } from "./[produto]/analise/ConsultaDaLocacao";
@@ -113,6 +113,35 @@ describe("a página da vitrine (ONLINE-a)", () => {
     expect(cenario.assinadas).toEqual([["org/a1/produto/f1.webp"]]);
     expect(elementos(arvore, (p) => typeof p.src === "string").map((p) => p.src)).toEqual(["https://fotos.invalid/org/a1/produto/f1.webp?token=t"]);
     expect(elementos(arvore, (p) => p.href === `/loja/${PRODUTO}`)).toHaveLength(1);
+  });
+
+  it("atalhos usam a dimensão completa mesmo sem celular na primeira página e sem prometer estoque", async () => {
+    const c = VITRINE.categorias[1]!;
+    cenario.respostas.loja_vitrine = { data: { ...VITRINE, produtos: Array.from({length:60},(_,n)=>({...VITRINE.produtos[0],id:String(n)})), total:61, paginas:2 }, error:null };
+    const html = renderToStaticMarkup(await vitrine());
+    const href = `/loja?categoria=${c.id}`;
+    expect(html).toContain(`href="${href}"`);
+    expect(html).toContain(`href="${href}&amp;busca=iPhone"`);
+    expect(html).toContain("Ver categoria Celulares");
+    expect(html).toContain("Buscar por iPhone no catálogo");
+    expect(cenario.chamadas).toHaveLength(1);
+    const vazio = {...VITRINE, produtos:[]};
+    expect(atalhosDeAparelhos(vazio).celular.href).toBe(href);
+    expect(atalhosDeAparelhos(VITRINE).celular.href).toBe(href); // produto sem estoque não prova disponibilidade
+    const filtrado = renderToStaticMarkup(await vitrine({ categoria:c.id, busca:"iPhone" }));
+    expect(filtrado).not.toContain("Buscar por iPhone no catálogo");
+    expect(cenario.chamadas.at(-1)?.argumentos).toMatchObject({p_categoria:c.id,p_busca:"iPhone"});
+  });
+
+  it.each([{categorias:[]},{categorias:[{id:"invalido",nome:"Celulares"}]}])("categoria ausente ou inválida mantém convite neutro ao catálogo", async ({categorias}) => {
+    cenario.respostas.loja_vitrine = { data: { ...VITRINE, categorias }, error:null };
+    const html = renderToStaticMarkup(await vitrine());
+    expect(html).toContain("Explorar catálogo da loja");
+    expect(html).not.toContain("Ver categoria Celulares");
+    expect(html).not.toContain("Buscar por iPhone no catálogo");
+    expect(atalhosDeAparelhos({categorias,produtos:VITRINE.produtos})).toEqual({
+      iphone:{href:"#catalogo",texto:"Explorar catálogo da loja"},celular:{href:"#catalogo",texto:"Explorar catálogo da loja"},
+    });
   });
 
   it("categoria que não é uuid é ignorada; sem configuração, desligada; vazia, \"em breve\"; com busca sem resultado, \"nada encontrado\"; falha, fora do ar", async () => {

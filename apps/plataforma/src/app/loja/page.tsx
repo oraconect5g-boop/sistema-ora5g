@@ -5,7 +5,7 @@ import { EstadoVazio } from "../../componentes/ui";
 import { Movimento } from "../../componentes/vitrine/Movimento";
 import { Aparelhos, Credito, HeroDaLoja, Modelos } from "../../componentes/vitrine/secoes";
 import "../../componentes/vitrine/vitrine.css";
-import { buscaDaVitrine, ehUuidDaVitrine, linksDasFotos, organizacaoDaLoja, paginaDaVitrine, type Vitrine } from "../../lib/loja/vitrine";
+import { atalhosDeAparelhos, buscaDaVitrine, ehUuidDaVitrine, linksDasFotos, organizacaoDaLoja, paginaDaVitrine, type Vitrine } from "../../lib/loja/vitrine";
 import { textoDoParametro, type ValorDeParametro } from "../../lib/parametros";
 import { clienteSupabaseServidor } from "../../lib/supabase/servidor";
 import { VitrineDaLoja } from "./VitrineDaLoja";
@@ -41,13 +41,14 @@ export default async function Loja({ searchParams }: { searchParams: Promise<{ b
       </div>
     );
   }
+  const atalhos = atalhosDeAparelhos(vitrine);
   // ONLINE-001 (vitrine V6): a vitrine principal abre com o topo da loja, os modelos deslizáveis, os aparelhos em destaque
   // e o pedido de análise de crédito; embaixo, o catálogo real (ONLINE-k: no desenho da V6).
   return (
     <div className="ora-site ora-brand ora-loja">
       <HeroDaLoja />
       <Modelos />
-      <Aparelhos modelosDoIphone="#catalogo" modelosDeCelular="#catalogo" />
+      <Aparelhos modelosDoIphone={atalhos.iphone.href} modelosDeCelular={atalhos.celular.href} textoDoIphone={atalhos.iphone.texto} textoDeCelular={atalhos.celular.texto} />
       <Credito />
       <VitrineDaLoja vitrine={vitrine} fotos={fotos} busca={busca} categoria={categoria} nivelDoTitulo={2} />
       <Movimento />

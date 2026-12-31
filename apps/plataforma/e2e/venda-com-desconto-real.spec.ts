@@ -44,7 +44,7 @@ test.describe("a venda com desconto aprovado e pagamento misto na loja de teste 
       });
 
       await test.step("R$ 5,00 de desconto passa do limite e o vendedor pede a aprovação", async () => {
-        await carrinho.getByLabel("Desconto (R$)").fill("5,00");
+        await carrinho.getByLabel("Desconto total (R$)", { exact: true }).fill("5,00");
         await carrinho.getByRole("button", { name: "Aplicar" }).click();
         await expect(v.getByText("Esse desconto passa do limite: peça a aprovação do gerente ou do dono.")).toBeVisible();
         const pedir = cartao(v, "Carrinho").locator("details").filter({ hasText: "Pedir aprovação deste desconto" });

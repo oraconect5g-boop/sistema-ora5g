@@ -73,7 +73,7 @@ test.describe("o pedido de nota sem emitir e as metas do mês na loja de teste (
         const pedido = () => cartao(d, "Fila").getByRole("listitem").filter({ has: d.getByRole("link", { name: new RegExp(`^Venda nº ${numero} · `) }) });
         await expect(pedido()).toHaveCount(1);
         await pedido().getByRole("button", { name: "Aprovar" }).click();
-        await expect(d.getByText("Nota aprovada. Emita no portal e registre a chave de acesso aqui.")).toBeVisible();
+        await expect(d.getByText("Nota aprovada pelo Dono. Confira o documento no emissor da loja antes de registrar a emissão.")).toBeVisible();
         await expect(pedido().getByRole("button", { name: "Aprovar" })).toHaveCount(0);
         const cancelar = pedido().locator("details").filter({ hasText: "Cancelar pedido" });
         await cancelar.locator("summary").click();

@@ -154,8 +154,9 @@ test.describe("o cliente, o funil e a ordem de serviço na loja de teste (J3-e)"
         await expect(cartao(v, "Carrinho")).toContainText("R$ 120,00");
         await pagar(v, [{ nome: "Dinheiro", valor: "120,00" }]);
         const venda = await concluir(v);
+        const tituloVenda = await v.getByRole("heading", { level: 1, name: /^Venda nº \d+$/ }).innerText();
         await v.goto(os);
-        await expect(cartao(v, "Cobrança e entrega")).toContainText("Cobrado na");
+        await expect(cartao(v, "Cobrança e entrega")).toContainText(`Cobrança registrada na ${tituloVenda.replace("Venda", "venda")}.`);
         await cartao(v, "Cobrança e entrega").getByRole("button", { name: "Registrar a entrega ao cliente" }).click();
         await expect(v.getByText(/^Entrega registrada: a OS foi encerrada\./)).toBeVisible();
         await expect(cartao(v, "Cobrança e entrega")).toContainText("Entregue ao cliente");

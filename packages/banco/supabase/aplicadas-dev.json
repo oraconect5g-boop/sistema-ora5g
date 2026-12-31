@@ -67,6 +67,13 @@
     "registro_publicacao": "https://github.com/oraconect5g-boop/sistema-ora5g/blob/aeac382281480d89922383414e9d7cd25b687424/publicacoes.jsonl",
     "prova": "PR165 e PR166 publicados com CI482 aprovado; duas migrations automaticas reconciliadas, ledger 269 confirmado, sete corpos de funcoes, ACL, quatro colunas, quatro constraints e dois indices conferidos; dry-run zero antes da troca. MD5 dos arquivos Git exatos; nao afirma igualdade byte a byte dos statements do ledger nem data individual de aplicacao. As duas migrations locais posteriores ficam fora."
   },
+  "reconciliacao_20261231_272": {
+    "conferida_em": "2026-12-31",
+    "commit_de_referencia": "6ef3eedab697726818ae05f59af00b665ffe3dc7",
+    "versao_inicial": "20261230220000",
+    "versao_final": "20261231055555",
+    "prova": "PR167 integrado; tres migrations automaticas reconciliadas, ledger 272 confirmado, corpos de tres funcoes e metadados ACL/owner iguais ao SQL versionado, quatro tabelas, 88 colunas, 54 constraints, 31 indices, duas policies e quatro rotinas sem divergencia. Dry-run zero. MD5 dos arquivos Git exatos; nao afirma igualdade byte a byte dos statements do ledger nem data individual de aplicacao. Registro de reconciliacao nao comprova publicacao do dominio."
+  },
   "migrations": [
     { "versao": "20261107140352", "nome": "fundacao_acesso", "md5": "a8f160b848c860269fed9b3dced6aae5", "aplicada_em": "2026-11-07" },
     { "versao": "20261107140448", "nome": "indices_chaves_estrangeiras", "md5": "04fa57c5f31bc5cb8beb99ebfac7297e", "aplicada_em": "2026-11-07" },
@@ -336,6 +343,9 @@
     { "versao": "20261230175000", "nome": "mdm_paginacao_loja", "md5": "d677da9f19bfc7ce0d63fdad2e796a9b", "aplicada_em": null, "conferida_em": "2026-12-30" },
     { "versao": "20261230180000", "nome": "os_fotos_custodia_classificada", "md5": "0c28f8c42195af9626d263fc30aaa3ec", "aplicada_em": null, "conferida_em": "2026-12-30" },
     { "versao": "20261230190000", "nome": "connect_pix_mensal_minhas_adesoes", "md5": "ee2bc159f8cb3c85d0314c10a080d8c0", "aplicada_em": null, "conferida_em": "2026-12-31" },
-    { "versao": "20261230213000", "nome": "quitacao_conta_no_caixa", "md5": "d5c17e45c53d95fb4040e34e18de375a", "aplicada_em": null, "conferida_em": "2026-12-31" }
+    { "versao": "20261230213000", "nome": "quitacao_conta_no_caixa", "md5": "d5c17e45c53d95fb4040e34e18de375a", "aplicada_em": null, "conferida_em": "2026-12-31" },
+    { "versao": "20261230220000", "nome": "connect_reconsulta_restrita", "md5": "9846f9de4f1792b3ed3309e1aee7da69", "aplicada_em": null, "conferida_em": "2026-12-31" },
+    { "versao": "20261231054751", "nome": "marketplace_ancora_primeira_consulta", "md5": "57e53cda8e1e36d641d6790fa6ad272b", "aplicada_em": null, "conferida_em": "2026-12-31" },
+    { "versao": "20261231055555", "nome": "marketplace_vinculo_rede_atomico", "md5": "17fbba25a8b2e26c873b0e0d34af9273", "aplicada_em": null, "conferida_em": "2026-12-31" }
   ]
 }
